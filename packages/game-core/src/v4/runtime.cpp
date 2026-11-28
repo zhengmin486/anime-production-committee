@@ -1485,7 +1485,9 @@ void validate_archive(const GameState& state, const std::function<void(const std
     for (const auto& entry : state.finance.entries) {
         if (!entry.work_id || entry.category != "distribution") continue;
         distribution_costs[*entry.work_id] += -entry.amount;
-        if (entry.id.ends_with(".distribution." + *entry.work_id + ".prelaunch")) {
+        const std::string suffix = ".distribution." + *entry.work_id + ".prelaunch";
+        if (entry.id.size() >= suffix.size() &&
+            entry.id.compare(entry.id.size() - suffix.size(), suffix.size(), suffix) == 0) {
             prelaunch_costs[*entry.work_id] += -entry.amount;
             ++prelaunch_counts[*entry.work_id];
         }
@@ -1863,13 +1865,22 @@ void validate_partnerships(const GameState& state,
         if (!committee_works.insert(work_id).second) {
             error("INV-13 同一作品存在多个委员会: " + work_id);
         }
-        if (!committee.at("members").is_array() || committee.at("members").empty()) {
-            error("INV-13 Committee.members 必须是非空数组: " + id);
+        std::optional<bool> member_share_shape;
+        std::int64_t member_share_sum = 0;
+        if (!committee.at("members").is_array()) {
+            error("INV-13 Committee.members 必须是数组: " + id);
+        } else if (committee.at("members").empty()) {
+            const Project* member_work = find_work(state, work_id);
+            if (member_work == nullptr || member_work->mode != "committee" ||
+                !member_work->offer.contains("fixed_prelaunch_cost") ||
+                member_work->investment.value("percent", 0) != 100) {
+                error("INV-13 Committee.members 必须为非空数组: " + id);
+            } else {
+                member_share_shape = true;
+            }
         } else {
             std::set<std::string> member_ids;
             std::set<std::string> member_channels;
-            std::optional<bool> member_share_shape;
-            std::int64_t member_share_sum = 0;
             for (const auto& member : committee.at("members")) {
                 const bool has_share = member.is_object() && member.contains("share_bps");
                 if (member_share_shape && *member_share_shape != has_share) {
