@@ -5377,7 +5377,8 @@ std::string start_work(const std::string& input) {
         if (mode == "contract" && !committee_ids.empty()) {
             return encode(error_body("INVALID_INPUT", "承制模式不需要委员会成员"));
         }
-        if (mode == "committee" && committee_ids.empty() && percent != 100) {
+        if (mode == "committee" && committee_ids.empty() &&
+            (percent != 100 || !snapshot.contains("fixed_prelaunch_cost"))) {
             return encode(error_body("INVALID_INPUT", "委员会模式至少需要一名成员"));
         }
 

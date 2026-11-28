@@ -3762,6 +3762,12 @@ test('M4：拒绝商业输入半对、非法抽成和委员会混合份额', () 
     assert.equal(result.error?.code, 'INVALID_INPUT')
     assert.equal('state' in result, false)
   }
+  const legacyZero = structuredClone(base)
+  const legacyZeroResult = call('start_work', {
+    state: legacyZero, offer_id: 'offer_01', mode: 'committee', percent: 100, committee_partner_ids: []
+  })
+  assert.equal(legacyZeroResult.error?.code, 'INVALID_INPUT')
+  assert.equal('state' in legacyZeroResult, false)
   const state = m4Fixture()
   delete state.committees[0].members[1].share_bps
   rejectPartnershipState(state, /share_bps|份额/)

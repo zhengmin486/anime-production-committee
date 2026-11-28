@@ -107,6 +107,11 @@ describe('v4 M4 商业结算契约', () => {
   })
 
   it('前置成本现金、池扣除与渠道净额必须同源一致', () => {
+    const withTvService = m4Work()
+    withTvService.finance_summary.costs.distribution = 401
+    withTvService.finance_summary.total_costs = 1401
+    withTvService.finance_summary.profit = -661
+    expect(isV4WorkRecord(withTvService)).toBe(true)
     expect(isV4WorkRecord(changed(m4Work(), 'finance_summary.costs.distribution', 100))).toBe(false)
     expect(isV4WorkRecord(changed(m4Work(), 'channel_breakdown.0.net', 800))).toBe(false)
     expect(isV4WorkRecord(changed(m4Work(), 'fixed_prelaunch_cost_waived', 1))).toBe(false)
