@@ -2971,8 +2971,9 @@ test('M3 hire_temporary：报酬、合同、周薪、弹性工位与延期同步
   assert.deepEqual(state.staff.find((entry) => entry.id === candidateId).temporary_contract,
     { work_id: 'work_01', start_week: 0, end_week: 26 })
   assert.equal(state.finance.entries.filter((entry) => entry.category === 'temporary').length, 1)
+  const replacementId = addTemporaryCandidate(state, 'temp_capacity_overflow').id
   assert.equal(call('hire_temporary', {
-    state, work_id: 'work_01', candidate_id: prepareTemporaryCandidate(state)
+    state, work_id: 'work_01', candidate_id: replacementId
   }).error.code, 'CAPACITY_EXCEEDED')
   const hiredTemporary = state.staff.find((entry) => entry.id === candidateId)
   const coreSalary = state.staff.filter((entry) => entry.employment === 'core')
@@ -4799,7 +4800,7 @@ test('hire_core：解包入册、包装字段不残留、签约费流水', () =>
   assert.deepEqual(hired, candidate.staff)
   assert.equal('expires_week' in hired, false)
   assert.equal('origin' in hired, false)
-  assert.equal(result.state.recruitment.pool.length, 6)
+  assert.equal(result.state.recruitment.pool.length, 5)
   assert.ok(!result.state.recruitment.pool.some((entry) => entry.staff.id === candidate.staff.id))
   const entry = result.state.finance.entries.find((item) => item.id === `w0.salary.${candidate.staff.id}.signing`)
   assert.equal(entry.category, 'salary')
