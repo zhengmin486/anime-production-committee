@@ -3722,19 +3722,28 @@ test('M4：强制终局同时有商业收入和扣罚时，先付固定成本再
 test('M4：强制终局按扣费后公司分账封顶实付，零现金也不透支', () => {
   let state = m4Fixture({ fixed: 6000 })
   keepChannels(state, ['domestic_streaming'])
-  setChannelGross(state, 'domestic_streaming', 26667)
+  setChannelGross(state, 'domestic_streaming', 16000)
   completeWork(state, 'work_01', 80)
+  for (const item of allItems(state, 'work_01')) if (item.is_gate) item.work_done = 0
   state = forceCash(state, 0)
   const closing = ok('advance_week', { state }).state
   assert.equal(closing.company.status, 'closing')
   const settled = ok('finalize_delivery', { state: closing, work_id: 'work_01' })
   const record = settled.state.archive.works[0]
-  assert.equal(record.committee_pool, 10667)
-  assert.equal(record.commercial_allocations.find((entry) => entry.participant_id === 'company_01').amount, 5333)
-  assert.equal(record.fixed_prelaunch_cost_paid, 5333)
-  assert.equal(record.fixed_prelaunch_cost_waived, 667)
-  assert.equal(record.finance_summary.costs.distribution, 5333)
+  assert.equal(record.committee_pool, 6400)
+  assert.equal(record.commercial_allocations.find((entry) => entry.participant_id === 'company_01').amount, 3200)
+  assert.equal(record.fixed_prelaunch_cost_paid, 3200)
+  assert.equal(record.fixed_prelaunch_cost_waived, 2800)
+  assert.equal(record.finance_summary.costs.distribution, 3200)
   assert.equal(settled.state.finance.balance, 0)
+  const settledHash = ok('hash_state', { state: settled.state }).hash
+  const entryCount = settled.state.finance.entries.length
+  const repeated = call('finalize_delivery', { state: settled.state, work_id: 'work_01' })
+  assert.equal(repeated.error?.code, 'COMPANY_ENDED')
+  assert.equal('state' in repeated, false)
+  assert.equal(ok('hash_state', { state: settled.state }).hash, settledHash)
+  assert.equal(settled.state.finance.entries.length, entryCount)
+  assert.equal(settled.state.archive.works.length, 1)
 })
 
 test('M4：中止不产生商业收入或前置成本支出', () => {
@@ -3877,7 +3886,7 @@ test('M4：旧企划与旧委员会保持两份额结算，新归档拒绝不一
   for (const [index, mutate] of probes.entries()) {
     const probe = structuredClone(state)
     mutate(probe.archive.works[0])
-    const result = call('hash_state', { state: probe })
+    const result = call('advance_week', { state: probe })
     assert.equal(result.error?.code, 'INVALID_STATE', `archive probe ${index}`)
     assert.match(result.error.message, /INV-22/)
     assert.equal('state' in result, false)
@@ -3895,7 +3904,7 @@ test('M4：旧企划与旧委员会保持两份额结算，新归档拒绝不一
   ]) {
     const probe = structuredClone(state)
     mutate(probe)
-    const result = call('hash_state', { state: probe })
+    const result = call('advance_week', { state: probe })
     assert.equal(result.error?.code, 'INVALID_STATE')
     assert.match(result.error.message, /INV-22.*前置成本实付与流水不一致/)
   }
