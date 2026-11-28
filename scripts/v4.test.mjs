@@ -3626,23 +3626,24 @@ test('M4：外部代理费替换渠道抽成，不叠加；BD 独立且不承担
   assert.equal(bd.owner, 'company')
   assert.equal(report.fixed_prelaunch_cost, 101)
   assert.equal(report.fixed_prelaunch_cost_paid, 101)
-  assert.equal(report.committee_pool, 5298)
-  assert.equal(report.company_received, bd.net + 2649)
+  assert.equal(report.committee_pool, 5399)
+  assert.equal(report.company_received, bd.net + 2700)
 })
 
 test('M4：TV 外部代理费可非零，并替换恒零的 Offer 渠道抽成', () => {
   let state = m4Fixture({ fixed: 101, overhead: { ...zeroOverhead(), tv: 0 }, partners: ['partner_stream'] })
   state.company.reputation = 100
   keepChannels(state, ['tv'])
-  setChannelGross(state, 'tv', 1000)
+  setChannelGross(state, 'tv', 1001)
   completeWork(state, 'work_01', 80)
   const delivered = ok('deliver_work', { state, work_id: 'work_01' })
   const line = delivered.report.channels[0]
+  assert.equal(line.gross, 1001)
   assert.equal(line.agency_fee_permille, 450)
   assert.equal(line.channel_fee_permille, 4500)
   assert.equal(line.channel_fee, 450)
-  assert.equal(line.net, 449)
-  assert.equal(delivered.report.committee_pool, 449)
+  assert.equal(line.net, 450)
+  assert.equal(delivered.report.committee_pool, 450)
   assert.equal(delivered.state.archive.works[0].fixed_prelaunch_cost_paid, 101)
 })
 
@@ -3721,17 +3722,18 @@ test('M4：强制终局同时有商业收入和扣罚时，先付固定成本再
 test('M4：强制终局按扣费后公司分账封顶实付，零现金也不透支', () => {
   let state = m4Fixture({ fixed: 6000 })
   keepChannels(state, ['domestic_streaming'])
-  setChannelGross(state, 'domestic_streaming', 16000)
+  setChannelGross(state, 'domestic_streaming', 26667)
+  completeWork(state, 'work_01', 80)
   state = forceCash(state, 0)
   const closing = ok('advance_week', { state }).state
   assert.equal(closing.company.status, 'closing')
   const settled = ok('finalize_delivery', { state: closing, work_id: 'work_01' })
   const record = settled.state.archive.works[0]
-  assert.equal(record.committee_pool, 10500)
-  assert.equal(record.commercial_allocations.find((entry) => entry.participant_id === 'company_01').amount, 5250)
-  assert.equal(record.fixed_prelaunch_cost_paid, 5500)
-  assert.equal(record.fixed_prelaunch_cost_waived, 500)
-  assert.equal(record.finance_summary.costs.distribution, 5500)
+  assert.equal(record.committee_pool, 10667)
+  assert.equal(record.commercial_allocations.find((entry) => entry.participant_id === 'company_01').amount, 5333)
+  assert.equal(record.fixed_prelaunch_cost_paid, 5333)
+  assert.equal(record.fixed_prelaunch_cost_waived, 667)
+  assert.equal(record.finance_summary.costs.distribution, 5333)
   assert.equal(settled.state.finance.balance, 0)
 })
 
@@ -3872,11 +3874,11 @@ test('M4：旧企划与旧委员会保持两份额结算，新归档拒绝不一
     (record) => { delete record.channel_breakdown[0].channel_fee_permille },
     (record) => { delete record.channel_breakdown[0].channel_fee; delete record.channel_breakdown[0].channel_fee_permille }
   ]
-  for (const mutate of probes) {
+  for (const [index, mutate] of probes.entries()) {
     const probe = structuredClone(state)
     mutate(probe.archive.works[0])
     const result = call('hash_state', { state: probe })
-    assert.equal(result.error?.code, 'INVALID_STATE')
+    assert.equal(result.error?.code, 'INVALID_STATE', `archive probe ${index}`)
     assert.match(result.error.message, /INV-22/)
     assert.equal('state' in result, false)
   }

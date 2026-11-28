@@ -513,6 +513,25 @@ describe('v4 GameState 关键不变式', () => {
     expect(isV4GameState(legacy)).toBe(false)
   })
 
+  it('接受 M4 公司独资的活跃和归档空成员委员会', () => {
+    const active = withCommittee()
+    active.works[0].investment.percent = 100
+    active.committees[0].members = []
+    active.partners = []
+    expect(isV4GameState(active)).toBe(true)
+    active.works[0].investment.percent = 99
+    expect(isV4GameState(active)).toBe(false)
+
+    const archived = archivedM4State()
+    archived.archive.works[0].mode = 'committee'
+    archived.archive.works[0].investment_percent = 100
+    archived.archive.works[0].commercial_allocations = [{ participant_id: 'company_01', share_bps: 10000, amount: 0 }]
+    archived.committees = [{
+      id: 'committee_01', work_id: 'work_01', formed_week: 0, status: 'closed', closed_week: 26, members: [],
+    }]
+    expect(isV4GameState(archived)).toBe(true)
+  })
+
   it('归档 distribution 与前置成本流水必须逐作品精确对账', () => {
     expect(isV4GameState(archivedM4State())).toBe(true)
     const duplicate = archivedM4State()

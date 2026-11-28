@@ -646,7 +646,7 @@ export const isV4GameState = (value: unknown): value is V4GameState => {
     const companyPercent = work?.investment.percent ?? record?.investment_percent
     const shareShape = committee.members.map((member) => Object.hasOwn(member, 'share_bps'))
     if (shareShape.some(Boolean) && !shareShape.every(Boolean)) return false
-    const hasShares = shareShape[0] === true
+    const hasShares = shareShape.length === 0 ? m4Project : shareShape[0] === true
     if (hasShares !== m4Project) return false
     if (committee.members.length === 0) {
       if (!m4Project || companyPercent !== 100) return false
