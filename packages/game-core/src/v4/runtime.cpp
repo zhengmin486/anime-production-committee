@@ -99,10 +99,6 @@ bool valid_commercial_offer_inputs(const Json& offer) {
 
 Json freeze_commercial_offer_inputs(const Json& source, std::int64_t budget) {
     Json offer = source;
-    if (!offer.contains("fixed_prelaunch_cost") &&
-        !offer.contains("channel_overhead_bps")) {
-        return offer;
-    }
     if (!offer.contains("fixed_prelaunch_cost")) {
         offer["fixed_prelaunch_cost"] = budget * kFixedPrelaunchCostPermille / 1000;
     }
@@ -1118,8 +1114,31 @@ bool archive_string_array(const Json& value, bool nonempty, const std::string& p
     return true;
 }
 
-std::vector<std::int64_t> largest_remainder(const std::vector<std::int64_t>& weights,
-                                            std::int64_t total);
+std::vector<std::int64_t> archive_largest_remainder(const std::vector<std::int64_t>& weights,
+                                                    std::int64_t total) {
+    std::vector<std::int64_t> shares(weights.size(), 0);
+    std::int64_t weight_sum = 0;
+    for (const auto weight : weights) {
+        if (weight < 0 || !archive_add(weight_sum, weight) || total < 0) return {};
+    }
+    if (total == 0 || weight_sum == 0) return shares;
+    std::vector<std::pair<std::int64_t, std::size_t>> remainders;
+    std::int64_t assigned = 0;
+    for (std::size_t i = 0; i < weights.size(); ++i) {
+        if (total != 0 && weights[i] > std::numeric_limits<std::int64_t>::max() / total) return {};
+        const std::int64_t numerator = weights[i] * total;
+        shares[i] = numerator / weight_sum;
+        assigned += shares[i];
+        remainders.emplace_back(numerator % weight_sum, i);
+    }
+    std::sort(remainders.begin(), remainders.end(), [](const auto& a, const auto& b) {
+        return a.first != b.first ? a.first > b.first : a.second < b.second;
+    });
+    for (std::int64_t i = 0; i < total - assigned; ++i) {
+        shares[remainders[static_cast<std::size_t>(i)].second] += 1;
+    }
+    return shares;
+}
 
 bool archive_work_record(const Json& record, const std::string& company_id, std::int64_t company_week,
                          const std::function<void(const std::string&, const char*)>& claim_id,
@@ -1444,7 +1463,7 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
             error("INV-22 " + path + ".commercial_allocations 对账失败: " + id);
             return false;
         }
-        const auto expected_allocations = largest_remainder(
+        const auto expected_allocations = archive_largest_remainder(
             allocation_weights, record.at("committee_pool").get<std::int64_t>());
         if (expected_allocations.size() != allocation_amounts.size() ||
             !std::equal(expected_allocations.begin(), expected_allocations.end(), allocation_amounts.begin()) ||
@@ -5493,21 +5512,14 @@ std::string start_work(const std::string& input) {
         if (mode == "committee") {
             committee_id = next_id(state, "committee_", static_cast<int>(state.committees.size()));
             Json member_json = Json::array();
-            const bool m4_committee = work.offer.contains("fixed_prelaunch_cost");
-            if (m4_committee) {
-                const std::int64_t partner_share_total = static_cast<std::int64_t>(100 - percent) * 100;
-                const auto partner_shares = largest_remainder(
-                    std::vector<std::int64_t>(members.size(), 1), partner_share_total);
-                if (partner_shares.size() != members.size()) return encode(error_body("INTERNAL_ERROR", "委员会成员份额分配失败"));
-                for (std::size_t i = 0; i < members.size(); ++i) {
-                    member_json.push_back(Json{{"partner_id", members[i].first},
-                                               {"channel", members[i].second},
-                                               {"share_bps", partner_shares[i]}});
-                }
-            } else {
-                for (const auto& member : members) {
-                    member_json.push_back(Json{{"partner_id", member.first}, {"channel", member.second}});
-                }
+            const std::int64_t partner_share_total = static_cast<std::int64_t>(100 - percent) * 100;
+            const auto partner_shares = largest_remainder(
+                std::vector<std::int64_t>(members.size(), 1), partner_share_total);
+            if (partner_shares.size() != members.size()) return encode(error_body("INTERNAL_ERROR", "委员会成员份额分配失败"));
+            for (std::size_t i = 0; i < members.size(); ++i) {
+                member_json.push_back(Json{{"partner_id", members[i].first},
+                                           {"channel", members[i].second},
+                                           {"share_bps", partner_shares[i]}});
             }
             state.committees.push_back(Json{{"id", committee_id},
                                             {"work_id", work_id},

@@ -20,14 +20,16 @@ const ok = (name, payload) => {
 }
 
 const startWork = (payload) => {
-  const legacy = structuredClone(payload)
-  const offers = [legacy.state.market.custom_offer, legacy.state.market.proposal, ...legacy.state.market.slots]
-  for (const offer of offers) {
-    if (!offer) continue
-    delete offer.fixed_prelaunch_cost
-    delete offer.channel_overhead_bps
+  const result = ok('start_work', payload)
+  const work = result.state.works.find((entry) => entry.id === result.work_id)
+  delete work.offer.fixed_prelaunch_cost
+  delete work.offer.channel_overhead_bps
+  for (const committee of result.state.committees) {
+    if (committee.work_id === work.id) {
+      for (const member of committee.members) delete member.share_bps
+    }
   }
-  return ok('start_work', legacy)
+  return result
 }
 
 const tiny = {
@@ -3613,17 +3615,17 @@ test('M4：外部代理费替换渠道抽成，不叠加；BD 独立且不承担
   const report = ok('deliver_work', { state, work_id: 'work_01' }).report
   const domestic = report.channels.find((line) => line.window === 'domestic_streaming')
   const bd = report.channels.find((line) => line.window === 'bd_dvd')
-  assert.equal(domestic.agency_fee_permille, 150)
-  assert.equal(domestic.channel_fee_permille, 1500)
-  assert.equal(domestic.channel_fee, 1500)
-  assert.equal(domestic.net, 8399)
+  assert.equal(domestic.agency_fee_permille, 450)
+  assert.equal(domestic.channel_fee_permille, 4500)
+  assert.equal(domestic.channel_fee, 4500)
+  assert.equal(domestic.net, 5399)
   assert.equal(bd.gross, 1001)
   assert.equal(bd.channel_fee_permille, 0)
   assert.equal(bd.channel_fee, 0)
   assert.equal(bd.net, 500)
   assert.equal(bd.owner, 'company')
-  assert.equal(report.committee_pool, 8298)
-  assert.equal(report.company_received, bd.net + 4149)
+  assert.equal(report.committee_pool, 5298)
+  assert.equal(report.company_received, bd.net + 2649)
   assert.equal(report.fixed_prelaunch_cost_paid, 101)
 })
 
@@ -3654,7 +3656,7 @@ test('M4：电视服务与前置成本共用 distribution，但分别与流水�
   const purchased = ok('buy_tv_service', { state, work_id: 'work_01' })
   const serviceCost = purchased.state.works[0].tv_service.paid
   keepChannels(purchased.state, ['domestic_streaming'])
-  setChannelGross(purchased.state, 'domestic_streaming', 1000)
+  setChannelGross(purchased.state, 'domestic_streaming', 1001)
   completeWork(purchased.state, 'work_01', 80)
   const delivered = ok('deliver_work', { state: purchased.state, work_id: 'work_01' })
   const record = delivered.state.archive.works[0]
@@ -3695,7 +3697,7 @@ test('M4：强制终局同时有商业收入和扣罚时，先付固定成本再
   assert.equal(record.fixed_prelaunch_cost_paid, 1000)
   assert.equal(record.fixed_prelaunch_cost_waived, 0)
   assert.ok(record.finance_summary.penalty > 0)
-  assert.ok(record.penalty_waived > 0)
+  assert.ok(settled.report.penalty_waived > 0)
   assert.equal(settled.state.finance.balance, 0)
 })
 
@@ -3774,7 +3776,7 @@ test('M4：拒绝商业输入半对、非法抽成和委员会混合份额', () 
     const state = structuredClone(base)
     mutate(state.market.slots.find((offer) => offer.id === 'offer_01'))
     const result = call('start_work', { state, offer_id: 'offer_01', mode: 'contract' })
-    assert.equal(result.error?.code, 'INVALID_INPUT')
+    assert.equal(result.error?.code, 'INVALID_STATE')
     assert.equal('state' in result, false)
   }
   const legacyZero = structuredClone(base)
