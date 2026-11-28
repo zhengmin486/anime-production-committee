@@ -163,6 +163,21 @@ const exactFieldsWithOptional = (value: unknown, required: readonly string[], op
   return Object.keys(value).every((field) => allowed.has(field))
 }
 const arrayOf = <T>(value: unknown, guard: (item: unknown) => item is T): value is T[] => Array.isArray(value) && value.every(guard)
+const largestRemainder = (weights: readonly number[], total: number): bigint[] => {
+  const weightSum = weights.reduce((sum, weight) => sum + BigInt(weight), 0n)
+  const shares = weights.map(() => 0n)
+  const pool = BigInt(total)
+  if (pool === 0n || weightSum === 0n) return shares
+  const remainders = weights.map((weight, index) => {
+    const numerator = BigInt(weight) * pool
+    shares[index] = numerator / weightSum
+    return { remainder: numerator % weightSum, index }
+  })
+  const assigned = shares.reduce((sum, share) => sum + share, 0n)
+  remainders.sort((a, b) => a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1)
+  for (let i = 0; i < Number(pool - assigned); i++) shares[remainders[i].index] += 1n
+  return shares
+}
 
 const ratingOf = (score: number): V4WorkRating => score >= 85 ? 'S' : score >= 75 ? 'A' : score >= 65 ? 'B' : score >= 50 ? 'C' : 'D'
 
@@ -272,6 +287,11 @@ export const isV4WorkRecord = (value: unknown): value is V4WorkRecord => {
   const shareSum = allocations.reduce((sum, entry) => sum + entry.share_bps, 0)
   if (!Number.isSafeInteger(allocationSum) || !Number.isSafeInteger(shareSum) || allocationSum !== value.committee_pool) return false
   if (value.mode === 'contract' ? allocations.length !== 0 : shareSum !== 10000) return false
+  const expectedAllocations = largestRemainder(allocations.map((entry) => entry.share_bps), value.committee_pool)
+  if (expectedAllocations.some((amount, index) => amount !== BigInt(allocations[index].amount))) return false
+  const companyAmount = value.finance_summary.commercial_share - value.bd_revenue
+  if (value.mode === 'committee' && !allocations.some((entry) =>
+    entry.share_bps === Number(value.investment_percent) * 100 && entry.amount === companyAmount)) return false
   if ((value.finance_summary.costs.distribution ?? 0) < value.fixed_prelaunch_cost_paid) return false
   if (!value.channel_breakdown.every((line) => Object.hasOwn(line, 'channel_fee_permille') && Object.hasOwn(line, 'channel_fee'))) return false
   const fixedDeduction = value.channel_breakdown.filter(({ window }) => window !== 'bd_dvd')

@@ -1118,6 +1118,9 @@ bool archive_string_array(const Json& value, bool nonempty, const std::string& p
     return true;
 }
 
+std::vector<std::int64_t> largest_remainder(const std::vector<std::int64_t>& weights,
+                                            std::int64_t total);
+
 bool archive_work_record(const Json& record, const std::string& company_id, std::int64_t company_week,
                          const std::function<void(const std::string&, const char*)>& claim_id,
                          const std::function<void(const std::string&)>& error) {
@@ -1405,6 +1408,8 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
         std::int64_t investor_sum = 0;
         std::optional<std::int64_t> company_allocation;
         std::string previous_id;
+        std::vector<std::int64_t> allocation_weights;
+        std::vector<std::int64_t> allocation_amounts;
         for (const auto& allocation : allocations) {
             if (!archive_exact_fields(allocation, {"participant_id", "share_bps", "amount"}) ||
                 !archive_text(allocation.at("participant_id")) || !archive_integer(allocation.at("share_bps"), 0, 10000) ||
@@ -1419,6 +1424,8 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
             }
             previous_id = participant_id;
             const auto amount = allocation.at("amount").get<std::int64_t>();
+            allocation_weights.push_back(allocation.at("share_bps").get<std::int64_t>());
+            allocation_amounts.push_back(amount);
             if (!archive_add(allocation_sum, amount) || !archive_add(share_sum, allocation.at("share_bps").get<std::int64_t>())) {
                 error("INV-22 " + path + ".commercial_allocations[] 合计溢出: " + id);
                 return false;
@@ -1435,6 +1442,15 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
                     *company_allocation != commercial_share - record.at("bd_revenue").get<std::int64_t>())
                  : (!allocations.empty() || share_sum != 0))) {
             error("INV-22 " + path + ".commercial_allocations 对账失败: " + id);
+            return false;
+        }
+        const auto expected_allocations = largest_remainder(
+            allocation_weights, record.at("committee_pool").get<std::int64_t>());
+        if (expected_allocations.size() != allocation_amounts.size() ||
+            !std::equal(expected_allocations.begin(), expected_allocations.end(), allocation_amounts.begin()) ||
+            (record.at("mode") == "committee" &&
+             (!company_allocation || *company_allocation != record.at("investment_percent").get<std::int64_t>() * 100))) {
+            error("INV-22 " + path + ".commercial_allocations 最大余数或公司份额对账失败: " + id);
             return false;
         }
     }
@@ -5477,14 +5493,21 @@ std::string start_work(const std::string& input) {
         if (mode == "committee") {
             committee_id = next_id(state, "committee_", static_cast<int>(state.committees.size()));
             Json member_json = Json::array();
-            const std::int64_t partner_share_total = static_cast<std::int64_t>(100 - percent) * 100;
-            const auto partner_shares = largest_remainder(
-                std::vector<std::int64_t>(members.size(), 1), partner_share_total);
-            if (partner_shares.size() != members.size()) return encode(error_body("INTERNAL_ERROR", "委员会成员份额分配失败"));
-            for (std::size_t i = 0; i < members.size(); ++i) {
-                member_json.push_back(Json{{"partner_id", members[i].first},
-                                           {"channel", members[i].second},
-                                           {"share_bps", partner_shares[i]}});
+            const bool m4_committee = work.offer.contains("fixed_prelaunch_cost");
+            if (m4_committee) {
+                const std::int64_t partner_share_total = static_cast<std::int64_t>(100 - percent) * 100;
+                const auto partner_shares = largest_remainder(
+                    std::vector<std::int64_t>(members.size(), 1), partner_share_total);
+                if (partner_shares.size() != members.size()) return encode(error_body("INTERNAL_ERROR", "委员会成员份额分配失败"));
+                for (std::size_t i = 0; i < members.size(); ++i) {
+                    member_json.push_back(Json{{"partner_id", members[i].first},
+                                               {"channel", members[i].second},
+                                               {"share_bps", partner_shares[i]}});
+                }
+            } else {
+                for (const auto& member : members) {
+                    member_json.push_back(Json{{"partner_id", member.first}, {"channel", member.second}});
+                }
             }
             state.committees.push_back(Json{{"id", committee_id},
                                             {"work_id", work_id},

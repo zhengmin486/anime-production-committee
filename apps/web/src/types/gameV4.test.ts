@@ -103,6 +103,11 @@ describe('v4 M4 商业结算契约', () => {
     ]))).toBe(false)
     expect(isV4WorkRecord(changed(m4Work(), 'commercial_allocations.1.participant_id', 'company_01'))).toBe(false)
     expect(isV4WorkRecord(changed(m4Work(), 'commercial_allocations.0.amount', 241))).toBe(false)
+    expect(isV4WorkRecord(changed(m4Work(), 'commercial_allocations', [
+      m4Work().commercial_allocations![0],
+      { ...m4Work().commercial_allocations![1], amount: 279 },
+      { ...m4Work().commercial_allocations![2], amount: 280 },
+    ]))).toBe(false)
     expect(isV4WorkRecord(changed(m4Work(), 'commercial_allocations.0.share_bps', 2999))).toBe(false)
   })
 

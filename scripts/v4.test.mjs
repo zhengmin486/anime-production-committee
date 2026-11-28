@@ -3513,7 +3513,7 @@ function setChannelGross(state, window, target) {
   const factors = [line.quality_factor, line.heat_factor, line.reputation_factor, line.tv_multiplier]
   const grossAt = (potential) => factors.reduce((gross, factor) => Math.floor(gross * factor / 1000), potential)
   let low = 1
-  let high = target
+  let high = Math.max(target * 100, target)
   while (low < high) {
     const middle = Math.floor((low + high) / 2)
     if (grossAt(middle) >= target) high = middle
@@ -3535,6 +3535,21 @@ test('M4：新立项冻结默认前置成本、六渠道抽成与逐伙伴份额
     domestic_streaming: 1500, overseas: 2500, merchandise: 2000, music: 1500, tv: 0, bd_dvd: 0
   })
   assert.deepEqual(state.committees[0].members.map((member) => member.share_bps), [2500, 2500])
+})
+
+test('M4 兼容：旧企划立项不写 share_bps，净池 6 仍按公司 10% 两份额分得 1', () => {
+  const started = startWork({
+    state: funded(ok('initialize', { seed: 7 }).state), offer_id: 'offer_01', mode: 'committee', percent: 10,
+    committee_partner_ids: ['partner_tv', 'partner_stream']
+  })
+  assert.equal(started.state.committees[0].members.every((member) => !Object.hasOwn(member, 'share_bps')), true)
+  keepChannels(started.state, ['domestic_streaming'])
+  setChannelGross(started.state, 'domestic_streaming', 6)
+  completeWork(started.state, 'work_01', 80)
+  const delivered = ok('deliver_work', { state: started.state, work_id: 'work_01' })
+  assert.equal(delivered.report.committee_pool, 6)
+  assert.equal(delivered.report.commercial_share, 1)
+  assert.equal(Object.hasOwn(delivered.state.archive.works[0], 'commercial_allocations'), false)
 })
 
 test('M4：毛收入 1003、渠道费 100、前置成本 101，余数按伙伴 id 字典序分配', () => {
@@ -3794,6 +3809,11 @@ test('M4：旧企划与旧委员会保持两份额结算，新归档拒绝不一
     (record) => { record.commercial_allocations.reverse() },
     (record) => { record.commercial_allocations[1].participant_id = record.commercial_allocations[0].participant_id },
     (record) => { record.commercial_allocations[0].amount += 1 },
+    (record) => {
+      const partnerAmount = record.commercial_allocations[1].amount
+      record.commercial_allocations[1].amount = record.commercial_allocations[2].amount
+      record.commercial_allocations[2].amount = partnerAmount
+    },
     (record) => { record.commercial_allocations[0].share_bps -= 1 },
     (record) => { record.channel_breakdown[0].channel_fee += 1 },
     (record) => { delete record.channel_breakdown[0].channel_fee_permille },
