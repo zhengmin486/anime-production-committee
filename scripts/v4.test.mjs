@@ -3817,6 +3817,10 @@ test('M4：旧企划与旧委员会保持两份额结算，新归档拒绝不一
       record.commercial_allocations[2].amount = partnerAmount
     },
     (record) => { record.commercial_allocations[0].share_bps -= 1 },
+    (record) => {
+      record.commercial_allocations[0].share_bps += 1
+      record.commercial_allocations[1].share_bps -= 1
+    },
     (record) => { record.channel_breakdown[0].channel_fee += 1 },
     (record) => { delete record.channel_breakdown[0].channel_fee_permille },
     (record) => { delete record.channel_breakdown[0].channel_fee; delete record.channel_breakdown[0].channel_fee_permille }
