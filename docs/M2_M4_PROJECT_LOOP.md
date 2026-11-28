@@ -1,6 +1,6 @@
 # M2 项目全链路 + M4 商业结算（实现说明）
 
-> 状态：**当前实现，未完成里程碑验收**。M2 主链路（立项 → 制作 → 正常/到期/中止结算 → 公司关闭 → Archive → 财务）与 M4 商业结算核心（委员会、投资、六窗口、分成、伙伴关系）已落地；M4-A 的 Partner/Committee 强契约、INV-13 生命周期与顺序无关哈希已接入。INV-27 监督岗位、§14.7 八阶段周结算与 INV-29 到期默认分支已接入。中止处罚/履历与终局 pending 默认分支已按 DEC-PROJECT-001 实现；事件升级载荷仍待独立工作树收尾，融资、M3 供应商/市场刷新仍是缺口。
+> 状态：**M2 已具备自动化验收出口，待 Issue #53 复核关闭；M4 尚未完成里程碑验收。** M2 主链路（立项 → 制作 → 正常/到期/中止结算 → 公司关闭 → Archive → 财务）与 M4 商业结算核心（委员会、投资、六窗口、分成、伙伴关系）已落地；M4-A 的 Partner/Committee 强契约、INV-13 生命周期与顺序无关哈希已接入。INV-27 监督岗位按 D-03 70/70 双门槛实施，§14.7 八阶段周结算与 INV-29 到期默认分支已接入。事件升级、公司级事件校验与 P1-G2 领域 owner helper 已收口；融资、M3 市场竞争内容仍是后续缺口。
 > 契约依据：[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md) 命令 2/10/15/16/20/21/22、§7；[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md) §7.3.6/§9.3/§10.1/§10.3/§10.6；[DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) M2/M4。
 
 ## 1. 已实现命令
@@ -24,22 +24,13 @@
 
 ## 2. 企划与伙伴（M2 固定 fixture）
 
-`initialize` 建立 3 名员工、3 个合作伙伴、4 个企划槽：
+`initialize` 建立 4 名核心员工、4 个企划槽，并初始化供应商、合作伙伴与招聘池；开局现金 14,000,000、核心编制 4。市场企划携带蓝图、预算、工期、目标质量与定金快照，`start_work` 消费对应槽位。TV-小使用 `tv_standard`（10 集 / 170,000,000 / Q_min 65），完整十二集验收使用 `tv_medium`（12 集 / 200,000,000 / Q_min 68）。
 
-| 企划 | 题材 | 预算 | 工期 | 开放窗口（基线） | 可用模式 |
-| --- | --- | --- | --- | --- | --- |
-| offer_01 星海邮差 | sf | 120 万 | 26 周 | 国内配信、电视 | contract / committee |
-| offer_02 雨夜食堂 | drama | 90 万 | 24 周 | 国内配信 | contract / committee |
-| offer_03 机甲夏令营 | family | 150 万 | 30 周 | 国内配信、周边、电视 | committee |
-| offer_04 无声的告白 | romance | 70 万 | 20 周 | 国内配信 | contract / committee |
-
-伙伴：`partner_tv`（电视窗口）、`partner_stream`（国内配信）、`partner_pub`（出版社/IP 伙伴，不占商业窗口），关系初始 50，`status=known`。
-
-> 这是 M2 允许的固定 fixture；M3 必须用市场刷新/竞争产生企划，并接入供应商目录，不得把 fixture 当成玩法来源。
+> M2 允许固定 fixture 证明纵向切片；当前市场已能生成正常 `source=market` 企划。企划竞争内容、供应商数量与经济分布仍由 M3/M7 推进，不得把结构验收称为平衡验收。
 
 ## 3. 蓝图目录
 
-`docs/blueprints/*.blueprint.json` 在构建期先跑 `validate-blueprint.mjs`，再打包成 `blueprint_catalog_generated.cpp`；运行时 `blueprint::find(id)` 取模板。`start_work` 按 `workload_scale_permille` 缩放 `work_total`，不改 `deliver_at`；实例化不消耗随机。
+`docs/blueprints/*.blueprint.json` 在构建期先跑 `validate-blueprint.mjs`，再打包成 `blueprint_catalog_generated.cpp`；运行时 `blueprint::find(id)` 取模板。当前目录包含 `tv_standard`（10 集 / 125 项 / 25,800 点）与 `tv_medium`（12 集 / 149 项 / 30,000 点）。`start_work` 按 `workload_scale_permille` 缩放 `work_total`，不改 `deliver_at`；实例化不消耗随机。
 
 ## 4. 交付结算公式（收入潜力与部分经济系数仍为 `[PLACEHOLDER]`）
 
@@ -97,7 +88,7 @@ BD 公司所得 = BD 毛收入 × 50%；另 50% 为综合成本，不进入池�
 
 `Archive.company_result` 由 `finalize_company` 写入一次：`reason`（voluntary / bankrupt / time_limit）、周数、期末现金、净现金变化、作品数、最佳作品、公司评级（暂复用作品分数线）与 highlights/negatives。
 
-> 文中的“存档 round-trip”仅指 **GameState JSON 序列化往返**（含 pending 事件与哈希一致）；#49 的 SaveRecord envelope 尚未交付，不是完整存档功能。
+> 文中的“存档 round-trip”指 GameState JSON 序列化与确定性哈希往返；浏览器 SaveRecord envelope、IndexedDB 保存/读取、版本与字段守卫由前端单元测试和真实浏览器用例覆盖。状态结构变化仍须同步两端契约，旧档不静默迁移。
 
 ## 6. 状态校验（新增）
 
@@ -108,13 +99,13 @@ BD 公司所得 = BD 毛收入 × 50%；另 50% 为综合成本，不进入池�
 - Partner：精确 8 字段；类型/渠道/关系/状态合法；history 精确 4 字段，只引用已归档作品且合作周与 `end_week` 一致（INV-13）。partners / committees / members 顺序不影响规范化哈希。
 - Market：槽位 ≤4、企划预算/工期/蓝图/渠道/模式必填、热度档位合法。
 - Archive：记录 id 全局唯一、评级与 `end_reason` 枚举、`gate_completion_permille` 0..1000、结束周不晚于当前周。
-- 待处理事件：同项目至多一条；`expires_week=null` 表示非限期，限期必须落在 `triggered_week..triggered_week+7` 且带 `abandon` 默认分支；阶段 7 按 `(work_id,event_id)` 顺序只处理目标事件。升级载荷/已升级标记未冻结，当前不实现升级。交付/主动关闭前必须先处理，不得清空（DEC-EVENT-001）。
-- Project 监督岗位：每个 producing 项目恰有一名合格且 `assignment_work_id` 指向本项目的监督；开工自动定岗，调离执行原子 Swap/Replace，无替补则关键岗位锁定（INV-27）。
+- 待处理事件：同项目至多一条；`expires_week=null` 表示非限期，限期必须落在 `triggered_week..triggered_week+7` 且带 `abandon` 默认分支；阶段 7 按 `(work_id,event_id)` 顺序只处理目标事件。首次超时轻罚后升级一次，2 周后二次超时执行冻结硬罚并移除；交付/主动关闭前必须先处理，不得清空（DEC-EVENT-001/002）。公司级内容卡只允许负向资金与士气/疲劳效果，禁止写项目质量/进度，不改变 pending 形状。
+- Project 监督岗位：每个 producing 项目恰有一名在任且 `assignment_work_id` 指向本项目的监督；开工自动定岗，调离执行原子 Swap/Replace，无合格替补则关键岗位锁定。资格在任职/分配时按 D-03 校验，基础监督天然合格，演出/作画/脚本须 direction 与 management 分别达到 70；任职后能力下降不撤销资格（INV-27）。
 - 立项后 id 全局唯一（含 Archive），避免归档后复用 `work_01`。
 
 ## 7. 测试
 
-`scripts/v4.test.mjs` 共 144 条；本轮与项目闭环相关的关键用例：
+`scripts/v4.test.mjs` 覆盖项目闭环、领域边界与确定性回归；本轮与项目闭环相关的关键用例：
 
 1. 到期强制交付：未达门槛在结算周自动交付，`deadline`、按完成度扣罚、归档并移除项目；
 2. 到期交付：门槛达成按 `completed` 正常计价，不扣罚；
@@ -126,7 +117,7 @@ BD 公司所得 = BD 毛收入 × 50%；另 50% 为综合成本，不进入池�
 8. 原创草稿：缺草稿/失效/有效三种路径，以及命令 12-14 的创建/采纳/拒绝；
 9. M1 输入边界：Staff 报酬字段与 `solvency.state` 缺失返回 `INVALID_INPUT`；
 10. §14.7 预检失败：无 pending 时整周回滚、不扣款、直接 closing/bankrupt；有 pending 时按稳定顺序执行默认保守分支并结清；
-11. INV-27：开工定岗、无监督拒绝、空缺/悬空/不合格校验、关键岗位锁定与原子替补；
+11. INV-27：开工定岗、无监督拒绝、空缺/悬空/归属错配校验、关键岗位锁定与原子替补；D-03 三类转任 70/70 边界与任职后能力下降不撤销；
 12. INV-29：未到期保留、到期 abandon 快照只执行一次、多项目稳定顺序、成本封顶与阶段失败原子性；
 13. 第 520 周 pending：只执行各 pending 的默认保守分支后进入 time_limit 关闭，其余项目可继续结清并生成结局；
 14. DEC-COMM-003 非整除净池分配：取整规则未冻结时原子返回 `NOT_IMPLEMENTED`，不静默舍入、不写流水、不归档；
@@ -139,27 +130,28 @@ BD 公司所得 = BD 毛收入 × 50%；另 50% 为综合成本，不进入池�
 21. M4-A 强契约：Partner/Committee 精确载荷、成员渠道归属、active/closed 与 Archive 一致性、history 归档引用，以及 partners / committees / members 顺序无关哈希。
 22. 中止破产与 pending：先结清其他项目 pending，再复用 closing/bankrupt → finalize_delivery → finalize_company；ABORTED 记录不进入 series。
 23. 契约审计：真实 `abort_work` 场景与 aborted Archive 破坏探针验证退款、违约金、利润公式、系列豁免与 WorkRecord 载荷。
+24. P1-G2：四类事件效果经 Staff/Project owner helper，非法效果整次回滚并保留 pending，多项目隔离且同 seed 重放一致。
+25. M2 十二集出口：真实招聘与签约命令补足产能，固定 seed 完成 12/12 gate、68 份外包合同、Archive/Finance、存档往返与重放。
 
-本机 `.tools/emsdk` 可执行真实 WASM 构建；`npm run test:v4` 结果 **144/144**，`npm run audit:v4` 通过。
+本机 `.tools/emsdk` 可执行真实 WASM 构建；完整回归命令与最新结果记录在 [PROGRESS.md](PROGRESS.md)，`npm run audit:v4` 与 `npm run check:docs` 必须同批通过。
 
 ## 8. 里程碑判定（如实）
 
 | 阶段 | 已具备 | 仍缺 |
 | --- | --- | --- |
-| M2 | 立项（含原创草稿准入）、蓝图实例化、制作、正常/到期/中止结算、公司关闭/结清/结局、Archive、成本归因、事件处理、INV-27 监督岗位、INV-29 到期默认分支、终局 pending 默认分支 | 事件升级载荷、真实市场来源、12 集完整人工试玩 |
+| M2 | 立项（含原创草稿准入）、蓝图实例化、10/12 集制作、正常/到期/中止结算、公司关闭/结清/结局、Archive、成本归因、事件处理与升级、INV-27 监督岗位、INV-29 到期默认分支、终局 pending 默认分支 | 无 M2 自动化出口缺口；真实市场竞争内容属 M3，完整人工试玩与平衡属 M7 |
 | M2.5 | 预检失败整周回滚并直接破产终局（含 pending 默认分支）、中止负余额复用破产、交付结算负余额原子拒绝 | 融资/贷款与终局展开（未来更新候选） |
 | M3 | 多项目并存、人员单项目归属、遍历顺序无关 | 企划槽刷新/竞争、供应商目录与外包、520 周长跑 |
 | M4 | 委员会、投资比例、六窗口、BD 归属、净池分成、电视倍率、伙伴关系与 history、Partner/Committee 强契约与 INV-13、顺序无关哈希 | 更多伙伴/渠道类型、合作关系玩法、特殊商业机会、完整对账报表 |
 
 **结论：不能宣称 M4 已验收。** 当前是把 M4 的商业结算核心接在 M2 主链路上；M2.5/M3 的缺口不补，M4 的“产业关系”只是一条单项目结算路径。
 
-**实现口径与剩余标定**：①`closing → ended` 由“无在制项目”驱动（`end_company` 或最后一个 `finalize_delivery`）；②强制系数 600‰、扣罚 30%、评价修正 10 分、电视总费用 60 万、草稿声望门槛 120/按 scale 预算均为 `[PLACEHOLDER]`，回执统一带 `rules_status=placeholder`；③`abort_work` 已按 DEC-PROJECT-001 实现，50% 边界、15% 违约金、超额退款、委员会零增量、ABORTED 履历和负余额破产路径不再待裁决，金额整数取整与参数标定由 #60 跟进；④破产/第 520 周 pending 按冻结快照执行默认保守分支后结清，不再新增独立终局事件字段；⑤事件升级已由 DEC-EVENT-002 冻结，一次升级、同身份替换、2 周宽限与配置化惩罚的代码由独立工作树收尾；⑥演出/作画/脚本职业转任监督的 direction/management 阈值仍待 #55 标定，当前仅允许天然具备资格的 director/animation_director/production_manager 任职；⑦通用前置商业成本输入字段与非整除净池分配取整规则未冻结，当前不新增成本字段，并在非整除分配时原子拒绝。代理 45/40/35%、电视 100/115/125/130% 与 BD 公司所得 50% 已由 DEC-COMM-001/002 与 DOMAIN_ARCHITECTURE §10.6 冻结，不再列为 placeholder。
+**实现口径与剩余标定**：①`closing → ended` 由“无在制项目”驱动（`end_company` 或最后一个 `finalize_delivery`）；②强制系数 600‰、扣罚 30%、评价修正 10 分、电视总费用 60 万、草稿声望门槛 120/按 scale 预算均为 `[PLACEHOLDER]`，回执统一带 `rules_status=placeholder`；③`abort_work` 已按 DEC-PROJECT-001 实现，50% 边界、15% 违约金、超额退款、委员会零增量、ABORTED 履历和负余额破产路径不再待裁决，金额整数取整与参数标定由 #60 跟进；④破产/第 520 周 pending 按冻结快照执行默认保守分支后结清，不新增独立终局事件字段；⑤事件升级已由 DEC-EVENT-002 冻结并实现，P1-G2 效果经 Staff/Project owner helper 在同一工作副本中提交；⑥D-03 已按 #53 裁决实现：基础监督天然合格，演出/作画/脚本须 direction 与 management 分别达到 70，70/70 标记 `[M7_TEMP]`，任职后能力变化不撤销资格；⑦通用前置商业成本输入字段尚未冻结，当前不新增成本字段。代理 45/40/35%、电视 100/115/125/130% 与 BD 公司所得 50% 已由 DEC-COMM-001/002 与 DOMAIN_ARCHITECTURE §10.6 冻结，不再列为 placeholder。
 
 ## 9. 下一步
 
-1. 合入并验收事件升级实现，核对一次升级、2 周宽限、配置化惩罚与跨项目隔离；
+1. 完成 Issue #53 对十二集出口、P1-G2 与 D-03 的最终复核；
 2. 完成 #60 中止金额整数取整与数值标定，不改已冻结规则方向；
-3. M2 真实市场来源与 12 集完整人工试玩；
-4. M3 企划槽刷新 + 供应商/外包 + 520 周长跑；
-5. M4 特殊商业机会、更多伙伴渠道与关系玩法；
-6. 以上变更继续在有 emsdk 的环境跑 `npm run test:v4` 并附输出。
+3. M3 企划槽竞争内容与供应商经济平衡；
+4. M4 特殊商业机会、更多伙伴渠道与关系玩法；
+5. 以上变更继续在有 emsdk 的环境跑 `npm run test:v4` 并附输出。

@@ -104,13 +104,17 @@ int apply_outsourced_quality(WorkItem& item, int supplier_quality, int points, s
 void adjust_quality(Project& work, const std::string& stage_key, int delta);
 int add_work_points(Project& work, const std::string& stage_key, int points);
 void adjust_staff_condition(Staff& staff, int fatigue_delta, int morale_delta);
+bool apply_project_effect(Project& work, const std::string& target, const std::string& stage_key, int value);
+bool apply_staff_effect(Staff& staff, const std::string& target, int value);
 
 // ---- 磨合 ----
 bool is_supervisor(const std::string& role);
+bool can_supervise(const Staff& staff, bool appointed = false);
 // 判定是否"接手他人已开工的工作"：只看本周开始前的进度与参与者，避免同周多人协作被误判。
 // prior_work_done：本周开始前该工作项已完成量；prior_contributed：本周开始前该员工是否参与过。
-bool hands_over_item(int prior_work_done, int work_total, bool prior_contributed, const std::string& role);
-bool supervisor_switched(const Staff& staff, const std::string& work_id);
+bool hands_over_item(int prior_work_done, int work_total, bool prior_contributed, const Staff& staff,
+                     bool appointed);
+bool supervisor_switched(const Staff& staff, const std::string& work_id, bool appointed);
 int supervisor_switch_penalty(int points);
 // 项目本周团队产能系数：有监督人员换入时为 900，否则 1000。
 // 系数只在这里定义一次，避免 runtime 与内核各写一份而漂移。

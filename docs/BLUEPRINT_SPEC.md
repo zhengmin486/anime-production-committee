@@ -1,6 +1,6 @@
 # 制作蓝图规范（Blueprint Spec）
 
-> 状态：v0.5 内容契约与运行时样例；配套样例 [`blueprints/tv_standard.blueprint.json`](blueprints/tv_standard.blueprint.json)
+> 状态：v0.5 内容契约与运行时样例；配套样例 [`blueprints/tv_standard.blueprint.json`](blueprints/tv_standard.blueprint.json)、[`blueprints/tv_medium.blueprint.json`](blueprints/tv_medium.blueprint.json)
 > 上位文档：[领域架构设计](DOMAIN_ARCHITECTURE.md) §7.3；权威玩法：[DECISION_LOG](DECISION_LOG.md) DEC-PROD-001/002/003/006
 > 校验命令：`npm run validate:blueprint`
 >
@@ -40,7 +40,7 @@
 | `schema_version` | 必须为 `1` | 结构变更时升版，不与存档版本混用 |
 | `id` | 小写 snake_case，全局唯一 | 企划通过 `blueprint_id` 引用 |
 | `scale` | `ova` / `short` / `tv` / `movie` | 与企划规模一致；不一致直接拒绝 |
-| `episode_count` | 正整数；`tv_standard` 必须为 10 | 其他模板的常见集数范围只给警告，最终以对应企划矩阵为准 |
+| `episode_count` | 正整数；`tv_standard` 必须为 10、`tv_medium` 必须为 12 | 其他模板的常见集数范围只给警告，最终以对应企划矩阵为准 |
 | `work_unit` | 固定 `centi_staff_week` | 冻结枚举名；当前 v0.5 runtime 按 **1 人周 = 70 工作点** 换算，不按枚举名字面作 1/100 换算 |
 | `common[]` | 非空 | 项目级公共制作，无阶段，全部不可外包 |
 | `episode[]` | 非空，六阶段全覆盖 | 单集模板，实例化时复制 N 份 |
@@ -93,14 +93,15 @@ unlocked(item)   ⇔  ∀ dep ∈ deps: delivered(dep)
 
 ## 4. 校验器检查什么
 
-`npm run validate:blueprint` 默认校验 `docs/blueprints/tv_standard.blueprint.json`。
+`npm run validate:blueprint` 校验 `tv_standard` 与 `tv_medium` 两份蓝图；构建蓝图目录时也会逐份调用同一校验器。
 
 | 类别 | 检查 | 级别 |
 | --- | --- | --- |
 | 结构 | 必填字段、类型、取值范围、key 格式与唯一性 | 错误 |
 | 单位 | `work_unit` 必须声明 | 错误 |
 | 外包 | `outsourceable` 必填且为布尔；公共项与 gate 不可外包 | 错误 |
-| v0.5 TV-小 | 10 集、公共 4,800、单集 2,100、核心 580、可外包 1,520 | 错误 |
+| v0.5 TV-小 `tv_standard` | 10 集、公共 4,800、单集 2,100、核心 580、可外包 1,520 | 错误 |
+| v0.5 TV-中 `tv_medium` | 12 集，工作量与核心/可外包拆分同上 | 错误 |
 | 阶段 | 六阶段必须全部有工作项 | 错误 |
 | 门槛 | 至少一个 `is_gate`；门槛项 `deliver_at≠1000` 给警告 | 错误 / 警告 |
 | 依赖 | key 可解析、不自指、不重复、公共项不得依赖单集项 | 错误 |
@@ -128,6 +129,8 @@ unlocked(item)   ⇔  ∀ dep ∈ deps: delivered(dep)
 
 公共制作包含系列构成 1,500、角色设计 1,000、美术设定 500、片头片尾 900、音乐 900 点。单集核心 580 点覆盖脚本、演出、分镜、摄影合成、混音与最终母版把关；可外包 1,520 点覆盖原画、动画、背景、上色、剪辑与声音控制。
 
+`tv_medium` 使用相同工序与单集拆分，实例化为 **149 个工作项 / 30,000 点**，其中不可外包 11,760、可外包 18,240；公共层与单集层仍分别按 200‰/800‰ 归一，不因集数放大单集权重。其市场基线为制作费 200,000,000、定金 20,000,000、52 周、Q_min 68。
+
 ---
 
 ## 6. 必须用这套结构证明什么
@@ -140,16 +143,16 @@ unlocked(item)   ⇔  ∀ dep ∈ deps: delivered(dep)
 | 门槛与交付一致 | 门槛全集达标后 `deliver_work` 通过；缺一项则拒绝 |
 | 外包边界成立 | 公共项与 gate 即使被标记可外包也拒绝；合法 episode 项按合同推进 |
 | 粒度可读 | 用 12 项/集跑一集，检查周回执是否还能读懂 |
-| 数量可控 | 10 集实例化后的状态体积与单次推进耗时 |
+| 数量可控 | 10/12 集实例化后的状态体积与单次推进耗时 |
 
-**当前样例的定位**：v0.5 十集验收蓝图。结构、集数和核心/可外包拆分已经冻结为当前锚点；经济、产能与最终平衡仍由对应模拟和人工试玩验证。
+**当前样例的定位**：`tv_standard` 是 v0.5 十集验收蓝图，`tv_medium` 是完整 12 集生产验收蓝图；两者结构、集数和核心/可外包拆分已冻结为当前锚点，经济、产能与最终平衡仍由对应模拟和人工试玩验证。
 
 ---
 
 ## 7. 待定与边界
 
 - 不同规模是否共用同一份阶段模板：当前 `movie`/`ova` 复用 episode 模板、`episode_count=1`，暂不为剧场版单独设计公共制作结构。
-- 是否需要“未开工单集”的懒实例化：当前全量实例化，`tv_standard` 为 125 项。
+- 是否需要“未开工单集”的懒实例化：当前全量实例化，`tv_standard` 为 125 项、`tv_medium` 为 149 项。
 - 非 TV 蓝图的具体阶段工作量拆分尚未冻结，不得从 TV 模板自行推算后宣称已确认。
 - 工作项命名与数量是内容工作，需与企划样本对齐。
 - 蓝图不承载美术/文案资源，只承载生产结构。

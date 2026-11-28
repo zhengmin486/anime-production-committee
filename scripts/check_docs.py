@@ -16,6 +16,7 @@ SKIP_DIRS = [DOCS / "archive"]
 REQUIRED_KEYS = ("title", "kind", "status", "owner", "updated", "canonical_for", "supersedes", "superseded_by")
 ACTIVE_STATUSES = {"active", "accepted"}
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+CONFLICT_RE = re.compile(r"^(?:<{7}(?: .*)?|={7}|>{7}(?: .*)?)$", re.MULTILINE)
 ADR_NAME_RE = re.compile(r"^ADR-(\d{4})-[a-z0-9-]+\.md$")
 ADR_REF_RE = re.compile(r"\bADR-(\d{4})\b")
 LINK_SUFFIXES = {".md", ".json", ".png", ".jpg", ".jpeg", ".webp"}
@@ -68,6 +69,8 @@ def main() -> int:
     for path in iter_markdown():
         text = path.read_text(encoding="utf-8")
         rel = path.relative_to(ROOT)
+        if CONFLICT_RE.search(text):
+            errors.append(f"{rel}: merge conflict marker")
         strict = any(path.is_relative_to(directory) for directory in STRICT_DIRS)
         fields = front_matter(text)
         if strict and fields is None:

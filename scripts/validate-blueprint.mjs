@@ -116,12 +116,13 @@ if (commonWeight + episodeWeight !== 1000) {
   fail('root', `公共层(${commonWeight}‰) + 单集(${episodeWeight}‰) 必须等于 1000‰`)
 }
 
-if (doc.id === 'tv_standard') {
+if (doc.id === 'tv_standard' || doc.id === 'tv_medium') {
   const commonTotal = doc.common.reduce((sum, item) => sum + item.work_total, 0)
   const episodeTotal = doc.episode.reduce((sum, item) => sum + item.work_total, 0)
   const coreTotal = doc.episode.filter((item) => !item.outsourceable).reduce((sum, item) => sum + item.work_total, 0)
   const outsourceTotal = doc.episode.filter((item) => item.outsourceable).reduce((sum, item) => sum + item.work_total, 0)
-  if (doc.episode_count !== 10) fail('root.episode_count', 'v0.5 tv_standard 必须为 10 集')
+  const expectedEpisodes = doc.id === 'tv_standard' ? 10 : 12
+  if (doc.episode_count !== expectedEpisodes) fail('root.episode_count', `v0.5 ${doc.id} 必须为 ${expectedEpisodes} 集`)
   if (commonTotal !== 4800) fail('common', `v0.5 公共制作必须为 4800 点，当前 ${commonTotal}`)
   if (episodeTotal !== 2100) fail('episode', `v0.5 单集必须为 2100 点，当前 ${episodeTotal}`)
   if (coreTotal !== 580) fail('episode', `v0.5 单集不可外包必须为 580 点，当前 ${coreTotal}`)

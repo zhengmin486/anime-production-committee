@@ -445,10 +445,8 @@ GameState decode_state(const Json& request) {
     return state.get<GameState>();
 }
 
-// INV-27：监督是项目内岗位，不是员工身份。资格判定只用 kernel 里已有的
-// "基础职业即监督者"集合；DEC-STAFF-006 的演出/作画/脚本转任阈值属 DISC-11
-// 待标定参数，本文件不替它猜数值，已在 docs/M2_M4_PROJECT_LOOP.md 登记 PENDING。
-bool supervisor_qualified(const Staff& member) { return kernel::is_supervisor(member.role); }
+// INV-27：监督资格只在任职/分配时判断；天然监督职业豁免，演出/作画/脚本按 D-03 双门槛转任。
+bool supervisor_qualified(const Staff& member) { return kernel::can_supervise(member); }
 
 int ability_total(const Staff& member) {
     int sum = 0;
@@ -2072,8 +2070,8 @@ std::vector<std::string> validate(const GameState& state) {
         }
     }
 
-    // INV-27：每个 producing 项目恰有一名通过任职资格校验的监督（§14.8 / DEC-STAFF-008）。
-    // 只检查字段存在不构成不变量，这里逐条查空缺、悬空引用、资格与岗位/归属错配。
+    // INV-27：每个 producing 项目恰有一名在任监督（§14.8 / DEC-STAFF-008）。
+    // 能力门槛只在任职/分配时校验；这里保留职业资格、空缺、悬空引用、重复与归属检查，避免能力波动撤销在任资格。
     std::set<std::string> supervisor_ids;
     for (const auto& work : state.works) {
         if (work.status != "producing") continue;
@@ -2097,13 +2095,11 @@ std::vector<std::string> validate(const GameState& state) {
             error("INV-27 监督指向不存在的员工: " + work.id + "/" + supervisor_id);
             continue;
         }
-        if (!supervisor_qualified(*holder)) {
-            error("INV-27 监督任职资格不通过: " + work.id + "/" + supervisor_id);
-            continue;
-        }
         // INV-27：监督岗位与普通归属是同一份单项目分配；只挂名不分配不满足契约。
         if (!holder->assignment_work_id || *holder->assignment_work_id != work.id) {
             error("INV-27 监督未分配到该项目: " + work.id + "/" + supervisor_id);
+        } else if (!kernel::can_supervise(*holder, true)) {
+            error("INV-27 监督职业不具备任职资格: " + work.id + "/" + supervisor_id);
         }
     }
 
@@ -3506,7 +3502,7 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     return outcome;
 }
 
-void apply_event_effects(GameState& state, Project& work, const std::vector<EffectView>& effects, int week,
+bool apply_event_effects(GameState& state, Project& work, const std::vector<EffectView>& effects, int week,
                          const std::string& event_id);
 
 bool apply_event_option(GameState& state, const PendingEvent& pending, const EventOptionView& option, int week,
@@ -3521,7 +3517,7 @@ bool apply_event_option(GameState& state, const PendingEvent& pending, const Eve
             week, pending.work_id, "events", -cost, std::nullopt, pending.event_id});
         state.finance.balance -= cost;
     }
-    apply_event_effects(state, *work, option.effects, week, pending.event_id);
+    if (!apply_event_effects(state, *work, option.effects, week, pending.event_id)) return false;
     auto& entry = state.events.per_work[pending.work_id];
     if (pending.cooldown_weeks > 0) entry.cooldowns[pending.event_id] = week + pending.cooldown_weeks;
     if (pending.once_per_project &&
@@ -3575,7 +3571,7 @@ bool settle_pending_for_terminal(GameState& state, int week, Json& expired, std:
         }
         if (!apply_event_option(state, pending, *option, week, true)) {
             code = "INVALID_STATE";
-            message = "终局事件归属项目不存在: " + pending.work_id;
+            message = "终局事件效果无法通过领域规则提交: " + pending.event_id;
             return false;
         }
         auto& events = state.events.pending;
@@ -4425,7 +4421,9 @@ std::string advance_week(const std::string& input) {
             for (const auto& member : state.staff) {
                 if (!member.assignment_work_id || *member.assignment_work_id != work->id) continue;
                 assigned.push_back(&member);
-                if (kernel::supervisor_switched(member, work->id)) supervisor_switch = true;
+                const bool appointed = work->supervisor_staff_id &&
+                                       *work->supervisor_staff_id == member.id;
+                if (kernel::supervisor_switched(member, work->id, appointed)) supervisor_switch = true;
             }
             const auto& outsource_changes = outsourced_delta[work->id];
             if (assigned.empty() && outsource_changes.empty()) continue;
@@ -4460,7 +4458,10 @@ std::string advance_week(const std::string& input) {
                         prior_contributed = snapshot != prior_contributors.end() &&
                                             snapshot->second.count(member->id) > 0;
                     }
-                    const bool hands_over = kernel::hands_over_item(prior.first, item->work_total, prior_contributed, member->role);
+                    const bool appointed = work->supervisor_staff_id &&
+                                           *work->supervisor_staff_id == member->id;
+                    const bool hands_over = kernel::hands_over_item(prior.first, item->work_total,
+                                                                   prior_contributed, *member, appointed);
                     const auto caps = kernel::quality_caps(*work, *item);
                     const auto result = kernel::apply_production(*item, *member, assignment.points, hands_over, state.seed,
                                                                  week, assignment.stage_key, caps);
@@ -5338,9 +5339,8 @@ std::string set_work_plan(const std::string& input) { return set_plan(input); }
 
 namespace {
 
-// 事件效果的应用层：Event 只给出意图，Project/Staff/Finance 的写入在这里完成。
-
-void apply_event_effects(GameState& state, Project& work, const std::vector<EffectView>& effects, int week,
+// Event 只编排目标与事务；Staff/Project 效果分别通过领域 owner helper 提交。
+bool apply_event_effects(GameState& state, Project& work, const std::vector<EffectView>& effects, int week,
                          const std::string& event_id) {
     std::vector<Staff*> targets;
     for (auto& member : state.staff) {
@@ -5353,20 +5353,17 @@ void apply_event_effects(GameState& state, Project& work, const std::vector<Effe
     }
     for (std::size_t index = 0; index < effects.size(); ++index) {
         const auto& effect = effects[index];
-        if (effect.target == "quality") {
-            kernel::adjust_quality(work, effect.scope == "stage" ? effect.stage : std::string{}, effect.value);
+        if (effect.target == "quality" || effect.target == "work_done") {
+            if (!kernel::apply_project_effect(work, effect.target,
+                                              effect.scope == "stage" ? effect.stage : std::string{}, effect.value)) {
+                return false;
+            }
             continue;
         }
-        if (effect.target == "work_done") {
-            kernel::add_work_points(work, effect.scope == "stage" ? effect.stage : std::string{}, effect.value);
-            continue;
-        }
-        if (effect.target == "fatigue") {
-            for (Staff* member : targets) kernel::adjust_staff_condition(*member, effect.value, 0);
-            continue;
-        }
-        if (effect.target == "morale") {
-            for (Staff* member : targets) kernel::adjust_staff_condition(*member, 0, effect.value);
+        if (effect.target == "fatigue" || effect.target == "morale") {
+            for (Staff* member : targets) {
+                if (!kernel::apply_staff_effect(*member, effect.target, effect.value)) return false;
+            }
             continue;
         }
         if (effect.target == "funds" && effect.value < 0) {
@@ -5382,6 +5379,7 @@ void apply_event_effects(GameState& state, Project& work, const std::vector<Effe
             }
         }
     }
+    return true;
 }
 
 }  // namespace
@@ -5472,7 +5470,7 @@ std::string resolve_event(const std::string& input) {
             if (signing_result.contains("error")) return encode(signing_result);
             vendor_receipt = std::move(signing_result);
         } else if (!apply_event_option(state, *resolution.pending, *resolution.option, week, false)) {
-            return encode(error_body("NOT_FOUND", "事件归属项目不存在"));
+            return encode(error_body("INVALID_STATE", "事件效果无法通过领域规则提交"));
         }
         state.events.pending.erase(state.events.pending.begin() + static_cast<std::ptrdiff_t>(index));
 

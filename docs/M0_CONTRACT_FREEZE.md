@@ -296,8 +296,8 @@ PASS  HO-12  监督人员切换项目但当周无产出，不产生团队级损�
 
 ## 10. 蓝图契约
 
-- 规范：[BLUEPRINT_SPEC.md](BLUEPRINT_SPEC.md)；样例：[blueprints/tv_standard.blueprint.json](blueprints/tv_standard.blueprint.json)。
-- 校验：`npm run validate:blueprint`，检查结构、六阶段覆盖、门槛存在性、依赖可解析、无环、可达性、量级。
+- 规范：[BLUEPRINT_SPEC.md](BLUEPRINT_SPEC.md)；样例：[blueprints/tv_standard.blueprint.json](blueprints/tv_standard.blueprint.json)、[blueprints/tv_medium.blueprint.json](blueprints/tv_medium.blueprint.json)。
+- 校验：`npm run validate:blueprint`，逐份检查结构、六阶段覆盖、门槛存在性、依赖可解析、无环、可达性、量级。
 
 ```text
 蓝图: tv_standard (常规 TV 季番（10 集）)
@@ -326,7 +326,7 @@ PASS  HO-12  监督人员切换项目但当周无产出，不产生团队级损�
 
 ## 11. 校验执行记录
 
-下表首行是 M0 初始历史记录，保留原基线；当前样例以 v0.5 复核行为准，不用旧 12 集结果覆盖十集锚点。
+下表首行是 M0 初始历史记录，保留原基线；当前 `tv_standard` 十集锚点与新增 `tv_medium` 十二集验收蓝图分别记录，不用历史旧结果覆盖当前样例。
 
 | 项 | 值 |
 | --- | --- |
@@ -334,7 +334,9 @@ PASS  HO-12  监督人员切换项目但当周无产出，不产生团队级损�
 | M0 初始基线提交 | `9bee444` |
 | M0 初始 `validate:blueprint` | 历史通过记录：0 错误 0 警告；174 项 / 7477 点 |
 | v0.5 复核 | 2026-11-27；`validate:blueprint` 通过，0 错误 0 警告；125 项 / 25,800 点 |
-| `npm run validate:handover` | M0 初始通过，12/12 |
+| TV-中 12 集复核 | 2026-11-28；`tv_medium` 通过同一校验器，0 错误 0 警告；149 项 / 30,000 点 |
+| `npm run validate:handover` | 2026-11-28；16/16，含 D-03 70/70 转任与在任身份边界 |
+| `npm run test:v4` / `test:v4:pressure` | 2026-11-28；219/219 与 1/1；520 周终局、存档重放与不变量通过 |
 | 破坏用例（蓝图 5 类 / 磨合 1 类） | M0 初始全部被拒绝，见 §9、§10 |
 
 复现命令：
@@ -351,7 +353,7 @@ npm run validate:handover
 | 交付 | 状态 | 证据 |
 | --- | --- | --- |
 | 制作蓝图规范 | ✅ | `docs/BLUEPRINT_SPEC.md` |
-| 蓝图样例（10 集 / 125 项） | ✅ | `docs/blueprints/tv_standard.blueprint.json` |
+| 蓝图样例（10 集 / 125 项；12 集 / 149 项） | ✅ | `docs/blueprints/tv_standard.blueprint.json`、`docs/blueprints/tv_medium.blueprint.json` |
 | 蓝图校验器 + 运行记录 | ✅ | `scripts/validate-blueprint.mjs`、§10 |
 | 工作项级磨合用例 + 运行记录 | ✅ | `docs/fixtures/handover_cases.json`、§9 |
 | 状态契约与不变式（29 条） | ✅ | §3、§4 |
@@ -495,6 +497,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 ### 14.8 监督统筹兼任与工作项多人协作（DEC-STAFF-008）
 
 - 每个 producing 项目必须恰有一名监督；监督任职资格只在任职/分配时校验，任职后不因员工状态或属性波动被动撤销。
+- D-03 首版资格：基础职业「监督」天然具备资格；「演出、作画、脚本」转任须分别达到 `direction >= 70 && management >= 70`，不得以加权平均替代。现有英文岗位别名 `key_animator/scriptwriter` 分别按作画/脚本处理；`director/animation_director/production_manager` 为天然监督岗位。70/70 为集中配置的 `[M7_TEMP]` 首版基线，由 M7 校准，不是永久数值定稿。
 - 主动解雇、调离或外派监督必须先指定具备监督硬资格的替补执行原子 Swap/Replace；替补仅限同项目员工或公司空闲员工，禁止从其他项目强行抽调。无合格替补时原监督关键岗位锁定至项目完结/中止。
 - 被动离岗时，系统按“同项目合格员工优先、公司空闲合格员工其次”选择能力最高者临时代理；并列时按稳定员工 ID 顺序。代理触发交接/效率修正。无替补时项目进入监督缺位停工状态，本周不推进该项目制作进度。
 - assign_staff、dismiss_staff、外派及监督替换等人员命令必须保证提交后的所有 producing 项目均满足 INV-27；监督替换不得出现中间可观察的无监督状态。
@@ -793,6 +796,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 开局现金 14,000,000，核心编制 4；四人周薪依次为 238,000 / 208,000 / 170,000 / 170,000，合计 786,000。对应能力锚点 S=75/70/60/60，但 S→六维 abilities 的映射尚未冻结，运行时六维 fixture 不得解释为正式映射。
 - 在任监督执行产能乘 0.5，绑定 `Project.supervisor_staff_id`，不修改 Staff.role；监督换项目的团队级系数另行叠乘。
 - `tv_standard` 固定 10 集：公共制作 4,800 点且不可外包；每集 2,100 点，其中不可外包 580、可外包 1,520；全集 25,800 点，不可外包 10,600、可外包 15,200。
+- `tv_medium` 固定 12 集，沿用相同公共制作与单集工序：实例化 149 个工作项、30,000 点，其中不可外包 11,760、可外包 18,240；制作费 200,000,000、定金 20,000,000（10%）、工期 52 周、Q_min 68。该蓝图用于完整 12 集生产验收，不覆盖 TV-小市场基线。
 - TV-小市场基线为制作费 170,000,000、工期 52 周、目标质量 65、定金率 55‰、定金 9,350,000；该金额在 Offer 生成时冻结。
 - 外包候选标准价为 4,000/点，仅对应 #64 的 0.40 万元/点用途；DEC-MARKET-003 保底利润公式中的 0.46 万元/点是另一候选成本输入，不得合并成单一报价。
 - 开局四人 52 周有效核心产能以 #63 最新评论的 11,045.6–11,281.3 点为验收区间；旧模型 11,324.9 点仅保留为历史推导。

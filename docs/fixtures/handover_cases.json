@@ -111,6 +111,43 @@
       "last_participation": { "work_id": "w1", "item_id": "script", "week": 3 },
       "current": { "work_id": "w2", "item_id": "script", "week": 4, "produced": 0 },
       "expect": { "item_loss": false, "supervisor_loss": false, "contributor_added": false }
+    },
+    {
+      "id": "HO-13",
+      "desc": "演出职业 direction/management 均达 70 可转任监督，切换项目只扣团队级",
+      "staff": { "id": "s_transfer", "role": "演出", "employment": "core", "abilities": { "direction": 70, "management": 70 } },
+      "item": { "work_done": 45, "work_total": 100, "contributors": ["s_a"] },
+      "last_participation": { "work_id": "w1", "item_id": "storyboard", "week": 4 },
+      "current": { "work_id": "w2", "item_id": "storyboard", "week": 5, "produced": 50 },
+      "expect": { "item_loss": false, "supervisor_loss": true, "contributor_added": true }
+    },
+    {
+      "id": "HO-14",
+      "desc": "作画职业 management 69 未达双门槛，仍按普通成员判接手",
+      "staff": { "id": "s_transfer", "role": "作画", "employment": "core", "abilities": { "direction": 70, "management": 69 } },
+      "item": { "work_done": 45, "work_total": 100, "contributors": ["s_a"] },
+      "last_participation": { "work_id": "w1", "item_id": "storyboard", "week": 4 },
+      "current": { "work_id": "w2", "item_id": "storyboard", "week": 5, "produced": 50 },
+      "expect": { "item_loss": true, "supervisor_loss": false, "contributor_added": true }
+    },
+    {
+      "id": "HO-15",
+      "desc": "基础监督职业天然具备资格，不要求 direction/management 达 70",
+      "staff": { "id": "s_dir", "role": "监督", "employment": "core", "abilities": { "direction": 20, "management": 10 } },
+      "item": { "work_done": 45, "work_total": 100, "contributors": ["s_a"] },
+      "last_participation": { "work_id": "w1", "item_id": "storyboard", "week": 4 },
+      "current": { "work_id": "w2", "item_id": "storyboard", "week": 5, "produced": 50 },
+      "expect": { "item_loss": false, "supervisor_loss": true, "contributor_added": true }
+    },
+    {
+      "id": "HO-16",
+      "desc": "转任监督任职后能力下降不撤销在任身份，切换项目仍只扣团队级",
+      "appointed": true,
+      "staff": { "id": "s_transfer", "role": "脚本", "employment": "core", "abilities": { "direction": 0, "management": 0 } },
+      "item": { "work_done": 45, "work_total": 100, "contributors": ["s_a"] },
+      "last_participation": { "work_id": "w1", "item_id": "storyboard", "week": 4 },
+      "current": { "work_id": "w2", "item_id": "storyboard", "week": 5, "produced": 50 },
+      "expect": { "item_loss": false, "supervisor_loss": true, "contributor_added": true }
     }
   ]
 }

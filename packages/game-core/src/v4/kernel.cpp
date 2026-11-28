@@ -13,6 +13,8 @@ constexpr int kSupervisorSwitchLoss = 100;   // 监督换项目：团队级扣 1
 constexpr int kQualityApproach = 300;        // 质量评级向本周样本靠拢 30%
 constexpr int kCarryOverPermille = 600;      // 质量传递上限：依赖质量的 60%
 constexpr int kCarryOverOffset = 40;         // 质量传递上限：+40
+constexpr int kSupervisorDirectionThreshold = 70;  // [M7_TEMP] D-03 转任监督门槛
+constexpr int kSupervisorManagementThreshold = 70; // [M7_TEMP] D-03 转任监督门槛
 
 int clamp(int value, int low, int high) { return std::max(low, std::min(high, value)); }
 
@@ -119,7 +121,7 @@ std::string staff_specialty(const Staff& staff) {
 
 // 工序有效能力 → 产能倍率。DEC-STAFF-008 的公式域是 S_eff ∈ [30,100]，
 // 但当前招聘生成会产出低能力候选（非主能力 5–45），S_eff 可以低于 30；
-// 这里的线性外推是临时行为，尚未按"越界属于非法状态"收口（缺口登记在 #53）。
+// 这里的线性外推是临时行为，尚未按"越界属于非法状态"收口（缺口登记在 #55）。
 int capacity_permille(const Staff& staff, const std::string& ability) {
     const int primary = ability_value(staff, ability);
     int other_sum = 0;
@@ -366,6 +368,34 @@ void adjust_staff_condition(Staff& staff, int fatigue_delta, int morale_delta) {
     staff.morale = clamp(staff.morale + morale_delta, 0, 100);
 }
 
+bool apply_project_effect(Project& work, const std::string& target, const std::string& stage_key, int value) {
+    if (!stage_key.empty() && stage_index(stage_key) < 0) return false;
+    if (target == "quality") {
+        if (value < -kQualityMax || value > kQualityMax) return false;
+        adjust_quality(work, stage_key, value);
+        return true;
+    }
+    if (target == "work_done") {
+        if (value < 0) return false;
+        add_work_points(work, stage_key, value);
+        return true;
+    }
+    return false;
+}
+
+bool apply_staff_effect(Staff& staff, const std::string& target, int value) {
+    if (value < -100 || value > 100) return false;
+    if (target == "fatigue") {
+        adjust_staff_condition(staff, value, 0);
+        return true;
+    }
+    if (target == "morale") {
+        adjust_staff_condition(staff, 0, value);
+        return true;
+    }
+    return false;
+}
+
 ProductionResult apply_production(WorkItem& item, const Staff& staff, int points, bool hands_over,
                                   std::uint32_t seed, int week, const std::string& stage_key,
                                   const std::array<int, kDimensionCount>& caps) {
@@ -447,21 +477,30 @@ std::array<int, kDimensionCount> quality_caps(const Project& work, const WorkIte
 }
 
 bool is_supervisor(const std::string& role) {
-    // DEC-STAFF-008：基础职业为监督者天然具备任职资格；演出/作画/脚本的
-    // direction+management 转任阈值属 DISC-11 待标定，不在此猜测。
     return role == "director" || role == "animation_director" || role == "production_manager" ||
            role == "监督";
 }
 
-bool hands_over_item(int prior_work_done, int work_total, bool prior_contributed, const std::string& role) {
-    if (is_supervisor(role)) return false;          // 监督人员走团队级判定
+bool can_supervise(const Staff& staff, bool appointed) {
+    if (is_supervisor(staff.role)) return true;
+    const bool transfer_role = staff.role == "演出" || staff.role == "作画" || staff.role == "脚本" ||
+                               staff.role == "key_animator" || staff.role == "scriptwriter";
+    if (!transfer_role) return false;
+    if (appointed) return true;
+    return ability_value(staff, "direction") >= kSupervisorDirectionThreshold &&
+           ability_value(staff, "management") >= kSupervisorManagementThreshold;
+}
+
+bool hands_over_item(int prior_work_done, int work_total, bool prior_contributed, const Staff& staff,
+                     bool appointed) {
+    if (can_supervise(staff, appointed)) return false; // 监督人员走团队级判定
     if (prior_work_done <= 0) return false;         // 本周开始前未开工：不算接手
     if (prior_work_done >= work_total) return false; // 已完成：分配不到
     return !prior_contributed;
 }
 
-bool supervisor_switched(const Staff& staff, const std::string& work_id) {
-    if (!is_supervisor(staff.role)) return false;
+bool supervisor_switched(const Staff& staff, const std::string& work_id, bool appointed) {
+    if (!can_supervise(staff, appointed)) return false;
     // 从未参与过任何项目不算"切换"；只有确实从别的项目转过来才产生团队级磨合。
     if (!staff.last_participation) return false;
     return staff.last_participation->work_id != work_id;

@@ -1423,6 +1423,62 @@ test('事件质量效果：正向截顶 105、负向截底 0', () => {
   assert.ok(Object.values(loweredItem.quality).every((value) => value === 0))
 })
 
+test('P1-G2：事件效果经 Staff/Project owner helper，四类效果隔离到归属项目', () => {
+  const base = ok('advance_week', { state: twoProjectsNearDeadline() }).state
+  const pending = base.events.pending.find((event) => event.work_id === 'work_a')
+  pending.options.find((option) => option.id === 'accept').effects = [
+    { scope: 'stage', target: 'quality', stage: 'storyboard_key_animation', value: 4 },
+    { scope: 'stage', target: 'work_done', stage: 'storyboard_key_animation', value: 7 },
+    { scope: 'instant', target: 'fatigue', stage: '', value: 5 },
+    { scope: 'instant', target: 'morale', stage: '', value: -4 }
+  ]
+  const beforeA = findItem(base, 'work_a', 'ep01.storyboard')
+  const beforeB = findItem(base, 'work_b', 'ep01.storyboard')
+  const beforeStaff = structuredClone(base.staff)
+  const resolve = () => ok('resolve_event', {
+    state: structuredClone(base), work_id: 'work_a', event_id: pending.event_id, option_id: 'accept'
+  }).state
+  const first = resolve()
+  const replay = resolve()
+  assert.deepEqual(first, replay)
+  assert.equal(ok('hash_state', { state: first }).hash, ok('hash_state', { state: replay }).hash)
+
+  const afterA = findItem(first, 'work_a', 'ep01.storyboard')
+  const afterB = findItem(first, 'work_b', 'ep01.storyboard')
+  assert.equal(afterA.work_done, beforeA.work_done + 7)
+  assert.ok(Object.values(afterA.quality).every((value, index) => value === Object.values(beforeA.quality)[index] + 4))
+  assert.deepEqual(afterB, beforeB)
+  for (const before of beforeStaff) {
+    const after = first.staff.find((member) => member.id === before.id)
+    if (before.id === 'staff_dir') {
+      assert.equal(after.fatigue, before.fatigue + 5)
+      assert.equal(after.morale, before.morale - 4)
+    } else {
+      assert.equal(after.fatigue, before.fatigue)
+      assert.equal(after.morale, before.morale)
+    }
+  }
+  assert.equal(first.events.pending.length, 1)
+  assert.equal(first.events.pending[0].work_id, 'work_b')
+})
+
+test('P1-G2：owner helper 失败时 resolve_event 整份回滚并保留 pending', () => {
+  const state = timedEventState()
+  const option = state.events.pending[0].options[0]
+  option.effects = [
+    { scope: 'stage', target: 'quality', stage: 'storyboard_key_animation', value: 3 },
+    { scope: 'stage', target: 'work_done', stage: 'missing_stage', value: 5 }
+  ]
+  const before = ok('hash_state', { state }).hash
+  const failed = call('resolve_event', {
+    state, work_id: 'work_01', event_id: 'schedule_slip', option_id: 'accept'
+  })
+  assert.equal(failed.error?.code, 'INVALID_STATE')
+  assert.equal('state' in failed, false)
+  assert.equal(ok('hash_state', { state }).hash, before)
+  assert.equal(state.events.pending.length, 1)
+})
+
 test('INV-29：多项目按 work_id/event_id 稳定到期，其他 pending 不丢失', () => {
   let state = ok('initialize', { seed: 17 }).state
   state = addIdleSupervisor(state, 'staff_pm')
@@ -4150,7 +4206,7 @@ test('INV-27 名册无合格监督时拒绝开工，且不返回半条状态', (
   assert.equal(blocked.work_id, undefined)
 })
 
-test('INV-27 validate 查的是不变量：空缺、悬空引用、不合格人员都判红', () => {
+test('INV-27 validate 查的是不变量：空缺、悬空引用、职业资格与岗位归属', () => {
   const state = startedContract()
   const vacant = JSON.parse(JSON.stringify(state))
   vacant.works[0].supervisor_staff_id = null
@@ -4160,14 +4216,101 @@ test('INV-27 validate 查的是不变量：空缺、悬空引用、不合格人�
   dangling.works[0].supervisor_staff_id = 'staff_ghost'
   assert.match(call('advance_week', { state: dangling }).error.message, /监督指向不存在的员工/)
 
-  // staff_anim 是 animator，不在 §14.8 的硬资格职业集合内
-  const unfit = JSON.parse(JSON.stringify(state))
-  unfit.works[0].supervisor_staff_id = 'staff_anim'
-  assert.match(call('advance_week', { state: unfit }).error.message, /监督任职资格不通过/)
+  const unassigned = JSON.parse(JSON.stringify(state))
+  unassigned.works[0].supervisor_staff_id = 'staff_anim'
+  assert.match(call('advance_week', { state: unassigned }).error.message, /监督未分配到该项目/)
+
+  const wrongRole = JSON.parse(JSON.stringify(state))
+  wrongRole.works[0].supervisor_staff_id = 'staff_anim'
+  wrongRole.staff.find((member) => member.id === 'staff_anim').assignment_work_id = 'work_01'
+  assert.match(call('advance_week', { state: wrongRole }).error.message, /监督职业不具备任职资格/)
 
   const fixture = setupTiny()
   fixture.works[0].supervisor_staff_id = null
   assert.match(call('advance_week', { state: fixture }).error.message, /缺少监督岗位指派/)
+})
+
+function stateWithTransferCandidate(role, direction, management) {
+  let state = startedContract()
+  const candidate = JSON.parse(JSON.stringify(state.staff.find((member) => member.id === 'staff_ka')))
+  candidate.id = 'staff_transfer'
+  candidate.name = '转任监督'
+  candidate.role = role
+  candidate.abilities.direction = direction
+  candidate.abilities.management = management
+  candidate.assignment_work_id = null
+  candidate.last_participation = null
+  state.staff.push(candidate)
+  state = ok('assign_staff', { state, staff_id: candidate.id, work_id: 'work_01' }).state
+  return state
+}
+
+test('D-03：演出、作画、脚本均按 direction/management 70/70 转任监督', () => {
+  for (const role of ['演出', '作画', '脚本']) {
+    const qualified = stateWithTransferCandidate(role, 70, 70)
+    const swapped = ok('assign_staff', { state: qualified, staff_id: 'staff_dir', work_id: null })
+    assert.equal(supervisorOf(swapped.state, 'work_01'), 'staff_transfer', role)
+    assert.equal(swapped.state.staff.find((member) => member.id === 'staff_transfer').role, role)
+
+    for (const [direction, management] of [[69, 70], [70, 69], [69, 69]]) {
+      const unfit = stateWithTransferCandidate(role, direction, management)
+      const before = ok('hash_state', { state: unfit }).hash
+      const rejected = call('assign_staff', { state: unfit, staff_id: 'staff_dir', work_id: null })
+      assert.equal(rejected.error?.code, 'INVALID_PHASE', `${role}/${direction}/${management}`)
+      assert.equal(supervisorOf(unfit, 'work_01'), 'staff_dir')
+      assert.equal(ok('hash_state', { state: unfit }).hash, before)
+    }
+  }
+})
+
+test('D-03：任职后能力下降不撤销监督资格，基础监督职业仍豁免门槛', () => {
+  let state = stateWithTransferCandidate('脚本', 70, 70)
+  state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: null }).state
+  const transfer = state.staff.find((member) => member.id === 'staff_transfer')
+  transfer.abilities.direction = 0
+  transfer.abilities.management = 0
+  const advanced = ok('advance_week', { state })
+  assert.equal(supervisorOf(advanced.state, 'work_01'), 'staff_transfer')
+
+  let initial = ok('initialize', { seed: 7 }).state
+  const director = initial.staff.find((member) => member.id === 'staff_dir')
+  director.abilities.direction = 0
+  director.abilities.management = 0
+  const natural = ok('start_work', { state: initial, offer_id: 'offer_01', mode: 'contract' }).state
+  assert.equal(supervisorOf(natural, 'work_01'), 'staff_dir')
+})
+
+test('D-03：在任转任监督能力下降后仍按监督身份执行团队与项级磨合规则', () => {
+  const appointed = () => {
+    let state = stateWithTransferCandidate('脚本', 70, 70)
+    state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: null }).state
+    state.staff.find((member) => member.id === 'staff_transfer').abilities.direction = 0
+    state.staff.find((member) => member.id === 'staff_transfer').abilities.management = 0
+    return state
+  }
+  const points = (result) => result.report.works[0].items.reduce((sum, item) => sum + item.points, 0)
+
+  const sameProject = appointed()
+  sameProject.company.week = 1
+  sameProject.staff.find((member) => member.id === 'staff_transfer').last_participation = {
+    work_id: 'work_01', item_id: 'ep01.script', week: 0
+  }
+  const switchedProject = structuredClone(sameProject)
+  switchedProject.staff.find((member) => member.id === 'staff_transfer').last_participation.work_id = 'work_old'
+  assert.ok(points(ok('advance_week', { state: switchedProject })) <
+    points(ok('advance_week', { state: sameProject })), '在任监督换项目仍扣团队级产能')
+
+  const priorWeek = ok('advance_week', { state: appointed() }).state
+  const removedContributor = structuredClone(priorWeek)
+  for (const episode of removedContributor.works[0].episodes) {
+    for (const stage of episode.stages) {
+      for (const item of stage.items) {
+        item.contributors = item.contributors.filter((id) => id !== 'staff_transfer')
+      }
+    }
+  }
+  assert.equal(points(ok('advance_week', { state: removedContributor })),
+    points(ok('advance_week', { state: priorWeek })), '在任监督不因能力下降重新判个人项接手')
 })
 
 test('INV-27 缺 supervisor_staff_id 键的存档按非法输入拒绝，不被默认值掩盖', () => {
@@ -5195,45 +5338,19 @@ function signTvOutsourceContracts(state, work, signed, metrics) {
     const remaining = item.work_total - item.work_done
     if (remaining <= 0) continue
     const key = item.id.split('.').at(-1)
-    const supplier = state.suppliers.find((entry) => entry.id === `supplier_${key}`)
-    const reserved = state.contracts
-      .filter((contract) => contract.supplier_id === supplier.id && contract.status === 'active')
-      .reduce((sum, contract) => sum + contract.weekly_cap, 0)
-    const baseCap = Math.max(1, Math.floor(supplier.capacity_per_week * supplier.speed / 100))
-    const weeklyCap = Math.min(supplier.capacity_per_week - reserved, remaining, baseCap)
-    const feeTotal = remaining * 4000
-    const contract = {
-      id: `outsource_${item.id}`,
-      supplier_id: supplier.id,
+    const result = ok('sign_outsourcing', {
+      state,
       work_id: work.id,
-      episode_id: item.id.split('.')[1],
       item_id: item.id,
-      ability: item.ability,
-      mode: 'normal',
+      supplier_id: `supplier_${key}`,
       work_total: remaining,
-      work_done: 0,
-      weekly_cap: weeklyCap,
-      fee_total: feeTotal,
-      fee_paid: feeTotal,
-      signed_week: state.company.week,
-      due_week: work.deadline_week,
-      status: 'active'
-    }
-    state.contracts.push(contract)
-    state.finance.entries.push({
-      id: `w${state.company.week}.outsourcing.${contract.id}`,
-      week: state.company.week,
-      work_id: work.id,
-      category: 'outsourcing',
-      amount: -feeTotal,
-      counterparty: supplier.id,
-      memo: '外包签约（固定 fixture）'
+      mode: 'normal'
     })
-    state.finance.balance -= feeTotal
-    metrics.outsourceSpend += feeTotal
+    state = result.state
+    metrics.outsourceSpend += result.fee_total
     signed.add(item.id)
   }
-  ok('hash_state', { state })
+  return state
 }
 
 function resolveTvEvents(state, metrics) {
@@ -5257,14 +5374,16 @@ function resolveTvEvents(state, metrics) {
   return state
 }
 
-function runTvTenEpisode(seed) {
+function runTvEpisode(seed, config) {
   let state = ok('initialize', { seed }).state
   const offer = state.market.slots.find((entry) => entry.id === 'offer_01')
-  assert.equal(offer.contract_budget, 170000000)
+  Object.assign(offer, config.offer)
+  assert.equal(offer.blueprint_id, config.blueprintId)
+  assert.equal(offer.contract_budget, config.offer.contract_budget)
   assert.equal(offer.duration_weeks, 52)
-  assert.equal(offer.episode_count, 10)
-  assert.equal(offer.target_quality, 65)
-  assert.equal(offer.deposit_amount, 9350000)
+  assert.equal(offer.episode_count, config.episodeCount)
+  assert.equal(offer.target_quality, config.targetQuality)
+  assert.equal(offer.deposit_amount, config.depositAmount)
   assert.equal(state.recruitment.pool.length > 0, true)
 
   const started = ok('start_work', { state, offer_id: offer.id, mode: 'contract' })
@@ -5277,7 +5396,14 @@ function runTvTenEpisode(seed) {
   assert.equal(ok('hash_state', { state }).hash, initialHash)
 
   state = addTvOutsourceSuppliers(state)
-  for (const member of state.staff) {
+  const temporaryIds = []
+  if (config.hireTemporary) {
+    const candidate = state.recruitment.pool.find((entry) => entry.origin === 'temporary')
+    const hired = ok('hire_temporary', { state, work_id: workId, candidate_id: candidate.staff.id })
+    state = hired.state
+    temporaryIds.push(hired.staff_id)
+  }
+  for (const member of state.staff.filter((entry) => entry.employment === 'core')) {
     state = ok('assign_staff', { state, staff_id: member.id, work_id: workId }).state
   }
   const metrics = {
@@ -5292,7 +5418,8 @@ function runTvTenEpisode(seed) {
     settlementPath: null,
     events: [],
     weekly: [],
-    weeks: 0
+    weeks: 0,
+    temporaryIds
   }
   const signed = new Set()
   let finalWork = structuredClone(state.works[0])
@@ -5309,7 +5436,7 @@ function runTvTenEpisode(seed) {
       }).state
     }
     state = resolveTvEvents(state, metrics)
-    signTvOutsourceContracts(state, work, signed, metrics)
+    state = signTvOutsourceContracts(state, work, signed, metrics)
     finalWork = structuredClone(state.works.find((entry) => entry.id === workId))
     const gates = finalWork.episodes.flatMap((episode) =>
       episode.stages.flatMap((stage) => stage.items.filter((item) => item.is_gate)))
@@ -5417,9 +5544,32 @@ function runTvTenEpisode(seed) {
     rating: state.archive.works[0]?.rating ?? null,
     events: metrics.events,
     weekly: metrics.weekly,
-    weeks: metrics.weeks
+    weeks: metrics.weeks,
+    temporaryIds: metrics.temporaryIds
   }
   return { state, diagnostics, hash: ok('hash_state', { state }).hash }
+}
+
+function runTvTenEpisode(seed) {
+  return runTvEpisode(seed, {
+    blueprintId: 'tv_standard',
+    episodeCount: 10,
+    targetQuality: 65,
+    depositAmount: 9350000,
+    hireTemporary: false,
+    offer: { blueprint_id: 'tv_standard', contract_budget: 170000000, episode_count: 10, target_quality: 65, deposit_amount: 9350000 }
+  })
+}
+
+function runTvMediumEpisode(seed) {
+  return runTvEpisode(seed, {
+    blueprintId: 'tv_medium',
+    episodeCount: 12,
+    targetQuality: 68,
+    depositAmount: 20000000,
+    hireTemporary: true,
+    offer: { blueprint_id: 'tv_medium', contract_budget: 200000000, episode_count: 12, target_quality: 68, deposit_amount: 20000000 }
+  })
 }
 
 test('M2 v0.5：全外包经济情景使用独立成本口径', () => {
@@ -5494,7 +5644,7 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   assert.ok(contracts.every((contract) =>
     first.diagnostics.external_by_item[contract.item_id] === contract.work_total))
   const outsourceLedger = first.state.finance.entries.filter((entry) =>
-    entry.category === 'outsourcing' && entry.memo === '外包签约（固定 fixture）')
+    entry.category === 'outsourcing' && entry.memo === 'outsourcing_prepaid')
   const expectedOutsourceSpend = contracts.reduce((sum, contract) => sum + contract.work_total * 4000, 0)
   assert.equal(outsourceLedger.length, contracts.length)
   assert.equal(-outsourceLedger.reduce((sum, entry) => sum + entry.amount, 0), expectedOutsourceSpend)
@@ -5507,6 +5657,65 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
     Object.values(record.finance_summary.costs).reduce((sum, amount) => sum + amount, 0))
 
   const replay = runTvTenEpisode(20261127)
+  assert.deepEqual(replay.diagnostics, first.diagnostics)
+  assert.equal(replay.hash, first.hash)
+})
+
+test('M2 出口：固定 seed 真实推进十二集 TV-medium 并贯通事件、外包、存档与结算', () => {
+  const first = runTvMediumEpisode(20261128)
+  const detail = JSON.stringify(first.diagnostics)
+  assert.equal(first.state.archive.works.length, 1, detail)
+  assert.equal(first.state.archive.works[0].end_reason, 'completed', detail)
+  assert.equal(first.state.works.length, 0, detail)
+  assert.equal(first.diagnostics.core_done, 11760, detail)
+  assert.equal(first.diagnostics.core_total, 11760, detail)
+  assert.equal(first.diagnostics.outsourceable_done, 18240, detail)
+  assert.equal(first.diagnostics.outsourceable_total, 18240, detail)
+  assert.equal(first.diagnostics.delivered_gates, 12, detail)
+  assert.equal(first.diagnostics.settlement_path, 'manual_delivery', detail)
+  assert.equal(first.diagnostics.failed_contracts, 0, detail)
+  assert.equal(first.diagnostics.contracts, 68, detail)
+  assert.equal(first.diagnostics.delivered_contracts, 68, detail)
+  assert.equal(first.diagnostics.contract_work_total, 15999, detail)
+  assert.equal(first.diagnostics.contract_work_done, 15999, detail)
+  assert.equal(first.diagnostics.inhousePoints, 14001, detail)
+  assert.equal(first.diagnostics.inhouseCorePoints, 11760, detail)
+  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2241, detail)
+  assert.equal(first.diagnostics.outsourcePoints, 15999, detail)
+  assert.equal(first.diagnostics.outsourceSpend, 63996000, detail)
+  assert.equal(first.diagnostics.quality_mean, 51, detail)
+  assert.equal(first.diagnostics.quality_score, 63, detail)
+  assert.equal(first.diagnostics.rating, 'C', detail)
+  assert.equal(first.diagnostics.temporaryIds.length, 1, detail)
+  assert.ok(first.diagnostics.events.length > 0, detail)
+  assert.equal(first.diagnostics.week, 48, detail)
+  assert.equal(first.diagnostics.weeks, 48, detail)
+  assert.deepEqual(first.state.contracts, [])
+  const record = first.state.archive.works[0]
+  assert.equal(record.episodes.length, 12)
+  assert.equal(record.start_week, 0)
+  assert.equal(record.end_week, 48)
+  assert.equal(record.finance_summary.penalty, 20000000)
+  assert.ok(first.state.company.reputation_log.some((entry) => entry.reason.includes('Q_min')))
+  assert.ok(record.team.some((member) => first.diagnostics.temporaryIds.includes(member.id)))
+  assert.ok(first.state.staff.every((member) => !first.diagnostics.temporaryIds.includes(member.id)))
+  assert.equal(first.state.finance.opening_funds +
+    first.state.finance.entries.reduce((sum, entry) => sum + entry.amount, 0),
+    first.state.finance.balance)
+  const contracts = first.diagnostics.contracts_before_delivery
+  assert.ok(contracts.every((contract) => ['active', 'delivered'].includes(contract.status)))
+  assert.ok(contracts.every((contract) =>
+    first.diagnostics.external_by_item[contract.item_id] === contract.work_total))
+  const outsourceLedger = first.state.finance.entries.filter((entry) =>
+    entry.category === 'outsourcing' && entry.memo === 'outsourcing_prepaid')
+  assert.equal(outsourceLedger.length, contracts.length)
+  assert.equal(-outsourceLedger.reduce((sum, entry) => sum + entry.amount, 0), first.diagnostics.outsourceSpend)
+  assert.equal(record.finance_summary.costs.outsourcing, first.diagnostics.outsourceSpend)
+
+  const roundTrip = JSON.parse(JSON.stringify(first.state))
+  assert.deepEqual(roundTrip, first.state)
+  assert.equal(ok('hash_state', { state: roundTrip }).hash, first.hash)
+  const replay = runTvMediumEpisode(20261128)
   assert.deepEqual(replay.diagnostics, first.diagnostics)
   assert.equal(replay.hash, first.hash)
 })

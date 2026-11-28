@@ -3,7 +3,7 @@
 > 状态：**当前主线可执行的契约审计基线**。M0、DECISION_LOG 与领域架构是规范权威；本文展开字段、实现状态和版本边界，不自行新增或改写规则。
 > #53 交付项对应：接口矩阵 = §3/§4/§5；字段所有权与读写权限表 = §10；冲突与缺口清单 = §7/§8/§11.1；端到端 fixture 与验证记录 = §9/§11.2；逐条验收自查 = §11.3。
 > 上位文档：[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)（规则与不变式权威）、[DECISION_LOG.md](DECISION_LOG.md)（玩法权威）、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md) §7（字段语义权威）。
-> 证据基线：main `d56bc95`，包含 PR #97 合并 `4870e6193ff36032f3a38a19e6ff2a0feada0e5a`。实测结论来自真实 WASM 构建与 `scripts/audit-v4-contract.mjs`，不是从旧 PR 推断。
+> 证据基线：2026-11-28 M2 收口工作树，基于最新 main 并包含十二集 TV-medium、P1-G2 与 D-03 增量。实测结论来自真实 WASM 构建与 `scripts/audit-v4-contract.mjs`，不是从旧 PR 推断。
 
 ---
 
@@ -111,15 +111,15 @@ GameState {
 | `last_participation` | `{work_id,item_id,week}\|null` | 是 | `实现` | INV-11 |
 | `temporary_contract` | `{work_id,start_week,end_week}\|null` | 是 | `形状校验、签约与延期联动实现` | core 必须为 null；temp 必须指向 producing 项目且 `end_week=project.deadline_week`；签约时快照、成功延期时同步更新，仅作预计结束周，不触发自动解约；`closing/delivering` 过渡态保留合同，`finalize_delivery` 实际结清时退出；临时员工不积累长期经验，团队快照保留贡献 |
 | `forced_rest`（休养期） | — | — | `待实现` | §14.10 / INV-28 / DEC-STAFF-009 的前置数据 |
-| 监督岗位 | `Project.supervisor_staff_id` | string\|null | `实现`（基础职业资格） | 项目内岗位，不修改 `Staff.role`；INV-27 校验唯一性、资格与 `assignment_work_id` 归属 |
+| 监督岗位 | `Project.supervisor_staff_id` | string\|null | `实现`（D-03 双门槛） | 项目内岗位，不修改 `Staff.role`；任职/分配时校验资格，INV-27 校验唯一性与 `assignment_work_id` 归属 |
 
-**监督（INV-27 / §14.8 / DEC-STAFF-008）现状**：`Project.supervisor_staff_id` 已实现并在所有 producing 项目上严格校验；开工自动定岗，调离在任监督须原子 Swap/Replace，无合格替补则拒绝。当前资格只使用 `director/animation_director/production_manager` 基础职业集合；演出/作画/脚本转任阈值仍按 D-03 待裁决，不自行猜测。
+**监督（INV-27 / §14.8 / DEC-STAFF-008）现状**：`Project.supervisor_staff_id` 已实现并在所有 producing 项目上严格校验；开工自动定岗，调离在任监督须原子 Swap/Replace，无合格替补则拒绝。D-03 首版资格：基础职业监督天然合格；演出、作画、脚本转任须 `direction >= 70 && management >= 70`，两项分别达标。现有英文岗位别名按对应职业处理。资格只在任职/分配时校验，任职后能力下降不撤销资格；在任转任监督仍按监督身份执行团队级与项级磨合规则。70/70 为集中配置的 `[M7_TEMP]` 基线，后续标定由 #55/M7 跟进。
 
 **v0.5 开局基线**：现金 `opening_funds=balance=14,000,000`，核心编制 4。当前名册为 `staff_dir`（林监督，周薪 238,000）、`staff_ka`（陈原画，208,000）、`staff_anim`（许动画，170,000）、`staff_post`（周摄影，170,000），周薪合计 786,000。对应能力锚点为 S=75/70/60/60；S 到六维 `abilities` 的正式映射仍未冻结，当前六维夹具值不得宣称为该映射结论。任一在任监督的执行预算按普通预算的 50% 计算，与监督换项目的团队系数独立叠乘。
 
 **疲劳与士气在 v0.5 没有机械后果**：DEC-STAFF-008 的产能只读 `abilities`（S_eff），`fatigue`/`morale` 仍每周记账、仍可在事件里被修改、仍出现在周回执 `report.staff[]`，但不参与产能也不参与质量。它们何时、以何种方式接回（质量抖动 / 事件权重 / 红灯阈值）尚未裁决，因此事件卡文案与前端不得暗示"疲劳会拖慢产量"。
 
-**S_eff 值域缺口**：DEC-STAFF-008 声明能力输入域为 30–100 且越界属于非法状态；当前 `kernel::capacity_permille` 对 S_eff < 30 仍做线性外推（招聘生成会产出低能力候选，非主能力 5–45），既未判红也未截断。该项缺口登记在 #53，实现前不得当作已收口。
+**S_eff 值域边界**：DEC-STAFF-008 的产能公式域为 S_eff 30–100，而当前招聘允许更低的有效能力，runtime 仍沿用既有线性外推。该数值/映射问题转入 #55 与 M7 跟踪，不属于十二集结构出口；在正式收口前不得把外推行为写成已冻结公式。
 
 ### 3.3 `Project`
 
@@ -233,7 +233,7 @@ GameState {
 | 财务 | `finance_summary` | 根字段为 contract_received/contract_refund/investment_paid/commercial_share/bd_revenue/success_reward/penalty/costs/total_costs/profit；costs 是允许类目的动态子集 |
 | 明细与快照 | `channel_breakdown, episodes, team, outsourcing_summary, rules_status` | channel 窗口不重复；episodes 非空且 id 不重复；team 的 id/name/role 快照 id 不重复；outsourcing_summary 固定 `{contracts,failed,points,spend}` 且 `failed≤contracts`、`spend=costs.outsourcing`；rules_status 当前固定 placeholder |
 
-**105 分边界实现缺口**：上述 `quality_score=Q_final∈[0,105]` 与 `quality_factor≤1040` 是冻结契约；当前 runtime 仍将展示 `score` 截到 100，且 Archive 校验上限为 100，须在代码同步前保留为本项待办，不得把当前 100 分截断写成新契约。
+**105 分边界已实现**：`quality_score=Q_final∈[0,105]` 与 `quality_factor≤1040` 在 Runtime、Archive 校验、TypeScript exactFields 和浏览器读模型中一致；Archive 展示分按契约截顶 100，内部质量分不截断。
 
 `channel_breakdown[]` 固定为 `window/potential/quality_factor/heat_factor/reputation_factor/tv_multiplier/agency_fee_permille/gross/net/revenue/company_received/owner`。窗口为 domestic_streaming/overseas/merchandise/music/tv/bd_dvd；BD 的 owner=company，其余 owner=committee_pool。`quality_factor=clamp(200+quality_score×8,200,1040)`，即 `quality_score=105` 时允许 1040‰；`revenue=gross`、`0≤net≤gross`、`0≤company_received≤net`，且：
 
@@ -297,9 +297,9 @@ PoolCandidate { staff: Staff, expires_week: uint | null, origin: "regular" | "sc
 - `pool`、`free_pool`、`pity`、`last_scout_week` 均为解析必填；旧 v4 存档缺少 `free_pool` 或其候选包装字段时必须明确返回 `INVALID_INPUT`，不得静默视为空池。
 - pool 候选不是公司员工，不参与周结算、不计薪；hire 解包后 `expires_week/origin` 不得残留在 Staff。
 - 常规招聘池每周部分轮换（周结算固定步骤，先清理到期窗口再替换部分常规槽）；scout 候选不参与常规轮换，只按各自窗口到期。Scout 每周至多一次（`last_scout_week ≠ week`）；候选 `expires_week` 是首个不可签约周，regular 候选为 `null`。
-- DEC-MARKET-001/#59 已确认招聘市场固定 4 个候选人展示槽，四槽全部属于 Recruitment，与企划市场完全独立；临时员工不进入候选池。当前 `pool` 仍沿用 6 个 regular 候选加 scout 的占位实现，尚未拆出四个展示槽身份、自由人才池、冷却与同身份重现，不得宣称最新四槽生命周期已实现。
+- DEC-MARKET-001/#59 已确认招聘市场固定 4 个候选人展示槽，四槽全部属于 Recruitment，与企划市场完全独立；当前运行时仍使用 6 个常规展示槽加 1 张独立临时用工卡，并以 `free_pool` 保存轮换冷却与身份重现。四槽展示身份、供给权重和冷却参数仍由 #58/#59/M7 标定，不得把当前槽位数写成最终平衡值。
 - 生成逻辑与随机坐标逐位镜像 `scripts/lib/recruit-oracle.mjs`（规则样本）；池容量、轮换数、窗口周数、概率与费用全部 `[PLACEHOLDER]`，由 #59/#58 标定。职业→主能力映射沿用 DEC-STAFF-006 提案（DISC-11 细化前不改）。
-- 2026-11-27 招聘市场设计归档要求通用随机简历按声望 Tier 生成，周薪由同能力全职工资公式乘 1.20 得出；常备池（6 槽）仍用稀有度/保底生成与 `salary_base + primary × salary_per_primary`（#99 `[PLACEHOLDER]`），临时用工卡已按声望 Tier 定能力档并乘 1.20 计薪。常规池的 Tier 化、档位随机分布与取整仍未裁决；在 #7/#53 收口前不得把当前占位生成误称为已实现最新设计。
+- 2026-11-27 招聘市场设计归档要求通用随机简历按声望 Tier 生成，周薪由同能力全职工资公式乘 1.20 得出；常备池仍用稀有度/保底生成与 `salary_base + primary × salary_per_primary`（#99 `[PLACEHOLDER]`）。临时员工具备独立 `origin="temporary"` 用工卡，不占常规槽、不参与常规轮换，按声望 Tier 定能力档并乘 1.20 计薪。常规池 Tier 化与供给分布仍由 #58/#59 标定；临时来源边界已由 #7/#53 裁决，不再视为待裁决阻塞。
 - 员工报酬统一 `signing_fee + weekly_salary`，不再使用 `project_fee`；签约费走 Finance `salary` 流水（`w{week}.salary.{staff_id}.signing`），scout 费用走 `operations`（`w{week}.operations.scout`），见 §3.7。
 - `dismiss_staff` 历史贡献者解雇语义已按 2026-11-27 负责人裁决收口：INV-12 的 contributors 是历史事实引用，不要求员工仍在当前 Staff 名册；允许满足命令 7 其他守卫的历史参与者解雇，历史 contributors 与既有 Archive 团队快照保持不变。对应 validator 与命令回归已随本次实现完成。
 - `hire_core` 只接受 `employment=core` 且 `temporary_contract=null` 的池候选；scout 候选在 `week >= expires_week` 后即使仍留在输入状态中也返回 `NOT_FOUND`，不得签约。
@@ -520,7 +520,7 @@ M0 §4 共 **30 条**。当前 `validate()` 实际断言 **23 条**：`INV-01/02
 | --- | --- | --- | --- | --- |
 | D-01 | `loans/solvency` 删除议题 | **已确认保留** | §3.6；M0 §3/INV-18；DECISION_LOG §7 | 归入 `reserved_fields`；审计存在性、默认值和行为边界，不再建议删除 |
 | D-02 | `project_fee → signing_fee` | **已确认** | §3.2；M0 §3/§14.6 | V4 仅 `signing_fee`；v3 `project_fee` 保留为 `historical_fields` |
-| D-03 | 监督岗位数据形状 | C | §3.2；DEC-STAFF-008 | 字段/INV-27/原子换岗已实现；非基础职业转任阈值仍待裁决 |
+| D-03 | 监督岗位数据形状与转任资格 | **已确认并实现** | §3.2；DEC-STAFF-008；#53 2026-11-28 裁决 | 字段/INV-27/原子换岗已实现；基础监督天然合格，演出/作画/脚本按 direction/management 分别 70/70 转任；70/70 为 `[M7_TEMP]` |
 | D-04 | 主责/协力档位是否进回执 | B/C | §3.5 | 建议读模型，不入存档 |
 | D-05 | 根 version/seed 必填 | C | §2 | 建议 seed 必填 |
 | D-06 | Project.offer 缺失/{}/null | C | §3.3 | 建议统一为 null |
@@ -560,7 +560,7 @@ npm run test:v4 && npm run audit:v4
 
 解析必填同时覆盖 `fatigue/morale/departure_warning/assignment_work_id`：删除任一字段都必须返回 `INVALID_INPUT`，避免反序列化默认值掩盖坏存档。
 
-旧 v4 存档兼容边界：WorkItem 的 `outsourceable/quality_weight_permille/core_aesthetic/in_house_points/in_house_ability_centi_sum/external_points/external_quality_milli_sum/external_min_quality`、`recruitment.free_pool` 及其条目字段、WorkRecord 的 `outsourcing_summary` 及其子字段均为新必填项。缺少时必须明确拒绝，不得静默补 `false/0/null/[]`。这条是冻结契约；当前反序列化仍使用默认值，代码同步与缺字段回归仍待完成。
+旧 v4 存档兼容边界：WorkItem 的 `outsourceable/quality_weight_permille/core_aesthetic/in_house_points/in_house_ability_centi_sum/external_points/external_quality_milli_sum/external_min_quality`、`recruitment.free_pool` 及其条目字段、WorkRecord 的 `outsourcing_summary` 及其子字段均为必填项。缺少时必须明确返回 `INVALID_INPUT`，不得静默补 `false/0/null/[]`；TypeScript exactFields 与 C++ 解码均有回归。
 
 ---
 
@@ -585,13 +585,8 @@ npm run test:v4 && npm run audit:v4
 | 字段 | 写入点 | 唯一性 | 备注 |
 | --- | --- | --- | --- |
 | Staff 静态字段与 `signing_fee/weekly_salary` | initialize；hire_core 解包入册 | 唯一 | 不再使用 `project_fee` |
-<<<<<<< HEAD
 | `recruitment.pool/free_pool/pity/last_scout_week` | initialize；scout/hire_core/hire_temporary；advance_week 轮换与冷却 | Staff 域唯一 | M0 §14.13.1；free_pool 保存回池候选；dismiss_staff 只移名册不动池 |
-| `fatigue/morale` | advance_week 与事件效果 | 多写 + 代写 | P1-G2 |
-=======
-| `recruitment.pool/pity/last_scout_week` | initialize；scout/hire_core；advance_week 轮换 | Staff 域唯一 | M0 §14.13.1；dismiss_staff 只移名册不动池 |
-| `fatigue/morale` | advance_week；事件效果经 Staff::apply_condition | 领域 helper | P1-G2 已裁决方案 B |
->>>>>>> 1390925 (feat(events): 公司级事件方案 A 与 P1-G2 owner helper（#123）)
+| `fatigue/morale` | advance_week 与事件效果 | 领域 helper | P1-G2 已裁决方案 B；事件经 `apply_staff_effect` 提交 |
 | `experience` | advance_week | 唯一 | 事件效果不包含 exp |
 | `assignment_work_id` | start_work/assign_staff；事件替换；交付/关闭释放 | 唯一 | INV-09/INV-27 |
 | `last_participation` | advance_week | 唯一 | INV-11 |
@@ -603,15 +598,10 @@ npm run test:v4 && npm run audit:v4
 | 立项静态字段与 `offer` 快照 | start_work；instantiate_work 仅内部夹具 | 唯一 | M0 命令 2 已实现 |
 | `investment/tv_service/extension/delivery` | start_work、购买电视、延期、关闭/到期 | 同一写入器族 | 委员会投资与交付状态 |
 | `plan.*` | set_work_plan | 唯一 | 周结算只读 |
-<<<<<<< HEAD
-| `items[].work_done` | advance_week 与事件效果 | 多写 + 代写 | P1-G2 |
-| `items[].quality` | advance_week 与事件效果 | 多写 + 代写 | P1-G2；六维取值 0..105 |
+| `items[].work_done` | advance_week 与事件效果 | 领域 helper | P1-G2 已裁决方案 B；事件经 `apply_project_effect` 提交 |
+| `items[].quality` | advance_week 与事件效果 | 领域 helper | P1-G2 已裁决方案 B；六维取值 0..105 |
 | `items[].outsourceable/quality_weight_permille/core_aesthetic` | 蓝图实例化 | 唯一 | 随 Project 持久化；INV-30 校验权重 |
 | `items[].in_house_*/external_*` 贡献账本 | advance_week 的社内、临时与供应商生产 | 多写累加 | DEC-QUALITY-002；返工不回滚历史贡献 |
-=======
-| `items[].work_done` | advance_week；事件效果经 Project::apply_points_delta | 领域 helper | P1-G2 已裁决方案 B |
-| `items[].quality` | advance_week；事件效果经 Project::apply_quality_delta | 领域 helper | P1-G2 已裁决方案 B |
->>>>>>> 1390925 (feat(events): 公司级事件方案 A 与 P1-G2 owner helper（#123）)
 | `items[].contributors` | advance_week | 唯一 | INV-12 |
 
 ### 10.5 Finance
@@ -664,7 +654,7 @@ npm run test:v4 && npm run audit:v4
 | 级 | 项 |
 | --- | --- |
 | P0 | initialize 原子范围不足；report/WeekReceipt 边界；未实现行为不得伪造成功回执 |
-| P1 | 事件效果代写 Staff/Project/Finance 的权威边界 |
+| P1 | 已收口：事件效果经 Staff/Project owner helper，Finance 保持唯一账本；失败整次回滚 |
 | P2 | market 竞争与热度内容标定；Archive 扩展履历；前置商业成本输入；委员会邀请/接受与诉求事件；更多伙伴/关系玩法 |
 | P3 | 逐份外包合同归档形状；Facility；系列续作玩法（Archive 系列写入已完成）；临时候选生成比例与四槽招聘生命周期；其余未冻结载荷 |
 
@@ -676,26 +666,26 @@ npm run test:v4 && npm run audit:v4
 
 **2026-11-27 本地分层验收记录**：
 
-- **真实 v4 WASM 核心**：`npm run test:v4` 153/153 通过，覆盖双项目人员隔离、共享供应商产能、外包周结算、委员会分账、Archive/Finance 不变量、事件、中止、关闭与第 520 周终局；`npm run audit:v4` 通过 59 条形状、24 条回执、23 条命令及 reserved/historical 字段检查。此前 520 周压力运行达到 `week=520 / reason=time_limit / starts=43 / contracts=66 / resolved=360 / archive=43`，存档重放一致；高额资金夹具只证明确定性，不证明经济平衡。
-- **前端单元与类型**：`npm run typecheck` 通过；`npm run test:unit` 288/288 通过，含企划契约、合作渠道 `publishing`、切换企划恢复默认合作模式、委员会参数与存档覆盖确认。
-- **真实 Edge 浏览器（Playwright Core，本地静态服务）**：`npm run test:browser:v4` 3/3 通过。用例分别覆盖委员会＋承制双项目、招聘竞争、外包、周结算/事件、覆盖保存、刷新读档、主动关闭逐项结清、Archive/Finance 对账；自然市场企划经合法临界存档在界面正常交付；375px 工作台无横向溢出且键盘可达。截图位于 `build/browser-tests/v4-welcome-desktop.png`、`v4-production-desktop.png`、`v4-final-ledger-desktop.png`、`v4-production-375.png`，已实际查看。
-- **既有 v3/原型浏览器回归**：`npm run test:browser` 13/13 通过，含真实 WASM 重放、IndexedDB、加载失败、强制交付、原型事件/关闭/财务及 375px/768px 响应式验收。
+- **真实 v4 WASM 核心**：`npm run test:v4` 219/219 通过，覆盖双项目人员隔离、共享供应商产能、外包周结算、委员会分账、Archive/Finance 不变量、事件、中止、关闭与第 520 周终局；`npm run audit:v4` 通过 66 条形状、24 条回执、23 条命令、2 个 reserved 字段与 9 个错误码。最终 520 周压力达到 `week=520 / reason=time_limit / starts=11 / contracts=207 / resolved=181 / archive=11`，存档重放与终局不变量通过；高额资金夹具只证明确定性，不证明经济平衡。
+- **前端单元与类型**：`npm run typecheck` 通过；`npm run test:unit` 343/343 通过，含企划契约、合作渠道 `publishing`、切换企划恢复默认合作模式、委员会参数与存档覆盖确认。
+- **真实 Edge 浏览器（Playwright Core，本地静态服务）**：`npm run test:browser:v4` 4/4 通过。用例分别覆盖委员会＋承制双项目、招聘竞争、外包、周结算/事件、覆盖保存、刷新读档、主动关闭逐项结清、Archive/Finance 对账；自然市场企划经合法临界存档在界面正常交付；375px 工作台无横向溢出且键盘可达。截图位于 `build/browser-tests/v4-welcome-desktop.png`、`v4-production-desktop.png`、`v4-final-ledger-desktop.png`、`v4-production-375.png`，已实际查看。
+- **既有 v3/原型浏览器回归**：在现有 WASM 产物上直接运行 `node --test scripts/browser.test.mjs`，14/14 通过，含真实 WASM 重放、IndexedDB、加载失败、强制交付、原型事件/关闭/财务及 375px/768px 响应式验收；完整 `npm run test:browser` 重建另需本机 Emscripten 4.0.23，不以缺少该旧工具链冒充代码失败。
 - **既有原生基线**：`npm run test:native` 86/88 通过；`Validation.NumericBoundsAndSchema` 与 `ValidatorCompatibility.DynamicOffersAndTheirOwnFields` 两项仍使用旧断言，把当前合法的动态员工 ID 与大额安全整数预算误判为非法。本次未放宽核心或改写旧测试，不能把原生基线称为全绿。
 
-以上证据证明已实现链路可操作且状态/现金对账一致；规则数值仍为 placeholder，不能据此宣称经济平衡、完整临时招聘或全部 M4 合作玩法已完成。
+以上证据证明已实现链路可操作且状态/现金对账一致；规则数值仍为 placeholder，不能据此宣称经济平衡、M3 市场竞争或全部 M4 合作玩法已完成。
 
-2026-11-27 新增 v0.5 固定 seed（`20261127`）十集真实周生产 fixture：从 `initialize`、`start_work` 和四名正式员工分配开始，按真实 `advance_week` 推进，期间查看并处理事件，以固定可靠性 100% 的供应商合同 fixture 补足可外包项。TV-小在完成第 52 周生产后按截止规则自动结算；核心 10,600 点与可外包项 15,200 点全部完成，10 个 gate 全部交付。55 份合同对应外部 13,023 点、外包支出 52,092,000；社内完成 12,777 点，其中可外包项 2,177 点。Archive 记录 `start_week=0`、`end_week=52`、`forced=false`、`gate_completion_permille=1000`，Finance 余额恒等式成立；同 seed 重放的 diagnostics 与状态哈希一致，提前交付失败保持状态不变。
+2026-11-28 更新：固定 seed `20261127` 的十集 fixture 已改用真实 `sign_outsourcing` 签约与预付款，不再手工写入合同/Finance；TV-小仍在第 52 周自动结算，核心 10,600 点、可外包项 15,200 点与 10 个 gate 全部完成，同 seed diagnostics 与状态哈希一致。
 
-该 fixture 使用初始化员工与手工合法合同，不证明招聘四槽生命周期或 `sign_outsourcing` 正常玩法已经完成。结项仍按既有规则删除项目合同，终态合同归档形状待 #53 裁决；质量闭环、质量扣罚、红灯强制休养及四人 52 周有效核心产能区间也未由本 fixture 验收。全外包 60,800,000 仍是独立经济情景，不是本次混合生产支出。
+新增固定 seed `20261128` 的十二集 `tv_medium` fixture：经真实 `hire_temporary` 补员、`assign_staff` 归属和 `sign_outsourcing` 签约，第 48 周手动交付 12/12 gate；68 份合同全部 delivered，外部 15,999 点、社内 14,001 点、外包支出 63,996,000。Archive/Finance、Q_min 扣罚、存档往返、失败原子性与同 seed 重放均断言。合法固定 fixture 证明 M2 纵向出口，不证明 M3 供应商经济平衡、M7 数值或完整人工试玩。
 
 ### 11.3 #53 验收项自查
 
 | 验收项 | 结论 | 依据 |
 | --- | --- | --- |
-| 字段唯一写入权威 | 部分 | §10；事件代写仍待裁决 |
-| 共享 ID/枚举/可空/时间/金额一致 | 部分 | §10.8；D-06/D-08 等例外 |
-| 命令输入/输出/错误码/原子性 | 已实现部分满足 | §4/§5/§9 |
+| 字段唯一写入权威 | 满足 | §10；P1-G2 事件效果经 Staff/Project owner helper，Finance 保持唯一现金权威 |
+| 共享 ID/枚举/可空/时间/金额一致 | 满足已冻结范围 | §10.8；D-05/D-06 保留当前兼容边界，不新增字段语义 |
+| 命令输入/输出/错误码/原子性 | 满足已冻结范围 | §4/§5/§9；helper 失败整次回滚 |
 | 无未解释重复事实源 | 满足 | Finance 唯一现金权威；deposit_paid 仅快照 |
-| 端到端至交付/Archive | 已实现主链满足 | §11.2；中止及终局 pending 均已覆盖 |
-| M2 与远期分层 | 满足 | §3.12/§11.1 |
-| 裁决项含证据与边界 | 满足 | §8 |
+| 端到端至交付/Archive | 满足 | §11.2；10/12 集、中止及终局 pending 均已覆盖 |
+| M2 与远期分层 | 满足 | §3.12/§11.1；市场竞争、经济平衡与人工试玩归 M3/M7 |
+| 裁决项含证据与边界 | 满足 | §8；D-03/P1-G2 已按 #53 裁决落地 |
