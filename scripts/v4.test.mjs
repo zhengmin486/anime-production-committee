@@ -3770,7 +3770,7 @@ test('M4：拒绝商业输入半对、非法抽成和委员会混合份额', () 
     (offer) => { offer.fixed_prelaunch_cost = -1; offer.channel_overhead_bps = zeroOverhead() },
     (offer) => { offer.fixed_prelaunch_cost = 1; offer.channel_overhead_bps = { ...zeroOverhead(), tv: 1 } },
     (offer) => { offer.fixed_prelaunch_cost = 1; offer.channel_overhead_bps = { ...zeroOverhead(), bd_dvd: 1 } },
-    (offer) => { offer.fixed_prelaunch_cost = 1; delete offer.channel_overhead_bps.music }
+    (offer) => { offer.fixed_prelaunch_cost = 1; offer.channel_overhead_bps = zeroOverhead(); delete offer.channel_overhead_bps.music }
   ]
   for (const mutate of probes) {
     const state = structuredClone(base)

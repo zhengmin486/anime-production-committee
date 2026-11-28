@@ -1426,6 +1426,7 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
         std::int64_t share_sum = 0;
         std::int64_t investor_sum = 0;
         std::optional<std::int64_t> company_allocation;
+        std::optional<std::int64_t> company_share_bps;
         std::string previous_id;
         std::vector<std::int64_t> allocation_weights;
         std::vector<std::int64_t> allocation_amounts;
@@ -1449,8 +1450,10 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
                 error("INV-22 " + path + ".commercial_allocations[] 合计溢出: " + id);
                 return false;
             }
-            if (participant_id == company_id) company_allocation = amount;
-            else if (!archive_add(investor_sum, amount)) {
+            if (participant_id == company_id) {
+                company_allocation = amount;
+                company_share_bps = allocation.at("share_bps").get<std::int64_t>();
+            } else if (!archive_add(investor_sum, amount)) {
                 error("INV-22 " + path + ".commercial_allocations[] 投资者合计溢出: " + id);
                 return false;
             }
@@ -1468,7 +1471,8 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
         if (expected_allocations.size() != allocation_amounts.size() ||
             !std::equal(expected_allocations.begin(), expected_allocations.end(), allocation_amounts.begin()) ||
             (record.at("mode") == "committee" &&
-             (!company_allocation || *company_allocation != record.at("investment_percent").get<std::int64_t>() * 100))) {
+             (!company_share_bps ||
+              *company_share_bps != record.at("investment_percent").get<std::int64_t>() * 100))) {
             error("INV-22 " + path + ".commercial_allocations 最大余数或公司份额对账失败: " + id);
             return false;
         }
