@@ -5363,6 +5363,30 @@ test('dismiss_staff：Archive 团队历史不阻止解雇且快照保持不变',
   assert.ok(dismissed.state.archive.works[0].team.some((member) => member.id === 'staff_ka'))
 })
 
+test('dismiss_staff：参与后解雇再交付，Archive 保留原身份且按 ID 去重', () => {
+  let state = setupTiny(42)
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_01' }).state
+  state = ok('advance_week', { state }).state
+  const original = state.staff.find((member) => member.id === 'staff_ka')
+  const identity = { id: original.id, name: original.name, role: original.role }
+  const items = allItems(state, 'work_01')
+  const contributed = items.find((item) => item.contributors.includes(original.id))
+  assert.ok(contributed)
+  const second = items.find((item) => item.id !== contributed.id)
+  assert.ok(second)
+  second.work_done = Math.max(1, second.work_done)
+  if (!second.contributors.includes(original.id)) second.contributors.push(original.id)
+
+  state = ok('dismiss_staff', { state, staff_id: original.id }).state
+  assert.equal(state.staff.some((member) => member.id === original.id), false)
+  assert.deepEqual(state.works[0].contributor_snapshots, [identity])
+  state = completeWork(state, 'work_01', 80)
+  state = ok('deliver_work', { state, work_id: 'work_01' }).state
+  const archived = state.archive.works[0].team.filter((member) => member.id === original.id)
+  assert.equal(archived.length, 1)
+  assert.deepEqual(archived[0], identity)
+})
+
 test('招聘四槽生命周期：换下的候选回自由池，冷却后同身份重返', () => {
   let state = ok('initialize', { seed: 42 }).state
   const initialRegularIds = state.recruitment.pool
