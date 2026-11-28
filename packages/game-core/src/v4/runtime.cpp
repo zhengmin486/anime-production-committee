@@ -1375,7 +1375,9 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
             }
             const auto fee_rate = channel.at("channel_fee_permille").get<std::int64_t>();
             const auto channel_fee = channel.at("channel_fee").get<std::int64_t>();
-            if (channel_fee > gross || ((bd || channel.at("window") == "tv") && (fee_rate != 0 || channel_fee != 0)) ||
+            if (channel_fee > gross ||
+                ((bd || (channel.at("window") == "tv" && channel.at("agency_fee_permille").get<std::int64_t>() == 0)) &&
+                 (fee_rate != 0 || channel_fee != 0)) ||
                 static_cast<__int128>(channel_fee) != static_cast<__int128>(gross) * fee_rate / 10000 ||
                 (channel.at("agency_fee_permille").get<std::int64_t>() > 0 &&
                  fee_rate != channel.at("agency_fee_permille").get<std::int64_t>() * 10)) {
@@ -1910,9 +1912,16 @@ void validate_partnerships(const GameState& state,
             error("INV-13 Committee.members 必须是数组: " + id);
         } else if (committee.at("members").empty()) {
             const Project* member_work = find_work(state, work_id);
-            if (member_work == nullptr || member_work->mode != "committee" ||
-                !member_work->offer.contains("fixed_prelaunch_cost") ||
-                member_work->investment.value("percent", 0) != 100) {
+            const auto member_record = archived_works.find(work_id);
+            const bool m4_project = (member_work != nullptr && member_work->offer.contains("fixed_prelaunch_cost")) ||
+                                    (member_record != archived_works.end() && member_record->second->contains("fixed_prelaunch_cost"));
+            std::int64_t company_percent = -1;
+            if (member_work != nullptr && archive_integer(member_work->investment.value("percent", Json{}), 0, 100)) {
+                company_percent = member_work->investment.at("percent").get<std::int64_t>();
+            } else if (member_record != archived_works.end() && archive_integer(member_record->second->at("investment_percent"), 0, 100)) {
+                company_percent = member_record->second->at("investment_percent").get<std::int64_t>();
+            }
+            if (!m4_project || company_percent != 100) {
                 error("INV-13 Committee.members 必须为非空数组: " + id);
             } else {
                 member_share_shape = true;
@@ -1974,6 +1983,13 @@ void validate_partnerships(const GameState& state,
 
         const Project* work = find_work(state, work_id);
         const auto record = archived_works.find(work_id);
+        if (member_share_shape.has_value()) {
+            const bool m4_project = (work != nullptr && work->offer.contains("fixed_prelaunch_cost")) ||
+                                    (record != archived_works.end() && record->second->contains("fixed_prelaunch_cost"));
+            if (*member_share_shape != m4_project) {
+                error("INV-13 Committee.members[].share_bps 与项目商业输入版本不一致: " + id);
+            }
+        }
         if (member_share_shape.value_or(false)) {
             std::optional<std::int64_t> company_share_bps;
             if (work != nullptr && archive_integer(work->investment.value("percent", Json{}), 0, 100)) {
@@ -3557,20 +3573,37 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
         ? offer.at("fixed_prelaunch_cost").get<std::int64_t>() : 0;
     std::int64_t fixed_prelaunch_cost_paid = fixed_prelaunch_cost;
     if (forced_terminal && fixed_prelaunch_cost > 0) {
-        std::int64_t company_income_before_fixed = bd_revenue + reward;
-        if (participants) {
-            const auto before_fixed = largest_remainder(weights, non_bd_net_total);
-            if (before_fixed.empty() && non_bd_net_total != 0) {
-                outcome.code = "INTERNAL_ERROR";
-                outcome.message = "委员会前置成本可支付额计算溢出";
-                return outcome;
-            }
-            for (std::size_t i = 0; i < participants->size(); ++i) {
-                if ((*participants)[i].first == state.company.id) company_income_before_fixed += before_fixed[i];
-            }
+        std::int64_t company_income_before_fixed = 0;
+        if (!archive_add(company_income_before_fixed, bd_revenue) ||
+            !archive_add(company_income_before_fixed, reward)) {
+            outcome.code = "INTERNAL_ERROR";
+            outcome.message = "终局公司收入计算溢出";
+            return outcome;
         }
-        const std::int64_t payable = std::max<std::int64_t>(0, state.finance.balance + company_income_before_fixed);
-        fixed_prelaunch_cost_paid = std::min(fixed_prelaunch_cost, payable);
+        const auto can_pay = [&](std::int64_t paid, std::int64_t& company_income) {
+            std::int64_t company_allocation = 0;
+            if (participants) {
+                const auto allocation = largest_remainder(weights, non_bd_net_total - std::min(paid, non_bd_net_total));
+                if (allocation.empty() && non_bd_net_total != 0) return false;
+                for (std::size_t i = 0; i < participants->size(); ++i) {
+                    if ((*participants)[i].first == state.company.id) company_allocation = allocation[i];
+                }
+            }
+            if (!archive_add(company_income, company_income_before_fixed) ||
+                !archive_add(company_income, company_allocation)) return false;
+            std::int64_t available = state.finance.balance;
+            return archive_add(available, company_income) && paid <= available;
+        };
+        std::int64_t low = 0;
+        std::int64_t high = fixed_prelaunch_cost;
+        while (low < high) {
+            const std::int64_t distance = high - low;
+            const std::int64_t middle = low + distance / 2 + distance % 2;
+            std::int64_t company_income = 0;
+            if (can_pay(middle, company_income)) low = middle;
+            else high = middle - 1;
+        }
+        fixed_prelaunch_cost_paid = low;
     }
     const std::int64_t fixed_prelaunch_cost_waived = fixed_prelaunch_cost - fixed_prelaunch_cost_paid;
     if (!contract && !aborted) {

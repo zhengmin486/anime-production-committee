@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isV4GameState, isV4Offer, type V4GameState, type V4PersistedWorkItem, type V4PoolCandidate, type V4Project, type V4Staff } from './gameV4State'
+import { isV4GameState, isV4Offer, type V4Committee, type V4GameState, type V4PersistedWorkItem, type V4PoolCandidate, type V4Project, type V4Staff } from './gameV4State'
 
 const scores = () => ({ planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 })
 const flags = () => ({ planning: false, direction: false, drawing: false, animation: false, management: false, postproduction: false })
@@ -110,11 +110,66 @@ const withProject = (): V4GameState => {
   return value
 }
 
+const withCommittee = (): V4GameState => {
+  const value = withProject()
+  value.works[0].mode = 'committee'
+  value.works[0].offer.fixed_prelaunch_cost = 0
+  value.works[0].offer.channel_overhead_bps = {
+    domestic_streaming: 0, overseas: 0, merchandise: 0, music: 0, tv: 0, bd_dvd: 0,
+  }
+  value.works[0].investment = { percent: 50, total: 1000, paid: 1000 }
+  value.works[0].committee_id = 'committee_01'
+  value.partners = [
+    { id: 'partner_tv', channels: ['tv'] },
+    { id: 'partner_stream', channels: ['domestic_streaming'] },
+  ]
+  value.committees = [{
+    id: 'committee_01', work_id: 'work_01', formed_week: 0, status: 'active', closed_week: null,
+    members: [
+      { partner_id: 'partner_tv', channel: 'tv', share_bps: 2500 },
+      { partner_id: 'partner_stream', channel: 'domestic_streaming', share_bps: 2500 },
+    ],
+  }]
+  return value
+}
+
 const temporaryState = (): V4GameState => {
   const value = withProject()
   value.staff[0].employment = 'temporary'
   value.staff[0].assignment_work_id = 'work_01'
   value.staff[0].temporary_contract = { work_id: 'work_01', start_week: 0, end_week: 26 }
+  return value
+}
+
+const archivedM4State = (): V4GameState => {
+  const value = state()
+  value.company.week = 26
+  value.works = []
+  value.finance.entries.push({
+    id: 'w26.distribution.work_01.prelaunch', week: 26, work_id: 'work_01', category: 'distribution',
+    amount: -101, counterparty: null, memo: 'fixed prelaunch cost',
+  })
+  value.finance.balance = 799
+  value.archive.works.push({
+    id: 'work_01', ip_id: null, offer_id: 'offer_01', name: '测试作品', source: 'original', genre: '测试', scale: 'short',
+    mode: 'contract', investment_percent: 0, start_week: 0, end_week: 26, end_reason: 'completed', status: 'DELIVERED',
+    forced: false, gate_completion_permille: 1000, aborted_week: null, penalty_paid: 0,
+    quality: { dims: { story: 70, direction: 70, drawing: 70, animation: 70, art: 70, sound: 70 }, mean: 70 },
+    quality_score: 70, rating: 'B', commercial_revenue: 100, bd_gross: 100, bd_revenue: 50,
+    committee_pool: 0, investor_share: 0, company_received: 50,
+    finance_summary: {
+      contract_received: 1000, contract_refund: 0, investment_paid: 0, commercial_share: 50, bd_revenue: 50,
+      success_reward: 0, penalty: 0, costs: { distribution: 101 }, total_costs: 101, profit: 949,
+    },
+    channel_breakdown: [{
+      window: 'bd_dvd', potential: 200, quality_factor: 1000, heat_factor: 1000, reputation_factor: 1000,
+      tv_multiplier: 1000, agency_fee_permille: 0, channel_fee_permille: 0, channel_fee: 0,
+      gross: 100, net: 50, revenue: 100, company_received: 50, owner: 'company',
+    }],
+    episodes: [{ id: 'ep01', quality: { dims: { story: 70, direction: 70, drawing: 70, animation: 70, art: 70, sound: 70 }, mean: 70 } }],
+    team: [], outsourcing_summary: { contracts: 0, failed: 0, points: 0, spend: 0 }, rules_status: 'placeholder',
+    commercial_allocations: [], fixed_prelaunch_cost: 101, fixed_prelaunch_cost_paid: 101, fixed_prelaunch_cost_waived: 0,
+  })
   return value
 }
 
@@ -280,7 +335,7 @@ describe('v4 GameState 关键不变式', () => {
     expect(isV4GameState(contract)).toBe(false)
 
     const committee = state()
-    committee.committees.push({ id: 'committee_01', work_id: 'missing' })
+    committee.committees.push({ id: 'committee_01', work_id: 'missing' } as V4Committee)
     expect(isV4GameState(committee)).toBe(false)
   })
 
@@ -421,6 +476,60 @@ describe('v4 GameState 关键不变式', () => {
     expect(isV4GameState(value)).toBe(true)
     quality.story = 106
     expect(isV4GameState(value)).toBe(false)
+  })
+
+  it('委员会份额须整体存在、引用合法且与项目商业版本一致', () => {
+    expect(isV4GameState(withCommittee())).toBe(true)
+    const invalidStates = [
+      (value: V4GameState) => { delete value.committees[0].members[1].share_bps },
+      (value: V4GameState) => { value.committees[0].members[0].share_bps = 2501 },
+      (value: V4GameState) => { value.committees[0].members[0].partner_id = 'missing' },
+      (value: V4GameState) => { value.committees[0].members[0].channel = 'domestic_streaming' },
+      (value: V4GameState) => { value.committees[0].members[1].partner_id = 'partner_tv' },
+      (value: V4GameState) => { Object.assign(value.committees[0], { extra: true }) },
+      (value: V4GameState) => { value.committees[0].status = 'closed' },
+    ]
+    for (const invalidate of invalidStates) {
+      const value = withCommittee()
+      invalidate(value)
+      expect(isV4GameState(value)).toBe(false)
+    }
+
+    const newWithLegacy = withCommittee()
+    for (const member of newWithLegacy.committees[0].members) delete member.share_bps
+    expect(isV4GameState(newWithLegacy)).toBe(false)
+
+    const legacy = withProject()
+    legacy.works[0].mode = 'committee'
+    legacy.works[0].investment = { percent: 50 }
+    legacy.works[0].committee_id = 'committee_01'
+    legacy.partners = [{ id: 'partner_tv', channels: ['tv'] }]
+    legacy.committees = [{
+      id: 'committee_01', work_id: 'work_01', formed_week: 0, status: 'active', closed_week: null,
+      members: [{ partner_id: 'partner_tv', channel: 'tv' }],
+    }]
+    expect(isV4GameState(legacy)).toBe(true)
+    legacy.committees[0].members[0].share_bps = 5000
+    expect(isV4GameState(legacy)).toBe(false)
+  })
+
+  it('归档 distribution 与前置成本流水必须逐作品精确对账', () => {
+    expect(isV4GameState(archivedM4State())).toBe(true)
+    const duplicate = archivedM4State()
+    duplicate.finance.entries.push({ ...duplicate.finance.entries[1], id: 'w26.duplicate.prelaunch' })
+    duplicate.finance.balance -= 101
+    expect(isV4GameState(duplicate)).toBe(false)
+
+    const missing = archivedM4State()
+    missing.finance.entries.pop()
+    missing.finance.balance += 101
+    expect(isV4GameState(missing)).toBe(false)
+
+    const mismatch = archivedM4State()
+    mismatch.archive.works[0].finance_summary.costs.distribution = 100
+    mismatch.archive.works[0].finance_summary.total_costs = 100
+    mismatch.archive.works[0].finance_summary.profit = 950
+    expect(isV4GameState(mismatch)).toBe(false)
   })
 
   it('企划商业输入必须成对冻结，六渠道抽成不得缺项或给 TV/BD 非零值', () => {

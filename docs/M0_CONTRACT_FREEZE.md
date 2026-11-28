@@ -663,7 +663,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 非BD渠道毛收入扣除适用前置商业成本与渠道费用后形成净商业池，再按投资比例分配；通用渠道抽成与逐渠道代理费不得重复计取同一费用。
 - BD/DVD继续按 DEC-BD-001 独立处理，不重复扣作委员会前置成本。
 - 新立项在 `start_work` 将 `fixed_prelaunch_cost`（默认制作费 10%）与完整六渠道 `channel_overhead_bps` 成对冻结进 `Project.offer`；两个字段同时缺省的旧快照保留迁移前两份额、无新增成本行为，不追溯补扣；只缺一个字段属于非法快照。
-- 新委员会成员全部携带 `share_bps`，外部份额与公司 `investment.percent×100` 合计 10000；旧委员会成员全体缺省时继续公司/委员会聚合两份额，不允许混合形状。
+- 新委员会成员全部携带 `share_bps`，外部份额与公司 `investment.percent×100` 合计 10000；旧委员会成员全体缺省时继续公司/委员会聚合两份额，不允许混合形状。委员会份额形状必须与所属 Project.offer 或 Archive 的 M4 商业输入版本一致；新项目配旧委员会、旧项目配新委员会均拒绝。
 - 固定成本进入发行准备时只记一条 `distribution` 负流水，同时从非 BD 净池扣除一次；代理费替代通用抽成，不叠加。破产/第 520 周终局现金不足时记录名义、已付、豁免金额，池成本只扣已付部分，不产生负现金（局部 ASSUMPTION，沿用 #120）；正常交付现金不足仍原子拒绝。
 - 回执与 Archive 记录 `commercial_allocations{participant_id,share_bps,amount}`、固定成本三额，以及渠道 `channel_fee_permille/channel_fee`。分配按 participant_id 排序，Σamount=committee_pool、Σshare_bps=10000；已付+豁免=名义成本；旧 Archive 可整体缺省四个 M4 根字段。
 
@@ -754,7 +754,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 六渠道参数详见 DECISION_LOG §22.3；TV倍率只作用国内配信、玩具/周边、音乐、BD/DVD。OVA电视播出收入为0；剧场版不计算电视播出版权收入，改按独立票房收入结算，票房公式待标定。
 - RepFactor T0 0.90至T7 1.25；HeatFactor 0.75–1.45；GenreWeight 0.80–1.30。具体曲线与题材矩阵待标定。
 - fixed_prelaunch_cost 默认制作费10%，按类型×规模可固定覆盖；项目交付通过进入发行准备时一次性扣除，取消/中止不退。Finance现金扣款与净商业池成本扣除是同一笔成本的两个视角，不得重复扣款。
-- 电视播出、BD/DVD渠道抽成均0 bps；BD/DVD毛收入50%直接归制作公司。外部代理费率替代对应渠道 channel_overhead_bps，二者互斥。
+- 电视播出、BD/DVD 的 Offer 渠道抽成均 0 bps；BD/DVD 毛收入 50% 直接归制作公司。外部代理费率替代对应渠道 channel_overhead_bps，二者互斥；TV 外部代理费可以非零。
 
 > **M4 实现边界：** 自然补位企划已提供六个合法渠道潜力，`channels_baseline=["bd_dvd"]`，并允许承制/委员会模式；潜力比例 2000/1200/1000/500/500/400‰ 沿用原创草稿占位基线，待 #59/M7 标定，不代表六渠道收入模型或经济平衡已完成。`fixed_prelaunch_cost`、通用渠道抽成、代理费互斥及财务映射已按 §14.14.2 实现；完整六渠道参数曲线与经济平衡仍待标定。
 

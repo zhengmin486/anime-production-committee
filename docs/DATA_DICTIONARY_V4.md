@@ -246,7 +246,7 @@ GameState {
 - BD 的 `Σgross=bd_gross`、`Σnet=bd_revenue`；非 BD 的 `Σnet=committee_pool`。
 - `investor_share = committee_pool - (commercial_share - bd_revenue)`。
 - `company_received = commercial_share + success_reward`。
-- M4 非 BD 渠道满足 `gross = channel_fee + fixed_cost_share + net`，其中 `fixed_cost_share = gross - channel_fee - net`；全部非 BD 的 fixed_cost_share 合计等于 `min(fixed_prelaunch_cost_paid, Σ(gross-channel_fee))`。外部代理存在时 `channel_fee_permille = agency_fee_permille × 10`，否则读取快照 channel_overhead_bps；TV/BD 的渠道费恒为 0，BD 的 `net=gross/2`。
+- M4 非 BD 渠道满足 `gross = channel_fee + fixed_cost_share + net`，其中 `fixed_cost_share = gross - channel_fee - net`；全部非 BD 的 fixed_cost_share 合计等于 `min(fixed_prelaunch_cost_paid, Σ(gross-channel_fee))`。外部代理存在时 `channel_fee_permille = agency_fee_permille × 10`，否则读取快照 channel_overhead_bps；BD 的渠道费恒为 0，TV 仅在没有外部代理费时恒为 0，BD 的 `net=gross/2`。
 - `commercial_allocations[]` 固定为 `{participant_id,share_bps,amount}`；`Σamount=committee_pool`、`Σshare_bps=10000`，公司 amount 等于 `commercial_share-bd_revenue`，其余 amount 合计等于 investor_share。承制项目为空数组。
 - `Σcosts = total_costs`；允许类目为 salary/production/temporary/outsourcing/events/extension/distribution/penalty/development，不要求全部出现。`costs.distribution` 汇总该作品电视服务与 M4 前置成本两类流水；全状态校验另按 `.prelaunch` 流水核对固定成本实付，不把整个 distribution 类目等同于固定成本。
 - `profit = contract_received - contract_refund + commercial_share + success_reward - investment_paid - total_costs`。penalty 已计入 costs 时不再重复扣除。

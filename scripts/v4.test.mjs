@@ -3624,9 +3624,26 @@ test('M4：外部代理费替换渠道抽成，不叠加；BD 独立且不承担
   assert.equal(bd.channel_fee, 0)
   assert.equal(bd.net, 500)
   assert.equal(bd.owner, 'company')
+  assert.equal(report.fixed_prelaunch_cost, 101)
+  assert.equal(report.fixed_prelaunch_cost_paid, 101)
   assert.equal(report.committee_pool, 5298)
   assert.equal(report.company_received, bd.net + 2649)
-  assert.equal(report.fixed_prelaunch_cost_paid, 101)
+})
+
+test('M4：TV 外部代理费可非零，并替换恒零的 Offer 渠道抽成', () => {
+  let state = m4Fixture({ fixed: 101, overhead: { ...zeroOverhead(), tv: 0 }, partners: ['partner_stream'] })
+  state.company.reputation = 100
+  keepChannels(state, ['tv'])
+  setChannelGross(state, 'tv', 1000)
+  completeWork(state, 'work_01', 80)
+  const delivered = ok('deliver_work', { state, work_id: 'work_01' })
+  const line = delivered.report.channels[0]
+  assert.equal(line.agency_fee_permille, 450)
+  assert.equal(line.channel_fee_permille, 4500)
+  assert.equal(line.channel_fee, 450)
+  assert.equal(line.net, 449)
+  assert.equal(delivered.report.committee_pool, 449)
+  assert.equal(delivered.state.archive.works[0].fixed_prelaunch_cost_paid, 101)
 })
 
 test('M4：承制固定成本只扣现金一次，不改变 BD 公司所得', () => {
@@ -3698,6 +3715,23 @@ test('M4：强制终局同时有商业收入和扣罚时，先付固定成本再
   assert.equal(record.fixed_prelaunch_cost_waived, 0)
   assert.ok(record.finance_summary.penalty > 0)
   assert.ok(settled.report.penalty_waived > 0)
+  assert.equal(settled.state.finance.balance, 0)
+})
+
+test('M4：强制终局按扣费后公司分账封顶实付，零现金也不透支', () => {
+  let state = m4Fixture({ fixed: 6000 })
+  keepChannels(state, ['domestic_streaming'])
+  setChannelGross(state, 'domestic_streaming', 16000)
+  state = forceCash(state, 0)
+  const closing = ok('advance_week', { state }).state
+  assert.equal(closing.company.status, 'closing')
+  const settled = ok('finalize_delivery', { state: closing, work_id: 'work_01' })
+  const record = settled.state.archive.works[0]
+  assert.equal(record.committee_pool, 10500)
+  assert.equal(record.commercial_allocations.find((entry) => entry.participant_id === 'company_01').amount, 5250)
+  assert.equal(record.fixed_prelaunch_cost_paid, 5500)
+  assert.equal(record.fixed_prelaunch_cost_waived, 500)
+  assert.equal(record.finance_summary.costs.distribution, 5500)
   assert.equal(settled.state.finance.balance, 0)
 })
 
@@ -3788,6 +3822,17 @@ test('M4：拒绝商业输入半对、非法抽成和委员会混合份额', () 
   const state = m4Fixture()
   delete state.committees[0].members[1].share_bps
   rejectPartnershipState(state, /share_bps|份额/)
+
+  const newWithLegacyCommittee = m4Fixture()
+  for (const member of newWithLegacyCommittee.committees[0].members) delete member.share_bps
+  rejectPartnershipState(newWithLegacyCommittee, /share_bps|版本/)
+
+  const legacy = startWork({
+    state: funded(ok('initialize', { seed: 7 }).state), offer_id: 'offer_01', mode: 'committee', percent: 50,
+    committee_partner_ids: ['partner_tv', 'partner_stream']
+  }).state
+  for (const member of legacy.committees[0].members) member.share_bps = 2500
+  rejectPartnershipState(legacy, /share_bps|版本/)
 })
 
 test('M4：旧企划与旧委员会保持两份额结算，新归档拒绝不一致成本与分账', () => {
@@ -3800,6 +3845,8 @@ test('M4：旧企划与旧委员会保持两份额结算，新归档拒绝不一
   assert.equal(legacyRecord.channel_breakdown.every((line) => !Object.hasOwn(line, 'channel_fee')), true)
 
   let state = m4Fixture({ fixed: 101, overhead: { ...zeroOverhead(), domestic_streaming: 1000 } })
+  state.committees[0].members.find((member) => member.partner_id === 'partner_stream').share_bps = 2000
+  state.committees[0].members.find((member) => member.partner_id === 'partner_tv').share_bps = 3000
   keepChannels(state, ['domestic_streaming'])
   setChannelGross(state, 'domestic_streaming', 1003)
   completeWork(state, 'work_01', 80)

@@ -111,6 +111,30 @@ describe('v4 M4 商业结算契约', () => {
     expect(isV4WorkRecord(changed(m4Work(), 'commercial_allocations.0.share_bps', 2999))).toBe(false)
   })
 
+  it('接受 TV 外部代理费，并在无代理费时仍要求 TV 渠道费为零', () => {
+    const value = m4Work()
+    value.commercial_revenue = 1200
+    value.committee_pool = 449
+    value.investor_share = 314
+    value.company_received = 235
+    value.finance_summary.commercial_share = 235
+    value.finance_summary.profit = -466
+    value.channel_breakdown[0] = {
+      window: 'tv', potential: 1000, quality_factor: 1000, heat_factor: 1000, reputation_factor: 1000,
+      tv_multiplier: 1150, agency_fee_permille: 450, channel_fee_permille: 4500, channel_fee: 450,
+      gross: 1000, net: 449, revenue: 1000, company_received: 135, owner: 'committee_pool'
+    }
+    value.commercial_allocations = [
+      { participant_id: 'company_01', share_bps: 3000, amount: 135 },
+      { participant_id: 'partner_a', share_bps: 3500, amount: 157 },
+      { participant_id: 'partner_b', share_bps: 3500, amount: 157 }
+    ]
+    expect(isV4WorkRecord(value)).toBe(true)
+    expect(isV4WorkRecord(changed(value, 'channel_breakdown.0.agency_fee_permille', 0))).toBe(false)
+    expect(isV4WorkRecord(changed(value, 'channel_breakdown.0.window', 'bd_dvd'))).toBe(false)
+    expect(isV4WorkRecord(changed(value, 'commercial_allocations.0.amount', -1))).toBe(false)
+  })
+
   it('前置成本现金、池扣除与渠道净额必须同源一致', () => {
     const withTvService = m4Work()
     withTvService.finance_summary.costs.distribution = 401

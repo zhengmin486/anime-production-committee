@@ -203,14 +203,17 @@ const isV4ChannelRevenue = (value: unknown): value is V4ChannelRevenue => {
     && (value.window === 'bd_dvd' ? value.owner === 'company' : value.owner === 'committee_pool')
     && (!hasFeeRate || (integer(value.channel_fee_permille, 0, 10000)
       && integer(value.channel_fee, 0, value.gross as number)
-      && (!['tv', 'bd_dvd'].includes(value.window) || (value.channel_fee_permille === 0 && value.channel_fee === 0))
+      && (value.window === 'bd_dvd'
+        ? value.channel_fee_permille === 0 && value.channel_fee === 0
+        : value.window !== 'tv' || value.agency_fee_permille > 0
+          || (value.channel_fee_permille === 0 && value.channel_fee === 0))
       && BigInt(value.channel_fee) === BigInt(value.gross) * BigInt(value.channel_fee_permille) / 10000n
       && (value.agency_fee_permille === 0 || value.channel_fee_permille === value.agency_fee_permille * 10)))
 }
 
 const isV4CommercialAllocation = (value: unknown): value is V4CommercialAllocation => exactFields(value,
   ['participant_id', 'share_bps', 'amount']) && isText(value.participant_id)
-  && integer(value.share_bps, 0, 10000) && integer(value.amount)
+  && integer(value.share_bps, 0, 10000) && integer(value.amount, 0)
 
 const isV4FinanceSummary = (value: unknown): value is V4FinanceSummary => exactFields(value,
   ['contract_received', 'contract_refund', 'investment_paid', 'commercial_share', 'bd_revenue', 'success_reward', 'penalty', 'costs', 'total_costs', 'profit'])

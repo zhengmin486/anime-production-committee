@@ -890,7 +890,7 @@ M4 商业输入：`fixed_prelaunch_cost` 与六渠道 `channel_overhead_bps` 在
 - `OutsourceContract.weekly_cap` 之和（同一供应商、active）≤ `Supplier.capacity_per_week`。
 - 合同的 `item_id` 必须属于同一 `work_id`，且是 `outsourceable=true` 的 episode 非 gate 项；`episode_id` 与该工作项所在单集一致。公共制作与 gate 不可外包。
 - 同一工作项可同时接受内部产能与多个外包合同，但累计交付不得超过其 `work_total`（超出部分不出产、不退款）。
-- `Committee.members` 中成员不重复、渠道不重复（一个成员一个渠道，`bd_dvd` 不挂成员），且成员渠道必须属于该 Partner。新成员 `share_bps` 全体必填，外部份额与公司 percent×100 合计 10000；旧成员仅可全体同时缺省。
+- `Committee.members` 中成员不重复、渠道不重复（一个成员一个渠道，`bd_dvd` 不挂成员），且成员渠道必须属于该 Partner。新成员 `share_bps` 全体必填，外部份额与公司 percent×100 合计 10000；旧成员仅可全体同时缺省。份额形状必须与所属 Project/Archive 的 M4 商业输入版本一致，禁止跨版本组合。
 - active `Committee` 必须与同一 `mode=committee` 项目双向引用；项目允许 `producing/delivering`，`formed_week=opened_week`。
 - closed `Committee` 不得引用活动项目，且成立/关闭周必须与对应 Archive WorkRecord 的 `start_week/end_week` 一致。
 - `Partner.history[]` 只能引用已归档作品，且合作周必须等于该作品的 `end_week`。
