@@ -112,7 +112,7 @@ function addTemporaryCandidate(state, id = 'temp_candidate_01') {
   member.assignment_work_id = null
   member.last_participation = null
   member.temporary_contract = null
-  state.recruitment.pool[state.recruitment.pool.length - 1] = { staff: member, origin: 'regular', expires_week: null }
+  state.temporary_candidates = [{ staff: member, origin: 'temporary', expires_week: null }]
   return member
 }
 
@@ -248,9 +248,9 @@ test('DEC-STAFF-008：非红灯区间不重复扣除已计入利用率的疲劳�
 
 test('阶段 2-3：临时员工周薪同样进入刚性预检与唯一账本', () => {
   let state = setupTiny(21)
-  const cardIndex = state.recruitment.pool.findIndex((candidate) => candidate.origin === 'temporary')
-  const temporary = structuredClone(state.recruitment.pool[cardIndex].staff)
-  state.recruitment.pool.splice(cardIndex, 1)   // 解包入册必须从池里移除，否则 id 全局重复
+  const cardIndex = state.temporary_candidates.findIndex((candidate) => candidate.origin === 'temporary')
+  const temporary = structuredClone(state.temporary_candidates[cardIndex].staff)
+  state.temporary_candidates.splice(cardIndex, 1)   // 解包入册必须从独立供给源移除，否则 id 全局重复
   temporary.temporary_contract = { work_id: 'work_01', start_week: 0, end_week: 26 }
   temporary.assignment_work_id = 'work_01'
   state.staff.push(temporary)
@@ -270,9 +270,9 @@ test('阶段 2-3：临时员工周薪同样进入刚性预检与唯一账本', (
 
 test('临时员工不积累长期经验，结项后退出名册但保留团队快照', () => {
   let state = setupTiny(24)
-  const cardIndex = state.recruitment.pool.findIndex((candidate) => candidate.origin === 'temporary')
-  const temporary = structuredClone(state.recruitment.pool[cardIndex].staff)
-  state.recruitment.pool.splice(cardIndex, 1)
+  const cardIndex = state.temporary_candidates.findIndex((candidate) => candidate.origin === 'temporary')
+  const temporary = structuredClone(state.temporary_candidates[cardIndex].staff)
+  state.temporary_candidates.splice(cardIndex, 1)
   temporary.temporary_contract = { work_id: 'work_01', start_week: 0, end_week: 26 }
   temporary.assignment_work_id = 'work_01'
   state.staff.push(temporary)
@@ -1967,9 +1967,9 @@ test('DEC-PROJECT-001：委员会中止只核销沉没成本并零增量关闭�
 
 test('INV-01：临时员工周薪与签约费必须按 DEC-STAFF-009 公式推导', () => {
   const base = ok('initialize', { seed: 42 }).state
-  const index = base.recruitment.pool.findIndex((candidate) => candidate.origin === 'temporary')
-  const card = structuredClone(base.recruitment.pool[index].staff)
-  base.recruitment.pool.splice(index, 1)
+  const index = base.temporary_candidates.findIndex((candidate) => candidate.origin === 'temporary')
+  const card = structuredClone(base.temporary_candidates[index].staff)
+  base.temporary_candidates.splice(index, 1)
   base.staff.push(card)
 
   const cheap = structuredClone(base)
@@ -2760,7 +2760,9 @@ function outsourceContract(state, id, workId, weeklyCap = 60, overrides = {}) {
 }
 
 function prepareTemporaryCandidate(state, index = 0) {
-  const candidate = state.recruitment.pool[index]
+  const candidate = state.temporary_candidates[index]
+  candidate.origin = 'temporary'
+  candidate.expires_week = null
   candidate.staff.employment = 'temporary'
   candidate.staff.role = '作画'
   for (const key of Object.keys(candidate.staff.abilities)) candidate.staff.abilities[key] = 42
@@ -2965,12 +2967,13 @@ test('M3 hire_temporary：报酬、合同、周薪、弹性工位与延期同步
   state = hired.state
   assert.equal(hired.signing_fee, 84000)
   assert.equal(hired.weekly_salary, 42000)
-  assert.equal(state.recruitment.pool.some((entry) => entry.staff.id === candidateId), false)
+  assert.equal(state.temporary_candidates.some((entry) => entry.staff.id === candidateId), false)
   assert.deepEqual(state.staff.find((entry) => entry.id === candidateId).temporary_contract,
     { work_id: 'work_01', start_week: 0, end_week: 26 })
   assert.equal(state.finance.entries.filter((entry) => entry.category === 'temporary').length, 1)
+  const replacementId = addTemporaryCandidate(state, 'temp_capacity_overflow').id
   assert.equal(call('hire_temporary', {
-    state, work_id: 'work_01', candidate_id: prepareTemporaryCandidate(state)
+    state, work_id: 'work_01', candidate_id: replacementId
   }).error.code, 'CAPACITY_EXCEEDED')
   const hiredTemporary = state.staff.find((entry) => entry.id === candidateId)
   const coreSalary = state.staff.filter((entry) => entry.employment === 'core')
@@ -4431,8 +4434,10 @@ const scoutCtx = (state, extra = {}) => ({
 test('initialize 招聘池与 oracle 逐候选一致', () => {
   for (const seed of [42, 20261127]) {
     const state = ok('initialize', { seed }).state
-    // 6 个常规槽 + 1 张独立的临时用工卡
-    assert.equal(state.recruitment.pool.length, 7)
+    // 6 个核心槽 + 1 张独立的临时用工候选
+    assert.equal(state.recruitment.pool.length, 6)
+    assert.equal(state.temporary_candidates.length, 1)
+    assert.equal(state.recruitment.pool.some((candidate) => candidate.origin === 'temporary'), false)
     assert.deepEqual(state.recruitment.pity, { since_sr: 0, since_ssr: 0 })
     assert.equal(state.recruitment.last_scout_week, null)
     const regulars = state.recruitment.pool.filter((candidate) => candidate.origin === 'regular')
@@ -4442,7 +4447,9 @@ test('initialize 招聘池与 oracle 逐候选一致', () => {
       const expected = generateCandidate(seed, 0, index, { purpose: PURPOSE.recruit })
       assert.deepEqual(candidate.staff, expected.staff)
     })
-    const temporary = state.recruitment.pool.find((candidate) => candidate.origin === 'temporary')
+    const temporary = state.temporary_candidates[0]
+    assert.equal(temporary.origin, 'temporary')
+    assert.equal(temporary.expires_week, null)
     assert.equal(temporary.staff.employment, 'temporary')
     assert.deepEqual(temporary.staff, generateTemporary(seed, 0, 6, 100).staff)
   }
@@ -4516,11 +4523,13 @@ test('hire_temporary：解包签约、项目合同、临时账目与延期联动
   const state = started.state
   const candidate = addTemporaryCandidate(state)
   const balanceBefore = state.finance.balance
-  const poolBefore = state.recruitment.pool.length
+  const temporaryCountBefore = state.temporary_candidates.length
+  const corePoolBefore = structuredClone(state.recruitment.pool)
   const hired = ok('hire_temporary', { state, work_id: started.work_id, candidate_id: candidate.id })
   assert.equal(hired.staff_id, candidate.id)
-  assert.equal(hired.state.recruitment.pool.length, poolBefore - 1)
-  assert.ok(!hired.state.recruitment.pool.some((entry) => entry.staff.id === candidate.id))
+  assert.equal(hired.state.temporary_candidates.length, temporaryCountBefore - 1)
+  assert.ok(!hired.state.temporary_candidates.some((entry) => entry.staff.id === candidate.id))
+  assert.deepEqual(hired.state.recruitment.pool, corePoolBefore)
   const member = hired.state.staff.find((entry) => entry.id === candidate.id)
   assert.equal(member.employment, 'temporary')
   assert.equal(member.assignment_work_id, started.work_id)
@@ -4572,18 +4581,81 @@ test('临时候选：能力按声望档、单点补位、周薪 1.2 倍与两周
 test('临时候选：签走后下周补位，且不占用常规 6 槽', () => {
   let state = ok('initialize', { seed: 42 }).state
   state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
-  const card = state.recruitment.pool.find((candidate) => candidate.origin === 'temporary')
+  const card = state.temporary_candidates[0]
   const hired = ok('hire_temporary', { state, work_id: 'work_01', candidate_id: card.staff.id })
-  assert.ok(!hired.state.recruitment.pool.some((candidate) => candidate.origin === 'temporary'), '签走后池里暂时没有临时卡')
+  assert.equal(hired.state.temporary_candidates.length, 0, '签走后独立供给源暂时为空')
+  assert.ok(!hired.state.recruitment.pool.some((candidate) => candidate.origin === 'temporary'), '核心池始终没有临时卡')
 
   const advanced = ok('advance_week', { state: hired.state })
-  const refreshed = advanced.state.recruitment.pool.filter((candidate) => candidate.origin === 'temporary')
-  assert.equal(refreshed.length, 1, '下周应补一张临时卡')
+  const refreshed = advanced.state.temporary_candidates
+  assert.equal(refreshed.length, 1, '下周应补一张临时候选')
+  assert.equal(refreshed[0].origin, 'temporary')
   assert.notEqual(refreshed[0].staff.id, card.staff.id, '补位的是新候选，不是原卡')
   assert.equal(advanced.state.recruitment.pool.filter((candidate) => candidate.origin === 'regular').length, 6)
   const hiredMember = advanced.state.staff.find((member) => member.id === card.staff.id)
   assert.equal(hiredMember.employment, 'temporary')
   assert.equal(hiredMember.temporary_contract.work_id, 'work_01')
+})
+
+test('临时候选：项目中途可从独立供给源首次招聘，下周继续补位', () => {
+  let state = funded(setupTiny(47))
+  for (let week = 0; week < 3; week += 1) {
+    for (const event of state.events.pending) event.viewed = true
+    state = ok('advance_week', { state }).state
+  }
+  assert.equal(state.company.week, 3)
+  assert.equal(state.works[0].status, 'producing')
+  assert.equal(state.temporary_candidates.length, 1)
+  const corePool = structuredClone(state.recruitment.pool)
+  const candidate = state.temporary_candidates[0]
+  const hired = ok('hire_temporary', { state, work_id: 'work_01', candidate_id: candidate.staff.id })
+  assert.equal(hired.state.company.week, 3)
+  assert.equal(hired.state.staff.find((member) => member.id === candidate.staff.id).temporary_contract.start_week, 3)
+  assert.deepEqual(hired.state.recruitment.pool, corePool)
+  const advanced = ok('advance_week', { state: hired.state })
+  assert.equal(advanced.state.temporary_candidates.length, 1)
+  assert.notEqual(advanced.state.temporary_candidates[0].staff.id, candidate.staff.id)
+})
+
+test('临时候选：旧存档从核心池迁移到独立供给源，新存档拒绝混放', () => {
+  const current = funded(setupTiny(48))
+  const legacy = structuredClone(current)
+  const card = legacy.temporary_candidates[0]
+  legacy.recruitment.pool.push(card)
+  delete legacy.temporary_candidates
+  const hired = ok('hire_temporary', { state: legacy, work_id: 'work_01', candidate_id: card.staff.id })
+  assert.equal(hired.state.recruitment.pool.length, 6)
+  assert.equal(hired.state.temporary_candidates.length, 0)
+  assert.equal(hired.state.staff.some((member) => member.id === card.staff.id), true)
+
+  for (const marker of ['origin', 'employment']) {
+    const malformed = structuredClone(current)
+    const invalidCard = malformed.temporary_candidates[0]
+    if (marker === 'origin') invalidCard.staff.employment = 'core'
+    else invalidCard.origin = 'regular'
+    malformed.recruitment.pool.push(invalidCard)
+    delete malformed.temporary_candidates
+    assert.equal(call('advance_week', { state: malformed }).error?.code, 'INVALID_STATE')
+  }
+
+  const mixed = structuredClone(current)
+  mixed.recruitment.pool.push(mixed.temporary_candidates[0])
+  assert.equal(call('advance_week', { state: mixed }).error?.code, 'INVALID_STATE')
+})
+
+test('临时候选：独立供给源拒绝错误来源、窗口与多候选', () => {
+  const current = funded(setupTiny(49))
+  const wrongOrigin = structuredClone(current)
+  wrongOrigin.temporary_candidates[0].origin = 'regular'
+  assert.equal(call('advance_week', { state: wrongOrigin }).error?.code, 'INVALID_STATE')
+
+  const expiring = structuredClone(current)
+  expiring.temporary_candidates[0].expires_week = 1
+  assert.equal(call('advance_week', { state: expiring }).error?.code, 'INVALID_STATE')
+
+  const crowded = structuredClone(current)
+  crowded.temporary_candidates.push(structuredClone(crowded.temporary_candidates[0]))
+  assert.equal(call('advance_week', { state: crowded }).error?.code, 'INVALID_STATE')
 })
 
 test('hire_temporary：声望 Tier 弹性工位上限按公司总人数计算', () => {
@@ -4628,7 +4700,7 @@ test('hire_temporary：错误守卫与资金不足失败原子', () => {
   assert.equal(call('hire_temporary', { state, work_id: 'missing', candidate_id: candidate.id }).error.code, 'NOT_FOUND')
   assert.equal(call('hire_temporary', { state, work_id: 'work_01', candidate_id: 'missing' }).error.code, 'NOT_FOUND')
   const coreCandidate = state.recruitment.pool.find((entry) => entry.staff.employment === 'core')
-  assert.equal(call('hire_temporary', { state, work_id: 'work_01', candidate_id: coreCandidate.staff.id }).error.code, 'INVALID_INPUT')
+  assert.equal(call('hire_temporary', { state, work_id: 'work_01', candidate_id: coreCandidate.staff.id }).error.code, 'NOT_FOUND')
 
   const poor = setupTiny(42)
   const poorCandidate = addTemporaryCandidate(poor)
@@ -4644,8 +4716,6 @@ test('hire_temporary：错误守卫与资金不足失败原子', () => {
 
   const scouted = ok('scout', { state: funded(setupTiny(43)) }).state
   const expiring = scouted.recruitment.pool.at(-1)
-  forceTemporary(expiring.staff)
-  expiring.staff.temporary_contract = null
   scouted.company.week = expiring.expires_week
   assert.equal(call('hire_temporary', { state: scouted, work_id: 'work_01', candidate_id: expiring.staff.id }).error.code, 'NOT_FOUND')
 
@@ -4730,7 +4800,7 @@ test('hire_core：解包入册、包装字段不残留、签约费流水', () =>
   assert.deepEqual(hired, candidate.staff)
   assert.equal('expires_week' in hired, false)
   assert.equal('origin' in hired, false)
-  assert.equal(result.state.recruitment.pool.length, 6)
+  assert.equal(result.state.recruitment.pool.length, 5)
   assert.ok(!result.state.recruitment.pool.some((entry) => entry.staff.id === candidate.staff.id))
   const entry = result.state.finance.entries.find((item) => item.id === `w0.salary.${candidate.staff.id}.signing`)
   assert.equal(entry.category, 'salary')
@@ -4751,13 +4821,13 @@ test('hire_core：过期 scout 候选不可签约且失败原子', () => {
   assert.equal(ok('hash_state', { state }).hash, before)
 })
 
-test('hire_core：拒绝非 core 的池候选', () => {
+test('hire_core：不能从独立临时供给源解包候选', () => {
   const state = ok('initialize', { seed: 42 }).state
-  const candidate = state.recruitment.pool.find((entry) => entry.staff.employment === 'temporary')
-  assert.ok(candidate, '招聘池应包含合法的临时候选')
+  const candidate = state.temporary_candidates[0]
+  assert.equal(candidate.staff.employment, 'temporary')
   const before = ok('hash_state', { state }).hash
   const result = call('hire_core', { state, staff_id: candidate.staff.id })
-  assert.equal(result.error.code, 'INVALID_INPUT')
+  assert.equal(result.error.code, 'NOT_FOUND')
   assert.equal('state' in result, false)
   assert.equal(ok('hash_state', { state }).hash, before)
 })
@@ -4908,8 +4978,9 @@ test('advance_week 招聘池周步骤：部分轮换与 oracle rotatePool 一致
   const advanced = ok('advance_week', { state }).state
   const rotated = rotatePool(state.recruitment.pool, 42, 1, { freePool: state.recruitment.free_pool })
   assert.deepEqual(advanced.recruitment.free_pool, rotated.freePool)
-  assert.deepEqual(advanced.recruitment.pool,
-    refreshTemporary(rotated.pool, 42, 1, state.company.reputation))
+  assert.deepEqual(advanced.recruitment.pool, rotated.pool)
+  assert.deepEqual(advanced.temporary_candidates,
+    refreshTemporary([], 42, 1, state.company.reputation))
   assert.equal(advanced.company.week, 1)
 })
 
@@ -4919,8 +4990,9 @@ test('advance_week 招聘池轮换落点碰撞时仍无放回替换两个槽', (
   const advanced = ok('advance_week', { state }).state
   const expected = rotatePool(state.recruitment.pool, 2, 3, { freePool: state.recruitment.free_pool })
   assert.deepEqual(advanced.recruitment.free_pool, expected.freePool)
-  assert.deepEqual(advanced.recruitment.pool,
-    refreshTemporary(expected.pool, 2, 3, state.company.reputation))
+  assert.deepEqual(advanced.recruitment.pool, expected.pool)
+  assert.deepEqual(advanced.temporary_candidates,
+    refreshTemporary([], 2, 3, state.company.reputation))
   assert.equal(expected.added_ids.length, 2)
   assert.equal(new Set(expected.added_ids).size, 2)
   assert.equal(advanced.recruitment.pool.filter((candidate) => candidate.origin === 'regular').length, 6)
@@ -4933,7 +5005,9 @@ test('scout 窗口：expires_week 是首个不可签约周，regular 不受影�
   const poolAfterScout = state.recruitment.pool
   state = ok('advance_week', { state }).state
   const rotated = rotatePool(poolAfterScout, 42, 1, { freePool: state.recruitment.free_pool })
-  assert.deepEqual(state.recruitment.pool, refreshTemporary(rotated.pool, 42, 1, state.company.reputation))
+  assert.deepEqual(state.recruitment.pool, rotated.pool)
+  assert.deepEqual(state.temporary_candidates,
+    refreshTemporary([], 42, 1, state.company.reputation))
   assert.ok(state.recruitment.pool.some((candidate) => candidate.staff.id === scoutId))
   state = ok('advance_week', { state }).state
   assert.ok(!state.recruitment.pool.some((candidate) => candidate.staff.id === scoutId))
@@ -5398,7 +5472,7 @@ function runTvEpisode(seed, config) {
   state = addTvOutsourceSuppliers(state)
   const temporaryIds = []
   if (config.hireTemporary) {
-    const candidate = state.recruitment.pool.find((entry) => entry.origin === 'temporary')
+    const candidate = state.temporary_candidates[0]
     const hired = ok('hire_temporary', { state, work_id: workId, candidate_id: candidate.staff.id })
     state = hired.state
     temporaryIds.push(hired.staff_id)

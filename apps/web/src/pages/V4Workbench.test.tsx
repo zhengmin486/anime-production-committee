@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
-import type { V4GameState, V4Project } from '../types/gameV4State'
+import type { V4GameState, V4Project, V4Staff } from '../types/gameV4State'
 import V4Workbench from './V4Workbench'
 
 const mocks = vi.hoisted(() => ({
@@ -28,10 +28,20 @@ const offer = {
   commercial_potential: 600, allowed_modes: ['contract', 'committee'], expires_week: 6, style: '清爽',
   committee_candidates: ['partner_tv', 'partner_stream'],
 }
+const staff = (id: string, name: string, employment: V4Staff['employment'] = 'core'): V4Staff => ({
+  id, name, role: 'director', employment,
+  abilities: { planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 },
+  experience: { planning: 0, direction: 0, drawing: 0, animation: 0, management: 0, postproduction: 0 },
+  potential: { planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 },
+  revealed_potential: { planning: false, direction: false, drawing: false, animation: false, management: false, postproduction: false },
+  talent_type: 'specialist', weekly_salary: 100, signing_fee: 0, fatigue: 0, morale: 80, departure_warning: false,
+  assignment_work_id: null, last_participation: null, temporary_contract: null,
+})
+
 const game = (): V4GameState => ({
   version: 4, seed: 3,
   company: { id: 'company_01', name: '第七帧社', founded_week: 0, week: 0, status: 'running', end_reason: null, reputation: 20, reputation_log: [] },
-  staff: [], recruitment: { pool: [], pity: { since_sr: 0, since_ssr: 0 }, last_scout_week: null }, works: [], suppliers: [], contracts: [],
+  staff: [], recruitment: { pool: [], free_pool: [], pity: { since_sr: 0, since_ssr: 0 }, last_scout_week: null }, temporary_candidates: [], works: [], suppliers: [], contracts: [],
   partners: [{ id: 'partner_tv', name: '东都电视台', channels: ['tv'], status: 'known' }, { id: 'partner_stream', name: '海流配信', channels: ['domestic_streaming'], status: 'known' }],
   committees: [],
   market: { heat: {}, slots: [offer], custom_offer: null, proposal: null, refresh_week: null, last_competition_round: 0, competitors: [] },
@@ -150,6 +160,50 @@ it('读取存档替换当前进度前必须确认且可以取消', async () => {
   await user.click(screen.getByRole('button', { name: '读取存档' }))
   await user.click(screen.getByRole('button', { name: '确认读取并替换' }))
   expect(mocks.store.load).toHaveBeenCalledOnce()
+})
+
+it('核心与临时候选分区展示，并分别调用 hire_core 与 hire_temporary', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.works = [{
+    id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差' },
+    opened_week: 0, deadline_week: 26, supervisor_staff_id: null,
+    plan: { intensity: 'standard', focus: 'quality', outsourcing: 'none', overtime: false },
+    common: { id: 'work_01.common', items: [] }, episodes: [],
+  } as unknown as V4Project]
+  state.recruitment.pool.push({ staff: staff('core_01', '核心候选'), origin: 'regular', expires_week: null })
+  state.temporary_candidates.push({ staff: staff('temporary_01', '临时专员', 'temporary'), origin: 'temporary', expires_week: null })
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+
+  const corePanel = screen.getByRole('region', { name: '核心招聘' })
+  const temporaryPanel = screen.getByRole('region', { name: '临时候选' })
+  expect(within(corePanel).getByText('核心候选')).toBeInTheDocument()
+  expect(within(corePanel).queryByText('临时专员')).not.toBeInTheDocument()
+  expect(within(temporaryPanel).getByText('临时专员')).toBeInTheDocument()
+  expect(within(temporaryPanel).queryByText('核心候选')).not.toBeInTheDocument()
+
+  await user.click(within(corePanel).getByRole('button', { name: '签约核心' }))
+  expect(mocks.store.command).toHaveBeenCalledWith('hire_core', { staff_id: 'core_01' })
+  await user.click(within(temporaryPanel).getByRole('button', { name: /签约临时/ }))
+  expect(mocks.store.command).toHaveBeenCalledWith('hire_temporary', { work_id: 'work_01', candidate_id: 'temporary_01' })
+})
+
+it('临时候选独立空态，无在制项目时禁止签约', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.temporary_candidates.push({ staff: staff('temporary_01', '临时专员', 'temporary'), origin: 'temporary', expires_week: null })
+  mocks.store.game = state
+  const view = render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+  const temporaryPanel = screen.getByRole('region', { name: '临时候选' })
+  expect(within(temporaryPanel).getByRole('button', { name: /签约临时/ })).toBeDisabled()
+  expect(within(temporaryPanel).getByText('需先在制项目')).toBeInTheDocument()
+
+  state.temporary_candidates = []
+  view.rerender(<V4Workbench />)
+  expect(within(screen.getByRole('region', { name: '临时候选' })).getByText('暂无临时候选。核心会从独立供给源补充。')).toBeInTheDocument()
 })
 
 it('制作中项目可中止且必须二次确认', async () => {

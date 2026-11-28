@@ -303,6 +303,7 @@ export interface V4GameState {
   company: V4Company
   staff: V4Staff[]
   recruitment: V4Recruitment
+  temporary_candidates: V4PoolCandidate[]
   works: V4Project[]
   suppliers: V4JsonObject[]
   contracts: V4JsonObject[]
@@ -444,17 +445,23 @@ export const isV4Project = (value: unknown): value is V4Project => {
 const isV4PoolCandidate = (value: unknown): value is V4PoolCandidate => exactFields(value, ['staff', 'expires_week', 'origin'])
   && isV4Staff(value.staff) && nullableInteger(value.expires_week) && choice(value.origin, ['regular', 'scout', 'temporary'])
 
+const isV4CorePoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
+  && choice(value.origin, ['regular', 'scout']) && value.staff.employment === 'core'
+  && value.staff.assignment_work_id === null && value.staff.temporary_contract === null
+
+const isV4TemporaryPoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
+  && value.origin === 'temporary' && value.staff.employment === 'temporary' && value.expires_week === null
+  && value.staff.assignment_work_id === null && value.staff.temporary_contract === null
+
 const isV4Recruitment = (value: unknown): value is V4PersistedRecruitment => {
   if (!exactFields(value, ['pool', 'free_pool', 'pity', 'last_scout_week'])
-    || !arrayOf(value.pool, isV4PoolCandidate) || !arrayOf(value.free_pool, isV4PoolCandidate)
+    || !arrayOf(value.pool, isV4CorePoolCandidate) || !arrayOf(value.free_pool, isV4CorePoolCandidate)
     || !exactFields(value.pity, ['since_sr', 'since_ssr'])
     || !integer(value.pity.since_sr) || !integer(value.pity.since_ssr) || !nullableInteger(value.last_scout_week)) return false
   if (!value.pool.every((candidate) => (candidate.origin !== 'regular' || candidate.expires_week === null)
-    && (candidate.origin !== 'scout' || candidate.expires_week !== null)
-    && candidate.staff.assignment_work_id === null && candidate.staff.temporary_contract === null)) return false
+    && (candidate.origin !== 'scout' || candidate.expires_week !== null))) return false
   return value.free_pool.length <= 24 && value.free_pool.every((candidate) => candidate.origin === 'regular'
-    && candidate.expires_week !== null && candidate.staff.employment === 'core'
-    && candidate.staff.assignment_work_id === null && candidate.staff.temporary_contract === null)
+    && candidate.expires_week !== null)
 }
 
 const isV4LedgerEntry = (value: unknown): value is V4LedgerEntry => exactFields(value,
@@ -518,9 +525,10 @@ export const isV4Market = (value: unknown): value is V4Market => exactFields(val
 
 export const isV4GameState = (value: unknown): value is V4GameState => {
   if (!exactFields(value,
-    ['version', 'seed', 'company', 'staff', 'recruitment', 'works', 'suppliers', 'contracts', 'partners', 'committees', 'market', 'events', 'finance', 'archive'])
+    ['version', 'seed', 'company', 'staff', 'recruitment', 'temporary_candidates', 'works', 'suppliers', 'contracts', 'partners', 'committees', 'market', 'events', 'finance', 'archive'])
     || value.version !== 4 || !integer(value.seed, 0, 0xffffffff) || !isV4Company(value.company)
-    || !arrayOf(value.staff, isV4Staff) || !isV4Recruitment(value.recruitment) || !arrayOf(value.works, isV4Project)
+    || !arrayOf(value.staff, isV4Staff) || !isV4Recruitment(value.recruitment)
+    || !arrayOf(value.temporary_candidates, isV4TemporaryPoolCandidate) || value.temporary_candidates.length > 1 || !arrayOf(value.works, isV4Project)
     || !isObjectArray(value.suppliers) || !isObjectArray(value.contracts) || !isObjectArray(value.partners) || !isObjectArray(value.committees)
     || !isV4Market(value.market) || !isV4EventState(value.events) || !isV4Finance(value.finance) || !isV4Archive(value.archive)) return false
 
@@ -571,7 +579,7 @@ export const isV4GameState = (value: unknown): value is V4GameState => {
   const candidateIds = new Set<string>()
   const recruitment = state.recruitment as V4PersistedRecruitment
   if (recruitment.last_scout_week !== null && recruitment.last_scout_week > state.company.week) return false
-  for (const candidate of [...recruitment.pool, ...recruitment.free_pool]) {
+  for (const candidate of [...recruitment.pool, ...recruitment.free_pool, ...state.temporary_candidates]) {
     if (candidateIds.has(candidate.staff.id) || staffIds.has(candidate.staff.id)
       || candidate.staff.assignment_work_id !== null || candidate.staff.temporary_contract !== null) return false
     candidateIds.add(candidate.staff.id)

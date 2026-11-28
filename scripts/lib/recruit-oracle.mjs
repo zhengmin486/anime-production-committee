@@ -237,7 +237,6 @@ export function rotatePool(pool, seed, week, opts = {}) {
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const alive = expireCandidates(pool, week)
   const regulars = alive.filter((c) => c.origin === 'regular')
-  const temporaries = alive.filter((c) => c.origin === 'temporary')
   const scouts = alive.filter((c) => c.origin === 'scout')
 
   const available = regulars.map((_, index) => index)
@@ -266,7 +265,7 @@ export function rotatePool(pool, seed, week, opts = {}) {
   if (freePool.length > params.free_pool_cap) freePool.splice(0, freePool.length - params.free_pool_cap)
   const regularPool = [...kept, ...added].slice(0, params.pool_cap)
   return {
-    pool: [...regularPool, ...temporaries, ...scouts],
+    pool: [...regularPool, ...scouts],
     freePool,
     added_ids: added.map((c) => c.staff.id)
   }

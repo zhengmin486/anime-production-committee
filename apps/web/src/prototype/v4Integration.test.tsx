@@ -7,7 +7,7 @@ import { adaptReceipt, adaptV4State } from './v4Adapter'
 import { FinanceArchive } from './FinanceArchive'
 import { ReleaseStatus } from './MarketBusiness'
 import { WeeklyReceiptPreview, producingProjectCount } from './WeeklyOperations'
-import type { V4GameState, V4Quality, V4VendorReceipt, V4WeekReport } from './v4Types'
+import { isV4State, type V4GameState, type V4Quality, type V4VendorReceipt, type V4WeekReport } from './v4Types'
 
 const mocks = vi.hoisted(() => ({ initializeGameV4: vi.fn() }))
 
@@ -100,6 +100,48 @@ describe('useV4Game 状态边界', () => {
     expect(result.current.state?.works).toHaveLength(1)
     expect(result.current.state?.finance.balance).toBe(184_000_000)
     expect(result.current.busy).toBe(false)
+  })
+})
+
+describe('招聘池分离', () => {
+  it('初始化与立项保持临时供给独立，hire_temporary 只消费临时候选', () => {
+    expect(isV4State(initialState)).toBe(true)
+    expect(isV4State(projectState)).toBe(true)
+    expect(projectState.recruitment.pool.every((candidate) =>
+      (candidate.origin === 'regular' || candidate.origin === 'scout') && candidate.staff.employment === 'core')).toBe(true)
+    expect(projectState.temporary_candidates).toHaveLength(1)
+    const temporary = projectState.temporary_candidates[0]
+    expect(temporary).toMatchObject({ origin: 'temporary', expires_week: null, staff: { employment: 'temporary' } })
+    const mixed = structuredClone(projectState)
+    mixed.recruitment.pool.push(...mixed.temporary_candidates.splice(0))
+    expect(isV4State(mixed)).toBe(false)
+    const missing = structuredClone(projectState)
+    delete (missing as unknown as Record<string, unknown>).temporary_candidates
+    expect(isV4State(missing)).toBe(false)
+    const crowded = structuredClone(projectState)
+    const extra = structuredClone(crowded.temporary_candidates[0])
+    extra.staff.id = 'temporary_extra'
+    crowded.temporary_candidates.push(extra)
+    expect(isV4State(crowded)).toBe(false)
+    const wrongFreePool = structuredClone(projectState)
+    wrongFreePool.recruitment.free_pool = [{
+      staff: structuredClone(temporary.staff), origin: 'scout', expires_week: projectState.company.week + 1,
+    }]
+    wrongFreePool.recruitment.free_pool[0].staff.employment = 'core'
+    expect(isV4State(wrongFreePool)).toBe(false)
+
+    const coreHire = invoke('hire_core', { state: projectState, staff_id: temporary.staff.id })
+    expect(coreHire.error).toBeDefined()
+    const temporaryHire = invoke('hire_temporary', {
+      state: projectState, work_id: projectState.works[0].id, candidate_id: temporary.staff.id,
+    })
+    if (temporaryHire.error) throw new Error(temporaryHire.error.message)
+    expect(temporaryHire.state.temporary_candidates).toEqual([])
+    expect(temporaryHire.state.recruitment.pool.some((candidate) => candidate.staff.id === temporary.staff.id)).toBe(false)
+    expect(temporaryHire.state.staff.find((member) => member.id === temporary.staff.id)).toMatchObject({
+      employment: 'temporary', assignment_work_id: projectState.works[0].id,
+      temporary_contract: { work_id: projectState.works[0].id, start_week: 0, end_week: projectState.works[0].deadline_week },
+    })
   })
 })
 
