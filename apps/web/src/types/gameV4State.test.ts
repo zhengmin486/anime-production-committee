@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isV4GameState, type V4GameState, type V4PersistedWorkItem, type V4PoolCandidate, type V4Project, type V4Staff } from './gameV4State'
+import { isV4GameState, isV4Offer, type V4GameState, type V4PersistedWorkItem, type V4PoolCandidate, type V4Project, type V4Staff } from './gameV4State'
 
 const scores = () => ({ planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 })
 const flags = () => ({ planning: false, direction: false, drawing: false, animation: false, management: false, postproduction: false })
@@ -421,5 +421,26 @@ describe('v4 GameState 关键不变式', () => {
     expect(isV4GameState(value)).toBe(true)
     quality.story = 106
     expect(isV4GameState(value)).toBe(false)
+  })
+
+  it('企划商业输入必须成对冻结，六渠道抽成不得缺项或给 TV/BD 非零值', () => {
+    const overhead = { domestic_streaming: 1500, overseas: 2500, merchandise: 2000, music: 1500, tv: 0, bd_dvd: 0 }
+    const offer = { ...project().offer, fixed_prelaunch_cost: 100, channel_overhead_bps: overhead }
+    expect(isV4Offer(offer)).toBe(true)
+    expect(isV4Offer(project().offer)).toBe(true)
+
+    const invalid: unknown[] = [
+      { ...offer, channel_overhead_bps: undefined },
+      { ...offer, fixed_prelaunch_cost: undefined },
+      { ...offer, fixed_prelaunch_cost: -1 },
+      { ...offer, fixed_prelaunch_cost: 1.5 },
+      { ...offer, channel_overhead_bps: { ...overhead, tv: 1 } },
+      { ...offer, channel_overhead_bps: { ...overhead, bd_dvd: 1 } },
+      { ...offer, channel_overhead_bps: { ...overhead, music: 10001 } },
+    ]
+    const missing = { ...overhead } as Record<string, number>
+    delete missing.music
+    invalid.push({ ...offer, channel_overhead_bps: missing })
+    for (const value of invalid) expect(isV4Offer(value), JSON.stringify(value)).toBe(false)
   })
 })

@@ -154,6 +154,8 @@ export interface V4Offer {
   lock_used: boolean
   deposit_paid: number
   development_fee?: number
+  fixed_prelaunch_cost?: number
+  channel_overhead_bps?: Partial<Record<V4Window, number>>
   rules_status?: 'placeholder'
   [key: string]: unknown
 }
@@ -357,6 +359,17 @@ const dimensions = (value: unknown): value is V4QualityDimensions => exactFields
 const nullableObject = (value: unknown): value is V4JsonObject | null => value === null || isRecord(value)
 const windows = (value: unknown): value is V4Window[] => arrayOf(value, (item) => choice(item, V4_WINDOWS))
 const optionalRulesStatus = (value: Record<string, unknown>): boolean => !Object.hasOwn(value, 'rules_status') || value.rules_status === 'placeholder'
+const validCommercialInputs = (value: Record<string, unknown>): boolean => {
+  const hasFixed = Object.hasOwn(value, 'fixed_prelaunch_cost')
+  const hasOverhead = Object.hasOwn(value, 'channel_overhead_bps')
+  if (hasFixed !== hasOverhead) return false
+  if (!hasFixed) return true
+  const overhead = value.channel_overhead_bps
+  return integer(value.fixed_prelaunch_cost, 0) && isRecord(overhead)
+    && Object.keys(overhead).length === V4_WINDOWS.length
+    && V4_WINDOWS.every((window) => integer(overhead[window], 0, 10000))
+    && overhead.tv === 0 && overhead.bd_dvd === 0
+}
 
 export const isV4Offer = (value: unknown): value is V4Offer => {
   if (!isRecord(value)) return false
@@ -372,7 +385,8 @@ export const isV4Offer = (value: unknown): value is V4Offer => {
     || !integer(value.workload_scale_permille) || !isText(value.origin) || !isText(value.style)
     || !isText(value.offer_source_type) || !integer(value.deposit_basis) || !integer(value.expires_week)
     || !nullableInteger(value.locked_until) || typeof value.lock_used !== 'boolean' || !integer(value.deposit_paid)
-    || (Object.hasOwn(value, 'development_fee') && !integer(value.development_fee)) || !optionalRulesStatus(value)) return false
+    || (Object.hasOwn(value, 'development_fee') && !integer(value.development_fee)) || !validCommercialInputs(value)
+    || !optionalRulesStatus(value)) return false
   return true
 }
 

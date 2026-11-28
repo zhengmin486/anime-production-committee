@@ -34,6 +34,7 @@ constexpr const char* kCommercialWindows[6] = {"domestic_streaming", "overseas",
 constexpr int kAgencyFeeNormalPermille = 450;
 constexpr int kAgencyFeeHighPermille = 400;
 constexpr int kAgencyFeeCorePermille = 350;
+constexpr int kFixedPrelaunchCostPermille = 100;
 constexpr std::int64_t kTvServiceFeeTotal = 600000;
 // [PLACEHOLDER] 原创草稿基础声望门槛与按 scale 推导的预算/工期。
 constexpr int kDraftMinReputation = 120;
@@ -56,6 +57,61 @@ constexpr int kTvMultiplierPurchased = 1300;
 
 bool tv_boost_window(const std::string& window) {
     return window == "domestic_streaming" || window == "merchandise" || window == "music" || window == kWindowBd;
+}
+
+bool commercial_integer(const Json& value, std::int64_t low, std::int64_t high = std::numeric_limits<std::int64_t>::max()) {
+    if (!value.is_number_integer()) return false;
+    if (value.is_number_unsigned()) {
+        const auto number = value.get<std::uint64_t>();
+        return number <= static_cast<std::uint64_t>(high) && static_cast<std::int64_t>(number) >= low;
+    }
+    const auto number = value.get<std::int64_t>();
+    return number >= low && number <= high;
+}
+
+int default_channel_overhead_bps(const std::string& window) {
+    if (window == "domestic_streaming" || window == "music") return 1500;
+    if (window == "overseas") return 2500;
+    if (window == "merchandise") return 2000;
+    return 0;
+}
+
+Json default_channel_overhead() {
+    Json overhead = Json::object();
+    for (const char* window : kCommercialWindows) overhead[window] = default_channel_overhead_bps(window);
+    return overhead;
+}
+
+bool valid_commercial_offer_inputs(const Json& offer) {
+    if (!offer.is_object()) return false;
+    const bool has_fixed = offer.contains("fixed_prelaunch_cost");
+    const bool has_overhead = offer.contains("channel_overhead_bps");
+    if (has_fixed != has_overhead) return false;
+    if (!has_fixed) return true;
+    if (!commercial_integer(offer.at("fixed_prelaunch_cost"), 0)) return false;
+    const auto& overhead = offer.at("channel_overhead_bps");
+    if (!overhead.is_object() || overhead.size() != 6) return false;
+    for (const char* window : kCommercialWindows) {
+        if (!overhead.contains(window) || !commercial_integer(overhead.at(window), 0, 10000)) return false;
+    }
+    return overhead.at("tv").get<std::int64_t>() == 0 && overhead.at("bd_dvd").get<std::int64_t>() == 0;
+}
+
+Json freeze_commercial_offer_inputs(const Json& source, std::int64_t budget) {
+    Json offer = source;
+    if (!offer.contains("fixed_prelaunch_cost") &&
+        !offer.contains("channel_overhead_bps")) {
+        return offer;
+    }
+    if (!offer.contains("fixed_prelaunch_cost")) {
+        offer["fixed_prelaunch_cost"] = budget * kFixedPrelaunchCostPermille / 1000;
+    }
+    Json overhead = default_channel_overhead();
+    if (offer.contains("channel_overhead_bps")) {
+        for (const char* window : kCommercialWindows) overhead[window] = offer.at("channel_overhead_bps").at(window);
+    }
+    offer["channel_overhead_bps"] = std::move(overhead);
+    return offer;
 }
 
 Json error_body(const char* code, const std::string& message) { return Json{{"error", {{"code", code}, {"message", message}}}}; }
@@ -978,9 +1034,25 @@ Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int re
 
 }  // namespace
 
+bool archive_allowed_fields(const Json& value, std::initializer_list<const char*> required,
+                            std::initializer_list<const char*> optional) {
+    if (!value.is_object()) return false;
+    for (const char* field : required) {
+        if (!value.contains(field)) return false;
+    }
+    for (auto item = value.begin(); item != value.end(); ++item) {
+        const bool known = std::any_of(required.begin(), required.end(), [&item](const char* field) {
+            return item.key() == field;
+        }) || std::any_of(optional.begin(), optional.end(), [&item](const char* field) {
+            return item.key() == field;
+        });
+        if (!known) return false;
+    }
+    return true;
+}
+
 bool archive_exact_fields(const Json& value, std::initializer_list<const char*> fields) {
-    if (!value.is_object() || value.size() != fields.size()) return false;
-    return std::all_of(fields.begin(), fields.end(), [&value](const char* field) { return value.contains(field); });
+    return archive_allowed_fields(value, fields, {});
 }
 
 bool archive_text(const Json& value) { return value.is_string() && !value.get_ref<const std::string&>().empty(); }
@@ -1046,16 +1118,18 @@ bool archive_string_array(const Json& value, bool nonempty, const std::string& p
     return true;
 }
 
-bool archive_work_record(const Json& record, std::int64_t company_week,
+bool archive_work_record(const Json& record, const std::string& company_id, std::int64_t company_week,
                          const std::function<void(const std::string&, const char*)>& claim_id,
                          const std::function<void(const std::string&)>& error) {
     const std::string path = "archive.works[]";
-    if (!archive_exact_fields(record, {"id", "ip_id", "offer_id", "name", "source", "genre", "scale", "mode",
-                                       "investment_percent", "start_week", "end_week", "end_reason", "status", "forced",
-                                       "gate_completion_permille", "aborted_week", "penalty_paid", "quality", "quality_score", "rating",
-                                       "commercial_revenue", "bd_gross", "bd_revenue", "committee_pool", "investor_share",
-                                       "company_received", "finance_summary", "channel_breakdown", "episodes", "team",
-                                       "outsourcing_summary", "rules_status"})) {
+    if (!archive_allowed_fields(record, {"id", "ip_id", "offer_id", "name", "source", "genre", "scale", "mode",
+                                         "investment_percent", "start_week", "end_week", "end_reason", "status", "forced",
+                                         "gate_completion_permille", "aborted_week", "penalty_paid", "quality", "quality_score", "rating",
+                                         "commercial_revenue", "bd_gross", "bd_revenue", "committee_pool", "investor_share",
+                                         "company_received", "finance_summary", "channel_breakdown", "episodes", "team",
+                                         "outsourcing_summary", "rules_status"},
+                                {"commercial_allocations", "fixed_prelaunch_cost", "fixed_prelaunch_cost_paid",
+                                 "fixed_prelaunch_cost_waived"})) {
         error("INV-22 " + path + " 根字段缺失或含未知字段");
         return false;
     }
@@ -1118,6 +1192,29 @@ bool archive_work_record(const Json& record, std::int64_t company_week,
     }
     for (const char* key : {"commercial_revenue", "bd_gross", "bd_revenue", "committee_pool", "investor_share", "company_received"}) {
         if (!archive_integer(record.at(key), 0)) { error("INV-22 " + path + "." + key + " 必须为非负整数"); return false; }
+    }
+    const bool has_fixed_cost = record.contains("fixed_prelaunch_cost");
+    const bool has_fixed_paid = record.contains("fixed_prelaunch_cost_paid");
+    const bool has_fixed_waived = record.contains("fixed_prelaunch_cost_waived");
+    const bool has_allocations = record.contains("commercial_allocations");
+    if (has_fixed_cost != has_fixed_paid || has_fixed_paid != has_fixed_waived || has_fixed_cost != has_allocations) {
+        error("INV-22 " + path + " M4 商业成本与分账字段必须整体存在或整体缺省: " + id);
+        return false;
+    }
+    if (has_fixed_cost) {
+        if (!archive_integer(record.at("fixed_prelaunch_cost"), 0) ||
+            !archive_integer(record.at("fixed_prelaunch_cost_paid"), 0, record.at("fixed_prelaunch_cost").get<std::int64_t>()) ||
+            !archive_integer(record.at("fixed_prelaunch_cost_waived"), 0)) {
+            error("INV-22 " + path + ".fixed_prelaunch_cost* 非法: " + id);
+            return false;
+        }
+        std::int64_t fixed_total = 0;
+        if (!archive_add(fixed_total, record.at("fixed_prelaunch_cost_paid").get<std::int64_t>()) ||
+            !archive_add(fixed_total, record.at("fixed_prelaunch_cost_waived").get<std::int64_t>()) ||
+            fixed_total != record.at("fixed_prelaunch_cost").get<std::int64_t>()) {
+            error("INV-22 " + path + ".fixed_prelaunch_cost 已付/豁免对账失败: " + id);
+            return false;
+        }
     }
 
     const Json& finance = record.at("finance_summary");
@@ -1197,6 +1294,11 @@ bool archive_work_record(const Json& record, std::int64_t company_week,
         error("INV-22 archive.works[].finance_summary 对账失败: " + id);
         return false;
     }
+    if (has_fixed_cost && record.at("fixed_prelaunch_cost_paid").get<std::int64_t>() >
+        finance.at("costs").value("distribution", static_cast<std::int64_t>(0))) {
+        error("INV-22 archive.works[].fixed_prelaunch_cost_paid 不得超过 costs.distribution: " + id);
+        return false;
+    }
 
     const Json& channels = record.at("channel_breakdown");
     if (!channels.is_array()) { error("INV-22 archive.works[].channel_breakdown 必须是数组"); return false; }
@@ -1206,13 +1308,24 @@ bool archive_work_record(const Json& record, std::int64_t company_week,
     std::int64_t bd_gross = 0;
     std::int64_t bd_revenue = 0;
     std::int64_t committee_pool = 0;
+    std::int64_t non_bd_before_fixed_sum = 0;
+    std::int64_t fixed_pool_deduction = 0;
+    std::optional<bool> channel_m4_shape;
     for (const auto& channel : channels) {
-        if (!archive_exact_fields(channel, {"window", "potential", "quality_factor", "heat_factor", "reputation_factor",
-                                            "tv_multiplier", "agency_fee_permille", "gross", "net", "revenue",
-                                            "company_received", "owner"})) {
+        if (!archive_allowed_fields(channel, {"window", "potential", "quality_factor", "heat_factor", "reputation_factor",
+                                              "tv_multiplier", "agency_fee_permille", "gross", "net", "revenue",
+                                              "company_received", "owner"},
+                                    {"channel_fee_permille", "channel_fee"})) {
             error("INV-22 archive.works[].channel_breakdown[] 根字段缺失或含未知字段: " + id);
             return false;
         }
+        const bool has_fee_rate = channel.contains("channel_fee_permille");
+        const bool has_fee = channel.contains("channel_fee");
+        if (has_fee_rate != has_fee || (channel_m4_shape && *channel_m4_shape != has_fee_rate)) {
+            error("INV-22 archive.works[].channel_breakdown[] M4 渠道费字段必须一致: " + id);
+            return false;
+        }
+        channel_m4_shape = has_fee_rate;
         if (!archive_text(channel.at("window")) || !one_of_text(channel.at("window").get<std::string>(),
             {"domestic_streaming", "overseas", "merchandise", "music", "tv", "bd_dvd"})
             || !windows.insert(channel.at("window").get<std::string>()).second || !archive_integer(channel.at("potential"), 0)
@@ -1232,6 +1345,30 @@ bool archive_work_record(const Json& record, std::int64_t company_week,
         }
         const auto gross = channel.at("gross").get<std::int64_t>();
         const auto net = channel.at("net").get<std::int64_t>();
+        if (has_fee_rate) {
+            if (!archive_integer(channel.at("channel_fee_permille"), 0, 10000) ||
+                !archive_integer(channel.at("channel_fee"), 0, gross)) {
+                error("INV-22 archive.works[].channel_breakdown[] 渠道费非法: " + id);
+                return false;
+            }
+            const auto fee_rate = channel.at("channel_fee_permille").get<std::int64_t>();
+            const auto channel_fee = channel.at("channel_fee").get<std::int64_t>();
+            if (channel_fee > gross || ((bd || channel.at("window") == "tv") && (fee_rate != 0 || channel_fee != 0)) ||
+                static_cast<__int128>(channel_fee) != static_cast<__int128>(gross) * fee_rate / 10000 ||
+                (channel.at("agency_fee_permille").get<std::int64_t>() > 0 &&
+                 fee_rate != channel.at("agency_fee_permille").get<std::int64_t>() * 10)) {
+                error("INV-22 archive.works[].channel_breakdown[] 渠道费非法或与代理费叠加: " + id);
+                return false;
+            }
+            if (!bd) {
+                const auto fixed_share = gross - channel_fee - net;
+                if (!archive_add(non_bd_before_fixed_sum, gross - channel_fee) ||
+                    !archive_add(fixed_pool_deduction, fixed_share)) {
+                    error("INV-22 archive.works[].channel_breakdown[] 渠道对账溢出: " + id);
+                    return false;
+                }
+            }
+        }
         if (!archive_add(revenue_sum, gross) || !archive_add(company_sum, channel.at("company_received").get<std::int64_t>())
             || (bd && (!archive_add(bd_gross, gross) || !archive_add(bd_revenue, net)))
             || (!bd && !archive_add(committee_pool, net))) {
@@ -1239,12 +1376,67 @@ bool archive_work_record(const Json& record, std::int64_t company_week,
             return false;
         }
     }
+    if (!channels.empty() && channel_m4_shape.value_or(false) != has_fixed_cost) {
+        error("INV-22 archive.works[].channel_breakdown 与 M4 成本字段不一致: " + id);
+        return false;
+    }
+    if (has_fixed_cost && fixed_pool_deduction != std::min(record.at("fixed_prelaunch_cost_paid").get<std::int64_t>(),
+                                                           non_bd_before_fixed_sum)) {
+        error("INV-22 archive.works[].channel_breakdown 固定成本池扣除对账失败: " + id);
+        return false;
+    }
     if (revenue_sum != record.at("commercial_revenue").get<std::int64_t>() || company_sum != commercial_share
         || bd_gross != record.at("bd_gross").get<std::int64_t>() || bd_revenue != record.at("bd_revenue").get<std::int64_t>()
         || committee_pool != record.at("committee_pool").get<std::int64_t>()
         || record.at("investor_share").get<std::int64_t>() != committee_pool - (commercial_share - bd_revenue)) {
         error("INV-22 archive.works[].channel_breakdown 对账失败: " + id);
         return false;
+    }
+
+    if (has_allocations) {
+        const auto& allocations = record.at("commercial_allocations");
+        if (!allocations.is_array()) {
+            error("INV-22 " + path + ".commercial_allocations 必须是数组: " + id);
+            return false;
+        }
+        std::set<std::string> participant_ids;
+        std::int64_t allocation_sum = 0;
+        std::int64_t share_sum = 0;
+        std::int64_t investor_sum = 0;
+        std::optional<std::int64_t> company_allocation;
+        std::string previous_id;
+        for (const auto& allocation : allocations) {
+            if (!archive_exact_fields(allocation, {"participant_id", "share_bps", "amount"}) ||
+                !archive_text(allocation.at("participant_id")) || !archive_integer(allocation.at("share_bps"), 0, 10000) ||
+                !archive_integer(allocation.at("amount"), 0)) {
+                error("INV-22 " + path + ".commercial_allocations[] 非法: " + id);
+                return false;
+            }
+            const std::string participant_id = allocation.at("participant_id").get<std::string>();
+            if (!participant_ids.insert(participant_id).second || (!previous_id.empty() && participant_id <= previous_id)) {
+                error("INV-22 " + path + ".commercial_allocations[] 必须按 participant_id 升序且不重复: " + id);
+                return false;
+            }
+            previous_id = participant_id;
+            const auto amount = allocation.at("amount").get<std::int64_t>();
+            if (!archive_add(allocation_sum, amount) || !archive_add(share_sum, allocation.at("share_bps").get<std::int64_t>())) {
+                error("INV-22 " + path + ".commercial_allocations[] 合计溢出: " + id);
+                return false;
+            }
+            if (participant_id == company_id) company_allocation = amount;
+            else if (!archive_add(investor_sum, amount)) {
+                error("INV-22 " + path + ".commercial_allocations[] 投资者合计溢出: " + id);
+                return false;
+            }
+        }
+        if (allocation_sum != record.at("committee_pool").get<std::int64_t>() || investor_sum != record.at("investor_share").get<std::int64_t>() ||
+            (record.at("mode") == "committee"
+                 ? (!company_allocation || share_sum != 10000 ||
+                    *company_allocation != commercial_share - record.at("bd_revenue").get<std::int64_t>())
+                 : (!allocations.empty() || share_sum != 0))) {
+            error("INV-22 " + path + ".commercial_allocations 对账失败: " + id);
+            return false;
+        }
     }
 
     const Json& episodes = record.at("episodes");
@@ -1287,11 +1479,31 @@ void validate_archive(const GameState& state, const std::function<void(const std
         return;
     }
     std::map<std::string, const Json*> works;
+    std::map<std::string, std::int64_t> distribution_costs;
+    std::map<std::string, std::int64_t> prelaunch_costs;
+    std::map<std::string, std::size_t> prelaunch_counts;
+    for (const auto& entry : state.finance.entries) {
+        if (!entry.work_id || entry.category != "distribution") continue;
+        distribution_costs[*entry.work_id] += -entry.amount;
+        if (entry.id.ends_with(".distribution." + *entry.work_id + ".prelaunch")) {
+            prelaunch_costs[*entry.work_id] += -entry.amount;
+            ++prelaunch_counts[*entry.work_id];
+        }
+    }
     std::int64_t previous_end_week = 0;
     for (const auto& record : archive.at("works")) {
-        if (!archive_work_record(record, state.company.week, claim_id, error)) continue;
+        if (!archive_work_record(record, state.company.id, state.company.week, claim_id, error)) continue;
         const std::string id = record.at("id").get<std::string>();
         const auto end_week = record.at("end_week").get<std::int64_t>();
+        const auto& costs = record.at("finance_summary").at("costs");
+        if (costs.value("distribution", static_cast<std::int64_t>(0)) != distribution_costs[id]) {
+            error("INV-22 archive.works[].costs.distribution 与流水不一致: " + id);
+        }
+        const bool has_m4_cost = record.contains("fixed_prelaunch_cost");
+        const auto paid = has_m4_cost ? record.at("fixed_prelaunch_cost_paid").get<std::int64_t>() : 0;
+        if (prelaunch_counts[id] != (has_m4_cost && paid > 0 ? 1 : 0) || prelaunch_costs[id] != paid) {
+            error("INV-22 archive.works[] 前置成本实付与流水不一致: " + id);
+        }
         if (end_week < previous_end_week) error("INV-22 Archive 作品必须按交付周追加: " + id);
         previous_end_week = std::max(previous_end_week, end_week);
         works.emplace(id, &record);
@@ -1656,14 +1868,25 @@ void validate_partnerships(const GameState& state,
         } else {
             std::set<std::string> member_ids;
             std::set<std::string> member_channels;
+            std::optional<bool> member_share_shape;
+            std::int64_t member_share_sum = 0;
             for (const auto& member : committee.at("members")) {
-                if (!archive_exact_fields(member, {"partner_id", "channel"}) ||
-                    !archive_text(member.at("partner_id")) || !archive_text(member.at("channel"))) {
+                const bool has_share = member.is_object() && member.contains("share_bps");
+                if (member_share_shape && *member_share_shape != has_share) {
+                    error("INV-13 Committee.members[].share_bps 必须整体存在或整体缺省: " + id);
+                }
+                member_share_shape = has_share;
+                if (!archive_allowed_fields(member, {"partner_id", "channel"}, {"share_bps"}) ||
+                    !archive_text(member.at("partner_id")) || !archive_text(member.at("channel")) ||
+                    (has_share && !archive_integer(member.at("share_bps"), 0, 10000))) {
                     error("INV-13 Committee.members[] 字段非法: " + id);
                     continue;
                 }
                 const std::string partner_id = member.at("partner_id").get<std::string>();
                 const std::string channel = member.at("channel").get<std::string>();
+                if (has_share && !archive_add(member_share_sum, member.at("share_bps").get<std::int64_t>())) {
+                    error("INV-13 Committee.members[].share_bps 合计溢出: " + id);
+                }
                 if (!member_ids.insert(partner_id).second) error("INV-13 委员会成员重复: " + id);
                 if (!member_channels.insert(channel).second) error("INV-13 委员会渠道重复: " + id);
                 if (!partnership_channel(channel) || channel == kWindowBd) {
@@ -1701,6 +1924,18 @@ void validate_partnerships(const GameState& state,
 
         const Project* work = find_work(state, work_id);
         const auto record = archived_works.find(work_id);
+        if (member_share_shape.value_or(false)) {
+            std::optional<std::int64_t> company_share_bps;
+            if (work != nullptr && archive_integer(work->investment.value("percent", Json{}), 0, 100)) {
+                company_share_bps = work->investment.at("percent").get<std::int64_t>() * 100;
+            } else if (record != archived_works.end() && record->second->contains("investment_percent") &&
+                       archive_integer(record->second->at("investment_percent"), 0, 100)) {
+                company_share_bps = record->second->at("investment_percent").get<std::int64_t>() * 100;
+            }
+            if (!company_share_bps || member_share_sum + *company_share_bps != 10000) {
+                error("INV-13 Committee.members[].share_bps 与公司份额合计必须为 10000: " + id);
+            }
+        }
         if (status == "active") {
             if (work == nullptr) {
                 error("INV-13 活跃委员会的项目不存在: " + id);
@@ -2052,6 +2287,9 @@ std::vector<std::string> validate(const GameState& state) {
         } else if (work.ip_id) {
             error("INV-22 project.ip_id 缺少立项快照来源: " + work.id);
         }
+        if (!work.offer.is_null() && !valid_commercial_offer_inputs(work.offer)) {
+            error("INV-01 offer.fixed_prelaunch_cost/channel_overhead_bps 非法: " + work.id);
+        }
 
         // 合作模式与投资一致性（M0 §7.4）
         if (work.mode != "contract" && work.mode != "committee") error("INV-01 project.mode 非法: " + work.id);
@@ -2147,6 +2385,9 @@ std::vector<std::string> validate(const GameState& state) {
                     claim_id(offer_id, "offer");
                     if (offer.value("contract_budget", static_cast<std::int64_t>(0)) <= 0) {
                         error("INV-01 offer.contract_budget 必须为正: " + offer_id);
+                    }
+                    if (!valid_commercial_offer_inputs(offer)) {
+                        error("INV-01 offer.fixed_prelaunch_cost/channel_overhead_bps 非法: " + offer_id);
                     }
                     if (offer.value("duration_weeks", 0) <= 0) error("INV-01 offer.duration_weeks 必须为正: " + offer_id);
                     if (offer.value("blueprint_id", std::string{}).empty()) error("INV-01 offer.blueprint_id 缺失: " + offer_id);
@@ -2593,6 +2834,37 @@ std::optional<int> external_agency_fee_permille(const GameState& state, const st
     if (state.company.reputation >= 190 || cooperations >= 3) return kAgencyFeeHighPermille;
     if (state.company.reputation >= 100 || cooperations >= 1) return kAgencyFeeNormalPermille;
     return std::nullopt;
+}
+
+std::optional<std::vector<std::pair<std::string, std::int64_t>>> commercial_participants(
+    const GameState& state, const Project& work) {
+    if (!work.committee_id) return std::nullopt;
+    std::vector<std::pair<std::string, std::int64_t>> participants{
+        {state.company.id, static_cast<std::int64_t>(work.investment.value("percent", 0)) * 100}};
+    const Json* committee = nullptr;
+    for (const auto& entry : state.committees) {
+        if (entry.is_object() && entry.value("id", std::string{}) == *work.committee_id) {
+            committee = &entry;
+            break;
+        }
+    }
+    if (committee == nullptr) return std::nullopt;
+    const auto& members = committee->at("members");
+    const bool per_partner = members.empty() ? work.offer.contains("fixed_prelaunch_cost")
+                                             : members.front().contains("share_bps");
+    if (!per_partner) {
+        participants.emplace_back(*work.committee_id,
+                                  static_cast<std::int64_t>(100 - work.investment.value("percent", 0)) * 100);
+    } else {
+        for (const auto& member : members) {
+            participants.emplace_back(member.at("partner_id").get<std::string>(),
+                                      member.at("share_bps").get<std::int64_t>());
+        }
+    }
+    std::sort(participants.begin(), participants.end(), [](const auto& a, const auto& b) {
+        return a.first < b.first;
+    });
+    return participants;
 }
 
 bool json_contains_id(const Json& node, const std::string& candidate) {
@@ -3085,6 +3357,7 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     const Json fixture_offer = Json{{"id", work_id + "_offer"}, {"name", work_id}, {"source", "original"},
                                     {"genre", "fixture"}, {"scale", "short"}, {"contract_budget", 0}, {"ip_id", nullptr}};
     const Json& offer = work.offer.is_object() && !work.offer.empty() ? work.offer : fixture_offer;
+    const bool m4_commercial = offer.contains("fixed_prelaunch_cost");
     const std::int64_t budget = offer.value("contract_budget", static_cast<std::int64_t>(0));
     const std::string genre = offer.value("genre", std::string{});
     const int qf = quality_factor(raw_score);
@@ -3125,6 +3398,7 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     std::int64_t bd_gross = 0;
     std::int64_t bd_revenue = 0;
     std::int64_t committee_pool = 0;
+    std::int64_t non_bd_net_total = 0;
     for (const char* window_key : kCommercialWindows) {
         if (aborted) break;   // 中止项目不产生商业收入
         const std::string window = window_key;
@@ -3157,28 +3431,48 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
         if (tv_boost_window(window)) gross = gross * tv_multiplier / 1000;
         if (forced) gross = gross * kForcedCommercialPermille / 1000;
 
-        const std::int64_t net = bd ? gross / 2 : gross * (1000 - agency) / 1000;
+        int channel_fee_permille = 0;
+        if (m4_commercial && !bd) {
+            channel_fee_permille = agency > 0 ? agency * 10
+                : offer.at("channel_overhead_bps").at(window).get<std::int64_t>();
+        }
+        std::int64_t channel_fee = 0;
+        if (!checked_multiply_divide(gross, channel_fee_permille, 10000, channel_fee)) {
+            outcome.code = "INTERNAL_ERROR";
+            outcome.message = "渠道费用计算溢出";
+            return outcome;
+        }
+        const std::int64_t net = bd ? gross / 2
+                                    : m4_commercial ? gross - channel_fee
+                                                    : gross * (1000 - agency) / 1000;
         gross_total += gross;
         if (bd) {
             bd_gross += gross;
             bd_revenue += net;
         } else if (!contract) {
+            non_bd_net_total += net;
             committee_pool += net;
         }
-        channel_report.push_back(Json{{"window", window},
-                                      {"potential", potential},
-                                      {"quality_factor", qf},
-                                      {"heat_factor", hf},
-                                      {"reputation_factor", rf},
-                                      {"tv_multiplier", tv_boost_window(window) ? tv_multiplier : 1000},
-                                      {"agency_fee_permille", agency},
-                                      {"gross", gross},
-                                      {"net", net},
-                                      {"owner", bd ? "company" : "committee_pool"}});
+        Json channel = Json{{"window", window},
+                            {"potential", potential},
+                            {"quality_factor", qf},
+                            {"heat_factor", hf},
+                            {"reputation_factor", rf},
+                            {"tv_multiplier", tv_boost_window(window) ? tv_multiplier : 1000},
+                            {"agency_fee_permille", agency},
+                            {"gross", gross},
+                            {"net", net},
+                            {"owner", bd ? "company" : "committee_pool"}};
+        if (m4_commercial) {
+            channel["channel_fee_permille"] = channel_fee_permille;
+            channel["channel_fee"] = channel_fee;
+        }
+        channel_report.push_back(std::move(channel));
     }
 
     std::int64_t company_share = 0;
     std::int64_t investor_share = 0;
+    Json commercial_allocations = Json::array();
     // DEC-QUALITY-001：Q_min 合同验收。达标线取企划快照的 target_quality（0 = 未声明，不判违约）；
     // Q_final 目前用 aggregate mean——核心审美奖励尚未实现，这是已登记的近似口径。
     const int q_min = offer.value("target_quality", 0);
@@ -3192,31 +3486,66 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     }
 
     std::int64_t reward = 0;
+    if (contract && !aborted && bd_revenue >= budget && !quality_miss) {
+        // DEC-QUALITY-001：质量未达 Q_min 时取消承制成功奖励。
+        reward = budget * 200 / 1000;   // [PLACEHOLDER] 承制成功奖励 20%
+    }
+
+    std::optional<std::vector<std::pair<std::string, std::int64_t>>> participants;
+    if (!contract) participants = commercial_participants(state, work);
+    if (!contract && !participants) {
+        outcome.code = "INVALID_STATE";
+        outcome.message = "委员会项目缺少有效分账成员";
+        return outcome;
+    }
+    std::vector<std::int64_t> weights;
+    if (participants) {
+        for (const auto& participant : *participants) weights.push_back(participant.second);
+    }
+
+    const std::int64_t fixed_prelaunch_cost = m4_commercial && !aborted
+        ? offer.at("fixed_prelaunch_cost").get<std::int64_t>() : 0;
+    std::int64_t fixed_prelaunch_cost_paid = fixed_prelaunch_cost;
+    if (forced_terminal && fixed_prelaunch_cost > 0) {
+        std::int64_t company_income_before_fixed = bd_revenue + reward;
+        if (participants) {
+            const auto before_fixed = largest_remainder(weights, non_bd_net_total);
+            if (before_fixed.empty() && non_bd_net_total != 0) {
+                outcome.code = "INTERNAL_ERROR";
+                outcome.message = "委员会前置成本可支付额计算溢出";
+                return outcome;
+            }
+            for (std::size_t i = 0; i < participants->size(); ++i) {
+                if ((*participants)[i].first == state.company.id) company_income_before_fixed += before_fixed[i];
+            }
+        }
+        const std::int64_t payable = std::max<std::int64_t>(0, state.finance.balance + company_income_before_fixed);
+        fixed_prelaunch_cost_paid = std::min(fixed_prelaunch_cost, payable);
+    }
+    const std::int64_t fixed_prelaunch_cost_waived = fixed_prelaunch_cost - fixed_prelaunch_cost_paid;
     if (!contract && !aborted) {
-        // 当前契约只记录玩家与其余成员合计两个份额；用公司/委员会 id 作为稳定字典序键。
-        std::vector<std::pair<std::string, std::int64_t>> participants{
-            {state.company.id, static_cast<std::int64_t>(percent) * 100},
-            {*work.committee_id, static_cast<std::int64_t>(100 - percent) * 100},
-        };
-        std::sort(participants.begin(), participants.end(), [](const auto& a, const auto& b) {
-            return a.first < b.first;
-        });
-        std::vector<std::int64_t> weights;
-        for (const auto& participant : participants) weights.push_back(participant.second);
+        const std::int64_t pool_deduction = std::min(fixed_prelaunch_cost_paid, non_bd_net_total);
+        committee_pool = non_bd_net_total - pool_deduction;
+    }
+
+    if (!contract) {
         const auto allocation = largest_remainder(weights, committee_pool);
         if (allocation.empty() && committee_pool != 0) {
             outcome.code = "INTERNAL_ERROR";
             outcome.message = "委员会净商业池分配溢出";
             return outcome;
         }
-        for (std::size_t i = 0; i < participants.size(); ++i) {
-            if (participants[i].first == state.company.id) company_share = allocation[i];
-            else investor_share = allocation[i];
+        for (std::size_t i = 0; i < participants->size(); ++i) {
+            const auto& participant = (*participants)[i];
+            if (participant.first == state.company.id) company_share = allocation[i];
+            else investor_share += allocation[i];
+            if (m4_commercial) {
+                commercial_allocations.push_back(Json{{"participant_id", participant.first},
+                                                      {"share_bps", participant.second},
+                                                      {"amount", allocation[i]}});
+            }
         }
         investor_share = committee_pool - company_share;
-    } else if (contract && !aborted && bd_revenue >= budget && !quality_miss) {
-        // DEC-QUALITY-001：质量未达 Q_min 时取消承制成功奖励。
-        reward = budget * 200 / 1000;   // [PLACEHOLDER] 承制成功奖励 20%
     }
     // DEC-PROJECT-001：中止按权威总工作量判定 50% 边界；委员会沉没投资与成本，不退款、不罚违约金。
     std::int64_t contract_refund = 0;
@@ -3241,18 +3570,43 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     // voluntary 主动关闭不封顶，现金不足仍原子拒绝；调用方用 forced_terminal 区分两种路径。
     std::int64_t penalty_waived = 0;
     if (forced_terminal && penalty > 0) {
-        const std::int64_t payable = state.finance.balance + company_revenue;
+        const std::int64_t payable = state.finance.balance + company_revenue - fixed_prelaunch_cost_paid;
         if (penalty > payable) {
             penalty_waived = penalty - std::max<std::int64_t>(0, payable);
             penalty = std::max<std::int64_t>(0, payable);
         }
     }
     const std::int64_t balance_after_settlement =
-        state.finance.balance + company_revenue + contract_refund - penalty;
+        state.finance.balance + company_revenue + contract_refund - fixed_prelaunch_cost_paid - penalty;
     if (balance_after_settlement < 0 && !aborted && !forced_terminal) {
         outcome.code = "INSUFFICIENT_FUNDS";
         outcome.message = "交付结算后现金余额将为负，已原子拒绝";
         return outcome;
+    }
+
+    if (m4_commercial && !contract && !aborted) {
+        std::vector<std::int64_t> fixed_weights;
+        std::vector<std::int64_t> fixed_caps;
+        std::vector<std::size_t> fixed_indices;
+        for (std::size_t i = 0; i < channel_report.size(); ++i) {
+            auto& line = channel_report[i];
+            if (line.value("window", std::string{}) == kWindowBd) continue;
+            const auto net = line.value("net", static_cast<std::int64_t>(0));
+            fixed_weights.push_back(net);
+            fixed_caps.push_back(net);
+            fixed_indices.push_back(i);
+        }
+        const auto deduction = std::min(fixed_prelaunch_cost_paid, non_bd_net_total);
+        const auto fixed_shares = allocate_with_caps(fixed_weights, fixed_caps, deduction);
+        if (fixed_shares.empty() && !fixed_weights.empty()) {
+            outcome.code = "INTERNAL_ERROR";
+            outcome.message = "固定前置成本渠道拆分超出净额上限";
+            return outcome;
+        }
+        for (std::size_t i = 0; i < fixed_indices.size(); ++i) {
+            auto& line = channel_report[fixed_indices[i]];
+            line["net"] = line.value("net", static_cast<std::int64_t>(0)) - fixed_shares[i];
+        }
     }
 
     std::vector<std::int64_t> pool_weights;
@@ -3303,6 +3657,12 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
             "w" + std::to_string(week) + ".refund." + work_id, week, work_id, "contract_refund",
             contract_refund, std::nullopt, "abort refund for incomplete work"});
         state.finance.balance += contract_refund;
+    }
+    if (fixed_prelaunch_cost_paid > 0) {
+        state.finance.entries.push_back(LedgerEntry{
+            "w" + std::to_string(week) + ".distribution." + work_id + ".prelaunch", week, work_id, "distribution",
+            -fixed_prelaunch_cost_paid, std::nullopt, "fixed prelaunch cost"});
+        state.finance.balance -= fixed_prelaunch_cost_paid;
     }
     if (penalty > 0) {
         state.finance.entries.push_back(LedgerEntry{
@@ -3454,6 +3814,12 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
                                                     {"points", outsourcing_points},
                                                     {"spend", outsourcing_spend}}},
                        {"rules_status", "placeholder"}};
+    if (m4_commercial) {
+        record["commercial_allocations"] = commercial_allocations;
+        record["fixed_prelaunch_cost"] = fixed_prelaunch_cost;
+        record["fixed_prelaunch_cost_paid"] = fixed_prelaunch_cost_paid;
+        record["fixed_prelaunch_cost_waived"] = fixed_prelaunch_cost_waived;
+    }
     if (!state.archive.contains("works") || !state.archive.at("works").is_array()) state.archive["works"] = Json::array();
     state.archive["works"].push_back(record);
     // 中止保留作品履历，但不把未交付作品加入 IP 系列。
@@ -3501,8 +3867,14 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
                           {"penalty_paid", penalty},
                           {"penalty_waived", penalty_waived},
                           {"total_costs", total_costs},
-                          {"net_received", company_revenue + contract_refund - penalty},
+                          {"net_received", company_revenue + contract_refund - fixed_prelaunch_cost_paid - penalty},
                           {"channels", channel_report}};
+    if (m4_commercial) {
+        outcome.report["commercial_allocations"] = commercial_allocations;
+        outcome.report["fixed_prelaunch_cost"] = fixed_prelaunch_cost;
+        outcome.report["fixed_prelaunch_cost_paid"] = fixed_prelaunch_cost_paid;
+        outcome.report["fixed_prelaunch_cost_waived"] = fixed_prelaunch_cost_waived;
+    }
 
     // 终态合同随项目一起清掉。冻结契约要求终态合同仍可校验引用，但当前没有外包归档形状，
     // 该缺口已登记在 DATA_DICTIONARY §3.10，不在校验里放宽、也不在这里留悬空引用。
@@ -4994,7 +5366,7 @@ std::string start_work(const std::string& input) {
         if (mode == "contract" && !committee_ids.empty()) {
             return encode(error_body("INVALID_INPUT", "承制模式不需要委员会成员"));
         }
-        if (mode == "committee" && committee_ids.empty()) {
+        if (mode == "committee" && committee_ids.empty() && percent != 100) {
             return encode(error_body("INVALID_INPUT", "委员会模式至少需要一名成员"));
         }
 
@@ -5062,7 +5434,10 @@ std::string start_work(const std::string& input) {
                 item.work_total = std::max(1, (item.work_total * scale + 999) / 1000);
             });
         }
-        work.offer = snapshot;
+        if (!valid_commercial_offer_inputs(snapshot)) {
+            return encode(error_body("INVALID_INPUT", "企划商业成本字段非法"));
+        }
+        work.offer = freeze_commercial_offer_inputs(snapshot, budget);
         if (snapshot.contains("ip_id") && snapshot.at("ip_id").is_string()) {
             work.ip_id = snapshot.at("ip_id").get<std::string>();
         }
@@ -5090,8 +5465,14 @@ std::string start_work(const std::string& input) {
         if (mode == "committee") {
             committee_id = next_id(state, "committee_", static_cast<int>(state.committees.size()));
             Json member_json = Json::array();
-            for (const auto& [partner_id, channel] : members) {
-                member_json.push_back(Json{{"partner_id", partner_id}, {"channel", channel}});
+            const std::int64_t partner_share_total = static_cast<std::int64_t>(100 - percent) * 100;
+            const auto partner_shares = largest_remainder(
+                std::vector<std::int64_t>(members.size(), 1), partner_share_total);
+            if (partner_shares.size() != members.size()) return encode(error_body("INTERNAL_ERROR", "委员会成员份额分配失败"));
+            for (std::size_t i = 0; i < members.size(); ++i) {
+                member_json.push_back(Json{{"partner_id", members[i].first},
+                                           {"channel", members[i].second},
+                                           {"share_bps", partner_shares[i]}});
             }
             state.committees.push_back(Json{{"id", committee_id},
                                             {"work_id", work_id},

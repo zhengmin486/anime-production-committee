@@ -132,6 +132,8 @@ GameState {
 | `id mode investment channels opened_week deadline_week extension status common episodes plan` | — | 必填 | `实现` | `status ∈ planning/producing/delivering/settled`；`channels` 为企划基线、委员会成员与已购电视服务的稳定并集 |
 | `delivery` | Json\|null | 是 | `实现` | 关闭/交付路径写入；完整载荷尚未冻结 |
 | `offer` | Json\|null | 是 | `实现` | 正式立项保存企划快照；内部实例化夹具可为 null |
+| `offer.fixed_prelaunch_cost` | int≥0 | 新立项成对必填 | `实现` | `start_work` 冻结；缺省企划按制作费 10% 向下取整，可由企划显式覆盖；旧快照须与 channel_overhead_bps 同时缺省，不追溯补扣 |
+| `offer.channel_overhead_bps` | `{domestic_streaming,overseas,merchandise,music,tv,bd_dvd}: int` | 新立项成对必填 | `实现` | 六键万分比，默认 1500/2500/2000/1500/0/0；tv/bd_dvd 必须为 0；外部代理费替代对应抽成，不叠加 |
 | `ip_id` | string\|null | 是 | `实现`（透传） | M0 §3 字段保留 |
 | `committee_id` | string\|null | 是 | `实现` | 委员会项目必填；承制项目必须为 null |
 | `tv_service` | Json\|null | 是 | `实现` | `{purchased, channel, paid_week, fee_total, paid, multiplier}` |
@@ -224,7 +226,7 @@ GameState {
 
 初始化实测：`{company_result: null, series: [], works: []}`。`archive/works/series/company_result` 均为解析必填；交付结算与中止结算写入 `works`，仅交付结算按 IP 写可选 `series`，关闭路径可生成 `company_result`。每条 WorkRecord 的 `outsourcing_summary` 及其四个子字段也为解析必填，旧存档缺失时明确拒绝。INV-22 已独立断言完整载荷、系列引用、追加顺序和终局统计。
 
-#### 3.9.1 当前冻结的 `WorkRecord`（31 个根字段）
+#### 3.9.1 当前冻结的 `WorkRecord`（32 个必填根字段 + 4 个 M4 可选根字段）
 
 | 分组 | 字段 | 约束 |
 | --- | --- | --- |
@@ -234,16 +236,19 @@ GameState {
 | 商业汇总 | `commercial_revenue, bd_gross, bd_revenue, committee_pool, investor_share, company_received` | 非负整数；由 `channel_breakdown` 精确对账 |
 | 财务 | `finance_summary` | 根字段为 contract_received/contract_refund/investment_paid/commercial_share/bd_revenue/success_reward/penalty/costs/total_costs/profit；costs 是允许类目的动态子集 |
 | 明细与快照 | `channel_breakdown, episodes, team, outsourcing_summary, rules_status` | channel 窗口不重复；episodes 非空且 id 不重复；team 的 id/name/role 快照 id 不重复；outsourcing_summary 固定 `{contracts,failed,points,spend}` 且 `failed≤contracts`、`spend=costs.outsourcing`；rules_status 当前固定 placeholder |
+| M4 商业对账（可选整组） | `commercial_allocations, fixed_prelaunch_cost, fixed_prelaunch_cost_paid, fixed_prelaunch_cost_waived` | 新结算四字段同时出现，旧 Archive 可整体缺省；allocations 按 participant_id 升序，委员会份额合计 10000 bps、金额合计 committee_pool；已付+豁免=名义固定成本 |
 
 **105 分边界已实现**：`quality_score=Q_final∈[0,105]` 与 `quality_factor≤1040` 在 Runtime、Archive 校验、TypeScript exactFields 和浏览器读模型中一致；Archive 展示分按契约截顶 100，内部质量分不截断。
 
-`channel_breakdown[]` 固定为 `window/potential/quality_factor/heat_factor/reputation_factor/tv_multiplier/agency_fee_permille/gross/net/revenue/company_received/owner`。窗口为 domestic_streaming/overseas/merchandise/music/tv/bd_dvd；BD 的 owner=company，其余 owner=committee_pool。`quality_factor=clamp(200+quality_score×8,200,1040)`，即 `quality_score=105` 时允许 1040‰；`revenue=gross`、`0≤net≤gross`、`0≤company_received≤net`，且：
+`channel_breakdown[]` 固定包含 `window/potential/quality_factor/heat_factor/reputation_factor/tv_multiplier/agency_fee_permille/gross/net/revenue/company_received/owner`；M4 新结算还同时包含 `channel_fee_permille/channel_fee`，旧 Archive 可缺省。窗口为 domestic_streaming/overseas/merchandise/music/tv/bd_dvd；BD 的 owner=company，其余 owner=committee_pool。`quality_factor=clamp(200+quality_score×8,200,1040)`，即 `quality_score=105` 时允许 1040‰；`revenue=gross`、`0≤net≤gross`、`0≤company_received≤net`，且：
 
 - `Σrevenue = commercial_revenue`，`Σcompany_received = finance_summary.commercial_share`。
 - BD 的 `Σgross=bd_gross`、`Σnet=bd_revenue`；非 BD 的 `Σnet=committee_pool`。
 - `investor_share = committee_pool - (commercial_share - bd_revenue)`。
 - `company_received = commercial_share + success_reward`。
-- `Σcosts = total_costs`；允许类目为 salary/production/temporary/outsourcing/events/extension/distribution/penalty/development，不要求全部出现。
+- M4 非 BD 渠道满足 `gross = channel_fee + fixed_cost_share + net`，其中 `fixed_cost_share = gross - channel_fee - net`；全部非 BD 的 fixed_cost_share 合计等于 `min(fixed_prelaunch_cost_paid, Σ(gross-channel_fee))`。外部代理存在时 `channel_fee_permille = agency_fee_permille × 10`，否则读取快照 channel_overhead_bps；TV/BD 的渠道费恒为 0，BD 的 `net=gross/2`。
+- `commercial_allocations[]` 固定为 `{participant_id,share_bps,amount}`；`Σamount=committee_pool`、`Σshare_bps=10000`，公司 amount 等于 `commercial_share-bd_revenue`，其余 amount 合计等于 investor_share。承制项目为空数组。
+- `Σcosts = total_costs`；允许类目为 salary/production/temporary/outsourcing/events/extension/distribution/penalty/development，不要求全部出现。`costs.distribution` 汇总该作品电视服务与 M4 前置成本两类流水；全状态校验另按 `.prelaunch` 流水核对固定成本实付，不把整个 distribution 类目等同于固定成本。
 - `profit = contract_received - contract_refund + commercial_share + success_reward - investment_paid - total_costs`。penalty 已计入 costs 时不再重复扣除。
 
 `episodes[]` 当前固定为 `{id, quality}`；`team[]` 当前固定为 `{id, name, role}`，角色枚举与项目岗位快照一致，接受旧七岗位代码以及 DEC-STAFF-006 的八职业身份（作画/演出/脚本/摄影/监督/音乐/声优/美术），id 不重复。完整键树见 `docs/v4-contract-shape.json`，TypeScript 守卫见 `apps/web/src/types/gameV4.ts`，不得用 v3 WorkRecord 代替。
@@ -269,18 +274,18 @@ v4 固定九字段：`reason/weeks/final_funds/net_cash_change/total_projects/be
 | --- | --- | --- | --- |
 | `Supplier` | DA §7.4 + M0 §3 | `Json` 强形状校验 | 9 字段精确载荷、专业枚举/唯一性、数值边界与全局 id 已校验；`initialize` 初始化 6 家基础目录（4 家开局、剪辑工房第 8 周、御影动画第 16 周解锁），数值为 `[PLACEHOLDER]` |
 | `OutsourceContract` | DA §7.4 | `Json` 强形状校验 | 15 字段精确载荷、供应商/项目/工作项/单集/能力引用、费用与生命周期已校验；INV-19/20 已断言；签约、全额预付、周交付、可靠性延误/返工、截止失败与容量释放已实现；供应商质量通过 `external_quality_milli_sum/external_min_quality` 贡献工作项质量 |
-| `Partner` / `Committee` | DA §7.4 + M0 §3 | `Json` 强形状校验 | Partner 8 字段、history 4 字段、Committee 6 字段与成员 2 字段已精确校验；INV-13 已断言，覆盖渠道归属、项目双向引用、active/closed 生命周期与 Archive 一致性 |
+| `Partner` / `Committee` | DA §7.4 + M0 §3 | `Json` 强形状校验 | Partner 8 字段、history 4 字段、Committee 6 字段与成员 2 个必填字段已精确校验；新成员可带可选 share_bps，旧成员可整体缺省；INV-13 已断言份额合计、渠道归属、项目双向引用、active/closed 生命周期与 Archive 一致性 |
 | `MarketState` | M0 §3 / DEC-MARKET-001；固定 4 个企划槽 | **槽位/生命周期/周补充/热度/合作方候选已初始化** | 初始目录与热度内容仍为 fixture（#59 标定）；自定/提案槽生命周期透传 |
 
 `suppliers` / `contracts` / `partners` / `committees` 根数组是解析必填项；四类元素分别精确包含 9 / 15 / 8 / 6 个字段，未知字段与缺失字段均拒绝。active 合同必须指向 producing 项目。项目结清时合同实体仍随项目删除，但必须以 `archive.works[].outsourcing_summary{contracts,failed,points,spend}` 快照保留外包履历；逐份合同的归档形状仍未定。规范化哈希按 id 排序 suppliers / contracts / partners / committees，并按集合语义排序 specialties、Partner.channels 与 Committee.members，因此目录遍历顺序不改变状态哈希。
 
 **Vendor 运行时现状（2026-11-27）**：`sign_outsourcing` 原子完成解锁/专业/依赖/工作项余量/公司共享产能/现金预检、合同创建与 `outsourcing` 全额预付流水。`weekly_cap` 按供应商总池、speed 与 normal/emergency 倍率冻结；active 合同按供应商汇总占用产能，同一工作项按剩余需求比例和最大余数法分配。每周按合同 id 稳定顺序产出 normal/delay/rework，返工倒扣已交付量；完成或到 `due_week` 转终态并释放预留。`due_week=min(project.deadline_week,520)`，避免公司硬终局之后产生非法合同。周回执 `report.outsourcing[]` 固定为 `{id,result,points,weekly_cap,work_done,status}`。
 
-**Partnership 运行时现状（2026-11-27）**：`Partner.history[]` 固定为 `{week, work_id, delta, reason}`，只能引用已归档作品且 `week` 必须等于对应 WorkRecord 的 `end_week`；`Committee.members[]` 固定为 `{partner_id, channel}`，成员与渠道均不得重复，渠道必须属于该伙伴，`bd_dvd` 不挂成员。active Committee 必须与同一 `mode=committee` 项目双向引用，项目可处于 `producing` 或 `delivering`（公司关闭后等待结清），且 `formed_week=opened_week`；closed Committee 不得继续引用活动项目，其 `formed_week/closed_week` 必须与对应 Archive WorkRecord 的 `start_week/end_week` 一致。以上均纳入 INV-13；单状态校验不能证明 history 历史前缀从未被改写，追加顺序由命令前后快照测试约束。
+**Partnership 运行时现状（M4 批次）**：`Partner.history[]` 固定为 `{week, work_id, delta, reason}`，只能引用已归档作品且 `week` 必须等于对应 WorkRecord 的 `end_week`；`Committee.members[]` 固定为 `{partner_id, channel, share_bps?}`，成员与渠道均不得重复，渠道必须属于该伙伴，`bd_dvd` 不挂成员。新委员会成员全部携带 `share_bps`（0..10000），外部份额与公司 `investment.percent×100` 合计 10000；旧委员会仅允许全体成员同时缺省该字段，继续公司/委员会聚合两份额，不允许部分成员携带。active Committee 必须与同一 `mode=committee` 项目双向引用，项目可处于 `producing` 或 `delivering`（公司关闭后等待结清），且 `formed_week=opened_week`；closed Committee 不得继续引用活动项目，其 `formed_week/closed_week` 必须与对应 Archive WorkRecord 的 `start_week/end_week` 一致。以上均纳入 INV-13；单状态校验不能证明 history 历史前缀从未被改写，追加顺序由命令前后快照测试约束。
 
 ### 3.11 未冻结的形状
 
-`WorkRecord` 当前 32 字段载荷（§3.9 的 31 字段 + 2026-11-27 授权的 `outsourcing_summary`）；`episode_count/occurrence_issues/commercial_rank/episode_summary/committee_snapshot/major_events` 等未来扩展字段尚未实现，不得提前写入当前载荷。`Facility` 仍按 D-07/D-10 跟踪；`temporary_contract{work_id,start_week,end_week}` 已由命令 8 与 INV-10 冻结并实现，`end_week` 跟随项目 `deadline_week` 且延期时同步。`Project.investment{percent,total,paid}`、`Project.extension`、`Project.delivery` 已由当前命令写入并实际使用，但其完整长期契约仍随对应批次收敛，不再标记为“命令未实现”。
+`WorkRecord` 基础载荷为 32 个必填根字段（§3.9 的 31 字段 + `outsourcing_summary`）；M4 新结算再成组追加 4 个可选根字段，形成 36 字段形态。旧 Archive 可保持 32 字段，四字段只允许整体存在或整体缺省。`episode_count/occurrence_issues/commercial_rank/episode_summary/committee_snapshot/major_events` 等未来扩展字段尚未实现，不得提前写入当前载荷。`Facility` 仍按 D-07/D-10 跟踪；`temporary_contract{work_id,start_week,end_week}` 已由命令 8 与 INV-10 冻结并实现，`end_week` 跟随项目 `deadline_week` 且延期时同步。`Project.investment{percent,total,paid}`、`Project.extension`、`Project.delivery` 已由当前命令写入并实际使用，但其完整长期契约仍随对应批次收敛，不再标记为“命令未实现”。
 
 ### 3.12 Q3/Q4 契约与临时候选来源
 
@@ -421,8 +426,8 @@ report {
 - 交付/结清的 `report.settlements[]` 同时记录 `bd_gross`（BD/DVD 毛收入）与 `bd_revenue`（公司 50% 所得）；`commercial_revenue` 为全部开放窗口毛收入，`committee_pool` 为非 BD 净池，`commercial_share + investor_share = committee_pool`。
 - `report.settlements[].penalty_waived`（#120 裁决 B1）：仅在 `bankrupt` / `time_limit` 终局清算中可能出现，等于名义扣罚与实付扣罚之差，语义为「因终局可用现金不足而未能收取的部分」，不是规则豁免、不改变名义扣罚金额；主动 `voluntary` 关闭不封顶、该字段恒为 0（现金不足原子拒绝，无回执）。归档 `archive.works[].finance_summary.penalty` 只记实付，与账本一致。
 - 外部代理按 DEC-COMM-001 使用 450/400/350‰；当前“同类成功合作”从 Archive 中 `end_reason=completed` 且 `channel_breakdown[]` 对应渠道 `net>0` 的已完成作品派生，不新增持久化计数字段。
-- 非整除净池按 M0 §14.14.2 最大余数法分配：先取各份额 floor，再按余数降序补发；当前只持久化玩家与其余成员合计两份额，以 `company.id/committee_id` 字典序作为并列键。委员会公司所得再按非 BD 渠道净额权重、净额上限和稳定索引拆分，BD 公司所得独立保留；逐渠道 `0 ≤ company_received ≤ net`，非 BD 展示拆分之和必须等于 `report.settlements[].commercial_share`。
-- `fixed_prelaunch_cost/channel_overhead_bps` 的输入字段、支付时点与 Finance/Archive 映射仍未实现，登记 D-16；不得把上述整数分配实现误称为完整前置成本结算。
+- 非整除净池按 M0 §14.14.2 最大余数法分配：新委员会按公司和各外部伙伴的 `share_bps` 先取 floor，再按余数降序补发，并列时按 participant_id 字典序；`commercial_allocations` 持久化逐伙伴结果并严格对账净池。旧委员会继续使用 `company.id/committee_id` 两份额，不猜外部伙伴比例。公司所得再按非 BD 渠道净额权重、净额上限和稳定索引拆分，BD 所得独立保留；逐渠道 `0 ≤ company_received ≤ net`，非 BD 展示拆分之和必须等于 `report.settlements[].commercial_share`。
+- `fixed_prelaunch_cost/channel_overhead_bps` 在 `start_work` 成对冻结进 Project.offer；结算时非 BD 毛收入先扣渠道费，再按非 BD 净额权重和上限扣除已付固定成本形成净池。固定成本只产生一条 `distribution` 负流水，现金扣款与池扣除是同一笔成本的两种视角；破产/第 520 周终局现金不足时按可支付额记录已付与豁免，池只扣已付部分。`net_received=公司收入+合同退款-固定成本实付-扣罚实付`。取消/中止不进入发行，不产生该成本支出，也不把未发生成本记为已发生费用。
 
 ### 5.2 其余命令回执
 
@@ -541,7 +546,7 @@ M0 §4 共 **30 条**。当前 `validate()` 实际断言 **23 条**：`INV-01/02
 | D-13 | report 成本分解 | B | §5.1 | 建议按 category 汇总 |
 | D-14 | report/WeekReceipt 边界 | B/C | §5.1 | report 为结算回执，WeekReceipt 为前端派生 |
 | D-15 | resolve_event 回执效果 | B | §5.2 | 建议增补，不改变业务规则 |
-| D-16 | 前置商业成本输入与净池分配舍入 | B/C | §5.1；M0 §14.14.2 | 最大余数法及两份额并列键已实现；`fixed_prelaunch_cost/channel_overhead_bps` 的输入字段、支付时点和财务映射仍未实现，不得提前新增字段 |
+| D-16 | 前置商业成本输入与净池分配舍入 | 已收口 | §5.1；M0 §14.14.2；#53 7241886963/7241966517 | 逐伙伴/旧两份额最大余数法、成对冻结成本输入、单条 distribution 现金映射、净池与 Archive 对账已实现；终局可支付额处理为局部 ASSUMPTION，参数仍归 M7 |
 
 ---
 
@@ -634,7 +639,7 @@ npm run test:v4 && npm run audit:v4
 
 | 聚合 | 当前写入点 | 边界 |
 | --- | --- | --- |
-| `partners` | 初始化；交付后关系与 history | 更多伙伴/关系玩法仍属 M4 缺口 |
+| `partners` | 初始化；交付后关系与 history | 商业分账与关系沉淀已实现；邀请/接受、诉求事件及更多长期关系玩法仍属后续 M4 缺口 |
 | `committees` | start_work 成立；交付后关闭 | 当前仅单项目委员会主链 |
 | `market` | 初始化；原创草稿、采纳/拒绝、start_work 消费企划；lock_offer 锁定快照；advance_week 周补充/过期/释放 | 初始目录与热度内容待 #59 标定；竞争仍属 M3 缺口 |
 | `archive` | 交付/中止追加 works；交付按 IP 写 series；finalize_company 写 company_result | 只追加；aborted 不写 series；终局 pending 按冻结快照执行默认保守分支后结清 |
@@ -664,14 +669,14 @@ npm run test:v4 && npm run audit:v4
 | --- | --- |
 | P0 | initialize 原子范围不足；report/WeekReceipt 边界；未实现行为不得伪造成功回执 |
 | P1 | 已收口：事件效果经 Staff/Project owner helper，Finance 保持唯一账本；失败整次回滚 |
-| P2 | market 竞争与热度内容标定；Archive 扩展履历；前置商业成本输入；委员会邀请/接受与诉求事件；更多伙伴/关系玩法 |
+| P2 | market 竞争与热度内容标定；Archive 扩展履历；委员会邀请/接受与诉求事件；更多伙伴/关系玩法；M4 数值与六渠道收入曲线标定 |
 | P3 | 逐份外包合同归档形状；Facility；系列续作玩法（Archive 系列写入已完成）；临时候选能力/薪资参数与四槽核心招聘生命周期；其余未冻结载荷 |
 
 `loans/solvency` 不再列入删除阻塞；其当前约束由 INV-18/INV-25 与 reserved 审计保证。`project_fee` 不再列入 V4 待改名项；历史 v3 字段保留，V4 统一使用 `signing_fee`。
 
 ### 11.2 端到端 fixture 现状
 
-当前可执行链路：`initialize_game → start_work → assign_staff → set_work_plan → sign_outsourcing → 多周 advance_week（report.outsourcing）→ view_event → resolve_event → deliver_work → end_company/finalize_delivery → finalize_company`。自然 Market Offer 可经 `start_work` 建立 `source=market` 项目；承制与委员会模式均可贯通“交付 → Archive → Finance/Partnership”。`abort_work` 可按权威进度完成承制退款/违约金、委员会沉没核销、声望重罚、WorkRecord/Finance 归档和人员/合同释放；破产或第 520 周携带 pending 时，按 `(work_id,event_id)` 顺序只执行冻结快照中的默认保守分支并移除对应 pending，再进入既有终局结清路径。`scripts/v4-pressure.test.mjs` 用真实 WASM 命令验证双项目 520 周、存档确定性重放、终局结清与合同释放；该脚本注入高额开局资金仅隔离状态不变量，不构成经济平衡证据。临时用工卡、自由人才池、供应商质量贡献、事件一次升级与 `outsourcing_summary` 已进入此前契约；临时卡现已迁往根 `temporary_candidates`，独立生成、展示、取得与旧档迁移已接入本变更。前置商业成本、委员会邀请/接受与诉求事件仍有明确缺口，详见 `M2_M4_PROJECT_LOOP.md`。
+当前可执行链路：`initialize_game → start_work → assign_staff → set_work_plan → sign_outsourcing → 多周 advance_week（report.outsourcing）→ view_event → resolve_event → deliver_work → end_company/finalize_delivery → finalize_company`。自然 Market Offer 可经 `start_work` 建立 `source=market` 项目；承制与委员会模式均可贯通“交付 → Archive → Finance/Partnership”。`abort_work` 可按权威进度完成承制退款/违约金、委员会沉没核销、声望重罚、WorkRecord/Finance 归档和人员/合同释放；破产或第 520 周携带 pending 时，按 `(work_id,event_id)` 顺序只执行冻结快照中的默认保守分支并移除对应 pending，再进入既有终局结清路径。`scripts/v4-pressure.test.mjs` 用真实 WASM 命令验证双项目 520 周、存档确定性重放、终局结清与合同释放；该脚本注入高额开局资金仅隔离状态不变量，不构成经济平衡证据。临时用工卡、自由人才池、供应商质量贡献、事件一次升级与 `outsourcing_summary` 已进入此前契约；临时卡现已迁往根 `temporary_candidates`，独立生成、展示、取得与旧档迁移已接入本变更。M4 逐伙伴分账与前置商业成本已进入本批契约；委员会邀请/接受与诉求事件仍有明确缺口，详见 `M2_M4_PROJECT_LOOP.md`。
 
 **2026-11-27 本地分层验收记录**：
 

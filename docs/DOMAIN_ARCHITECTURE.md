@@ -857,7 +857,7 @@ OutsourceContract {
 
 Partner { id, name, type: tv|publisher|toy|music|streaming|studio
           channels[], prestige, relationship: 0..100, history[], status: known|unavailable }
-Committee { id, work_id, members[{partner_id, channel}], formed_week, status: active|closed, closed_week }
+Committee { id, work_id, members[{partner_id, channel, share_bps?}], formed_week, status: active|closed, closed_week }
 
 `Partner.relationship`（好感度/当前关系值）与 `Partner.history`（合作历史及累计合作次数）均保留；两者共同服务于合作关系判断、老搭档资格和专属事件，不因公司声望变化而清空。
 
@@ -881,13 +881,16 @@ Offer { id, name, source, genre, scale, contract_budget, duration_weeks, target_
 Offer 生命周期新增：`expires_week, locked_until, lock_used, deposit_paid, offer_source_type,
 deposit_basis, deposit_rate_permille, deposit_amount`。后两项是生成时冻结的定金档位与金额快照；
 普通企划 5%、IP 上门 10%，DEC-PROD-006 的 TV-小按 5.5%，已支付金额不随后续字段篡改重算。
+
+M4 商业输入：`fixed_prelaunch_cost` 与六渠道 `channel_overhead_bps` 在 `start_work` 成对冻结进 Project.offer。
+默认固定成本为制作费 10%，默认抽成按 DEC-COMM-007；旧快照两字段同时缺省时保持旧结算，不追溯补扣。
 ```
 
 **不变式**
 - `OutsourceContract.weekly_cap` 之和（同一供应商、active）≤ `Supplier.capacity_per_week`。
 - 合同的 `item_id` 必须属于同一 `work_id`，且是 `outsourceable=true` 的 episode 非 gate 项；`episode_id` 与该工作项所在单集一致。公共制作与 gate 不可外包。
 - 同一工作项可同时接受内部产能与多个外包合同，但累计交付不得超过其 `work_total`（超出部分不出产、不退款）。
-- `Committee.members` 中成员不重复、渠道不重复（一个成员一个渠道，`bd_dvd` 不挂成员），且成员渠道必须属于该 Partner。
+- `Committee.members` 中成员不重复、渠道不重复（一个成员一个渠道，`bd_dvd` 不挂成员），且成员渠道必须属于该 Partner。新成员 `share_bps` 全体必填，外部份额与公司 percent×100 合计 10000；旧成员仅可全体同时缺省。
 - active `Committee` 必须与同一 `mode=committee` 项目双向引用；项目允许 `producing/delivering`，`formed_week=opened_week`。
 - closed `Committee` 不得引用活动项目，且成立/关闭周必须与对应 Archive WorkRecord 的 `start_week/end_week` 一致。
 - `Partner.history[]` 只能引用已归档作品，且合作周必须等于该作品的 `end_week`。
@@ -901,7 +904,7 @@ deposit_basis, deposit_rate_permille, deposit_amount`。后两项是生成时冻
 
 **未决冲突**：本节冻结约束要求所有终态合同保留可校验的项目与工作项引用，但当前 `settle_project` 会删除该项目的合同，Archive 28 字段也没有外包快照。#53 尚未裁决终态合同的保留或归档形状；在裁决前保留上述契约与引用校验，并把结项删除行为登记为实现缺口，不新增 Archive 字段、不删除项目后放宽引用校验，也不把删除合同美化为已实现归档。
 
-**Partnership 运行时现状（2026-11-27）**：`partners` / `committees` 根数组解析必填；Partner 精确 8 字段、history 精确 4 字段、Committee 精确 6 字段、member 精确 2 字段。INV-13 已断言成员/渠道唯一、伙伴渠道归属、BD 不挂成员、项目双向引用、active/closed 生命周期、关闭后 Archive 一致性及 history 归档引用。active Committee 允许指向 `delivering`，以覆盖 `end_company → finalize_delivery` 的合法中间态。`state_hash` 按 id 规范化 partners / committees，并排序 Partner.channels 与 Committee.members；history 保持追加顺序，不用排序掩盖乱序。
+**Partnership 运行时现状（M4 批次）**：`partners` / `committees` 根数组解析必填；Partner 精确 8 字段、history 精确 4 字段、Committee 精确 6 字段、member 为 2 个必填字段 + 可选 `share_bps`。INV-13 已断言成员/渠道唯一、份额全体一致及合计 10000、伙伴渠道归属、BD 不挂成员、项目双向引用、active/closed 生命周期、关闭后 Archive 一致性及 history 归档引用。active Committee 允许指向 `delivering`，以覆盖 `end_company → finalize_delivery` 的合法中间态。`state_hash` 按 id 规范化 partners / committees，并排序 Partner.channels 与 Committee.members；history 保持追加顺序，不用排序掩盖乱序。
 
 外包玩法已开放到"可签约、可交付、可失败"：`sign_outsourcing`、基础供应商目录、`weekly_cap` 签约推导与签约即付清均已实现，按周交付/可靠性失败/截止释放沿用 DEC-VENDOR-003/004；交付结项时终态合同仍被删除，终态归档形状未定，当前删除行为不得视为完整归档。
 
@@ -970,10 +973,11 @@ WorkRecord { id, ip_id, offer_id, name, source, genre, scale, mode, investment_p
              commercial_revenue, bd_gross, bd_revenue, committee_pool, investor_share, company_received,
              finance_summary{contract_received, contract_refund, investment_paid, commercial_share, bd_revenue,
                              success_reward, penalty, costs{}, total_costs, profit},
-             channel_breakdown[], episodes[{id, quality}], team[{id, name, role}], rules_status }
+             channel_breakdown[], episodes[{id, quality}], team[{id, name, role}], outsourcing_summary, rules_status,
+             commercial_allocations?, fixed_prelaunch_cost?, fixed_prelaunch_cost_paid?, fixed_prelaunch_cost_waived? }
 ```
 
-以上是当前 runtime 已冻结并输出的 31 字段载荷，加上 2026-11-27 授权的外包履历快照 `outsourcing_summary{contracts,failed,points,spend}` 共 32 字段。`episode_count/occurrence_issues/commercial_rank/episode_summary/committee_snapshot/major_events` 属于未来扩展，尚未实现，不得伪装成当前字段。履历保留单集质量摘要而不保留全部工作项：`episodes[{id, quality}]` + 六维质量 + 团队快照足以支持分集复盘，同时避免存档随工作项数量线性膨胀。
+以上是 32 个必填根字段；M4 新结算再成组追加 4 个可选根字段，形成 36 字段形态，旧 Archive 保持 32 字段。`episode_count/occurrence_issues/commercial_rank/episode_summary/committee_snapshot/major_events` 属于未来扩展，尚未实现，不得伪装成当前字段。履历保留单集质量摘要而不保留全部工作项：`episodes[{id, quality}]` + 六维质量 + 团队快照足以支持分集复盘，同时避免存档随工作项数量线性膨胀。
 
 **写入时机与来源**
 - 来源链固定为 `OfferSnapshot.ip_id → Project.ip_id → WorkRecord.ip_id → Archive.series`；不按标题猜测续作，不恢复线性 `previous_work_id`。
@@ -984,8 +988,8 @@ WorkRecord { id, ip_id, offer_id, name, source, genre, scale, mode, investment_p
 - WorkRecord 只追加，任何领域不得修改已有记录；单状态校验之外，还用命令前后快照测试验证历史前缀不变。
 - WorkRecord.id 全局唯一、作品按交付周追加；Series.ip_id 唯一，works 引用存在且 IP 一致、仅归属一个系列、按交付周追加，last_week 等于最后交付周。
 - 带 ip_id 的作品必须且只能归属一个系列；series.works 允许分支，不要求线性。
-- channel_breakdown 满足 Σrevenue=commercial_revenue、Σcompany_received=commercial_share，并精确对账 BD、委员会池与投资者所得。
-- finance_summary.profit=contract_received-contract_refund+commercial_share+success_reward-investment_paid-total_costs；penalty 已计入 costs 时不重复扣除。
+- channel_breakdown 满足 Σrevenue=commercial_revenue、Σcompany_received=commercial_share，并精确对账 BD、委员会池与投资者所得；M4 还满足 gross=channel_fee+fixed_cost_share+net、Σamount=committee_pool、Σshare_bps=10000、固定成本已付+豁免=名义额。
+- finance_summary.profit=contract_received-contract_refund+commercial_share+success_reward-investment_paid-total_costs；penalty 已计入 costs 时不重复扣除。costs.distribution 同时汇总电视服务与固定前置成本；全状态对账以作品维度校验 distribution 汇总，并以 `.prelaunch` 流水单独核对固定成本实付。
 
 ### 7.7 跨领域引用规则
 
@@ -1306,6 +1310,8 @@ advance_week → §22 八阶段原子结算
 9. Project：status=settled，清空员工归属，释放临时人员，删除该项目未完成外包合同并释放产能
 ```
 
+**M4 所有权边界**：Offer/Project 冻结商业输入；Partnership 持有成员份额；Finance 唯一记录实际现金交易；Archive 保存逐伙伴分配、渠道费和固定成本对账快照。不另建平行商业账本。
+
 **顺序敏感点**：先算收入再入账，再写 Archive，最后改声望——这样任何一步失败都不会出现"有记录无收入"或"有声望无记录"。
 
 ### 10.4 限时资金危机周（未来更新候选，当前不实现）
@@ -1331,7 +1337,7 @@ advance_week → §22 八阶段原子结算
 **渠道开放与外部代理手续费（DEC-COMM-001）：** 委员会有对应渠道成员时手续费为 0%；否则按公司声望或该类渠道历史成功合作次数取较高档位：声望≥100 或合作≥1 次为普通代理（45%），声望≥190 或合作≥3 次为优质代理（40%），声望≥350 或合作≥5 次为核心代理（35%）。声望低于 100 且该类渠道无历史成功合作时渠道关闭。合作次数按渠道类型独立累计。
 对每个渠道：毛收入 = 潜力 × 质量兑现 × 热度 × 声望 × 系列
 BD：公司所得 = 毛收入 × 50%（另 50% 为综合成本，不再从现金或成本重复扣）
-非 BD：先汇总非 BD 渠道毛收入，扣除适用且已约定的前置商业成本，得到委员会净商业池；玩家按 Project.investment.percent 分配，其他成员合计取得剩余份额，不记录其他成员细分比例；承制项目不参与，分配额 = 0
+非 BD：毛收入先扣渠道费（外部代理替代通用抽成），再按渠道净额权重与上限扣除已付固定前置成本，得到委员会净商业池；新委员会按公司及成员 share_bps 逐伙伴最大余数分配并写入 commercial_allocations，旧委员会保留公司/委员会聚合两份额；BD 独立归公司，承制项目不参与委员会池分配
 承制成功奖励：商业表现达门槛时由委托方另付，单独入账，不计入作品收入
 ```
 

@@ -65,6 +65,8 @@ export interface V4Offer {
   audience_base: number
   commercial_potential: number
   development_fee?: number
+  fixed_prelaunch_cost?: number
+  channel_overhead_bps?: Partial<Record<V4Channel, number>>
   draft_status?: string
   expires_week?: number
   locked_until?: number | null
@@ -77,7 +79,7 @@ export interface V4Offer {
 export interface V4CommitteeMember {
   partner_id: string
   channel: V4Channel
-  invest_percent?: number
+  share_bps?: number
 }
 
 export interface V4Committee {
@@ -197,6 +199,7 @@ export interface V4Partner {
 
 export interface V4FinanceSummary {
   contract_received: number
+  contract_refund: number
   investment_paid: number
   commercial_share: number
   bd_revenue: number
@@ -207,20 +210,73 @@ export interface V4FinanceSummary {
   profit: number
 }
 
+export interface V4CommercialAllocation {
+  participant_id: string
+  share_bps: number
+  amount: number
+}
+
+export interface V4ChannelRevenue {
+  window: V4Channel
+  potential: number
+  quality_factor: number
+  heat_factor: number
+  reputation_factor: number
+  tv_multiplier: number
+  agency_fee_permille: number
+  channel_fee_permille?: number
+  channel_fee?: number
+  gross: number
+  net: number
+  revenue: number
+  company_received: number
+  owner: 'committee_pool' | 'company'
+}
+
+export interface V4OutsourcingSummary {
+  contracts: number
+  failed: number
+  points: number
+  spend: number
+}
+
 export interface V4WorkRecord {
   id: string
+  ip_id: string | null
+  offer_id: string
   name: string
   source: V4Source
+  genre: string
   scale: V4Scale
   mode: V4Mode
+  investment_percent: number
   start_week: number
   end_week: number
   end_reason: string
+  status: string
+  forced: boolean
+  gate_completion_permille: number
+  aborted_week: number | null
+  penalty_paid: number
   quality: V4Quality & { mean: number }
   quality_score: number
   rating: 'S' | 'A' | 'B' | 'C' | 'D'
   commercial_revenue: number
+  bd_gross: number
+  bd_revenue: number
+  committee_pool: number
+  investor_share: number
+  company_received: number
   finance_summary: V4FinanceSummary
+  channel_breakdown: V4ChannelRevenue[]
+  episodes: { id: string; quality: V4Quality & { mean: number } }[]
+  team: { id: string; name: string; role: string }[]
+  outsourcing_summary: V4OutsourcingSummary
+  rules_status: 'placeholder'
+  commercial_allocations?: V4CommercialAllocation[]
+  fixed_prelaunch_cost?: number
+  fixed_prelaunch_cost_paid?: number
+  fixed_prelaunch_cost_waived?: number
 }
 
 export interface V4Supplier {
@@ -250,7 +306,7 @@ export interface V4OutsourcingContract {
   fee_paid: number
   signed_week: number
   due_week: number
-  status: 'active' | 'delivered'
+  status: 'active' | 'delivered' | 'failed'
 }
 
 export interface V4VendorReceipt {
@@ -308,7 +364,7 @@ export interface V4WeekReport {
   bankrupt?: boolean
   skipped?: boolean
   gap?: number
-  funds: { delta: number; balance: number; costs?: { salary: number; operations: number; production: number } }
+  funds: { delta: number; balance: number; costs?: { salary: number; operations: number; production: number; temporary: number } }
   works: { work_id: string; total_points: number; quality: { mean: number }; items: { item_id: string; points: number; quality_gain: number }[] }[]
   staff: { staff_id: string; produced: number; fatigue: number; morale: number }[]
   settlements: Record<string, unknown>[]

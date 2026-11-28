@@ -19,6 +19,17 @@ const ok = (name, payload) => {
   return result
 }
 
+const startWork = (payload) => {
+  const legacy = structuredClone(payload)
+  const offers = [legacy.state.market.custom_offer, legacy.state.market.proposal, ...legacy.state.market.slots]
+  for (const offer of offers) {
+    if (!offer) continue
+    delete offer.fixed_prelaunch_cost
+    delete offer.channel_overhead_bps
+  }
+  return ok('start_work', legacy)
+}
+
 const tiny = {
   schema_version: 1,
   id: 'test_tiny',
@@ -592,7 +603,7 @@ test('#120 A1：结清明细可由 expired[] 与 Finance 流水逐条对账，ro
 
 test('#120 B1：主动关闭（voluntary）不套用终局封顶，现金不足仍原子拒绝', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state.events.pending.push(terminalEvent('work_01'))
   // 先把 pending 处理掉，避免关闭入口因 pending 拒绝；再把现金压到不足以结清扣罚。
   state.events.pending = []
@@ -1648,7 +1659,7 @@ test('M2 立项：承制模式消费企划、合同预算入账、项目按蓝�
   let state = ok('initialize', { seed: 7 }).state
   assert.equal(state.market.slots.length, 4)
   const before = state.finance.balance
-  const started = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' })
+  const started = startWork({ state, offer_id: 'offer_01', mode: 'contract' })
   state = started.state
   assert.equal(started.work_id, 'work_01')
   assert.equal(started.committee_id, null)
@@ -1670,7 +1681,7 @@ test('M2 立项：承制模式消费企划、合同预算入账、项目按蓝�
 test('M2 立项：委员会模式成立委员会、支付投资份额、成员渠道映射', () => {
   let state = funded(ok('initialize', { seed: 7 }).state)
   const before = state.finance.balance
-  const started = ok('start_work', {
+  const started = startWork({
     state,
     offer_id: 'offer_01',
     mode: 'committee',
@@ -1695,7 +1706,7 @@ test('M2 立项：委员会模式成立委员会、支付投资份额、成员�
 
   // 无电视台成员：玩家按投资比例承担电视服务总费用
   state = addIdleSupervisor(state)
-  const second = ok('start_work', {
+  const second = startWork({
     state,
     offer_id: 'offer_02',
     mode: 'committee',
@@ -1716,9 +1727,9 @@ test('M2 立项：委员会模式成立委员会、支付投资份额、成员�
 
 test('D-07：延期原子同步本项目临时合同 end_week，失败不改写合同', () => {
   let state = funded(ok('initialize', { seed: 7 }).state)
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = addIdleSupervisor(state)
-  const started = ok('start_work', {
+  const started = startWork({
     state,
     offer_id: 'offer_02',
     mode: 'committee',
@@ -1760,7 +1771,7 @@ test('D-07：延期原子同步本项目临时合同 end_week，失败不改写�
 
 test('M2 交付：门槛未达拒绝；达标后结算、归档、清归属、移除项目', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = assign(state, 'staff_dir')
   const early = call('deliver_work', { state, work_id: 'work_01' })
   assert.equal(early.error.code, 'GATE_UNMET')
@@ -1798,7 +1809,7 @@ test('M2 交付：门槛未达拒绝；达标后结算、归档、清归属、�
 
 test('M4 交付：委员会按投资比例分账、关闭委员会并沉淀伙伴关系', () => {
   let state = funded(ok('initialize', { seed: 7 }).state)
-  state = ok('start_work', {
+  state = startWork({
     state,
     offer_id: 'offer_01',
     mode: 'committee',
@@ -1901,7 +1912,7 @@ function setProjectProgress(state, workId, done) {
 
 test('DEC-PROJECT-001：中止 50% 收 15% 违约金、顶格声望重罚并归档', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = assign(state, 'staff_dir')
   const items = allItems(state, 'work_01')
   if (items.reduce((sum, item) => sum + item.work_total, 0) % 2 !== 0) items[0].work_total += 1
@@ -1930,7 +1941,7 @@ test('DEC-PROJECT-001：中止 50% 收 15% 违约金、顶格声望重罚并归�
 
 test('DEC-PROJECT-001：超过 50% 按未完成进度退款且不收违约金', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   const total = allItems(state, 'work_01').reduce((sum, item) => sum + item.work_total, 0)
   state = setProjectProgress(state, 'work_01', Math.floor(total / 2) + 1)
   const balance = state.finance.balance
@@ -1946,7 +1957,7 @@ test('DEC-PROJECT-001：超过 50% 按未完成进度退款且不收违约金', 
 
 test('DEC-PROJECT-001：委员会中止只核销沉没成本并零增量关闭合作', () => {
   let state = funded(ok('initialize', { seed: 7 }).state)
-  state = ok('start_work', {
+  state = startWork({
     state, offer_id: 'offer_02', mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_stream']
   }).state
@@ -1988,7 +1999,7 @@ test('INV-01：临时员工周薪与签约费必须按 DEC-STAFF-009 公式推�
 test('DEC-STAFF-008：核心审美奖励按 min(S_sup,Q_item) 计算，Q_final 上限 105', () => {
   const deliver = ({ markCore, supervisor }) => {
     let state = funded(ok('initialize', { seed: 7 }).state)
-    state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+    state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
     if (supervisor) {
       const director = state.staff.find((member) => member.id === 'staff_dir')
       director.abilities.direction = supervisor
@@ -2022,7 +2033,7 @@ test('DEC-STAFF-008：核心审美奖励按 min(S_sup,Q_item) 计算，Q_final �
 test('DEC-STAFF-008 四段修型：Q_base→Q_sup→Q_cap→Q_ext_cap 取最小', () => {
   const build = ({ supervisor, inHouseQuality, externalQuality = 0, externalPoints = 0 }) => {
     let state = funded(ok('initialize', { seed: 7 }).state)
-    state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+    state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
     const director = state.staff.find((member) => member.id === 'staff_dir')
     director.abilities.direction = supervisor
     director.abilities.management = supervisor
@@ -2067,7 +2078,7 @@ test('DEC-STAFF-008 四段修型：Q_base→Q_sup→Q_cap→Q_ext_cap 取最小'
 test('DEC-STAFF-008：Q_final 的 C++ 实现与 TS Oracle 逐位一致', () => {
   const build = () => {
     let state = funded(ok('initialize', { seed: 11 }).state)
-    state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+    state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
     const director = state.staff.find((member) => member.id === 'staff_dir')
     director.abilities.direction = 88
     director.abilities.management = 74
@@ -2098,7 +2109,7 @@ test('DEC-STAFF-008：Q_final 的 C++ 实现与 TS Oracle 逐位一致', () => {
 
 test('DEC-QUALITY-001：Q_min 未达标按 2%/分扣罚、扣声望与委员会好感', () => {
   let state = funded(ok('initialize', { seed: 7 }).state)
-  state = ok('start_work', {
+  state = startWork({
     state, offer_id: 'offer_01', mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_tv', 'partner_stream']
   }).state
@@ -2125,7 +2136,7 @@ test('DEC-QUALITY-001：Q_min 未达标按 2%/分扣罚、扣声望与委员会�
 
 test('DEC-QUALITY-001：质量达标时不产生质量扣罚', () => {
   let state = funded(ok('initialize', { seed: 7 }).state)
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = completeWork(state, 'work_01', 90)
   const firstCommon = state.works[0].common.items[0]
   firstCommon.work_done = firstCommon.work_total
@@ -2139,7 +2150,7 @@ test('DEC-QUALITY-001：质量达标时不产生质量扣罚', () => {
 
 test('DEC-PROJECT-001：中止解绑临时员工、释放外包产能并保留团队履历', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_02', mode: 'contract' }).state
   const temporary = forceTemporary(state.staff.find((member) => member.id === 'staff_ka'))
   temporary.temporary_contract = { work_id: 'work_01', start_week: 0, end_week: 52 }
   temporary.assignment_work_id = 'work_01'
@@ -2167,7 +2178,7 @@ test('DEC-PROJECT-001：中止解绑临时员工、释放外包产能并保留�
 
 test('DEC-PROJECT-001：中止负余额复用破产关闭且保持原子结算', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   const balance = state.finance.balance
   state.finance.entries.push({ id: 'manual.cash.drain', week: 0, work_id: null, category: 'production', amount: -balance, memo: 'fixture' })
   state.finance.balance = 0
@@ -2181,7 +2192,7 @@ test('DEC-PROJECT-001：中止负余额复用破产关闭且保持原子结算',
 
 test('DEC-PROJECT-001：中止破产先结清其他项目 pending 再复用关闭路径', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = addIdleSupervisor(state)
   state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_02', duration_weeks: 26 }).state
   state.events.pending.push(injectedEvent('work_02'))
@@ -2206,7 +2217,7 @@ test('DEC-PROJECT-001：中止破产先结清其他项目 pending 再复用关�
 
 test('DEC-PROJECT-001：pending 与非法阶段中止原子拒绝', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state.events.pending.push(injectedEvent('work_01'))
   const hash = ok('hash_state', { state }).hash
   assert.equal(call('abort_work', { state, work_id: 'work_01' }).error.code, 'INVALID_PHASE')
@@ -2217,7 +2228,7 @@ test('DEC-PROJECT-001：pending 与非法阶段中止原子拒绝', () => {
 test('DEC-BD-001/COMM-002：电视倍率按成员/购买分档，BD 公司所得为毛收入 50%', () => {
   const withMember = (() => {
     let state = funded(ok('initialize', { seed: 7 }).state)
-    state = ok('start_work', {
+    state = startWork({
       state, offer_id: 'offer_01', mode: 'committee', percent: 50,
       committee_partner_ids: ['partner_tv', 'partner_stream']
     }).state
@@ -2231,7 +2242,7 @@ test('DEC-BD-001/COMM-002：电视倍率按成员/购买分档，BD 公司所得
 
   const withoutPurchase = (() => {
     let state = funded(ok('initialize', { seed: 7 }).state)
-    state = ok('start_work', {
+    state = startWork({
       state, offer_id: 'offer_02', mode: 'committee', percent: 50,
       committee_partner_ids: ['partner_stream', 'partner_pub']
     }).state
@@ -2243,7 +2254,7 @@ test('DEC-BD-001/COMM-002：电视倍率按成员/购买分档，BD 公司所得
 
   const withPurchase = (() => {
     let state = funded(ok('initialize', { seed: 7 }).state)
-    state = ok('start_work', {
+    state = startWork({
       state, offer_id: 'offer_02', mode: 'committee', percent: 50,
       committee_partner_ids: ['partner_stream', 'partner_pub']
     }).state
@@ -2294,7 +2305,7 @@ test('DEC-COMM-001：外部代理按声望与同类渠道成功合作分档，�
     let state = funded(ok('initialize', { seed: 7 }).state)
     state.company.reputation = reputation
     state.archive.works = history
-    state = ok('start_work', {
+    state = startWork({
       state, offer_id: 'offer_02', mode: 'committee', percent: 50,
       committee_partner_ids: ['partner_pub']
     }).state
@@ -2316,7 +2327,7 @@ test('DEC-COMM-001：代理合作次数按渠道独立累计，不跨渠道合�
     ...Array.from({ length: 3 }, (_, index) => completedChannelHistory(`history_domestic_${index}`, ['domestic_streaming'])),
     completedChannelHistory('history_overseas_0', ['overseas'])
   ]
-  state = ok('start_work', {
+  state = startWork({
     state, offer_id: 'offer_02', mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_pub']
   }).state
@@ -2331,7 +2342,7 @@ test('DEC-COMM-001：代理合作次数按渠道独立累计，不跨渠道合�
 
 test('DEC-COMM-002：无电视台成员但外部代理播出开放时使用 115% 普通曝光', () => {
   let state = funded(ok('initialize', { seed: 7 }).state)
-  state = ok('start_work', {
+  state = startWork({
     state, offer_id: 'offer_01', mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_stream']
   }).state
@@ -2347,7 +2358,7 @@ test('DEC-COMM-002：无电视台成员但外部代理播出开放时使用 115%
 test('DEC-COMM-003：非整除净池分配尚未冻结时原子拒绝，不静默舍入', () => {
   let state = funded(ok('initialize', { seed: 7 }).state)
   state.company.reputation = 100
-  state = ok('start_work', {
+  state = startWork({
     state, offer_id: 'offer_02', mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_pub']
   }).state
@@ -2382,7 +2393,7 @@ test('DEC-COMM-003：非整除净池分配尚未冻结时原子拒绝，不静�
 test('DEC-COMM-006：50% 奇数池余数按稳定字典序归其余成员合计', () => {
   let state = funded(ok('initialize', { seed: 7 }).state)
   state.company.reputation = 100
-  state = ok('start_work', {
+  state = startWork({
     state, offer_id: 'offer_02', mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_pub']
   }).state
@@ -2414,7 +2425,7 @@ test('DEC-COMM-006：极小净池按渠道净额上限拆分公司所得', () =>
   state.partners = windows.map((channel, index) => ({
     ...state.partners[0], id: `partner_tiny_${index}`, channels: [channel]
   }))
-  state = ok('start_work', {
+  state = startWork({
     state, offer_id: 'offer_01', mode: 'committee', percent: 50,
     committee_partner_ids: windows.map((_, index) => `partner_tiny_${index}`)
   }).state
@@ -2464,7 +2475,7 @@ test('DEC-PLAN-001：原创草稿走独立准入，不复用普通企划声望/�
   })
   assert.equal(invalid.error.code, 'INVALID_PHASE')
 
-  const started = ok('start_work', {
+  const started = startWork({
     state, offer_id: 'custom_01', mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_stream']
   })
@@ -2489,7 +2500,7 @@ test('M0 命令 12-14：原创草稿创建、提案采纳/拒绝', () => {
   assert.equal(created.state.market.custom_offer.rules_status, 'placeholder')
   assert.equal(call('create_custom_offer', { state: created.state, ...request, state: created.state }).error.code, 'INVALID_PHASE')
 
-  const started = ok('start_work', {
+  const started = startWork({
     state: created.state,
     offer_id: created.offer_id,
     mode: 'committee',
@@ -2504,7 +2515,7 @@ test('M0 命令 12-14：原创草稿创建、提案采纳/拒绝', () => {
   let lifetime = created.state
   lifetime.finance.opening_funds += 5_000_000
   lifetime.finance.balance += 5_000_000
-  lifetime = ok('start_work', {
+  lifetime = startWork({
     state: created.state, offer_id: created.offer_id, mode: 'committee', percent: 100,
     committee_partner_ids: ['partner_stream']
   }).state
@@ -2554,16 +2565,16 @@ test('M2 立项守卫：模式、比例、成员、资金与重复消费都拒�
   })
   assert.equal(insufficient.error.code, 'INSUFFICIENT_FUNDS')
 
-  const started = ok('start_work', { state: base, offer_id: 'offer_01', mode: 'contract' }).state
+  const started = startWork({ state: base, offer_id: 'offer_01', mode: 'contract' }).state
   const again = call('start_work', { state: started, offer_id: 'offer_01', mode: 'contract' })
   assert.equal(again.error.code, 'NOT_FOUND')
 })
 
 test('M2 多项目：两部并存，交付一部不影响另一部；存档 round-trip 哈希一致', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = addIdleSupervisor(state)
-  state = ok('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_02', mode: 'contract' }).state
   assert.deepEqual(state.works.map((w) => w.id).sort(), ['work_01', 'work_02'])
 
   const saved = JSON.parse(JSON.stringify(state))
@@ -2579,11 +2590,11 @@ test('M2 多项目：两部并存，交付一部不影响另一部；存档 roun
 
 test('M2 归档后新立项不复用已归档作品 id', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = completeWork(state, 'work_01', 60)
   state = ok('deliver_work', { state, work_id: 'work_01' }).state
   assert.equal(state.archive.works[0].id, 'work_01')
-  const next = ok('start_work', { state, offer_id: 'offer_02', mode: 'contract' })
+  const next = startWork({ state, offer_id: 'offer_02', mode: 'contract' })
   assert.equal(next.work_id, 'work_02')
   assert.equal(next.state.works[0].id, 'work_02')
 })
@@ -2610,7 +2621,7 @@ test('归档外包聚合：合同数/失败数/交付点/支出与账本一致',
 
 test('INV-22：交付冻结完整 WorkRecord，财务口径不重复扣罚', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_02', mode: 'contract' }).state
   state.company.week = 51
   state.works[0].deadline_week = 52
   for (const item of gatesOf(state, 'work_01')) item.work_done = Math.floor(item.work_total * 4 / 10)
@@ -2633,7 +2644,7 @@ test('INV-22：交付冻结完整 WorkRecord，财务口径不重复扣罚', () 
 
 test('INV-22：无 IP 的交付不创建系列', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = completeWork(state, 'work_01', 70)
   state = ok('deliver_work', { state, work_id: 'work_01' }).state
   assert.equal(state.archive.works[0].ip_id, null)
@@ -2645,14 +2656,14 @@ test('INV-22：同 IP 续作只追加作品和最后周，历史载荷与系列�
   state.market.slots[0].ip_id = 'ip_series'
   state.market.slots[1].ip_id = 'ip_series'
   state.market.slots[1].name = '星海邮差 续篇'
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = completeWork(state, 'work_01', 70)
   state = ok('deliver_work', { state, work_id: 'work_01' }).state
   const firstRecord = structuredClone(state.archive.works[0])
   const firstSeries = structuredClone(state.archive.series[0])
   assert.deepEqual(firstSeries, { ip_id: 'ip_series', title: '星海邮差', works: ['work_01'], last_week: 0 })
 
-  state = ok('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_02', mode: 'contract' }).state
   assert.equal(state.works[0].offer.ip_id, 'ip_series')
   assert.equal(state.works[0].ip_id, 'ip_series')
   state = ok('advance_week', { state }).state
@@ -2670,10 +2681,10 @@ test('INV-22：不同 IP 即使同名也保留独立系列', () => {
   state.market.slots[0].ip_id = 'ip_a'
   state.market.slots[1].ip_id = 'ip_b'
   state.market.slots[1].name = state.market.slots[0].name
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = completeWork(state, 'work_01', 70)
   state = ok('deliver_work', { state, work_id: 'work_01' }).state
-  state = ok('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_02', mode: 'contract' }).state
   state = completeWork(state, 'work_02', 70)
   state = ok('deliver_work', { state, work_id: 'work_02' }).state
   assert.deepEqual(state.archive.series.map((series) => series.ip_id), ['ip_a', 'ip_b'])
@@ -2683,7 +2694,7 @@ test('INV-22：不同 IP 即使同名也保留独立系列', () => {
 test('INV-22：Archive 载荷、系列引用和追加顺序损坏时整周拒绝', () => {
   let state = ok('initialize', { seed: 7 }).state
   state.market.slots[0].ip_id = 'ip_series'
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = completeWork(state, 'work_01', 70)
   state = ok('deliver_work', { state, work_id: 'work_01' }).state
   const probes = [
@@ -2713,7 +2724,7 @@ test('INV-22：Archive 载荷、系列引用和追加顺序损坏时整周拒绝
 
   const mismatched = ok('initialize', { seed: 7 }).state
   mismatched.market.slots[0].ip_id = 'ip_series'
-  const started = ok('start_work', { state: mismatched, offer_id: 'offer_01', mode: 'contract' }).state
+  const started = startWork({ state: mismatched, offer_id: 'offer_01', mode: 'contract' }).state
   started.works[0].ip_id = 'ip_other'
   const rejected = call('advance_week', { state: started })
   assert.equal(rejected.error?.code, 'INVALID_STATE')
@@ -2846,7 +2857,7 @@ test('M3 sign_outsourcing：真实签约、全额预付、共享预留与失败�
 
 test('M3 终局边界：外包 due_week 封顶 520，临时合同 end_week 跟随项目延期', () => {
   let state = funded(ok('initialize', { seed: 19 }).state)
-  state = ok('start_work', {
+  state = startWork({
     state, offer_id: 'offer_01', mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_tv', 'partner_stream']
   }).state
@@ -2983,7 +2994,7 @@ test('M3 hire_temporary：报酬、合同、周薪、弹性工位与延期同步
   assert.equal(advanced.report.funds.costs.temporary, hiredTemporary.weekly_salary)
   assert.equal(Object.values(advanced.state.staff.find((entry) => entry.id === candidateId).experience).every((value) => value === 0), true)
 
-  let committee = ok('start_work', {
+  let committee = startWork({
     state: funded(ok('initialize', { seed: 18 }).state), offer_id: 'offer_01', mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_tv', 'partner_stream']
   }).state
@@ -3456,7 +3467,7 @@ test('供应商、合同与专业数组顺序不影响规范化哈希', () => {
 })
 
 function committeeFixture() {
-  return ok('start_work', {
+  return startWork({
     state: funded(ok('initialize', { seed: 7 }).state),
     offer_id: 'offer_01',
     mode: 'committee',
@@ -3471,6 +3482,343 @@ function rejectPartnershipState(state, invariant) {
   assert.match(result.error.message, invariant)
   assert.equal('state' in result, false)
 }
+
+const zeroOverhead = () => ({
+  domestic_streaming: 0, overseas: 0, merchandise: 0, music: 0, tv: 0, bd_dvd: 0
+})
+
+function m4Fixture({ fixed = 0, overhead = zeroOverhead(), partners = ['partner_tv', 'partner_stream'], percent = 50 } = {}) {
+  const state = funded(ok('initialize', { seed: 7 }).state)
+  const offer = state.market.slots.find((entry) => entry.id === 'offer_01')
+  offer.fixed_prelaunch_cost = fixed
+  offer.channel_overhead_bps = overhead
+  return ok('start_work', { state, offer_id: offer.id, mode: 'committee', percent, committee_partner_ids: partners }).state
+}
+
+function keepChannels(state, windows) {
+  for (const window of ['domestic_streaming', 'overseas', 'merchandise', 'music', 'tv', 'bd_dvd']) {
+    if (!windows.includes(window)) state.works[0].offer.channel_potentials[window] = 0
+  }
+  return state
+}
+
+function setChannelGross(state, window, target) {
+  const work = state.works[0]
+  work.offer.channel_potentials[window] = 1
+  const previewState = structuredClone(state)
+  completeWork(previewState, work.id, 80)
+  const preview = ok('deliver_work', { state: previewState, work_id: work.id }).report
+  const line = preview.channels.find((entry) => entry.window === window)
+  assert.ok(line, `missing channel ${window}`)
+  const factors = [line.quality_factor, line.heat_factor, line.reputation_factor, line.tv_multiplier]
+  const grossAt = (potential) => factors.reduce((gross, factor) => Math.floor(gross * factor / 1000), potential)
+  let low = 1
+  let high = target
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2)
+    if (grossAt(middle) >= target) high = middle
+    else low = middle + 1
+  }
+  assert.equal(grossAt(low), target)
+  work.offer.channel_potentials[window] = low
+  return line
+}
+
+test('M4：新立项冻结默认前置成本、六渠道抽成与逐伙伴份额', () => {
+  const state = ok('start_work', {
+    state: funded(ok('initialize', { seed: 7 }).state), offer_id: 'offer_01', mode: 'committee', percent: 50,
+    committee_partner_ids: ['partner_tv', 'partner_stream']
+  }).state
+  const work = state.works[0]
+  assert.equal(work.offer.fixed_prelaunch_cost, Math.floor(work.offer.contract_budget / 10))
+  assert.deepEqual(work.offer.channel_overhead_bps, {
+    domestic_streaming: 1500, overseas: 2500, merchandise: 2000, music: 1500, tv: 0, bd_dvd: 0
+  })
+  assert.deepEqual(state.committees[0].members.map((member) => member.share_bps), [2500, 2500])
+})
+
+test('M4：毛收入 1003、渠道费 100、前置成本 101，余数按伙伴 id 字典序分配', () => {
+  let state = m4Fixture({ fixed: 101, overhead: { ...zeroOverhead(), domestic_streaming: 1000 } })
+  keepChannels(state, ['domestic_streaming'])
+  setChannelGross(state, 'domestic_streaming', 1003)
+  completeWork(state, 'work_01', 80)
+  const delivered = ok('deliver_work', { state, work_id: 'work_01' })
+  const report = delivered.report
+  const line = report.channels[0]
+  assert.equal(line.gross, 1003)
+  assert.equal(line.channel_fee_permille, 1000)
+  assert.equal(line.channel_fee, 100)
+  assert.equal(line.net, 802)
+  assert.equal(report.committee_pool, 802)
+  assert.deepEqual(report.commercial_allocations, [
+    { participant_id: 'company_01', share_bps: 5000, amount: 401 },
+    { participant_id: 'partner_stream', share_bps: 2500, amount: 201 },
+    { participant_id: 'partner_tv', share_bps: 2500, amount: 200 }
+  ])
+  assert.equal(report.commercial_share, 401)
+  assert.equal(report.investor_share, 401)
+  assert.equal(report.fixed_prelaunch_cost, 101)
+  assert.equal(report.fixed_prelaunch_cost_paid, 101)
+  assert.equal(report.fixed_prelaunch_cost_waived, 0)
+  assert.equal(report.net_received, 300)
+  const prelaunch = delivered.state.finance.entries.filter((entry) =>
+    entry.work_id === 'work_01' && entry.category === 'distribution' && entry.id.endsWith('.prelaunch'))
+  assert.equal(prelaunch.length, 1)
+  assert.equal(prelaunch[0].amount, -101)
+  const record = delivered.state.archive.works[0]
+  assert.equal(record.finance_summary.costs.distribution, 101)
+  assert.equal(record.finance_summary.total_costs,
+    Object.values(record.finance_summary.costs).reduce((sum, amount) => sum + amount, 0))
+  assert.equal(ok('hash_state', { state: delivered.state }).hash.length > 0, true)
+  assert.equal(call('deliver_work', { state: delivered.state, work_id: 'work_01' }).error?.code, 'NOT_FOUND')
+})
+
+test('M4：非整除池按最大余数法逐伙伴分配且总额严格相等', () => {
+  let state = m4Fixture()
+  keepChannels(state, ['domestic_streaming'])
+  setChannelGross(state, 'domestic_streaming', 1001)
+  state.committees[0].members.find((member) => member.partner_id === 'partner_stream').share_bps = 2000
+  state.committees[0].members.find((member) => member.partner_id === 'partner_tv').share_bps = 3000
+  completeWork(state, 'work_01', 80)
+  const report = ok('deliver_work', { state, work_id: 'work_01' }).report
+  assert.equal(report.committee_pool, 1001)
+  assert.deepEqual(report.commercial_allocations.map((entry) => entry.amount), [501, 200, 300])
+  assert.equal(report.commercial_allocations.reduce((sum, entry) => sum + entry.amount, 0), 1001)
+})
+
+test('M4：外部代理费替换渠道抽成，不叠加；BD 独立且不承担前置成本', () => {
+  let state = m4Fixture({
+    fixed: 101, overhead: { ...zeroOverhead(), domestic_streaming: 4000 }, partners: ['partner_tv']
+  })
+  state.company.reputation = 100
+  keepChannels(state, ['domestic_streaming', 'bd_dvd'])
+  setChannelGross(state, 'domestic_streaming', 10000)
+  setChannelGross(state, 'bd_dvd', 1001)
+  completeWork(state, 'work_01', 80)
+  const report = ok('deliver_work', { state, work_id: 'work_01' }).report
+  const domestic = report.channels.find((line) => line.window === 'domestic_streaming')
+  const bd = report.channels.find((line) => line.window === 'bd_dvd')
+  assert.equal(domestic.agency_fee_permille, 150)
+  assert.equal(domestic.channel_fee_permille, 1500)
+  assert.equal(domestic.channel_fee, 1500)
+  assert.equal(domestic.net, 8399)
+  assert.equal(bd.gross, 1001)
+  assert.equal(bd.channel_fee_permille, 0)
+  assert.equal(bd.channel_fee, 0)
+  assert.equal(bd.net, 500)
+  assert.equal(bd.owner, 'company')
+  assert.equal(report.committee_pool, 8298)
+  assert.equal(report.company_received, bd.net + 4149)
+  assert.equal(report.fixed_prelaunch_cost_paid, 101)
+})
+
+test('M4：承制固定成本只扣现金一次，不改变 BD 公司所得', () => {
+  const state = funded(ok('initialize', { seed: 7 }).state)
+  const offer = state.market.slots.find((entry) => entry.id === 'offer_01')
+  offer.fixed_prelaunch_cost = 101
+  offer.channel_overhead_bps = zeroOverhead()
+  let started = ok('start_work', { state, offer_id: offer.id, mode: 'contract' }).state
+  keepChannels(started, ['bd_dvd'])
+  setChannelGross(started, 'bd_dvd', 1001)
+  completeWork(started, 'work_01', 80)
+  const delivered = ok('deliver_work', { state: started, work_id: 'work_01' })
+  const record = delivered.state.archive.works[0]
+  assert.equal(record.bd_revenue, 500)
+  assert.equal(record.company_received, 500)
+  assert.equal(record.committee_pool, 0)
+  assert.deepEqual(record.commercial_allocations, [])
+  assert.equal(record.fixed_prelaunch_cost_paid, 101)
+  assert.equal(record.finance_summary.costs.distribution, 101)
+  assert.equal(delivered.report.net_received, 399)
+  assert.equal(delivered.state.finance.entries.filter((entry) => entry.id.endsWith('.prelaunch')).length, 1)
+})
+
+test('M4：电视服务与前置成本共用 distribution，但分别与流水精确对账', () => {
+  let state = m4Fixture({ fixed: 101, partners: ['partner_stream', 'partner_pub'] })
+  state = addIdleSupervisor(state)
+  const purchased = ok('buy_tv_service', { state, work_id: 'work_01' })
+  const serviceCost = purchased.state.works[0].tv_service.paid
+  keepChannels(purchased.state, ['domestic_streaming'])
+  setChannelGross(purchased.state, 'domestic_streaming', 1000)
+  completeWork(purchased.state, 'work_01', 80)
+  const delivered = ok('deliver_work', { state: purchased.state, work_id: 'work_01' })
+  const record = delivered.state.archive.works[0]
+  assert.equal(record.finance_summary.costs.distribution, serviceCost + 101)
+  assert.equal(record.fixed_prelaunch_cost_paid, 101)
+  assert.equal(delivered.state.finance.entries.filter((entry) => entry.id.endsWith('.prelaunch')).length, 1)
+  assert.ok(ok('hash_state', { state: delivered.state }).hash)
+})
+
+test('M4：固定成本高于非 BD 净池时池归零，不产生负池或负分账', () => {
+  let state = m4Fixture({ fixed: 2000 })
+  keepChannels(state, ['domestic_streaming'])
+  setChannelGross(state, 'domestic_streaming', 1000)
+  completeWork(state, 'work_01', 80)
+  const delivered = ok('deliver_work', { state, work_id: 'work_01' })
+  const record = delivered.state.archive.works[0]
+  assert.equal(record.committee_pool, 0)
+  assert.equal(record.commercial_allocations.every((entry) => entry.amount === 0), true)
+  assert.equal(record.channel_breakdown[0].net, 0)
+  assert.equal(record.fixed_prelaunch_cost_paid, 2000)
+  assert.equal(record.finance_summary.costs.distribution, 2000)
+  assert.equal(delivered.state.finance.balance >= 0, true)
+})
+
+test('M4：强制终局同时有商业收入和扣罚时，先付固定成本再按现金封顶扣罚', () => {
+  let state = m4Fixture({ fixed: 1000, partners: ['partner_stream'] })
+  state.company.reputation = 100
+  keepChannels(state, ['domestic_streaming'])
+  setChannelGross(state, 'domestic_streaming', 100000)
+  state = forceCash(state, 500)
+  state.events.pending.push(terminalEvent('work_01', { cost: 400 }))
+  const closing = ok('advance_week', { state }).state
+  assert.equal(closing.finance.balance, 100)
+  const settled = ok('finalize_delivery', { state: closing, work_id: 'work_01' })
+  const record = settled.state.archive.works[0]
+  assert.ok(record.finance_summary.commercial_share > 0)
+  assert.equal(record.finance_summary.commercial_share, settled.report.commercial_share)
+  assert.equal(record.fixed_prelaunch_cost_paid, 1000)
+  assert.equal(record.fixed_prelaunch_cost_waived, 0)
+  assert.ok(record.finance_summary.penalty > 0)
+  assert.ok(record.penalty_waived > 0)
+  assert.equal(settled.state.finance.balance, 0)
+})
+
+test('M4：中止不产生商业收入或前置成本支出', () => {
+  const state = m4Fixture({ fixed: 101 })
+  const result = ok('abort_work', { state, work_id: 'work_01' })
+  const record = result.state.archive.works[0]
+  assert.equal(record.fixed_prelaunch_cost, 0)
+  assert.equal(record.fixed_prelaunch_cost_paid, 0)
+  assert.equal(record.fixed_prelaunch_cost_waived, 0)
+  assert.deepEqual(record.channel_breakdown, [])
+  assert.equal(result.state.finance.entries.some((entry) => entry.id.endsWith('.prelaunch')), false)
+})
+
+test('M4：正常交付现金不足原子拒绝，不写入流水或归档', () => {
+  const state = m4Fixture()
+  keepChannels(state, [])
+  state.works[0].offer.fixed_prelaunch_cost = state.finance.balance + 1
+  completeWork(state, 'work_01', 80)
+  const before = ok('hash_state', { state }).hash
+  const result = call('deliver_work', { state, work_id: 'work_01' })
+  assert.equal(result.error?.code, 'INSUFFICIENT_FUNDS')
+  assert.equal('state' in result, false)
+  assert.equal(ok('hash_state', { state }).hash, before)
+  assert.equal(state.archive.works.length, 0)
+  assert.equal(state.finance.entries.some((entry) => entry.id.endsWith('.prelaunch')), false)
+})
+
+test('M4：强制终局分别记录名义、实付与豁免前置成本，不产生负现金', () => {
+  let state = m4Fixture({ fixed: 1000 })
+  keepChannels(state, [])
+  state = forceCash(state, 500)
+  state.events.pending.push(terminalEvent('work_01', { cost: 400 }))
+  const closing = ok('advance_week', { state }).state
+  assert.equal(closing.company.end_reason, 'bankrupt')
+  assert.equal(closing.finance.balance, 100)
+  const settled = ok('finalize_delivery', { state: closing, work_id: 'work_01' })
+  const record = settled.state.archive.works[0]
+  assert.equal(record.fixed_prelaunch_cost, 1000)
+  assert.equal(record.fixed_prelaunch_cost_paid, 100)
+  assert.equal(record.fixed_prelaunch_cost_waived, 900)
+  assert.equal(record.finance_summary.costs.distribution, 100)
+  assert.equal(settled.state.finance.balance, 0)
+  assert.equal(settled.state.finance.entries.filter((entry) => entry.id.endsWith('.prelaunch')).length, 1)
+})
+
+test('M4：空渠道与纯 BD 委员会可结算，零成员 100% 公司份额不报错', () => {
+  let empty = m4Fixture({ percent: 100, partners: [] })
+  keepChannels(empty, [])
+  completeWork(empty, 'work_01', 80)
+  const emptyRecord = ok('deliver_work', { state: empty, work_id: 'work_01' }).state.archive.works[0]
+  assert.deepEqual(emptyRecord.channel_breakdown, [])
+  assert.deepEqual(emptyRecord.commercial_allocations, [{ participant_id: 'company_01', share_bps: 10000, amount: 0 }])
+
+  let bdOnly = m4Fixture()
+  keepChannels(bdOnly, ['bd_dvd'])
+  setChannelGross(bdOnly, 'bd_dvd', 1001)
+  completeWork(bdOnly, 'work_01', 80)
+  const bdRecord = ok('deliver_work', { state: bdOnly, work_id: 'work_01' }).state.archive.works[0]
+  assert.equal(bdRecord.committee_pool, 0)
+  assert.equal(bdRecord.commercial_allocations.reduce((sum, entry) => sum + entry.amount, 0), 0)
+  assert.equal(bdRecord.company_received, 500)
+})
+
+test('M4：拒绝商业输入半对、非法抽成和委员会混合份额', () => {
+  const base = funded(ok('initialize', { seed: 7 }).state)
+  const probes = [
+    (offer) => { offer.fixed_prelaunch_cost = 1 },
+    (offer) => { offer.channel_overhead_bps = zeroOverhead() },
+    (offer) => { offer.fixed_prelaunch_cost = -1; offer.channel_overhead_bps = zeroOverhead() },
+    (offer) => { offer.fixed_prelaunch_cost = 1; offer.channel_overhead_bps = { ...zeroOverhead(), tv: 1 } },
+    (offer) => { offer.fixed_prelaunch_cost = 1; offer.channel_overhead_bps = { ...zeroOverhead(), bd_dvd: 1 } },
+    (offer) => { offer.fixed_prelaunch_cost = 1; delete offer.channel_overhead_bps.music }
+  ]
+  for (const mutate of probes) {
+    const state = structuredClone(base)
+    mutate(state.market.slots.find((offer) => offer.id === 'offer_01'))
+    const result = call('start_work', { state, offer_id: 'offer_01', mode: 'contract' })
+    assert.equal(result.error?.code, 'INVALID_INPUT')
+    assert.equal('state' in result, false)
+  }
+  const state = m4Fixture()
+  delete state.committees[0].members[1].share_bps
+  rejectPartnershipState(state, /share_bps|份额/)
+})
+
+test('M4：旧企划与旧委员会保持两份额结算，新归档拒绝不一致成本与分账', () => {
+  let legacy = committeeFixture()
+  completeWork(legacy, 'work_01', 80)
+  legacy = ok('deliver_work', { state: legacy, work_id: 'work_01' }).state
+  const legacyRecord = legacy.archive.works[0]
+  assert.equal(Object.hasOwn(legacyRecord, 'commercial_allocations'), false)
+  assert.equal(Object.hasOwn(legacyRecord, 'fixed_prelaunch_cost'), false)
+  assert.equal(legacyRecord.channel_breakdown.every((line) => !Object.hasOwn(line, 'channel_fee')), true)
+
+  let state = m4Fixture({ fixed: 101, overhead: { ...zeroOverhead(), domestic_streaming: 1000 } })
+  keepChannels(state, ['domestic_streaming'])
+  setChannelGross(state, 'domestic_streaming', 1003)
+  completeWork(state, 'work_01', 80)
+  state = ok('deliver_work', { state, work_id: 'work_01' }).state
+  const probes = [
+    (record) => { delete record.fixed_prelaunch_cost_waived },
+    (record) => { record.fixed_prelaunch_cost_waived += 1 },
+    (record) => { record.finance_summary.costs.distribution += 1 },
+    (record) => { record.commercial_allocations.reverse() },
+    (record) => { record.commercial_allocations[1].participant_id = record.commercial_allocations[0].participant_id },
+    (record) => { record.commercial_allocations[0].amount += 1 },
+    (record) => { record.commercial_allocations[0].share_bps -= 1 },
+    (record) => { record.channel_breakdown[0].channel_fee += 1 },
+    (record) => { delete record.channel_breakdown[0].channel_fee_permille },
+    (record) => { delete record.channel_breakdown[0].channel_fee; delete record.channel_breakdown[0].channel_fee_permille }
+  ]
+  for (const mutate of probes) {
+    const probe = structuredClone(state)
+    mutate(probe.archive.works[0])
+    const result = call('hash_state', { state: probe })
+    assert.equal(result.error?.code, 'INVALID_STATE')
+    assert.match(result.error.message, /INV-22/)
+    assert.equal('state' in result, false)
+  }
+  for (const mutate of [
+    (probe) => {
+      probe.finance.entries.push({ ...structuredClone(probe.finance.entries.find((entry) => entry.id.endsWith('.prelaunch'))), id: 'w0.duplicate.prelaunch', amount: -101 })
+      probe.finance.balance -= 101
+    },
+    (probe) => {
+      const entry = probe.finance.entries.find((item) => item.id.endsWith('.prelaunch'))
+      probe.finance.entries.splice(probe.finance.entries.indexOf(entry), 1)
+      probe.finance.balance += 101
+    },
+  ]) {
+    const probe = structuredClone(state)
+    mutate(probe)
+    const result = call('hash_state', { state: probe })
+    assert.equal(result.error?.code, 'INVALID_STATE')
+    assert.match(result.error.message, /INV-22.*前置成本实付与流水不一致/)
+  }
+})
 
 test('INV-13：伙伴与委员会严格载荷、成员渠道和生命周期校验', () => {
   const state = committeeFixture()
@@ -3549,7 +3897,7 @@ test('INV-13：关闭委员会与 Archive、伙伴 history 必须同源一致', 
 test('伙伴、委员会与成员数组顺序不影响规范化哈希', () => {
   let state = committeeFixture()
   state = addIdleSupervisor(state)
-  state = ok('start_work', {
+  state = startWork({
     state,
     offer_id: 'offer_02',
     mode: 'committee',
@@ -3588,7 +3936,7 @@ function gatesOf(state, workId) {
 
 test('M2 到期强制交付：未达门槛在结算周自动交付，按完成度扣罚并归档 deadline', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_02', mode: 'contract' }).state
   state.company.week = 51
   state.works[0].deadline_week = 52
   for (const item of gatesOf(state, 'work_01')) item.work_done = Math.floor(item.work_total * 4 / 10)
@@ -3624,7 +3972,7 @@ test('M2 到期强制交付：未达门槛在结算周自动交付，按完成�
 
 test('M2 到期交付：门槛已达成按 completed 正常计价，不扣罚', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_04', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_04', mode: 'contract' }).state
   state = completeWork(state, 'work_01', 70)
   state.company.week = 51
   state.works[0].deadline_week = 52
@@ -3662,7 +4010,7 @@ test('M2 截止周：最后一个允许生产周完成后同周结算并记录�
 
 test('M2 关闭路径：end_company 锁 closing，finalize_delivery 结清，finalize_company 只生成一次结局', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = assign(state, 'staff_dir')
   state = completeWork(state, 'work_01', 70)
 
@@ -3694,7 +4042,7 @@ test('M2 关闭路径：end_company 锁 closing，finalize_delivery 结清，fin
 
 test('M2 结清负余额：提交前原子拒绝，不写流水或 Archive', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = ok('end_company', { state }).state
   forceCash(state, 1000)
   assert.equal(state.finance.balance, 1000)
@@ -3743,7 +4091,7 @@ test('重复查看事件也必须先校验输入状态', () => {
 
 test('M2 关闭预演：无法非负结清时拒绝进入不可逆 closing', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   forceCash(state, 1000)
   const beforeHash = ok('hash_state', { state }).hash
   const blocked = call('end_company', { state })
@@ -3757,7 +4105,7 @@ test('M2 关闭预演：无法非负结清时拒绝进入不可逆 closing', () 
 
 test('M2 第 520 周：完成当周结算后锁 closing/time_limit，剩余项目转 company_closed', () => {
   let state = ok('initialize', { seed: 7 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state.company.week = 519
   state.works[0].deadline_week = 600
 
@@ -4156,7 +4504,7 @@ test('#123 P1-G2：事件效果经领域 helper 写入，玩家可见结果与�
 
 function startedContract(offerId = 'offer_01', seed = 7) {
   const state = ok('initialize', { seed }).state
-  return ok('start_work', { state, offer_id: offerId, mode: 'contract' }).state
+  return startWork({ state, offer_id: offerId, mode: 'contract' }).state
 }
 
 function supervisorOf(state, workId) {
@@ -4279,7 +4627,7 @@ test('D-03：任职后能力下降不撤销监督资格，基础监督职业仍�
   const director = initial.staff.find((member) => member.id === 'staff_dir')
   director.abilities.direction = 0
   director.abilities.management = 0
-  const natural = ok('start_work', { state: initial, offer_id: 'offer_01', mode: 'contract' }).state
+  const natural = startWork({ state: initial, offer_id: 'offer_01', mode: 'contract' }).state
   assert.equal(supervisorOf(natural, 'work_01'), 'staff_dir')
 })
 
@@ -4326,7 +4674,7 @@ test('INV-27 缺 supervisor_staff_id 键的存档按非法输入拒绝，不被�
 test('INV-27 同一员工被两项目同时指定为监督时判重复', () => {
   let state = startedContract()
   state = addIdleSupervisor(state)
-  state = ok('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_02', mode: 'contract' }).state
   assert.deepEqual([supervisorOf(state, 'work_01'), supervisorOf(state, 'work_02')], ['staff_dir', 'staff_pm'])
 
   const duplicate = JSON.parse(JSON.stringify(state))
@@ -4399,7 +4747,7 @@ test('INV-27 非法监督空缺不得借调人命令洗白，已有监督时不�
 test('INV-27 跨项目调动普通成员不破坏两个项目的监督', () => {
   let state = startedContract()
   state = addIdleSupervisor(state)
-  state = ok('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_02', mode: 'contract' }).state
   state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_01' }).state
   state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_02' }).state
 
@@ -4513,7 +4861,7 @@ test('scout 跨周：保底计数推进与 oracle 一致', () => {
 })
 
 test('hire_temporary：解包签约、项目合同、临时账目与延期联动', () => {
-  const started = ok('start_work', {
+  const started = startWork({
     state: funded(ok('initialize', { seed: 42 }).state),
     offer_id: 'offer_01',
     mode: 'committee',
@@ -4580,7 +4928,7 @@ test('临时候选：能力按声望档、单点补位、周薪 1.2 倍与两周
 
 test('临时候选：签走后下周补位，且不占用常规 6 槽', () => {
   let state = ok('initialize', { seed: 42 }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   const card = state.temporary_candidates[0]
   const hired = ok('hire_temporary', { state, work_id: 'work_01', candidate_id: card.staff.id })
   assert.equal(hired.state.temporary_candidates.length, 0, '签走后独立供给源暂时为空')
@@ -4857,7 +5205,7 @@ test('M3 招聘：八职业参与制作后原样进入 Archive 团队快照', ()
   assert.ok(candidate)
   state = ok('dismiss_staff', { state, staff_id: 'staff_post' }).state
   state = ok('hire_core', { state, staff_id: candidate.staff.id }).state
-  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = assign(state, candidate.staff.id)
   state = ok('advance_week', { state }).state
   assert.ok(allItems(state, 'work_01').some((item) => item.contributors.includes(candidate.staff.id)))
@@ -5060,7 +5408,7 @@ test('市场生成企划只使用已注册 TV 蓝图，可正常立项', () => {
   const base = ok('initialize', { seed: 42 }).state
   const offer = generateOffer(42, 0, 0)
   offer.min_reputation = 0
-  const started = ok('start_work', {
+  const started = startWork({
     state: withOffers(base, [offer]), offer_id: offer.id, mode: 'contract'
   })
   assert.equal(started.state.works[0].offer.blueprint_id, 'tv_standard')
@@ -5235,7 +5583,7 @@ test('start_work：锁定期内定金 100% 抵扣，投资流水按差额入账'
   const lockedOffer = state.market.slots.find((o) => o.id === offer.id)
   const deposit = lockedOffer.deposit_paid
   const before = state.finance.balance
-  const started = ok('start_work', {
+  const started = startWork({
     state, offer_id: offer.id, mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_tv', 'partner_stream']
   })
@@ -5261,7 +5609,7 @@ test('start_work：抵扣以应付款为上限，cash_due=0 不产生投资流�
   offer.deposit_basis = 50_000_000
   state = withOffers(state, [offer])
   state = ok('lock_offer', { state, offer_id: offer.id }).state
-  const started = ok('start_work', {
+  const started = startWork({
     state, offer_id: offer.id, mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_tv', 'partner_stream']
   })
@@ -5460,7 +5808,7 @@ function runTvEpisode(seed, config) {
   assert.equal(offer.deposit_amount, config.depositAmount)
   assert.equal(state.recruitment.pool.length > 0, true)
 
-  const started = ok('start_work', { state, offer_id: offer.id, mode: 'contract' })
+  const started = startWork({ state, offer_id: offer.id, mode: 'contract' })
   state = started.state
   const workId = started.work_id
   const initialHash = ok('hash_state', { state }).hash
