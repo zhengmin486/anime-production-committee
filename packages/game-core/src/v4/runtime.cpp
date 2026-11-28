@@ -383,6 +383,15 @@ GameState decode_state(const Json& request) {
         require_candidate(candidate);
         require_staff(candidate.at("staff"), "recruitment.free_pool[].staff");
     }
+    if (state.contains("temporary_candidates")) {
+        if (!state.at("temporary_candidates").is_array()) {
+            throw Json::type_error::create(302, "temporary_candidates 必须是数组", nullptr);
+        }
+        for (const auto& candidate : state.at("temporary_candidates")) {
+            require_candidate(candidate);
+            require_staff(candidate.at("staff"), "temporary_candidates[].staff");
+        }
+    }
     const auto require_item = [&require](const Json& item) {
         for (const char* key : {"id", "key", "ability", "work_total", "work_done", "deliver_at", "deps",
                                 "is_gate", "outsourceable", "quality_weight_permille", "core_aesthetic",
@@ -644,11 +653,9 @@ std::vector<PoolCandidate> rotate_pool(const std::vector<PoolCandidate>& pool,
                                        std::uint32_t seed, int week) {
     const auto alive = expire_candidates(pool, week);
     std::vector<PoolCandidate> regulars;
-    std::vector<PoolCandidate> temporaries;
     std::vector<PoolCandidate> scouts;
     for (const auto& candidate : alive) {
-        if (candidate.origin == "temporary") temporaries.push_back(candidate);
-        else if (candidate.origin == "regular") regulars.push_back(candidate);
+        if (candidate.origin == "regular") regulars.push_back(candidate);
         else scouts.push_back(candidate);
     }
     std::vector<int> available(regulars.size());
@@ -699,14 +706,12 @@ std::vector<PoolCandidate> rotate_pool(const std::vector<PoolCandidate>& pool,
     if (free_pool.size() > kFreePoolCap) {
         free_pool.erase(free_pool.begin(), free_pool.end() - static_cast<std::ptrdiff_t>(kFreePoolCap));
     }
-    kept.insert(kept.end(), temporaries.begin(), temporaries.end());
     kept.insert(kept.end(), scouts.begin(), scouts.end());
     return kept;
 }
 
 // ---- 项目临时用工（DEC-STAFF-009）----
-// 临时候选不占 6 个常规槽：它是独立的一张卡，每周刷新，被签走或过期后下周补位。
-// 这样 rotate_pool 的既有契约（常规槽轮换）保持不变，招聘对拍用例仍然独立成立。
+// 临时候选独立于核心招聘池：每周恰好刷新一张，被签走后允许暂时为空，下周补位。
 //
 // 能力档按公司声望 Tier：T0–T1 → 42–52、T2–T4 → 56–65、T5–T7 → 66–74。
 // 设计意图是"单点补位"：只有主能力落在档位内，其余五维压到档位下限，
@@ -749,18 +754,15 @@ GeneratedCandidate generate_temporary(std::uint32_t seed, int week, int index, s
     return generated;
 }
 
-// 维持池里"恰好一张临时候选"：先摘掉旧的（被签走、过期或上次遗留），再按本周重新生成。
+// 替换独立供给源中的一张临时候选；核心招聘池不参与。
 void refresh_temporary_slot(GameState& state, int week) {
-    auto& pool = state.recruitment.pool;
-    pool.erase(std::remove_if(pool.begin(), pool.end(),
-                              [](const PoolCandidate& candidate) { return candidate.staff.employment == "temporary"; }),
-               pool.end());
     auto generated = generate_temporary(state.seed, week, kPoolCap, state.company.reputation);
     PoolCandidate candidate;
     candidate.staff = std::move(generated.staff);
     candidate.origin = "temporary";
     candidate.expires_week = std::nullopt;
-    pool.push_back(std::move(candidate));
+    state.temporary_candidates.clear();
+    state.temporary_candidates.push_back(std::move(candidate));
 }
 
 // 开局常规池：第 0 周 purpose=recruit、index 0..pool_cap-1，保底计数从零起。
@@ -807,6 +809,13 @@ int temporary_staff_count(const GameState& state) {
 
 const PoolCandidate* find_candidate(const GameState& state, const std::string& staff_id) {
     for (const auto& candidate : state.recruitment.pool) {
+        if (candidate.staff.id == staff_id) return &candidate;
+    }
+    return nullptr;
+}
+
+const PoolCandidate* find_temporary_candidate(const GameState& state, const std::string& staff_id) {
+    for (const auto& candidate : state.temporary_candidates) {
         if (candidate.staff.id == staff_id) return &candidate;
     }
     return nullptr;
@@ -1777,7 +1786,7 @@ std::vector<std::string> validate(const GameState& state) {
             error("INV-01 staff.employment 非法: " + member.id);
         }
         if (member.employment == "temporary") {
-            // 临时员工只能来自招聘池：职业必须是 DEC-STAFF-006 的八职业之一，
+            // 临时员工只能来自独立临时供给源：职业必须是 DEC-STAFF-006 的八职业之一，
             // 否则 profession_ability 无法定主能力，薪资公式也就无从校验。
             if (!is_profession(member.role)) {
                 error("INV-01 临时员工职业必须是八个招聘职业之一: " + member.id);
@@ -1862,14 +1871,30 @@ std::vector<std::string> validate(const GameState& state) {
     };
     for (const auto& candidate : state.recruitment.pool) {
         claim_id(candidate.staff.id, "candidate");
-        if (!one_of_text(candidate.origin, {"regular", "scout", "temporary"})) {
-            error("INV-01 candidate.origin 非法: " + candidate.staff.id);
+        if (!one_of_text(candidate.origin, {"regular", "scout"})) {
+            error("INV-01 核心招聘池 candidate.origin 非法: " + candidate.staff.id);
+        }
+        if (candidate.staff.employment != "core") {
+            error("INV-01 核心招聘池只允许核心候选: " + candidate.staff.id);
         }
         if (candidate.origin == "regular" && candidate.expires_week) {
             error("INV-01 regular 候选不得带签约窗口: " + candidate.staff.id);
         }
         if (candidate.origin == "scout" && !candidate.expires_week) {
             error("INV-01 scout 候选缺少 expires_week: " + candidate.staff.id);
+        }
+        validate_candidate_staff(candidate.staff);
+    }
+    if (state.temporary_candidates.size() > 1) {
+        error("INV-01 临时员工供给源最多一张候选");
+    }
+    for (const auto& candidate : state.temporary_candidates) {
+        claim_id(candidate.staff.id, "candidate");
+        if (candidate.origin != "temporary" || candidate.staff.employment != "temporary") {
+            error("INV-01 临时员工供给源只允许临时候选: " + candidate.staff.id);
+        }
+        if (candidate.expires_week) {
+            error("INV-01 临时候选不得带签约窗口: " + candidate.staff.id);
         }
         validate_candidate_staff(candidate.staff);
     }
@@ -3996,12 +4021,8 @@ std::string hire_temporary(const std::string& input) {
         Project* work = find_work(state, work_id);
         if (work == nullptr) return encode(error_body("NOT_FOUND", "项目不存在"));
         if (work->status != "producing") return encode(error_body("INVALID_PHASE", "项目必须处于 producing"));
-        const PoolCandidate* candidate = find_candidate(state, candidate_id);
-        if (candidate == nullptr) return encode(error_body("NOT_FOUND", "候选人不存在"));
-        if (candidate->origin == "scout" && candidate->expires_week &&
-            state.company.week >= *candidate->expires_week) {
-            return encode(error_body("NOT_FOUND", "候选人签约窗口已过期"));
-        }
+        const PoolCandidate* candidate = find_temporary_candidate(state, candidate_id);
+        if (candidate == nullptr) return encode(error_body("NOT_FOUND", "临时候选不存在"));
         if (candidate->staff.employment != "temporary" || !candidate->staff.temporary_contract.is_null()) {
             return encode(error_body("INVALID_INPUT", "hire_temporary 只接受无项目合同的临时候选"));
         }
@@ -4033,10 +4054,10 @@ std::string hire_temporary(const std::string& input) {
         member.assignment_work_id = work_id;
         member.temporary_contract = Json{{"work_id", work_id}, {"start_week", state.company.week},
                                          {"end_week", work->deadline_week}};
-        auto& pool = state.recruitment.pool;
-        pool.erase(std::remove_if(pool.begin(), pool.end(),
-                                  [&candidate_id](const PoolCandidate& entry) { return entry.staff.id == candidate_id; }),
-                   pool.end());
+        auto& candidates = state.temporary_candidates;
+        candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
+                                        [&candidate_id](const PoolCandidate& entry) { return entry.staff.id == candidate_id; }),
+                         candidates.end());
         state.staff.push_back(std::move(member));
         if (signing_fee > 0) {
             state.finance.entries.push_back(LedgerEntry{

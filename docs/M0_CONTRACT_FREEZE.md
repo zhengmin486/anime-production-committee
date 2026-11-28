@@ -48,7 +48,8 @@ GameState {
   seed: uint32                      // 唯一随机输入；不存计数器
   company: Company
   staff: Staff[]
-  recruitment: Recruitment            // Staff 域：招聘池/保底计数/每周 scout 事实（§14.13）
+  recruitment: Recruitment            // Staff 域：核心招聘池/自由池/保底计数/每周 scout 事实（§14.13）
+  temporary_candidates: PoolCandidate[] // Staff 域：独立临时候选，0..1 项（§14.13.1）
   works: Project[]                  // 活动项目；settled 后移出
   suppliers: Supplier[]
   contracts: OutsourceContract[]
@@ -87,7 +88,8 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | `Partner` | id, name, type, channels, prestige, relationship, history, status | — | 渠道唯一 |
 | `Committee` | id, work_id, members, formed_week, status | closed_week | 一成员一渠道，bd 不挂成员 |
 | `MarketState` | heat, slots, refresh_week, competitors | custom_offer, proposal, last_competition_round | `market.slots ≤ 4`；初始生成 4 个企划，每周只补空槽；自定/提案为独立槽；Offer 生命周期字段见 §14.13 |
-| `Recruitment` | pool, pity, last_scout_week | — | Staff 唯一持有；pool 候选包装 `{staff, expires_week, origin}`；详见 §14.13 |
+| `Recruitment` | pool, free_pool, pity, last_scout_week | — | Staff 唯一持有；pool 只含 `origin="regular"\|"scout"` 的核心候选，free_pool 仅含 `origin="regular"` 的回池核心候选；详见 §14.13 |
+| `temporary_candidates`（根数组） | PoolCandidate[] | 数组可为空 | Staff 唯一持有；0..1 项，每项 `{staff, expires_week:null, origin:"temporary"}` 且 `staff.employment="temporary"`；独立展示、每周刷新；旧 v4 存档迁移见 §8.3 |
 | `Finance` | opening_funds, balance, entries, loans, solvency | — | balance = opening + Σentries；running 时 balance ≥ 0，bankrupt 的 closing/ended 允许负余额；当前 `loans=[]`、`solvency.state="normal"`；两字段仅作后续更新预留，不授权危机或融资 |
 | `EventState` | pending[], last_event_week, per_work | pending 数组可为空 | 每条待处理事件带 work_id/event_id/triggered_week/viewed；viewed 缺失即非法输入，不静默当未查看（§14.12）；pending 中每项目至多一条；不同项目可同周各有事件；last_event_week 不得充当全局单槽 |
 | `Archive` | works: WorkRecord[], series: Series[] | company_result | WorkRecord 只追加；系列按 IP 追加作品并单调推进 last_week |
@@ -100,7 +102,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 
 | # | 不变式 | 违反时的码 |
 | --- | --- | --- |
-| INV-01 | 根对象字段齐全，`version=4`，类型与取值范围合法 | INVALID_STATE |
+| INV-01 | 根对象字段齐全，`version=4`，类型与取值范围合法；`temporary_candidates` 为 0..1 个规范临时候选，`recruitment.pool` 只含 regular/scout 核心候选、`free_pool` 仅含 regular 回池候选，不混放临时来源（旧 v4 缺字段仅按 §8.3 迁移） | INVALID_STATE |
 | INV-02 | 全部实体 id 全局唯一（work/staff/supplier/contract/partner/committee/offer/item/archive） | INVALID_STATE |
 | INV-03 | `0 ≤ work_done ≤ work_total`；`deliver_at ∈ [1,1000]` | INVALID_STATE |
 | INV-04 | `deps` 无环、不自指、只引用本项目工作项（可跨容器，不跨项目） | INVALID_STATE |
@@ -141,14 +143,14 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 
 | # | 命令 | 关键守卫 | 主要失败码 | 原子范围 |
 | --- | --- | --- | --- | --- |
-| 1 | `initialize_game(seed)` | 无（唯一不带 state 的命令） | INVALID_INPUT | 建立公司/名册/供应商/合作方/市场首轮 |
+| 1 | `initialize_game(seed)` | 无（唯一不带 state 的命令） | INVALID_INPUT | 建立公司/名册/供应商/合作方/市场首轮；生成核心招聘池与 1 张独立临时候选 |
 | 2 | `start_work(offer_id, mode, percent, committee_partner_ids)` | running ∧ 企划存在且有效 ∧ 模式合法 ∧（普通企划满足 `min_reputation/required_works` ∨ 有效原创草稿存在）∧ 现金 ≥ 全部应付款 − deposit_paid（仅锁定期内有效企划可按 §14.13 抵扣） | NOT_FOUND / MODE_NOT_ALLOWED / INSUFFICIENT_FUNDS | 项目+委员会+Finance 投资/合同预算两笔账（定金已付部分按 §14.13 抵扣，不重复计支出）+消费企划，一次提交；原创在此正式开工 |
 | 3 | `set_work_plan(work_id, plan)` | 项目 producing ∧ target 引用本项目单集/阶段且至多一个 | NOT_FOUND / INVALID_INPUT | 仅更新计划 |
 | 4 | `assign_staff(staff_id, work_id \| null)` | 项目 producing ∧ 员工存在 ∧ 不违反单项目 ∧ 监督更换须原子 Swap/Replace ∧ 调整后所有 producing 项目仍满足 INV-27 | NOT_FOUND / INVALID_PHASE | 更新归属；监督更换不得留下空缺或重复 |
-| 5 | `hire_core(staff_id)` | running ∧ 候选人存在 ∧ 现金 ≥ signing_fee ∧ 当前核心员工数 < 已解锁 core_staff_capacity | NOT_FOUND / INSUFFICIENT_FUNDS / CAPACITY_EXCEEDED | 从招聘池解包并加入核心名册，当周可分配；临时员工不占核心编制；signing_fee 通过 Finance 即时入账，首周周薪计入本周下一次周结算 |
+| 5 | `hire_core(staff_id)` | running ∧ `staff_id` 命中 `recruitment.pool` 中 `origin="regular"\|"scout"` 且 `employment="core"` 的候选 ∧ 现金 ≥ signing_fee ∧ 当前核心员工数 < 已解锁 core_staff_capacity | NOT_FOUND / INSUFFICIENT_FUNDS / CAPACITY_EXCEEDED | 从核心招聘池解包并加入核心名册，当周可分配；临时员工不占核心编制；signing_fee 通过 Finance 即时入账，首周周薪计入本周下一次周结算 |
 | 6 | `scout(role?, focus_ability?)` | running ∧ `events.pending[]` 为空 ∧ 现金 ≥ 本次费用 ∧ `recruitment.last_scout_week ≠ week`（每周至多一次）∧ role 与 focus_ability 至多传一个 | INVALID_INPUT / INVALID_PHASE / INSUFFICIENT_FUNDS | 池+保底计数+last_scout_week+Finance 费用流水；scout 候选带签约窗口（§14.13） |
 | 7 | `dismiss_staff(staff_id)` | running ∧ core 员工存在 ∧ 解雇后 core 数 ≥1 ∧ 若为监督须先原子替换；无同项目/空闲合格替补则关键岗位锁定 | NOT_FOUND / INVALID_INPUT / INVALID_PHASE | 移出名册+清空归属；不预付遣散费 |
-| 8 | `hire_temporary(work_id, candidate_id)` | running ∧ 项目 producing ∧ 候选人存在且 `employment=temporary` ∧ 现金 ≥ signing_fee ∧ 弹性工位有空位 | NOT_FOUND / INVALID_INPUT / INSUFFICIENT_FUNDS / CAPACITY_EXCEEDED | 解包临时候选并写入 `temporary_contract={work_id,start_week=week,end_week=project.deadline_week}`、`assignment_work_id=work_id`；Finance `temporary` 类别即时扣签约费；weekly_salary 从后续周结算计提；一次提交 |
+| 8 | `hire_temporary(work_id, candidate_id)` | running ∧ 项目 producing ∧ `candidate_id` 只命中根 `state.temporary_candidates` 中 `origin="temporary"` 且 `staff.employment="temporary"` 的候选（不得查 `recruitment.pool`）∧ 现金 ≥ signing_fee ∧ 弹性工位有空位 | NOT_FOUND / INVALID_INPUT / INSUFFICIENT_FUNDS / CAPACITY_EXCEEDED | 从 `temporary_candidates` 解包并移除候选项（数组可空），写入 `temporary_contract={work_id,start_week=week,end_week=project.deadline_week}`、`assignment_work_id=work_id`；Finance `temporary` 类别即时扣签约费；weekly_salary 从后续周结算计提；一次提交 |
 | 9 | `sign_outsourcing(work_id, item_id, supplier_id, work_total, mode)` | 工作项已解锁 ∧ 专业匹配 ∧ 供应商已解锁 ∧ 产能余量 ∧ 现金 | DEPENDENCY_UNMET / CAPACITY_EXCEEDED / INSUFFICIENT_FUNDS | 合同+费用+占用；`weekly_cap` 按 DEC-VENDOR-003，`due_week` 按 DEC-VENDOR-003 的缓冲推导 |
 | 10 | `deliver_work(work_id)` | 全部门槛项 delivered ∧ 未过截止 ∧ 项目 producing | GATE_UNMET / INVALID_PHASE | 当次完成交付结算（周数不变） |
 | 11 | `abort_work(work_id)` | running ∧ 项目 producing ∧ 未过截止 ∧ 本项目无 pending | NOT_FOUND / INVALID_PHASE / COMPANY_ENDED | 中止结算、退款/违约金入账、声望重罚、委员会关闭、Archive 履历、人员/外包释放；负余额复用破产关闭 |
@@ -157,7 +159,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | 14 | `reject_proposal()` | 存在提案 | NOT_FOUND | 清空提案 |
 | 15 | `buy_tv_service(work_id)` | 委员会模式 ∧ 未购买 ∧ 现金 | MODE_NOT_ALLOWED / INSUFFICIENT_FUNDS | 渠道+发行费 |
 | 16 | `request_extension(work_id)` | 委员会模式 ∧ 未用过 ∧ 未过截止 ∧ 现金 | MODE_NOT_ALLOWED / INSUFFICIENT_FUNDS | 延期+费用；在同一原子提交中同步更新该项目所有在聘临时员工 `temporary_contract.end_week` 为新的 `deadline_week` |
-| 17 | `advance_week()` | running ∧ 不存在 `viewed=false` 的 pending 事件 ∧ week<520 ∧ 非 closing | INVALID_PHASE | 八阶段原子周结算；刚性支出预检失败则回滚并直接破产终局 |
+| 17 | `advance_week()` | running ∧ 不存在 `viewed=false` 的 pending 事件 ∧ week<520 ∧ 非 closing | INVALID_PHASE | 八阶段原子周结算；阶段 7 为下一周开局刷新 1 张临时候选并替换旧候选，签空时同样补 1 张；刚性支出预检失败则回滚并直接破产终局 |
 | 18 | `resolve_event(work_id, event_id, option_id)` | 该 work 存在对应 pending 事件 ∧ 选项合法 ∧ 现金充足（若需付款） | NOT_FOUND / INVALID_INPUT / INSUFFICIENT_FUNDS | 效果分派；只移除 `(work_id,event_id)` 对应事件 |
 | 19 | `end_company()` | running | INVALID_PHASE | 锁 closing，未交付转 delivering |
 | 20 | `finalize_delivery(work_id)` | 项目 delivering（关闭路径） | INVALID_PHASE | 交付结算 |
@@ -248,6 +250,8 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | 未知更高版本 | 拒绝，`SAVE_VERSION_UNSUPPORTED` | 提示客户端过旧 |
 | 无存档 | 返回 null，不报错 | — |
 
+`version=4` 的兼容判定以 §8.3 的临时候选迁移完成为前提：仅旧 v4 缺 `temporary_candidates` 时先迁移，再按新根形状校验；根字段已存在的新存档不享受该迁移，混放即拒绝。
+
 ### 8.3 硬性规则
 
 1. **不做任何迁移**：v1–v3 一律拒绝，不转换、不修复、不删除。
@@ -255,7 +259,8 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 3. `rules_version` 不一致：**允许加载**并标记"规则已更新，数值可能与存档时不同"，不拒绝（避免每次调参废档）。
 4. 存档不含派生值；加载后由核心重算 `risk`、`preview` 与读模型。
 5. `savedAt` 只用于展示，不参与规则。
-6. 必须完整保存并恢复 `events.pending[]`、员工 `signing_fee/weekly_salary/temporary_contract/assignment_work_id`、财务流水与随机状态；读取不推进周、不结算、不补字段。
+6. 必须完整保存并恢复 `events.pending[]`、员工 `signing_fee/weekly_salary/temporary_contract/assignment_work_id`、`recruitment` 与 `temporary_candidates`、财务流水与随机状态；读取不推进周、不结算；除下一条授权的兼容迁移外不补字段。
+7. **v4 临时候选兼容迁移（zm 裁决 7238468997）**：仅当旧 v4 根缺少 `temporary_candidates` 时，在加载校验前把 `recruitment.pool` 中 `origin="temporary"` 或 `staff.employment="temporary"` 的候选全部迁入该根数组并从 `pool` 移除。迁入项保留原字段，并须逐项满足 `{staff,expires_week:null,origin:"temporary"}` 且 `staff.employment="temporary"`；不得通过改写字段掩盖非法旧档。迁移后仍须满足 0..1 项，不得截断、丢弃或以空数组掩盖多项；迁移失败拒绝加载且保留原档。根字段已存在时不得迁移：`recruitment.pool/free_pool` 含临时候选、`temporary_candidates` 含非临时候选或形状不合法，均按 `INVALID_STATE` 拒绝；根字段存在但类型非法按 `INVALID_INPUT` 拒绝。v1–v3 仍一律拒绝，本条不授权跨版本迁移。
 
 ---
 
@@ -489,7 +494,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 刚性支出包含核心员工周薪、临时员工周薪、基础房租、设施维护费、生效中的制作/外包固定周费及到期承诺付款；阶段 6 的收入不得计入阶段 2 预检。
 - 若阶段 2 现金不足，阶段 3–8 全部跳过，状态回滚至阶段 1 快照，现金不发生部分扣款，项目/人员/延迟状态/事件/周数均不变化，并直接触发破产终局。
 - 不设置额外危机拯救窗口；旧版危机 7 步、负现金欠付、危机周推进和相关命令白名单均由本条覆盖。相关字段、守卫、错误码与终局处理属于 C 级契约修订，必须同步实现和测试。第 7 节危机期白名单仅作历史记录，不再作为命令授权依据。
-- 延迟状态统一按“第 W 周触发即占当周计数，每周末阶段 7 减 1，归零后下一周开局生效”。设施建设期不计维护费，启用周阶段 2 起计费；红灯触发周照常工作和计薪，下一周开始休养，满期后再下一周恢复；企划定金/机会有效 M 周覆盖 W 至 W+M-1，最后有效周末未确认则失效且定金不退。
+- 延迟状态统一按“第 W 周触发即占当周计数，每周末阶段 7 减 1，归零后下一周开局生效”。设施建设期不计维护费，启用周阶段 2 起计费；红灯触发周照常工作和计薪，下一周开始休养，满期后再下一周恢复；企划定金/机会有效 M 周覆盖 W 至 W+M-1，最后有效周末未确认则失效且定金不退。同一阶段 7 还为下一周开局刷新 `state.temporary_candidates`：生成 1 张并替换旧候选，签空后同样补 1 张，不增加核心槽；预检失败时该刷新与其他阶段 3–8 改动一并回滚。
 - 周内计划态允许反复撤销、覆盖和调整，推进时使用推进前最后一次确认的计划快照；计划态变更不提前产生实际效果。
 - 所有即时操作均须整条命令原子提交；任何校验或执行失败都必须回滚该命令全部状态变化，不得留下部分扣款、名额占用、合同或人员状态。
 - 只读预演接口至少返回刚性周支出、岗位硬资格、预计疲劳变化区间、预计完工周数；不得剧透随机波动实际结果或未触发事件。
@@ -545,36 +550,41 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 
 ### 14.13 Q3 招聘池与 Q4 定金锁定的字段契约（2026-11-25，依 #53 裁决）
 
-本节把 DECISION_LOG §17 Q3/Q4 已确认语义落成 v4 字段与命令契约。DEC-MARKET-001 确认企划市场固定 4 槽、初始生成 4 个、每周只补空槽、至少 2 个企划可立即承接；招聘市场另有固定 4 个候选人展示槽，两套槽位独立。Scout 每周至多一次、锁定两周、同一企划终身仅锁定一次、到期定金不退、正式签约 100% 抵扣均为已确认规则；定金比例与计算基数已冻结：普通企划 5%、IP 上门企划 10%，DEC-PROD-006 的 TV-小按 5.5% 分档，统一按企划生成时固定的基础立项费用计算并冻结金额快照。候选供给权重、轮换/补位参数、冷却重现概率与保底阈值等仍为 `[PLACEHOLDER]`，由 #59/#58/M7 标定。运行时已实现边界以 DATA_DICTIONARY §3.12 与契约形状审计为准；本节不授权未冻结字段或未实现命令，也不授权 `solvency.state="crisis"`、危机周推进或融资命令。
+本节把 DECISION_LOG §17 Q3/Q4 已确认语义落成 v4 字段与命令契约。DEC-MARKET-001 确认企划市场固定 4 槽、初始生成 4 个、每周只补空槽、至少 2 个企划可立即承接；招聘市场另有固定 4 个核心候选人展示槽，两套槽位独立。Scout 每周至多一次、锁定两周、同一企划终身仅锁定一次、到期定金不退、正式签约 100% 抵扣均为已确认规则；定金比例与计算基数已冻结：普通企划 5%、IP 上门企划 10%，DEC-PROD-006 的 TV-小按 5.5% 分档，统一按企划生成时固定的基础立项费用计算并冻结金额快照。核心候选供给权重、轮换/补位参数、冷却重现概率与保底阈值等仍为 `[PLACEHOLDER]`，由 #59/#58/M7 标定。临时候选已按 zm 裁决 7238468997 拆到根字段 `state.temporary_candidates`，不再是待裁决冲突。运行时实现边界以 DATA_DICTIONARY §3.12 与契约形状审计为准；本节不授权未冻结参数、未实现命令，也不授权 `solvency.state="crisis"`、危机周推进或融资命令。
 
-> **2026-11-27 规则收口：** #59 评论 7207555137 已撤销“3 个企划槽＋1 个短期外援槽”；DEC-MARKET-001 同时取代企划市场 cap10 与每周固定补 2 个的旧提案。IP 上门企划占企划槽，自定企划走独立入口；临时员工不进入招聘候选池。
+> **2026-11-28 规则收口：** #59 评论 7207555137 已撤销“3 个企划槽＋1 个短期外援槽”；DEC-MARKET-001 同时取代企划市场 cap10 与每周固定补 2 个的旧提案。IP 上门企划占企划槽，自定企划走独立入口；核心四槽与 `recruitment.pool` 只放 regular/scout 候选，`free_pool` 仅放 regular 回池候选，临时候选只从根 `temporary_candidates` 供给和展示（zm 裁决 7238468997）。
 
-#### 14.13.1 Recruitment 聚合（Staff 域唯一持有）
+#### 14.13.1 Recruitment 聚合与独立临时候选（Staff 域唯一持有）
 
 ```text
+PoolCandidate =
+  | { staff: Staff, expires_week: uint | null, origin: "regular" | "scout" }
+  | { staff: Staff, expires_week: null,         origin: "temporary" }
+
 Recruitment {
-  pool: PoolCandidate[]
+  pool: PoolCandidate[]        // 仅允许 origin=regular/scout 的核心候选
+  free_pool: PoolCandidate[]   // 仅允许 origin=regular 的回池核心候选
   pity: { since_sr: uint, since_ssr: uint }   // 保底计数语义与阈值 [PLACEHOLDER]
   last_scout_week: uint | null                // null = 从未 scout
 }
 
-PoolCandidate {
-  staff: Staff                  // 完整候选人实体，字段与名册 Staff 相同
-  expires_week: uint | null     // 首个不可签约周；regular 候选为 null，scout 候选必填
-  origin: "regular" | "scout" | "temporary"   // temporary = 项目临时用工卡，独立于常规轮换
-}
+GameState.temporary_candidates: PoolCandidate[] // 仅允许 origin=temporary，0..1 项
 ```
 
-- `recruitment` 挂在 GameState 根（§2），与 `staff` 名册分离：池中候选人**不是**公司员工，不参与周结算、不计薪、不计入 INV-09/10/11 的名册约束。
-- `hire_core(staff_id)` / `hire_temporary` 命中池中候选时，把 `PoolCandidate.staff` 解包转入名册；`expires_week/origin` 是池包装字段，**不得**残留在名册 Staff 上。员工报酬统一使用 `signing_fee + weekly_salary`，不再使用 `project_fee`；签约费只通过 Finance 流水入账。
-- 签约窗口：`expires_week` 是首个不可签约周；进入该周开局时候选失效并移除，到期不产生费用、不退款、不惩罚。窗口周数 `[PLACEHOLDER]`（讨论范围 1–2 周）。
-- 常规池**部分轮换**：周结算固定步骤只替换部分候选，不整池清空重生成；轮换比例 `[PLACEHOLDER]`。scout 候选不参与常规轮换，只按各自窗口到期。
-- 招聘市场固定 4 个候选人展示槽，四槽全部属于 Recruitment；通用随机简历招聘后成为正式核心员工，正常占编制并参与长期成长。展示窗口暂按 2 周，到期回自由人才池并进入冷却，冷却后可同身份重现。
-- **2026-11-27 落地形态**：`recruitment.free_pool[]` 保存回池候选，条目复用 `PoolCandidate` 形状，其中 `expires_week` 在该池内表示**冷却结束周**（常规候选在展示槽上仍必须为 `null`，INV-01 不变）。v0.5 用"每周轮换 2 个展示槽"作为刷新节奏而非硬 2 周窗口；被换下者入池冷却 2 周，冷却结束后优先同身份重返，池空才生成新人。展示槽数、轮换数、冷却周数与自由池上限均为 `[PLACEHOLDER]`。
+- `PoolCandidate.origin` 按来源拆分：核心分支只为 `"regular" | "scout"`，临时分支固定为 `"temporary"` 且 `expires_week=null`、`staff.employment="temporary"`。`recruitment.pool/free_pool` 与根 `temporary_candidates` 不得混放；人才市场固定四槽只展示核心分支。
+- `recruitment` 与 `temporary_candidates` 均挂在 GameState 根（§2），与 `staff` 名册分离：两类候选都**不是**公司员工，不参与周结算、不计薪、不计入 INV-09/10/11 的名册约束；候选 id 仍纳入 INV-02 唯一性。
+- `hire_core(staff_id)` 只从 `recruitment.pool` 解包 regular/scout 核心候选；`hire_temporary(work_id,candidate_id)` 只从根 `temporary_candidates` 解包临时候选并移除该包装项。`expires_week/origin` 是包装字段，**不得**残留在名册 Staff 上。员工报酬统一使用 `signing_fee + weekly_salary`，不再使用 `project_fee`；签约费只通过 Finance 流水入账。
+- 核心签约窗口：`expires_week` 是首个不可签约周；进入该周开局时候选失效并移除，到期不产生费用、不退款、不惩罚。窗口周数 `[PLACEHOLDER]`（讨论范围 1–2 周）。临时候选不使用该窗口。
+- 常规池**部分轮换**：周结算固定步骤只替换部分核心候选，不整池清空重生成；轮换比例 `[PLACEHOLDER]`。scout 候选不参与常规轮换，只按各自窗口到期。
+- 招聘市场固定 4 个核心候选人展示槽；通用随机简历招聘后成为正式核心员工，正常占编制并参与长期成长。展示窗口暂按 2 周，到期回自由人才池并进入冷却，冷却后可同身份重现。临时候选在独立区域展示，不占四槽、不进入核心自由池。
+- **2026-11-27 核心落地形态**：`recruitment.free_pool[]` 保存回池核心候选，条目复用 `PoolCandidate` 的核心分支，其中 `expires_week` 在该池内表示**冷却结束周**（常规候选在展示槽上仍必须为 `null`，INV-01 不变）。v0.5 用"每周轮换 2 个展示槽"作为刷新节奏而非硬 2 周窗口；被换下者入池冷却 2 周，冷却结束后优先同身份重返，池空才生成新人。展示槽数、轮换数、冷却周数与自由池上限均为 `[PLACEHOLDER]`。
+- **临时候选生成与补位（zm 裁决 7238468997）**：`initialize_game` 必须生成 1 张真实临时候选并供 UI 独立展示；根数组始终满足 0..1 项。候选在签走前不是名册员工，不建立临时合同；命令 8 签约时首次写入三字段合同。`hire_temporary` 签走后允许为空；每次 `advance_week` 在阶段 7 为下一周开局刷新 1 张并替换旧候选，签空时同样补 1 张，不随机是否出现。能力档、薪资/签约费、三字段合同与弹性工位规则不变，生成参数仍归 `[M7_TEMP]`，不在此冻结数值。
+- **首版行为验收**：必须从真实初始化状态执行 `start_work → hire_temporary`，证明项目启动后首次招聘可用；随后签空并推进一周，以新生成的 `candidate_id` 在同一 `producing` 项目再次执行 `hire_temporary`，证明项目中途补位可用；测试状态须满足既有现金与弹性工位守卫，不得为通过验收放宽容量。注入候选、只测合同/归属/计薪，或把临时候选放回核心池，均不满足验收。
+- **存档边界**：旧 v4 缺根字段时只按 §8.3 从 `recruitment.pool` 迁移临时候选；根字段已存在的新存档混放即按 INV-01 拒绝，不做静默搬迁。
 - Scout 每周至多一次：以 `last_scout_week ≠ company.week` 判定，不引入额外计数器字段；`last_scout_week` 只由 `scout` 命令写入。
 - 随机坐标（沿用坐标式随机，无计数器入档）：候选生成 `draw(seed, week, "staff/recruit", purpose, index)`；常规轮换 `"staff/recruit_regular"`；保底抽取结果由 pity 计数参与 purpose/index 派生，具体映射由实现提出并经测试固定。
 
-> **2026-11-27 实现边界与待裁决冲突：** 命令 8 `hire_temporary`、INV-10、三字段临时合同、签约费与周薪已经实现，但当前生成器只产生 core 候选。本节要求 `hire_temporary` 从 `recruitment.pool` 解包候选，而同节及 DEC-MARKET-001 又规定项目临时员工不进入招聘候选池；这两条尚无独立临时供给契约。正常临时招聘来源保持阻塞，不得为通过测试而把临时候选塞入招聘池。命令实现与输入夹具只证明合同/归属/计薪链路，不证明正常来源已开放。
+> **2026-11-28 裁决收口：** “临时候选留在 recruitment pool”与“项目临时员工不进入招聘候选池”的旧冲突已由 zm 裁决 7238468997 解决：核心池/四槽与根 `temporary_candidates` 是完全分离的供给来源。命令 8 的既有合同、归属、计薪与弹性工位规则保持不变；本变更已接入真实生成、独立展示、取得及两类招聘场景回归，不再标记为来源阻塞，也不得仅凭旧夹具宣称完成。
 
 #### 14.13.2 Offer 生命周期字段（Market 域）
 
@@ -610,7 +620,11 @@ PoolCandidate {
 7. 定金锁定与签约抵扣后 `balance = opening + Σentries` 仍成立；`deposit_paid/locked_until` 必须与唯一规范定金流水对账，抵扣额从流水推导，定金不被计两次支出。
 8. 锁定到期未接单：定金不退、无自动退款流水，`lock_used` 仍为 true。
 9. 当前状态 `loans=[]`、`solvency.state="normal"`；非空 loans、`solvency.state="crisis"` 均被拒绝。`running` 状态负余额被拒绝；`bankrupt` 的 `closing/ended` 允许负余额，任何命令不得借此绕过现金预检或破产规则。
-10. 企划市场固定4个槽位，开局4个；每周只补空槽，最多补至4。未过期企划保留，锁定企划继续占用原槽；企划过期或锁定释放后补充。至少2个企划可立即承接。IP上门企划占普通企划槽，自定企划独立入口不占市场槽。人才市场另有固定4个招聘候选人槽位，二者独立。企划 id 终身唯一，市场/自定/提案槽不得重复。
+10. 企划市场固定4个槽位，开局4个；每周只补空槽，最多补至4。未过期企划保留，锁定企划继续占用原槽；企划过期或锁定释放后补充。至少2个企划可立即承接。IP上门企划占普通企划槽，自定企划独立入口不占市场槽。人才市场另有固定4个核心招聘候选槽位，只允许 regular/scout，二者独立。企划 id 终身唯一，市场/自定/提案槽不得重复。
+11. `initialize_game` 后 `temporary_candidates` 恰有 1 张规范临时候选，`recruitment.pool/free_pool` 不含 `origin="temporary"` 或 `staff.employment="temporary"`；四槽展示不得占用临时候选。
+12. `hire_temporary` 使用根 `temporary_candidates` 的真实 id 成功后，该包装项移除且数组可为空；仅存在于 `recruitment.pool` 的临时 id 必须返回 `NOT_FOUND`，不得回退查找。
+13. 每次 `advance_week` 在下一周开局刷新 1 张临时候选并替换旧候选，签空时同样补 1 张；从真实初始化状态验证项目启动后首次招聘，并在同一项目 `producing` 期间、既有现金与弹性工位守卫满足时验证刷新后再次招聘成功。
+14. 旧 v4 缺 `temporary_candidates` 时按 §8.3 迁移 `origin="temporary"` 或 `employment="temporary"` 的池候选；根字段已存在的新存档混放、多项或形状不合法必须拒绝，不得静默补字段或丢弃候选。
 
 ### 14.14 项目中止（DEC-PROJECT-001 / DEC-REP-001）
 
@@ -657,7 +671,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 企划市场固定4个企划槽位，开局生成4个；每周只补充空槽，最多补至4个。
 - 未过期企划保留；已锁定企划继续占用原槽位；企划过期或锁定释放后补充空槽。
 - 任一时点至少保证2个企划可立即承接。IP上门企划占普通企划槽；自定企划独立入口，不占市场槽。
-- 人才市场另有固定4个候选人展示槽位，四槽全部属于招聘市场；项目临时员工不进入人才市场。
+- 人才市场另有固定4个核心候选人展示槽位，只允许 `origin="regular"` 或 `"scout"`；临时候选由根 `temporary_candidates` 独立供给和展示，不进入人才市场或 `recruitment.pool`（zm 裁决 7238468997）。
 - 本规则取代企划市场旧10槽位/每周补充2个方案。企划市场与人才市场不得合并计数。
 
 

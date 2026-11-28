@@ -6,6 +6,7 @@ const state = (week: number): V4GameState => ({
   version: 4, seed: 3,
   company: { id: 'company_01', name: '测试公司', founded_week: 0, week, status: 'running', end_reason: null, reputation: 100, reputation_log: [] },
   staff: [], recruitment: { pool: [], free_pool: [], pity: { since_sr: 0, since_ssr: 0 }, last_scout_week: null },
+  temporary_candidates: [],
   works: [], suppliers: [], contracts: [], partners: [], committees: [],
   market: { heat: {}, slots: [], custom_offer: null, proposal: null, refresh_week: null, last_competition_round: 0, competitors: [] },
   events: { pending: [], last_event_week: null, per_work: {} },
@@ -142,6 +143,59 @@ it('拒绝缺少 recruitment.free_pool 的旧 v4 存档且不静默补默认', a
   await putRawRecord(record)
   await expect(loadGameV4()).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
   await expect(saveGameV4(legacy, true)).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
+  expect(await rawRecord()).toEqual(record)
+})
+
+it('缺少 temporary_candidates 的旧存档迁移临时候选且保留核心候选与原记录', async () => {
+  const legacy = state(0)
+  const core = { staff: staff('core_01'), origin: 'regular', expires_week: null }
+  const temporary = {
+    staff: { ...staff('temporary_01'), employment: 'temporary' as const },
+    origin: 'temporary', expires_week: null,
+  }
+  legacy.recruitment.pool = [core, temporary]
+  delete (legacy as unknown as Record<string, unknown>).temporary_candidates
+  const record = { version: 4, savedAt: new Date().toISOString(), rules_version: 'v4', state: legacy }
+  await putRawRecord(record)
+
+  const loaded = await loadGameV4()
+  expect(loaded?.state.recruitment.pool).toEqual([core])
+  expect(loaded?.state.temporary_candidates).toEqual([temporary])
+  expect(await rawRecord()).toEqual(record)
+  await expect(saveGameV4(legacy, true)).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
+  expect(await rawRecord()).toEqual(record)
+
+  expect(await saveGameV4(loaded!.state, true)).toBe('saved')
+  expect((await rawRecord() as { state: V4GameState }).state.temporary_candidates).toEqual([temporary])
+})
+
+it('旧存档按 origin 或 employment 识别临时项，但不静默修复或丢弃 malformed 候选', async () => {
+  const malformedPools: unknown[] = [
+    [{ staff: staff('bad_origin'), origin: 'temporary', expires_week: null }],
+    [{ staff: { ...staff('bad_employment'), employment: 'temporary' }, origin: 'regular', expires_week: null }],
+    [{ staff: { ...staff('bad_shape'), employment: 'temporary' }, origin: 'temporary' }],
+    [null, { origin: 'temporary' }],
+  ]
+  for (const pool of malformedPools) {
+    const legacy = state(0)
+    legacy.recruitment.pool = pool as V4GameState['recruitment']['pool']
+    delete (legacy as unknown as Record<string, unknown>).temporary_candidates
+    const record = { version: 4, savedAt: new Date().toISOString(), rules_version: 'v4', state: legacy }
+    await putRawRecord(record)
+    await expect(loadGameV4()).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
+    expect(await rawRecord()).toEqual(record)
+  }
+})
+
+it('新存档严格拒绝核心池混放临时候选', async () => {
+  const mixed = state(0)
+  mixed.recruitment.pool.push({
+    staff: { ...staff('temporary_01'), employment: 'temporary' }, origin: 'temporary', expires_week: null,
+  })
+  await expect(saveGameV4(mixed)).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
+  const record = { version: 4, savedAt: new Date().toISOString(), rules_version: 'v4', state: mixed }
+  await putRawRecord(record)
+  await expect(loadGameV4()).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
   expect(await rawRecord()).toEqual(record)
 })
 

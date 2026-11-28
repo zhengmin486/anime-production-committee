@@ -431,10 +431,13 @@ collect(hireReceipt.state, 'state', observed)
 const dismissReceipt = unwrap('dismiss_staff', { state: hireReceipt.state, staff_id: hireReceipt.staff_id })
 collect(dismissReceipt.state, 'state', observed)
 const temporaryStart = unwrap('start_work', { state: fundedInitialize(), offer_id: 'offer_01', mode: 'contract' })
-// 直接用池里真实存在的临时用工卡：薪资/签约费由公式生成，validate 会校验，
-// 手工改造一个池候选（旧做法）现在会因为报价不合公式被判红。
-const temporaryCandidate = temporaryStart.state.recruitment.pool
-  .find((candidate) => candidate.origin === 'temporary').staff
+// 直接从独立供给源取得真实临时候选：核心招聘池不得承载临时用工卡。
+collect(temporaryStart.state, 'state', observed)
+if (temporaryStart.state.temporary_candidates.length !== 1 ||
+    temporaryStart.state.recruitment.pool.some((candidate) => candidate.origin === 'temporary')) {
+  fail('临时候选未与核心招聘池分离')
+}
+const temporaryCandidate = temporaryStart.state.temporary_candidates[0].staff
 const temporaryReceipt = unwrap('hire_temporary', {
   state: temporaryStart.state, work_id: temporaryStart.work_id, candidate_id: temporaryCandidate.id
 })

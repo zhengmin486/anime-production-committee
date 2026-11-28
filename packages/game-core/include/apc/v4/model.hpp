@@ -285,7 +285,7 @@ struct Pity {
 struct PoolCandidate {
     Staff staff;                          // 完整候选人实体，字段与名册 Staff 相同
     std::optional<int> expires_week;      // 首个不可签约周；regular 为 null，scout 必填
-    std::string origin = "regular";       // regular / scout
+    std::string origin = "regular";       // regular / scout / temporary
 };
 
 struct Recruitment {
@@ -303,6 +303,7 @@ struct GameState {
     Company company;
     std::vector<Staff> staff;
     Recruitment recruitment;
+    std::vector<PoolCandidate> temporary_candidates;  // 与核心招聘池分离，最多一张、签走可空
     std::vector<Project> works;
     Json suppliers = Json::array();
     Json contracts = Json::array();

@@ -1103,6 +1103,7 @@
       "seed",
       "staff",
       "suppliers",
+      "temporary_candidates",
       "version",
       "works"
     ],
@@ -1351,6 +1352,62 @@
       "end_week",
       "start_week",
       "work_id"
+    ],
+    "state.temporary_candidates[]": [
+      "expires_week",
+      "origin",
+      "staff"
+    ],
+    "state.temporary_candidates[].staff": [
+      "abilities",
+      "assignment_work_id",
+      "departure_warning",
+      "employment",
+      "experience",
+      "fatigue",
+      "id",
+      "last_participation",
+      "morale",
+      "name",
+      "potential",
+      "revealed_potential",
+      "role",
+      "signing_fee",
+      "talent_type",
+      "temporary_contract",
+      "weekly_salary"
+    ],
+    "state.temporary_candidates[].staff.abilities": [
+      "animation",
+      "direction",
+      "drawing",
+      "management",
+      "planning",
+      "postproduction"
+    ],
+    "state.temporary_candidates[].staff.experience": [
+      "animation",
+      "direction",
+      "drawing",
+      "management",
+      "planning",
+      "postproduction"
+    ],
+    "state.temporary_candidates[].staff.potential": [
+      "animation",
+      "direction",
+      "drawing",
+      "management",
+      "planning",
+      "postproduction"
+    ],
+    "state.temporary_candidates[].staff.revealed_potential": [
+      "animation",
+      "direction",
+      "drawing",
+      "management",
+      "planning",
+      "postproduction"
     ],
     "state.suppliers[]": [
       "capacity_per_week",
@@ -1787,7 +1844,12 @@
     "state.recruitment.free_pool[].expires_week",
     "state.recruitment.free_pool[].origin",
     "state.recruitment.free_pool[].staff.signing_fee",
-    "state.recruitment.free_pool[].staff.weekly_salary"
+    "state.recruitment.free_pool[].staff.weekly_salary",
+    "state.temporary_candidates[].staff",
+    "state.temporary_candidates[].expires_week",
+    "state.temporary_candidates[].origin",
+    "state.temporary_candidates[].staff.signing_fee",
+    "state.temporary_candidates[].staff.weekly_salary"
   ],
   "numeric_ranges": {
     "quality_dimensions": {
@@ -1841,6 +1903,7 @@
     "missing_new_required_fields": "reject",
     "silent_defaults_allowed": false,
     "required_paths_source": "required_on_parse",
+    "temporary_candidates_migration": "缺少 state.temporary_candidates 的旧存档，将 recruitment.pool 中 origin=temporary 或 employment=temporary 的候选迁入独立数组；新存档出现混放则拒绝",
     "new_required_contract_groups": [
       "WorkItem outsourceable/quality_weight_permille/core_aesthetic/contribution ledger fields",
       "Recruitment.free_pool and candidate wrapper fields",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isV4GameState, type V4GameState, type V4PersistedWorkItem, type V4Project, type V4Staff } from './gameV4State'
+import { isV4GameState, type V4GameState, type V4PersistedWorkItem, type V4PoolCandidate, type V4Project, type V4Staff } from './gameV4State'
 
 const scores = () => ({ planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 })
 const flags = () => ({ planning: false, direction: false, drawing: false, animation: false, management: false, postproduction: false })
@@ -24,6 +24,10 @@ const staff = (id = 'staff_01'): V4Staff => ({
   temporary_contract: null,
 })
 
+const candidate = (id: string, origin = 'regular', employment: V4Staff['employment'] = 'core', expiresWeek: number | null = null): V4PoolCandidate => ({
+  staff: { ...staff(id), employment }, expires_week: expiresWeek, origin,
+})
+
 const state = (): V4GameState => ({
   version: 4,
   seed: 3,
@@ -33,6 +37,7 @@ const state = (): V4GameState => ({
   },
   staff: [staff()],
   recruitment: { pool: [], free_pool: [], pity: { since_sr: 0, since_ssr: 0 }, last_scout_week: null },
+  temporary_candidates: [],
   works: [],
   suppliers: [],
   contracts: [],
@@ -117,6 +122,68 @@ describe('v4 GameState 关键不变式', () => {
   it('接受现金恒等式一致且引用完整的状态', () => {
     expect(isV4GameState(state())).toBe(true)
     expect(isV4GameState(JSON.parse(JSON.stringify(state())))).toBe(true)
+  })
+
+  it('接受核心池与独立临时候选供给源，并要求根字段存在', () => {
+    const value = state()
+    value.recruitment.pool = [candidate('core_01'), candidate('scout_01', 'scout', 'core', 2)]
+    value.temporary_candidates = [candidate('temporary_01', 'temporary', 'temporary')]
+    expect(isV4GameState(value)).toBe(true)
+
+    delete (value as unknown as Record<string, unknown>).temporary_candidates
+    expect(isV4GameState(value)).toBe(false)
+
+    value.temporary_candidates = [
+      candidate('temporary_01', 'temporary', 'temporary'),
+      candidate('temporary_02', 'temporary', 'temporary'),
+    ]
+    expect(isV4GameState(value)).toBe(false)
+  })
+
+  it('拒绝核心池、自由池与临时候选之间任何混放', () => {
+    const invalidStates = [
+      (value: V4GameState) => { value.recruitment.pool.push(candidate('mixed_01', 'temporary', 'temporary')) },
+      (value: V4GameState) => { value.recruitment.pool.push(candidate('mixed_01', 'regular', 'temporary')) },
+      (value: V4GameState) => { value.recruitment.free_pool!.push(candidate('mixed_01', 'temporary', 'temporary')) },
+      (value: V4GameState) => { value.temporary_candidates.push(candidate('mixed_01')) },
+      (value: V4GameState) => { value.temporary_candidates.push(candidate('mixed_01', 'scout', 'temporary')) },
+    ]
+    for (const invalidate of invalidStates) {
+      const value = state()
+      invalidate(value)
+      expect(isV4GameState(value)).toBe(false)
+    }
+  })
+
+  it('临时候选必须无签约窗口、无归属且无合同', () => {
+    const invalidStates = [
+      (value: V4GameState) => { value.temporary_candidates[0].origin = 'regular' },
+      (value: V4GameState) => { value.temporary_candidates[0].staff.employment = 'core' },
+      (value: V4GameState) => { value.temporary_candidates[0].expires_week = 2 },
+      (value: V4GameState) => { value.temporary_candidates[0].staff.assignment_work_id = 'work_01' },
+      (value: V4GameState) => { value.temporary_candidates[0].staff.temporary_contract = { work_id: 'work_01', start_week: 0, end_week: 26 } },
+      (value: V4GameState) => { Object.assign(value.temporary_candidates[0], { extra: true }) },
+    ]
+    for (const invalidate of invalidStates) {
+      const value = state()
+      value.temporary_candidates = [candidate('temporary_01', 'temporary', 'temporary')]
+      invalidate(value)
+      expect(isV4GameState(value)).toBe(false)
+    }
+  })
+
+  it('全局人员 id 唯一性覆盖独立临时候选', () => {
+    const value = state()
+    value.temporary_candidates = [candidate('staff_01', 'temporary', 'temporary')]
+    expect(isV4GameState(value)).toBe(false)
+
+    value.temporary_candidates = [candidate('temporary_01', 'temporary', 'temporary')]
+    value.recruitment.pool.push(candidate('temporary_01'))
+    expect(isV4GameState(value)).toBe(false)
+
+    value.recruitment.pool = []
+    value.temporary_candidates.push(candidate('temporary_01', 'temporary', 'temporary'))
+    expect(isV4GameState(value)).toBe(false)
   })
 
   it('不同项目可同时有待处理事件，但同一项目最多一个', () => {

@@ -588,11 +588,18 @@ void to_json(Json& j, const GameState& value) {
     for (const auto& member : value.staff) staff.push_back(member);
     Json works = Json::array();
     for (const auto& work : value.works) works.push_back(work);
+    Json temporary_candidates = Json::array();
+    for (const auto& candidate : value.temporary_candidates) {
+        temporary_candidates.push_back(Json{{"staff", candidate.staff},
+                                            {"expires_week", candidate.expires_week ? Json(*candidate.expires_week) : Json(nullptr)},
+                                            {"origin", candidate.origin}});
+    }
     j = Json{{"version", value.version},
              {"seed", value.seed},
              {"company", value.company},
              {"staff", staff},
              {"recruitment", value.recruitment},
+             {"temporary_candidates", temporary_candidates},
              {"works", works},
              {"suppliers", value.suppliers},
              {"contracts", value.contracts},
@@ -611,6 +618,32 @@ void from_json(const Json& j, GameState& value) {
     value.staff.clear();
     for (const auto& member : j.value("staff", Json::array())) value.staff.push_back(member.get<Staff>());
     value.recruitment = j.contains("recruitment") ? j.at("recruitment").get<Recruitment>() : Recruitment{};
+    value.temporary_candidates.clear();
+    if (j.contains("temporary_candidates")) {
+        if (!j.at("temporary_candidates").is_array()) {
+            throw Json::type_error::create(302, "temporary_candidates 必须是数组", nullptr);
+        }
+        for (const auto& raw : j.at("temporary_candidates")) {
+            if (!raw.is_object()) continue;
+            PoolCandidate candidate;
+            candidate.staff = raw.at("staff").get<Staff>();
+            candidate.origin = raw.value("origin", std::string{"temporary"});
+            if (raw.contains("expires_week") && raw.at("expires_week").is_number_integer()) {
+                candidate.expires_week = raw.at("expires_week").get<int>();
+            }
+            value.temporary_candidates.push_back(std::move(candidate));
+        }
+    } else {
+        auto& pool = value.recruitment.pool;
+        for (auto it = pool.begin(); it != pool.end();) {
+            if (it->origin == "temporary" || it->staff.employment == "temporary") {
+                value.temporary_candidates.push_back(std::move(*it));
+                it = pool.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
     value.works.clear();
     for (const auto& work : j.value("works", Json::array())) value.works.push_back(work.get<Project>());
     value.suppliers = j.value("suppliers", Json::array());

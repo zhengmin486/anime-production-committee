@@ -30,6 +30,24 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const exactFields = (value: Record<string, unknown>, fields: readonly string[]) => Object.keys(value).length === fields.length
   && fields.every((field) => Object.hasOwn(value, field))
 
+function migrateLegacyTemporaryCandidates(value: unknown): unknown {
+  if (!isRecord(value) || Object.hasOwn(value, 'temporary_candidates')
+    || !isRecord(value.recruitment) || !Array.isArray(value.recruitment.pool)) return value
+  const temporaryCandidates: unknown[] = []
+  const pool: unknown[] = []
+  for (const candidate of value.recruitment.pool) {
+    const temporary = isRecord(candidate) && (candidate.origin === 'temporary'
+      || (isRecord(candidate.staff) && candidate.staff.employment === 'temporary'))
+    if (temporary) temporaryCandidates.push(candidate)
+    else pool.push(candidate)
+  }
+  return {
+    ...value,
+    recruitment: { ...value.recruitment, pool },
+    temporary_candidates: temporaryCandidates,
+  }
+}
+
 export function decodeV4SaveRecord(value: unknown): V4SaveRecord | null {
   if (value === undefined) return null
   if (!isRecord(value)) throw new V4SaveError('SAVE_CORRUPT', '存档损坏或版本不受支持。')
@@ -38,11 +56,14 @@ export function decodeV4SaveRecord(value: unknown): V4SaveRecord | null {
     throw new V4SaveError('SAVE_VERSION_UNSUPPORTED', `v${String(value.version)} 存档不兼容周制经营 v4，请新开游戏；旧存档未被覆盖。`)
   }
   if (!exactFields(value, ['version', 'savedAt', 'rules_version', 'state']) || typeof value.savedAt !== 'string'
-    || !Number.isFinite(Date.parse(value.savedAt)) || typeof value.rules_version !== 'string' || value.rules_version.trim().length === 0
-    || !isV4GameState(value.state)) {
+    || !Number.isFinite(Date.parse(value.savedAt)) || typeof value.rules_version !== 'string' || value.rules_version.trim().length === 0) {
     throw new V4SaveError('SAVE_CORRUPT', '存档损坏或版本不受支持。')
   }
-  return value as unknown as V4SaveRecord
+  const state = migrateLegacyTemporaryCandidates(value.state)
+  if (!isV4GameState(state)) {
+    throw new V4SaveError('SAVE_CORRUPT', '存档损坏或版本不受支持。')
+  }
+  return { version: 4, savedAt: value.savedAt, rules_version: value.rules_version, state }
 }
 
 function openDatabase(): Promise<DatabaseLike> {

@@ -263,6 +263,12 @@ export interface V4VendorReceipt {
   finance: { category: 'outsourcing'; work_id: string; entry_id: string }
 }
 
+export interface V4PoolCandidate {
+  staff: V4Staff
+  expires_week: number | null
+  origin: string
+}
+
 export interface V4GameState {
   version: 4
   seed: number
@@ -277,7 +283,8 @@ export interface V4GameState {
     reputation_log: { week: number; reason: string; delta: number; after: number }[]
   }
   staff: V4Staff[]
-  recruitment: { pool: { staff: V4Staff; expires_week: number | null; origin: string }[]; pity: { since_sr: number; since_ssr: number }; last_scout_week: number | null }
+  recruitment: { pool: V4PoolCandidate[]; free_pool?: V4PoolCandidate[]; pity: { since_sr: number; since_ssr: number }; last_scout_week: number | null }
+  temporary_candidates: V4PoolCandidate[]
   works: V4Project[]
   suppliers: V4Supplier[]
   contracts: V4OutsourcingContract[]
@@ -314,24 +321,51 @@ export interface V4WorkActionResponse extends V4StateResponse { report?: Record<
 
 export const V4_METHODS = [
   'initialize_game', 'start_work', 'create_custom_offer', 'adopt_proposal', 'reject_proposal',
-  'assign_staff', 'scout', 'hire_core', 'dismiss_staff', 'sign_outsourcing', 'set_work_plan', 'deliver_work', 'abort_work', 'buy_tv_service', 'request_extension',
+  'assign_staff', 'scout', 'hire_core', 'hire_temporary', 'dismiss_staff', 'sign_outsourcing', 'set_work_plan', 'deliver_work', 'abort_work', 'buy_tv_service', 'request_extension',
   'advance_week', 'view_event', 'resolve_event', 'lock_offer', 'end_company', 'finalize_delivery', 'finalize_company',
 ] as const
 export type V4Method = typeof V4_METHODS[number]
 
 const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const stringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string')
+const isV4PoolCandidate = (value: unknown): value is V4PoolCandidate => record(value) && record(value.staff)
+  && typeof value.staff.id === 'string' && typeof value.staff.name === 'string' && record(value.staff.abilities)
+  && (value.staff.employment === 'core' || value.staff.employment === 'temporary')
+  && value.staff.assignment_work_id === null && value.staff.temporary_contract === null
+  && (value.expires_week === null || typeof value.expires_week === 'number')
+  && (value.origin === 'regular' || value.origin === 'scout' || value.origin === 'temporary')
+const isV4CorePoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
+  && value.staff.employment === 'core' && (value.origin === 'regular' || value.origin === 'scout')
+const isV4TemporaryPoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
+  && value.staff.employment === 'temporary' && value.origin === 'temporary' && value.expires_week === null
 
 export function isV4State(value: unknown): value is V4GameState {
   if (!record(value) || value.version !== 4 || typeof value.seed !== 'number' || !record(value.company) ||
     typeof value.company.week !== 'number' || typeof value.company.name !== 'string' || !Array.isArray(value.staff) ||
     !Array.isArray(value.works) || !record(value.recruitment) || !Array.isArray(value.recruitment.pool)
+    || !Array.isArray(value.temporary_candidates)
+    || (value.recruitment.free_pool !== undefined && !Array.isArray(value.recruitment.free_pool))
     || !record(value.finance) || typeof value.finance.balance !== 'number' ||
     !Array.isArray(value.finance.entries) || !Array.isArray(value.suppliers) || !Array.isArray(value.contracts)
     || !record(value.market) || !Array.isArray(value.market.slots) ||
     !record(value.events) || !Array.isArray(value.events.pending) || !Array.isArray(value.partners) ||
     !Array.isArray(value.committees) || !record(value.archive) || !Array.isArray(value.archive.works)) return false
-  return value.staff.every((staff) => record(staff) && typeof staff.id === 'string' && typeof staff.name === 'string' && record(staff.abilities)) &&
+  const pool = value.recruitment.pool
+  const freePool = value.recruitment.free_pool ?? []
+  const temporaryCandidates = value.temporary_candidates
+  if (!pool.every(isV4CorePoolCandidate)
+    || !freePool.every((candidate) => isV4CorePoolCandidate(candidate) && candidate.origin === 'regular')
+    || temporaryCandidates.length > 1 || !temporaryCandidates.every(isV4TemporaryPoolCandidate)) return false
+  const staffIds = new Set<string>()
+  for (const member of value.staff) {
+    if (!record(member) || typeof member.id !== 'string' || staffIds.has(member.id)) return false
+    staffIds.add(member.id)
+  }
+  for (const candidate of [...pool, ...freePool, ...temporaryCandidates]) {
+    if (staffIds.has(candidate.staff.id)) return false
+    staffIds.add(candidate.staff.id)
+  }
+  return value.staff.every((staff) => record(staff) && typeof staff.name === 'string' && record(staff.abilities)) &&
     value.works.every((work) => record(work) && typeof work.id === 'string' && record(work.offer) && Array.isArray(work.episodes) &&
       record(work.common) && Array.isArray(work.common.items) && record(work.plan) && stringArray(work.offer.allowed_modes)) &&
     value.finance.entries.every((entry) => record(entry) && typeof entry.id === 'string' && typeof entry.amount === 'number')
