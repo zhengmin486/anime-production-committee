@@ -3893,13 +3893,16 @@ test('M4：旧企划与旧委员会保持两份额结算，新归档拒绝不一
   }
   for (const mutate of [
     (probe) => {
-      probe.finance.entries.push({ ...structuredClone(probe.finance.entries.find((entry) => entry.id.endsWith('.prelaunch'))), id: 'w0.duplicate.prelaunch', amount: -101 })
+      const entry = probe.finance.entries.find((item) => item.id.endsWith('.prelaunch'))
+      entry.amount -= 101
       probe.finance.balance -= 101
+      probe.archive.works[0].finance_summary.costs.distribution += 101
     },
     (probe) => {
       const entry = probe.finance.entries.find((item) => item.id.endsWith('.prelaunch'))
       probe.finance.entries.splice(probe.finance.entries.indexOf(entry), 1)
       probe.finance.balance += 101
+      probe.archive.works[0].finance_summary.costs.distribution -= 101
     },
   ]) {
     const probe = structuredClone(state)
