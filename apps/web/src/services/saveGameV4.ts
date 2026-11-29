@@ -105,7 +105,7 @@ export async function loadGameV4(): Promise<{ state: V4GameState; rulesVersion: 
   })
 }
 
-export async function saveGameV4(state: V4GameState, overwrite = false): Promise<'saved' | 'occupied'> {
+export async function saveGameV4(state: unknown, overwrite = false): Promise<'saved' | 'occupied'> {
   if (!isV4GameState(state)) throw new V4SaveError('SAVE_CORRUPT', '经营数据无效，已有存档未被覆盖。')
   const database = await openDatabase()
   return new Promise((resolve, reject) => {

@@ -140,6 +140,61 @@ test('initialize 生成合法状态，同 seed 哈希一致', () => {
   assert.equal(hashA, hashB)
 })
 
+test('validate_state 接受初始化状态往返，零修改且不改变确定性续算', () => {
+  const { state } = ok('initialize_game', { seed: 42 })
+  const serialized = JSON.stringify(state)
+  const roundTrip = JSON.parse(serialized)
+  const hash = ok('hash_state', { state }).hash
+  const continuation = ok('advance_week', { state: roundTrip })
+
+  assert.deepEqual(ok('validate_state', { state: roundTrip }), { valid: true })
+  assert.equal(JSON.stringify(roundTrip), serialized)
+  assert.equal(ok('hash_state', { state: roundTrip }).hash, hash)
+  assert.deepEqual(ok('advance_week', { state: roundTrip }), continuation)
+})
+
+test('validate_state 通过严格 decode_state 拒绝损坏或缺少必填字段的存档', () => {
+  const { state } = ok('initialize_game', { seed: 42 })
+  const missingStaffField = structuredClone(state)
+  delete missingStaffField.staff[0].fatigue
+  const missingSolvencyField = structuredClone(state)
+  delete missingSolvencyField.finance.solvency.gap
+  const wrongType = structuredClone(state)
+  wrongType.company.week = '0'
+  const corruptCollection = structuredClone(state)
+  corruptCollection.events.pending = {}
+
+  for (const request of [{}, { state: null }, { state: missingStaffField }, { state: missingSolvencyField }, { state: wrongType }, { state: corruptCollection }]) {
+    const result = call('validate_state', request)
+    assert.deepEqual(Object.keys(result), ['error'])
+    assert.equal(result.error.code, 'INVALID_INPUT')
+    assert.equal(typeof result.error.message, 'string')
+    assert.ok(result.error.message.length > 0)
+  }
+})
+
+test('validate_state 拒绝结构合理但违反不变量的状态并保留原校验消息', () => {
+  const { state } = ok('initialize_game', { seed: 42 })
+  const invalidStatus = structuredClone(state)
+  invalidStatus.company.status = 'corrupt'
+  const invalidAbility = structuredClone(state)
+  invalidAbility.staff[0].abilities.planning = 101
+
+  for (const [invalid, message] of [
+    [invalidStatus, 'INV-01 company.status 非法'],
+    [invalidAbility, `INV-01 staff 能力越界: ${invalidAbility.staff[0].id}`],
+  ]) {
+    const serialized = JSON.stringify(invalid)
+    const hash = ok('hash_state', { state: invalid }).hash
+    const result = call('validate_state', { state: invalid })
+    assert.equal(result.error.code, 'INVALID_STATE')
+    assert.equal(result.error.message, message)
+    assert.equal(Object.hasOwn(result, 'state'), false)
+    assert.equal(JSON.stringify(invalid), serialized)
+    assert.equal(ok('hash_state', { state: invalid }).hash, hash)
+  }
+})
+
 test('实例化 tv_standard 得到 125 个工作项（10×12 + 5）', () => {
   const blueprint = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
   const base = ok('initialize', { seed: 1 })
@@ -2487,6 +2542,15 @@ test('M0 命令 12-14：原创草稿创建、提案采纳/拒绝', () => {
   assert.equal(created.state.market.custom_offer.draft_status, 'valid')
   assert.equal(created.state.market.custom_offer.development_fee, 0)
   assert.equal(created.state.market.custom_offer.rules_status, 'placeholder')
+  assert.deepEqual(created.state.market.custom_offer.committee_candidates, ['partner_tv', 'partner_stream', 'partner_pub'])
+  assert.deepEqual({
+    audience_base: created.state.market.custom_offer.audience_base,
+    commercial_potential: created.state.market.custom_offer.commercial_potential,
+    expires_week: created.state.market.custom_offer.expires_week,
+    locked_until: created.state.market.custom_offer.locked_until,
+    lock_used: created.state.market.custom_offer.lock_used,
+    deposit_paid: created.state.market.custom_offer.deposit_paid,
+  }, { audience_base: 0, commercial_potential: 0, expires_week: 520, locked_until: null, lock_used: false, deposit_paid: 0 })
   assert.equal(call('create_custom_offer', { state: created.state, ...request, state: created.state }).error.code, 'INVALID_PHASE')
 
   const started = ok('start_work', {
@@ -2524,6 +2588,26 @@ test('M0 命令 12-14：原创草稿创建、提案采纳/拒绝', () => {
   const rejected = ok('reject_proposal', { state: withProposal })
   assert.equal(rejected.state.market.proposal, null)
   assert.equal(call('adopt_proposal', { state: rejected.state }).error.code, 'NOT_FOUND')
+})
+
+test('原创草稿委员会候选排除不可用伙伴与重复首渠道，并支持真实立项', () => {
+  const base = funded(ok('initialize', { seed: 7 }).state)
+  base.company.reputation = 150
+  base.partners[1].status = 'unavailable'
+  base.partners[2].channels = ['tv']
+
+  const created = ok('create_custom_offer', {
+    state: base, name: '候选过滤', source: 'original', scale: 'tv', style: 'normal',
+  })
+  assert.deepEqual(created.state.market.custom_offer.committee_candidates, ['partner_tv'])
+
+  const started = ok('start_work', {
+    state: created.state, offer_id: created.offer_id, mode: 'committee', percent: 50,
+    committee_partner_ids: created.state.market.custom_offer.committee_candidates,
+  })
+  assert.equal(started.state.works[0].offer.origin, 'custom')
+  assert.deepEqual(started.state.committees[0].members, [{ partner_id: 'partner_tv', channel: 'tv' }])
+  assert.deepEqual(ok('validate_state', { state: started.state }), { valid: true })
 })
 
 test('M2 立项守卫：模式、比例、成员、资金与重复消费都拒绝且状态不变', () => {  const base = ok('initialize', { seed: 7 }).state

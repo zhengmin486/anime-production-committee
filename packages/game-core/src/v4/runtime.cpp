@@ -4751,6 +4751,15 @@ std::string create_custom_offer(const std::string& input) {
         const std::int64_t budget = draft_budget(scale);
         const int weeks = draft_weeks(scale);
         const auto potential = [budget](int permille) { return budget * permille / 1000; };
+        Json committee_candidates = Json::array();
+        std::set<std::string> committee_channels;
+        for (const auto& partner : state.partners) {
+            if (partner.at("status") != "known") continue;
+            const auto& channels = partner.at("channels");
+            if (committee_channels.insert(channels.front().get<std::string>()).second) {
+                committee_candidates.push_back(partner.at("id"));
+            }
+        }
         state.market["custom_offer"] = Json{{"id", draft_id},
                                             {"name", request.at("name")},
                                             {"source", source},
@@ -4764,6 +4773,8 @@ std::string create_custom_offer(const std::string& input) {
                                             {"contract_budget", budget},
                                             {"duration_weeks", weeks},
                                             {"target_quality", 70},
+                                            {"audience_base", 0},
+                                            {"commercial_potential", 0},
                                             {"blueprint_id", "tv_standard"},
                                             {"episode_count", 10},
                                             {"workload_scale_permille", 1000},
@@ -4771,6 +4782,10 @@ std::string create_custom_offer(const std::string& input) {
                                             {"deposit_rate_permille", kDepositRegularPermille},
                                             {"deposit_amount", (budget / 1000) * kDepositRegularPermille +
                                                                (budget % 1000) * kDepositRegularPermille / 1000},
+                                            {"expires_week", kMaxWeek},
+                                            {"locked_until", nullptr},
+                                            {"lock_used", false},
+                                            {"deposit_paid", 0},
                                             {"channel_potentials", Json{{"domestic_streaming", potential(2000)},
                                                                         {"overseas", potential(1200)},
                                                                         {"merchandise", potential(1000)},
@@ -4779,7 +4794,7 @@ std::string create_custom_offer(const std::string& input) {
                                                                         {"bd_dvd", potential(400)}}},
                                             {"channels_baseline", Json::array({"domestic_streaming"})},
                                             {"allowed_modes", Json::array({"committee"})},
-                                            {"committee_candidates", Json::array()},
+                                            {"committee_candidates", committee_candidates},
                                             {"min_reputation", 0},
                                             {"required_works", Json::array()},
                                             {"development_fee", 0},
@@ -5559,6 +5574,20 @@ std::string hash_state(const std::string& input) {
         const Json request = Json::parse(input);
         const GameState state = decode_state(request);
         return encode(Json{{"hash", state_hash(state)}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
+std::string validate_state(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        const GameState state = decode_state(request);
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
+        return encode(Json{{"valid", true}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
     } catch (...) {

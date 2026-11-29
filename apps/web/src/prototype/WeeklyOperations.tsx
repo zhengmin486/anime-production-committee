@@ -189,6 +189,6 @@ export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWe
         <p className="proto-footnote">查看后允许推进周；若到期仍未处理，核心按冻结的默认分支自动执行。</p>
       </Panel> : <Panel eyebrow="EVENT / 制作异常" title="本周没有需要处理的事件" marks={['confirmed']}><p className="proto-inline-note"><FileText size={16} aria-hidden="true" /> 普通周只呈现经营回执。</p></Panel>}
     </section>
-    <p className="proto-legend">规则来源：v4 C++ 核心。外包与加班计划字段当前只保存；本页未接入招聘与外包签约，不会将它们伪装为可玩。中止作品已在作品详情中接入核心命令。</p>
+    <p className="proto-legend">规则来源：v4 C++ 核心。外包与加班计划字段当前只保存；招聘、外包签约与人员调配分别在公司总览和作品详情中接入真实命令。中止作品已在作品详情中接入核心命令。</p>
   </div>
 }

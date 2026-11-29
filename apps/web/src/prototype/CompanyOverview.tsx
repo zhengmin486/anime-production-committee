@@ -5,7 +5,7 @@ import type { MainScene } from './AssetScenes'
 import { Bar, Panel, RiskTag, Stat, yuan } from './bits'
 import { FinanceArchive } from './FinanceArchive'
 import type { V4GameState } from './v4Types'
-import { assignStaffV4, dismissStaffV4, hireCoreV4, scoutV4 } from '../services/gameV4'
+import { assignStaffV4, dismissStaffV4, hireCoreV4, hireTemporaryV4, scoutV4 } from '../services/gameV4'
 
 const riskOrder: Record<RiskLevel, number> = { high: 0, medium: 1, low: 2 }
 
@@ -25,7 +25,10 @@ export function CompanyOverview({ data, state, busy, execute, onOpen, selection,
 }) {
   const { company, projects, staff, allocations, marketOffers, relationships } = data
   const [confirmDismiss, setConfirmDismiss] = useState(false)
+  const [temporaryWorkId, setTemporaryWorkId] = useState('')
   const coreStaffCount = state.staff.filter((person) => person.employment === 'core').length
+  const producingProjects = projects.filter((project) => project.status === 'producing')
+  const temporaryWork = producingProjects.find((project) => project.id === temporaryWorkId) ?? producingProjects[0]
   const scoutBlocked = state.recruitment.last_scout_week === company.week ? '本周已招募' : state.events.pending.length > 0 ? '请先处理待议事件' : null
   const allocationOf = (staffId: string) => allocations.find((item) => item.staffId === staffId)
   const titleOf = (projectId: string | null) => projectId ? projects.find((project) => project.id === projectId)?.title ?? data.history.find((work) => work.id === projectId)?.title ?? '核心作品归因' : '本周未分配'
@@ -151,6 +154,20 @@ export function CompanyOverview({ data, state, busy, execute, onOpen, selection,
               {expired && <span className="disabled-reason">已到期</span>}
             </li>
           })}</ul>}
+        </Panel>
+
+        <Panel eyebrow="TEMPORARY / 临时招聘" title="项目临时候选" marks={['confirmed']}
+          note="临时候选来自核心独立供给源，只能签约到当前在制项目；合同与结束周由核心维护。">
+          {producingProjects.length === 0 ? <p className="proto-inline-note">先在发行与市场承接企划，才能签约临时员工。</p> : <>
+            <label>所属作品<select aria-label="临时员工所属作品" value={temporaryWork?.id ?? ''} disabled={busy || state.company.status !== 'running'} onChange={(event) => setTemporaryWorkId(event.target.value)}>{producingProjects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
+            {state.temporary_candidates.length === 0 ? <p className="proto-inline-note">暂无临时候选。</p> : <ul className="candidate-list">{state.temporary_candidates.map((candidate) => {
+              const bestAbility = Object.entries(candidate.staff.abilities).sort((a, b) => b[1] - a[1])[0]
+              return <li key={candidate.staff.id}>
+                <div><strong>{candidate.staff.name}</strong><span>{candidate.staff.role} · 主能力 {bestAbility ? abilityNames[bestAbility[0] as keyof typeof abilityNames] : '—'} {bestAbility?.[1] ?? 0}</span><small>项目签约费 {yuan(candidate.staff.signing_fee)}</small></div>
+                <button className="button secondary" disabled={busy || !temporaryWork || state.company.status !== 'running'} onClick={() => temporaryWork && execute(() => hireTemporaryV4(state, temporaryWork.id, candidate.staff.id))}>签约临时</button>
+              </li>
+            })}</ul>}
+          </>}
         </Panel>
 
         <Panel eyebrow="CAPACITY / 共享产能" title="并行经营的真实约束" marks={['confirmed']}>

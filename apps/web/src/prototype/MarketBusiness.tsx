@@ -97,7 +97,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute 
     </Panel>
 
     <Panel eyebrow="ORIGINAL / 原创企划" title="创建原创草稿" marks={['confirmed']}
-      note="核心要求声望达到 120；创建命令只保存草稿，不直接立项。当前草稿未提供委员会候选，无法承接；开发费尚未冻结，核心记为 0。">
+      note="核心要求声望达到 120；创建命令只保存草稿，不直接立项。委员会候选由核心根据当前可合作伙伴提供；没有可用候选时无法承接。开发费尚未冻结，核心记为 0。">
       <div className="closing-preview">
         <label>企划名<input value={name} maxLength={40} onChange={(event) => setName(event.target.value)} /></label>
         <label>原作来源<select value={source} onChange={(event) => setSource(event.target.value as typeof source)}>{(['original', 'manga', 'light_novel', 'game'] as const).map((item) => <option key={item} value={item}>{sourceNames[item]}</option>)}</select></label>
