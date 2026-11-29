@@ -1,9 +1,12 @@
 #include "game_core.hpp"
 #include "game_rules.hpp"
 #include "game_validation.hpp"
+#include "apc/v4/runtime.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 #include <gtest/gtest.h>
@@ -1761,4 +1764,104 @@ TEST(ValidatorCompatibility, ContractDeadlineMatchesItsOfferDuration) {
     short_project["project"]["deadline_week"] = 2;
     short_project["project"]["offer"]["duration_weeks"] = 2;
     expect_validation(short_project, true);
+}
+
+namespace {
+using V4Method = std::string (*)(const std::string&);
+
+Json v4_ok(V4Method method, const Json& request) {
+    const auto result = Json::parse(method(request.dump()));
+    EXPECT_FALSE(result.contains("error")) << result.dump();
+    return result;
+}
+
+Json m3_blueprint() {
+    return Json::parse(R"({
+        "schema_version":1,"id":"native_m3","name":"Native M3 fixture","scale":"short",
+        "episode_count":1,"work_unit":"centi_staff_week",
+        "common":[{"key":"series_comp","name":"Series composition","ability":"planning","work_total":100,"deliver_at":1000,"deps":[],"quality_weight_permille":200}],
+        "episode":[{
+            "key":"script","stage":"content_design","name":"Script","ability":"planning","work_total":100,"deliver_at":1000,"deps":[],"quality_weight_permille":140
+        },{
+            "key":"storyboard","stage":"storyboard_key_animation","name":"Storyboard","ability":"direction","work_total":100,"deliver_at":1000,"deps":["script"],"quality_weight_permille":140
+        },{
+            "key":"inbetween","stage":"animation","name":"Animation","ability":"animation","work_total":100,"deliver_at":1000,"deps":["storyboard"],"outsourceable":true,"quality_weight_permille":140
+        },{
+            "key":"background","stage":"art_visual","name":"Background","ability":"drawing","work_total":100,"deliver_at":1000,"deps":["storyboard"],"quality_weight_permille":140
+        },{
+            "key":"composite","stage":"photography_editing","name":"Composite","ability":"postproduction","work_total":100,"deliver_at":1000,"deps":["inbetween","background"],"quality_weight_permille":140
+        },{
+            "key":"master","stage":"sound_delivery","name":"Master","ability":"postproduction","work_total":100,"deliver_at":1000,"deps":["composite"],"is_gate":true,"quality_weight_permille":100
+        }]
+    })");
+}
+
+Json m3_contention_state(const char* winner) {
+    auto state = v4_ok(apc::v4::initialize, {{"seed", 3}}).at("state");
+    state = v4_ok(apc::v4::instantiate_work, {{"state", state}, {"blueprint", m3_blueprint()}, {"work_id", "work_z"}, {"duration_weeks", 26}}).at("state");
+    Json supervisor;
+    for (const auto& member : state.at("staff")) {
+        if (member.at("role") == "director") { supervisor = member; break; }
+    }
+    supervisor["id"] = "staff_pm";
+    supervisor["name"] = "Spare supervisor";
+    supervisor["assignment_work_id"] = nullptr;
+    supervisor["last_participation"] = nullptr;
+    state.at("staff").push_back(supervisor);
+    state = v4_ok(apc::v4::instantiate_work, {{"state", state}, {"blueprint", m3_blueprint()}, {"work_id", "work_a"}, {"duration_weeks", 26}}).at("state");
+    state = v4_ok(apc::v4::assign_staff, {{"state", state}, {"staff_id", "staff_dir"}, {"work_id", "work_z"}}).at("state");
+    state = v4_ok(apc::v4::assign_staff, {{"state", state}, {"staff_id", "staff_pm"}, {"work_id", "work_a"}}).at("state");
+    const char* first = std::string(winner) == "work_a" ? "work_z" : "work_a";
+    state = v4_ok(apc::v4::assign_staff, {{"state", state}, {"staff_id", "staff_ka"}, {"work_id", first}}).at("state");
+    return v4_ok(apc::v4::assign_staff, {{"state", state}, {"staff_id", "staff_ka"}, {"work_id", winner}}).at("state");
+}
+}
+
+TEST(V4M3, SameStaffContentionIsUniqueAndOrderIndependent) {
+    for (const char* winner : {"work_a", "work_z"}) {
+        SCOPED_TRACE(winner);
+        auto straight = v4_ok(apc::v4::advance_week, {{"state", m3_contention_state(winner)}});
+        auto reordered_state = m3_contention_state(winner);
+        std::reverse(reordered_state.at("works").begin(), reordered_state.at("works").end());
+        std::reverse(reordered_state.at("staff").begin(), reordered_state.at("staff").end());
+        const auto reordered = v4_ok(apc::v4::advance_week, {{"state", reordered_state}});
+        auto sorted_state = m3_contention_state(winner);
+        const auto by_id = [](const Json& left, const Json& right) {
+            return left.at("id").get<std::string>() < right.at("id").get<std::string>();
+        };
+        std::sort(sorted_state.at("works").begin(), sorted_state.at("works").end(), by_id);
+        std::sort(sorted_state.at("staff").begin(), sorted_state.at("staff").end(), by_id);
+        const auto sorted = v4_ok(apc::v4::advance_week, {{"state", sorted_state}});
+
+        for (const auto* variant : {&reordered, &sorted}) {
+            EXPECT_EQ(variant->at("report"), straight.at("report"));
+            EXPECT_EQ(v4_ok(apc::v4::hash_state, {{"state", variant->at("state")}}).at("hash"),
+                      v4_ok(apc::v4::hash_state, {{"state", straight.at("state")}}).at("hash"));
+        }
+        for (const auto& member : straight.at("state").at("staff")) {
+            if (member.at("id") == "staff_ka") EXPECT_EQ(member.at("assignment_work_id"), winner);
+        }
+
+        std::map<std::string, int> contributions;
+        for (const auto& work : straight.at("state").at("works")) {
+            const auto count = [&](const Json& items) {
+                for (const auto& item : items) {
+                    for (const auto& contributor : item.at("contributors")) {
+                        if (contributor == "staff_ka") ++contributions[work.at("id").get<std::string>()];
+                    }
+                }
+            };
+            count(work.at("common").at("items"));
+            for (const auto& episode : work.at("episodes")) {
+                for (const auto& stage : episode.at("stages")) count(stage.at("items"));
+            }
+        }
+        const std::string loser = std::string(winner) == "work_a" ? "work_z" : "work_a";
+        EXPECT_GT(contributions[winner], 0);
+        EXPECT_EQ(contributions[loser], 0);
+        const auto& finance = straight.at("state").at("finance");
+        std::int64_t balance = finance.at("opening_funds").get<std::int64_t>();
+        for (const auto& entry : finance.at("entries")) balance += entry.at("amount").get<std::int64_t>();
+        EXPECT_EQ(finance.at("balance"), balance);
+    }
 }

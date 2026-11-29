@@ -262,6 +262,53 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
   } finally { await context.close() }
 })
 
+test('v4 浏览器：临时候选在开工当周与项目中周均通过界面签约', async () => {
+  const runScenario = async (startWeek) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
+    try {
+      const page = await context.newPage()
+      const errors = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+      await open(page, 42)
+      await startOffer(page, 0, false)
+      for (let week = 0; week < startWeek; week += 1) await advance(page)
+
+      const before = await save(page)
+      assert.equal(before.state.company.week, startWeek)
+      assert.equal(before.state.works[0].status, 'producing')
+      assert.equal(before.state.temporary_candidates.length, 1)
+      const candidate = before.state.temporary_candidates[0]
+      await page.getByRole('button', { name: /^制作与外包/ }).click()
+      const panel = page.getByRole('region', { name: '临时候选' })
+      await panel.getByRole('button', { name: /签约临时/ }).click()
+      await panel.getByText('暂无临时候选。核心会从独立供给源补充。').waitFor()
+      const after = await save(page)
+
+      assert.equal(after.state.temporary_candidates.length, 0)
+      assert.deepEqual(after.state.recruitment.pool, before.state.recruitment.pool)
+      const member = after.state.staff.find((entry) => entry.id === candidate.staff.id)
+      assert.equal(member.employment, 'temporary')
+      assert.equal(member.assignment_work_id, 'work_01')
+      assert.deepEqual(member.temporary_contract, {
+        work_id: 'work_01', start_week: startWeek, end_week: after.state.works[0].deadline_week
+      })
+      assert.equal(after.state.finance.entries.filter((entry) => entry.category === 'temporary' && entry.id.endsWith('.signing')).length, 1)
+      assert.equal(after.state.finance.balance,
+        after.state.finance.opening_funds + after.state.finance.entries.reduce((sum, entry) => sum + entry.amount, 0))
+      if (startWeek === 3) {
+        await page.screenshot({ path: resolve(screenshots, 'v4-temporary-mid-project.png'), fullPage: true })
+      }
+      assert.deepEqual(errors, [])
+      return candidate.staff.id
+    } finally { await context.close() }
+  }
+
+  const openingCandidate = await runScenario(0)
+  const midProjectCandidate = await runScenario(3)
+  assert.notEqual(midProjectCandidate, openingCandidate)
+})
+
 test('v4 浏览器：自然市场企划可接手，合法临界存档通过界面正常交付', async () => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
   try {

@@ -94,8 +94,8 @@ test('M3/M4：真实命令双项目 520 周压力、存档重放与终局不变�
     state, offer_id: 'offer_01', mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_tv', 'partner_stream']
   }).state
-  const temporarySupervisor = state.recruitment.pool.find((entry) =>
-    entry.origin === 'temporary' && ['director', 'animation_director', 'production_manager', '监督'].includes(entry.staff.role))
+  const temporarySupervisor = state.temporary_candidates.find((entry) =>
+    ['director', 'animation_director', 'production_manager', '监督'].includes(entry.staff.role))
   assert.ok(temporarySupervisor, 'seed 3 must provide a temporary supervisor')
   state = ok('hire_temporary', {
     state, work_id: 'work_01', candidate_id: temporarySupervisor.staff.id
