@@ -4107,6 +4107,31 @@ test('#122 旧存档兼容：缺 vendor_request 的 pending 快照 round-trip �
   const blocked = call('resolve_event', { state, work_id: 'work_01', event_id: 'nope', option_id: 'ok' })
   assert.ok(blocked.error)
 })
+test('#133 选项路由：extension 与无载荷 outsource 在 resolve_event 原子拒绝，pending 保留', () => {
+  // event.cpp #122 规则：带 vendor_request 的 outsource 才走 Vendor 合同链；
+  // extension 与不带载荷的 outsource 不演变为隐式自动签约，直接拒绝。
+  const build = (eventId, options) => {
+    let state = setupTiny(11)
+    state.company.week = 12
+    state.events.pending.push({ event_id: eventId, name: '选项路由夹具', work_id: 'work_01',
+      triggered_week: 12, expires_week: null, cooldown_weeks: 0, once_per_project: false, viewed: true,
+      options })
+    return state
+  }
+  const ext = build('blocked_ext', [{ id: 'ext', label: '申请延期', kind: 'extension', cost: 0, effects: [] }])
+  const extBefore = ok('hash_state', { state: ext }).hash
+  const blockedExt = call('resolve_event', { state: ext, work_id: 'work_01', event_id: 'blocked_ext', option_id: 'ext' })
+  assert.equal(blockedExt.error.code, 'MODE_NOT_ALLOWED', JSON.stringify(blockedExt))
+  assert.equal('state' in blockedExt, false)
+  assert.equal(ok('hash_state', { state: build('blocked_ext', [{ id: 'ext', label: '申请延期', kind: 'extension', cost: 0, effects: [] }]) }).hash, extBefore)
+
+  const bareOut = build('blocked_out', [{ id: 'out', label: '应急外包', kind: 'outsource', cost: 0, effects: [] }])
+  const outBefore = ok('hash_state', { state: bareOut }).hash
+  const blockedOut = call('resolve_event', { state: bareOut, work_id: 'work_01', event_id: 'blocked_out', option_id: 'out' })
+  assert.equal(blockedOut.error.code, 'MODE_NOT_ALLOWED', JSON.stringify(blockedOut))
+  assert.equal('state' in blockedOut, false)
+  assert.equal(ok('hash_state', { state: build('blocked_out', [{ id: 'out', label: '应急外包', kind: 'outsource', cost: 0, effects: [] }]) }).hash, outBefore)
+})
 test('#123 内容校验：company 事件只允许资金负向与全员工状态，不写项目制作', () => {
   const base = {
     schema_version: 1, id: 'company_fixture', name: '公司事件', category: 'budget',
