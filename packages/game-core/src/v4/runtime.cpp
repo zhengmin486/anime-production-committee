@@ -5489,6 +5489,10 @@ std::string resolve_event(const std::string& input) {
 
         // 只读 pending 里的冻结快照，不回查可能已变化的内容目录。
         const auto resolution = event::inspect(state, work_id, event_id, option_id);
+        // inspect 的 code 先于指针判空：extension / 无载荷 outsource 会带着
+        // MODE_NOT_ALLOWED 返回非空 pending/option（#122 冻结规则），不能被
+        // 静默放行为普通结算。
+        if (!resolution.code.empty()) return encode(error_body(resolution.code.c_str(), resolution.message));
         if (resolution.pending == nullptr || resolution.option == nullptr) {
             return encode(error_body(resolution.code.c_str(), resolution.message));
         }
