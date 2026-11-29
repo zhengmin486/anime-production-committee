@@ -63,6 +63,7 @@
       "sign_outsourcing",
       "start_work",
       "validate_event_catalog",
+      "validate_state",
       "view_event"
     ],
     "positions": {
@@ -1727,6 +1728,9 @@
       "committee_id",
       "state",
       "work_id"
+    ],
+    "validate_state": [
+      "valid"
     ],
     "view_event": [
       "already_viewed",
