@@ -393,6 +393,48 @@ test('项目遍历顺序不改变结算结果', () => {
   )
 })
 
+test('M3 同员工双项目争抢：唯一归属、两种胜者与输入顺序无关', () => {
+  const build = (winner) => {
+    let state = ok('initialize', { seed: 3 }).state
+    state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_z', duration_weeks: 26 }).state
+    state = addIdleSupervisor(state)
+    state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_a', duration_weeks: 26 }).state
+    state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: 'work_z' }).state
+    state = ok('assign_staff', { state, staff_id: 'staff_pm', work_id: 'work_a' }).state
+    const first = winner === 'work_a' ? 'work_z' : 'work_a'
+    state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: first }).state
+    return ok('assign_staff', { state, staff_id: 'staff_ka', work_id: winner }).state
+  }
+
+  for (const winner of ['work_a', 'work_z']) {
+    const straight = ok('advance_week', { state: build(winner) })
+    const variants = []
+    const reversedState = build(winner)
+    reversedState.works.reverse()
+    reversedState.staff.reverse()
+    variants.push(ok('advance_week', { state: reversedState }))
+    const sortedState = build(winner)
+    sortedState.works.sort((a, b) => a.id.localeCompare(b.id))
+    sortedState.staff.sort((a, b) => a.id.localeCompare(b.id))
+    variants.push(ok('advance_week', { state: sortedState }))
+
+    const straightHash = ok('hash_state', { state: straight.state }).hash
+    for (const variant of variants) {
+      assert.deepEqual(variant.report, straight.report)
+      assert.equal(ok('hash_state', { state: variant.state }).hash, straightHash)
+    }
+    assert.equal(straight.state.staff.find((member) => member.id === 'staff_ka').assignment_work_id, winner)
+    const contributions = Object.fromEntries(straight.state.works.map((work) => [
+      work.id, allItems(straight.state, work.id).flatMap((item) => item.contributors).filter((id) => id === 'staff_ka').length
+    ]))
+    const loser = winner === 'work_a' ? 'work_z' : 'work_a'
+    assert.ok(contributions[winner] > 0)
+    assert.equal(contributions[loser], 0)
+    assert.equal(straight.state.finance.balance,
+      straight.state.finance.opening_funds + straight.state.finance.entries.reduce((sum, entry) => sum + entry.amount, 0))
+  }
+})
+
 test('两个项目并存且人员归属不串项目', () => {
   let state = ok('initialize', { seed: 5 }).state
   state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_a', duration_weeks: 26 }).state
@@ -2916,9 +2958,13 @@ test('M3 sign_outsourcing：真实签约、全额预付、共享预留与失败�
   const drain = poor.finance.balance - 1
   poor.finance.entries.push({ id: 'manual.cash.drain', week: 12, work_id: null, category: 'production', amount: -drain, memo: 'fixture' })
   poor.finance.balance = 1
-  assert.equal(call('sign_outsourcing', {
+  const poorBefore = ok('hash_state', { state: poor }).hash
+  const rejected = call('sign_outsourcing', {
     state: poor, work_id: 'work_01', item_id: item.id, supplier_id: 'supplier_douga', work_total: 1, mode: 'normal'
-  }).error.code, 'INSUFFICIENT_FUNDS')
+  })
+  assert.equal(rejected.error.code, 'INSUFFICIENT_FUNDS')
+  assert.equal('state' in rejected, false)
+  assert.equal(ok('hash_state', { state: poor }).hash, poorBefore)
   assert.equal(ok('hash_state', { state }).hash, before)
 
   const emergency = ok('sign_outsourcing', {
@@ -2979,10 +3025,13 @@ test('M3 跨项目供应商竞争：周产能原子占用，终态后释放', ()
   assert.equal(first.weekly_cap, 12)
   assert.equal(second.weekly_cap, 8)
   assert.equal(second.state.contracts.reduce((sum, entry) => sum + entry.weekly_cap, 0), 20)
+  const beforeBlocked = ok('hash_state', { state: second.state }).hash
   const blocked = call('sign_outsourcing', {
     state: second.state, work_id: 'work_b', item_id: itemB.id, supplier_id: 'supplier_douga', work_total: 1, mode: 'normal'
   })
   assert.equal(blocked.error.code, 'CAPACITY_EXCEEDED')
+  assert.equal('state' in blocked, false)
+  assert.equal(ok('hash_state', { state: second.state }).hash, beforeBlocked)
 
   const expired = structuredClone(second.state)
   expired.suppliers[2].reliability = 0
@@ -3291,18 +3340,24 @@ test('sign_outsourcing：守卫齐全且失败原子', () => {
   // 上游未解锁
   const locked = outsourcedState()
   findItem(locked, 'work_01', 'ep01.storyboard').work_done = 0
+  const lockedBefore = ok('hash_state', { state: locked }).hash
   const unmet = call('sign_outsourcing', {
     state: locked, work_id: 'work_01', item_id: inbetween.id, supplier_id: 'supplier_douga', work_total: 10, mode: 'normal'
   })
   assert.equal(unmet.error?.code, 'DEPENDENCY_UNMET')
+  assert.equal('state' in unmet, false)
+  assert.equal(ok('hash_state', { state: locked }).hash, lockedBefore)
 
   // 供应商尚未解锁（第 8 周才开放的剪辑工房）
   const early = outsourcedState()
   early.suppliers.find((entry) => entry.id === 'supplier_edit').specialties = ['animation']
+  const earlyBefore = ok('hash_state', { state: early }).hash
   const notYet = call('sign_outsourcing', {
     state: early, work_id: 'work_01', item_id: inbetween.id, supplier_id: 'supplier_edit', work_total: 10, mode: 'normal'
   })
   assert.equal(notYet.error?.code, 'NOT_FOUND')
+  assert.equal('state' in notYet, false)
+  assert.equal(ok('hash_state', { state: early }).hash, earlyBefore)
 
   // 剩余周数不足以完成：不允许签下必定违约的合同
   // 剩余周数不足以完成：把 supplier 周产能压到 40 点/周，100 点需要 3 周，只剩 2 周
@@ -3311,19 +3366,25 @@ test('sign_outsourcing：守卫齐全且失败原子', () => {
   slow.capacity_per_week = 200
   slow.speed = 20
   rushed.works[0].deadline_week = 2
+  const rushedBefore = ok('hash_state', { state: rushed }).hash
   const tooLate = call('sign_outsourcing', {
     state: rushed, work_id: 'work_01', item_id: inbetween.id, supplier_id: 'supplier_douga', work_total: 100, mode: 'normal'
   })
   assert.equal(tooLate.error?.code, 'INVALID_INPUT', '需要 3 周但只剩 2 周，应拒绝签下必定违约的合同')
+  assert.equal('state' in tooLate, false)
+  assert.equal(ok('hash_state', { state: rushed }).hash, rushedBefore)
 
   // 现金不足
   const poor = outsourcedState()
   poor.finance.opening_funds = 1000
   poor.finance.balance = 1000
+  const poorBefore = ok('hash_state', { state: poor }).hash
   const noCash = call('sign_outsourcing', {
     state: poor, work_id: 'work_01', item_id: inbetween.id, supplier_id: 'supplier_douga', work_total: 100, mode: 'normal'
   })
   assert.equal(noCash.error?.code, 'INSUFFICIENT_FUNDS')
+  assert.equal('state' in noCash, false)
+  assert.equal(ok('hash_state', { state: poor }).hash, poorBefore)
 })
 
 test('sign_outsourcing：产能是供应商级共享池，排满后拒绝', () => {
@@ -3352,10 +3413,13 @@ test('sign_outsourcing：产能是供应商级共享池，排满后拒绝', () =
     state: first.state, work_id: 'work_01', item_id: 'work_01.ep01.background_b', supplier_id: 'supplier_genga', work_total: 100, mode: 'normal'
   })
   assert.equal(second.weekly_cap, 100)
+  const beforeThird = ok('hash_state', { state: second.state }).hash
   const third = call('sign_outsourcing', {
     state: second.state, work_id: 'work_01', item_id: 'work_01.ep01.background_b', supplier_id: 'supplier_genga', work_total: 33, mode: 'normal'
   })
   assert.equal(third.error?.code, 'CAPACITY_EXCEEDED', '共享池用满后不得再签')
+  assert.equal('state' in third, false)
+  assert.equal(ok('hash_state', { state: second.state }).hash, beforeThird)
 })
 
 test('外包周结算：坐标与 JS oracle 一致，正常/延误/返工区间和返工下限正确', () => {
@@ -4127,17 +4191,23 @@ test('#122 无产能/无现金：CAPACITY_EXCEEDED 与 INSUFFICIENT_FUNDS 均原
   busy = ok('sign_outsourcing', {
     state: busy, work_id: 'work_01', item_id: busyItem.id, supplier_id: 'supplier_douga', work_total: 100, mode: 'normal'
   }).state
+  const busyBefore = ok('hash_state', { state: busy }).hash
   const noCapacity = call('resolve_event', { state: busy, work_id: 'work_01', event_id: 'vendor_fixture', option_id: 'hire' })
   assert.equal(noCapacity.error.code, 'CAPACITY_EXCEEDED')
+  assert.equal('state' in noCapacity, false)
   assert.equal(busy.events.pending.length, 1)
+  assert.equal(ok('hash_state', { state: busy }).hash, busyBefore)
   const poor = build()
   const poorSum = poor.finance.entries.reduce((sum, entry) => sum + entry.amount, 0)
   poor.finance.opening_funds = -poorSum
   poor.finance.balance = 0
+  const poorBefore = ok('hash_state', { state: poor }).hash
   const noCash = call('resolve_event', { state: poor, work_id: 'work_01', event_id: 'vendor_fixture', option_id: 'hire' })
   assert.equal(noCash.error.code, 'INSUFFICIENT_FUNDS')
+  assert.equal('state' in noCash, false)
   assert.equal(poor.events.pending.length, 1)
   assert.equal(poor.contracts.length, 0)
+  assert.equal(ok('hash_state', { state: poor }).hash, poorBefore)
 })
 
 test('#122 重复处理与多项目隔离：只移除目标 pending，二次调用 NOT_FOUND', () => {

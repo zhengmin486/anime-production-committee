@@ -263,7 +263,7 @@ v4 固定九字段：`reason/weeks/final_funds/net_cash_change/total_projects/be
 
 ### 3.10 `Supplier` / `OutsourceContract` / `Partner` / `Committee` / `MarketState`
 
-`initialize_game` 实测输出：`suppliers` 含曙光作画协力/回声后期工作室/星音制作/青叶企划社四个供应商，`contracts=[]`、`committees=[]`、`market` 含 4 个初始槽位与四类热度、`partners` 含电视台/配信/出版三个初始合作方。
+`initialize_game` 实测输出：`suppliers` 含东云作画/三河作画/白鲸中割/音匠 Studio/剪辑工房/御影动画六家供应商，其中前四家开局可用，剪辑工房第 8 周、御影动画第 16 周解锁；`contracts=[]`、`committees=[]`、`market` 含 4 个初始槽位与四类热度、`partners` 含电视台/配信/出版三个初始合作方。
 
 | 聚合 | 契约形状 | 代码 | 缺口影响 |
 | --- | --- | --- | --- |

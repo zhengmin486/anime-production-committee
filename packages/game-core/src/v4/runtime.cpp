@@ -4547,27 +4547,31 @@ std::string advance_week(const std::string& input) {
 
         // ---- 阶段 5：人员经验、疲劳与红灯 ----
         Json staff_report = Json::array();
-        for (auto& member : state.staff) {
-            if (member.employment != "temporary") {
-                for (const int ability : experience_gains[member.id]) {
+        std::vector<Staff*> ordered_members;
+        for (auto& member : state.staff) ordered_members.push_back(&member);
+        std::sort(ordered_members.begin(), ordered_members.end(),
+                  [](const Staff* a, const Staff* b) { return a->id < b->id; });
+        for (Staff* member : ordered_members) {
+            if (member->employment != "temporary") {
+                for (const int ability : experience_gains[member->id]) {
                     if (ability < 0) continue;
-                    member.experience[static_cast<std::size_t>(ability)] =
-                        std::min(100, member.experience[static_cast<std::size_t>(ability)] + 1);
+                    member->experience[static_cast<std::size_t>(ability)] =
+                        std::min(100, member->experience[static_cast<std::size_t>(ability)] + 1);
                 }
             }
-            const int produced = produced_by_staff[member.id];
+            const int produced = produced_by_staff[member->id];
             if (produced > 0) {
-                member.fatigue = clamp_int(member.fatigue + kFatigueWorkGain, 0, 100);
-                member.morale = clamp_int(member.morale - kMoraleWorkPenalty, 0, 100);
+                member->fatigue = clamp_int(member->fatigue + kFatigueWorkGain, 0, 100);
+                member->morale = clamp_int(member->morale - kMoraleWorkPenalty, 0, 100);
             } else {
-                member.fatigue = clamp_int(member.fatigue - kFatigueRestLoss, 0, 100);
-                member.morale = clamp_int(member.morale + kMoraleRestGain, 0, 100);
+                member->fatigue = clamp_int(member->fatigue - kFatigueRestLoss, 0, 100);
+                member->morale = clamp_int(member->morale + kMoraleRestGain, 0, 100);
                 // INV-11：参与记录只允许是"上周"或 null。本周没产出就清空，
                 // 不能留着两周前的记录让校验器与磨合判定各说一套。
-                member.last_participation.reset();
+                member->last_participation.reset();
             }
-            staff_report.push_back(Json{{"staff_id", member.id}, {"produced", produced},
-                                        {"fatigue", member.fatigue}, {"morale", member.morale}});
+            staff_report.push_back(Json{{"staff_id", member->id}, {"produced", produced},
+                                        {"fatigue", member->fatigue}, {"morale", member->morale}});
         }
 
         // ---- 阶段 6：商业窗口、完成与交付收入 ----
