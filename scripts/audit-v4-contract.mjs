@@ -576,7 +576,8 @@ const receipts = {
   sign_outsourcing: Object.keys(outsourcingReceipt).filter((key) => key !== 'error'),
   dismiss_staff: Object.keys(dismissReceipt).filter((key) => key !== 'error'),
   lock_offer: Object.keys(lockReceipt).filter((key) => key !== 'error'),
-  hash_state: Object.keys(unwrap('hash_state', { state })).filter((key) => key !== 'error')
+  hash_state: Object.keys(unwrap('hash_state', { state })).filter((key) => key !== 'error'),
+  validate_state: Object.keys(unwrap('validate_state', { state })).filter((key) => key !== 'error')
 }
 if (viewReceipt) receipts.view_event = Object.keys(viewReceipt).filter((key) => key !== 'error')
 if (resolveReceipt) receipts.resolve_event = Object.keys(resolveReceipt).filter((key) => key !== 'error')

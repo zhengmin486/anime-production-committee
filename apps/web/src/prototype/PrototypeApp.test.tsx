@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PrototypeApp from './PrototypeApp'
 import { loadGameV4 } from '../services/gameV4'
+import { loadGameV4 as loadSavedGame } from '../services/saveGameV4'
 import type { V4GameState, V4WeekReport } from './v4Types'
 
 vi.mock('../services/gameV4', async (importOriginal) => {
@@ -25,11 +26,17 @@ vi.mock('../services/gameV4', async (importOriginal) => {
     ...actual,
     loadGameV4: async () => core,
     initializeGameV4: (seed: number) => invoke('initialize_game', { seed }),
+    validateStateV4: async (state: V4GameState) => {
+      const response = JSON.parse(core.validate_state(JSON.stringify({ state })))
+      if (response.error) throw new actual.GameV4Error(response.error.code, response.error.message)
+      if (response.valid !== true) throw new actual.GameV4Error('INVALID_RESPONSE', '规则核心未确认存档状态有效。')
+    },
     startWorkV4: (state: V4GameState, offerId: string, mode: 'contract' | 'committee', percent = 0, committeePartnerIds: string[] = []) => invoke('start_work', { state, offer_id: offerId, mode, ...(mode === 'committee' ? { percent, committee_partner_ids: committeePartnerIds } : {}) }),
     lockOfferV4: (state: V4GameState, offerId: string) => invoke('lock_offer', { state, offer_id: offerId }),
     assignStaffV4: (state: V4GameState, staffId: string, workId: string | null) => invoke('assign_staff', { state, staff_id: staffId, work_id: workId }),
     scoutV4: (state: V4GameState) => invoke('scout', { state }),
     hireCoreV4: (state: V4GameState, staffId: string) => invoke('hire_core', { state, staff_id: staffId }),
+    hireTemporaryV4: (state: V4GameState, workId: string, candidateId: string) => invoke('hire_temporary', { state, work_id: workId, candidate_id: candidateId }),
     dismissStaffV4: (state: V4GameState, staffId: string) => invoke('dismiss_staff', { state, staff_id: staffId }),
     signOutsourcingV4: (state: V4GameState, input: { workId: string; itemId: string; supplierId: string; workTotal: number; mode: 'normal' | 'emergency' }) => invoke('sign_outsourcing', { state, work_id: input.workId, item_id: input.itemId, supplier_id: input.supplierId, work_total: input.workTotal, mode: input.mode }),
     setWorkPlanV4: (state: V4GameState, workId: string, plan: Record<string, unknown>) => invoke('set_work_plan', { state, work_id: workId, plan }),
@@ -68,8 +75,14 @@ async function startFirstProject(user: ReturnType<typeof userEvent.setup>) {
   await user.click(within(drawer).getByRole('button', { name: '关闭详情' }))
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks()
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase('anime-production-committee')
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+    request.onblocked = () => resolve()
+  })
 })
 
 describe('v4 四场景接入', () => {
@@ -90,14 +103,29 @@ describe('v4 四场景接入', () => {
       await user.keyboard(String(index + 1))
       expect(within(sceneNav()).getByRole('button', { name: new RegExp(name) })).toHaveAttribute('aria-current', 'page')
       expect(within(screen.getByRole('region', { name: `${name}画面` })).queryByRole('button')).not.toBeInTheDocument()
+      expect(screen.getByRole('region', { name: `${name}画面` }).textContent).toBe('')
     }
     await openScene(user, '制作现场')
     expect(screen.getByRole('img', { name: /以办公室为蓝本的动画制作现场/ })).toBeVisible()
     await openScene(user, '会议室')
-    expect(screen.getByRole('img', { name: /投影幕布，展示柱形图、饼状图和折线图报表/ })).toBeVisible()
+    expect(screen.getByRole('img', { name: /投影幕布.*柱形图、饼状图和折线图报表/ })).toBeVisible()
     await openScene(user, '发行与市场')
     expect(screen.getByRole('img', { name: /单一发行与市场场景.*业务公告板/ })).toBeVisible()
     expect(screen.queryByRole('img', { name: /宣传海报|宣传主视觉/ })).not.toBeInTheDocument()
+  })
+
+  it('会议室画面不显示角色文字牌，交互文字只保留在侧边栏', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    await openScene(user, '会议室')
+    const frame = screen.getByRole('region', { name: '会议室画面' })
+    expect(frame.textContent).toBe('')
+    for (const label of ['制作人', '导演', '作画监督', '发行方']) {
+      expect(within(frame).queryByText(label, { exact: true })).not.toBeInTheDocument()
+    }
+    expect(within(actionPanel()).getByRole('button', { name: /处理待决议题/ })).toBeVisible()
+    expect(within(actionPanel()).getByRole('button', { name: /查看决策文件/ })).toBeVisible()
+    expect(within(actionPanel()).getByRole('button', { name: /打开周经营/ })).toBeVisible()
   })
 
   it('生产入口只在 ?view=prototype 时进入原型，默认仍是原界面', () => {
@@ -141,6 +169,26 @@ describe('v4 四场景接入', () => {
     expect(within(drawer).getByText('林监督')).toBeVisible()
     expect(within(drawer).getByRole('button', { name: '交付整部作品' })).toBeDisabled()
     expect(within(drawer).queryByRole('button', { name: /交付第.*集/ })).not.toBeInTheDocument()
+  })
+
+  it('四场景路由可保存、覆盖确认和读取存档，读取后恢复核心状态', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    await user.click(screen.getByRole('button', { name: '保存进度' }))
+    await screen.findByText('已保存到此浏览器。')
+    expect((await loadSavedGame())?.state.works).toHaveLength(0)
+
+    await startFirstProject(user)
+    await user.click(screen.getByRole('button', { name: '保存进度' }))
+    await screen.findByRole('button', { name: '确认覆盖本地存档' })
+    expect((await loadSavedGame())?.state.works).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: '取消覆盖' }))
+
+    await user.click(screen.getByRole('button', { name: '读取存档' }))
+    await user.click(screen.getByRole('button', { name: '确认读取并替换' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: '查看在制作品' })).toHaveTextContent('0'))
+    expect(screen.getByRole('button', { name: '查看公司现金' })).toHaveTextContent('¥14,000,000')
+    expect(screen.getByRole('button', { name: '查看经营周' })).toHaveTextContent('0')
   })
 
   it('锁定企划由核心扣定金，承接另行结算并显示锁定状态', async () => {
@@ -207,6 +255,21 @@ describe('v4 四场景接入', () => {
     await waitFor(() => expect(within(drawer).queryByRole('button', { name: `查看员工 ${hiredName}` })).not.toBeInTheDocument())
   })
 
+  it('临时员工从独立候选池签约到在制项目并立即进入名册', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    await startFirstProject(user)
+    await openScene(user, '办公室')
+    await user.click(within(actionPanel()).getByRole('button', { name: /查看员工与设施/ }))
+    const drawer = screen.getByRole('dialog', { name: '公司详情' })
+    const hire = within(drawer).getByRole('button', { name: '签约临时' })
+    const name = hire.closest('li')?.querySelector('strong')?.textContent
+    expect(name).toBeTruthy()
+    await user.click(hire)
+    await waitFor(() => expect(within(drawer).queryByRole('button', { name: '签约临时' })).not.toBeInTheDocument())
+    expect(within(drawer).getByRole('button', { name: `查看员工 ${name}` })).toBeVisible()
+  })
+
   it('作品资源区签约外包后读取核心合同与预付流水', async () => {
     const user = userEvent.setup()
     await renderApp()
@@ -215,12 +278,26 @@ describe('v4 四场景接入', () => {
     await user.click(within(actionPanel()).getByRole('button', { name: /打开作品详情/ }))
     const drawer = screen.getByRole('dialog', { name: '作品详情' })
     const itemSelect = within(drawer).getByRole<HTMLSelectElement>('combobox', { name: '外包工作项' })
+    const core = await loadGameV4()
+    const initial = JSON.parse(core.initialize_game(JSON.stringify({ seed: 20261127 }))).state as V4GameState
+    const started = JSON.parse(core.start_work(JSON.stringify({ state: initial, offer_id: initial.market.slots[0].id, mode: 'contract' }))).state as V4GameState
+    const startedWork = started.works[0]
+    const allItems = [...startedWork.common.items, ...startedWork.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
+    const byId = new Map(allItems.map((item) => [item.id, item]))
+    const eligibleIds = startedWork.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))
+      .filter((item) => item.outsourceable && !item.is_gate && item.work_done < item.work_total && item.deps.every((id) => {
+        const dependency = byId.get(id)
+        return dependency !== undefined && dependency.work_done * 1000 >= dependency.deliver_at * dependency.work_total
+      })).map((item) => item.id)
+    expect(Array.from(itemSelect.options).map((option) => option.value).filter(Boolean)).toEqual(eligibleIds)
     const supplierSelect = within(drawer).getByRole<HTMLSelectElement>('combobox', { name: '外包供应商' })
     const supplierOptions = Array.from(supplierSelect.options)
     const supplierId = supplierOptions.find((option) => option.value)?.value
     if (!supplierId) {
       expect(within(drawer).getByRole('button', { name: '签约并预付' })).toBeDisabled()
-      expect(within(drawer).getByText(/当前没有匹配且已解锁的供应商/)).toBeVisible()
+      expect(within(drawer).getByText(eligibleIds.length === 0
+        ? /没有依赖已解锁、未完成且未预留满的集级非门槛工作项可外包/
+        : /当前没有匹配、已解锁且仍有周产能的供应商/)).toBeVisible()
       return
     }
     await user.selectOptions(supplierSelect, supplierId)
@@ -243,6 +320,7 @@ describe('v4 四场景接入', () => {
     expect(advance).toBeEnabled()
     await user.click(advance)
     await waitFor(() => expect(screen.getByRole('button', { name: '查看经营周' })).toHaveTextContent('1'))
+    expect(within(drawer).getByRole('button', { name: /第 1 周.*正常经营/ })).toHaveAttribute('aria-pressed', 'true')
     expect(within(drawer).getByText(/第 0 周核心结算/)).toBeVisible()
     expect(within(drawer).getAllByText(/工资/).length).toBeGreaterThan(0)
     expect(within(drawer).getAllByText(/运营/).length).toBeGreaterThan(0)

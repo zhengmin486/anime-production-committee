@@ -336,7 +336,7 @@ Offer 新增：expires_week, locked_until, lock_used, deposit_paid, offer_source
 
 ## 4. 命令矩阵
 
-M0 §5 冻结 **23 条命令**。核心实际导出 **29 个绑定入口**：23 个 §5 命令均已接入、3 个测试/内部别名、3 个状态/内容工具。临时员工由 §3.12 的根 `state.temporary_candidates` 提供正常候选来源，不再使用 pool 内固定用工卡。文档命令数与实现覆盖度必须分开，不能继续使用旧的 22 条基线。
+M0 §5 冻结 **23 条命令**。核心实际导出 **30 个绑定入口**：23 个 §5 命令均已接入、3 个测试/内部别名、4 个状态/内容工具。临时员工由 §3.12 的根 `state.temporary_candidates` 提供正常候选来源，不再使用 pool 内固定用工卡。文档命令数与实现覆盖度必须分开，不能继续使用旧的 22 条基线。
 
 | # | 命令 | 入口 | 输入（实测必填） | 主要错误码（实测） | 回执（实测） | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -364,7 +364,7 @@ M0 §5 冻结 **23 条命令**。核心实际导出 **29 个绑定入口**：23 
 | 22 | `view_event(work_id, event_id)` | ✅ | `state, work_id, event_id` | `INVALID_INPUT/NOT_FOUND/COMPANY_ENDED` | `{state, viewed, already_viewed}` | `实现` |
 | 23 | `lock_offer(offer_id)` | ✅ | `state, offer_id` | `NOT_FOUND/INVALID_INPUT/INVALID_PHASE/INSUFFICIENT_FUNDS` | `{state, offer_id, deposit_paid}` | `实现`；W/W+1 有效、W+2 开局失效、终身锁定一次、定金不退（§3.12） |
 
-非 §5 命令：`hash_state(state)`（工具）、`validate_event_catalog` / `event_catalog_info`（内容工具）、`initialize` / `instantiate_work` / `set_plan`（别名）。
+非 §5 命令：`hash_state(state)`（工具）、`validate_state({state})`（只读存档校验工具）、`validate_event_catalog` / `event_catalog_info`（内容工具）、`initialize` / `instantiate_work` / `set_plan`（别名）。
 
 ### 4.1 未实现行为的回执
 
@@ -394,6 +394,10 @@ M0 §5 的 23 条命令均已有入口。`NOT_IMPLEMENTED` 不再用于非整除
 ### 4.4 `hash_state`
 
 `{hash: string}`：对 canonicalize 后的状态做确定性哈希，数组顺序无关；不参与规则。
+
+### 4.5 `validate_state`
+
+`{state}`：只读校验工具，不属于 §5 的 23 条玩家命令。先按存档结构严格 `decode_state`，再执行 `validate` 不变量校验；成功返回 `{valid: true}`，结构/类型错误返回 `INVALID_INPUT`，不变量错误返回 `INVALID_STATE`。不修改输入状态，不返回新状态，不推进周次，不产生经营效果。
 
 ---
 
@@ -444,6 +448,7 @@ report {
 | `finalize_company` | `state, result` | 结局只生成一次 |
 | `instantiate_work`（别名） | `state, work_id` | 当前别名入口 |
 | `hash_state` | `hash` | §4.4 |
+| `validate_state` | `valid` | §4.5；只读内部工具，不是玩家命令 |
 
 ### 5.3 原子性与失败后状态
 
