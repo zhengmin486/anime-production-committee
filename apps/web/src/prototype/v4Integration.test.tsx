@@ -66,6 +66,18 @@ describe('useV4Game 状态边界', () => {
     expect(result.current.busy).toBe(false)
   })
 
+  it('破产周报的回滚状态不会被公司关闭状态覆盖', async () => {
+    const { result } = renderHook(() => useV4Game())
+    await waitFor(() => expect(result.current.state).not.toBeNull())
+    await act(async () => {
+      await result.current.execute(() => Promise.resolve(bankruptResponse))
+    })
+    expect(result.current.receipts).toHaveLength(1)
+    expect(result.current.receipts[0].state).toBe('settlement_rejected')
+    expect(result.current.receipts[0].rejected?.shortfall).toBe(bankruptResponse.report?.gap)
+    expect(result.current.receipts[0].closing?.reason).toBe('bankrupt')
+  })
+
   it('交付/关闭动作报告不被误当作周报，状态仍成功提交', async () => {
     const { result } = renderHook(() => useV4Game())
     await waitFor(() => expect(result.current.state).not.toBeNull())
@@ -203,7 +215,7 @@ describe('v4Adapter 核心事实映射', () => {
     expect(receipt.closing?.reason).toBe('bankrupt')
     expect(receipt.rejected?.shortfall).toBe(bankruptResponse.report?.gap)
     expect(receipt.costLines).toEqual([])
-    expect(receipt.state).toBe('closing')
+    expect(receipt.state).toBe('settlement_rejected')
   })
 
   it('上游工作项未达标时递归标记依赖阻塞', () => {

@@ -121,6 +121,7 @@ function adaptEvent(event: V4PendingEvent) {
 
 export function refreshReceipt(state: V4GameState, receipt: WeeklyReceipt): WeeklyReceipt {
   const current = adaptReceipt(state)
+  if (receipt.state === 'settlement_rejected') return { ...receipt, closing: current.closing, event: current.event }
   return { ...receipt, state: current.state, stateNote: current.stateNote, closing: current.closing, rejected: receipt.rejected, event: current.event, nextFocus: current.nextFocus }
 }
 
@@ -160,7 +161,7 @@ function adaptReceipt(state: V4GameState, report?: V4WeekReport): WeeklyReceipt 
     return `${archived?.name ?? workId}：${status}，${rating}，${revenue}，${net}。`
   }) ?? []
   return {
-    week: state.company.week, state: closing ? 'closing' : event ? 'event_pending' : 'normal',
+    week: state.company.week, state: report?.bankrupt ? 'settlement_rejected' : closing ? 'closing' : event ? 'event_pending' : 'normal',
     stateNote: closing ? `核心状态：${state.company.status}${state.company.end_reason ? `（${state.company.end_reason}）` : ''}` : event ? '事件由 v4 核心按项目维护；查看与处理是两个独立动作。' : '核心状态正常。',
     rejected: report?.bankrupt ? { cash: report.funds.balance, requiredNextWeek: report.funds.balance + (report.gap ?? 0), shortfall: report.gap ?? 0, reason: '刚性支出预检失败，整周未提交；核心已进入破产关闭流程。' } : null,
     closing: companyClosing, headline: report ? `第 ${report.week} 周核心结算` : '尚未推进经营周', cashDelta: report?.funds.delta ?? 0,

@@ -95,6 +95,10 @@ export function hireCoreV4(state: V4GameState, staffId: string): Promise<V4State
   return stateResponse('hire_core', { state, staff_id: staffId })
 }
 
+export function hireTemporaryV4(state: V4GameState, workId: string, candidateId: string): Promise<V4StateResponse> {
+  return stateResponse('hire_temporary', { state, work_id: workId, candidate_id: candidateId })
+}
+
 export function dismissStaffV4(state: V4GameState, staffId: string): Promise<V4StateResponse> {
   return stateResponse('dismiss_staff', { state, staff_id: staffId })
 }

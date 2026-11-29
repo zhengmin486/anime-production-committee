@@ -42,11 +42,36 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
   const weeksLeft = project.deadlineWeek - company.week
   const coreProject = state.works.find((work) => work.id === project.id)!
   const coreItems = [...coreProject.common.items, ...coreProject.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
-  const outsourceItems = coreItems.filter((item) => item.work_done < item.work_total)
+  const coreItemsById = new Map(coreItems.map((item) => [item.id, item]))
+  const episodeItems = coreProject.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))
+  const reservedForItem = (itemId: string) => state.contracts
+    .filter((contract) => contract.status === 'active' && contract.item_id === itemId)
+    .reduce((sum, contract) => sum + contract.work_total - contract.work_done, 0)
+  const outsourceItems = episodeItems.filter((item) => {
+    const remaining = item.work_total - item.work_done - reservedForItem(item.id)
+    return item.outsourceable && !item.is_gate && remaining > 0 && item.deps.every((dependencyId) => {
+      const dependency = coreItemsById.get(dependencyId)
+      return dependency !== undefined && dependency.work_done * 1000 >= dependency.deliver_at * dependency.work_total
+    })
+  })
   const outsourceItem = outsourceItems.find((item) => item.id === outsourceItemId) ?? outsourceItems[0]
-  const outsourceSuppliers = state.suppliers.filter((supplier) => supplier.unlocked_week <= company.week && supplier.specialties.includes(outsourceItem?.ability ?? 'planning'))
+  const outsourceSuppliers = state.suppliers.filter((supplier) => {
+    const reserved = state.contracts
+      .filter((contract) => contract.status === 'active' && contract.supplier_id === supplier.id)
+      .reduce((sum, contract) => sum + contract.weekly_cap, 0)
+    return outsourceItem !== undefined
+      && supplier.unlocked_week <= company.week
+      && supplier.specialties.includes(outsourceItem.ability)
+      && supplier.capacity_per_week > reserved
+  })
   const outsourceSupplier = outsourceSuppliers.find((supplier) => supplier.id === outsourceSupplierId) ?? outsourceSuppliers[0]
-  const outsourceRemaining = outsourceItem ? outsourceItem.work_total - outsourceItem.work_done : 0
+  const outsourceRemaining = outsourceItem ? outsourceItem.work_total - outsourceItem.work_done - reservedForItem(outsourceItem.id) : 0
+  const availableCapacity = outsourceSupplier
+    ? outsourceSupplier.capacity_per_week - state.contracts
+      .filter((contract) => contract.status === 'active' && contract.supplier_id === outsourceSupplier.id)
+      .reduce((sum, contract) => sum + contract.weekly_cap, 0)
+    : 0
+  const maximumOutsource = Math.max(0, Math.min(outsourceRemaining, availableCapacity))
   const deliverable = [...coreProject.common.items, ...coreProject.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))].filter((item) => item.is_gate).every((item) => BigInt(item.work_done) * 1000n >= BigInt(item.deliver_at) * BigInt(item.work_total))
   const gateItems = episode.workItems.filter((item) => item.isGate)
 
@@ -56,6 +81,8 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
     setOutsourceAmount(1)
     setOutsourceMode('normal')
   }, [project.id])
+
+  useEffect(() => setOutsourceAmount(1), [outsourceItem?.id])
 
   useEffect(() => {
     const target = document.querySelector<HTMLElement>(`[data-work-focus="${focus}"]`)
@@ -204,13 +231,13 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
             if (!outsourceItem || !outsourceSupplier) return
             if (await execute(() => signOutsourcingV4(state, { workId: project.id, itemId: outsourceItem.id, supplierId: outsourceSupplier.id, workTotal: outsourceAmount, mode: outsourceMode }))) setOutsourceAmount(1)
           }}>
-            <label>工作项<select aria-label="外包工作项" value={outsourceItem?.id ?? ''} onChange={(event) => { setOutsourceItemId(event.target.value); setOutsourceSupplierId('') }}>{outsourceItems.map((item) => <option key={item.id} value={item.id}>{itemOf(item.key)?.name ?? item.key} · 剩余 {item.work_total - item.work_done}</option>)}</select></label>
+            <label>工作项<select aria-label="外包工作项" value={outsourceItem?.id ?? ''} onChange={(event) => { setOutsourceItemId(event.target.value); setOutsourceSupplierId('') }}>{outsourceItems.map((item) => <option key={item.id} value={item.id}>{itemOf(item.key)?.name ?? item.key} · 剩余 {item.work_total - item.work_done - reservedForItem(item.id)}</option>)}</select></label>
             <label>供应商<select aria-label="外包供应商" value={outsourceSupplier?.id ?? ''} onChange={(event) => setOutsourceSupplierId(event.target.value)}>{outsourceSuppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name} · 周产能 {supplier.capacity_per_week}</option>)}</select></label>
-            <label>工作量<input aria-label="外包工作量" type="number" min={1} max={Math.max(1, outsourceRemaining)} value={outsourceAmount} onChange={(event) => setOutsourceAmount(Number(event.target.value))} /></label>
+            <label>工作量<input aria-label="外包工作量" type="number" min={1} max={Math.max(1, maximumOutsource)} value={outsourceAmount} onChange={(event) => setOutsourceAmount(Number(event.target.value))} /></label>
             <label>模式<select aria-label="外包模式" value={outsourceMode} onChange={(event) => setOutsourceMode(event.target.value as 'normal' | 'emergency')}><option value="normal">正常</option><option value="emergency">应急加急</option></select></label>
-            <button className="button primary" disabled={busy || !outsourceItem || !outsourceSupplier || !Number.isInteger(outsourceAmount) || outsourceAmount < 1 || outsourceAmount > outsourceRemaining || coreProject.status !== 'producing' || state.company.status !== 'running'}>签约并预付</button>
+            <button className="button primary" disabled={busy || !outsourceItem || !outsourceSupplier || !Number.isInteger(outsourceAmount) || outsourceAmount < 1 || outsourceAmount > maximumOutsource || coreProject.status !== 'producing' || state.company.status !== 'running'}>签约并预付</button>
           </form>
-          <p className="proto-footnote">{outsourceItems.length === 0 ? '没有未完成工作项可外包。' : outsourceSuppliers.length === 0 ? '当前没有匹配且已解锁的供应商。' : '依赖解锁、剩余可外包量、共享产能、报价与全额预付均由核心校验；失败不会写入合同或扣款。'}计划中的外包策略当前仍只由核心保存。</p>
+          <p className="proto-footnote">{outsourceItems.length === 0 ? '没有依赖已解锁、未完成且未预留满的集级非门槛工作项可外包。' : outsourceSuppliers.length === 0 ? '当前没有匹配、已解锁且仍有周产能的供应商。' : `仅列出核心允许外包的集级非门槛工作项；当前最多可签 ${maximumOutsource} 点，报价与全额预付仍由核心校验。`}计划中的外包策略当前仍只由核心保存。</p>
         </Panel>
       </section>
     </div>
