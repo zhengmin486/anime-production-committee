@@ -86,7 +86,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | `Supplier` | id, name, specialties, capacity_per_week, quality, speed, price_per_unit, reliability, unlocked_week | — | 目录只增不改 |
 | `OutsourceContract` | id, supplier_id, work_id, episode_id, item_id, ability, mode, work_total, work_done, weekly_cap, fee_total, fee_paid, signed_week, due_week, status | — | item 属于同一 work，且只能是 `outsourceable=true` 的 episode 非 gate 项；Σactive weekly_cap ≤ supplier 容量 |
 | `Partner` | id, name, type, channels, prestige, relationship, history, status | — | 渠道唯一 |
-| `Committee` | id, work_id, members, formed_week, status | closed_week | 一成员一渠道，bd 不挂成员 |
+| `Committee` | id, work_id, members, formed_week, status | closed_week；成员 share_bps | 一成员一渠道，bd 不挂成员；新成员 share_bps∈[0,10000]，外部份额+公司 percent×100=10000；旧成员仅可全体同时缺省 |
 | `MarketState` | heat, slots, refresh_week, competitors | custom_offer, proposal, last_competition_round | `market.slots ≤ 4`；初始生成 4 个企划，每周只补空槽；自定/提案为独立槽；Offer 生命周期字段见 §14.13 |
 | `Recruitment` | pool, free_pool, pity, last_scout_week | — | Staff 唯一持有；pool 只含 `origin="regular"\|"scout"` 的核心候选，free_pool 仅含 `origin="regular"` 的回池核心候选；详见 §14.13 |
 | `temporary_candidates`（根数组） | PoolCandidate[] | 数组可为空 | Staff 唯一持有；0..1 项，每项 `{staff, expires_week:null, origin:"temporary"}` 且 `staff.employment="temporary"`；独立展示、每周刷新；旧 v4 存档迁移见 §8.3 |
@@ -94,7 +94,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | `EventState` | pending[], last_event_week, per_work | pending 数组可为空 | 每条待处理事件带 work_id/event_id/triggered_week/viewed；viewed 缺失即非法输入，不静默当未查看（§14.12）；pending 中每项目至多一条；不同项目可同周各有事件；last_event_week 不得充当全局单槽 |
 | `Archive` | works: WorkRecord[], series: Series[] | company_result | WorkRecord 只追加；系列按 IP 追加作品并单调推进 last_week |
 
-**Archive 当前冻结口径**：`WorkRecord` 的 31 个根字段及其嵌套 `quality/channel_breakdown/finance_summary/episodes/team` 形状以 `docs/v4-contract-shape.json` 与 `docs/DATA_DICTIONARY_V4.md` §3.9 为准。系列来源链为 `OfferSnapshot.ip_id → Project.ip_id → WorkRecord.ip_id → Archive.series`；`completed/deadline/company_closed` 交付结算与 WorkRecord 同次原子写入系列，`aborted` 保留 WorkRecord 但不写系列。首次交付冻结系列标题，后续同 IP 交付只追加 `works` 并更新 `last_week`；不同 IP 不按标题合并。`finance_summary.profit = contract_received - contract_refund + commercial_share + success_reward - investment_paid - total_costs`，不重复扣除已计入 `costs.penalty` 的扣罚。
+**Archive 当前冻结口径**：`WorkRecord` 有 32 个必填根字段；M4 新结算可再成组出现 `commercial_allocations/fixed_prelaunch_cost/fixed_prelaunch_cost_paid/fixed_prelaunch_cost_waived` 四个可选根字段，旧 Archive 保持 32 字段。根字段及嵌套 `quality/channel_breakdown/finance_summary/episodes/team` 形状以 `docs/v4-contract-shape.json` 与 `docs/DATA_DICTIONARY_V4.md` §3.9 为准。系列来源链为 `OfferSnapshot.ip_id → Project.ip_id → WorkRecord.ip_id → Archive.series`；`completed/deadline/company_closed` 交付结算与 WorkRecord 同次原子写入系列，`aborted` 保留 WorkRecord 但不写系列。首次交付冻结系列标题，后续同 IP 交付只追加 `works` 并更新 `last_week`；不同 IP 不按标题合并。`finance_summary.profit = contract_received - contract_refund + commercial_share + success_reward - investment_paid - total_costs`，不重复扣除已计入 `costs.penalty` 的扣罚。
 
 ---
 
@@ -114,7 +114,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | INV-10 | 同一周一名员工只有一个归属；临时人员归属恒等于合同项目 | INVALID_STATE |
 | INV-11 | `last_participation.week` ∈ {`week-1`, null} | INVALID_STATE |
 | INV-12 | `contributors` 只增不删、无重复、只含历史上实际参与过该工作项的员工；历史引用不要求其仍在当前 Staff 名册 | INVALID_STATE |
-| INV-13 | 委员会成员不重复、渠道不重复、`bd` 不挂成员 | INVALID_STATE |
+| INV-13 | 委员会成员不重复、渠道不重复、`bd` 不挂成员；成员 share_bps 只能全体同时携带或同时缺省，携带时外部份额与公司 percent×100 合计 10000 bps | INVALID_STATE |
 | INV-14 | contract ⇒ `investment.percent=0 ∧ paid=0 ∧ committee_id=null`；committee ⇒ percent ∈ {10..100} 且 committee_id≠null | INVALID_STATE |
 | INV-15 | `allowed_modes`：普通企划含 contract 与 committee；原创仅 committee | INVALID_STATE |
 | INV-16 | `balance = opening_funds + Σ entries.amount` | INVALID_STATE |
@@ -123,7 +123,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | INV-19 | 同一供应商 `Σ active 合同 weekly_cap ≤ capacity_per_week` | CAPACITY_EXCEEDED |
 | INV-20 | 合同 `item_id` 属于同一 `work_id`；累计交付不超过该项 `work_total` | INVALID_STATE |
 | INV-21 | `running ⇒ week < 520`；`week` 只由 `advance_week` 改变 | INVALID_PHASE |
-| INV-22 | Archive 根字段齐全；WorkRecord 32 字段载荷（含 outsourcing_summary）、质量/评级、渠道与财务对账合法且按结束周追加、id 唯一；aborted 记录 status=ABORTED、aborted_week=end_week、penalty_paid 与 finance_summary.penalty 一致，且不进入 Series；Series 的 ip_id 唯一，作品引用存在且 IP 一致、仅归属一个系列、按交付周追加，last_week 等于最后交付周；带 ip_id 的已交付作品必须归属系列；company_result 与公司状态及 Archive 统计一致 | INVALID_STATE |
+| INV-22 | Archive 根字段齐全；WorkRecord 32 必填字段（含 outsourcing_summary）+4 可选 M4 字段整组校验、逐伙伴分账/固定成本已付豁免/渠道费/质量/评级/财务对账合法且按结束周追加、id 唯一；aborted 记录 status=ABORTED、aborted_week=end_week、penalty_paid 与 finance_summary.penalty 一致，且不进入 Series；Series 的 ip_id 唯一，作品引用存在且 IP 一致、仅归属一个系列、按交付周追加，last_week 等于最后交付周；带 ip_id 的已交付作品必须归属系列；company_result 与公司状态及 Archive 统计一致 | INVALID_STATE |
 | INV-23 | `events.pending[]` 可同时包含多个项目事件；每条带 `work_id/event_id/triggered_week/viewed`，pending 中每项目至多一条；同一项目每周最多触发一个；未查看事件阻塞推进，已查看未处理事件不阻塞；`last_event_week` 不得全局限流；事件不得覆盖/丢弃 | INVALID_STATE |
 | INV-24 | `market.slots ≤ 4`，初始生成 4；每周只补空槽且至少 2 个可立即承接；自定/提案槽与市场槽、历史 id 互斥；同一企划 id 终身唯一，不得删除后再生成绕过锁定历史 | INVALID_STATE |
 | INV-25 | `running` 时 `Finance.balance ≥ 0`；`bankrupt` 的 `closing/ended` 允许负余额以保留未豁免债务。刚性支出预检不足时回滚并直接破产，不记录负现金欠付，不得以 `solvency.state="crisis"` 绕过 | INVALID_STATE |
@@ -664,9 +664,12 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 新增概念输入 fixed_prelaunch_cost（开播前固定宣发/母版等前置费用）与 channel_overhead_bps（通用渠道抽成，万分比）。
 - 非BD渠道毛收入扣除适用前置商业成本与渠道费用后形成净商业池，再按投资比例分配；通用渠道抽成与逐渠道代理费不得重复计取同一费用。
 - BD/DVD继续按 DEC-BD-001 独立处理，不重复扣作委员会前置成本。
-- 具体字段、支付时点、Finance/Archive映射和完整对账仍待实现。
+- 新立项在 `start_work` 将 `fixed_prelaunch_cost`（默认制作费 10%）与完整六渠道 `channel_overhead_bps` 成对冻结进 `Project.offer`；两个字段同时缺省的旧快照保留迁移前两份额、无新增成本行为，不追溯补扣；只缺一个字段属于非法快照。
+- 新委员会成员全部携带 `share_bps`，外部份额与公司 `investment.percent×100` 合计 10000；旧委员会成员全体缺省时继续公司/委员会聚合两份额，不允许混合形状。委员会份额形状必须与所属 Project.offer 或 Archive 的 M4 商业输入版本一致；新项目配旧委员会、旧项目配新委员会均拒绝。
+- 固定成本进入发行准备时只记一条 `distribution` 负流水，同时从非 BD 净池扣除一次；代理费替代通用抽成，不叠加。破产/第 520 周终局现金不足时记录名义、已付、豁免金额，池成本只扣已付部分，不产生负现金（局部 ASSUMPTION，沿用 #120）；正常交付现金不足仍原子拒绝。
+- 回执与 Archive 记录 `commercial_allocations{participant_id,share_bps,amount}`、固定成本三额，以及渠道 `channel_fee_permille/channel_fee`。分配按 participant_id 排序，Σamount=committee_pool、Σshare_bps=10000；已付+豁免=名义成本；旧 Archive 可整体缺省四个 M4 根字段。
 
-> **2026-11-27 实现边界：** 当前两份额净池已实现最大余数法，以 `company.id/committee_id` 字典序打破并列；公司所得再按非 BD 渠道净额权重与上限拆分，逐渠道不超过净额且合计精确回到公司份额，BD 所得独立保留。`fixed_prelaunch_cost` 与 `channel_overhead_bps` 的输入、支付和财务映射仍未实现，不得把整数分账实现表述为完整前置成本结算。
+> **M4 实现边界：** 新委员会按逐伙伴最大余数法，旧委员会保留 `company.id/committee_id` 两份额；公司所得再按非 BD 渠道净额权重与上限拆分，逐渠道不超过净额且合计精确回到公司份额，BD 所得独立保留。固定成本按非 BD 净额权重和上限拆分到渠道，`gross=channel_fee+fixed_cost_share+net`；现金与池使用同一笔实付成本，不建平行账本。
 
 #### 14.14.3 企划市场槽位边界
 
@@ -753,9 +756,9 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 六渠道参数详见 DECISION_LOG §22.3；TV倍率只作用国内配信、玩具/周边、音乐、BD/DVD。OVA电视播出收入为0；剧场版不计算电视播出版权收入，改按独立票房收入结算，票房公式待标定。
 - RepFactor T0 0.90至T7 1.25；HeatFactor 0.75–1.45；GenreWeight 0.80–1.30。具体曲线与题材矩阵待标定。
 - fixed_prelaunch_cost 默认制作费10%，按类型×规模可固定覆盖；项目交付通过进入发行准备时一次性扣除，取消/中止不退。Finance现金扣款与净商业池成本扣除是同一笔成本的两个视角，不得重复扣款。
-- 电视播出、BD/DVD渠道抽成均0 bps；BD/DVD毛收入50%直接归制作公司。外部代理费率替代对应渠道 channel_overhead_bps，二者互斥。
+- 电视播出、BD/DVD 的 Offer 渠道抽成均 0 bps；BD/DVD 毛收入 50% 直接归制作公司。外部代理费率替代对应渠道 channel_overhead_bps，二者互斥；TV 外部代理费可以非零。
 
-> **2026-11-27 实现边界：** 自然补位企划已提供六个合法渠道潜力，`channels_baseline=["bd_dvd"]`，并允许承制/委员会模式；潜力比例 2000/1200/1000/500/500/400‰ 沿用原创草稿占位基线，待 #59/M7 标定，不代表六渠道收入模型或经济平衡已完成。完整六渠道参数曲线、`fixed_prelaunch_cost`、通用渠道抽成及财务映射仍按上节边界保留为实现缺口。
+> **M4 实现边界：** 自然补位企划已提供六个合法渠道潜力，`channels_baseline=["bd_dvd"]`，并允许承制/委员会模式；潜力比例 2000/1200/1000/500/500/400‰ 沿用原创草稿占位基线，待 #59/M7 标定，不代表六渠道收入模型或经济平衡已完成。`fixed_prelaunch_cost`、通用渠道抽成、代理费互斥及财务映射已按 §14.14.2 实现；完整六渠道参数曲线与经济平衡仍待标定。
 
 #### 14.15.3 特殊商业机会与设施阶梯
 

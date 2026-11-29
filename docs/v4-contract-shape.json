@@ -159,7 +159,8 @@
     ],
     "state.committees[].members[]": [
       "channel",
-      "partner_id"
+      "partner_id",
+      "share_bps"
     ]
   },
   "reserved_fields": [
@@ -715,11 +716,15 @@
       "bd_revenue",
       "channels",
       "committee_pool",
+      "commercial_allocations",
       "commercial_revenue",
       "commercial_share",
       "company_received",
       "contract_refund",
       "end_reason",
+      "fixed_prelaunch_cost",
+      "fixed_prelaunch_cost_paid",
+      "fixed_prelaunch_cost_waived",
       "forced",
       "gate_completion_permille",
       "investor_share",
@@ -741,6 +746,8 @@
     ],
     "report.settlements[].channels[]": [
       "agency_fee_permille",
+      "channel_fee",
+      "channel_fee_permille",
       "company_received",
       "gross",
       "heat_factor",
@@ -752,6 +759,11 @@
       "revenue",
       "tv_multiplier",
       "window"
+    ],
+    "report.settlements[].commercial_allocations[]": [
+      "amount",
+      "participant_id",
+      "share_bps"
     ],
     "state.archive.company_result": [
       "best_work_id",
@@ -775,6 +787,7 @@
       "bd_gross",
       "bd_revenue",
       "channel_breakdown",
+      "commercial_allocations",
       "commercial_revenue",
       "committee_pool",
       "company_received",
@@ -782,6 +795,9 @@
       "end_week",
       "episodes",
       "finance_summary",
+      "fixed_prelaunch_cost",
+      "fixed_prelaunch_cost_paid",
+      "fixed_prelaunch_cost_waived",
       "forced",
       "gate_completion_permille",
       "genre",
@@ -806,6 +822,8 @@
     ],
     "state.archive.works[].channel_breakdown[]": [
       "agency_fee_permille",
+      "channel_fee",
+      "channel_fee_permille",
       "company_received",
       "gross",
       "heat_factor",
@@ -817,6 +835,11 @@
       "revenue",
       "tv_multiplier",
       "window"
+    ],
+    "state.archive.works[].commercial_allocations[]": [
+      "amount",
+      "participant_id",
+      "share_bps"
     ],
     "state.archive.works[].episodes[]": [
       "id",
@@ -883,7 +906,8 @@
     ],
     "state.committees[].members[]": [
       "channel",
-      "partner_id"
+      "partner_id",
+      "share_bps"
     ],
     "state.company.reputation_log[]": [
       "after",
@@ -964,6 +988,7 @@
       "allowed_modes",
       "audience_base",
       "blueprint_id",
+      "channel_overhead_bps",
       "channel_potentials",
       "channels_baseline",
       "commercial_potential",
@@ -976,6 +1001,7 @@
       "duration_weeks",
       "episode_count",
       "expires_week",
+      "fixed_prelaunch_cost",
       "genre",
       "id",
       "ip_id",
@@ -991,6 +1017,14 @@
       "style",
       "target_quality",
       "workload_scale_permille"
+    ],
+    "state.works[].offer.channel_overhead_bps": [
+      "bd_dvd",
+      "domestic_streaming",
+      "merchandise",
+      "music",
+      "overseas",
+      "tv"
     ],
     "state.works[].offer.channel_potentials": [
       "bd_dvd",
@@ -1280,7 +1314,8 @@
     ],
     "state.committees[].members[]": [
       "channel",
-      "partner_id"
+      "partner_id",
+      "share_bps"
     ],
     "state.partners[]": [
       "channels",
@@ -1959,7 +1994,7 @@
     "hash_normalizes_partner_and_committee_order": true
   },
   "archive_contract": {
-    "work_record_root_field_count": 32,
+    "work_record_root_field_count": 36,
     "work_record_shape": "state.archive.works[]",
     "series_source": "OfferSnapshot.ip_id -> Project.ip_id -> WorkRecord.ip_id -> Archive.series",
     "series_write": "completed/deadline/company_closed 交付结算与 WorkRecord 同次原子提交；aborted 保留 WorkRecord 但不写 series",

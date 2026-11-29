@@ -23,6 +23,12 @@ export interface V4Quality {
   mean: number
 }
 
+export interface V4CommercialAllocation {
+  participant_id: string
+  share_bps: number
+  amount: number
+}
+
 export interface V4ChannelRevenue {
   window: V4Window
   potential: number
@@ -31,6 +37,8 @@ export interface V4ChannelRevenue {
   reputation_factor: number
   tv_multiplier: number
   agency_fee_permille: number
+  channel_fee_permille?: number
+  channel_fee?: number
   gross: number
   net: number
   revenue: number
@@ -98,6 +106,10 @@ export interface V4WorkRecord {
   company_received: number
   finance_summary: V4FinanceSummary
   channel_breakdown: V4ChannelRevenue[]
+  commercial_allocations?: V4CommercialAllocation[]
+  fixed_prelaunch_cost?: number
+  fixed_prelaunch_cost_paid?: number
+  fixed_prelaunch_cost_waived?: number
   episodes: V4EpisodeRecord[]
   team: V4TeamMember[]
   outsourcing_summary: V4OutsourcingSummary
@@ -145,7 +157,27 @@ const nullableText = (value: unknown): value is string | null => value === null 
 const unique = (values: readonly string[]) => new Set(values).size === values.length
 const exactFields = (value: unknown, fields: readonly string[]): value is Record<string, unknown> => isRecord(value)
   && Object.keys(value).length === fields.length && fields.every((field) => Object.hasOwn(value, field))
+const exactFieldsWithOptional = (value: unknown, required: readonly string[], optional: readonly string[]): value is Record<string, unknown> => {
+  if (!isRecord(value) || !required.every((field) => Object.hasOwn(value, field))) return false
+  const allowed = new Set([...required, ...optional])
+  return Object.keys(value).every((field) => allowed.has(field))
+}
 const arrayOf = <T>(value: unknown, guard: (item: unknown) => item is T): value is T[] => Array.isArray(value) && value.every(guard)
+const largestRemainder = (weights: readonly number[], total: number): bigint[] => {
+  const weightSum = weights.reduce((sum, weight) => sum + BigInt(weight), 0n)
+  const shares = weights.map(() => 0n)
+  const pool = BigInt(total)
+  if (pool === 0n || weightSum === 0n) return shares
+  const remainders = weights.map((weight, index) => {
+    const numerator = BigInt(weight) * pool
+    shares[index] = numerator / weightSum
+    return { remainder: numerator % weightSum, index }
+  })
+  const assigned = shares.reduce((sum, share) => sum + share, 0n)
+  remainders.sort((a, b) => a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1)
+  for (let i = 0; i < Number(pool - assigned); i++) shares[remainders[i].index] += 1n
+  return shares
+}
 
 const ratingOf = (score: number): V4WorkRating => score >= 85 ? 'S' : score >= 75 ? 'A' : score >= 65 ? 'B' : score >= 50 ? 'C' : 'D'
 
@@ -156,14 +188,32 @@ export const isV4Quality = (value: unknown): value is V4Quality => {
     && score(value.mean) && value.mean === Math.round(V4_DIMENSIONS.reduce((sum, dimension) => sum + (dims[dimension] as number), 0) / 6)
 }
 
-const isV4ChannelRevenue = (value: unknown): value is V4ChannelRevenue => exactFields(value,
-  ['window', 'potential', 'quality_factor', 'heat_factor', 'reputation_factor', 'tv_multiplier', 'agency_fee_permille', 'gross', 'net', 'revenue', 'company_received', 'owner'])
-  && choice(value.window, V4_WINDOWS) && integer(value.potential)
-  && integer(value.quality_factor, 0, 1040) && integer(value.heat_factor, 0, 2000)
-  && integer(value.reputation_factor, 0, 2000) && integer(value.tv_multiplier, 0, 2000)
-  && integer(value.agency_fee_permille, 0, 1000) && integer(value.gross) && integer(value.net, 0, value.gross as number)
-  && integer(value.revenue) && value.revenue === value.gross && integer(value.company_received, 0, value.net as number)
-  && (value.window === 'bd_dvd' ? value.owner === 'company' : value.owner === 'committee_pool')
+const isV4ChannelRevenue = (value: unknown): value is V4ChannelRevenue => {
+  if (!exactFieldsWithOptional(value,
+    ['window', 'potential', 'quality_factor', 'heat_factor', 'reputation_factor', 'tv_multiplier', 'agency_fee_permille', 'gross', 'net', 'revenue', 'company_received', 'owner'],
+    ['channel_fee_permille', 'channel_fee'])) return false
+  const hasFeeRate = Object.hasOwn(value, 'channel_fee_permille')
+  const hasFee = Object.hasOwn(value, 'channel_fee')
+  return hasFeeRate === hasFee
+    && choice(value.window, V4_WINDOWS) && integer(value.potential)
+    && integer(value.quality_factor, 0, 1040) && integer(value.heat_factor, 0, 2000)
+    && integer(value.reputation_factor, 0, 2000) && integer(value.tv_multiplier, 0, 2000)
+    && integer(value.agency_fee_permille, 0, 1000) && integer(value.gross) && integer(value.net, 0, value.gross as number)
+    && integer(value.revenue) && value.revenue === value.gross && integer(value.company_received, 0, value.net as number)
+    && (value.window === 'bd_dvd' ? value.owner === 'company' : value.owner === 'committee_pool')
+    && (!hasFeeRate || (integer(value.channel_fee_permille, 0, 10000)
+      && integer(value.channel_fee, 0, value.gross as number)
+      && (value.window === 'bd_dvd'
+        ? value.channel_fee_permille === 0 && value.channel_fee === 0
+        : value.window !== 'tv' || value.agency_fee_permille > 0
+          || (value.channel_fee_permille === 0 && value.channel_fee === 0))
+      && BigInt(value.channel_fee) === BigInt(value.gross) * BigInt(value.channel_fee_permille) / 10000n
+      && (value.agency_fee_permille === 0 || value.channel_fee_permille === value.agency_fee_permille * 10)))
+}
+
+const isV4CommercialAllocation = (value: unknown): value is V4CommercialAllocation => exactFields(value,
+  ['participant_id', 'share_bps', 'amount']) && isText(value.participant_id)
+  && integer(value.share_bps, 0, 10000) && integer(value.amount, 0)
 
 const isV4FinanceSummary = (value: unknown): value is V4FinanceSummary => exactFields(value,
   ['contract_received', 'contract_refund', 'investment_paid', 'commercial_share', 'bd_revenue', 'success_reward', 'penalty', 'costs', 'total_costs', 'profit'])
@@ -180,11 +230,12 @@ const isV4TeamMember = (value: unknown): value is V4TeamMember => exactFields(va
   && isText(value.id) && isText(value.name) && choice(value.role, V4_STAFF_ROLES)
 
 export const isV4WorkRecord = (value: unknown): value is V4WorkRecord => {
-  if (!exactFields(value, ['id', 'ip_id', 'offer_id', 'name', 'source', 'genre', 'scale', 'mode', 'investment_percent',
+  if (!exactFieldsWithOptional(value, ['id', 'ip_id', 'offer_id', 'name', 'source', 'genre', 'scale', 'mode', 'investment_percent',
     'start_week', 'end_week', 'end_reason', 'status', 'forced',
     'gate_completion_permille', 'aborted_week', 'penalty_paid', 'quality', 'quality_score', 'rating',
     'commercial_revenue', 'bd_gross', 'bd_revenue', 'committee_pool', 'investor_share', 'company_received', 'finance_summary',
-    'channel_breakdown', 'episodes', 'team', 'outsourcing_summary', 'rules_status'])) return false
+    'channel_breakdown', 'episodes', 'team', 'outsourcing_summary', 'rules_status'],
+  ['commercial_allocations', 'fixed_prelaunch_cost', 'fixed_prelaunch_cost_paid', 'fixed_prelaunch_cost_waived'])) return false
   const outsourcing = value.outsourcing_summary as unknown as V4OutsourcingSummary
   if (!isText(value.id) || !nullableText(value.ip_id) || !isText(value.offer_id) || !isText(value.name)
     || !choice(value.source, V4_WORK_SOURCES) || !isText(value.genre)
@@ -211,6 +262,9 @@ export const isV4WorkRecord = (value: unknown): value is V4WorkRecord => {
     || !integer(outsourcing.spend, 0)
     || outsourcing.failed > outsourcing.contracts
     || value.rules_status !== 'placeholder') return false
+  const m4Fields = ['commercial_allocations', 'fixed_prelaunch_cost', 'fixed_prelaunch_cost_paid', 'fixed_prelaunch_cost_waived']
+  const m4Count = m4Fields.filter((field) => Object.hasOwn(value, field)).length
+  if (m4Count !== 0 && m4Count !== m4Fields.length) return false
   if (value.finance_summary.penalty !== value.penalty_paid || value.finance_summary.bd_revenue !== value.bd_revenue) return false
   if ((value.finance_summary.costs.outsourcing ?? 0) !== outsourcing.spend) return false
   if (value.end_reason === 'completed' && (value.forced || value.gate_completion_permille !== 1000)) return false
@@ -223,7 +277,31 @@ export const isV4WorkRecord = (value: unknown): value is V4WorkRecord => {
   if (committeePool !== value.committee_pool) return false
   if (value.investor_share !== committeePool - (value.finance_summary.commercial_share - value.bd_revenue)) return false
   if (value.finance_summary.commercial_share + value.finance_summary.success_reward !== value.company_received) return false
-  return true
+  if (m4Count === 0) return value.channel_breakdown.every((line) =>
+    !Object.hasOwn(line, 'channel_fee_permille') && !Object.hasOwn(line, 'channel_fee'))
+  if (!integer(value.fixed_prelaunch_cost) || !integer(value.fixed_prelaunch_cost_paid, 0, value.fixed_prelaunch_cost)
+    || !integer(value.fixed_prelaunch_cost_waived)
+    || value.fixed_prelaunch_cost_paid + value.fixed_prelaunch_cost_waived !== value.fixed_prelaunch_cost
+    || !arrayOf(value.commercial_allocations, isV4CommercialAllocation)) return false
+  const allocations = value.commercial_allocations
+  if (!unique(allocations.map(({ participant_id }) => participant_id))
+    || allocations.some((entry, index) => index > 0 && entry.participant_id <= allocations[index - 1].participant_id)) return false
+  const allocationSum = allocations.reduce((sum, entry) => sum + entry.amount, 0)
+  const shareSum = allocations.reduce((sum, entry) => sum + entry.share_bps, 0)
+  if (!Number.isSafeInteger(allocationSum) || !Number.isSafeInteger(shareSum) || allocationSum !== value.committee_pool) return false
+  if (value.mode === 'contract' ? allocations.length !== 0 : shareSum !== 10000) return false
+  const expectedAllocations = largestRemainder(allocations.map((entry) => entry.share_bps), value.committee_pool)
+  if (expectedAllocations.some((amount, index) => amount !== BigInt(allocations[index].amount))) return false
+  const companyAmount = value.finance_summary.commercial_share - value.bd_revenue
+  if (value.mode === 'committee' && !allocations.some((entry) =>
+    entry.share_bps === Number(value.investment_percent) * 100 && entry.amount === companyAmount)) return false
+  if ((value.finance_summary.costs.distribution ?? 0) < value.fixed_prelaunch_cost_paid) return false
+  if (!value.channel_breakdown.every((line) => Object.hasOwn(line, 'channel_fee_permille') && Object.hasOwn(line, 'channel_fee'))) return false
+  const fixedDeduction = value.channel_breakdown.filter(({ window }) => window !== 'bd_dvd')
+    .reduce((sum, line) => sum + line.gross - (line.channel_fee ?? 0) - line.net, 0)
+  const availableForFixed = value.channel_breakdown.filter(({ window }) => window !== 'bd_dvd')
+    .reduce((sum, line) => sum + line.gross - (line.channel_fee ?? 0), 0)
+  return fixedDeduction === Math.min(value.fixed_prelaunch_cost_paid, availableForFixed)
 }
 
 export const isV4CompanyResult = (value: unknown): value is V4CompanyResult => exactFields(value,

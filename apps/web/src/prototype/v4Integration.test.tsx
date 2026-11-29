@@ -3,7 +3,7 @@ import { act, render, renderHook, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useV4Game } from './useV4Game'
-import { saveGameV4 } from '../services/saveGameV4'
+import { loadGameV4, saveGameV4 } from '../services/saveGameV4'
 import { adaptReceipt, adaptV4State } from './v4Adapter'
 import { FinanceArchive } from './FinanceArchive'
 import { ReleaseStatus } from './MarketBusiness'
@@ -28,20 +28,36 @@ vi.mock('../services/gameV4', async (importOriginal) => {
 const require = createRequire(import.meta.url)
 const createV4 = require('../../../../build/v4/v4.mjs').default as (options?: Record<string, unknown>) => Promise<Record<string, (input: string) => string>>
 const core = await createV4()
-const invoke = (method: string, input: unknown) => JSON.parse(core[method](JSON.stringify(input))) as { state: V4GameState; report?: V4WeekReport; vendor?: V4VendorReceipt; fee_total?: number; error?: { code: string; message: string } }
+const invoke = (method: string, input: unknown) => JSON.parse(core[method](JSON.stringify(input))) as { state: V4GameState; work_id?: string; report?: V4WeekReport; vendor?: V4VendorReceipt; fee_total?: number; error?: { code: string; message: string } }
 const initialState = invoke('initialize_game', { seed: 20261127 }).state
+const completeGates = (state: V4GameState): V4GameState => {
+  const value = structuredClone(state)
+  const items = [...value.works[0].common.items, ...value.works[0].episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
+  for (const item of items) if (item.is_gate) item.work_done = item.work_total
+  return value
+}
 const projectState = (() => {
   const response = invoke('start_work', { state: initialState, offer_id: initialState.market.slots[0].id, mode: 'contract' })
   if (response.error) throw new Error(response.error.message)
   return response.state
 })()
 const settledState = (() => {
-  const state = structuredClone(projectState)
-  const items = [...state.works[0].common.items, ...state.works[0].episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
-  for (const item of items) if (item.is_gate) item.work_done = item.work_total
-  const response = invoke('deliver_work', { state, work_id: state.works[0].id })
+  const response = invoke('deliver_work', { state: completeGates(projectState), work_id: projectState.works[0].id })
   if (response.error) throw new Error(response.error.message)
   return response.state
+})()
+const committeeSettledState = (() => {
+  const state = structuredClone(initialState)
+  state.finance.opening_funds += 400_000_000
+  state.finance.balance += 400_000_000
+  const started = invoke('start_work', {
+    state, offer_id: state.market.slots[0].id, mode: 'committee', percent: 50,
+    committee_partner_ids: ['partner_tv', 'partner_stream'],
+  })
+  if (started.error) throw new Error(started.error.message)
+  const delivered = invoke('deliver_work', { state: completeGates(started.state), work_id: started.work_id })
+  if (delivered.error) throw new Error(delivered.error.message)
+  return delivered.state
 })()
 const bankruptResponse = (() => {
   const state = structuredClone(initialState)
@@ -120,6 +136,43 @@ describe('useV4Game 状态边界', () => {
     expect(result.current.notice).toBe('已读取本地存档。')
     expect(result.current.rulesWarning).toBe(false)
     expect(result.current.busy).toBe(false)
+  })
+
+  it('M4 结算状态可保存读取并通过核心复核', async () => {
+    expect(await saveGameV4(committeeSettledState)).toBe('saved')
+    const { result } = renderHook(() => useV4Game())
+    await waitFor(() => expect(result.current.state).not.toBeNull())
+
+    let accepted = false
+    await act(async () => { accepted = await result.current.load() })
+    expect(accepted).toBe(true)
+    expect(result.current.state).toEqual(committeeSettledState)
+    expect(result.current.state?.archive.works[0].fixed_prelaunch_cost).toBeGreaterThan(0)
+    expect(result.current.state?.archive.works[0].commercial_allocations).toHaveLength(3)
+    expect(result.current.state?.committees[0].members.every((member) => member.share_bps !== undefined)).toBe(true)
+  })
+
+  it('M4 字段残缺或前置流水不符时拒绝覆盖旧档', async () => {
+    expect(await saveGameV4(committeeSettledState)).toBe('saved')
+    const before = await loadGameV4()
+    const mutations: Array<(state: V4GameState) => void> = [
+      (state) => { delete state.archive.works[0].commercial_allocations },
+      (state) => { delete state.archive.works[0].fixed_prelaunch_cost },
+      (state) => { delete state.archive.works[0].fixed_prelaunch_cost_paid },
+      (state) => { delete state.archive.works[0].fixed_prelaunch_cost_waived },
+      (state) => { delete state.committees[0].members[0].share_bps },
+      (state) => {
+        const entry = state.finance.entries.find((item) => item.id.endsWith('.prelaunch'))!
+        entry.amount += 1
+        state.finance.balance += 1
+      },
+    ]
+    for (const mutate of mutations) {
+      const invalid = structuredClone(committeeSettledState)
+      mutate(invalid)
+      await expect(saveGameV4(invalid, true)).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
+      expect(await loadGameV4()).toEqual(before)
+    }
   })
 
   it('破产周报的回滚状态不会被公司关闭状态覆盖', async () => {

@@ -154,6 +154,8 @@ export interface V4Offer {
   lock_used: boolean
   deposit_paid: number
   development_fee?: number
+  fixed_prelaunch_cost?: number
+  channel_overhead_bps?: Partial<Record<V4Window, number>>
   rules_status?: 'placeholder'
   [key: string]: unknown
 }
@@ -183,6 +185,21 @@ export interface V4Project {
   episodes: V4Episode[]
   plan: V4WorkPlan
   delivery: V4JsonObject | null
+}
+
+export interface V4CommitteeMember {
+  partner_id: string
+  channel: V4PartnershipChannel
+  share_bps?: number
+}
+
+export interface V4Committee {
+  id: string
+  work_id: string
+  members: V4CommitteeMember[]
+  formed_week: number
+  status: 'active' | 'closed'
+  closed_week: number | null
 }
 
 export interface V4PoolCandidate {
@@ -308,7 +325,7 @@ export interface V4GameState {
   suppliers: V4JsonObject[]
   contracts: V4JsonObject[]
   partners: V4JsonObject[]
-  committees: V4JsonObject[]
+  committees: V4Committee[]
   market: V4Market
   events: V4EventState
   finance: V4Finance
@@ -357,6 +374,17 @@ const dimensions = (value: unknown): value is V4QualityDimensions => exactFields
 const nullableObject = (value: unknown): value is V4JsonObject | null => value === null || isRecord(value)
 const windows = (value: unknown): value is V4Window[] => arrayOf(value, (item) => choice(item, V4_WINDOWS))
 const optionalRulesStatus = (value: Record<string, unknown>): boolean => !Object.hasOwn(value, 'rules_status') || value.rules_status === 'placeholder'
+const validCommercialInputs = (value: Record<string, unknown>): boolean => {
+  const hasFixed = Object.hasOwn(value, 'fixed_prelaunch_cost')
+  const hasOverhead = Object.hasOwn(value, 'channel_overhead_bps')
+  if (hasFixed !== hasOverhead) return false
+  if (!hasFixed) return true
+  const overhead = value.channel_overhead_bps
+  return integer(value.fixed_prelaunch_cost, 0) && isRecord(overhead)
+    && Object.keys(overhead).length === V4_WINDOWS.length
+    && V4_WINDOWS.every((window) => integer(overhead[window], 0, 10000))
+    && overhead.tv === 0 && overhead.bd_dvd === 0
+}
 
 export const isV4Offer = (value: unknown): value is V4Offer => {
   if (!isRecord(value)) return false
@@ -372,7 +400,8 @@ export const isV4Offer = (value: unknown): value is V4Offer => {
     || !integer(value.workload_scale_permille) || !isText(value.origin) || !isText(value.style)
     || !isText(value.offer_source_type) || !integer(value.deposit_basis) || !integer(value.expires_week)
     || !nullableInteger(value.locked_until) || typeof value.lock_used !== 'boolean' || !integer(value.deposit_paid)
-    || (Object.hasOwn(value, 'development_fee') && !integer(value.development_fee)) || !optionalRulesStatus(value)) return false
+    || (Object.hasOwn(value, 'development_fee') && !integer(value.development_fee)) || !validCommercialInputs(value)
+    || !optionalRulesStatus(value)) return false
   return true
 }
 
@@ -523,13 +552,23 @@ export const isV4Market = (value: unknown): value is V4Market => exactFields(val
   && arrayOf(value.slots, isV4Offer) && nullableObject(value.custom_offer) && nullableObject(value.proposal)
   && nullableInteger(value.refresh_week) && integer(value.last_competition_round) && isObjectArray(value.competitors)
 
+export const isV4Committee = (value: unknown): value is V4Committee => exactFields(value,
+  ['id', 'work_id', 'members', 'formed_week', 'status', 'closed_week'])
+  && isText(value.id) && isText(value.work_id) && integer(value.formed_week)
+  && choice(value.status, ['active', 'closed'])
+  && (value.status === 'active' ? value.closed_week === null : integer(value.closed_week, value.formed_week))
+  && Array.isArray(value.members) && value.members.every((member) => exactFieldsWithOptional(member,
+    ['partner_id', 'channel'], ['share_bps']) && isText(member.partner_id)
+    && choice(member.channel, V4_PARTNERSHIP_CHANNELS)
+    && (!Object.hasOwn(member, 'share_bps') || integer(member.share_bps, 0, 10000)))
+
 export const isV4GameState = (value: unknown): value is V4GameState => {
   if (!exactFields(value,
     ['version', 'seed', 'company', 'staff', 'recruitment', 'temporary_candidates', 'works', 'suppliers', 'contracts', 'partners', 'committees', 'market', 'events', 'finance', 'archive'])
     || value.version !== 4 || !integer(value.seed, 0, 0xffffffff) || !isV4Company(value.company)
     || !arrayOf(value.staff, isV4Staff) || !isV4Recruitment(value.recruitment)
     || !arrayOf(value.temporary_candidates, isV4TemporaryPoolCandidate) || value.temporary_candidates.length > 1 || !arrayOf(value.works, isV4Project)
-    || !isObjectArray(value.suppliers) || !isObjectArray(value.contracts) || !isObjectArray(value.partners) || !isObjectArray(value.committees)
+    || !isObjectArray(value.suppliers) || !isObjectArray(value.contracts) || !isObjectArray(value.partners) || !arrayOf(value.committees, isV4Committee)
     || !isV4Market(value.market) || !isV4EventState(value.events) || !isV4Finance(value.finance) || !isV4Archive(value.archive)) return false
 
   const state = value as unknown as V4GameState
@@ -590,17 +629,56 @@ export const isV4GameState = (value: unknown): value is V4GameState => {
     if (!isText(supplier.id) || supplierIds.has(supplier.id)) return false
     supplierIds.add(supplier.id)
   }
+  const partnerById = new Map(state.partners.map((partner) => [partner.id as string, partner]))
+  const recordsById = new Map(state.archive.works.map((record) => [record.id, record]))
   const committeeIds = new Set<string>()
+  const committeeWorks = new Set<string>()
   for (const committee of state.committees) {
-    if (!isText(committee.id) || !isText(committee.work_id) || !knownWorkIds.has(committee.work_id) || committeeIds.has(committee.id)) return false
+    if (!knownWorkIds.has(committee.work_id) || committeeIds.has(committee.id) || committeeWorks.has(committee.work_id)
+      || committee.formed_week > state.company.week
+      || (committee.closed_week !== null && committee.closed_week > state.company.week)) return false
     committeeIds.add(committee.id)
+    committeeWorks.add(committee.work_id)
+    const work = worksById.get(committee.work_id)
+    const record = recordsById.get(committee.work_id)
+    const m4Project = work !== undefined && Object.hasOwn(work.offer, 'fixed_prelaunch_cost')
+      || record !== undefined && Object.hasOwn(record, 'fixed_prelaunch_cost')
+    const companyPercent = work?.investment.percent ?? record?.investment_percent
+    const shareShape = committee.members.map((member) => Object.hasOwn(member, 'share_bps'))
+    if (shareShape.some(Boolean) && !shareShape.every(Boolean)) return false
+    const hasShares = shareShape.length === 0 ? m4Project : shareShape[0] === true
+    if (hasShares !== m4Project) return false
+    if (committee.members.length === 0) {
+      if (!m4Project || companyPercent !== 100) return false
+    } else {
+      const partnerIds = new Set<string>()
+      const channels = new Set<string>()
+      let shareSum = 0
+      for (const member of committee.members) {
+        const partner = partnerById.get(member.partner_id)
+        if (!partner || !Array.isArray(partner.channels) || !partner.channels.includes(member.channel)
+          || partnerIds.has(member.partner_id) || channels.has(member.channel)) return false
+        partnerIds.add(member.partner_id)
+        channels.add(member.channel)
+        if (hasShares) shareSum += member.share_bps!
+      }
+      if (hasShares && (!integer(companyPercent, 0, 100) || shareSum + companyPercent * 100 !== 10000)) return false
+    }
+    if (committee.status === 'active') {
+      if (!work || work.mode !== 'committee' || work.committee_id !== committee.id
+        || !['producing', 'delivering'].includes(work.status) || work.opened_week !== committee.formed_week) return false
+    } else if (!record || record.mode !== 'committee' || record.start_week !== committee.formed_week
+      || record.end_week !== committee.closed_week || work !== undefined) return false
   }
   for (const contract of state.contracts) {
     if (!isText(contract.id) || !isText(contract.work_id) || !knownWorkIds.has(contract.work_id)
       || !isText(contract.supplier_id) || !supplierIds.has(contract.supplier_id)) return false
   }
   for (const work of state.works) {
-    if (work.committee_id !== null && !committeeIds.has(work.committee_id)) return false
+    if (work.committee_id !== null) {
+      const committee = state.committees.find((entry) => entry.id === work.committee_id)
+      if (!committee || committee.work_id !== work.id || committee.status !== 'active') return false
+    }
   }
 
   const validVendorOptions = (options: V4GameState['events']['pending'][number]['options'], work: V4Project | undefined): boolean => {
@@ -616,8 +694,23 @@ export const isV4GameState = (value: unknown): value is V4GameState => {
       || (event.escalation != null && !validVendorOptions(event.escalation.options, work))) return false
     pendingWorks.add(event.work_id)
   }
+  const distributionCosts = new Map<string, number>()
+  const prelaunchCosts = new Map<string, number>()
+  const prelaunchCounts = new Map<string, number>()
   for (const entry of state.finance.entries) {
     if (entry.work_id !== null && !knownWorkIds.has(entry.work_id)) return false
+    if (entry.work_id === null || entry.category !== 'distribution') continue
+    distributionCosts.set(entry.work_id, (distributionCosts.get(entry.work_id) ?? 0) - entry.amount)
+    if (entry.id.endsWith(`.distribution.${entry.work_id}.prelaunch`)) {
+      prelaunchCosts.set(entry.work_id, (prelaunchCosts.get(entry.work_id) ?? 0) - entry.amount)
+      prelaunchCounts.set(entry.work_id, (prelaunchCounts.get(entry.work_id) ?? 0) + 1)
+    }
+  }
+  for (const record of state.archive.works) {
+    if ((record.finance_summary.costs.distribution ?? 0) !== (distributionCosts.get(record.id) ?? 0)) return false
+    const paid = record.fixed_prelaunch_cost_paid ?? 0
+    if ((prelaunchCounts.get(record.id) ?? 0) !== (Object.hasOwn(record, 'fixed_prelaunch_cost') && paid > 0 ? 1 : 0)
+      || (prelaunchCosts.get(record.id) ?? 0) !== paid) return false
   }
   return true
 }

@@ -341,6 +341,59 @@ if (archived.channel_breakdown.reduce((sum, line) => sum + line.revenue, 0) !== 
 if (archived.channel_breakdown.reduce((sum, line) => sum + line.company_received, 0) !== archived.finance_summary.commercial_share) {
   fail('Archive channel_breakdown 的 Σcompany_received 不等于 finance_summary.commercial_share（DA §7.6）')
 }
+const startedWork = startReceipt.state.works.find((work) => work.id === startReceipt.work_id)
+const startedCommittee = startReceipt.state.committees.find((committee) => committee.id === startReceipt.committee_id)
+if (startedWork.offer.fixed_prelaunch_cost !== Math.floor(startedWork.offer.contract_budget / 10) ||
+    Object.keys(startedWork.offer.channel_overhead_bps).length !== 6 ||
+    startedWork.offer.channel_overhead_bps.tv !== 0 || startedWork.offer.channel_overhead_bps.bd_dvd !== 0 ||
+    startedCommittee.members.reduce((sum, member) => sum + member.share_bps, 0) !== 5000) {
+  fail('M4 新立项未冻结固定前置成本、六渠道抽成或逐伙伴份额')
+}
+if (archived.commercial_allocations.reduce((sum, entry) => sum + entry.amount, 0) !== archived.committee_pool ||
+    archived.commercial_allocations.reduce((sum, entry) => sum + entry.share_bps, 0) !== 10000 ||
+    archived.commercial_allocations.some((entry, index, all) => index > 0 && entry.participant_id <= all[index - 1].participant_id)) {
+  fail('M4 commercial_allocations 未按最大余数口径形成有序且总额严格的逐伙伴分账')
+}
+const prelaunchEntries = deliveryReceipt.state.finance.entries.filter((entry) =>
+  entry.work_id === startReceipt.work_id && entry.category === 'distribution' && entry.id.endsWith('.prelaunch'))
+if (prelaunchEntries.length !== 1 || -prelaunchEntries[0].amount !== archived.fixed_prelaunch_cost_paid ||
+    archived.fixed_prelaunch_cost_paid + archived.fixed_prelaunch_cost_waived !== archived.fixed_prelaunch_cost) {
+  fail('M4 固定前置成本未保持单条 Finance 现金流水与已付/豁免对账')
+}
+const nonBdLines = archived.channel_breakdown.filter((line) => line.window !== 'bd_dvd')
+const fixedPoolDeduction = nonBdLines.reduce((sum, line) => sum + line.gross - line.channel_fee - line.net, 0)
+if (fixedPoolDeduction !== Math.min(archived.fixed_prelaunch_cost_paid,
+    nonBdLines.reduce((sum, line) => sum + line.gross - line.channel_fee, 0)) ||
+    archived.channel_breakdown.some((line) => line.agency_fee_permille > 0 &&
+      line.channel_fee_permille !== line.agency_fee_permille * 10)) {
+  fail('M4 渠道费/固定成本未保持互斥与净池对账')
+}
+
+const legacyCommerce = fundedInitialize()
+const legacyStart = unwrap('start_work', {
+  state: legacyCommerce, offer_id: 'offer_01', mode: 'committee', percent: 50,
+  committee_partner_ids: ['partner_tv', 'partner_stream'],
+})
+delete legacyStart.state.works[0].offer.fixed_prelaunch_cost
+delete legacyStart.state.works[0].offer.channel_overhead_bps
+for (const member of legacyStart.state.committees[0].members) delete member.share_bps
+const legacyDelivery = unwrap('deliver_work', {
+  state: completeGates(legacyStart.state, legacyStart.work_id), work_id: legacyStart.work_id,
+})
+const legacyRecord = legacyDelivery.state.archive.works[0]
+const m4ArchiveFields = ['commercial_allocations', 'fixed_prelaunch_cost', 'fixed_prelaunch_cost_paid', 'fixed_prelaunch_cost_waived']
+if (legacyStart.state.committees[0].members.some((member) => Object.hasOwn(member, 'share_bps'))
+    || m4ArchiveFields.some((field) => Object.hasOwn(legacyRecord, field))
+    || legacyRecord.channel_breakdown.some((line) => Object.hasOwn(line, 'channel_fee') || Object.hasOwn(line, 'channel_fee_permille'))
+    || call('validate_state', { state: legacyDelivery.state }).valid !== true) {
+  fail('M4 旧企划/旧委员会未保持无 share_bps、无渠道费和无 M4 Archive 字段的兼容形状')
+}
+const partialLegacy = structuredClone(legacyDelivery.state)
+partialLegacy.archive.works[0].fixed_prelaunch_cost = 0
+const partialLegacyResult = call('validate_state', { state: partialLegacy })
+if (partialLegacyResult.error?.code !== 'INVALID_STATE' || !partialLegacyResult.error.message.includes('INV-22')) {
+  fail('M4 旧 Archive 仅补部分商业字段时必须以 INV-22 拒绝')
+}
 
 const abortBase = fundedInitialize()
 abortBase.market.slots[0].ip_id = 'ip_abort'

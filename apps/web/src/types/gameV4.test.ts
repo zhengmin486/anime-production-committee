@@ -45,6 +45,108 @@ function work(): V4WorkRecord {
   }
 }
 
+function m4Work(): V4WorkRecord {
+  const value = work()
+  value.mode = 'committee'
+  value.investment_percent = 30
+  value.commercial_revenue = 1200
+  value.bd_gross = 200
+  value.bd_revenue = 100
+  value.committee_pool = 799
+  value.investor_share = 559
+  value.company_received = 340
+  value.finance_summary = {
+    contract_received: 1000, contract_refund: 0, investment_paid: 600, commercial_share: 340, bd_revenue: 100,
+    success_reward: 0, penalty: 0, costs: { production: 1000, distribution: 101 }, total_costs: 1101, profit: -361
+  }
+  value.channel_breakdown = [
+    { window: 'domestic_streaming', potential: 1000, quality_factor: 1000, heat_factor: 1000, reputation_factor: 1000,
+      tv_multiplier: 1000, agency_fee_permille: 0, channel_fee_permille: 1000, channel_fee: 100,
+      gross: 1000, net: 799, revenue: 1000, company_received: 240, owner: 'committee_pool' },
+    { window: 'bd_dvd', potential: 200, quality_factor: 1000, heat_factor: 1000, reputation_factor: 1000,
+      tv_multiplier: 1000, agency_fee_permille: 0, channel_fee_permille: 0, channel_fee: 0,
+      gross: 200, net: 100, revenue: 200, company_received: 100, owner: 'company' }
+  ]
+  value.commercial_allocations = [
+    { participant_id: 'company_01', share_bps: 3000, amount: 240 },
+    { participant_id: 'partner_a', share_bps: 3500, amount: 280 },
+    { participant_id: 'partner_b', share_bps: 3500, amount: 279 }
+  ]
+  value.fixed_prelaunch_cost = 101
+  value.fixed_prelaunch_cost_paid = 101
+  value.fixed_prelaunch_cost_waived = 0
+  return value
+}
+
+describe('v4 M4 商业结算契约', () => {
+  it('接受逐伙伴分账、渠道费与前置成本并保持 JSON 往返', () => {
+    const value = m4Work()
+    expect(isV4WorkRecord(value)).toBe(true)
+    expect(isV4WorkRecord(JSON.parse(JSON.stringify(value)))).toBe(true)
+    expect(isV4WorkRecord(changed(value, 'fixed_prelaunch_cost_paid', 102))).toBe(false)
+  })
+
+  it('M4 根字段必须整体存在，渠道费必须成对且与毛收入精确对账', () => {
+    for (const field of ['commercial_allocations', 'fixed_prelaunch_cost', 'fixed_prelaunch_cost_paid', 'fixed_prelaunch_cost_waived']) {
+      expect(isV4WorkRecord(changed(m4Work(), field, undefined, true)), field).toBe(false)
+    }
+    expect(isV4WorkRecord(changed(m4Work(), 'channel_breakdown.0.channel_fee_permille', undefined, true))).toBe(false)
+    expect(isV4WorkRecord(changed(m4Work(), 'channel_breakdown.0.channel_fee', 101))).toBe(false)
+    expect(isV4WorkRecord(changed(m4Work(), 'channel_breakdown.1.channel_fee', 1))).toBe(false)
+    expect(isV4WorkRecord(changed(m4Work(), 'channel_breakdown.0.window', 'tv'))).toBe(false)
+    expect(isV4WorkRecord(changed(m4Work(), 'channel_breakdown.0.agency_fee_permille', 101))).toBe(false)
+  })
+
+  it('拒绝无序、重复、超额或份额不完整的分账', () => {
+    expect(isV4WorkRecord(changed(m4Work(), 'commercial_allocations', [
+      m4Work().commercial_allocations![1], m4Work().commercial_allocations![0], m4Work().commercial_allocations![2]
+    ]))).toBe(false)
+    expect(isV4WorkRecord(changed(m4Work(), 'commercial_allocations.1.participant_id', 'company_01'))).toBe(false)
+    expect(isV4WorkRecord(changed(m4Work(), 'commercial_allocations.0.amount', 241))).toBe(false)
+    expect(isV4WorkRecord(changed(m4Work(), 'commercial_allocations', [
+      m4Work().commercial_allocations![0],
+      { ...m4Work().commercial_allocations![1], amount: 279 },
+      { ...m4Work().commercial_allocations![2], amount: 280 },
+    ]))).toBe(false)
+    expect(isV4WorkRecord(changed(m4Work(), 'commercial_allocations.0.share_bps', 2999))).toBe(false)
+  })
+
+  it('接受 TV 外部代理费，并在无代理费时仍要求 TV 渠道费为零', () => {
+    const value = m4Work()
+    value.commercial_revenue = 1200
+    value.committee_pool = 449
+    value.investor_share = 314
+    value.company_received = 235
+    value.finance_summary.commercial_share = 235
+    value.finance_summary.profit = -466
+    value.channel_breakdown[0] = {
+      window: 'tv', potential: 1000, quality_factor: 1000, heat_factor: 1000, reputation_factor: 1000,
+      tv_multiplier: 1150, agency_fee_permille: 450, channel_fee_permille: 4500, channel_fee: 450,
+      gross: 1000, net: 449, revenue: 1000, company_received: 135, owner: 'committee_pool'
+    }
+    value.commercial_allocations = [
+      { participant_id: 'company_01', share_bps: 3000, amount: 135 },
+      { participant_id: 'partner_a', share_bps: 3500, amount: 157 },
+      { participant_id: 'partner_b', share_bps: 3500, amount: 157 }
+    ]
+    expect(isV4WorkRecord(value)).toBe(true)
+    expect(isV4WorkRecord(changed(value, 'channel_breakdown.0.agency_fee_permille', 0))).toBe(false)
+    expect(isV4WorkRecord(changed(value, 'channel_breakdown.0.window', 'bd_dvd'))).toBe(false)
+    expect(isV4WorkRecord(changed(value, 'commercial_allocations.0.amount', -1))).toBe(false)
+  })
+
+  it('前置成本现金、池扣除与渠道净额必须同源一致', () => {
+    const withTvService = m4Work()
+    withTvService.finance_summary.costs.distribution = 401
+    withTvService.finance_summary.total_costs = 1401
+    withTvService.finance_summary.profit = -661
+    expect(isV4WorkRecord(withTvService)).toBe(true)
+    expect(isV4WorkRecord(changed(m4Work(), 'finance_summary.costs.distribution', 100))).toBe(false)
+    expect(isV4WorkRecord(changed(m4Work(), 'channel_breakdown.0.net', 800))).toBe(false)
+    expect(isV4WorkRecord(changed(m4Work(), 'fixed_prelaunch_cost_waived', 1))).toBe(false)
+  })
+})
+
 function abortedWork(): V4WorkRecord {
   return {
     ...work(), ip_id: 'ip_01', end_reason: 'aborted', status: 'ABORTED', gate_completion_permille: 750,
