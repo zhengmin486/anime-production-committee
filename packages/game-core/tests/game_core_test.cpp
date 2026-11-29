@@ -829,7 +829,7 @@ TEST(Validation, NumericBoundsAndSchema) {
         [](Json& s) { s["project"]["finance"]["investment_paid"] = 1; },
         [](Json& s) { s["project"]["finance"]["commercial_share_received"] = 1; },
         [](Json& s) { s["project"]["start_week"] = 3; },
-        [](Json& s) { s["project"]["offer"]["contract_budget"] = 1; },
+        [](Json& s) { s["project"]["offer"]["contract_budget"] = 1.5; },
         [](Json& s) { s["project"] = nullptr; },
         [](Json& s) { s["pending_event"] = Json::object(); },
         [](Json& s) { s["recruitment_pool"] = Json::array({Json::object()}); },
@@ -848,7 +848,7 @@ TEST(Validation, NumericBoundsAndSchema) {
         [](Json& s) { s["offers"][0]["allowed_modes"] = Json::array({"contract", "contract"}); },
         [](Json& s) { s["offers"][1]["id"] = s["offers"][0]["id"]; },
         [](Json& s) { s["offers"].erase(0); },
-        [](Json& s) { s["offers"][2]["contract_budget"] = 1; },
+        [](Json& s) { s["offers"][2]["contract_budget"] = 1.5; },
         [](Json& s) { s["preview"]["total_cost"] = 99999; }
     };
     for (const auto& mutate : idle_mutations) {
@@ -1023,7 +1023,7 @@ TEST(ValidatorCompatibility, DynamicOffersAndTheirOwnFields) {
         [](Json& s) { s["offers"][0]["target_quality"] = 101; },
         [](Json& s) { s["offers"][0]["audience_base"] = -1; },
         [](Json& s) { s["offers"][0]["commercial_potential"] = 101; },
-        [](Json& s) { s["offers"][0]["contract_budget"] = 2469136; },
+        [](Json& s) { s["offers"][0]["contract_budget"] = 1.5; },
         [](Json& s) { s["offers"][0]["contract_budget"] = -1; },
         [](Json& s) { s["offers"][0]["workloads"]["animation_check"] = 0; },
         [](Json& s) { s["offers"][0]["workloads"].erase("postproduction"); },

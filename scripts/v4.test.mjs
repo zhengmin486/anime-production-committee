@@ -4191,6 +4191,31 @@ test('#122 旧存档兼容：缺 vendor_request 的 pending 快照 round-trip �
   const blocked = call('resolve_event', { state, work_id: 'work_01', event_id: 'nope', option_id: 'ok' })
   assert.ok(blocked.error)
 })
+test('#133 选项路由：extension 与无载荷 outsource 在 resolve_event 原子拒绝，pending 保留', () => {
+  // event.cpp #122 规则：带 vendor_request 的 outsource 才走 Vendor 合同链；
+  // extension 与不带载荷的 outsource 不演变为隐式自动签约，直接拒绝。
+  const build = (eventId, options) => {
+    let state = setupTiny(11)
+    state.company.week = 12
+    state.events.pending.push({ event_id: eventId, name: '选项路由夹具', work_id: 'work_01',
+      triggered_week: 12, expires_week: null, cooldown_weeks: 0, once_per_project: false, viewed: true,
+      options })
+    return state
+  }
+  const ext = build('blocked_ext', [{ id: 'ext', label: '申请延期', kind: 'extension', cost: 0, effects: [] }])
+  const extBefore = ok('hash_state', { state: ext }).hash
+  const blockedExt = call('resolve_event', { state: ext, work_id: 'work_01', event_id: 'blocked_ext', option_id: 'ext' })
+  assert.equal(blockedExt.error.code, 'MODE_NOT_ALLOWED', JSON.stringify(blockedExt))
+  assert.equal('state' in blockedExt, false)
+  assert.equal(ok('hash_state', { state: build('blocked_ext', [{ id: 'ext', label: '申请延期', kind: 'extension', cost: 0, effects: [] }]) }).hash, extBefore)
+
+  const bareOut = build('blocked_out', [{ id: 'out', label: '应急外包', kind: 'outsource', cost: 0, effects: [] }])
+  const outBefore = ok('hash_state', { state: bareOut }).hash
+  const blockedOut = call('resolve_event', { state: bareOut, work_id: 'work_01', event_id: 'blocked_out', option_id: 'out' })
+  assert.equal(blockedOut.error.code, 'MODE_NOT_ALLOWED', JSON.stringify(blockedOut))
+  assert.equal('state' in blockedOut, false)
+  assert.equal(ok('hash_state', { state: build('blocked_out', [{ id: 'out', label: '应急外包', kind: 'outsource', cost: 0, effects: [] }]) }).hash, outBefore)
+})
 test('#123 内容校验：company 事件只允许资金负向与全员工状态，不写项目制作', () => {
   const base = {
     schema_version: 1, id: 'company_fixture', name: '公司事件', category: 'budget',
@@ -5876,4 +5901,82 @@ test('M2 出口：固定 seed 真实推进十二集 TV-medium 并贯通事件、
   const replay = runTvMediumEpisode(20261128)
   assert.deepEqual(replay.diagnostics, first.diagnostics)
   assert.equal(replay.hash, first.hash)
+})
+
+// #142：玩家主流程的短程闭环（完整 48/52 周交付见 runTvEpisode 系列）。
+// 顺序：初始化 → 锁企划 → 招聘 → 开工 → 周推进 → 事件 → Vendor → 存档往返；
+// 失败路径：重复/未知锁定、提前交付、现金不足、重复处理。
+test('#142 主流程闭环：锁企划→招聘→开工→周推进→事件→外包→存档往返', () => {
+  let state = rich(ok('initialize', { seed: 20261129 }).state)
+  assert.equal(state.company.week, 0)
+  assert.equal(state.works.length, 0)
+  assert.equal(state.market.slots.length, 4)
+
+  // 锁定企划与失败原子性
+  const offer = state.market.slots[0]
+  const beforeLock = state.finance.balance
+  state = ok('lock_offer', { state, offer_id: offer.id }).state
+  assert.ok(state.finance.balance < beforeLock)
+  const dupLock = call('lock_offer', { state, offer_id: offer.id })
+  assert.ok(dupLock.error)
+  assert.equal('state' in dupLock, false)
+  assert.equal(call('lock_offer', { state, offer_id: 'offer_missing' }).error.code, 'NOT_FOUND')
+
+  // 星探 + 核心签约当周可分配（开局满编，先腾一个正式编制）
+  state = ok('dismiss_staff', { state, staff_id: 'staff_anim' }).state
+  state = ok('scout', { state }).state
+  const candidate = state.recruitment.pool.find((entry) => entry.origin === 'scout')
+  state = ok('hire_core', { state, staff_id: candidate.staff.id }).state
+  assert.ok(state.staff.some((member) => member.id === candidate.staff.id))
+
+  // 合法签约开工，提前交付必须被守卫拒绝且无副作用
+  const started = ok('start_work', { state, offer_id: offer.id, mode: 'contract' })
+  state = started.state
+  const workId = started.work_id
+  const hashAfterStart = ok('hash_state', { state }).hash
+  const early = call('deliver_work', { state, work_id: workId })
+  assert.ok(early.error)
+  assert.equal('state' in early, false)
+  assert.equal(ok('hash_state', { state }).hash, hashAfterStart)
+
+  // 周推进与回执
+  const advanced = ok('advance_week', { state })
+  state = advanced.state
+  assert.equal(state.company.week, 1)
+  assert.ok(Array.isArray(advanced.report.works))
+
+  // 待处理事件节点：若自然触发不足则注入最小快照，走查看→幂等查看→处理
+  if (state.events.pending.length === 0) {
+    state.events.pending.push({ event_id: 'e2e_fixture', name: '主流程事件夹具', work_id: workId,
+      triggered_week: 1, expires_week: null, cooldown_weeks: 0, once_per_project: false, viewed: false,
+      options: [{ id: 'ok', label: '接受', kind: 'accept', cost: 0, effects: [] }] })
+  }
+  const pending = state.events.pending[0]
+  state = ok('view_event', { state, work_id: pending.work_id, event_id: pending.event_id }).state
+  const viewedAgain = ok('view_event', { state, work_id: pending.work_id, event_id: pending.event_id }).state
+  assert.equal(viewedAgain.events.pending[0].viewed, true)
+  state = ok('resolve_event', { state, work_id: pending.work_id, event_id: pending.event_id, option_id: pending.options[0].id }).state
+  assert.equal(state.events.pending.some((event) => event.event_id === pending.event_id), false)
+
+  // Vendor 正式合同链：供应商匹配专业、签约全额预付并进 Finance
+  state = addTvOutsourceSuppliers(state)
+  const items = allItems(state, workId)
+  const item = items.find((entry) => entry.outsourceable && !entry.is_gate)
+  // 夹具：把前置项置为已完成，走到 Vendor 签约节点（依赖守卫本身另有专门用例）
+  for (const upstream of items) if (upstream.id !== item.id) upstream.work_done = upstream.work_total
+  const supplier = state.suppliers.find((entry) => entry.specialties.includes(item.ability))
+  const beforeSign = state.finance.balance
+  const signed = ok('sign_outsourcing', { state, work_id: workId, item_id: item.id,
+    supplier_id: supplier.id, work_total: 40, mode: 'normal' })
+  state = signed.state
+  assert.equal(state.contracts.length, 1)
+  assert.equal(state.finance.balance, beforeSign - 40 * supplier.price_per_unit)
+  assert.ok(state.finance.entries.some((entry) => entry.category === 'outsourcing'))
+
+  // 存档往返：刷新/重新进入场景后读模型与状态哈希一致
+  const roundTrip = JSON.parse(JSON.stringify(state))
+  assert.equal(ok('hash_state', { state: roundTrip }).hash, ok('hash_state', { state }).hash)
+  assert.deepEqual(roundTrip.contracts, state.contracts)
+  assert.deepEqual(roundTrip.finance.entries, state.finance.entries)
+  assert.deepEqual(roundTrip.works, state.works)
 })
