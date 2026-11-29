@@ -3,6 +3,7 @@ import { act, render, renderHook, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useV4Game } from './useV4Game'
+import { saveGameV4 } from '../services/saveGameV4'
 import { adaptReceipt, adaptV4State } from './v4Adapter'
 import { FinanceArchive } from './FinanceArchive'
 import { ReleaseStatus } from './MarketBusiness'
@@ -13,7 +14,15 @@ const mocks = vi.hoisted(() => ({ initializeGameV4: vi.fn() }))
 
 vi.mock('../services/gameV4', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/gameV4')>()
-  return { ...actual, initializeGameV4: mocks.initializeGameV4 }
+  return {
+    ...actual,
+    initializeGameV4: mocks.initializeGameV4,
+    validateStateV4: async (state: V4GameState) => {
+      const response = JSON.parse(core.validate_state(JSON.stringify({ state })))
+      if (response.error) throw new actual.GameV4Error(response.error.code, response.error.message)
+      if (response.valid !== true) throw new actual.GameV4Error('INVALID_RESPONSE', '规则核心未确认存档状态有效。')
+    },
+  }
 })
 
 const require = createRequire(import.meta.url)
@@ -44,9 +53,15 @@ const bankruptResponse = (() => {
   return response
 })()
 
-beforeEach(() => {
+beforeEach(async () => {
   mocks.initializeGameV4.mockReset()
   mocks.initializeGameV4.mockResolvedValue({ state: structuredClone(initialState) })
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase('anime-production-committee')
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+    request.onblocked = () => resolve()
+  })
 })
 
 describe('useV4Game 状态边界', () => {
@@ -63,6 +78,47 @@ describe('useV4Game 状态边界', () => {
     expect(result.current.state).toBe(before)
     expect(result.current.data?.company.cash).toBe(14_000_000)
     expect(result.current.error).toBe('GATE_UNMET：门槛未达标')
+    expect(result.current.busy).toBe(false)
+  })
+
+  it('读取核心校验失败的存档时保留当前状态与回执', async () => {
+    const { result } = renderHook(() => useV4Game())
+    await waitFor(() => expect(result.current.state).not.toBeNull())
+    const beforeState = result.current.state
+    const beforeReceipts = result.current.receipts
+    const invalid = structuredClone(initialState)
+    Object.assign(invalid.company, { status: 'corrupt' })
+    expect(isV4State(invalid)).toBe(true)
+    expect(await saveGameV4(invalid)).toBe('saved')
+
+    let accepted = true
+    await act(async () => { accepted = await result.current.load() })
+    expect(accepted).toBe(false)
+    expect(result.current.state).toBe(beforeState)
+    expect(result.current.receipts).toBe(beforeReceipts)
+    expect(result.current.error).toContain('存档未通过核心校验（INVALID_STATE）')
+    expect(result.current.error).toContain('INV-01 company.status 非法')
+    expect(result.current.rulesWarning).toBe(false)
+    expect(result.current.busy).toBe(false)
+  })
+
+  it('读取核心校验通过的存档时替换当前状态与回执', async () => {
+    expect(await saveGameV4(projectState)).toBe('saved')
+    const { result } = renderHook(() => useV4Game())
+    await waitFor(() => expect(result.current.state).not.toBeNull())
+    const beforeState = result.current.state
+    const beforeReceipts = result.current.receipts
+
+    let accepted = false
+    await act(async () => { accepted = await result.current.load() })
+    expect(accepted).toBe(true)
+    expect(result.current.state).toEqual(projectState)
+    expect(result.current.state).not.toBe(beforeState)
+    expect(result.current.receipts).toEqual([adaptReceipt(projectState)])
+    expect(result.current.receipts).not.toBe(beforeReceipts)
+    expect(result.current.error).toBeNull()
+    expect(result.current.notice).toBe('已读取本地存档。')
+    expect(result.current.rulesWarning).toBe(false)
     expect(result.current.busy).toBe(false)
   })
 

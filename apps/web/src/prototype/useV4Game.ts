@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { GameV4Error, initializeGameV4 } from '../services/gameV4'
+import { GameV4Error, initializeGameV4, validateStateV4 } from '../services/gameV4'
 import { loadGameV4, saveGameV4, V4_RULES_VERSION } from '../services/saveGameV4'
 import { isV4State, isV4WeekResponse } from './v4Types'
 import type { V4GameState, V4WeekReport } from './v4Types'
@@ -101,6 +101,12 @@ export function useV4Game() {
         return false
       }
       if (!isV4State(loaded.state)) throw new Error('存档状态与当前 v4 原型不兼容。')
+      try {
+        await validateStateV4(loaded.state)
+      } catch (cause) {
+        if (cause instanceof GameV4Error) throw new Error(`存档未通过核心校验（${cause.code}）：${cause.message}`, { cause })
+        throw cause
+      }
       replace(loaded.state)
       setRulesWarning(loaded.rulesVersion !== V4_RULES_VERSION)
       setNotice(loaded.rulesVersion === V4_RULES_VERSION ? '已读取本地存档。' : '规则已更新，数值可能与存档时不同。')

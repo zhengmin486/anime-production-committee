@@ -23,12 +23,10 @@ function MeetingScene({ week, project }: { week: number; project?: Project }) {
   return <div className="asset-scene scene-meeting">
     <div className="meeting-wall" />
     <div className="meeting-window"><i /><i /><i /><i /><i /></div>
-    <div className="meeting-presentation" role="img" aria-label="全景落地窗中央的投影幕布，展示柱形图、饼状图和折线图报表">
+    <div className="meeting-presentation" role="img" aria-label={`全景落地窗中央的投影幕布，展示第 ${week} 周柱形图、饼状图和折线图报表`}>
       <div className="meeting-screen-surface">
-        <div className="meeting-screen-heading"><span>COMMITTEE / W{week}</span><strong>项目进度总览</strong></div>
         <div className="meeting-charts">
           <div className="meeting-chart">
-            <div><span>质量</span><strong>{project?.quality ?? '—'}</strong></div>
             <svg viewBox="0 0 120 72" aria-hidden="true">
               <path className="chart-grid" d="M12 10V62H114M12 36H114M12 10H114" />
               <rect className="bar-muted" x="24" y="36" width="15" height="26" />
@@ -37,11 +35,9 @@ function MeetingScene({ week, project }: { week: number; project?: Project }) {
             </svg>
           </div>
           <div className="meeting-chart">
-            <div><span>完成度</span><strong>{project ? `${completion}%` : '—'}</strong></div>
-            <div className="meeting-pie" style={{ background: `conic-gradient(#d47a59 0 ${completion}%, #587980 ${completion}% 100%)` }}><i>{project ? '核心进度' : '暂无项目'}</i></div>
+            <div className="meeting-pie" style={{ background: `conic-gradient(#d47a59 0 ${completion}%, #587980 ${completion}% 100%)` }} />
           </div>
           <div className="meeting-chart">
-            <div><span>经营周</span><strong>W{week}</strong></div>
             <svg viewBox="0 0 120 72" aria-hidden="true">
               <path className="chart-grid" d="M12 10V62H114M12 36H114M12 62H114" />
               <path className="chart-line" d="M16 50L38 38L60 43L82 22L104 16" />
@@ -66,10 +62,6 @@ function MeetingScene({ week, project }: { week: number; project?: Project }) {
       <img className="meeting-chair chair-east" src={`${ANTEA}/Chair-2.png`} alt="东侧会议座椅，朝向桌心" />
       <img className="meeting-chair chair-south chair-south-west" src={`${ANTEA}/Boss-Chair.png`} alt="南侧西位会议座椅" />
       <img className="meeting-chair chair-south chair-south-east" src={`${ANTEA}/Boss-Chair.png`} alt="南侧东位会议座椅" />
-      <div className="meeting-nameplate nameplate-north nameplate-north-west">制作人</div>
-      <div className="meeting-nameplate nameplate-north nameplate-north-east">导演</div>
-      <div className="meeting-nameplate nameplate-west">作画监督</div>
-      <div className="meeting-nameplate nameplate-east">发行方</div>
     </div>
   </div>
 }

@@ -136,6 +136,11 @@ async function makeRecord(page, kind) {
         if (gates.every((item) => BigInt(item.work_done) * 1000n >= BigInt(item.deliver_at) * BigInt(item.work_total))) break
       }
       if (!state.works[0]) throw new Error('真实生产链未保留可交付作品')
+    } else if (kind === 'original-ready') {
+      state.company.reputation = 150
+      state = command('create_custom_offer', {
+        state, name: '浏览器原创企划', source: 'original', scale: 'tv', style: 'normal',
+      }).state
     } else {
       state.finance.entries.push({ id: 'browser.bankrupt.adjustment', week: 0, work_id: null, category: 'operations', amount: -1_900_000, counterparty: null, memo: '浏览器破产验收现金调整' })
       state.finance.balance = 100_000
@@ -208,6 +213,35 @@ test('四场景浏览器：企划锁定承接、人员调配与真实事件处�
     await week.getByRole('button', { name: '确认处理（核心）' }).click()
     await week.getByRole('heading', { name: /本周没有需要处理的事件/ }).waitFor()
     await page.screenshot({ path: resolve(screenshots, 'v4-prototype-event-desktop.png'), fullPage: true })
+    assert.deepEqual(errors, [])
+  } finally { await context.close() }
+})
+
+test('四场景浏览器：原创草稿使用核心伙伴候选完成委员会立项', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
+  try {
+    const page = await context.newPage()
+    const errors = await openPrototype(page)
+    await putSave(page, await makeRecord(page, 'original-ready'))
+    await loadSave(page)
+    await page.getByRole('navigation', { name: '场景切换' }).getByRole('button', { name: /发行与市场/ }).click()
+    await page.getByRole('region', { name: '场景交互选项' }).getByRole('button', { name: /企划承接/ }).click()
+    const market = page.getByRole('dialog', { name: '市场企划' })
+    await market.getByRole('group', { name: '企划列表' }).getByRole('button', { name: /浏览器原创企划/ }).click()
+    await market.getByRole('checkbox', { name: /东都电视台/ }).check()
+    await market.getByRole('button', { name: '承接企划（核心）' }).click()
+    await page.getByRole('button', { name: '查看在制作品' }).filter({ hasText: '1' }).waitFor()
+    await market.getByRole('button', { name: '关闭详情' }).click()
+    await page.getByRole('button', { name: '保存进度', exact: true }).click()
+    await page.getByRole('button', { name: '确认覆盖本地存档', exact: true }).click()
+    await page.getByText('已保存到此浏览器。', { exact: true }).waitFor()
+
+    const saved = await readSave(page)
+    assert.equal(saved.state.market.custom_offer, null)
+    assert.equal(saved.state.works.length, 1)
+    assert.equal(saved.state.works[0].mode, 'committee')
+    assert.deepEqual(saved.state.committees[0].members, [{ partner_id: 'partner_tv', channel: 'tv' }])
+    await page.screenshot({ path: resolve(screenshots, 'v4-prototype-original-committee-desktop.png'), fullPage: true })
     assert.deepEqual(errors, [])
   } finally { await context.close() }
 })
