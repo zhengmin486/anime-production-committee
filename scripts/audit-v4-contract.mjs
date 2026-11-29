@@ -369,6 +369,32 @@ if (fixedPoolDeduction !== Math.min(archived.fixed_prelaunch_cost_paid,
   fail('M4 渠道费/固定成本未保持互斥与净池对账')
 }
 
+const legacyCommerce = fundedInitialize()
+const legacyStart = unwrap('start_work', {
+  state: legacyCommerce, offer_id: 'offer_01', mode: 'committee', percent: 50,
+  committee_partner_ids: ['partner_tv', 'partner_stream'],
+})
+delete legacyStart.state.works[0].offer.fixed_prelaunch_cost
+delete legacyStart.state.works[0].offer.channel_overhead_bps
+for (const member of legacyStart.state.committees[0].members) delete member.share_bps
+const legacyDelivery = unwrap('deliver_work', {
+  state: completeGates(legacyStart.state, legacyStart.work_id), work_id: legacyStart.work_id,
+})
+const legacyRecord = legacyDelivery.state.archive.works[0]
+const m4ArchiveFields = ['commercial_allocations', 'fixed_prelaunch_cost', 'fixed_prelaunch_cost_paid', 'fixed_prelaunch_cost_waived']
+if (legacyStart.state.committees[0].members.some((member) => Object.hasOwn(member, 'share_bps'))
+    || m4ArchiveFields.some((field) => Object.hasOwn(legacyRecord, field))
+    || legacyRecord.channel_breakdown.some((line) => Object.hasOwn(line, 'channel_fee') || Object.hasOwn(line, 'channel_fee_permille'))
+    || call('validate_state', { state: legacyDelivery.state }).valid !== true) {
+  fail('M4 旧企划/旧委员会未保持无 share_bps、无渠道费和无 M4 Archive 字段的兼容形状')
+}
+const partialLegacy = structuredClone(legacyDelivery.state)
+partialLegacy.archive.works[0].fixed_prelaunch_cost = 0
+const partialLegacyResult = call('validate_state', { state: partialLegacy })
+if (partialLegacyResult.error?.code !== 'INVALID_STATE' || !partialLegacyResult.error.message.includes('INV-22')) {
+  fail('M4 旧 Archive 仅补部分商业字段时必须以 INV-22 拒绝')
+}
+
 const abortBase = fundedInitialize()
 abortBase.market.slots[0].ip_id = 'ip_abort'
 const abortStart = unwrap('start_work', { state: abortBase, offer_id: 'offer_01', mode: 'contract' })
@@ -603,7 +629,8 @@ const receipts = {
   sign_outsourcing: Object.keys(outsourcingReceipt).filter((key) => key !== 'error'),
   dismiss_staff: Object.keys(dismissReceipt).filter((key) => key !== 'error'),
   lock_offer: Object.keys(lockReceipt).filter((key) => key !== 'error'),
-  hash_state: Object.keys(unwrap('hash_state', { state })).filter((key) => key !== 'error')
+  hash_state: Object.keys(unwrap('hash_state', { state })).filter((key) => key !== 'error'),
+  validate_state: Object.keys(unwrap('validate_state', { state })).filter((key) => key !== 'error')
 }
 if (viewReceipt) receipts.view_event = Object.keys(viewReceipt).filter((key) => key !== 'error')
 if (resolveReceipt) receipts.resolve_event = Object.keys(resolveReceipt).filter((key) => key !== 'error')

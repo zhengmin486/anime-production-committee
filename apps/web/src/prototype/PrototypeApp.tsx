@@ -163,7 +163,7 @@ function PanelLikeStatus({ busy, error }: { busy: boolean; error: string | null 
 }
 
 export default function PrototypeApp() {
-  const { state, data, busy, error, notice, execute, clearError, dismissNotice } = useV4Game()
+  const { state, data, busy, error, notice, saveConflict, rulesWarning, execute, save, load, clearError, dismissNotice, cancelSaveConflict } = useV4Game()
   const [scene, setScene] = useState<MainScene>('office')
   const [panel, setPanel] = useState<PanelName | null>(null)
   const [sceneProjectIds, setSceneProjectIds] = useState<Record<MainScene, string>>({ office: '', studio: '', meeting: '', market: '' })
@@ -175,6 +175,7 @@ export default function PrototypeApp() {
   const [receiptWeek, setReceiptWeek] = useState(0)
   const [selectedOfferId, setSelectedOfferId] = useState('')
   const [transactionExpanded, setTransactionExpanded] = useState(false)
+  const [confirmLoad, setConfirmLoad] = useState(false)
   const drawerRef = useRef<HTMLElement>(null)
   const lastTriggerRef = useRef<HTMLElement | null>(null)
   const project = data?.projects.find((item) => item.id === sceneProjectIds[scene]) ?? data?.projects[0]
@@ -220,6 +221,14 @@ export default function PrototypeApp() {
   }, [panel])
 
   useEffect(() => {
+    if (data) setReceiptWeek(data.company.week)
+  }, [data?.company.week])
+
+  useEffect(() => {
+    if (panel === 'work' && !project) setPanel(null)
+  }, [panel, project])
+
+  useEffect(() => {
     if (panel === null) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -250,7 +259,7 @@ export default function PrototypeApp() {
   }}>
     <header className="prototype-header">
       <div className="prototype-brand-row">
-        <div className="prototype-brand"><p className="eyebrow">ANIME PRODUCTION COMMITTEE / V4 规则核心</p><h1>{data.company.name}<span className="title-period">。</span></h1></div>
+        <div className="prototype-brand"><p className="eyebrow">ANIME PRODUCTION COMMITTEE / V4 规则核心</p><h1>{data.company.name}<span className="title-period">。</span></h1><div className="prototype-save-actions"><button className="link-button" disabled={busy} onClick={() => setConfirmLoad(true)}>读取存档</button><button className="button secondary" disabled={busy} onClick={() => void save()}>保存进度</button></div></div>
         <div className="prototype-company-stats" aria-label="公司状态">
           <button onClick={() => openWeek('receipt')} aria-label="查看经营周"><span>经营周</span><strong>{data.company.week}<small> / {data.company.totalWeeks}</small></strong></button>
           <button onClick={() => setPanel('finance')} aria-label="查看公司现金"><span>现金</span><strong>{yuan(data.company.cash)}</strong></button>
@@ -267,6 +276,11 @@ export default function PrototypeApp() {
         </button>
       })}</nav>
     </header>
+
+    {panel === null && (error || notice || rulesWarning || confirmLoad) && <div className={error ? 'prototype-global-feedback is-error' : 'prototype-global-feedback'} role={error ? 'alert' : 'status'}>
+      <span>{confirmLoad ? '读取存档会替换当前经营进度；未保存的内容将丢失。' : error ?? notice}{rulesWarning && !error && !confirmLoad ? ' 规则版本与当前核心不同，请谨慎继续。' : ''}</span>
+      {confirmLoad ? <div className="prototype-feedback-actions"><button className="button secondary" disabled={busy} onClick={() => { void load().then(() => setConfirmLoad(false)) }}>确认读取并替换</button><button className="link-button" disabled={busy} onClick={() => setConfirmLoad(false)}>取消读取</button></div> : saveConflict ? <div className="prototype-feedback-actions"><button className="button secondary" disabled={busy} onClick={() => void save(true)}>确认覆盖本地存档</button><button className="link-button" disabled={busy} onClick={cancelSaveConflict}>取消覆盖</button></div> : <button className="link-button" onClick={error ? clearError : dismissNotice}>关闭提示</button>}
+    </div>}
 
     <main className="prototype-main">
       <div className="scene-intro"><div><p className="eyebrow">{sceneMeta[scene].english} / SCENE 0{sceneOrder.indexOf(scene) + 1}</p><h2>{sceneMeta[scene].title}</h2></div><p>{sceneMeta[scene].description}</p><span className="keyboard-hint"><kbd>1</kbd>—<kbd>4</kbd> 切换场景</span></div>

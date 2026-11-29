@@ -24,6 +24,7 @@ export interface V4WorkItem {
   deliver_at: number
   deps: string[]
   is_gate: boolean
+  outsourceable: boolean
   quality: V4Quality
   contributors: string[]
 }
@@ -101,6 +102,8 @@ export interface V4Project {
   deadline_week: number
   status: 'planning' | 'producing' | 'delivering' | 'settled'
   supervisor_staff_id: string | null
+  contributor_snapshots: Array<{ id: string; name: string; role: string }>
+  ip_id: string | null
   committee_id: string | null
   tv_service: { purchased: boolean; channel: V4Channel; paid_week: number; fee: number } | null
   common: { id: string; items: V4WorkItem[] }

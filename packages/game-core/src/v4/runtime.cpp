@@ -11,6 +11,10 @@
 #include <string>
 #include <vector>
 
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
+
 #include "apc/v4/blueprint.hpp"
 #include "apc/v4/event.hpp"
 #include "apc/v4/kernel.hpp"
@@ -19,6 +23,29 @@ namespace apc::v4 {
 namespace {
 
 using Json = nlohmann::json;
+
+// MSVC 不支持 __int128 扩展（C4235）：64x64→128 乘除在 MSVC 上用 _umul128/_udiv128
+// 内建实现，其余平台用 unsigned __int128，商与余数语义完全一致。
+// 调用方约束：a、b、d 均为非负，a*b 的最高 64 位小于 d——Vendor 周交付份额计算
+// （weight * room，room ≤ item->remaining() 的 int 上界）天然满足。
+#if defined(_MSC_VER)
+std::int64_t mul_divmod(std::int64_t a, std::int64_t b, std::int64_t d, std::int64_t* rem) {
+    std::uint64_t hi = 0;
+    const std::uint64_t lo =
+        _umul128(static_cast<std::uint64_t>(a), static_cast<std::uint64_t>(b), &hi);
+    std::uint64_t r = 0;
+    const std::uint64_t q = _udiv128(hi, lo, static_cast<std::uint64_t>(d), &r);
+    *rem = static_cast<std::int64_t>(r);
+    return static_cast<std::int64_t>(q);
+}
+#else
+std::int64_t mul_divmod(std::int64_t a, std::int64_t b, std::int64_t d, std::int64_t* rem) {
+    const unsigned __int128 product =
+        static_cast<unsigned __int128>(a) * static_cast<unsigned __int128>(b);
+    *rem = static_cast<std::int64_t>(product % static_cast<unsigned __int128>(d));
+    return static_cast<std::int64_t>(product / static_cast<unsigned __int128>(d));
+}
+#endif
 
 constexpr int kMoraleWorkPenalty = 2;
 constexpr int kMoraleRestGain = 1;
@@ -34,7 +61,6 @@ constexpr const char* kCommercialWindows[6] = {"domestic_streaming", "overseas",
 constexpr int kAgencyFeeNormalPermille = 450;
 constexpr int kAgencyFeeHighPermille = 400;
 constexpr int kAgencyFeeCorePermille = 350;
-constexpr int kFixedPrelaunchCostPermille = 100;
 constexpr std::int64_t kTvServiceFeeTotal = 600000;
 // [PLACEHOLDER] 原创草稿基础声望门槛与按 scale 推导的预算/工期。
 constexpr int kDraftMinReputation = 120;
@@ -100,7 +126,7 @@ bool valid_commercial_offer_inputs(const Json& offer) {
 Json freeze_commercial_offer_inputs(const Json& source, std::int64_t budget) {
     Json offer = source;
     if (!offer.contains("fixed_prelaunch_cost")) {
-        offer["fixed_prelaunch_cost"] = budget * kFixedPrelaunchCostPermille / 1000;
+        offer["fixed_prelaunch_cost"] = budget / 10;
     }
     Json overhead = default_channel_overhead();
     if (offer.contains("channel_overhead_bps")) {
@@ -3262,8 +3288,8 @@ bool advance_outsourcing(GameState& state, int week, Json& log, std::string& err
             int supplier_quality;
         };
         std::vector<Share> shares;
-        __int128 total_weight = 0;
-        __int128 total_desired = 0;
+        std::int64_t total_weight = 0;
+        std::int64_t total_desired = 0;
         for (Json* contract : contenders) {
             const auto remaining = contract->at("work_total").get<std::int64_t>() -
                                    contract->at("work_done").get<std::int64_t>();
@@ -3290,9 +3316,8 @@ bool advance_outsourcing(GameState& state, int week, Json& log, std::string& err
             bool capped_any = false;
             for (auto& share : shares) {
                 if (share.capped) continue;
-                const __int128 weighted = static_cast<__int128>(share.weight) * room;
-                share.amount = static_cast<std::int64_t>(weighted / total_weight);
-                share.remainder = static_cast<std::int64_t>(weighted % total_weight);
+                share.amount =
+                    mul_divmod(static_cast<std::int64_t>(share.weight), room, total_weight, &share.remainder);
                 if (share.amount > share.desired) {
                     share.amount = share.desired;
                     share.capped = true;
@@ -3303,7 +3328,7 @@ bool advance_outsourcing(GameState& state, int week, Json& log, std::string& err
             }
             if (!capped_any) break;
         }
-        __int128 assigned = 0;
+        std::int64_t assigned = 0;
         for (const auto& share : shares) assigned += share.amount;
         std::vector<Share*> remainders;
         for (auto& share : shares) if (!share.capped) remainders.push_back(&share);
@@ -5180,6 +5205,15 @@ std::string create_custom_offer(const std::string& input) {
         const std::int64_t budget = draft_budget(scale);
         const int weeks = draft_weeks(scale);
         const auto potential = [budget](int permille) { return budget * permille / 1000; };
+        Json committee_candidates = Json::array();
+        std::set<std::string> committee_channels;
+        for (const auto& partner : state.partners) {
+            if (partner.at("status") != "known") continue;
+            const auto& channels = partner.at("channels");
+            if (committee_channels.insert(channels.front().get<std::string>()).second) {
+                committee_candidates.push_back(partner.at("id"));
+            }
+        }
         state.market["custom_offer"] = Json{{"id", draft_id},
                                             {"name", request.at("name")},
                                             {"source", source},
@@ -5193,6 +5227,8 @@ std::string create_custom_offer(const std::string& input) {
                                             {"contract_budget", budget},
                                             {"duration_weeks", weeks},
                                             {"target_quality", 70},
+                                            {"audience_base", 0},
+                                            {"commercial_potential", 0},
                                             {"blueprint_id", "tv_standard"},
                                             {"episode_count", 10},
                                             {"workload_scale_permille", 1000},
@@ -5200,6 +5236,10 @@ std::string create_custom_offer(const std::string& input) {
                                             {"deposit_rate_permille", kDepositRegularPermille},
                                             {"deposit_amount", (budget / 1000) * kDepositRegularPermille +
                                                                (budget % 1000) * kDepositRegularPermille / 1000},
+                                            {"expires_week", kMaxWeek},
+                                            {"locked_until", nullptr},
+                                            {"lock_used", false},
+                                            {"deposit_paid", 0},
                                             {"channel_potentials", Json{{"domestic_streaming", potential(2000)},
                                                                         {"overseas", potential(1200)},
                                                                         {"merchandise", potential(1000)},
@@ -5208,7 +5248,7 @@ std::string create_custom_offer(const std::string& input) {
                                                                         {"bd_dvd", potential(400)}}},
                                             {"channels_baseline", Json::array({"domestic_streaming"})},
                                             {"allowed_modes", Json::array({"committee"})},
-                                            {"committee_candidates", Json::array()},
+                                            {"committee_candidates", committee_candidates},
                                             {"min_reputation", 0},
                                             {"required_works", Json::array()},
                                             {"development_fee", 0},
@@ -5928,6 +5968,10 @@ std::string resolve_event(const std::string& input) {
 
         // 只读 pending 里的冻结快照，不回查可能已变化的内容目录。
         const auto resolution = event::inspect(state, work_id, event_id, option_id);
+        // inspect 的 code 先于指针判空：extension / 无载荷 outsource 会带着
+        // MODE_NOT_ALLOWED 返回非空 pending/option（#122 冻结规则），不能被
+        // 静默放行为普通结算。
+        if (!resolution.code.empty()) return encode(error_body(resolution.code.c_str(), resolution.message));
         if (resolution.pending == nullptr || resolution.option == nullptr) {
             return encode(error_body(resolution.code.c_str(), resolution.message));
         }
@@ -5994,6 +6038,20 @@ std::string hash_state(const std::string& input) {
         const Json request = Json::parse(input);
         const GameState state = decode_state(request);
         return encode(Json{{"hash", state_hash(state)}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
+std::string validate_state(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        const GameState state = decode_state(request);
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
+        return encode(Json{{"valid", true}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
     } catch (...) {

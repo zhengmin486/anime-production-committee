@@ -153,6 +153,61 @@ test('initialize 生成合法状态，同 seed 哈希一致', () => {
   assert.equal(hashA, hashB)
 })
 
+test('validate_state 接受初始化状态往返，零修改且不改变确定性续算', () => {
+  const { state } = ok('initialize_game', { seed: 42 })
+  const serialized = JSON.stringify(state)
+  const roundTrip = JSON.parse(serialized)
+  const hash = ok('hash_state', { state }).hash
+  const continuation = ok('advance_week', { state: roundTrip })
+
+  assert.deepEqual(ok('validate_state', { state: roundTrip }), { valid: true })
+  assert.equal(JSON.stringify(roundTrip), serialized)
+  assert.equal(ok('hash_state', { state: roundTrip }).hash, hash)
+  assert.deepEqual(ok('advance_week', { state: roundTrip }), continuation)
+})
+
+test('validate_state 通过严格 decode_state 拒绝损坏或缺少必填字段的存档', () => {
+  const { state } = ok('initialize_game', { seed: 42 })
+  const missingStaffField = structuredClone(state)
+  delete missingStaffField.staff[0].fatigue
+  const missingSolvencyField = structuredClone(state)
+  delete missingSolvencyField.finance.solvency.gap
+  const wrongType = structuredClone(state)
+  wrongType.company.week = '0'
+  const corruptCollection = structuredClone(state)
+  corruptCollection.events.pending = {}
+
+  for (const request of [{}, { state: null }, { state: missingStaffField }, { state: missingSolvencyField }, { state: wrongType }, { state: corruptCollection }]) {
+    const result = call('validate_state', request)
+    assert.deepEqual(Object.keys(result), ['error'])
+    assert.equal(result.error.code, 'INVALID_INPUT')
+    assert.equal(typeof result.error.message, 'string')
+    assert.ok(result.error.message.length > 0)
+  }
+})
+
+test('validate_state 拒绝结构合理但违反不变量的状态并保留原校验消息', () => {
+  const { state } = ok('initialize_game', { seed: 42 })
+  const invalidStatus = structuredClone(state)
+  invalidStatus.company.status = 'corrupt'
+  const invalidAbility = structuredClone(state)
+  invalidAbility.staff[0].abilities.planning = 101
+
+  for (const [invalid, message] of [
+    [invalidStatus, 'INV-01 company.status 非法'],
+    [invalidAbility, `INV-01 staff 能力越界: ${invalidAbility.staff[0].id}`],
+  ]) {
+    const serialized = JSON.stringify(invalid)
+    const hash = ok('hash_state', { state: invalid }).hash
+    const result = call('validate_state', { state: invalid })
+    assert.equal(result.error.code, 'INVALID_STATE')
+    assert.equal(result.error.message, message)
+    assert.equal(Object.hasOwn(result, 'state'), false)
+    assert.equal(JSON.stringify(invalid), serialized)
+    assert.equal(ok('hash_state', { state: invalid }).hash, hash)
+  }
+})
+
 test('实例化 tv_standard 得到 125 个工作项（10×12 + 5）', () => {
   const blueprint = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
   const base = ok('initialize', { seed: 1 })
@@ -2500,6 +2555,15 @@ test('M0 命令 12-14：原创草稿创建、提案采纳/拒绝', () => {
   assert.equal(created.state.market.custom_offer.draft_status, 'valid')
   assert.equal(created.state.market.custom_offer.development_fee, 0)
   assert.equal(created.state.market.custom_offer.rules_status, 'placeholder')
+  assert.deepEqual(created.state.market.custom_offer.committee_candidates, ['partner_tv', 'partner_stream', 'partner_pub'])
+  assert.deepEqual({
+    audience_base: created.state.market.custom_offer.audience_base,
+    commercial_potential: created.state.market.custom_offer.commercial_potential,
+    expires_week: created.state.market.custom_offer.expires_week,
+    locked_until: created.state.market.custom_offer.locked_until,
+    lock_used: created.state.market.custom_offer.lock_used,
+    deposit_paid: created.state.market.custom_offer.deposit_paid,
+  }, { audience_base: 0, commercial_potential: 0, expires_week: 520, locked_until: null, lock_used: false, deposit_paid: 0 })
   assert.equal(call('create_custom_offer', { state: created.state, ...request, state: created.state }).error.code, 'INVALID_PHASE')
 
   const started = startWork({
@@ -2537,6 +2601,26 @@ test('M0 命令 12-14：原创草稿创建、提案采纳/拒绝', () => {
   const rejected = ok('reject_proposal', { state: withProposal })
   assert.equal(rejected.state.market.proposal, null)
   assert.equal(call('adopt_proposal', { state: rejected.state }).error.code, 'NOT_FOUND')
+})
+
+test('原创草稿委员会候选排除不可用伙伴与重复首渠道，并支持真实立项', () => {
+  const base = funded(ok('initialize', { seed: 7 }).state)
+  base.company.reputation = 150
+  base.partners[1].status = 'unavailable'
+  base.partners[2].channels = ['tv']
+
+  const created = ok('create_custom_offer', {
+    state: base, name: '候选过滤', source: 'original', scale: 'tv', style: 'normal',
+  })
+  assert.deepEqual(created.state.market.custom_offer.committee_candidates, ['partner_tv'])
+
+  const started = ok('start_work', {
+    state: created.state, offer_id: created.offer_id, mode: 'committee', percent: 50,
+    committee_partner_ids: created.state.market.custom_offer.committee_candidates,
+  })
+  assert.equal(started.state.works[0].offer.origin, 'custom')
+  assert.deepEqual(started.state.committees[0].members, [{ partner_id: 'partner_tv', channel: 'tv', share_bps: 5000 }])
+  assert.deepEqual(ok('validate_state', { state: started.state }), { valid: true })
 })
 
 test('M2 立项守卫：模式、比例、成员、资金与重复消费都拒绝且状态不变', () => {  const base = ok('initialize', { seed: 7 }).state
@@ -3539,6 +3623,15 @@ test('M4：新立项冻结默认前置成本、六渠道抽成与逐伙伴份额
   assert.deepEqual(state.committees[0].members.map((member) => member.share_bps), [2500, 2500])
 })
 
+test('M4：大额正预算冻结默认前置成本时不溢出', () => {
+  const state = ok('initialize', { seed: 7 }).state
+  state.market.slots[0].contract_budget = 100000000000000000
+  state.finance.opening_funds += 100000000000000000
+  state.finance.balance += 100000000000000000
+  const started = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' })
+  assert.equal(started.state.works[0].offer.fixed_prelaunch_cost, 10000000000000000)
+})
+
 test('M4 兼容：旧企划立项不写 share_bps，净池 6 仍按公司 10% 两份额分得 1', () => {
   const started = startWork({
     state: funded(ok('initialize', { seed: 7 }).state), offer_id: 'offer_01', mode: 'committee', percent: 10,
@@ -3894,15 +3987,17 @@ test('M4：旧企划与旧委员会保持两份额结算，新归档拒绝不一
   for (const mutate of [
     (probe) => {
       const entry = probe.finance.entries.find((item) => item.id.endsWith('.prelaunch'))
-      entry.amount -= 101
-      probe.finance.balance -= 101
-      probe.archive.works[0].finance_summary.costs.distribution += 101
+      entry.amount += 1
+      const adjustment = structuredClone(entry)
+      adjustment.id = entry.id.replace(/\.prelaunch$/, '.adjustment')
+      adjustment.amount = -1
+      probe.finance.entries.push(adjustment)
     },
     (probe) => {
       const entry = probe.finance.entries.find((item) => item.id.endsWith('.prelaunch'))
-      probe.finance.entries.splice(probe.finance.entries.indexOf(entry), 1)
-      probe.finance.balance += 101
-      probe.archive.works[0].finance_summary.costs.distribution -= 101
+      const replacement = structuredClone(entry)
+      replacement.id = entry.id.replace(/\.prelaunch$/, '.service')
+      probe.finance.entries[probe.finance.entries.indexOf(entry)] = replacement
     },
   ]) {
     const probe = structuredClone(state)
@@ -4547,6 +4642,31 @@ test('#122 旧存档兼容：缺 vendor_request 的 pending 快照 round-trip �
   assert.equal('vendor_request' in roundTrip.events.pending[0].options[0], false)
   const blocked = call('resolve_event', { state, work_id: 'work_01', event_id: 'nope', option_id: 'ok' })
   assert.ok(blocked.error)
+})
+test('#133 选项路由：extension 与无载荷 outsource 在 resolve_event 原子拒绝，pending 保留', () => {
+  // event.cpp #122 规则：带 vendor_request 的 outsource 才走 Vendor 合同链；
+  // extension 与不带载荷的 outsource 不演变为隐式自动签约，直接拒绝。
+  const build = (eventId, options) => {
+    let state = setupTiny(11)
+    state.company.week = 12
+    state.events.pending.push({ event_id: eventId, name: '选项路由夹具', work_id: 'work_01',
+      triggered_week: 12, expires_week: null, cooldown_weeks: 0, once_per_project: false, viewed: true,
+      options })
+    return state
+  }
+  const ext = build('blocked_ext', [{ id: 'ext', label: '申请延期', kind: 'extension', cost: 0, effects: [] }])
+  const extBefore = ok('hash_state', { state: ext }).hash
+  const blockedExt = call('resolve_event', { state: ext, work_id: 'work_01', event_id: 'blocked_ext', option_id: 'ext' })
+  assert.equal(blockedExt.error.code, 'MODE_NOT_ALLOWED', JSON.stringify(blockedExt))
+  assert.equal('state' in blockedExt, false)
+  assert.equal(ok('hash_state', { state: build('blocked_ext', [{ id: 'ext', label: '申请延期', kind: 'extension', cost: 0, effects: [] }]) }).hash, extBefore)
+
+  const bareOut = build('blocked_out', [{ id: 'out', label: '应急外包', kind: 'outsource', cost: 0, effects: [] }])
+  const outBefore = ok('hash_state', { state: bareOut }).hash
+  const blockedOut = call('resolve_event', { state: bareOut, work_id: 'work_01', event_id: 'blocked_out', option_id: 'out' })
+  assert.equal(blockedOut.error.code, 'MODE_NOT_ALLOWED', JSON.stringify(blockedOut))
+  assert.equal('state' in blockedOut, false)
+  assert.equal(ok('hash_state', { state: build('blocked_out', [{ id: 'out', label: '应急外包', kind: 'outsource', cost: 0, effects: [] }]) }).hash, outBefore)
 })
 test('#123 内容校验：company 事件只允许资金负向与全员工状态，不写项目制作', () => {
   const base = {
@@ -6257,4 +6377,82 @@ test('M2 出口：固定 seed 真实推进十二集 TV-medium 并贯通事件、
   const replay = runTvMediumEpisode(20261128)
   assert.deepEqual(replay.diagnostics, first.diagnostics)
   assert.equal(replay.hash, first.hash)
+})
+
+// #142：玩家主流程的短程闭环（完整 48/52 周交付见 runTvEpisode 系列）。
+// 顺序：初始化 → 锁企划 → 招聘 → 开工 → 周推进 → 事件 → Vendor → 存档往返；
+// 失败路径：重复/未知锁定、提前交付、现金不足、重复处理。
+test('#142 主流程闭环：锁企划→招聘→开工→周推进→事件→外包→存档往返', () => {
+  let state = rich(ok('initialize', { seed: 20261129 }).state)
+  assert.equal(state.company.week, 0)
+  assert.equal(state.works.length, 0)
+  assert.equal(state.market.slots.length, 4)
+
+  // 锁定企划与失败原子性
+  const offer = state.market.slots[0]
+  const beforeLock = state.finance.balance
+  state = ok('lock_offer', { state, offer_id: offer.id }).state
+  assert.ok(state.finance.balance < beforeLock)
+  const dupLock = call('lock_offer', { state, offer_id: offer.id })
+  assert.ok(dupLock.error)
+  assert.equal('state' in dupLock, false)
+  assert.equal(call('lock_offer', { state, offer_id: 'offer_missing' }).error.code, 'NOT_FOUND')
+
+  // 星探 + 核心签约当周可分配（开局满编，先腾一个正式编制）
+  state = ok('dismiss_staff', { state, staff_id: 'staff_anim' }).state
+  state = ok('scout', { state }).state
+  const candidate = state.recruitment.pool.find((entry) => entry.origin === 'scout')
+  state = ok('hire_core', { state, staff_id: candidate.staff.id }).state
+  assert.ok(state.staff.some((member) => member.id === candidate.staff.id))
+
+  // 合法签约开工，提前交付必须被守卫拒绝且无副作用
+  const started = ok('start_work', { state, offer_id: offer.id, mode: 'contract' })
+  state = started.state
+  const workId = started.work_id
+  const hashAfterStart = ok('hash_state', { state }).hash
+  const early = call('deliver_work', { state, work_id: workId })
+  assert.ok(early.error)
+  assert.equal('state' in early, false)
+  assert.equal(ok('hash_state', { state }).hash, hashAfterStart)
+
+  // 周推进与回执
+  const advanced = ok('advance_week', { state })
+  state = advanced.state
+  assert.equal(state.company.week, 1)
+  assert.ok(Array.isArray(advanced.report.works))
+
+  // 待处理事件节点：若自然触发不足则注入最小快照，走查看→幂等查看→处理
+  if (state.events.pending.length === 0) {
+    state.events.pending.push({ event_id: 'e2e_fixture', name: '主流程事件夹具', work_id: workId,
+      triggered_week: 1, expires_week: null, cooldown_weeks: 0, once_per_project: false, viewed: false,
+      options: [{ id: 'ok', label: '接受', kind: 'accept', cost: 0, effects: [] }] })
+  }
+  const pending = state.events.pending[0]
+  state = ok('view_event', { state, work_id: pending.work_id, event_id: pending.event_id }).state
+  const viewedAgain = ok('view_event', { state, work_id: pending.work_id, event_id: pending.event_id }).state
+  assert.equal(viewedAgain.events.pending[0].viewed, true)
+  state = ok('resolve_event', { state, work_id: pending.work_id, event_id: pending.event_id, option_id: pending.options[0].id }).state
+  assert.equal(state.events.pending.some((event) => event.event_id === pending.event_id), false)
+
+  // Vendor 正式合同链：供应商匹配专业、签约全额预付并进 Finance
+  state = addTvOutsourceSuppliers(state)
+  const items = allItems(state, workId)
+  const item = items.find((entry) => entry.outsourceable && !entry.is_gate)
+  // 夹具：把前置项置为已完成，走到 Vendor 签约节点（依赖守卫本身另有专门用例）
+  for (const upstream of items) if (upstream.id !== item.id) upstream.work_done = upstream.work_total
+  const supplier = state.suppliers.find((entry) => entry.specialties.includes(item.ability))
+  const beforeSign = state.finance.balance
+  const signed = ok('sign_outsourcing', { state, work_id: workId, item_id: item.id,
+    supplier_id: supplier.id, work_total: 40, mode: 'normal' })
+  state = signed.state
+  assert.equal(state.contracts.length, 1)
+  assert.equal(state.finance.balance, beforeSign - 40 * supplier.price_per_unit)
+  assert.ok(state.finance.entries.some((entry) => entry.category === 'outsourcing'))
+
+  // 存档往返：刷新/重新进入场景后读模型与状态哈希一致
+  const roundTrip = JSON.parse(JSON.stringify(state))
+  assert.equal(ok('hash_state', { state: roundTrip }).hash, ok('hash_state', { state }).hash)
+  assert.deepEqual(roundTrip.contracts, state.contracts)
+  assert.deepEqual(roundTrip.finance.entries, state.finance.entries)
+  assert.deepEqual(roundTrip.works, state.works)
 })

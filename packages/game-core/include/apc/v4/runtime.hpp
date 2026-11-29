@@ -41,6 +41,7 @@ std::string end_company(const std::string& input);       // M0 命令 20：{stat
 std::string finalize_delivery(const std::string& input); // M0 命令 21：{state, work_id}
 std::string finalize_company(const std::string& input);  // M0 命令 22：{state}
 std::string hash_state(const std::string& input);        // {state}
+std::string validate_state(const std::string& input);    // 内部/存档校验：{state}，不是玩家命令
 
 // M0 契约名适配层（薄封装，不改变语义）：
 std::string initialize_game(const std::string& input);   // M0 命令 1：{seed}
