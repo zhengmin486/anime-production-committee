@@ -28,7 +28,7 @@ PRODUCTION_FEE = 20000  # 万日元 = 200M
 
 ABILITIES = (75, 70, 60, 60)  # Anonymous A/B/C/D ability bands; not Staff.role or fixed posts.
 TV_SCOPE_ABILITY_INDEX = 0
-SHORT_OVA_SCOPE_ABILITY_INDEX = 1
+SHORT_OVA_SCOPE_ABILITY_INDEX = 1  # Scope-tier indices only; D-03 general eligibility is a separate required gate.
 CORE_WORK_PER_EPISODE = 580   # verified inside (543.74, 652.49]
 OLD_CORE_WORK_PER_EPISODE = 350
 DEADLINE_WEEKS = 52
@@ -140,15 +140,16 @@ def core_work(episodes: int, per_episode: int = CORE_WORK_PER_EPISODE) -> int:
     return SHARED_WORKLOAD + episodes * per_episode
 
 
-def meets_tv_supervisor(ability: int) -> bool:
+def meets_tv_scope_tier(ability: int) -> bool:
     return ability >= ABILITIES[TV_SCOPE_ABILITY_INDEX]
 
 
-def meets_short_supervisor(ability: int) -> bool:
+def meets_short_ova_scope_tier(ability: int) -> bool:
     return ability >= ABILITIES[SHORT_OVA_SCOPE_ABILITY_INDEX]
 
 
 def can_double_open(project_a: str, project_b: str) -> bool:
+    """Check opening scope-tier compatibility only; not production, finance, or deadline feasibility."""
     if sum(p == "tv" for p in (project_a, project_b)) > 1:
         return False
     return all(p in {"tv", "short", "ova"} for p in (project_a, project_b))
@@ -308,10 +309,10 @@ def checks() -> list[Check]:
         Check(4, "初始团队 4 人，能力假设 75/70/60/60",
               ABILITIES == (75, 70, 60, 60) and len(ABILITIES) == 4, str(ABILITIES)),
         Check(5, "A/B/C/D 能力档中仅 A 达 TV 级监督门槛",
-              sum(meets_tv_supervisor(a) for a in ABILITIES) == 1,
+              sum(meets_tv_scope_tier(a) for a in ABILITIES) == 1,
               f"A={ABILITIES[0]} 达 TV 级；B={ABILITIES[1]} 未达 TV 级"),
         Check(6, "B 档达短篇/OVA 级但未达 TV 级，C/D 不具备短篇/OVA 级资格",
-              meets_short_supervisor(ABILITIES[SHORT_OVA_SCOPE_ABILITY_INDEX])
+              meets_short_ova_scope_tier(ABILITIES[SHORT_OVA_SCOPE_ABILITY_INDEX])
               and not meets_tv_supervisor(ABILITIES[SHORT_OVA_SCOPE_ABILITY_INDEX])
               and not meets_short_supervisor(ABILITIES[2])
               and not meets_short_supervisor(ABILITIES[3]),
