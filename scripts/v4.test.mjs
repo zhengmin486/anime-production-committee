@@ -4818,6 +4818,13 @@ test('M5 公司结局：S 级代表作跨多个档次且同分最佳保持首个
   const tied = structuredClone(state.archive.works[0])
   tied.id = 'work_02'
   tied.name = '同分代表作'
+  // INV-22 按 work_id 对账 distribution/prelaunch 流水；克隆夹具没有 work_02 的流水，清零派生成本
+  const clonedDistribution = tied.finance_summary.costs.distribution
+  tied.finance_summary.costs.distribution = 0
+  tied.finance_summary.total_costs -= clonedDistribution
+  tied.finance_summary.profit += clonedDistribution
+  tied.fixed_prelaunch_cost_paid = 0
+  tied.fixed_prelaunch_cost_waived = tied.fixed_prelaunch_cost
   state.archive.works.push(tied)
 
   const result = ok('finalize_company', { state }).result
@@ -6316,6 +6323,8 @@ test('dismiss_staff：参与后解雇再交付，Archive 保留原身份且按 I
   state = ok('advance_week', { state }).state
   const original = state.staff.find((member) => member.id === 'staff_ka')
   const identity = { id: original.id, name: original.name, role: original.role }
+  // M5 扩展 ContributorSnapshot 字段（abilities/employment 等），这里只校验身份三元组
+  const pickIdentity = (entry) => ({ id: entry.id, name: entry.name, role: entry.role })
   const items = allItems(state, 'work_01')
   const contributed = items.find((item) => item.contributors.includes(original.id))
   assert.ok(contributed)
@@ -6326,12 +6335,12 @@ test('dismiss_staff：参与后解雇再交付，Archive 保留原身份且按 I
 
   state = ok('dismiss_staff', { state, staff_id: original.id }).state
   assert.equal(state.staff.some((member) => member.id === original.id), false)
-  assert.deepEqual(state.works[0].contributor_snapshots, [identity])
+  assert.deepEqual(state.works[0].contributor_snapshots.map(pickIdentity), [identity])
   state = completeWork(state, 'work_01', 80)
   state = ok('deliver_work', { state, work_id: 'work_01' }).state
   const archived = state.archive.works[0].team.filter((member) => member.id === original.id)
   assert.equal(archived.length, 1)
-  assert.deepEqual(archived[0], identity)
+  assert.deepEqual(pickIdentity(archived[0]), identity)
 })
 
 test('招聘四槽生命周期：换下的候选回自由池，冷却后同身份重返', () => {
@@ -7497,10 +7506,10 @@ test('#147 外包策略影响真实缺口、供应商容量与费用（gap_fill/
 })
 
 test('#147 现金不足时自动外包逐供应商降级跳过，整周仍原子提交', () => {
-  // 资金恰好覆盖刚性支出（工资+运营+制作费），不够支付 aggressive 的 8 点 × 3200 外包费
-  // staff_dir 238k + staff_ka 208k + staff_post 170k = 616k（staff_anim 已解雇）
-  const salary = 238000 + 208000 + 170000
-  const s = buildStrategyState('aggressive', { balance: salary + 30000 + 60000 + 5000 })
+  // 刚性成本由同类空策略推进实测得到（M5 后成本桶会变化），再给一点余量但不足以支付外包费
+  const rigid = Object.values(ok('advance_week', { state: buildStrategyState('none') }).report.funds.costs)
+    .reduce((sum, value) => sum + value, 0)
+  const s = buildStrategyState('aggressive', { balance: rigid + 5000 })
   const result = ok('advance_week', { state: s })
   assert.equal(result.report.outsourcing_plan.length, 0, '现金不足应跳过自动外包')
   assert.equal(result.state.contracts.length, 0)
