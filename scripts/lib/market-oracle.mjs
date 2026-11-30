@@ -7,7 +7,8 @@
 // DATA_DICTIONARY_V4 §3.12、DESIGN_BACKLOG STATUS-49/51。
 // DEC-MARKET-001：企划市场固定四槽，锁定期两周（W/W+1 有效，W+2 开局失效）、
 // 终身一次锁定、普通 5%/IP 上门 10% × deposit_basis（生成时固定）、
-// DEC-PROD-006：已注册 TV-小企划使用 170M/52 周/10 集/Q_min 65 与 5.5% 定金快照。
+// DEC-PROD-006：TV-小基准 170M/52 周/10 集/Q_min 65 与 5.5% 定金快照，
+// 新生成企划按制作费 ±10%、工期 ±2 周、工作量 ±8% 做坐标式个体微扰。
 // 签约 100% 抵扣（仅锁定期内）、到期定金不退。每周只补空槽，存活企划不重抽。
 // 危机机制已废除：守卫不含危机分支，CRISIS_COMMITMENT_BLOCKED 为废弃占位码。
 //
@@ -43,6 +44,11 @@ export const DEFAULT_PARAMS = Object.freeze({
   tv_small_budget: 170000000,
   tv_small_weeks: 52,
   tv_small_target_quality: 65,
+  offer_budget_min_permille: 900,
+  offer_budget_max_permille: 1100,
+  offer_duration_delta_weeks: 2,
+  offer_workload_min_permille: 920,
+  offer_workload_max_permille: 1080,
 })
 
 // ---- 企划生成 ----
@@ -55,7 +61,12 @@ export function generateOffer(seed, week, index, opts = {}) {
   const genre = GENRES[subBelow(0, GENRES.length)]
   const scale = GENERATED_SCALES[0]
   const episodeCount = { short: 1, ova: 2, tv: 10, movie: 1 }[scale]
-  const budget = params.tv_small_budget
+  const budgetPermille = params.offer_budget_min_permille
+    + subBelow(1, params.offer_budget_max_permille - params.offer_budget_min_permille + 1)
+  const budget = Math.floor((params.tv_small_budget * budgetPermille + 500) / 1000)
+  const durationWeeks = params.tv_small_weeks + subBelow(2, params.offer_duration_delta_weeks * 2 + 1) - params.offer_duration_delta_weeks
+  const workloadScalePermille = params.offer_workload_min_permille
+    + subBelow(3, params.offer_workload_max_permille - params.offer_workload_min_permille + 1)
   const sourceType = opts.sourceType ?? 'market'
   const depositRate = sourceType === 'ip_visit'
     ? params.deposit_rate_ip_permille
@@ -72,7 +83,7 @@ export function generateOffer(seed, week, index, opts = {}) {
     genre,
     scale,
     contract_budget: budget,
-    duration_weeks: params.tv_small_weeks,
+    duration_weeks: durationWeeks,
     target_quality: params.tv_small_target_quality,
     audience_base: 1000 + subBelow(5, 9000),
     commercial_potential: commercialPotential,
@@ -91,7 +102,7 @@ export function generateOffer(seed, week, index, opts = {}) {
     required_works: [],
     blueprint_id: 'tv_standard',
     episode_count: episodeCount,
-    workload_scale_permille: 1000,
+    workload_scale_permille: workloadScalePermille,
     origin: 'market',
     style: 'standard',
     offer_source_type: sourceType,

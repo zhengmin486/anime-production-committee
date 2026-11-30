@@ -362,6 +362,7 @@ export interface MarketOffer {
   depositPaid?: number
   depositBasis?: number
   offerSourceType?: string
+  workloadLabel?: string
 }
 
 export const offerOriginNames: Record<MarketOffer['origin'], string> = {

@@ -185,7 +185,7 @@ export function SceneStage({ scene, data, project, receipt, selectedHotspotId, o
     {
       id: 'studio-weekly', className: 'at-meeting', icon: <CalendarDays size={19} />, label: '本周回执', detail: '查看产出原因',
       context: {
-        eyebrow: `WEEK ${receipt.week} / 本周回执`, title: receipt.headline,
+        eyebrow: `第 ${receipt.week} 周 / 本周回执`, title: receipt.headline,
         description: `${receipt.stateNote} 场景与周快照共享同一份模拟数据，切换不会改动样本。`,
         facts: [
           { label: '现金变化', value: yuan(receipt.cashDelta) },
@@ -302,7 +302,7 @@ export function SceneStage({ scene, data, project, receipt, selectedHotspotId, o
 
       {hotspots.map((hotspot) => <Hotspot key={hotspot.id} hotspot={hotspot} selected={hotspot.id === selectedHotspotId} onSelect={onSelectHotspot} />)}
       <div className="scene-bottomline"><p>{sceneNotes[scene]}</p><span><ArrowUpRight size={14} />点击发光定位点，查看设施与经营动作</span></div>
-      <div className="scene-receipts" aria-label="经营窗口快照">{data.receipts.map((item) => <button key={item.week} className={item.week === receipt.week ? 'is-active' : ''} onClick={() => onSelectWeek(item.week)}><span>W{item.week}</span><span className={`status-dot status-${item.state}`} />{weekStateNames[item.state]}</button>)}</div>
+      <div className="scene-receipts" aria-label="经营窗口快照">{data.receipts.map((item) => <button key={item.week} className={item.week === receipt.week ? 'is-active' : ''} onClick={() => onSelectWeek(item.week)}><span>第 {item.week} 周</span><span className={`status-dot status-${item.state}`} />{weekStateNames[item.state]}</button>)}</div>
       {receipt.state === 'settlement_rejected' && <div className="crisis-ticker"><strong>结算回滚</strong> 本周未提交 · 不自动借款 · 缺口 {yuan(receipt.rejected?.shortfall ?? 0)}</div>}
       {receipt.state === 'closing' && <div className="crisis-ticker closing"><strong>关闭中</strong> 停止周推进 · 仅允许达标结清与经营总结</div>}
     </section>

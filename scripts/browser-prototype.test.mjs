@@ -5,6 +5,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { dirname, extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
+import { generateOffer } from './lib/market-oracle.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const output = resolve(root, 'apps/web/dist')
@@ -149,6 +150,80 @@ async function makeRecord(page, kind) {
     return { version: 4, savedAt: new Date().toISOString(), rules_version: 'v4', state }
   }, kind)
 }
+
+test('默认入口：开始创作进入四场景视图', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  try {
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+    await page.goto(`${baseUrl}/`)
+    await page.getByRole('heading', { name: '动画制作委员会' }).waitFor()
+    assert.equal(await page.getByRole('button', { name: '开始新经营' }).count(), 0)
+    assert.ok(await page.locator('.start-screen-backdrop').evaluate((image) => image.complete && image.naturalWidth > 0))
+    await page.screenshot({ path: resolve(screenshots, 'start-screen-desktop.png'), fullPage: true })
+    const wasm = page.waitForResponse((response) => response.url().endsWith('/wasm/v4.wasm'))
+    await page.getByRole('link', { name: '开始创作' }).click()
+    await page.getByRole('button', { name: '查看经营周' }).waitFor()
+    assert.equal(new URL(page.url()).searchParams.get('view'), 'prototype')
+    assert.match((await wasm).headers()['content-type'], /application\/wasm/)
+    await page.screenshot({ path: resolve(screenshots, 'v4-prototype-entry-desktop.png'), fullPage: true })
+    assert.deepEqual(errors, [])
+  } finally { await context.close() }
+})
+
+test('手机入口：开始页无横向溢出并进入四场景视图', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', isMobile: true, hasTouch: true })
+  try {
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+    await page.goto(`${baseUrl}/`)
+    await page.getByRole('heading', { name: '动画制作委员会' }).waitFor()
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    assert.equal(await page.getByRole('heading', { name: '动画制作委员会' }).evaluate((heading) => {
+      const range = document.createRange()
+      range.selectNodeContents(heading)
+      return range.getClientRects().length
+    }), 1)
+    await page.screenshot({ path: resolve(screenshots, 'start-screen-mobile.png'), fullPage: true })
+    const wasm = page.waitForResponse((response) => response.url().endsWith('/wasm/v4.wasm'))
+    await page.getByRole('link', { name: '开始创作' }).click()
+    await page.getByRole('navigation', { name: '场景切换' }).waitFor()
+    await page.getByRole('region', { name: '办公室画面' }).waitFor()
+    assert.equal(new URL(page.url()).searchParams.get('view'), 'prototype')
+    assert.match((await wasm).headers()['content-type'], /application\/wasm/)
+    await page.screenshot({ path: resolve(screenshots, 'v4-prototype-entry-mobile.png'), fullPage: true })
+    assert.deepEqual(errors, [])
+  } finally { await context.close() }
+})
+
+test('四场景浏览器：补位企划显示随机预算、工期和工作量', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
+  try {
+    const page = await context.newPage()
+    const errors = await openPrototype(page)
+    await page.getByRole('navigation', { name: '场景切换' }).getByRole('button', { name: /会议室/ }).click()
+    await page.getByRole('region', { name: '场景交互选项' }).getByRole('button', { name: /打开周经营/ }).click()
+    await advance(page)
+    await page.getByRole('button', { name: '关闭详情' }).click()
+    await page.getByRole('navigation', { name: '场景切换' }).getByRole('button', { name: /发行与市场/ }).click()
+    await page.getByRole('region', { name: '场景交互选项' }).getByRole('button', { name: /企划承接/ }).click()
+    const replacement = generateOffer(20261127, 1, 0)
+    const market = page.getByRole('dialog', { name: '市场企划' })
+    await market.getByRole('group', { name: '企划列表' }).getByRole('button', { name: new RegExp(replacement.name) }).click()
+    const detail = market.getByRole('article', { name: `${replacement.name}企划详情` })
+    await detail.waitFor()
+    assert.ok((await detail.innerText()).includes(`¥${replacement.contract_budget.toLocaleString('zh-CN')}`))
+    assert.ok((await detail.innerText()).includes(`${replacement.duration_weeks} 周`))
+    assert.match(await detail.innerText(), /工作量 [+-]?[\d.]+%/)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
 
 test('四场景浏览器：真实周推进、存档覆盖确认与读取回滚', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })

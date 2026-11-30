@@ -970,7 +970,7 @@ const PoolCandidate* find_temporary_candidate(const GameState& state, const std:
 
 // ---------------- 市场生命周期（M0 §14.13.2 / Q4）----------------
 // 企划市场固定四槽、每周只补空槽，并保障至少两个可立即承接的企划。
-// 锁定期两周、定金 5%/10% × deposit_basis（生成时固定）、锁定期内签约 100% 抵扣、
+// 锁定期两周、定金按生成时冻结的档位与 deposit_basis（普通 5% / IP 上门 10% / TV-小 5.5%）、锁定期内签约 100% 抵扣、
 // 到期定金不退为冻结语义；有效期分布为 [PLACEHOLDER]（#59/M7）。
 // 初始 4 槽沿用 M1 fixture 目录（内容待 #59 标定，现有验收用例依赖），生命周期字段按冻结契约补齐；
 // 每周自然补充走坐标生成，与 scripts/lib/market-oracle.mjs generateOffer 逐位一致。
@@ -985,6 +985,11 @@ constexpr int kDepositRegularPermille = 50;   // 非矩阵企划的既有普通�
 constexpr int kDepositIpPermille = 100;       // 非矩阵 IP 访问题材的既有定金
 constexpr int kDepositTvSmallPermille = 55;   // DEC-PROD-006：TV-小 5.5%
 constexpr int kFixtureExpiresWeek = 3;        // [PLACEHOLDER] fixture 目录到期周，待 #59 标定
+constexpr int kOfferBudgetMinPermille = 900;  // DEC-PROD-006：制作费 ±10%
+constexpr int kOfferBudgetMaxPermille = 1100;
+constexpr int kOfferDurationDeltaWeeks = 2;   // DEC-PROD-006：工期 ±2 周
+constexpr int kOfferWorkloadMinPermille = 920; // DEC-PROD-006：工作量 ±8%
+constexpr int kOfferWorkloadMaxPermille = 1080;
 // #146：外部提案槽每周生成概率 [PLACEHOLDER]（待 #59/M7 标定）；purpose 见 purpose_proposal_gen。
 constexpr int kProposalChancePercent = 40;
 
@@ -1012,7 +1017,10 @@ Json generate_offer(std::uint32_t seed, int week, int index, const std::string& 
     };
     const std::string genre = kOfferGenres[sub(0) % 6];
     const std::string scale = kGeneratedOfferScales[0];
-    const std::int64_t budget = 170000000;
+    const int budget_permille = kOfferBudgetMinPermille + static_cast<int>(sub(1) % static_cast<std::uint32_t>(kOfferBudgetMaxPermille - kOfferBudgetMinPermille + 1));
+    const std::int64_t budget = (170000000LL * budget_permille + 500) / 1000;
+    const int duration_weeks = 52 + static_cast<int>(sub(2) % static_cast<std::uint32_t>(kOfferDurationDeltaWeeks * 2 + 1)) - kOfferDurationDeltaWeeks;
+    const int workload_scale_permille = kOfferWorkloadMinPermille + static_cast<int>(sub(3) % static_cast<std::uint32_t>(kOfferWorkloadMaxPermille - kOfferWorkloadMinPermille + 1));
     const int deposit_rate = source_type == "ip_visit" ? kDepositIpPermille : kDepositTvSmallPermille;
     const std::string id = "offer_" + hex32(purpose_offer_gen()) + "_" + std::to_string(week) + "_" + std::to_string(index);
     // 渠道比例沿用原创草稿占位基线，待 #59/M7 标定。
@@ -1023,7 +1031,7 @@ Json generate_offer(std::uint32_t seed, int week, int index, const std::string& 
                 {"genre", genre},
                 {"scale", scale},
                 {"contract_budget", budget},
-                {"duration_weeks", 52},
+                {"duration_weeks", duration_weeks},
                 {"target_quality", 65},
                 {"audience_base", 1000 + static_cast<int>(sub(5) % 9000)},
                 {"commercial_potential", static_cast<int>(sub(6) % 101)},
@@ -1040,7 +1048,7 @@ Json generate_offer(std::uint32_t seed, int week, int index, const std::string& 
                 {"required_works", Json::array()},
                 {"blueprint_id", "tv_standard"},
                 {"episode_count", episode_count_of_scale(scale)},
-                {"workload_scale_permille", 1000},
+                {"workload_scale_permille", workload_scale_permille},
                 {"origin", "market"},
                 {"style", "standard"},
                 {"offer_source_type", source_type},
@@ -3318,7 +3326,7 @@ constexpr int kOutsourceModeEmergencyPrice = 140;
 
 Json make_offer(const char* id, const char* name, const char* source, const char* genre, int budget, int weeks,
                 int target_quality, int audience, int commercial, Json potentials, Json channels, Json modes,
-                Json candidates) {
+                Json candidates, int expires_week = kFixtureExpiresWeek) {
     Json offer = Json{{"id", id},
                 {"name", name},
                 {"source", source},
@@ -3347,7 +3355,7 @@ Json make_offer(const char* id, const char* name, const char* source, const char
     offer["deposit_rate_permille"] = kDepositTvSmallPermille;
     offer["deposit_amount"] = (static_cast<std::int64_t>(budget) / 1000) * kDepositTvSmallPermille +
                               (static_cast<std::int64_t>(budget) % 1000) * kDepositTvSmallPermille / 1000;
-    offer["expires_week"] = kFixtureExpiresWeek;
+    offer["expires_week"] = expires_week;
     offer["locked_until"] = nullptr;
     offer["lock_used"] = false;
     offer["deposit_paid"] = 0;
@@ -3360,22 +3368,22 @@ Json initial_market() {
                                Json{{"domestic_streaming", 1800000}, {"overseas", 1400000}, {"merchandise", 1200000},
                                     {"music", 500000}, {"tv", 600000}, {"bd_dvd", 500000}},
                                Json::array({"domestic_streaming", "tv"}),
-                               Json::array({"contract", "committee"}), Json::array({"partner_tv", "partner_stream"})));
+                               Json::array({"contract", "committee"}), Json::array({"partner_tv", "partner_stream"}), 1));
     slots.push_back(make_offer("offer_02", "雨夜食堂", "publisher", "drama", 170000000, 52, 65, 520, 620,
                                Json{{"domestic_streaming", 2000000}, {"overseas", 800000}, {"merchandise", 600000},
                                     {"music", 400000}, {"tv", 500000}, {"bd_dvd", 400000}},
                                Json::array({"domestic_streaming"}),
-                               Json::array({"contract", "committee"}), Json::array({"partner_stream", "partner_pub"})));
+                               Json::array({"contract", "committee"}), Json::array({"partner_stream", "partner_pub"}), 2));
     slots.push_back(make_offer("offer_03", "机甲夏令营", "studio", "family", 170000000, 52, 65, 700, 760,
                                Json{{"domestic_streaming", 2200000}, {"overseas", 1200000}, {"merchandise", 2000000},
                                     {"music", 700000}, {"tv", 700000}, {"bd_dvd", 600000}},
                                Json::array({"domestic_streaming", "merchandise", "tv"}),
-                               Json::array({"committee"}), Json::array({"partner_tv", "partner_pub"})));
+                               Json::array({"committee"}), Json::array({"partner_tv", "partner_pub"}), 3));
     slots.push_back(make_offer("offer_04", "无声的告白", "publisher", "romance", 170000000, 52, 65, 420, 520,
                                Json{{"domestic_streaming", 1400000}, {"overseas", 600000}, {"merchandise", 500000},
                                     {"music", 600000}, {"tv", 400000}, {"bd_dvd", 500000}},
                                Json::array({"domestic_streaming"}),
-                               Json::array({"contract", "committee"}), Json::array({"partner_stream"})));
+                               Json::array({"contract", "committee"}), Json::array({"partner_stream"}), 3));
     return Json{{"heat", Json{{"sf", Json{{"level", "high"}, {"changed_week", 0}}},
                               {"drama", Json{{"level", "mid"}, {"changed_week", 0}}},
                               {"family", Json{{"level", "mid"}, {"changed_week", 0}}},

@@ -68,6 +68,7 @@ async function startFirstProject(user: ReturnType<typeof userEvent.setup>) {
   await openScene(user, '发行与市场')
   await user.click(within(actionPanel()).getByRole('button', { name: /企划承接/ }))
   const drawer = screen.getByRole('dialog', { name: '市场企划' })
+  expect(drawer).toHaveTextContent('市场已刷新至第 0 周；每周只补空槽，未到期企划保留。')
   const start = within(drawer).getByRole('button', { name: '承接企划（核心）' })
   expect(start).toBeEnabled()
   await user.click(start)
@@ -128,12 +129,15 @@ describe('v4 四场景接入', () => {
     expect(within(actionPanel()).getByRole('button', { name: /打开周经营/ })).toBeVisible()
   })
 
-  it('生产入口默认进入 v4，旧 v3 与四场景原型仅显式隔离', () => {
+  it('默认进入游戏开始页，v4 工作台、旧 v3 与四场景原型按需隔离', () => {
     expect(mainSource).toMatch(/view === 'prototype'/)
     expect(mainSource).toMatch(/view === 'v3'/)
+    expect(mainSource).toMatch(/view === 'v4'/)
     expect(mainSource).toMatch(/lazy\(\(\) => import\('\.\/prototype\/PrototypeApp'\)\)/)
+    expect(mainSource).toMatch(/lazy\(\(\) => import\('\.\/pages\/V4Workbench'\)\)/)
+    expect(mainSource).toMatch(/lazy\(\(\) => import\('\.\/pages\/StartScreen'\)\)/)
     expect(mainSource).toMatch(/lazy\(\(\) => import\('\.\/App'\)\)/)
-    expect(mainSource).toMatch(/:\s*<Suspense fallback=\{null\}><V4Workbench \/>/)
+    expect(mainSource).toMatch(/:\s*<Suspense fallback=\{null\}><StartScreen \/>/)
   })
 
   it('全部交互集中在左侧，切换场景不推进核心周次', async () => {

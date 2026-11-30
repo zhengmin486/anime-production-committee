@@ -55,6 +55,7 @@ export interface V4Offer {
   scale: V4Scale
   contract_budget: number
   duration_weeks: number
+  workload_scale_permille?: number
   episode_count: number
   allowed_modes: V4Mode[]
   committee_candidates: string[]

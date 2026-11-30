@@ -5,6 +5,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { dirname, extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
+import { generateOffer } from './lib/market-oracle.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const output = resolve(root, 'apps/web/dist')
@@ -38,7 +39,7 @@ after(async () => {
 })
 
 async function open(page, seed = 3) {
-  await page.goto(`${baseUrl}/?seed=${seed}`)
+  await page.goto(`${baseUrl}/?view=v4&seed=${seed}`)
   await page.getByRole('button', { name: '开始新经营' }).click()
   try {
     await page.getByTestId('week').waitFor()
@@ -247,7 +248,7 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
     await page.getByRole('button', { name: '员工成长' }).click()
     await page.getByRole('heading', { name: '员工成长' }).waitFor()
     const growthReceipt = await page.locator('.v4-growth-receipt').textContent()
-    const receiptWeek = Number(growthReceipt.match(/结算周 W(\d+)/)?.[1])
+    const receiptWeek = Number(growthReceipt.match(/第 (\d+) 周结算/)?.[1])
     assert.ok(receiptWeek > signedWeek && receiptWeek <= signedWeek + 2, growthReceipt)
     assert.match(growthReceipt, /名员工获得经验或潜力揭示/)
     assert.ok(await page.locator('.v4-growth-badges').count() > 0)
@@ -363,6 +364,53 @@ test('v4 浏览器：临时候选在开工当周与项目中周均通过界面�
   const openingCandidate = await runScenario(0)
   const midProjectCandidate = await runScenario(3)
   assert.notEqual(midProjectCandidate, openingCandidate)
+})
+
+test('v4 浏览器：初始企划到期周错开，第 1/2 周补位且过期详情自动回退', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  try {
+    const page = await context.newPage()
+    await open(page, 20261127)
+    const offers = page.locator('.v4-offer h3')
+    assert.match(await offers.allTextContents().then((names) => names.join('|')), /星海邮差/)
+
+    await advance(page)
+    assert.match(await page.locator('.v4-section-title').innerText(), /第 1 周已刷新/)
+    assert.doesNotMatch(await offers.allTextContents().then((names) => names.join('|')), /星海邮差/)
+    assert.match(await offers.allTextContents().then((names) => names.join('|')), /雨夜食堂/)
+    const firstReplacement = generateOffer(20261127, 1, 0)
+    const firstCardText = await page.locator('.v4-offer').filter({ hasText: firstReplacement.name }).innerText()
+    assert.ok(firstCardText.includes(`¥${firstReplacement.contract_budget.toLocaleString('zh-CN')}`))
+    assert.ok(firstCardText.includes(`${firstReplacement.episode_count} 集 · ${firstReplacement.duration_weeks} 周`))
+    assert.match(firstCardText, /工作量 [+-]?[\d.]+%/)
+    assert.notEqual(firstReplacement.contract_budget, 170000000)
+    assert.notEqual(firstReplacement.duration_weeks, 52)
+    assert.notEqual(firstReplacement.workload_scale_permille, 1000)
+    const survivor = page.locator('.v4-offer').filter({ hasText: '机甲夏令营' })
+    const survivorText = await survivor.innerText()
+
+    await advance(page)
+    assert.match(await page.locator('.v4-section-title').innerText(), /第 2 周已刷新/)
+    assert.doesNotMatch(await offers.allTextContents().then((names) => names.join('|')), /雨夜食堂/)
+    assert.equal(await survivor.innerText(), survivorText)
+    const secondReplacement = generateOffer(20261127, 2, 0)
+    const secondCardText = await page.locator('.v4-offer').filter({ hasText: secondReplacement.name }).innerText()
+    assert.ok(secondCardText.includes(`¥${secondReplacement.contract_budget.toLocaleString('zh-CN')}`))
+    assert.ok(secondCardText.includes(`${secondReplacement.episode_count} 集 · ${secondReplacement.duration_weeks} 周`))
+    assert.match(secondCardText, /工作量 [+-]?[\d.]+%/)
+    assert.notEqual(secondReplacement.contract_budget, firstReplacement.contract_budget)
+    assert.notEqual(secondReplacement.workload_scale_permille, firstReplacement.workload_scale_permille)
+    await page.locator('.v4-offer').first().getByRole('button', { name: '审阅企划' }).click()
+    const approval = page.getByRole('complementary', { name: '立项审批单' })
+    await approval.getByRole('heading', { name: '机甲夏令营' }).waitFor()
+
+    await advance(page)
+    const replacement = (await offers.allTextContents())[0]
+    await approval.getByRole('heading', { name: replacement, exact: true }).waitFor()
+    assert.doesNotMatch(await approval.innerText(), /机甲夏令营/)
+  } finally {
+    await context.close()
+  }
 })
 
 test('v4 浏览器：自然市场企划可接手，合法临界存档通过界面正常交付', async () => {
@@ -525,13 +573,13 @@ test('v4 浏览器：系列谱系按真实 IP 交付链展示同系列作品与�
     const cards = panel.getByTestId('series-card')
     assert.equal(await cards.count(), 1)
     assert.match(await cards.textContent(), /ip_series/)
-    assert.match(await cards.textContent(), /2 部 · 最后交付 W1/)
+    assert.match(await cards.textContent(), /2 部 · 最后交付第 1 周/)
     const rows = cards.locator('tbody tr')
     assert.equal(await rows.count(), 2)
     assert.match(await rows.nth(0).textContent(), /星海邮差/)
-    assert.match(await rows.nth(0).textContent(), /W0/)
+    assert.match(await rows.nth(0).textContent(), /第 0 周/)
     assert.match(await rows.nth(1).textContent(), /星海邮差 续篇/)
-    assert.match(await rows.nth(1).textContent(), /W1/)
+    assert.match(await rows.nth(1).textContent(), /第 1 周/)
     for (const [index, work] of ready.state.archive.works.entries()) {
       assert.ok((await rows.nth(index).textContent()).includes(work.finance_summary.commercial_share.toLocaleString('zh-CN')))
     }

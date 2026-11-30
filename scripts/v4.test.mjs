@@ -6461,11 +6461,11 @@ const withOffers = (state, offers) => {
   return copy
 }
 
-test('initialize 市场：4 个 fixture 槽带齐生命周期字段', () => {
+test('initialize 市场：4 个 fixture 槽带齐生命周期字段，到期周错开', () => {
   const state = ok('initialize', { seed: 42 }).state
   assert.equal(state.market.slots.length, 4)
+  assert.deepEqual(state.market.slots.map((offer) => offer.expires_week), [1, 2, 3, 3])
   for (const offer of state.market.slots) {
-    assert.equal(offer.expires_week, 3)
     assert.equal(offer.locked_until, null)
     assert.equal(offer.lock_used, false)
     assert.equal(offer.deposit_paid, 0)
@@ -6480,22 +6480,28 @@ test('initialize 市场：4 个 fixture 槽带齐生命周期字段', () => {
   }
 })
 
-test('市场生成企划只使用已注册 TV 蓝图，可正常立项', () => {
+test('市场生成企划只使用已注册 TV 蓝图，并按坐标微扰预算、工期和工作量', () => {
+  const samples = []
   for (const seed of [42, 7, 20261127]) {
     for (const week of [0, 1, 2]) {
       for (const index of [0, 1]) {
         const offer = generateOffer(seed, week, index)
+        samples.push(offer)
         assert.equal(offer.scale, 'tv')
         assert.equal(offer.blueprint_id, 'tv_standard')
-        assert.equal(offer.contract_budget, 170000000)
-        assert.equal(offer.duration_weeks, 52)
+        assert.ok(offer.contract_budget >= 153000000 && offer.contract_budget <= 187000000)
+        assert.ok(offer.duration_weeks >= 50 && offer.duration_weeks <= 54)
+        assert.ok(offer.workload_scale_permille >= 920 && offer.workload_scale_permille <= 1080)
         assert.equal(offer.target_quality, 65)
         assert.equal(offer.episode_count, 10)
         assert.equal(offer.deposit_rate_permille, 55)
-        assert.equal(offer.deposit_amount, 9350000)
+        assert.equal(offer.deposit_amount, depositAmount(offer))
       }
     }
   }
+  assert.ok(new Set(samples.map((offer) => offer.contract_budget)).size > 1)
+  assert.ok(new Set(samples.map((offer) => offer.duration_weeks)).size > 1)
+  assert.ok(new Set(samples.map((offer) => offer.workload_scale_permille)).size > 1)
   const base = ok('initialize', { seed: 42 }).state
   const offer = generateOffer(42, 0, 0)
   offer.min_reputation = 0
@@ -6776,14 +6782,26 @@ test('市场补位保证至少两个可立即承接的企划', () => {
   assert.equal(advanced.market.slots.filter((o) => o.min_reputation <= base.company.reputation).length, 2)
 })
 
-test('advance_week：fixture 目录按 PLACEHOLDER 窗口到期，补充企划与 oracle 逐位一致', () => {
+test('advance_week：fixture 到期周错开，首两周每周都有新企划补位', () => {
   const seed = 20261127
   let state = ok('initialize', { seed }).state
+  const initialIds = state.market.slots.map((offer) => offer.id)
+
   state = ok('advance_week', { state }).state
+  assert.equal(state.market.refresh_week, 1)
+  assert.ok(!state.market.slots.some((offer) => offer.id === 'offer_01'))
+  assert.ok(state.market.slots.some((offer) => offer.id === 'offer_02'))
+  assert.notDeepEqual(state.market.slots.map((offer) => offer.id), initialIds)
+
   state = ok('advance_week', { state }).state
-  const prior = state.market.slots
+  assert.equal(state.market.refresh_week, 2)
+  assert.ok(!state.market.slots.some((offer) => offer.id === 'offer_02'))
+  assert.ok(state.market.slots.some((offer) => offer.id === 'offer_03'))
+
+  const prior = structuredClone(state.market.slots)
   state = ok('advance_week', { state }).state
-  assert.ok(!state.market.slots.some((o) => o.id.startsWith('offer_0')))
+  assert.equal(state.market.refresh_week, 3)
+  assert.ok(!state.market.slots.some((offer) => offer.id.startsWith('offer_0')))
   assert.deepEqual(state.market.slots, weeklyMarketStep(prior, seed, 3, state.company.reputation).slots)
 })
 

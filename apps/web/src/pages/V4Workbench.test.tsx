@@ -221,6 +221,24 @@ it('切换企划恢复默认合作模式，不沿用上一次委员会投资选�
   expect(screen.getByLabelText('合作模式')).toHaveValue('contract')
 })
 
+it('已选企划到期后自动切换到补位企划，并显示市场刷新周', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.market.slots.push({ ...state.market.slots[0], id: 'offer_02', name: '第二份企划' })
+  mocks.store.game = state
+  const view = render(<V4Workbench />)
+  await user.click(screen.getAllByRole('button', { name: '审阅企划' })[0])
+
+  const refreshed = structuredClone(state)
+  refreshed.market.slots.shift()
+  refreshed.market.refresh_week = 1
+  mocks.store.game = refreshed
+  view.rerender(<V4Workbench />)
+
+  expect(screen.getByText('第 1 周已刷新；每周只补空槽，未到期企划保留。')).toBeInTheDocument()
+  expect(within(screen.getByRole('complementary', { name: '立项审批单' })).getByRole('heading', { name: '第二份企划' })).toBeInTheDocument()
+})
+
 it('未查看事件阻塞推进且须先查看，覆盖存档必须显式确认', async () => {
   const user = userEvent.setup()
   mocks.store.game = game()
@@ -355,7 +373,7 @@ it('员工成长面板展示经验、升级与潜力揭示，未揭示上限保�
   render(<V4Workbench />)
   await user.click(screen.getByRole('button', { name: '员工成长' }))
   expect(screen.getByRole('heading', { name: '员工成长' })).toBeInTheDocument()
-  expect(screen.getByText('最近推进回执 · 结算周 W000')).toBeInTheDocument()
+  expect(screen.getByText('最近推进回执 · 第 0 周结算')).toBeInTheDocument()
   const card = screen.getByRole('heading', { name: '测试员工' }).closest('article')!
   expect(within(card).getByText('30')).toBeInTheDocument()
   expect(within(card).getByText(/经验 1/)).toBeInTheDocument()
@@ -504,17 +522,17 @@ it('系列谱系按 IP 展示同系列作品、冻结标题与商业归因，不
   const cards = screen.getAllByTestId('series-card')
   expect(cards).toHaveLength(2)
   expect(cards[0]).toHaveTextContent('ip_a')
-  expect(cards[0]).toHaveTextContent('2 部 · 最后交付 W52')
+  expect(cards[0]).toHaveTextContent('2 部 · 最后交付第 52 周')
   expect(within(cards[0]).getAllByRole('row')).toHaveLength(3)
   expect(within(cards[0]).getAllByRole('row')[1]).toHaveTextContent('星海邮差')
-  expect(within(cards[0]).getAllByRole('row')[1]).toHaveTextContent('W26')
+  expect(within(cards[0]).getAllByRole('row')[1]).toHaveTextContent('第 26 周')
   expect(within(cards[0]).getAllByRole('row')[1]).toHaveTextContent('¥100')
   expect(within(cards[0]).getAllByRole('row')[2]).toHaveTextContent('星海邮差 续篇')
-  expect(within(cards[0]).getAllByRole('row')[2]).toHaveTextContent('W52')
+  expect(within(cards[0]).getAllByRole('row')[2]).toHaveTextContent('第 52 周')
   expect(within(cards[0]).getAllByRole('row')[2]).toHaveTextContent('A')
   expect(within(cards[0]).getAllByRole('row')[2]).toHaveTextContent('¥150')
   expect(cards[1]).toHaveTextContent('ip_b')
-  expect(cards[1]).toHaveTextContent('1 部 · 最后交付 W30')
+  expect(cards[1]).toHaveTextContent('1 部 · 最后交付第 30 周')
   expect(within(cards[1]).getAllByRole('row')).toHaveLength(2)
   expect(within(screen.getByTestId('series-panel')).queryByText('中止篇')).not.toBeInTheDocument()
   expect(screen.getByText(/不按标题猜测续作/)).toBeInTheDocument()

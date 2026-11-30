@@ -14,6 +14,7 @@ const ledgerCategory = (category: string): LedgerCategory => ({
   salary: 'salary', operations: 'operations', production: 'production', temporary: 'temporary', outsourcing: 'outsourcing',
   events: 'event', extension: 'extension', penalty: 'penalty', development: 'development', distribution: 'distribution',
 } as Record<string, LedgerCategory>)[category] ?? 'development'
+const workloadLabel = (permille: number) => `工作量 ${permille > 1000 ? '+' : ''}${Number(((permille - 1000) / 10).toFixed(1))}%`
 
 function itemState(item: V4WorkItem, allItems: V4WorkItem[]): WorkState {
   const byId = new Map(allItems.map((candidate) => [candidate.id, candidate]))
@@ -207,6 +208,9 @@ export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [])
     allowedModes: offer.allowed_modes as Mode[], committeeCandidates: offer.committee_candidates,
     expiresWeek: offer.expires_week, lockedUntil: offer.locked_until ?? null, lockUsed: offer.lock_used ?? false,
     depositPaid: offer.deposit_paid ?? 0, depositBasis: offer.deposit_basis ?? 0, offerSourceType: offer.offer_source_type ?? 'market',
+    workloadLabel: offer.workload_scale_permille != null && offer.workload_scale_permille !== 1000
+      ? workloadLabel(offer.workload_scale_permille)
+      : undefined,
   }))
   const history: WorkRecord[] = state.archive.works.map((work) => ({
     id: work.id, title: work.name, source: work.source, scale: work.scale, endWeek: work.end_week, quality: work.quality_score,

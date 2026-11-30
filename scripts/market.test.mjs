@@ -17,11 +17,11 @@ test('企划形状符合架构 §7.4 + §14.13 生命周期字段', () => {
   assert.equal(offer.blueprint_id, 'tv_standard')
   assert.equal(offer.episode_count, 10)
   assert.ok(offer.episode_count > 0)
-  assert.equal(offer.contract_budget, 170000000)
-  assert.equal(offer.duration_weeks, 52)
+  assert.ok(offer.contract_budget >= 153000000 && offer.contract_budget <= 187000000)
+  assert.ok(offer.duration_weeks >= 50 && offer.duration_weeks <= 54)
   assert.equal(offer.target_quality, 65)
   assert.equal(offer.deposit_rate_permille, 55)
-  assert.equal(offer.deposit_amount, 9350000)
+  assert.equal(offer.deposit_amount, Math.floor(offer.contract_budget / 1000) * 55 + Math.floor((offer.contract_budget % 1000) * 55 / 1000))
   assert.deepEqual(offer.allowed_modes, ['contract', 'committee'])
   assert.ok(offer.expires_week >= 3 + DEFAULT_PARAMS.expiry_min && offer.expires_week <= 3 + DEFAULT_PARAMS.expiry_max)
   assert.equal(offer.locked_until, null)
@@ -37,6 +37,21 @@ test('企划 id 坐标决定：同周同 index 同 id，跨周不同（终身唯
   const c = generateOffer(42, 4, 1)
   assert.equal(a.id, b.id)
   assert.notEqual(a.id, c.id)
+})
+
+test('新企划按坐标微扰预算、工期和工作量，且同坐标可复现', () => {
+  const samples = [42, 7, 20261127].flatMap((seed) => [0, 1, 2].flatMap((week) => [0, 1].map((index) => generateOffer(seed, week, index))))
+  for (const offer of samples) {
+    assert.ok(offer.contract_budget >= 153000000 && offer.contract_budget <= 187000000)
+    assert.ok(offer.duration_weeks >= 50 && offer.duration_weeks <= 54)
+    assert.ok(offer.workload_scale_permille >= 920 && offer.workload_scale_permille <= 1080)
+    assert.equal(offer.deposit_basis, offer.contract_budget)
+    assert.equal(offer.deposit_amount, depositAmount(offer))
+  }
+  assert.ok(new Set(samples.map((offer) => offer.contract_budget)).size > 1)
+  assert.ok(new Set(samples.map((offer) => offer.duration_weeks)).size > 1)
+  assert.ok(new Set(samples.map((offer) => offer.workload_scale_permille)).size > 1)
+  assert.deepEqual(generateOffer(42, 3, 1), generateOffer(42, 3, 1))
 })
 
 test('初始市场 4 个，互不重复且至少两个可立即承接', () => {
@@ -137,11 +152,11 @@ test('已过期企划不可锁定（expires_week 开局即不存在）', () => {
 test('定金档位已冻结：TV-小 5.5%，旧普通企划 5%，IP 上门 10%', () => {
   const o = generateOffer(42, 3, 0)
   assert.equal(depositBase(o), o.deposit_basis)
-  assert.equal(depositAmount(o), 9350000)
+  assert.equal(depositAmount(o), Math.floor(o.contract_budget / 1000) * 55 + Math.floor((o.contract_budget % 1000) * 55 / 1000))
   const ip = generateOffer(42, 3, 0, { sourceType: 'ip_visit' })
   assert.equal(ip.offer_source_type, 'ip_visit')
   assert.equal(ip.deposit_rate_permille, 100)
-  assert.equal(depositAmount(ip), 17000000)
+  assert.equal(depositAmount(ip), Math.floor(ip.contract_budget / 1000) * 100 + Math.floor((ip.contract_budget % 1000) * 100 / 1000))
   const regular = { ...o, deposit_rate_permille: undefined, deposit_amount: undefined }
   assert.equal(depositAmount(regular), Math.floor(o.deposit_basis * 50 / 1000))
   const inflated = { ...o, contract_budget: o.contract_budget * 2 }

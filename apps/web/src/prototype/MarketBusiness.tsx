@@ -51,7 +51,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute 
 
   return <div className="proto-screen">
     <Panel eyebrow="OPPORTUNITY / 企划承接" title="市场企划与合作机会" marks={['confirmed']}
-      note="锁定调用核心 lock_offer，承接调用核心 start_work；只有核心成功后才扣款、消费企划、入账、立项并自动指定监督。">
+      note={`市场已刷新至第 ${state.market.refresh_week ?? state.company.week} 周；每周只补空槽，未到期企划保留。锁定调用核心 lock_offer，承接调用核心 start_work；只有核心成功后才扣款、消费企划、入账、立项并自动指定监督。`}>
       <div className="market-offer-workspace">
         <div className="market-offer-selector" role="group" aria-label="企划列表">
           {data.marketOffers.map((offer) => <button key={offer.id} className={offer.id === selected?.id ? 'is-active' : ''} aria-pressed={offer.id === selected?.id} onClick={() => onSelect(offer.id)}>
@@ -67,6 +67,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute 
           <dl className="portfolio-facts">
             <div><dt>预算</dt><dd>{yuan(selected.budget)}</dd></div>
             <div><dt>周期</dt><dd>{selected.durationWeeks} 周</dd></div>
+            {selected.workloadLabel && <div><dt>工作量</dt><dd>{selected.workloadLabel}</dd></div>}
             <div><dt>规模</dt><dd>{scaleNames[selected.scale]}</dd></div>
             <div><dt>市场热度</dt><dd>{heatNames[selected.heat]}</dd></div>
             <div><dt>声望门槛</dt><dd>{selected.minReputation}</dd></div>

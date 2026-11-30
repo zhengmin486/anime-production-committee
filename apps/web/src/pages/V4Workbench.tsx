@@ -6,6 +6,8 @@ import { V4_ABILITIES, V4_FACILITY_EXPANSION_CAPACITIES, V4_FACILITY_EXPANSION_M
 import './V4Workbench.css'
 
 const money = (value: number) => `¥${value.toLocaleString('zh-CN')}`
+const weekLabel = (value: number) => `第 ${value} 周`
+const workloadLabel = (permille: number) => `工作量 ${permille > 1000 ? '+' : ''}${Number(((permille - 1000) / 10).toFixed(1))}%`
 const number = (value: unknown) => Number(value ?? 0)
 const text = (value: unknown, fallback = '—') => typeof value === 'string' && value ? value : fallback
 const modeLabel = (mode: V4CooperationMode) => mode === 'committee' ? '委员会' : '承制'
@@ -66,6 +68,11 @@ export default function V4Workbench() {
     if (!selectedWork && game?.works[0]) setSelectedWorkId(game.works[0].id)
     if (selectedWorkId && game && !game.works.some((work) => work.id === selectedWorkId)) setSelectedWorkId(game.works[0]?.id ?? null)
   }, [game, selectedWork, selectedWorkId])
+  useEffect(() => {
+    if (game && selectedOfferId && !game.market.slots.some((offer) => offer.id === selectedOfferId)) {
+      setSelectedOfferId(game.market.slots[0]?.id ?? null)
+    }
+  }, [game, selectedOfferId])
   useEffect(() => {
     if (!selectedOffer) return
     setMode(selectedOffer.allowed_modes[0])
@@ -168,12 +175,12 @@ export default function V4Workbench() {
     </div>}
 
     {tab === 'market' && <section className="v4-section" aria-labelledby="market-title">
-      <div className="v4-section-title"><div><p className="v4-index">01 / INTAKE</p><h2 id="market-title">企划市场</h2></div><p>可同时承接多部作品；员工与供应商由全公司共享。</p></div>
+      <div className="v4-section-title"><div><p className="v4-index">01 / INTAKE</p><h2 id="market-title">企划市场</h2></div><p>{weekLabel(game.market.refresh_week ?? game.company.week)}已刷新；每周只补空槽，未到期企划保留。</p></div>
       <div className="v4-offer-layout">
         <div className="v4-offer-list">{game.market.slots.length === 0 ? <p className="v4-empty">本周没有可接企划。推进周次以刷新市场。</p> : game.market.slots.map((offer) =>
           <article className={`v4-offer ${selectedOfferId === offer.id ? 'is-selected' : ''}`} key={offer.id}>
-            <div><span className="v4-tag">{offer.offer_source_type === 'market' || offer.source === 'market' ? '市场企划' : offer.origin}</span><h3>{offer.name}</h3><p>{offer.genre} · {offer.episode_count} 集 · {offer.duration_weeks} 周</p></div>
-            <dl><div><dt>合同预算</dt><dd>{money(offer.contract_budget)}</dd></div><div><dt>目标质量</dt><dd>{offer.target_quality}</dd></div><div><dt>到期</dt><dd>W{offer.expires_week}</dd></div></dl>
+            <div><span className="v4-tag">{offer.offer_source_type === 'market' || offer.source === 'market' ? '市场企划' : offer.origin}</span><h3>{offer.name}</h3><p>{offer.genre} · {offer.episode_count} 集 · {offer.duration_weeks} 周{offer.workload_scale_permille !== 1000 ? ` · ${workloadLabel(offer.workload_scale_permille)}` : ''}</p></div>
+            <dl><div><dt>合同预算</dt><dd>{money(offer.contract_budget)}</dd></div><div><dt>目标质量</dt><dd>{offer.target_quality}</dd></div><div><dt>到期</dt><dd>{weekLabel(offer.expires_week)}</dd></div></dl>
             <button className="v4-button" disabled={game.company.status !== 'running'} onClick={() => setSelectedOfferId(offer.id)}>审阅企划</button>
           </article>)}</div>
         <aside className="v4-intake-sheet" aria-label="立项审批单">
@@ -207,7 +214,7 @@ export default function V4Workbench() {
             <div>
               <span className="v4-tag">{game.works.find((work) => work.id === event.work_id)?.offer.name}</span>
               <h4>{event.name}</h4>
-              <p>触发于 W{event.triggered_week}{event.expires_week !== null ? ` · W${event.expires_week} 前处理` : ''} · {event.viewed ? '已查看' : '未查看'}</p>
+              <p>触发于{weekLabel(event.triggered_week)}{event.expires_week !== null ? ` · ${weekLabel(event.expires_week)}前处理` : ''} · {event.viewed ? '已查看' : '未查看'}</p>
               {!event.viewed && <button className="v4-button" disabled={busy || game.company.status !== 'running'} onClick={() => store.command('view_event', { work_id: event.work_id, event_id: event.event_id })}>查看事件</button>}
               {event.viewed && unaffordable && <p className="v4-fineprint">当前现金不足以支付任何选项；可继续推进，但未处理事件仍会保留。</p>}
             </div>
@@ -228,14 +235,14 @@ export default function V4Workbench() {
       <div className="v4-committee-grid">{game.committees.length === 0 ? <p className="v4-empty">尚未组建委员会。</p> : game.committees.map((committee) => {
         const work = game.works.find((entry) => entry.id === committee.work_id) ?? game.archive.works.find((entry) => entry.id === committee.work_id)
         const members = Array.isArray(committee.members) ? committee.members : []
-        return <article className="v4-committee" key={text(committee.id)}><div className="v4-subheading"><h3>{work ? ('offer' in work ? work.offer.name : work.name) : text(committee.work_id)}</h3><span>{text(committee.status)}</span></div><p>W{number(committee.formed_week)} 组建 · {text(committee.closed_week, '尚未关闭')}</p><ul>{members.map((member) => <li key={text(member.partner_id)}>{text(game.partners.find((partner) => partner.id === member.partner_id)?.name, text(member.partner_id))}<span>{windowLabel[member.channel as V4PartnershipChannel] ?? text(member.channel)}</span></li>)}</ul></article>
+        return <article className="v4-committee" key={text(committee.id)}><div className="v4-subheading"><h3>{work ? ('offer' in work ? work.offer.name : work.name) : text(committee.work_id)}</h3><span>{text(committee.status)}</span></div><p>{weekLabel(number(committee.formed_week))} 组建 · {text(committee.closed_week, '尚未关闭')}</p><ul>{members.map((member) => <li key={text(member.partner_id)}>{text(game.partners.find((partner) => partner.id === member.partner_id)?.name, text(member.partner_id))}<span>{windowLabel[member.channel as V4PartnershipChannel] ?? text(member.channel)}</span></li>)}</ul></article>
       })}</div>
       <CommercialRecordsPanel game={game} />
       <SeriesPanel game={game} />
       {game.archive.company_result && <CompanyResultPanel result={game.archive.company_result} works={game.archive.works} />}
       <div className="v4-archive-list">{game.archive.works.length === 0 ? <p className="v4-empty">交付后，作品报告、团队与逐渠道分账会归档在这里。</p> : [...game.archive.works].reverse().map((work) => <article className="v4-archive-card" key={work.id}>
         <header><div><span className="v4-tag">{modeLabel(work.mode)} · {work.source}</span><h3>{work.name}</h3></div><div className="v4-rating"><span>评级</span><strong>{work.rating}</strong></div></header>
-        <dl><div><dt>结束周 / 原因</dt><dd>W{work.end_week} · {work.end_reason}</dd></div><div><dt>质量</dt><dd>{work.quality_score}</dd></div><div><dt>BD/DVD 公司净收</dt><dd>{money(work.bd_revenue)}</dd></div><div><dt>委员会池</dt><dd>{money(work.committee_pool)}</dd></div><div><dt>商业应收合计</dt><dd>{money(work.finance_summary.commercial_share)}</dd></div><div><dt>项目归因利润</dt><dd>{money(work.finance_summary.profit)}</dd></div></dl>
+        <dl><div><dt>结束周 / 原因</dt><dd>{weekLabel(work.end_week)} · {work.end_reason}</dd></div><div><dt>质量</dt><dd>{work.quality_score}</dd></div><div><dt>BD/DVD 公司净收</dt><dd>{money(work.bd_revenue)}</dd></div><div><dt>委员会池</dt><dd>{money(work.committee_pool)}</dd></div><div><dt>商业应收合计</dt><dd>{money(work.finance_summary.commercial_share)}</dd></div><div><dt>项目归因利润</dt><dd>{money(work.finance_summary.profit)}</dd></div></dl>
         <div className="v4-table-wrap"><table><caption>逐渠道结算对账</caption><thead><tr><th>渠道</th><th>总票房</th><th>净额</th><th>归属</th><th>公司实收</th></tr></thead><tbody>{work.channel_breakdown.map((channel) => <tr key={channel.window}><th>{windowLabel[channel.window]}</th><td>{money(channel.gross)}</td><td>{money(channel.net)}</td><td>{channel.owner === 'company' ? '公司' : '委员会池'}</td><td>{money(channel.company_received)}</td></tr>)}</tbody><tfoot><tr><th>合计</th><td>{money(work.commercial_revenue)}</td><td>{money(work.committee_pool + work.bd_revenue)}</td><td>—</td><td>{money(work.finance_summary.commercial_share)}</td></tr></tfoot></table></div>
         <p className="v4-fineprint">Archive 为公司应收归因，不另设项目现金池。团队：{work.team.map((member) => member.name).join('、') || '无'}。</p>
         <TeamSnapshotTable team={work.team} caption={`${work.name} · 交付时团队快照`} />
@@ -246,7 +253,7 @@ export default function V4Workbench() {
       <div className="v4-section-title"><div><p className="v4-index">05 / RECONCILIATION</p><h2 id="ledger-title">公司账本</h2></div><p>按周追加的公司现金流水；项目字段仅用于归因。</p></div>
       <div className="v4-ledger-summary"><div><span>期初资金</span><strong>{money(game.finance.opening_funds)}</strong></div><span aria-hidden="true">＋</span><div><span>流水合计</span><strong>{money(ledgerTotal)}</strong></div><span aria-hidden="true">＝</span><div><span>当前现金</span><strong>{money(game.finance.balance)}</strong></div><b className={reconciled ? 'v4-ok' : 'v4-error'}>{reconciled ? '对账通过' : '对账失败'}</b></div>
       <div className="v4-supplier-strip">{reserved.map((supplier) => <div key={text(supplier.id)}><span>{text(supplier.name)}</span><strong>{supplier.used} / {number(supplier.capacity_per_week)}</strong><small>周产能预留</small></div>)}</div>
-      <div className="v4-table-wrap"><table><caption>最近 80 笔公司现金流水</caption><thead><tr><th>周</th><th>类目</th><th>项目归因</th><th>对方</th><th>摘要</th><th>金额</th></tr></thead><tbody>{[...game.finance.entries].reverse().slice(0, 80).map((entry) => <tr key={entry.id}><th>W{entry.week}</th><td>{entry.category}</td><td>{entry.work_id ?? '公司'}</td><td>{entry.counterparty ?? '—'}</td><td>{entry.memo}</td><td className={entry.amount < 0 ? 'v4-negative' : 'v4-positive'}>{entry.amount > 0 ? '+' : ''}{money(entry.amount)}</td></tr>)}</tbody></table>{game.finance.entries.length === 0 && <p className="v4-empty">尚无现金流水。</p>}</div>
+      <div className="v4-table-wrap"><table><caption>最近 80 笔公司现金流水</caption><thead><tr><th>周</th><th>类目</th><th>项目归因</th><th>对方</th><th>摘要</th><th>金额</th></tr></thead><tbody>{[...game.finance.entries].reverse().slice(0, 80).map((entry) => <tr key={entry.id}><th>{weekLabel(entry.week)}</th><td>{entry.category}</td><td>{entry.work_id ?? '公司'}</td><td>{entry.counterparty ?? '—'}</td><td>{entry.memo}</td><td className={entry.amount < 0 ? 'v4-negative' : 'v4-positive'}>{entry.amount > 0 ? '+' : ''}{money(entry.amount)}</td></tr>)}</tbody></table>{game.finance.entries.length === 0 && <p className="v4-empty">尚无现金流水。</p>}</div>
       <p className="v4-fineprint">渠道费在毛收入到账前扣留；固定前置成本仅记一条 distribution 流水。经济平衡仍待 M7 校准。</p>
     </section>}
     <footer className="v4-footer"><span>V4 / 本地 C++ + WASM</span><span>规则参数仍为 placeholder · 经济平衡未验收</span></footer>
@@ -261,10 +268,10 @@ function SeriesPanel({ game }: { game: V4GameState }) {
     <div className="v4-subheading"><h3 id="series-title">系列谱系</h3><span>{game.archive.series.length} 个 IP</span></div>
     <p className="v4-fineprint">仅展示核心已归档的 IP 关系；不按标题猜测续作，也不应用尚未标定的继承系数。</p>
     {game.archive.series.length === 0 ? <p className="v4-empty">尚无已交付 IP 系列。无 IP 或已中止作品不会进入系列。</p> : <div className="v4-series-list">{game.archive.series.map((series) => <article className="v4-series-card" key={series.ip_id} data-testid="series-card">
-      <header><div><span className="v4-tag">{series.ip_id}</span><h4>{series.title}</h4></div><p>{series.works.length} 部 · 最后交付 W{series.last_week}</p></header>
+      <header><div><span className="v4-tag">{series.ip_id}</span><h4>{series.title}</h4></div><p>{series.works.length} 部 · 最后交付{weekLabel(series.last_week)}</p></header>
       <div className="v4-table-wrap"><table><caption>按 Archive 交付顺序排列</caption><thead><tr><th>作品</th><th>结束周</th><th>评级</th><th>质量</th><th>公司商业所得</th><th>项目归因利润</th></tr></thead><tbody>{series.works.map((id) => {
         const work = works.get(id)
-        return work ? <tr key={id}><th>{work.name}</th><td>W{work.end_week}</td><td>{work.rating}</td><td>{work.quality_score}</td><td>{money(work.finance_summary.commercial_share)}</td><td>{money(work.finance_summary.profit)}</td></tr> : null
+        return work ? <tr key={id}><th>{work.name}</th><td>{weekLabel(work.end_week)}</td><td>{work.rating}</td><td>{work.quality_score}</td><td>{money(work.finance_summary.commercial_share)}</td><td>{money(work.finance_summary.profit)}</td></tr> : null
       })}</tbody></table></div>
     </article>)}</div>}
   </section>
@@ -291,7 +298,7 @@ function CommercialRecordsPanel({ game }: { game: V4GameState }) {
   }, [game])
 
   return <section className="v4-subsection" aria-labelledby="commercial-records-title">
-    <div className="v4-subheading"><h3 id="commercial-records-title">长期商业记录</h3><span>{records ? `截至 W${records.as_of_week}` : '只读投影'}</span></div>
+    <div className="v4-subheading"><h3 id="commercial-records-title">长期商业记录</h3><span>{records ? `截至${weekLabel(records.as_of_week)}` : '只读投影'}</span></div>
     <p className="v4-fineprint">按 Archive 顺序累计毛商业收入、公司商业所得和项目归因利润；公司所得不含成功奖励，现金净变化是全周期公司指标，不伪造逐作品现金余额。</p>
     {loading && <p className="v4-empty">正在向真实 WASM 核心查询商业记录…</p>}
     {error && <p className="v4-error" role="alert">长期商业记录不可用：{error}</p>}
@@ -309,7 +316,7 @@ function CommercialRecordsPanel({ game }: { game: V4GameState }) {
         <caption>逐作品累计时间线 · Archive 顺序 · 正常完成 {records.totals.completed_projects} / 未完成或中止 {records.totals.unfinished_projects}</caption>
         <thead><tr><th>作品</th><th>结束周</th><th>结果</th><th>毛商业收入</th><th>公司商业所得</th><th>项目利润</th><th>累计毛收入</th><th>累计公司所得</th><th>累计项目利润</th></tr></thead>
         <tbody>{records.records.map((record) => <tr key={record.work_id}>
-          <th>{record.name}<small>{record.work_id} · {modeLabel(record.mode)}</small></th><td>W{record.end_week}</td>
+          <th>{record.name}<small>{record.work_id} · {modeLabel(record.mode)}</small></th><td>{weekLabel(record.end_week)}</td>
           <td>{record.completed ? '正常完成' : record.end_reason === 'aborted' ? '主动中止' : '未完成'}{record.forced ? ' · 强制' : ''}</td>
           <td>{money(record.gross_revenue)}</td><td>{money(record.company_revenue)}</td><td>{money(record.project_profit)}</td>
           <td>{money(record.cumulative_gross_revenue)}</td><td>{money(record.cumulative_company_revenue)}</td><td>{money(record.cumulative_project_profit)}</td>
@@ -370,7 +377,7 @@ function StaffGrowthPanel({ game, lastReport, busy, run }: { game: V4GameState; 
     <div className="v4-section-title"><div><p className="v4-index">03 / STAFF GROWTH</p><h2 id="staff-growth-title">员工成长</h2></div><p>只有实际正产出才获得经验；主责与协力系数由核心结算，潜力未揭示时不显示上限。</p></div>
     <FacilityExpansionPanel game={game} busy={busy} run={run} />
     <div className="v4-growth-receipt" role="status" aria-live="polite">
-      <strong>{lastReport ? `最近推进回执 · 结算周 W${String(lastReport.week).padStart(3, '0')}` : '尚无周结算回执'}</strong>
+      <strong>{lastReport ? `最近推进回执 · ${weekLabel(lastReport.week)}结算` : '尚无周结算回执'}</strong>
       <span>{lastReport ? ` · ${changedCount > 0 ? `${changedCount} 名员工获得经验或潜力揭示` : '本次推进没有员工成长变化'}` : '推进本周后，这里会显示经验、能力升级与潜力揭示。'}</span>
     </div>
     <div className="v4-growth-grid">{game.staff.map((member) => {
@@ -519,7 +526,7 @@ function ProjectPanel({ game, work, busy, run }: { game: V4GameState; work: V4Pr
   const changePlan = (patch: Partial<V4Project['plan']>) => run('set_work_plan', { work_id: work.id, plan: { ...work.plan, ...patch } })
   useEffect(() => setConfirmAbort(false), [work.id])
   return <article className="v4-project-panel">
-    <header className="v4-project-heading"><div><span className="v4-tag">{modeLabel(work.mode)} · {work.id}</span><h3>{work.offer.name}</h3><p>W{work.opened_week} 开工 · W{work.deadline_week} 截止 · 监督 {game.staff.find((member) => member.id === work.supervisor_staff_id)?.name ?? '空缺'}</p></div><div className="v4-progress"><strong>{progress.percent}%</strong><span>{progress.done} / {progress.total} 工作点</span></div></header>
+    <header className="v4-project-heading"><div><span className="v4-tag">{modeLabel(work.mode)} · {work.id}</span><h3>{work.offer.name}</h3><p>{weekLabel(work.opened_week)}开工 · {weekLabel(work.deadline_week)}截止 · 监督 {game.staff.find((member) => member.id === work.supervisor_staff_id)?.name ?? '空缺'}</p></div><div className="v4-progress"><strong>{progress.percent}%</strong><span>{progress.done} / {progress.total} 工作点</span></div></header>
     <progress max={100} value={progress.percent} aria-label={`${work.offer.name} 制作进度`} />
     <div className="v4-plan-grid"><label>强度<select value={work.plan.intensity} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ intensity: event.target.value })}><option value="low">低</option><option value="standard">标准</option><option value="high">高</option></select></label><label>取向<select value={work.plan.focus} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ focus: event.target.value })}><option value="quality">质量</option><option value="schedule">进度</option><option value="cost">成本</option></select></label><label>外包方针<select value={work.plan.outsourcing} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ outsourcing: event.target.value })}><option value="none">不外包</option><option value="gap_fill">补缺</option><option value="aggressive">积极</option></select></label><label className="v4-check"><input type="checkbox" checked={work.plan.overtime} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ overtime: event.target.checked })} />允许加班</label></div>
     <div className="v4-project-columns"><section aria-labelledby={`staff-${work.id}`}><div className="v4-subheading"><h4 id={`staff-${work.id}`}>人员归属</h4><span>专属占用</span></div>{game.staff.map((member) => {
