@@ -50,7 +50,7 @@
 | 单周时间步 | 周结算的推进单位 | **已确认**：每次推进 1 周 | [DECISION_LOG](DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md) |
 | 项目制作周期 | 各规模、题材、目标质量的制作周数 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[蓝图规范](BLUEPRINT_SPEC.md)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
 | 合同期限 | 不同企划的合同死线、交付日期 | **待标定 / 内容实例值** | [DECISION_LOG](DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
-| 不同作品规模的集数 | TV、短篇、OVA、剧场版等集数范围 | **已确认**：TV 12–13、短篇 1–4、OVA/剧场版 1 | [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](blueprints/tv_standard.blueprint.json)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
+| 不同作品规模的集数 | TV、短篇、OVA、剧场版等集数范围 | **已确认**：TV-小/中/大为 10/12/16 集；短篇小/中/大为 4/6/8 集；OVA 小/中/大为 1/2/3 集；剧场版独立建模、不折算集数 | [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](blueprints/tv_standard.blueprint.json)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
 | 公共制作工作项数量 | 不同蓝图的公共制作项数量和拆分粒度 | **待细化 / 临时样例** | [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](blueprints/tv_standard.blueprint.json)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) |
 | 单集工作项数量 | 六阶段下各工作项数量及拆分粒度 | **待细化 / 临时样例** | [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](blueprints/tv_standard.blueprint.json) |
 | 核心员工编制上限 | 设施扩建等级允许的核心员工人数 | **部分确认**：开局 4 人；首部作品后暂定免费升至 8 人，后续 8→12→16→20→24→30；只统计核心员工、不含临时工。升级费用、维护费与精确触发时点待标定 | [DECISION_LOG](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#63 产能](https://github.com/zhengmin486/anime-production-committee/issues/63) |
@@ -974,8 +974,8 @@ W(N)=W_{base}+N\times W_{ep}
 
 | 规模 | 公共工作量 | 单集工作量 | 总工作量 | 理想工期 | 合同死线 |
 |---|---:|---:|---:|---:|---:|
-| 1集短篇 | 2,000 | 2,100 | 4,100 | 6–8周 | 12周 |
-| 4集迷你剧 | 3,200 | 2,100 | 11,600 | 16–20周 | 26周 |
+| 历史候选：1集短篇（非当前规格） | 2,000 | 2,100 | 4,100 | 6–8周 | 12周 |
+| 历史候选：4集迷你剧（非当前规格矩阵） | 3,200 | 2,100 | 11,600 | 16–20周 | 26周 |
 | 12集标准TV | 4,800 | 2,100 | 30,000 | 36–44周 | 52周 |
 | 24集半年番 | 6,000 | 2,050 | 55,200 | 68–78周 | 92周 |
 
@@ -985,7 +985,7 @@ W(N)=W_{base}+N\times W_{ep}
 - EpisodeTasks：每集2,100点，共25,200点；单集脚本125、分镜演出275、背景175、作画1,050、摄影合成250、配音剪辑225点。
 - 六阶段比例候选：企划脚本10%、分镜演出14%、美术背景12%、作画42%、摄影特效10%、音响后期12%；蓝图任务树汇总必须与阶段总量一致，不得重复计入公共成果。
 - 续作复用候选：同IP正统续作且核心世界观未大改时，仅复用角色/世界观美术设定1,500点与主音效库中的450点可复用部分；减免80%，合计1,560点。主音效库900点中450点可复用、450点为新作适配；新篇章剧本和新OP/ED不减免。
-- 以上规模、工作量和工期仍为候选值。短篇1–4集、标准TV目标及其他已确认产品边界以 DECISION_LOG 为准；本表不覆盖已确认规则。
+- 以上规模、工作量和工期仍为历史候选估算，不是当前规格矩阵；其中 1 集短篇、4 集迷你剧仅保留为旧模型计算样例。当前集数边界以 DECISION_LOG 为准：短篇 4/6/8 集、OVA 1/2/3 集、TV 10/12/16 集，剧场版独立建模。本表不覆盖已确认规则。
 
 ### 25.3 薪酬、项目成本与公司费用（#54、#55、#61、#64）
 
