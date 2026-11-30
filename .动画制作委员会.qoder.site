@@ -1,1 +1,39 @@
-{"version":1,"name":"动画制作委员会","design":{"version":1,"pages":[{"id":"home","path":"/","title":"动画制作委员会"}],"capabilities":["appearance","radius","spacing","typography","motion"]}}
+{
+  "version": 1,
+  "name": "动画制作委员会",
+  "design": {
+    "version": 1,
+    "pages": [
+      {
+        "id": "home",
+        "path": "/",
+        "title": "动画制作委员会"
+      }
+    ],
+    "capabilities": [
+      "appearance",
+      "radius",
+      "spacing",
+      "typography",
+      "motion"
+    ]
+  },
+  "publication": {
+    "actionId": "e986d15a-9717-4c29-a4b5-f591c8b2eb15",
+    "projectId": "01a22b12-ef57-7aea-8f1b-4e30a2ea6cfe",
+    "siteId": "01a22b12-ef59-7450-91cf-6e68568c6fdd",
+    "deploymentId": "01a22da7-83bd-7bdd-bc1c-3fdd99a3cf25",
+    "artifactSha256": "24dd253c55021e0bfac7f5eee07653c28bb4cc0ae1f13e02ab7e8d1ec50adebc",
+    "indexSha256": "4a2ea2f7d9954739378c0a5c80f3c736a78e2d8c9cbc0e2e33781dfc9b9a2f22",
+    "indexHtml": "PCFkb2N0eXBlIGh0bWw+DQo8aHRtbCBsYW5nPSJ6aC1DTiI+DQogIDxoZWFkPg0KICAgIDxtZXRhIGNoYXJzZXQ9IlVURi04IiAvPg0KICAgIDxtZXRhIG5hbWU9InZpZXdwb3J0IiBjb250ZW50PSJ3aWR0aD1kZXZpY2Utd2lkdGgsIGluaXRpYWwtc2NhbGU9MS4wIiAvPg0KICAgIDxtZXRhIG5hbWU9InRoZW1lLWNvbG9yIiBjb250ZW50PSIjZjRmMWU4IiAvPg0KICAgIDxtZXRhIG5hbWU9ImRlc2NyaXB0aW9uIiBjb250ZW50PSLliqjnlLvliLbkvZzlp5TlkZjkvJrvvJrliqjnlLvlhazlj7jnu4/okKXmqKHmi5/muLjmiI/lt6XnqIvpqozor4HniYjjgIIiIC8+DQogICAgPGxpbmsgcmVsPSJpY29uIiBocmVmPSIvZmF2aWNvbi5zdmciIHR5cGU9ImltYWdlL3N2Zyt4bWwiIC8+DQogICAgPHRpdGxlPuWKqOeUu+WItuS9nOWnlOWRmOS8mjwvdGl0bGU+DQogICAgPHNjcmlwdCB0eXBlPSJtb2R1bGUiIGNyb3Nzb3JpZ2luIHNyYz0iL2Fzc2V0cy9pbmRleC1DNEZxSVdQdy5qcyI+PC9zY3JpcHQ+CiAgICA8bGluayByZWw9InN0eWxlc2hlZXQiIGNyb3Nzb3JpZ2luIGhyZWY9Ii9hc3NldHMvaW5kZXgtQmFqbFNva1UuY3NzIj4KICA8L2hlYWQ+DQogIDxib2R5Pg0KICAgIDxkaXYgaWQ9InJvb3QiPjwvZGl2Pg0NCiAgPC9ib2R5Pg0KPC9odG1sPg0K",
+    "releaseId": "01a22da9-949e-79f9-a1a2-9e193de284a9"
+  },
+  "actionId": "e986d15a-9717-4c29-a4b5-f591c8b2eb15",
+  "projectId": "01a22b12-ef57-7aea-8f1b-4e30a2ea6cfe",
+  "siteId": "01a22b12-ef59-7450-91cf-6e68568c6fdd",
+  "deploymentId": "01a22da7-83bd-7bdd-bc1c-3fdd99a3cf25",
+  "artifactSha256": "24dd253c55021e0bfac7f5eee07653c28bb4cc0ae1f13e02ab7e8d1ec50adebc",
+  "indexSha256": "4a2ea2f7d9954739378c0a5c80f3c736a78e2d8c9cbc0e2e33781dfc9b9a2f22",
+  "indexHtml": "PCFkb2N0eXBlIGh0bWw+DQo8aHRtbCBsYW5nPSJ6aC1DTiI+DQogIDxoZWFkPg0KICAgIDxtZXRhIGNoYXJzZXQ9IlVURi04IiAvPg0KICAgIDxtZXRhIG5hbWU9InZpZXdwb3J0IiBjb250ZW50PSJ3aWR0aD1kZXZpY2Utd2lkdGgsIGluaXRpYWwtc2NhbGU9MS4wIiAvPg0KICAgIDxtZXRhIG5hbWU9InRoZW1lLWNvbG9yIiBjb250ZW50PSIjZjRmMWU4IiAvPg0KICAgIDxtZXRhIG5hbWU9ImRlc2NyaXB0aW9uIiBjb250ZW50PSLliqjnlLvliLbkvZzlp5TlkZjkvJrvvJrliqjnlLvlhazlj7jnu4/okKXmqKHmi5/muLjmiI/lt6XnqIvpqozor4HniYjjgIIiIC8+DQogICAgPGxpbmsgcmVsPSJpY29uIiBocmVmPSIvZmF2aWNvbi5zdmciIHR5cGU9ImltYWdlL3N2Zyt4bWwiIC8+DQogICAgPHRpdGxlPuWKqOeUu+WItuS9nOWnlOWRmOS8mjwvdGl0bGU+DQogICAgPHNjcmlwdCB0eXBlPSJtb2R1bGUiIGNyb3Nzb3JpZ2luIHNyYz0iL2Fzc2V0cy9pbmRleC1DNEZxSVdQdy5qcyI+PC9zY3JpcHQ+CiAgICA8bGluayByZWw9InN0eWxlc2hlZXQiIGNyb3Nzb3JpZ2luIGhyZWY9Ii9hc3NldHMvaW5kZXgtQmFqbFNva1UuY3NzIj4KICA8L2hlYWQ+DQogIDxib2R5Pg0KICAgIDxkaXYgaWQ9InJvb3QiPjwvZGl2Pg0NCiAgPC9ib2R5Pg0KPC9odG1sPg0K",
+  "releaseId": "01a22da9-949e-79f9-a1a2-9e193de284a9"
+}
