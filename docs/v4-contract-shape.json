@@ -667,6 +667,13 @@
       "loan_interest"
     ]
   },
+  "optional_scalar_paths": {
+    "state.events.pending[]": [
+      "description",
+      "source_channel",
+      "source_partner_id"
+    ]
+  },
   "optional_paths": {
     "sign_outsourcing.finance": [
       "category",

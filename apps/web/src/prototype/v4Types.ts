@@ -177,7 +177,10 @@ export interface V4EventEscalation {
 export interface V4PendingEvent {
   event_id: string
   name: string
+  description?: string | null
   work_id: string
+  source_partner_id?: string | null
+  source_channel?: string | null
   triggered_week: number
   expires_week: number | null
   cooldown_weeks: number

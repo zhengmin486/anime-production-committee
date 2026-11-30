@@ -65,7 +65,7 @@ GameState {
 | 字段 | 类型 | 解析必填（`decode_state`） | 缺失时 | 状态 |
 | --- | --- | --- | --- | --- |
 | `version` | int | 否 | 默认 `0` → `validate()` 报 `INV-01 version 必须为 4` | `实现` |
-| `seed` | uint32 | 否 | 默认 `0`，无任何校验，静默改变随机输入 | `待裁决` D-05 |
+| `seed` | uint32 | **是** | 缺失或非 0..4294967295 整数均 `INVALID_INPUT`，不得静默补 0 | `实现`（#49/#148） |
 | `company` | Company | **是** | `INVALID_INPUT` | `实现` |
 | `staff` | Staff[] | **是** | `INVALID_INPUT` | `实现` |
 | `recruitment` | Recruitment | **是**（`pool`/`free_pool` 数组、`pity` 双计数、`last_scout_week` 必填；两类池候选均按 Staff 必填键检查） | `INVALID_INPUT` | `实现`：pool 仅 regular/scout，free_pool 仅 regular；旧存档缺其他必填键不得补默认 |
@@ -210,7 +210,7 @@ GameState {
 
 实测键：`pending[], last_event_week, per_work`；`per_work[<work_id>] = {cooldowns: {<event_id>: until_week}, major_seen: [<event_id>]}`。`per_work` 与 `cooldowns` 的键是业务 id，审计归一化为 `*`。
 
-`pending[]` 实测键：`event_id, name, work_id, triggered_week, expires_week, cooldown_weeks, once_per_project, viewed, timeout_option_id, escalated, escalation, options[]`；`options[] = {id, label, kind, risk_hint, cost, effects[]}`；`effects[] = {scope, target, stage, value}`；`escalation=null | {description, expires_weeks, triggered_week, options[], timeout_option_id}`。`scope=instant` 的即时效果允许 `stage=""`。
+`pending[]` 基础实测键：`event_id, name, work_id, triggered_week, expires_week, cooldown_weeks, once_per_project, viewed, timeout_option_id, escalated, escalation, options[]`；委员会诉求另持久化可选 `description/source_partner_id/source_channel`，三者缺省用于旧普通事件，来源与渠道必须成对且属于项目活跃委员会成员。`options[] = {id, label, kind, risk_hint, cost, effects[]}`；`effects[] = {scope, target, stage, value}`，target 新增 `relationship`，仅即时结算、范围 -20..20 且仅委员会诉求可写；`escalation=null | {description, expires_weeks, triggered_week, options[], timeout_option_id}`。`scope=instant` 的即时效果允许 `stage=""`。
 
 | 项 | 状态 | 说明 |
 | --- | --- | --- |
@@ -219,7 +219,8 @@ GameState {
 | `expires_week` / `timeout_option_id` | `实现` | 首次到期执行冻结的轻罚分支，再原地升级；二次到期执行升级快照的硬罚分支并移除事件 |
 | `escalated` / `escalation` | `实现` | 最多升级一次；升级后沿用身份与 `triggered_week/viewed`，`escalation.expires_weeks=2`；载荷与选项形状已冻结，见 `EVENT_ESCALATION.md` |
 | `episode_id` / `stage` / `item_id` | 不属于当前 pending 根契约 | 当前精确键树不包含这些字段；不得自行扩展 pending |
-| 展示字段 `description/foreshadow/category/polarity/tier` | `待实现` | 快照只有 `name`；升级描述仅在 `escalation.description` |
+| 展示字段 `description/source_partner_id/source_channel` | `实现`（可选） | 委员会诉求冻结正文与来源；普通事件不写这些键，旧档缺省为空。其余展示字段未扩展 |
+| 委员会诉求触发链 | `实现` | 仅委员会项目、第 6 周起按 `probability_trigger` 独立抽样；来源为指定渠道真实成员，每部最多一次；妥协/拒绝与超时拒绝更新 `Partner.relationship`，制作中事件不写只允许归档作品的 `Partner.history` |
 | 内容目录 `event_catalog_info` | `实现` | 卡片 schema 见 EVENT_CONTENT_PIPELINE §2 |
 
 ### 3.9 `Archive`
@@ -593,7 +594,7 @@ npm run test:v4 && npm run audit:v4
 | 字段 | 所有者 | 写入点 | 唯一性 | 读取/生命周期 |
 | --- | --- | --- | --- | --- |
 | `version` | 内核 | initialize | 唯一 | INV-01；立项后不变 |
-| `seed` | 内核 | initialize；解析默认 0 | 唯一（D-05） | 随机输入；不得静默改写 |
+| `seed` | 内核 | initialize | 唯一（D-05） | 随机输入；解析必填 uint32，不得静默补 0 或改写 |
 | `company.week` | Company | advance_week | 唯一 | INV-21 |
 | `company.status/end_reason` | Company | initialize；周预检破产、主动关闭与结清完成 | 同一写入器族 | INV-25；closing→ended 由无在制项目驱动 |
 | `company.reputation/reputation_log` | Company | initialize；交付结算 | 同一写入器族 | DEC-ECON-001；唯一入口 change_reputation |
@@ -644,7 +645,7 @@ npm run test:v4 && npm run audit:v4
 
 | 聚合 | 当前写入点 | 边界 |
 | --- | --- | --- |
-| `partners` | 初始化；交付后关系与 history | 商业分账与关系沉淀已实现；邀请/接受、诉求事件及更多长期关系玩法仍属后续 M4 缺口 |
+| `partners` | 初始化；委员会诉求效果；交付后关系与 history | 商业分账、成员诉求的关系沉淀已实现；邀请/接受与更多长期关系玩法仍属后续缺口 |
 | `committees` | start_work 成立；交付后关闭 | 当前仅单项目委员会主链 |
 | `market` | 初始化；原创草稿、采纳/拒绝、start_work 消费企划；lock_offer 锁定快照；advance_week 周补充/过期/释放 | 初始目录与热度内容待 #59 标定；竞争仍属 M3 缺口 |
 | `archive` | 交付/中止追加 works；交付按 IP 写 series；finalize_company 写 company_result | 只追加；aborted 不写 series；终局 pending 按冻结快照执行默认保守分支后结清 |
@@ -674,14 +675,14 @@ npm run test:v4 && npm run audit:v4
 | --- | --- |
 | P0 | initialize 原子范围不足；report/WeekReceipt 边界；未实现行为不得伪造成功回执 |
 | P1 | 已收口：事件效果经 Staff/Project owner helper，Finance 保持唯一账本；失败整次回滚 |
-| P2 | market 竞争与热度内容标定；Archive 扩展履历；委员会邀请/接受与诉求事件；更多伙伴/关系玩法；M4 数值与六渠道收入曲线标定 |
+| P2 | market 竞争与热度内容标定；Archive 扩展履历；委员会邀请/接受；更多伙伴/关系玩法；M4 数值与六渠道收入曲线标定 |
 | P3 | 逐份外包合同归档形状；Facility；系列续作玩法（Archive 系列写入已完成）；临时候选能力/薪资参数与四槽核心招聘生命周期；其余未冻结载荷 |
 
 `loans/solvency` 不再列入删除阻塞；其当前约束由 INV-18/INV-25 与 reserved 审计保证。`project_fee` 不再列入 V4 待改名项；历史 v3 字段保留，V4 统一使用 `signing_fee`。
 
 ### 11.2 端到端 fixture 现状
 
-当前可执行链路：`initialize_game → start_work → assign_staff → set_work_plan → sign_outsourcing → 多周 advance_week（report.outsourcing）→ view_event → resolve_event → deliver_work → end_company/finalize_delivery → finalize_company`。自然 Market Offer 可经 `start_work` 建立 `source=market` 项目；承制与委员会模式均可贯通“交付 → Archive → Finance/Partnership”。`abort_work` 可按权威进度完成承制退款/违约金、委员会沉没核销、声望重罚、WorkRecord/Finance 归档和人员/合同释放；破产或第 520 周携带 pending 时，按 `(work_id,event_id)` 顺序只执行冻结快照中的默认保守分支并移除对应 pending，再进入既有终局结清路径。`scripts/v4-pressure.test.mjs` 用真实 WASM 命令验证双项目 520 周、存档确定性重放、终局结清与合同释放；该脚本注入高额开局资金仅隔离状态不变量，不构成经济平衡证据。临时用工卡、自由人才池、供应商质量贡献、事件一次升级与 `outsourcing_summary` 已进入此前契约；临时卡现已迁往根 `temporary_candidates`，独立生成、展示、取得与旧档迁移已接入本变更。M4 逐伙伴分账与前置商业成本已进入本批契约；委员会邀请/接受与诉求事件仍有明确缺口，详见 `M2_M4_PROJECT_LOOP.md`。
+当前可执行链路：`initialize_game → start_work → assign_staff → set_work_plan → sign_outsourcing → 多周 advance_week（report.outsourcing）→ view_event → resolve_event → deliver_work → end_company/finalize_delivery → finalize_company`。自然 Market Offer 可经 `start_work` 建立 `source=market` 项目；承制与委员会模式均可贯通“交付 → Archive → Finance/Partnership”。`abort_work` 可按权威进度完成承制退款/违约金、委员会沉没核销、声望重罚、WorkRecord/Finance 归档和人员/合同释放；破产或第 520 周携带 pending 时，按 `(work_id,event_id)` 顺序只执行冻结快照中的默认保守分支并移除对应 pending，再进入既有终局结清路径。`scripts/v4-pressure.test.mjs` 用真实 WASM 命令验证双项目 520 周、存档确定性重放、终局结清与合同释放；该脚本注入高额开局资金仅隔离状态不变量，不构成经济平衡证据。临时用工卡、自由人才池、供应商质量贡献、事件一次升级与 `outsourcing_summary` 已进入此前契约；临时卡现已迁往根 `temporary_candidates`，独立生成、展示、取得与旧档迁移已接入本变更。M4 逐伙伴分账与前置商业成本已进入本批契约；委员会成员中期诉求已按 DEC-COMM-005 贯通真实成员/渠道资格、概率抽取、来源冻结、妥协/拒绝与伙伴关系，委员会邀请/接受仍有明确缺口，详见 `M2_M4_PROJECT_LOOP.md`。
 
 **2026-11-27 本地分层验收记录**：
 

@@ -542,7 +542,18 @@ for (const [path, keys] of Object.entries(shape.optional_paths || {})) {
   if (added.length) fail(`未登记字段 ${path}: ${added.sort().join(', ')}`)
   if (removed.length) fail(`字段消失 ${path}: ${removed.join(', ')}`)
 }
+for (const [path, keys] of Object.entries(shape.optional_scalar_paths || {})) {
+  const actual = observed.get(path)
+  if (!actual) continue
+  const required = golden[path] || []
+  const expected = new Set([...required, ...keys])
+  const added = [...actual].filter((key) => !expected.has(key))
+  const removed = required.filter((key) => !actual.has(key))
+  if (added.length) fail(`未登记可选字段 ${path}: ${added.sort().join(', ')}`)
+  if (removed.length) fail(`字段消失 ${path}: ${removed.join(', ')}`)
+}
 for (const [path, keys] of Object.entries(golden)) {
+  if (shape.optional_scalar_paths?.[path]) continue
   const actual = observed.get(path)
   if (!actual) {
     fail(`形状缺失：${path}（期望键 ${keys.join(', ')}）`)

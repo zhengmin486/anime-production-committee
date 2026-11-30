@@ -143,7 +143,7 @@ function SceneSidebar({ scene, data, project, episodeIndex, receipt, onSelectPro
     {scene === 'meeting' && <>
       <div className={`meeting-agenda-card${receipt.event ? ' is-active' : ''}`}><span className="agenda-state">{receipt.event ? `待处理 · ${receipt.event.deadlineWeek === null ? '无期限' : `第 ${receipt.event.deadlineWeek} 周前`}` : '本期无待决议题'}</span><h3>{receipt.event?.title ?? '桌案已准备好'}</h3><p>{receipt.event?.description ?? '有待处理事件时，议题会出现在这里并可直接进入处理。'}</p><button className="button secondary" onClick={() => onAction(sceneActions.meeting[receipt.event ? 1 : 2])}>{receipt.event ? '查看决策文件' : '查看本周回执'}</button></div>
       <div className="scene-side-section"><div className="scene-section-title"><h3>会议结构</h3><span>只读预览</span></div>
-        <ul className="meeting-structure"><li><span>01</span><div><strong>待决议题</strong><small>来自事件卡与合法选项</small></div></li><li><span>02</span><div><strong>参会方</strong><small>产业关系尚未开放</small></div></li><li><span>03</span><div><strong>决策文件</strong><small>确定代价、可能收益与风险</small></div></li></ul>
+        <ul className="meeting-structure"><li><span>01</span><div><strong>待决议题</strong><small>来自事件卡与合法选项</small></div></li><li><span>02</span><div><strong>参会方</strong><small>委员会成员与渠道来源</small></div></li><li><span>03</span><div><strong>决策文件</strong><small>确定代价、可能收益与风险</small></div></li></ul>
       </div>
       <p className="scene-boundary-note">待处理事件由 v4 核心按项目维护。未查看会阻塞推进；查看后未处理仍会继续计时。</p>
     </>}

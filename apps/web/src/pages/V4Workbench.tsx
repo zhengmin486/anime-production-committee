@@ -175,10 +175,13 @@ export default function V4Workbench() {
         <div className="v4-subheading"><h3 id="event-title">待处理事件</h3><span>{game.events.pending.length} 项</span></div>
         {game.events.pending.length === 0 ? <p className="v4-empty">本周没有待决事件。</p> : game.events.pending.map((event) => {
           const unaffordable = event.options.length > 0 && event.options.every((option) => option.cost > game.finance.balance)
+          const sourcePartner = event.source_partner_id ? game.partners.find((partner) => partner.id === event.source_partner_id) : undefined
           return <article className="v4-event" key={`${event.work_id}.${event.event_id}`}>
             <div>
               <span className="v4-tag">{game.works.find((work) => work.id === event.work_id)?.offer.name}</span>
               <h4>{event.name}</h4>
+              {sourcePartner && <p className="v4-fineprint">诉求来源：{text(sourcePartner.name)} · {windowLabel[event.source_channel as V4PartnershipChannel] ?? text(event.source_channel)}</p>}
+              {event.description && <p>{event.description}</p>}
               <p>触发于 W{event.triggered_week}{event.expires_week !== null ? ` · W${event.expires_week} 前处理` : ''} · {event.viewed ? '已查看' : '未查看'}</p>
               {!event.viewed && <button className="v4-button" disabled={busy || game.company.status !== 'running'} onClick={() => store.command('view_event', { work_id: event.work_id, event_id: event.event_id })}>查看事件</button>}
               {event.viewed && unaffordable && <p className="v4-fineprint">当前现金不足以支付任何选项；可继续推进，但未处理事件仍会保留。</p>}
@@ -204,6 +207,7 @@ export default function V4Workbench() {
         <header><div><span className="v4-tag">{modeLabel(work.mode)} · {work.source}</span><h3>{work.name}</h3></div><div className="v4-rating"><span>评级</span><strong>{work.rating}</strong></div></header>
         <dl><div><dt>结束周 / 原因</dt><dd>W{work.end_week} · {work.end_reason}</dd></div><div><dt>质量</dt><dd>{work.quality_score}</dd></div><div><dt>BD/DVD 公司净收</dt><dd>{money(work.bd_revenue)}</dd></div><div><dt>委员会池</dt><dd>{money(work.committee_pool)}</dd></div><div><dt>商业应收合计</dt><dd>{money(work.finance_summary.commercial_share)}</dd></div><div><dt>项目归因利润</dt><dd>{money(work.finance_summary.profit)}</dd></div></dl>
         <div className="v4-table-wrap"><table><caption>逐渠道结算对账</caption><thead><tr><th>渠道</th><th>总票房</th><th>净额</th><th>归属</th><th>公司实收</th></tr></thead><tbody>{work.channel_breakdown.map((channel) => <tr key={channel.window}><th>{windowLabel[channel.window]}</th><td>{money(channel.gross)}</td><td>{money(channel.net)}</td><td>{channel.owner === 'company' ? '公司' : '委员会池'}</td><td>{money(channel.company_received)}</td></tr>)}</tbody><tfoot><tr><th>合计</th><td>{money(work.commercial_revenue)}</td><td>{money(work.committee_pool + work.bd_revenue)}</td><td>—</td><td>{money(work.finance_summary.commercial_share)}</td></tr></tfoot></table></div>
+        {work.commercial_allocations && work.commercial_allocations.length > 0 && <div className="v4-table-wrap"><table><caption>委员会商业分配</caption><thead><tr><th>参与方</th><th>份额</th><th>金额</th></tr></thead><tbody>{work.commercial_allocations.map((allocation) => <tr key={allocation.participant_id}><th>{allocation.participant_id === game.company.id ? game.company.name : text(game.partners.find((partner) => partner.id === allocation.participant_id)?.name, allocation.participant_id)}</th><td>{allocation.share_bps / 100}%</td><td>{money(allocation.amount)}</td></tr>)}</tbody><tfoot><tr><th>合计</th><th>100%</th><td>{money(work.commercial_allocations.reduce((sum, allocation) => sum + allocation.amount, 0))}</td></tr></tfoot></table></div>}
         <p className="v4-fineprint">Archive 为公司应收归因，不另设项目现金池。团队：{work.team.map((member) => member.name).join('、') || '无'}。</p>
       </article>)}</div>
       {game.archive.company_result && <section className="v4-company-result"><p className="v4-index">FINAL REPORT</p><h3>{text(game.archive.company_result.reason)} · {game.archive.company_result.rating} 级</h3><p>经营 {game.archive.company_result.weeks} 周 · 完成 {game.archive.company_result.total_projects} 部 · 净现金变化 {money(game.archive.company_result.net_cash_change)}</p></section>}

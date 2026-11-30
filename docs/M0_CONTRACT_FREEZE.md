@@ -239,8 +239,8 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameState }
 ```
 
-- IndexedDB：库 `anime-production-committee`、schema 1、仓库 `saves`、键 `current`（沿用，不改库版本）。
-- 单槽；覆盖需显式确认，读取-判断-写入在同一事务内完成。
+- IndexedDB：库 `anime-production-committee`、schema 1、仓库 `saves`；v4 权威槽为 `current`，v3 独立槽为 `current:v3`（沿用，不改库版本）。
+- v4 单槽；覆盖需显式确认，读取-判断-写入在同一事务内完成。v3 只读写自身槽，仅在自身槽缺省时兼容读取旧 `current` 中的 v3；v3 不得读取或覆盖 v4 的 `current`。
 
 ### 8.2 版本矩阵
 
@@ -262,7 +262,26 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 4. 存档不含派生值；加载后由核心重算 `risk`、`preview` 与读模型。
 5. `savedAt` 只用于展示，不参与规则。
 6. 必须完整保存并恢复 `events.pending[]`、员工 `signing_fee/weekly_salary/temporary_contract/assignment_work_id`、`recruitment` 与 `temporary_candidates`、财务流水与随机状态；读取不推进周、不结算；除下一条授权的兼容迁移外不补字段。
-7. **v4 临时候选兼容迁移（zm 裁决 7238468997）**：仅当旧 v4 根缺少 `temporary_candidates` 时，在加载校验前把 `recruitment.pool` 中 `origin="temporary"` 或 `staff.employment="temporary"` 的候选全部迁入该根数组并从 `pool` 移除。迁入项保留原字段，并须逐项满足 `{staff,expires_week:null,origin:"temporary"}` 且 `staff.employment="temporary"`；不得通过改写字段掩盖非法旧档。迁移后仍须满足 0..1 项，不得截断、丢弃或以空数组掩盖多项；迁移失败拒绝加载且保留原档。根字段已存在时不得迁移：`recruitment.pool/free_pool` 含临时候选、`temporary_candidates` 含非临时候选或形状不合法，均按 `INVALID_STATE` 拒绝；根字段存在但类型非法按 `INVALID_INPUT` 拒绝。v1–v3 仍一律拒绝，本条不授权跨版本迁移。
+7. **核心校验边界（#148）**：`validate_state` 是严格反序列化加全部不变量的只读入口，不返回修复后的 state。保存与读取均须在改动内存或 IndexedDB 前通过该入口；拒绝时保留当前会话与原档，旧版/损坏档分别映射 `SAVE_VERSION_UNSUPPORTED/SAVE_CORRUPT`。
+8. **v4 临时候选兼容迁移（zm 裁决 7238468997）**：仅当旧 v4 根缺少 `temporary_candidates` 时，在加载校验前把 `recruitment.pool` 中 `origin="temporary"` 或 `staff.employment="temporary"` 的候选全部迁入该根数组并从 `pool` 移除。迁入项保留原字段，并须逐项满足 `{staff,expires_week:null,origin:"temporary"}` 且 `staff.employment="temporary"`；不得通过改写字段掩盖非法旧档。迁移后仍须满足 0..1 项，不得截断、丢弃或以空数组掩盖多项；迁移失败拒绝加载且保留原档。根字段已存在时不得迁移：`recruitment.pool/free_pool` 含临时候选、`temporary_candidates` 含非临时候选或形状不合法，均按 `INVALID_STATE` 拒绝；根字段存在但类型非法按 `INVALID_INPUT` 拒绝。v1–v3 仍一律拒绝，本条不授权跨版本迁移。
+
+### 8.4 #49 全领域覆盖与恢复证据
+
+| 领域 | 必须完整往返的字段 | 验收 |
+| --- | --- | --- |
+| 根与随机 | `version/seed` | seed 必填 uint32；缺失、负数、越界、浮点、字符串/null 拒绝，不静默重置 |
+| Company | `id/name/founded_week/week/status/end_reason/reputation/reputation_log` | 读档周数不变；同 seed 同命令续算一致 |
+| Staff | 身份、六维 abilities/potential/experience、薪资、fatigue/morale、归属、参与记录、临时候选合同 | 临时工签约后往返，合同与项目引用保持 |
+| Recruitment | `pool/free_pool/pity/last_scout_week` 与根 `temporary_candidates` | 两池来源分支与唯一授权迁移保持 |
+| Project | 企划/投资/委员会/电视服务/监督/计划/公共层/分集/六阶段/工作项/贡献账本/贡献者 | 双项目并发往返，项目与全局 id 不冲突 |
+| Supplier/Contract | 六供应商目录、合同预付款/周产能/进度/状态 | 已签约合同往返后由周结算继续交付 |
+| Partner/Committee | 伙伴 relationship/history、委员会成员/份额/状态 | 诉求来源与关系历史保持，来源不属于成员即 INV-23 |
+| Market | 四槽、原创草稿、采纳/锁定/生命周期快照 | 不推进周、不刷新市场、不消费企划 |
+| Event | pending 正文/来源/期限/升级/冻结选项效果、last_event_week、per_work | pending 原样往返；处理前仍阻塞推进 |
+| Finance | opening_funds/balance/entries/loans/solvency | 现金恒等式与每笔流水保持 |
+| Archive | works/series/company_result、商业分配、外包汇总、团队与质量 | 正常交付与终局状态往返，105 分质量边界一致 |
+
+`docs/DATA_DICTIONARY_V4.md` §3 是逐字段权威；上表禁止用“主要字段”替代未列嵌套键。回归位于 `scripts/v4.test.mjs` 的 `validate_state` 与 #49 全领域用例、`saveGameV4.test.ts`、`v4Integration.test.tsx` 及浏览器负向读档用例。
 
 ---
 

@@ -27,7 +27,8 @@ const METRICS = [
 const OPS = ['<', '<=', '>', '>=']
 const KINDS = ['accept', 'abandon', 'overtime', 'decline', 'outsource', 'extension']
 const SCOPES = ['instant', 'stage', 'project']
-const TARGETS = ['quality', 'work_done', 'fatigue', 'morale', 'funds']
+const TARGETS = ['quality', 'work_done', 'fatigue', 'morale', 'funds', 'relationship']
+const PARTNERSHIP_CHANNELS = ['domestic_streaming', 'overseas', 'merchandise', 'music', 'tv', 'bd_dvd', 'publishing']
 // #121 / DEC-EVENT-003：一次升级字段已冻结。null/undefined 表示不升级；
 // 非空配置必须满足下方全部约束，否则整卡拒绝加载（fail-closed）。
 const TIMEOUT_KINDS = ['abandon', 'decline']
@@ -62,8 +63,14 @@ function validateOptionList(options, prefix, card, fail) {
       if (effect.stage && Array.isArray(card.stages) && card.stages.length > 0 && !card.stages.includes(effect.stage)) {
         fail(`${ep}.stage`, '效果阶段不在卡片适用阶段内')
       }
-      if (['fatigue', 'morale', 'funds'].includes(effect.target) && effect.scope !== 'instant') {
+      if (['fatigue', 'morale', 'funds', 'relationship'].includes(effect.target) && effect.scope !== 'instant') {
         fail(`${ep}.scope`, `${effect.target} 只能即时结算`)
+      }
+      if (effect.target === 'relationship' && (!isInt(effect.value) || effect.value < -20 || effect.value > 20)) {
+        fail(`${ep}.value`, 'relationship 单次变化必须在 -20..20')
+      }
+      if (effect.target === 'relationship' && card.committee_only !== true) {
+        fail(`${ep}.target`, 'relationship 效果仅限委员会诉求')
       }
       if (effect.target === 'funds' && effect.value > 0) fail(`${ep}.value`, '事件收入分类未定：funds 只能为负')
       if (effect.target === 'funds' && effect.value < -2000000) fail(`${ep}.value`, '单次扣款不能超过 2,000,000')
@@ -140,8 +147,17 @@ export function validateCard(card, source) {
     fail('cooldown_weeks', 'cooldown_weeks 必须在 0..52')
   }
   if (typeof card.once_per_project !== 'boolean') fail('once_per_project', 'once_per_project 必须是布尔值')
+  if (card.committee_only !== undefined && typeof card.committee_only !== 'boolean') fail('committee_only', 'committee_only 必须是布尔值')
+  if (card.committee_only === true && !PARTNERSHIP_CHANNELS.includes(card.source_channel)) {
+    fail('source_channel', '委员会诉求必须指定有效来源渠道')
+  }
+  if (card.committee_only !== true && card.source_channel !== undefined) fail('source_channel', '只有委员会诉求可指定来源渠道')
+  if (card.probability_trigger !== undefined && typeof card.probability_trigger !== 'boolean') fail('probability_trigger', 'probability_trigger 必须是布尔值')
   if (!isInt(card.random_weight) || card.random_weight < 0 || card.random_weight > 1000) {
     fail('random_weight', 'random_weight 必须在 0..1000')
+  }
+  if (card.probability_trigger === true && (!isInt(card.random_weight) || card.random_weight <= 0)) {
+    fail('probability_trigger', '概率触发必须配置正 random_weight')
   }
   if (!isInt(card.expires_weeks) || card.expires_weeks < 0 || card.expires_weeks > 8) {
     fail('expires_weeks', 'expires_weeks 必须在 0..8')

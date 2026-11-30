@@ -102,10 +102,12 @@ function adaptProject(source: V4Project, state: V4GameState): Project {
   }
 }
 
-function adaptEvent(event: V4PendingEvent) {
+function adaptEvent(event: V4PendingEvent, state: V4GameState) {
+  const source = event.source_partner_id ? state.partners.find((partner) => partner.id === event.source_partner_id) : undefined
+  const sourceText = source ? `来源：${source.name}（${event.source_channel}）。` : ''
   return {
     id: event.event_id, scope: 'project' as const, projectId: event.work_id, tier: 'normal' as const,
-    title: event.name, description: `第 ${event.triggered_week} 周触发；选项效果已由核心冻结。`,
+    title: event.name, description: `${sourceText}${event.description || `第 ${event.triggered_week} 周触发；选项效果已由核心冻结。`}`,
     signals: event.options.map((option) => option.risk_hint).filter(Boolean),
     options: event.options.map((option) => ({
       id: option.id, label: option.label, cost: option.cost,
@@ -127,7 +129,7 @@ export function refreshReceipt(state: V4GameState, receipt: WeeklyReceipt): Week
 
 function adaptReceipt(state: V4GameState, report?: V4WeekReport): WeeklyReceipt {
   const previous = report ? { ...state, finance: { ...state.finance, balance: state.finance.balance - report.funds.delta } } : state
-  const event = state.events.pending[0] ? adaptEvent(state.events.pending[0]) : null
+  const event = state.events.pending[0] ? adaptEvent(state.events.pending[0], state) : null
   const closing = state.company.status !== 'running'
   const projectLines: ProjectWeekLine[] = report?.works.flatMap((work) => work.items.map((item) => {
     const project = state.works.find((candidate) => candidate.id === work.work_id)
@@ -242,7 +244,7 @@ export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [])
       strength: partner.relationship, lastProject: partner.history.at(-1)?.reason ?? '尚无合作履历', note: `核心伙伴状态：${partner.status} · 声望 ${partner.prestige}`,
     })),
     history,
-    pendingEvents: state.events.pending.map(adaptEvent),
+    pendingEvents: state.events.pending.map((event) => adaptEvent(event, state)),
   }
 }
 

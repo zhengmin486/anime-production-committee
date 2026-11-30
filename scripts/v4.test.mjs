@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { validateCard } from './lib/event-schema.mjs'
 import { generateCandidate, generateTemporary, refreshTemporary, scout as oracleScout, rotatePool, PURPOSE } from './lib/recruit-oracle.mjs'
 import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount } from './lib/market-oracle.mjs'
-import { draw, hashText, Stream } from './lib/coordinate-random.mjs'
+import { draw, drawBelow, hashText, Stream } from './lib/coordinate-random.mjs'
 import { finalQualityMilli } from './lib/quality-oracle.mjs'
 
 // v4 M1 契约测试：直接加载 emcc 构建的模块，全部通过 JSON 字符串接口调用。
@@ -1225,13 +1225,14 @@ function setAnimationQuality(state, workId, value) {
   return state
 }
 
-test('事件内容：运行时不硬编码，内嵌目录 7 张卡且校验通过', () => {
+test('事件内容：运行时不硬编码，内嵌目录 8 张卡且校验通过', () => {
   const info = ok('event_catalog_info', {})
   assert.equal(info.ok, true)
-  assert.equal(info.count, 7)
+  assert.equal(info.count, 8)
   assert.deepEqual(info.issues, [])
   assert.deepEqual(info.ids, [
     'animator_exhaustion',
+    'committee_channel_request',
     'director_illness',
     'key_cut_rework',
     'schedule_slip',
@@ -1339,6 +1340,44 @@ test('事件内容：非法卡被拒绝并定位到卡片与字段', () => {
   }
   assert.equal(validate([nullPlaceholders]).ok, true)
   assert.deepEqual(validateCard(nullPlaceholders, 'fixture.json'), [])
+
+  const requestCard = {
+    ...card,
+    id: 'fixture_committee_request',
+    stages: [],
+    expires_weeks: 2,
+    committee_only: true,
+    source_channel: 'tv',
+    probability_trigger: true,
+    random_weight: 35,
+    timeout_option_id: 'accept',
+    options: [{
+      ...card.options[0],
+      effects: [{ scope: 'instant', target: 'relationship', value: 4 }]
+    }]
+  }
+  assert.equal(validate([requestCard]).ok, true)
+  assert.deepEqual(validateCard(requestCard, 'fixture.json'), [])
+  for (const [candidate, field] of [
+    [{ ...requestCard, committee_only: false }, 'source_channel'],
+    [{ ...requestCard, source_channel: 'unknown' }, 'source_channel'],
+    [{ ...requestCard, probability_trigger: false }, null],
+    [{ ...requestCard, random_weight: 0 }, 'probability_trigger'],
+    [{ ...requestCard, options: [{ ...requestCard.options[0], effects: [{ scope: 'stage', target: 'relationship', stage: 'animation', value: 4 }] }] }, 'options[0].effects[0].scope'],
+    [{ ...requestCard, options: [{ ...requestCard.options[0], effects: [{ scope: 'instant', target: 'relationship', value: 21 }] }] }, 'options[0].effects[0].value']
+  ]) {
+    const result = validate([candidate])
+    if (field) assert.ok(result.issues.some((issue) => issue.field === field), field)
+    else assert.equal(result.ok, true)
+  }
+  const relationshipWithoutSource = validate([{
+    ...requestCard,
+    committee_only: false,
+    source_channel: undefined,
+    options: requestCard.options
+  }])
+  assert.ok(relationshipWithoutSource.issues.some((issue) => issue.message.includes('relationship')))
+
   const empty = ok('validate_event_catalog', { source: 'empty', catalog: { schema_version: 1, cards: [] } })
   assert.equal(empty.ok, false)
   assert.equal(empty.issues[0].field, 'cards')
@@ -1434,6 +1473,131 @@ test('事件不变式：同一项目多条待处理、归属无效都被拒绝',
   orphan.events.pending[0].work_id = 'work_missing'
   const orphanResult = call('assign_staff', { state: orphan, staff_id: 'staff_dir', work_id: 'work_a' })
   assert.equal(orphanResult.error?.code, 'INVALID_STATE')
+})
+
+const committeeRequestSeed = 5
+assert.ok(drawBelow(committeeRequestSeed, 8, Stream.event,
+  hashText('work_01|committee_channel_request'), 0, 1000) < 35)
+
+function committeeRequestSetup(mode = 'committee', members = ['partner_tv', 'partner_stream']) {
+  const state = funded(ok('initialize', { seed: committeeRequestSeed }).state)
+  const started = startWork({
+    state, offer_id: 'offer_01', mode,
+    ...(mode === 'committee' ? { percent: 50, committee_partner_ids: members } : {})
+  }).state
+  started.company.week = 5
+  return started
+}
+
+function resolvePendingConservatively(state) {
+  let current = state
+  for (const event of pendingOf(current)) {
+    current = ok('view_event', { state: current, work_id: event.work_id, event_id: event.event_id }).state
+    const option = event.options.find((entry) => entry.kind === 'decline')
+      ?? event.options.find((entry) => entry.kind === 'abandon')
+      ?? event.options[0]
+    current = ok('resolve_event', { state: current, work_id: event.work_id, event_id: event.event_id, option_id: option.id }).state
+  }
+  return current
+}
+
+function reachCommitteeRequest(state) {
+  let current = state
+  for (let week = 0; week < 26; week += 1) {
+    current = ok('advance_week', { state: current }).state
+    if (pendingOf(current).some((event) => event.event_id === 'committee_channel_request')) return current
+    current = resolvePendingConservatively(current)
+  }
+  return current
+}
+
+test('委员会诉求：仅中期真实渠道成员可概率触发，来源与正文冻结进存档', () => {
+  const state = reachCommitteeRequest(committeeRequestSetup())
+  const event = pendingOf(state)[0]
+  assert.equal(event.work_id, 'work_01')
+  assert.equal(event.source_partner_id, 'partner_tv')
+  assert.equal(event.source_channel, 'tv')
+  assert.match(event.description, /宣传短片/)
+  assert.deepEqual(state.committees[0].members.find((member) => member.partner_id === event.source_partner_id), {
+    partner_id: 'partner_tv', channel: 'tv'
+  })
+  assert.deepEqual(ok('validate_state', { state }), { valid: true })
+  const serialized = JSON.stringify(state)
+  const decoded = JSON.parse(serialized)
+  assert.equal(ok('hash_state', { state: decoded }).hash, ok('hash_state', { state }).hash)
+  assert.deepEqual(decoded.events.pending[0], event)
+
+  const contract = reachCommitteeRequest(committeeRequestSetup('contract', []))
+  assert.equal(contract.events.pending.length, 0)
+  const withoutTv = reachCommitteeRequest(committeeRequestSetup('committee', ['partner_stream', 'partner_pub']))
+  assert.equal(withoutTv.events.pending.length, 0)
+})
+
+test('委员会诉求：妥协与拒绝执行各自成本、效果与伙伴关系，每部作品最多一次', () => {
+  const state = reachCommitteeRequest(committeeRequestSetup())
+  const source = state.partners.find((partner) => partner.id === pendingOf(state)[0].source_partner_id)
+  const originalRelationship = source.relationship
+  const originalBalance = state.finance.balance
+  const originalFatigue = state.staff.map((member) => member.fatigue)
+  const assignedIds = new Set(state.staff.filter((member) => member.assignment_work_id === 'work_01').map((member) => member.id))
+
+  const compromised = ok('resolve_event', {
+    state, work_id: 'work_01', event_id: 'committee_channel_request', option_id: 'compromise'
+  }).state
+  assert.equal(compromised.finance.balance, originalBalance - 80000)
+  assert.deepEqual(compromised.staff.map((member) => member.fatigue),
+    originalFatigue.map((value, index) => value + (assignedIds.has(compromised.staff[index].id) ? 8 : 0)))
+  assert.equal(compromised.partners.find((partner) => partner.id === source.id).relationship, originalRelationship + 4)
+  assert.deepEqual(compromised.partners.find((partner) => partner.id === source.id).history, source.history)
+  assert.deepEqual(compromised.events.per_work.work_01.major_seen, ['committee_channel_request'])
+  const later = ok('advance_week', { state: compromised }).state
+  assert.equal(later.events.pending.some((event) => event.event_id === 'committee_channel_request'), false)
+  assert.deepEqual(later.events.per_work.work_01.major_seen, ['committee_channel_request'])
+
+  const qualityBefore = findItem(state, 'work_01', 'ep01.inbetween').quality
+  const refused = ok('resolve_event', {
+    state, work_id: 'work_01', event_id: 'committee_channel_request', option_id: 'refuse'
+  }).state
+  assert.equal(refused.finance.balance, originalBalance)
+  assert.deepEqual(refused.staff.map((member) => member.fatigue), originalFatigue)
+  assert.deepEqual(findItem(refused, 'work_01', 'ep01.inbetween').quality,
+    Object.fromEntries(Object.entries(qualityBefore).map(([key, value]) => [key, value + 1])))
+  assert.equal(refused.partners.find((partner) => partner.id === source.id).relationship, originalRelationship - 3)
+  assert.deepEqual(refused.partners.find((partner) => partner.id === source.id).history, source.history)
+})
+
+test('委员会诉求：伪造成员、渠道或缺失委员会均被失败关闭', () => {
+  const state = reachCommitteeRequest(committeeRequestSetup())
+  const wrongMember = structuredClone(state)
+  wrongMember.events.pending[0].source_partner_id = 'partner_stream'
+  const wrongChannel = structuredClone(state)
+  wrongChannel.events.pending[0].source_channel = 'domestic_streaming'
+  const missingCommittee = structuredClone(state)
+  missingCommittee.committees = []
+  const missingSource = structuredClone(state)
+  delete missingSource.events.pending[0].source_partner_id
+  for (const [index, invalid] of [wrongMember, wrongChannel, missingCommittee, missingSource].entries()) {
+    const before = JSON.stringify(invalid)
+    const result = call('validate_state', { state: invalid })
+    assert.equal(result.error?.code, 'INVALID_STATE')
+    assert.match(result.error.message, index === 2 ? /INV-13/ : /INV-23.*委员会诉求来源/)
+    assert.equal(JSON.stringify(invalid), before)
+  }
+})
+
+test('普通事件旧存档缺少诉求新字段仍兼容，不改变既有序列化形状', () => {
+  let state = committeeRequestSetup()
+  state = ok('advance_week', { state }).state
+  const event = pendingOf(state)[0]
+  assert.equal(event.event_id, 'station_visit')
+  assert.equal('description' in event, false)
+  assert.equal('source_partner_id' in event, false)
+  assert.equal('source_channel' in event, false)
+  const decoded = JSON.parse(JSON.stringify(state))
+  assert.deepEqual(ok('validate_state', { state: decoded }), { valid: true })
+  assert.equal(ok('hash_state', { state: decoded }).hash, ok('hash_state', { state }).hash)
+  const resolved = ok('resolve_event', { state, work_id: 'work_01', event_id: event.event_id, option_id: 'decline' }).state
+  assert.deepEqual(ok('validate_state', { state: resolved }), { valid: true })
 })
 
 test('INV-23：查看只标记目标事件，不结算不移除；全部查看后允许推进', () => {
@@ -2734,6 +2898,65 @@ test('M2 多项目：两部并存，交付一部不影响另一部；存档 roun
   assert.equal(delivered.state.works[0].id, 'work_02')
   assert.equal(delivered.state.archive.works.length, 1)
   assert.equal(delivered.state.works[0].episodes[0].stages[0].items[0].work_done, 0)
+})
+
+test('#49：多项目、临时候选、外包、pending、Finance 与 Archive 全领域往返后续算一致', () => {
+  let state = reachCommitteeRequest(committeeRequestSetup())
+  assert.equal(pendingOf(state).length, 1)
+  state = addIdleSupervisor(state)
+  const secondOffer = state.market.slots.find((offer) => offer.allowed_modes.includes('contract') && !offer.lock_used)
+  assert.ok(secondOffer, '应存在可承接的第二个企划')
+  state = startWork({ state, offer_id: secondOffer.id, mode: 'contract' }).state
+  const candidateId = state.temporary_candidates[0].staff.id
+  state = ok('hire_temporary', { state, work_id: 'work_02', candidate_id: candidateId }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_anim', work_id: 'work_02' }).state
+  const item = findItem(state, 'work_01', 'ep01.inbetween')
+  for (const dependencyId of item.deps) {
+    const dependency = allItems(state, 'work_01').find((entry) => entry.id === dependencyId)
+    dependency.work_done = dependency.work_total
+  }
+  state = ok('sign_outsourcing', {
+    state, work_id: 'work_01', item_id: item.id, supplier_id: 'supplier_douga', work_total: 100, mode: 'normal'
+  }).state
+  assert.equal(state.works.length, 2)
+  assert.equal(state.contracts.length, 1)
+  assert.equal(state.temporary_candidates.length, 0)
+  assert.ok(state.staff.find((member) => member.id === candidateId).temporary_contract)
+  assert.equal(state.events.pending.length, 1)
+  assert.ok(state.finance.entries.some((entry) => entry.category === 'temporary'))
+  assert.ok(state.finance.entries.some((entry) => entry.category === 'outsourcing'))
+
+  const verifyRoundTrip = (value) => {
+    const serialized = JSON.stringify(value)
+    const loaded = JSON.parse(serialized)
+    const beforeHash = ok('hash_state', { state: value }).hash
+    const week = loaded.company.week
+    assert.deepEqual(ok('validate_state', { state: loaded }), { valid: true })
+    assert.equal(JSON.stringify(loaded), serialized)
+    assert.equal(loaded.company.week, week)
+    assert.equal(ok('hash_state', { state: loaded }).hash, beforeHash)
+    return loaded
+  }
+  const loaded = verifyRoundTrip(state)
+  const resolved = ok('resolve_event', {
+    state: loaded, work_id: 'work_01', event_id: 'committee_channel_request', option_id: 'compromise'
+  }).state
+  assert.equal(resolved.partners.find((partner) => partner.id === 'partner_tv').relationship,
+    loaded.partners.find((partner) => partner.id === 'partner_tv').relationship + 4)
+  const continued = verifyRoundTrip(resolved)
+  assert.deepEqual(ok('advance_week', { state: resolved }), ok('advance_week', { state: continued }))
+
+  let archived = completeWork(continued, 'work_01', 80)
+  archived = completeWork(archived, 'work_02', 75)
+  archived = ok('deliver_work', { state: archived, work_id: 'work_01' }).state
+  archived = ok('deliver_work', { state: archived, work_id: 'work_02' }).state
+  assert.equal(archived.works.length, 0)
+  assert.equal(archived.archive.works.length, 2)
+  assert.ok(archived.archive.works.every((record) => !record.ip_id))
+  assert.equal(archived.archive.series.length, 0)
+  assert.equal(archived.contracts.length, 0)
+  const loadedArchive = verifyRoundTrip(archived)
+  assert.deepEqual(ok('advance_week', { state: archived }), ok('advance_week', { state: loadedArchive }))
 })
 
 test('M2 归档后新立项不复用已归档作品 id', () => {

@@ -309,47 +309,123 @@ test('v4 浏览器：临时候选在开工当周与项目中周均通过界面�
   assert.notEqual(midProjectCandidate, openingCandidate)
 })
 
-test('v4 浏览器：自然市场企划可接手，合法临界存档通过界面正常交付', async () => {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+async function outsourceAvailable(page) {
+  const itemSelect = page.getByRole('combobox', { name: /^工作项/ })
+  const supplierSelect = page.getByLabel('供应商')
+  const amount = page.getByLabel('工作量')
+  const submit = page.getByRole('button', { name: '签约并预留产能' })
+  let signed = 0
+  const itemIds = await itemSelect.locator('option').evaluateAll((options) => options.map((option) => option.value))
+  for (const itemId of itemIds) {
+    if (await itemSelect.locator(`option[value="${itemId}"]`).count() === 0) continue
+    await itemSelect.selectOption(itemId)
+    const supplierIds = await supplierSelect.locator('option').evaluateAll((options) => options.map((option) => option.value))
+    for (const supplierId of supplierIds) {
+      if (await supplierSelect.locator(`option[value="${supplierId}"]`).count() === 0) continue
+      await supplierSelect.selectOption(supplierId)
+      const maximum = Number(await amount.getAttribute('max'))
+      if (!Number.isFinite(maximum) || maximum < 1 || await submit.isDisabled()) continue
+      await amount.fill(String(maximum))
+      const contracts = await page.locator('.v4-contract-list > div').count()
+      await submit.click()
+      try {
+        await page.waitForFunction((previous) => document.querySelectorAll('.v4-contract-list > div').length > previous, contracts)
+        signed += 1
+      } catch (error) {
+        throw new Error(`外包签约失败：${await page.locator('body').innerText()}`, { cause: error })
+      }
+    }
+  }
+  return signed
+}
+
+test('v4 浏览器：真实人员生产、临时工与外包推进后通过 deliver_work 正常发行', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
   try {
     const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
     await open(page, 19)
-    let marketOffer = page.locator('.v4-offer').filter({ hasText: '市场企划' }).first()
-    for (let week = 0; week < 10 && await marketOffer.count() === 0; week++) await advance(page)
-    assert.ok(await marketOffer.count() > 0, '10 周内应出现自然市场企划')
-    const name = await marketOffer.getByRole('heading').textContent()
-    await marketOffer.getByRole('button', { name: '审阅企划' }).click()
-    await page.getByRole('button', { name: '确认立项' }).click()
-    await page.getByRole('tab', { name: new RegExp(name) }).waitFor()
+    await startOffer(page, 0, false)
+    await page.getByRole('button', { name: /^制作与外包/ }).click()
+    await page.getByRole('region', { name: '临时候选' }).getByRole('button', { name: /签约临时/ }).click()
+    await page.getByLabel('陈原画 所属项目').selectOption('work_01')
+    await page.getByLabel('许动画 所属项目').selectOption('work_01')
+    await page.getByLabel('周摄影 所属项目').selectOption('work_01')
+    await page.getByLabel('取向').selectOption('schedule')
+    const productionStart = await save(page)
+    const temporaryStaffId = productionStart.state.staff.find((member) => member.employment === 'temporary').id
 
-    const ready = await page.evaluate(async () => {
-      const { default: create } = await import('/wasm/v4.mjs')
-      const core = await create()
-      let state = JSON.parse(core.initialize_game(JSON.stringify({ seed: 19 }))).state
-      state = JSON.parse(core.start_work(JSON.stringify({ state, offer_id: 'offer_01', mode: 'contract' }))).state
-      state.company.week = 1
-      const work = state.works[0]
-      for (const item of [...work.common.items, ...work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]) {
-        item.work_done = item.work_total
-        item.deliver_at = 1000
+    let delivered = false
+    for (let week = 0; week < 52; week += 1) {
+      const signed = await outsourceAvailable(page)
+      if (week % 10 === 0) {
+        const snapshot = await save(page)
+        const producing = snapshot.state.works[0]
+        console.log('production-progress', JSON.stringify({
+          week: snapshot.state.company.week,
+          signed,
+          balance: snapshot.state.finance.balance,
+          staff: snapshot.state.staff.map((member) => ({ id: member.id, assignment: member.assignment_work_id, fatigue: member.fatigue })),
+          contracts: snapshot.state.contracts.length,
+          episode1: producing?.episodes[0].stages.flatMap((stage) => stage.items).map((item) =>
+            [item.id, item.work_done, item.work_total, item.status, item.deps]),
+          gates: producing ? [...producing.common.items, ...producing.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
+            .filter((item) => item.is_gate).map((item) => [item.id, item.work_done, item.work_total * item.deliver_at / 1000]) : []
+        }))
       }
-      JSON.parse(core.deliver_work(JSON.stringify({ state, work_id: work.id })))
-      return { version: 4, savedAt: new Date().toISOString(), rules_version: 'v4', state }
-    })
-    await putSave(page, ready)
-    await page.getByRole('button', { name: '读取存档', exact: true }).click()
-    await page.getByRole('button', { name: '确认读取并替换', exact: true }).click()
-    await page.getByText('已读取本地存档。', { exact: true }).waitFor()
-    await page.getByRole('button', { name: /交付作品/ }).click()
+      const deliver = page.getByRole('button', { name: /交付作品/ })
+      if (await deliver.isEnabled()) {
+        await deliver.click()
+        delivered = true
+        break
+      }
+      await advance(page)
+    }
+    const unfinished = await save(page)
+    const diagnostic = {
+      company: unfinished.state.company,
+      balance: unfinished.state.finance.balance,
+      works: unfinished.state.works.map((entry) => ({
+        id: entry.id,
+        status: entry.status,
+        deadline_week: entry.deadline_week,
+        gates: [...entry.common.items, ...entry.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
+          .filter((item) => item.is_gate).map((item) => ({ id: item.id, done: item.work_done, threshold: item.work_total * item.deliver_at / 1000 }))
+      })),
+      archive: unfinished.state.archive.works.map((entry) => ({ id: entry.id, end_reason: entry.end_reason, gate_completion_permille: entry.gate_completion_permille }))
+    }
+    assert.ok(delivered, `未在截止周前完成真实生产：${await page.locator('body').innerText()}\n${JSON.stringify(diagnostic)}`)
     await page.getByRole('button', { name: '委员会与 Archive', exact: true }).click()
     const archive = page.locator('.v4-archive-card').first()
-    try {
-      await archive.waitFor({ timeout: 10000 })
-    } catch (error) {
-      throw new Error(`交付失败：${await page.locator('.v4-feedback').allTextContents()}`, { cause: error })
-    }
+    await archive.waitFor()
     assert.match(await archive.textContent(), /completed/)
-    assert.ok(Number((await archive.locator('dd').nth(4).textContent()).replace(/[^\d-]/g, '')) > 0)
+    await page.screenshot({ path: resolve(screenshots, 'v4-normal-release-desktop.png'), fullPage: true })
+
+    const record = await save(page)
+    const work = record.state.archive.works[0]
+    assert.equal(record.state.company.status, 'running')
+    assert.ok(record.state.company.week <= 52)
+    assert.equal(record.state.works.length, 0)
+    assert.equal(work.end_reason, 'completed')
+    assert.equal(work.forced, false)
+    assert.equal(work.gate_completion_permille, 1000)
+    assert.ok(work.outsourcing_summary.contracts > 0)
+    assert.ok(work.outsourcing_summary.points > 0)
+    assert.ok(work.finance_summary.costs.outsourcing > 0)
+    assert.ok(work.team.some((member) => member.id === temporaryStaffId), '临时工必须进入 Archive 团队')
+    assert.ok(work.finance_summary.costs.temporary > 0, '临时工工资必须计入作品成本')
+    assert.equal(record.state.finance.opening_funds + record.state.finance.entries.reduce((sum, entry) => sum + entry.amount, 0), record.state.finance.balance)
+    assert.ok(record.state.staff.some((member) => member.experience && Object.values(member.experience).some((value) => value > 0)))
+
+    await page.reload()
+    await page.getByRole('button', { name: '读取本地存档' }).click()
+    await page.getByText('已读取本地存档。', { exact: true }).waitFor()
+    assert.equal(await page.getByTestId('week').textContent(), String(record.state.company.week).padStart(3, '0'))
+    await page.getByRole('button', { name: '委员会与 Archive', exact: true }).click()
+    await page.locator('.v4-archive-card').filter({ hasText: work.name }).waitFor()
+    assert.deepEqual(errors, [])
   } finally { await context.close() }
 })
 
