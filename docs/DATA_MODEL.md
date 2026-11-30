@@ -1,6 +1,6 @@
-# 统一数据结构：V3 历史契约、M1 部分实现与 V2 历史模型
+# V3 历史数据结构档案：V3 契约、M1 部分实现与 V2 历史模型
 
-> 当前目标领域模型见 [DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)，现行产品决策见 [DECISION_LOG.md](DECISION_LOG.md)。本文 V3 数据结构仍表达旧单项目/五阶段运行时契约，不是新架构的数据模型；新架构需重建 Company/Project、多项目、项目公共制作与单集六阶段工作项模型。
+> **仅供旧版本迁移与历史差异追溯，不是 V4 数据模型或实现参考。** 本文保留的 V3 字段（例如 `clues`、`traits`、`project_fee`）只说明旧契约形状，不得复制到 V4 状态、字段校验、存档或业务实现。V4 当前权威资料为 [M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)；V4 前端类型/服务见 `apps/web/src/types/gameV4State.ts`、`apps/web/src/services/gameV4.ts`。现行玩法决策以 [DECISION_LOG.md](DECISION_LOG.md) 为准。
 
 ## V3.1 M0 交付边界
 
