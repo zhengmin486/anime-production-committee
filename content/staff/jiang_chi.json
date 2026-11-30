@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "card_id": "character_card_staff_jiang_chi",
+  "status": "content_proposal_for_review",
+  "source": {
+    "space": "共享资料库",
+    "document": "江迟_定稿",
+    "author": "笑歌自若",
+    "url": "https://www.workbuddy.cn/space/d/ao6uJQgzqVzZ3PfcFJcr6u"
+  },
+  "staff": {
+    "id": "staff_jiang_chi",
+    "name": "江迟",
+    "role": "脚本",
+    "employment": "temporary",
+    "abilities": {
+      "planning": 76,
+      "direction": 15,
+      "drawing": 15,
+      "animation": 15,
+      "management": 15,
+      "postproduction": 15
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "drawing": 0,
+      "animation": 0,
+      "management": 0,
+      "postproduction": 0
+    },
+    "potential": {
+      "planning": 88,
+      "direction": 30,
+      "drawing": 30,
+      "animation": 30,
+      "management": 30,
+      "postproduction": 30
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "drawing": false,
+      "animation": false,
+      "management": false,
+      "postproduction": false
+    },
+    "talent_type": "specialist",
+    "weekly_salary": null,
+    "signing_fee": null,
+    "fatigue": 0,
+    "morale": 60,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null
+  },
+  "contract_injection_ready": false,
+  "pending_fields": [
+    {
+      "field": "staff.weekly_salary",
+      "current": null,
+      "reason": "不采用 20000 + 主能力×300 的占位推导。需先确定能力综合值 S 的口径，再套用数值目录的薪酬曲线统一计算。V4 要求该字段为正整数，补齐前不可注入。"
+    },
+    {
+      "field": "staff.signing_fee",
+      "current": null,
+      "reason": "能力总和×1000 同属占位推导，与薪酬曲线尚未统一，不视为正式数值。V4 要求该字段为整数，补齐前不可注入。"
+    },
+    {
+      "field": "staff.talent_type",
+      "current": "specialist",
+      "reason": "保留内容提案原始值。原文天赋属于旧枚举，与 V4 八类天赋不等价；不为通过 Schema 检查强行映射，等系统负责人决定新增枚举或另行解释。"
+    }
+  ],
+  "character_content": {
+    "age": 23,
+    "gender": "女",
+    "one_line": "这个世界观不能这么改，改了就不是它了。",
+    "bio": "江州大学文学专业毕业一年。同人圈写过有固定读者的世界观长篇，设定硬、规则细，对特定题材有偏执知识；接过游戏世界观架构和短篇脚本。不擅长日常对话和商业安全牌。",
+    "personality": [
+      "话少面无表情；不感兴趣的话题不接，感兴趣的突然说很多，说完又停。",
+      "生活不靠谱：借钱不还、截稿前消失、吃便利店过期饭团。",
+      "说话时转笔，转到掉桌上也不捡；交稿文档命名为最终版、最终版2、真的最终版。"
+    ],
+    "quote": "这个世界观不能这么改。改了就不是它了。",
+    "visual": "23 岁女性，黑长直，旧夹克，表情少；深灰与暗红配色。标志小物件是转到掉桌上的笔和“真的最终版”文档。头像气质：像在判断你的企划值不值得她开口。"
+  },
+  "content_proposals": {
+    "ability_qualitative": {
+      "planning": "强——世界观架构和类型设定实际写过，有固定读者；商业大众向弱。",
+      "direction": "弱——不懂镜头和演出。",
+      "drawing": "弱——无作画经验。",
+      "animation": "弱——不懂制作流程。",
+      "management": "弱——生活不靠谱，不带人，不协调。",
+      "postproduction": "弱——不熟悉后期。"
+    },
+    "talent_type_source": "specialist 专精",
+    "talent_type_mapping": "不映射。保留内容提案原始值；V4 当前天赋枚举不含该值，需系统负责人决定是否新增枚举，不得为通过校验强行替换。",
+    "potential_clues": [
+      "若遇到风格强的企划，可能产出高于履历的世界观。",
+      "在实验性或类型化项目里可能比商业项目更稳。"
+    ],
+    "traits": [
+      {
+        "id": "worldview_obsession",
+        "name": "世界观偏执",
+        "proposal": "企划有强风格或实验性时质量高；要求大众化、安全牌时消极怠工。",
+        "status": "content_proposal"
+      },
+      {
+        "id": "deadline_disappear",
+        "name": "截稿前消失",
+        "proposal": "长线脚本任务中进度不稳定，临近截稿可能失联；短篇或设定架构任务相对稳。",
+        "status": "content_proposal"
+      }
+    ],
+    "integration_gaps": [
+      "V4 Staff 契约没有 clues / traits / 简历文本字段；本文件把这些内容放在 content_proposals 下，不注入存档，避免破坏严格字段校验。",
+      "特性效果与幅度、潜力线索的揭示时机由系统负责人决定，当前仅为内容提案。",
+      "潜力是成长系统的上限/输入，不是入职即兑现的第二套能力；当前能力不因潜力字段改变，revealed_potential 全为 false。",
+      "存档键固定使用 V4 六字段 planning/direction/drawing/animation/management/postproduction；中文能力名及原卡额外职业强项仅作内容说明，不作为存档键。"
+    ],
+    "secondary_strength": "脚本：强——长篇世界观与类型设定有固定读者；V4 六能力无对应键，不写入存档。"
+  },
+  "tuning": {
+    "status": "[PLACEHOLDER] 待系统负责人标定",
+    "ability_key_policy": "存档键固定使用 V4 六字段 planning/direction/drawing/animation/management/postproduction；中文能力名仅作界面显示，不作为存档键。",
+    "ability_basis": "候选值沿用已定口径：强主能力 76、其他强 72、中 38~45、弱 15。这是人为映射，不是职业能力分布标定结果，仅作为候选保留，不采用旧版数值。",
+    "potential_basis": "潜力只表示成长方向合理，遵循成长系统定义：是成长上限/输入，不是入职即兑现的第二套能力；当前能力不变，revealed_potential 全部保持 false。",
+    "salary_status": "待计算。不采用 20000 + 主能力×300 的占位推导，也不把能力总和×1000 的结果当作正式数值。需先统一能力综合值 S 的口径，再按数值目录薪酬曲线计算；两个薪资字段暂置 null，contract_injection_ready=false。",
+    "salary_curve_pending": {
+      "status": "待标定：确定能力综合值 S 的口径后套用",
+      "formula": [
+        {
+          "range": "30 <= S <= 45",
+          "value": "3 + floor((S-30)/8)"
+        },
+        {
+          "range": "46 <= S <= 69",
+          "value": "5 + floor((S-46)/5)"
+        },
+        {
+          "range": "70 <= S <= 84",
+          "value": "10 + floor((S-70)/2)"
+        },
+        {
+          "range": "85 <= S <= 100",
+          "value": "18 + (S-85)"
+        }
+      ],
+      "unit": "沿用数值目录定义，本卡不另行假定单位"
+    },
+    "initial_state": "经验 0、疲劳 0、士气 60、潜力未揭示、无项目归属；作为招聘候选/新入职初始快照。"
+  }
+}

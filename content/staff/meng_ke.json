@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "card_id": "character_card_staff_meng_ke",
+  "status": "content_proposal_for_review",
+  "source": {
+    "space": "共享资料库",
+    "document": "孟可_定稿",
+    "author": "笑歌自若",
+    "url": "https://www.workbuddy.cn/space/d/6fSafKdFQZUIPoq0h5T99R"
+  },
+  "staff": {
+    "id": "staff_meng_ke",
+    "name": "孟可",
+    "role": "声优",
+    "employment": "temporary",
+    "abilities": {
+      "planning": 15,
+      "direction": 15,
+      "drawing": 15,
+      "animation": 15,
+      "management": 15,
+      "postproduction": 15
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "drawing": 0,
+      "animation": 0,
+      "management": 0,
+      "postproduction": 0
+    },
+    "potential": {
+      "planning": 30,
+      "direction": 30,
+      "drawing": 30,
+      "animation": 30,
+      "management": 30,
+      "postproduction": 30
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "drawing": false,
+      "animation": false,
+      "management": false,
+      "postproduction": false
+    },
+    "talent_type": "specialist",
+    "weekly_salary": null,
+    "signing_fee": null,
+    "fatigue": 0,
+    "morale": 60,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null
+  },
+  "contract_injection_ready": false,
+  "pending_fields": [
+    {
+      "field": "staff.weekly_salary",
+      "current": null,
+      "reason": "不采用 20000 + 主能力×300 的占位推导。需先确定能力综合值 S 的口径，再套用数值目录的薪酬曲线统一计算。V4 要求该字段为正整数，补齐前不可注入。"
+    },
+    {
+      "field": "staff.signing_fee",
+      "current": null,
+      "reason": "能力总和×1000 同属占位推导，与薪酬曲线尚未统一，不视为正式数值。V4 要求该字段为整数，补齐前不可注入。"
+    },
+    {
+      "field": "staff.talent_type",
+      "current": "specialist",
+      "reason": "保留内容提案原始值。原文天赋属于旧枚举，与 V4 八类天赋不等价；不为通过 Schema 检查强行映射，等系统负责人决定新增枚举或另行解释。"
+    }
+  ],
+  "character_content": {
+    "age": 24,
+    "gender": "女",
+    "one_line": "台词给我，我进去就变。",
+    "bio": "配音培训班出身，在剧团跑过两年龙套，后来接广告、有声书和游戏配音。擅长少年音、动物音和情绪爆发，没配过动画主役。日常面瘫，一开口变声，反差大。",
+    "personality": [
+      "日常面瘫，说话平，句子短；一进录音棚像换人。",
+      "试音前把台词纸对折两次压平；录完把耳机挂回架子上，方向必须朝左。"
+    ],
+    "quote": "台词给我。我进去就变。",
+    "visual": "24 岁女性，齐肩黑发，素色卫衣，表情少；浅灰与一点亮黄配色。标志小物件是对折两次的台词纸。头像气质：看着没睡醒，一开口不是她。"
+  },
+  "content_proposals": {
+    "ability_qualitative": {
+      "planning": "弱——不参与企划。",
+      "direction": "弱——不懂镜头和演出，只按导演指令配音。",
+      "drawing": "弱——无作画经验。",
+      "animation": "弱——不懂动画制作流程。",
+      "management": "弱——个人型工作，不带人。",
+      "postproduction": "弱——只懂录音基本要求。"
+    },
+    "talent_type_source": "specialist 专精",
+    "talent_type_mapping": "不映射。保留内容提案原始值；V4 当前天赋枚举不含该值，需系统负责人决定是否新增枚举，不得为通过校验强行替换。",
+    "potential_clues": [
+      "若遇到会给戏的演出，可能从配角往主役试音走。",
+      "在情绪爆发戏里可能比履历更亮。"
+    ],
+    "traits": [
+      {
+        "id": "voice_rescue",
+        "name": "变声救场",
+        "proposal": "临时补录和少年音替代效率高；连续录音耐力差，排满当天效率下降。",
+        "status": "content_proposal"
+      },
+      {
+        "id": "instruction_dependent",
+        "name": "指令依赖",
+        "proposal": "导演给出明确情绪和动作指令时质量高；指令模糊时反复试音。",
+        "status": "content_proposal"
+      }
+    ],
+    "integration_gaps": [
+      "V4 Staff 契约没有 clues / traits / 简历文本字段；本文件把这些内容放在 content_proposals 下，不注入存档，避免破坏严格字段校验。",
+      "特性效果与幅度、潜力线索的揭示时机由系统负责人决定，当前仅为内容提案。",
+      "潜力是成长系统的上限/输入，不是入职即兑现的第二套能力；当前能力不因潜力字段改变，revealed_potential 全为 false。",
+      "存档键固定使用 V4 六字段 planning/direction/drawing/animation/management/postproduction；中文能力名及原卡额外职业强项仅作内容说明，不作为存档键。"
+    ],
+    "secondary_strength": "声优：强——少年音、动物音和情绪爆发实际做过；V4 六能力无对应键，不写入存档。"
+  },
+  "tuning": {
+    "status": "[PLACEHOLDER] 待系统负责人标定",
+    "ability_key_policy": "存档键固定使用 V4 六字段 planning/direction/drawing/animation/management/postproduction；中文能力名仅作界面显示，不作为存档键。",
+    "ability_basis": "候选值沿用已定口径：强主能力 76、其他强 72、中 38~45、弱 15。这是人为映射，不是职业能力分布标定结果，仅作为候选保留，不采用旧版数值。",
+    "potential_basis": "潜力只表示成长方向合理，遵循成长系统定义：是成长上限/输入，不是入职即兑现的第二套能力；当前能力不变，revealed_potential 全部保持 false。",
+    "salary_status": "待计算。不采用 20000 + 主能力×300 的占位推导，也不把能力总和×1000 的结果当作正式数值。需先统一能力综合值 S 的口径，再按数值目录薪酬曲线计算；两个薪资字段暂置 null，contract_injection_ready=false。",
+    "salary_curve_pending": {
+      "status": "待标定：确定能力综合值 S 的口径后套用",
+      "formula": [
+        {
+          "range": "30 <= S <= 45",
+          "value": "3 + floor((S-30)/8)"
+        },
+        {
+          "range": "46 <= S <= 69",
+          "value": "5 + floor((S-46)/5)"
+        },
+        {
+          "range": "70 <= S <= 84",
+          "value": "10 + floor((S-70)/2)"
+        },
+        {
+          "range": "85 <= S <= 100",
+          "value": "18 + (S-85)"
+        }
+      ],
+      "unit": "沿用数值目录定义，本卡不另行假定单位"
+    },
+    "initial_state": "经验 0、疲劳 0、士气 60、潜力未揭示、无项目归属；作为招聘候选/新入职初始快照。"
+  }
+}
