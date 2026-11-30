@@ -1,8 +1,8 @@
-# 前端与 C++ 接口协议
+# V3 历史接口契约档案（仅迁移核对）
 
-> 当前目标玩法与领域架构见 [DECISION_LOG.md](DECISION_LOG.md) 和 [DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)。本文 V3 接口是旧单项目/五阶段运行时契约，供迁移核对，不是新架构的最终 API。新 API 必须支持多项目、项目级公共制作、单集六阶段与工作项依赖。
+> **本文不是 V4 最终 API，也不是当前前端接口的参考规范。** 以下内容保留旧单项目/五阶段 V3 接口、请求字段和存档语义，仅用于理解历史迁移来源；不得据此新增或修改 V4 命令。V4 当前契约以 [M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md) 的命令/错误码与不变式、[DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md) 的字段和回执矩阵为准；前端 V4 类型/调用入口见 `apps/web/src/types/gameV4State.ts` 与 `apps/web/src/services/gameV4.ts`。玩法规则以 [DECISION_LOG.md](DECISION_LOG.md) 为准。
 
-2026-11-21，议题 #2 的目标契约见 [gameV3.ts](../apps/web/src/types/gameV3.ts) 的 CoreRequests/CoreResponses 与 [DATA_MODEL](DATA_MODEL.md)。M0 提供类型、边界校验、静态夹具、只读 v3 存档入口；规则实现属于 #3/#4/#6/#7/#8。下面六个目标导出应在真实实现接入时同步替换，不将 advance_week 指向 advance_day，也不导出返回成功的空函数。
+2026-11-21，议题 #2 的目标契约见 [gameV3.ts](../apps/web/src/types/gameV3.ts) 的 CoreRequests/CoreResponses 与 [DATA_MODEL](DATA_MODEL.md)，仅代表 V3 历史设计记录，不再代表当前目标协议。以下各节均按 V3 历史版本理解。
 
 保持同步 JSON 字符串输入/输出、无核心全局会话、TS 持有完整状态、成功后整体替换的架构。以下请求中的 state 均为完整 v3 GameState，初始化除外；所有字段必填，仅标 `?` 的字段可省略。
 

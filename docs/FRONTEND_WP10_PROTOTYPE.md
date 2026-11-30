@@ -1,5 +1,7 @@
 # WP10 前端原型交付说明（公司总览 / 作品详情 / 每周经营）
 
+> **历史原型说明（2026-12-01）**：本文记录的是通过 `?view=prototype` 访问的 WP10 展示原型，不描述默认前端入口或当前 V4 经营工作台。当前路由以 [`apps/web/src/main.tsx`](../apps/web/src/main.tsx) 为准：不带参数或 `?view=v4` 进入 `V4Workbench`，`?view=v3` 显式进入旧 `LegacyApp`，`?view=prototype` 才进入本文原型。
+
 - 日期：2026-11-24（2026-11-25 补齐事件确认、财务/Archive 与关闭中快照）
 - 范围：Issue [#39](https://github.com/zhengmin486/anime-production-committee/issues/39) 的「当前可立即做」优先项——三个核心界面的可点击静态原型。
 - 代码位置：`apps/web/src/prototype/`，随 PR [#46](https://github.com/zhengmin486/anime-production-committee/pull/46) 合并进 `main`（合并提交 `e30c040`，内容提交 `63d9c11`，10 个文件 +1717/−2）。
@@ -14,7 +16,7 @@
 | 项 | 实况 |
 | --- | --- |
 | 入口 | `index.html?view=prototype`，由 `apps/web/src/main.tsx` 判断查询参数后 `lazy()` 加载 `PrototypeApp`；`main.tsx` 改动量为 +5/−2 |
-| 默认路径 | 不带 `?view=prototype` 时渲染原 `App`，v3 运行时与 WASM 链路不变 |
+| 默认路径 | 不带参数或 `?view=v4` 渲染 `V4Workbench`；`?view=v3` 才渲染旧 `LegacyApp`；`?view=prototype` 渲染本文的 `PrototypeApp` |
 | 隔离 | 原型目录不引用 `types/gameV3.ts`、`gameStore`、`gameCore`、`indexedDB`，不发网络请求；`PrototypeApp.test.tsx` 有源码扫描断言，命中 `gameV3|gameCore|gameStore|useGameCore|indexedDB|fake-indexeddb|wasm|fetch(` 即失败 |
 | 确定性 | 原型内无 `Math.random`、无 `Date.now`、无种子参与；同一份 `prototypeData` 渲染结果恒定 |
 | 样式 | `prototype.css` 复用 `styles/index.css` 的 `--site-*` token，不新增颜色变量 |

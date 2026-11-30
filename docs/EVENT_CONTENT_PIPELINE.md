@@ -66,8 +66,9 @@ content/events/
 
 ### 2.2 选项与效果
 
-- `kind`：`accept` / `abandon` / `overtime` / `decline` 可用；`outsource`、`extension` 为预留类型，运行时返回 `MODE_NOT_ALLOWED`（等 #7/#6）。
+- `kind`：`accept` / `abandon` / `overtime` / `decline` 可用；`outsource` 仅在携带完整 `vendor_request` 时可用，并由 #122 接入正式 Vendor 合同链；缺少载荷时返回 `MODE_NOT_ALLOWED`。`extension` 仍为预留类型，运行时返回 `MODE_NOT_ALLOWED`。
 - 负面事件必须至少一个 `abandon`；正面事件必须同时有 `accept` 与 `decline`。
+- `vendor_request`：仅用于 `kind=outsource`，结构为 `{ item_id, supplier_id, work_total }`；`work_id` 从所属 pending 事件取得，事件外包固定为 `emergency` 模式。玩家选择该选项后，核心按 Vendor 规则执行工作项、供应商、费用与容量校验，并原子创建合同、写入回执后移除目标事件；失败不移除事件、不留下部分签约。事件卡存在本身不会自动签约。
 - `scope`：`instant` / `stage` / `project`；`target`：`quality` / `work_done` / `fatigue` / `morale` / `funds`。
 - `fatigue` / `morale` / `funds` 只能 `instant`。
 - `funds` 只能为负：事件收入分类未定，正面前景用士气、进度或质量表达。
