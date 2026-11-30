@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { companyReputationProfile, isCompanyResult, isV4Archive, isV4CompanyResult, isV4WorkRecord, isWorkRecord } from './gameV4'
-import type { V4Archive, V4CompanyResult, V4WorkRecord } from './gameV4'
+import { companyReputationProfile, isCompanyResult, isV4Archive, isV4CommercialRecords, isV4CompanyResult, isV4WorkRecord, isWorkRecord, V4_STAFF_ROLES } from './gameV4'
+import type { V4Archive, V4CommercialRecords, V4CompanyResult, V4WorkRecord } from './gameV4'
 import { isV4Market, isV4Offer, type V4Market } from './gameV4State'
 import { isCompanyResult as isV3CompanyResult, isWorkRecord as isV3WorkRecord } from './gameV3'
 
@@ -40,7 +40,8 @@ function work(): V4WorkRecord {
       tv_multiplier: 1000, agency_fee_permille: 0, gross: 100, net: 50, revenue: 100, company_received: 50, owner: 'company'
     }],
     episodes: [{ id: 'ep01', quality: { dims: { story: 70, direction: 70, drawing: 70, animation: 70, art: 70, sound: 70 }, mean: 70 } }],
-    team: [{ id: 'staff_dir', name: '导演', role: 'director' }], rules_status: 'placeholder'
+    team: [{ id: 'staff_dir', name: '导演', role: 'director' }],
+    outsourcing_summary: { contracts: 0, failed: 0, points: 0, spend: 0 }, rules_status: 'placeholder'
   }
 }
 
@@ -85,6 +86,72 @@ function result(): V4CompanyResult {
 function archive(): V4Archive {
   return { works: [work()], series: [], company_result: result() }
 }
+
+function commercialRecords(): V4CommercialRecords {
+  return {
+    as_of_week: 26,
+    records: [
+      {
+        work_id: 'work_01', name: '星海邮差', mode: 'contract', start_week: 0, end_week: 26,
+        end_reason: 'completed', forced: false, completed: true, gross_revenue: 100, company_revenue: 50, project_profit: 950,
+        cumulative_gross_revenue: 100, cumulative_company_revenue: 50, cumulative_project_profit: 950,
+      },
+      {
+        work_id: 'work_02', name: '中止企划', mode: 'committee', start_week: 7, end_week: 20,
+        end_reason: 'aborted', forced: true, completed: false, gross_revenue: 0, company_revenue: 0, project_profit: -25,
+        cumulative_gross_revenue: 100, cumulative_company_revenue: 50, cumulative_project_profit: 925,
+      },
+    ],
+    totals: { total_projects: 2, completed_projects: 1, unfinished_projects: 1, gross_revenue: 100, company_revenue: 50, project_profit: 925 },
+    net_cash_change: -50,
+  }
+}
+
+describe('v4 长期商业记录契约', () => {
+  it('接受 Archive 顺序的逐作品累计、完成分类与 JSON 往返', () => {
+    const value = commercialRecords()
+    expect(isV4CommercialRecords(value)).toBe(true)
+    expect(isV4CommercialRecords(JSON.parse(JSON.stringify(value)))).toBe(true)
+    const empty: V4CommercialRecords = {
+      as_of_week: 0, records: [],
+      totals: { total_projects: 0, completed_projects: 0, unfinished_projects: 0, gross_revenue: 0, company_revenue: 0, project_profit: 0 },
+      net_cash_change: 0,
+    }
+    expect(isV4CommercialRecords(empty)).toBe(true)
+  })
+
+  it('根字段与逐作品字段必填，拒绝未知字段和重复作品', () => {
+    for (const path of paths(commercialRecords(), () => true)) {
+      expect(isV4CommercialRecords(changed(commercialRecords(), path, undefined, true)), path).toBe(false)
+    }
+    expect(isV4CommercialRecords({ ...commercialRecords(), extra: 1 })).toBe(false)
+    expect(isV4CommercialRecords(changed(commercialRecords(), 'records.0.extra', 1))).toBe(false)
+    expect(isV4CommercialRecords(changed(commercialRecords(), 'records.1.work_id', 'work_01'))).toBe(false)
+  })
+
+  it('校验数值边界、完成语义和累计对账', () => {
+    for (const path of paths(commercialRecords(), (value) => typeof value === 'number')) {
+      for (const invalid of [NaN, Infinity, 0.5, Number.MAX_SAFE_INTEGER + 1, '1', null]) {
+        expect(isV4CommercialRecords(changed(commercialRecords(), path, invalid)), `${path}: ${String(invalid)}`).toBe(false)
+      }
+    }
+    expect(isV4CommercialRecords(changed(commercialRecords(), 'records.0.completed', false))).toBe(false)
+    expect(isV4CommercialRecords(changed(commercialRecords(), 'records.1.cumulative_project_profit', 950))).toBe(false)
+    expect(isV4CommercialRecords(changed(commercialRecords(), 'totals.completed_projects', 2))).toBe(false)
+    expect(isV4CommercialRecords(changed(commercialRecords(), 'totals.gross_revenue', 101))).toBe(false)
+    expect(isV4CommercialRecords(changed(commercialRecords(), 'totals.project_profit', 950))).toBe(false)
+  })
+
+  it('拒绝超出 JavaScript 安全整数范围的累计结果', () => {
+    const value = commercialRecords()
+    value.records[0].gross_revenue = Number.MAX_SAFE_INTEGER
+    value.records[0].cumulative_gross_revenue = Number.MAX_SAFE_INTEGER
+    value.records[1].gross_revenue = 1
+    value.records[1].cumulative_gross_revenue = Number.MAX_SAFE_INTEGER + 1
+    value.totals.gross_revenue = Number.MAX_SAFE_INTEGER + 1
+    expect(isV4CommercialRecords(value)).toBe(false)
+  })
+})
 
 describe('v4 声望只读剖面', () => {
   it('按 T0–T7 冻结阈值映射行业定位、下一档、临时能力与弹性工位', () => {
@@ -157,6 +224,16 @@ describe('v4 终局结果契约', () => {
     expect(isV4Archive(dangling)).toBe(false)
   })
 
+  it('最佳作品质量分接受 105 并拒绝 106', () => {
+    const value = result()
+    value.best_work!.quality_score = 105
+    value.best_work!.rating = 'S'
+    expect(isV4CompanyResult(value)).toBe(true)
+    expect(isV4CompanyResult(JSON.parse(JSON.stringify(value)))).toBe(true)
+    value.best_work!.quality_score = 106
+    expect(isV4CompanyResult(value)).toBe(false)
+  })
+
   it('只接受候选评价模型并校验分数、跨档与团队聚合', () => {
     expect(isV4CompanyResult(changed(result(), 'overall.evaluation_model.status', 'frozen'))).toBe(false)
     expect(isV4CompanyResult(changed(result(), 'overall.evaluation_model.extra', 1))).toBe(false)
@@ -222,6 +299,24 @@ describe('v4 完整 WorkRecord 契约', () => {
     }
   })
 
+  it('quality_score 与 Q_final 同标尺接受 100/101/105，拒绝 106 并保持 JSON 往返', () => {
+    for (const qualityScore of [100, 101, 105]) {
+      const value = { ...work(), quality_score: qualityScore, rating: 'S' as const }
+      expect(isV4WorkRecord(value), String(qualityScore)).toBe(true)
+      expect(isV4WorkRecord(JSON.parse(JSON.stringify(value))), String(qualityScore)).toBe(true)
+    }
+    expect(isV4WorkRecord({ ...work(), quality_score: 106, rating: 'S' })).toBe(false)
+  })
+
+  it('channel quality_factor 接受至 1040 并保持边界 JSON 往返', () => {
+    for (const qualityFactor of [1000, 1010, 1040]) {
+      const value = changed(work(), 'channel_breakdown.0.quality_factor', qualityFactor)
+      expect(isV4WorkRecord(value), String(qualityFactor)).toBe(true)
+      expect(isV4WorkRecord(JSON.parse(JSON.stringify(value))), String(qualityFactor)).toBe(true)
+    }
+    expect(isV4WorkRecord(changed(work(), 'channel_breakdown.0.quality_factor', 1041))).toBe(false)
+  })
+
   it('校验质量均值、评级、合作比例、结束原因与唯一快照 id', () => {
     expect(isV4WorkRecord(changed(work(), 'quality.mean', 71))).toBe(false)
     expect(isV4WorkRecord(changed(work(), 'rating', 'A'))).toBe(false)
@@ -235,12 +330,39 @@ describe('v4 完整 WorkRecord 契约', () => {
     expect(isV4WorkRecord(changed(work(), 'start_week', 27))).toBe(false)
   })
 
-  it('接受旧岗位与八职业实际角色，仍拒绝未知角色', () => {
+  it('接受基础职业与八职业团队快照，拒绝未知角色', () => {
+    for (const role of V4_STAFF_ROLES) {
+      expect(isV4WorkRecord(changed(work(), 'team.0.role', role)), role).toBe(true)
+    }
     const value = work()
     value.team = ['director', '作画', '演出', '脚本', '摄影', '监督', '音乐', '声优', '美术']
       .map((role, index) => ({ id: `staff_${index}`, name: `成员 ${index}`, role: role as V4WorkRecord['team'][number]['role'] }))
     expect(isV4WorkRecord(value)).toBe(true)
     expect(isV4WorkRecord(changed(value, 'team.0.role', '主管'))).toBe(false)
+    expect(isV4WorkRecord(changed(work(), 'team.0.role', 'producer'))).toBe(false)
+  })
+
+  it('团队详情兼容旧三字段，并校验雇佣、能力与历史监督标记', () => {
+    const abilities = { planning: 50, direction: 65, drawing: 70, animation: 55, management: 60, postproduction: 40 }
+    const snapshot = {
+      ...work().team[0], employment: 'core' as const, abilities, is_supervisor: true,
+    }
+    const current = { ...work(), team: [snapshot] }
+    expect(isV4WorkRecord(current)).toBe(true)
+    expect(isV4WorkRecord(JSON.parse(JSON.stringify(current)))).toBe(true)
+    expect(isV4WorkRecord(work())).toBe(true)
+
+    for (const field of ['employment', 'abilities', 'is_supervisor'] as const) {
+      const partial = structuredClone(snapshot) as unknown as Record<string, unknown>
+      delete partial[field]
+      expect(isV4WorkRecord({ ...work(), team: [partial] }), field).toBe(false)
+    }
+    expect(isV4WorkRecord(changed(current, 'team.0.abilities.planning', 101))).toBe(false)
+    expect(isV4WorkRecord(changed(current, 'team.0.employment', 'contractor'))).toBe(false)
+    expect(isV4WorkRecord(changed(current, 'team.0.extra', true))).toBe(false)
+    expect(isV4WorkRecord({
+      ...work(), team: [...current.team, { ...snapshot, id: 'former_staff', is_supervisor: true }],
+    })).toBe(true)
   })
 
   it('频道、公司所得与财务汇总精确对账', () => {
@@ -253,6 +375,16 @@ describe('v4 完整 WorkRecord 契约', () => {
     expect(isV4WorkRecord(changed(work(), 'finance_summary.total_costs', 101))).toBe(false)
     expect(isV4WorkRecord(changed(work(), 'finance_summary.profit', 949))).toBe(false)
     expect(isV4WorkRecord({ ...work(), channel_breakdown: [...work().channel_breakdown, ...work().channel_breakdown] })).toBe(false)
+  })
+
+  it('外包汇总必填且与成本对账', () => {
+    const value = work()
+    value.outsourcing_summary = { contracts: 2, failed: 1, points: 30, spend: 40 }
+    value.finance_summary.costs = { production: 60, outsourcing: 40 }
+    expect(isV4WorkRecord(value)).toBe(true)
+    expect(isV4WorkRecord(changed(value, 'outsourcing_summary.failed', 3))).toBe(false)
+    expect(isV4WorkRecord(changed(value, 'outsourcing_summary.points', -1))).toBe(false)
+    expect(isV4WorkRecord(changed(value, 'outsourcing_summary.spend', 41))).toBe(false)
   })
 
   it('接受委员会净池分配与 BD 公司所得并精确对账', () => {

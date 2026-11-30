@@ -8,7 +8,7 @@
 //
 // 约定：
 // - 全部字段 snake_case，与 M0_CONTRACT_FREEZE §3 对齐。
-// - 无浮点。金额为日元整数，工作量为整数"点"（1 点 = 1/100 人周）。
+// - 无浮点。金额为日元整数，工作量为整数"点"（当前 v0.5 runtime：1 人周 = 70 点）。
 // - 空值用 std::optional 表达，序列化为 null。
 
 #include <array>
@@ -30,6 +30,7 @@ inline constexpr int kMaxWeek = 520;
 inline constexpr int kAbilityCount = 6;
 inline constexpr int kDimensionCount = 6;
 inline constexpr int kStageCount = 6;
+inline constexpr int kFacilityExpansionMaxLevel = 6;
 
 // 能力顺序与 game_rules 一致：planning/direction/drawing/animation/management/postproduction
 extern const std::array<const char*, kAbilityCount> kAbilities;
@@ -58,12 +59,23 @@ struct Company {
     std::optional<std::string> end_reason;
     int64_t reputation = 0;
     std::vector<ReputationLog> reputation_log;
+    int facility_expansion_level = 0;
 };
 
 struct Participation {
     std::string work_id;
     std::string item_id;
     int week = 0;
+};
+
+struct ContributorSnapshot {
+    std::string id;
+    std::string name;
+    std::string role;
+    // 新离岗快照保留雇佣形态、能力与监督身份；旧 v4 快照缺省时不补猜。
+    std::optional<std::string> employment;
+    std::optional<std::array<int, kAbilityCount>> abilities;
+    std::optional<bool> is_supervisor;
 };
 
 struct Staff {
@@ -99,6 +111,21 @@ struct WorkItem {
     int deliver_at = 1000;
     std::vector<std::string> deps;
     bool is_gate = false;
+    bool outsourceable = false;
+    // 全片质量权重（千分比）。公共层与单集各自成组：Σcommon + Σepisode = 1000，
+    // 每个单集的权重和必须相同（DEC-STAFF-008 的 20/20/22/10/13/5/10）。
+    int quality_weight_permille = 0;
+    // DEC-STAFF-008：核心审美工序才参与「核心审美奖励」（要求 S_sup>70 且 Q_item>70）。
+    bool core_aesthetic = false;
+    // DEC-STAFF-008 质量修型所需的贡献账本（按"实际有效完成点数"加权，单位见字段名）：
+    //   in_house_points / in_house_ability_centi_sum：社内贡献点数与 Σ(点数×S_eff_centi)
+    //   external_points / external_quality_milli_sum：外包贡献点数与 Σ(点数×供应商质量_milli)
+    //   external_min_quality：实际交付过点数的外部供应商里最低 quality（0=无外包）
+    int in_house_points = 0;
+    std::int64_t in_house_ability_centi_sum = 0;
+    int external_points = 0;
+    std::int64_t external_quality_milli_sum = 0;
+    int external_min_quality = 0;
     Quality quality;
     std::vector<std::string> contributors;
 
@@ -153,6 +180,7 @@ struct Project {
     // INV-27/§14.8：监督是项目内岗位，不写进 Staff.role（DEC-STAFF-008），
     // 也不用"归属里角色是监督者"推导——那样多人主责与原子换班都无法表达。
     std::optional<std::string> supervisor_staff_id;
+    std::vector<ContributorSnapshot> contributor_snapshots;
     std::optional<std::string> ip_id;
     std::optional<std::string> committee_id;
     Json tv_service = nullptr;             // M4：{channel, paid_week, fee}
@@ -200,6 +228,13 @@ struct EffectView {
     int value = 0;
 };
 
+// #122：pending 选项快照中的 Vendor 请求载荷；旧档缺字段按 null（无外包请求）处理。
+struct VendorRequestView {
+    std::string item_id;
+    std::string supplier_id;
+    int work_total = 0;
+};
+
 struct EventOptionView {
     std::string id;
     std::string label;
@@ -207,6 +242,7 @@ struct EventOptionView {
     std::string risk_hint;
     int cost = 0;
     std::vector<EffectView> effects;
+    std::optional<VendorRequestView> vendor_request;
 };
 
 // #121 / DEC-EVENT-003：一次升级的冻结快照。升级只替换本条 pending 的内容，
@@ -255,11 +291,14 @@ struct Pity {
 struct PoolCandidate {
     Staff staff;                          // 完整候选人实体，字段与名册 Staff 相同
     std::optional<int> expires_week;      // 首个不可签约周；regular 为 null，scout 必填
-    std::string origin = "regular";       // regular / scout
+    std::string origin = "regular";       // regular / scout / temporary
 };
 
 struct Recruitment {
     std::vector<PoolCandidate> pool;
+    // 自由人才池：展示窗口到期后回池，冷却结束可"同身份"重返展示槽。
+    // 条目复用 PoolCandidate 形状，其中 expires_week 在自由池里表示"冷却结束周"。
+    std::vector<PoolCandidate> free_pool;
     Pity pity;
     std::optional<int> last_scout_week;   // null = 从未 scout；只由 scout 命令写入
 };
@@ -270,6 +309,7 @@ struct GameState {
     Company company;
     std::vector<Staff> staff;
     Recruitment recruitment;
+    std::vector<PoolCandidate> temporary_candidates;  // 与核心招聘池分离，最多一张、签走可空
     std::vector<Project> works;
     Json suppliers = Json::array();
     Json contracts = Json::array();

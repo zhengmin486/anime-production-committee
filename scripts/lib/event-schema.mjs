@@ -68,6 +68,18 @@ function validateOptionList(options, prefix, card, fail) {
       if (effect.target === 'funds' && effect.value > 0) fail(`${ep}.value`, '事件收入分类未定：funds 只能为负')
       if (effect.target === 'funds' && effect.value < -2000000) fail(`${ep}.value`, '单次扣款不能超过 2,000,000')
     })
+    // #122：vendor_request 只允许 kind=outsource，三项齐全；悬空引用在运行时按 Vendor 错误码拒绝。
+    if (option.vendor_request !== undefined && option.vendor_request !== null) {
+      if (option.kind !== 'outsource') fail(`${where}.vendor_request`, '只有 kind=outsource 的选项可配置 vendor_request')
+      else if (typeof option.vendor_request !== 'object' || Array.isArray(option.vendor_request)) {
+        fail(`${where}.vendor_request`, 'vendor_request 必须是对象或 null')
+      } else {
+        const vr = option.vendor_request
+        if (!isText(vr.item_id)) fail(`${where}.vendor_request.item_id`, '缺少 item_id')
+        if (!isText(vr.supplier_id)) fail(`${where}.vendor_request.supplier_id`, '缺少 supplier_id')
+        if (!isInt(vr.work_total) || vr.work_total <= 0) fail(`${where}.vendor_request.work_total`, 'work_total 必须是正整型工作量')
+      }
+    }
   })
   return options
 }
@@ -108,6 +120,7 @@ export function validateCard(card, source) {
     return issues
   }
   if (card.schema_version !== CATALOG_SCHEMA_VERSION) fail('schema_version', '卡片 schema_version 必须为 1')
+  if (card.scope !== undefined && !['project', 'company'].includes(card.scope)) fail('scope', 'scope 只能是 project/company')
   if (!isText(card.id) || !/^[a-z0-9_]+$/.test(card.id)) fail('id', 'id 只允许小写字母、数字和下划线')
   if (!isText(card.name)) fail('name', '缺少 name')
   if (!CATEGORIES.includes(card.category)) fail('category', 'category 只能是 personnel/quality/budget/schedule')
@@ -144,6 +157,15 @@ export function validateCard(card, source) {
   if (!isText(card.description)) fail('description', '缺少 description')
 
   validateOptionList(card.options, 'options', card, fail)
+  // #123 裁决 A：公司级事件只能改资金与全体 core 状态，不得写项目制作状态。
+  if (card.scope === 'company') {
+    for (const option of (Array.isArray(card.options) ? card.options : [])) {
+      for (const effect of (Array.isArray(option?.effects) ? option.effects : [])) {
+        if (['quality', 'work_done'].includes(effect?.target)) fail('scope', '公司级事件不得写 quality/work_done')
+        if (effect?.target === 'funds' && effect.value > 0) fail('scope', '公司级事件不得正向加钱')
+      }
+    }
+  }
   validateEscalation(card, fail)
   const hasKind = (kind) => Array.isArray(card.options) && card.options.some((option) => option?.kind === kind)
   if (card.polarity === 'negative' && !hasKind('abandon')) fail('options', '负面事件必须有 abandon 选项')

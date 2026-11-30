@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useGameStoreV4 } from '../stores/gameStoreV4'
-import { companyReputationProfile, type V4CompanyResult, type V4CooperationMode, type V4PartnershipChannel, type V4WorkRecord } from '../types/gameV4'
-import { V4_ABILITIES, type V4GameState, type V4JsonObject, type V4Project, type V4Staff, type V4WeekReport, type V4WorkItem } from '../types/gameV4State'
+import { commercialRecordsV4 } from '../services/gameV4'
+import { companyReputationProfile, type V4CommercialRecords, type V4CompanyResult, type V4CooperationMode, type V4PartnershipChannel, type V4TeamMember, type V4WorkRecord } from '../types/gameV4'
+import { V4_ABILITIES, V4_FACILITY_EXPANSION_CAPACITIES, V4_FACILITY_EXPANSION_MAX_LEVEL, V4_FACILITY_EXPANSION_MAINTENANCE, V4_FACILITY_EXPANSION_UPGRADE_COSTS, facilityExpansionLevel, type V4GameState, type V4JsonObject, type V4Project, type V4Staff, type V4WeekReport, type V4WorkItem } from '../types/gameV4State'
 import './V4Workbench.css'
 
 const money = (value: number) => `¥${value.toLocaleString('zh-CN')}`
@@ -25,6 +26,20 @@ const potentialSummary = (member: V4Staff) => {
 function itemsOf(work: V4Project): V4WorkItem[] {
   return [...work.common.items, ...work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
 }
+
+function TeamSnapshotTable({ team, caption }: { team: V4TeamMember[]; caption: string }) {
+  return <div className="v4-table-wrap v4-team-snapshot"><table>
+    <caption>{caption}</caption>
+    <thead><tr><th>成员</th><th>岗位</th><th>雇佣</th><th>监督</th>{V4_ABILITIES.map((ability) => <th key={ability}>{abilityLabel[ability]}</th>)}</tr></thead>
+    <tbody>{team.map((member) => <tr key={member.id}>
+      <th>{member.name}<small>{member.id}</small></th><td>{member.role}</td>
+      <td>{member.employment === 'core' ? '核心' : member.employment === 'temporary' ? '临时' : '旧档未记录'}</td>
+      <td>{member.is_supervisor === undefined ? '旧档未记录' : member.is_supervisor ? '是' : '否'}</td>
+      {V4_ABILITIES.map((ability) => <td key={ability}>{member.abilities?.[ability] ?? '—'}</td>)}
+    </tr>)}</tbody>
+  </table></div>
+}
+
 function progressOf(work: V4Project) {
   const items = itemsOf(work)
   const total = items.reduce((sum, item) => sum + item.work_total, 0)
@@ -206,7 +221,7 @@ export default function V4Workbench() {
       <ClosingPanel game={game} busy={busy} run={store.command} confirmClose={confirmClose} setConfirmClose={setConfirmClose} />
     </section>}
 
-    {tab === 'staff' && <StaffGrowthPanel game={game} lastReport={lastReport} />}
+    {tab === 'staff' && <StaffGrowthPanel game={game} lastReport={lastReport} busy={busy} run={store.command} />}
 
     {tab === 'committee' && <section className="v4-section" aria-labelledby="archive-title">
       <div className="v4-section-title"><div><p className="v4-index">04 / PARTNERSHIP</p><h2 id="archive-title">委员会与 Archive</h2></div><p>最大余数法分配整数收益；渠道展示拆分不改变公司应收总额。</p></div>
@@ -215,12 +230,15 @@ export default function V4Workbench() {
         const members = Array.isArray(committee.members) ? committee.members as V4JsonObject[] : []
         return <article className="v4-committee" key={text(committee.id)}><div className="v4-subheading"><h3>{work ? ('offer' in work ? work.offer.name : work.name) : text(committee.work_id)}</h3><span>{text(committee.status)}</span></div><p>W{number(committee.formed_week)} 组建 · {text(committee.closed_week, '尚未关闭')}</p><ul>{members.map((member) => <li key={text(member.partner_id)}>{text(game.partners.find((partner) => partner.id === member.partner_id)?.name, text(member.partner_id))}<span>{windowLabel[member.channel as V4PartnershipChannel] ?? text(member.channel)}</span></li>)}</ul></article>
       })}</div>
+      <CommercialRecordsPanel game={game} />
+      <SeriesPanel game={game} />
       {game.archive.company_result && <CompanyResultPanel result={game.archive.company_result} works={game.archive.works} />}
       <div className="v4-archive-list">{game.archive.works.length === 0 ? <p className="v4-empty">交付后，作品报告、团队与逐渠道分账会归档在这里。</p> : [...game.archive.works].reverse().map((work) => <article className="v4-archive-card" key={work.id}>
         <header><div><span className="v4-tag">{modeLabel(work.mode)} · {work.source}</span><h3>{work.name}</h3></div><div className="v4-rating"><span>评级</span><strong>{work.rating}</strong></div></header>
         <dl><div><dt>结束周 / 原因</dt><dd>W{work.end_week} · {work.end_reason}</dd></div><div><dt>质量</dt><dd>{work.quality_score}</dd></div><div><dt>BD/DVD 公司净收</dt><dd>{money(work.bd_revenue)}</dd></div><div><dt>委员会池</dt><dd>{money(work.committee_pool)}</dd></div><div><dt>商业应收合计</dt><dd>{money(work.finance_summary.commercial_share)}</dd></div><div><dt>项目归因利润</dt><dd>{money(work.finance_summary.profit)}</dd></div></dl>
         <div className="v4-table-wrap"><table><caption>逐渠道结算对账</caption><thead><tr><th>渠道</th><th>总票房</th><th>净额</th><th>归属</th><th>公司实收</th></tr></thead><tbody>{work.channel_breakdown.map((channel) => <tr key={channel.window}><th>{windowLabel[channel.window]}</th><td>{money(channel.gross)}</td><td>{money(channel.net)}</td><td>{channel.owner === 'company' ? '公司' : '委员会池'}</td><td>{money(channel.company_received)}</td></tr>)}</tbody><tfoot><tr><th>合计</th><td>{money(work.commercial_revenue)}</td><td>{money(work.committee_pool + work.bd_revenue)}</td><td>—</td><td>{money(work.finance_summary.commercial_share)}</td></tr></tfoot></table></div>
         <p className="v4-fineprint">Archive 为公司应收归因，不另设项目现金池。团队：{work.team.map((member) => member.name).join('、') || '无'}。</p>
+        <TeamSnapshotTable team={work.team} caption={`${work.name} · 交付时团队快照`} />
       </article>)}</div>
     </section>}
 
@@ -237,15 +255,123 @@ export default function V4Workbench() {
 
 type Run = (method: Parameters<ReturnType<typeof useGameStoreV4.getState>['command']>[0], input?: Record<string, unknown>) => Promise<boolean>
 
-function StaffGrowthPanel({ game, lastReport }: { game: V4GameState; lastReport: V4WeekReport | null }) {
+function SeriesPanel({ game }: { game: V4GameState }) {
+  const works = new Map(game.archive.works.map((work) => [work.id, work]))
+  return <section className="v4-subsection" aria-labelledby="series-title" data-testid="series-panel">
+    <div className="v4-subheading"><h3 id="series-title">系列谱系</h3><span>{game.archive.series.length} 个 IP</span></div>
+    <p className="v4-fineprint">仅展示核心已归档的 IP 关系；不按标题猜测续作，也不应用尚未标定的继承系数。</p>
+    {game.archive.series.length === 0 ? <p className="v4-empty">尚无已交付 IP 系列。无 IP 或已中止作品不会进入系列。</p> : <div className="v4-series-list">{game.archive.series.map((series) => <article className="v4-series-card" key={series.ip_id} data-testid="series-card">
+      <header><div><span className="v4-tag">{series.ip_id}</span><h4>{series.title}</h4></div><p>{series.works.length} 部 · 最后交付 W{series.last_week}</p></header>
+      <div className="v4-table-wrap"><table><caption>按 Archive 交付顺序排列</caption><thead><tr><th>作品</th><th>结束周</th><th>评级</th><th>质量</th><th>公司商业所得</th><th>项目归因利润</th></tr></thead><tbody>{series.works.map((id) => {
+        const work = works.get(id)
+        return work ? <tr key={id}><th>{work.name}</th><td>W{work.end_week}</td><td>{work.rating}</td><td>{work.quality_score}</td><td>{money(work.finance_summary.commercial_share)}</td><td>{money(work.finance_summary.profit)}</td></tr> : null
+      })}</tbody></table></div>
+    </article>)}</div>}
+  </section>
+}
+
+function CommercialRecordsPanel({ game }: { game: V4GameState }) {
+  const [records, setRecords] = useState<V4CommercialRecords | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setError(null)
+    setRecords(null)
+    void commercialRecordsV4(game).then((result) => {
+      if (active) setRecords(result)
+    }).catch((cause: unknown) => {
+      if (active) setError(cause instanceof Error ? cause.message : '长期商业记录查询失败。')
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
+  }, [game])
+
+  return <section className="v4-subsection" aria-labelledby="commercial-records-title">
+    <div className="v4-subheading"><h3 id="commercial-records-title">长期商业记录</h3><span>{records ? `截至 W${records.as_of_week}` : '只读投影'}</span></div>
+    <p className="v4-fineprint">按 Archive 顺序累计毛商业收入、公司商业所得和项目归因利润；公司所得不含成功奖励，现金净变化是全周期公司指标，不伪造逐作品现金余额。</p>
+    {loading && <p className="v4-empty">正在向真实 WASM 核心查询商业记录…</p>}
+    {error && <p className="v4-error" role="alert">长期商业记录不可用：{error}</p>}
+    {records && <>
+      <div className="v4-ledger-summary" data-testid="commercial-records-totals">
+        <div><span>累计毛商业收入</span><strong>{money(records.totals.gross_revenue)}</strong></div>
+        <span aria-hidden="true">·</span>
+        <div><span>累计公司商业所得</span><strong>{money(records.totals.company_revenue)}</strong></div>
+        <span aria-hidden="true">·</span>
+        <div><span>累计项目利润</span><strong>{money(records.totals.project_profit)}</strong></div>
+        <span aria-hidden="true">·</span>
+        <div><span>全周期现金净变化</span><strong>{money(records.net_cash_change)}</strong></div>
+      </div>
+      <div className="v4-table-wrap"><table data-testid="commercial-records-timeline">
+        <caption>逐作品累计时间线 · Archive 顺序 · 正常完成 {records.totals.completed_projects} / 未完成或中止 {records.totals.unfinished_projects}</caption>
+        <thead><tr><th>作品</th><th>结束周</th><th>结果</th><th>毛商业收入</th><th>公司商业所得</th><th>项目利润</th><th>累计毛收入</th><th>累计公司所得</th><th>累计项目利润</th></tr></thead>
+        <tbody>{records.records.map((record) => <tr key={record.work_id}>
+          <th>{record.name}<small>{record.work_id} · {modeLabel(record.mode)}</small></th><td>W{record.end_week}</td>
+          <td>{record.completed ? '正常完成' : record.end_reason === 'aborted' ? '主动中止' : '未完成'}{record.forced ? ' · 强制' : ''}</td>
+          <td>{money(record.gross_revenue)}</td><td>{money(record.company_revenue)}</td><td>{money(record.project_profit)}</td>
+          <td>{money(record.cumulative_gross_revenue)}</td><td>{money(record.cumulative_company_revenue)}</td><td>{money(record.cumulative_project_profit)}</td>
+        </tr>)}</tbody>
+      </table>{records.records.length === 0 && <p className="v4-empty">尚无 Archive 记录；空档查询不会改变经营状态。</p>}</div>
+    </>}
+  </section>
+}
+
+function FacilityExpansionPanel({ game, busy, run }: { game: V4GameState; busy: boolean; run: Run }) {
+  const [feedback, setFeedback] = useState<string | null>(null)
+  const level = facilityExpansionLevel(game.company)
+  const coreCount = game.staff.filter((member) => member.employment === 'core').length
+  const capacity = V4_FACILITY_EXPANSION_CAPACITIES[level]
+  const maintenance = V4_FACILITY_EXPANSION_MAINTENANCE[level]
+  const maxed = level >= V4_FACILITY_EXPANSION_MAX_LEVEL
+  const cost = maxed ? 0 : V4_FACILITY_EXPANSION_UPGRADE_COSTS[level]
+  const insufficient = !maxed && level > 0 && game.finance.balance < cost
+  const disabled = busy || game.company.status !== 'running' || level === 0 || maxed || insufficient
+  const reason = game.company.status !== 'running' ? '公司已停止经营，不能扩建。'
+    : level === 0 ? '完成首个正常交付作品后免费解锁 Lv.1。'
+      : maxed ? '设施扩建已达到最高等级。'
+        : insufficient ? `现金不足，还需 ${money(cost - game.finance.balance)}。` : ''
+
+  useEffect(() => setFeedback(null), [level])
+
+  async function upgrade() {
+    if (disabled) return
+    const success = await run('upgrade_facility_expansion')
+    setFeedback(success ? '设施扩建已生效；新维护费从下次推进周开始结算。' : null)
+  }
+
+  return <section className="v4-subsection v4-facility-panel" aria-labelledby="facility-title" data-testid="facility-expansion-panel">
+    <div className="v4-subheading"><h3 id="facility-title">设施扩建</h3><span>核心容量 / 升级费用 / 周维护费</span></div>
+    <div className="v4-facility-summary">
+      <div><span>当前等级</span><strong data-testid="facility-level">Lv.{level}</strong></div>
+      <div><span>核心员工</span><strong data-testid="facility-core-count">{coreCount} / {capacity}</strong></div>
+      <div><span>当前周维护费</span><strong>{money(maintenance)}</strong></div>
+      <div><span>下一级容量</span><strong>{maxed ? '已满级' : V4_FACILITY_EXPANSION_CAPACITIES[level + 1]}</strong></div>
+    </div>
+    <div className="v4-facility-next">
+      <p>{level === 0 ? '首作正常直接交付后免费获得 Lv.1，核心容量提升至 8 人。'
+        : maxed ? '所有设施扩建等级已解锁。'
+          : `升级至 Lv.${level + 1} 需支付 ${money(cost)}，周维护费变为 ${money(V4_FACILITY_EXPANSION_MAINTENANCE[level + 1])}。`}</p>
+      <button className="v4-button v4-primary" data-testid="facility-upgrade" disabled={disabled} onClick={() => void upgrade()}>{level === 0 ? '等待首作解锁' : maxed ? '已达最高等级' : `支付 ${money(cost)} 升级`}</button>
+    </div>
+    {(reason || feedback) && <p className="v4-fineprint" role="status">{feedback ?? reason}</p>}
+    {coreCount > capacity && <p className="v4-error">当前核心员工超出容量；扩建不会强制裁员，但超额时不能新增核心员工。</p>}
+    <p className="v4-fineprint">扩建立即生效，不打断进行中的项目，也不要求等待。本切片仅接入容量、升级费用与维护费；具体设施效果尚未实现。</p>
+  </section>
+}
+
+function StaffGrowthPanel({ game, lastReport, busy, run }: { game: V4GameState; lastReport: V4WeekReport | null; busy: boolean; run: Run }) {
   const reports = new Map(lastReport?.staff.map((entry) => [entry.staff_id, entry]) ?? [])
   const changedCount = lastReport?.staff.filter((entry) => Object.keys(entry.growth.experience_gain).length > 0
     || Object.keys(entry.growth.ability_gain).length > 0 || entry.growth.potential_revealed.length > 0).length ?? 0
   return <section className="v4-section" aria-labelledby="staff-growth-title">
     <div className="v4-section-title"><div><p className="v4-index">03 / STAFF GROWTH</p><h2 id="staff-growth-title">员工成长</h2></div><p>只有实际正产出才获得经验；主责与协力系数由核心结算，潜力未揭示时不显示上限。</p></div>
+    <FacilityExpansionPanel game={game} busy={busy} run={run} />
     <div className="v4-growth-receipt" role="status" aria-live="polite">
-      <strong>{lastReport ? `最近推进回执 · 结算周 W${lastReport.week}` : '尚无周结算回执'}</strong>
-      <span>{lastReport ? changedCount > 0 ? `${changedCount} 名员工获得经验或潜力揭示` : '本次推进没有员工成长变化' : '推进本周后，这里会显示经验、能力升级与潜力揭示。'}</span>
+      <strong>{lastReport ? `最近推进回执 · 结算周 W${String(lastReport.week).padStart(3, '0')}` : '尚无周结算回执'}</strong>
+      <span>{lastReport ? ` · ${changedCount > 0 ? `${changedCount} 名员工获得经验或潜力揭示` : '本次推进没有员工成长变化'}` : '推进本周后，这里会显示经验、能力升级与潜力揭示。'}</span>
     </div>
     <div className="v4-growth-grid">{game.staff.map((member) => {
       const growth = reports.get(member.id)?.growth
@@ -344,6 +470,7 @@ function CompanyResultPanel({ result, works }: { result: V4CompanyResult; works:
         <div className="v4-rating"><span>作品评级</span><strong>{result.best_work.rating}</strong></div>
         <div><h4>{result.best_work.name}</h4><p>质量 {result.best_work.quality_score} · {result.best_work.id}</p></div>
         <div className="v4-final-best-team"><span>当时团队</span><p>{result.best_work.team.map((member) => member.name).join('、') || '无团队成员记录'}</p></div>
+        <div className="v4-final-best-team-details"><TeamSnapshotTable team={result.best_work.team} caption={`${result.best_work.name} · 最佳作品团队快照`} /></div>
       </article> : <p className="v4-empty">没有形成作品归档，暂无最佳作品。</p>}
     </section>
 
@@ -415,17 +542,24 @@ function ProjectPanel({ game, work, busy, run }: { game: V4GameState; work: V4Pr
 }
 
 function RecruitmentPanel({ game, busy, run }: { game: V4GameState; busy: boolean; run: Run }) {
-  return <section className="v4-subsection" aria-labelledby="recruit-title"><div className="v4-subheading"><h3 id="recruit-title">核心招聘</h3><button className="v4-text-button" disabled={busy || game.company.status !== 'running' || game.recruitment.last_scout_week === game.company.week} onClick={() => run('scout')}>本周招募</button></div>
-    {game.recruitment.pool.length === 0 ? <p className="v4-empty">招聘池为空。每周可招募一次候选人。</p> : <div className="v4-recruit-list">{game.recruitment.pool.map((candidate) => <article key={candidate.staff.id}><div><strong>{candidate.staff.name}</strong><span>{candidate.staff.role} · {candidate.staff.talent_type}</span><small>主能力 {Math.max(...Object.values(candidate.staff.abilities))} · {potentialSummary(candidate.staff)} · 签约费 {money(candidate.staff.signing_fee)}{candidate.expires_week !== null ? ` · W${candidate.expires_week} 到期` : ''}</small></div><button className="v4-button" disabled={busy || game.company.status !== 'running' || candidate.staff.employment !== 'core'} onClick={() => run('hire_core', { staff_id: candidate.staff.id })}>签约核心</button></article>)}</div>}
-    <p className="v4-fineprint">正常临时候选来源仍受冻结契约冲突阻塞，界面不伪造临时招聘入口。</p>
-  </section>
+  const temporaryWork = game.works.find((work) => work.status === 'producing')
+  return <>
+    <section className="v4-subsection" aria-labelledby="recruit-title"><div className="v4-subheading"><h3 id="recruit-title">核心招聘</h3><button className="v4-text-button" disabled={busy || game.company.status !== 'running' || game.recruitment.last_scout_week === game.company.week} onClick={() => run('scout')}>本周招募</button></div>
+      {game.recruitment.pool.length === 0 ? <p className="v4-empty">核心招聘池为空。每周可招募一次候选人。</p> : <div className="v4-recruit-list">{game.recruitment.pool.map((candidate) => <article key={candidate.staff.id}><div><strong>{candidate.staff.name}</strong><span>{candidate.staff.role} · {candidate.staff.talent_type}</span><small>主能力 {Math.max(...Object.values(candidate.staff.abilities))} · {potentialSummary(candidate.staff)} · 签约费 {money(candidate.staff.signing_fee)}{candidate.expires_week !== null ? ` · W${candidate.expires_week} 到期` : ''}</small></div><button className="v4-button" disabled={busy || game.company.status !== 'running'} onClick={() => run('hire_core', { staff_id: candidate.staff.id })}>签约核心</button></article>)}</div>}
+      <p className="v4-fineprint">核心候选只通过核心招聘池签约；临时候选不会进入此池。</p>
+    </section>
+    <section className="v4-subsection" aria-labelledby="temporary-recruit-title"><div className="v4-subheading"><h3 id="temporary-recruit-title">临时候选</h3><span>独立供给源</span></div>
+      {game.temporary_candidates.length === 0 ? <p className="v4-empty">暂无临时候选。核心会从独立供给源补充。</p> : <div className="v4-recruit-list">{game.temporary_candidates.map((candidate) => <article key={candidate.staff.id}><div><strong>{candidate.staff.name}</strong><span>{candidate.staff.role} · {candidate.staff.talent_type}</span><small>主能力 {Math.max(...Object.values(candidate.staff.abilities))} · 签约费 {money(candidate.staff.signing_fee)}</small></div><button className="v4-button" disabled={busy || !temporaryWork || game.company.status !== 'running'} onClick={() => { if (temporaryWork) void run('hire_temporary', { work_id: temporaryWork.id, candidate_id: candidate.staff.id }) }}>签约临时<small>{temporaryWork ? `加入 ${temporaryWork.offer.name}` : '需先在制项目'}</small></button></article>)}</div>}
+      <p className="v4-fineprint">临时员工绑定首个在制项目，占用公司弹性工位；合同结束周随项目延期同步。</p>
+    </section>
+  </>
 }
 
 function SupplierPanel({ game, work, busy, run }: { game: V4GameState; work: V4Project | null; busy: boolean; run: Run }) {
   const items = useMemo(() => {
     if (!work) return []
     const all = new Map(itemsOf(work).map((item) => [item.id, item]))
-    return [...all.values()].filter((item) => item.work_done < item.work_total && item.deps.every((id) => {
+    return [...all.values()].filter((item) => item.outsourceable && !item.is_gate && item.work_done < item.work_total && item.deps.every((id) => {
       const dependency = all.get(id)
       return dependency && dependency.work_done * 1000 >= dependency.deliver_at * dependency.work_total
     }))

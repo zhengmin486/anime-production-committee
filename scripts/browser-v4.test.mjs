@@ -71,7 +71,11 @@ async function advance(page) {
   const week = await page.getByTestId('week').textContent()
   await resolveEvents(page)
   await page.getByTestId('advance-week').click()
-  await page.waitForFunction((previous) => document.querySelector('[data-testid="week"]')?.textContent !== previous, week)
+  try {
+    await page.waitForFunction((previous) => document.querySelector('[data-testid="week"]')?.textContent !== previous, week)
+  } catch (error) {
+    throw new Error(`推进失败：${await page.locator('body').innerText()}`, { cause: error })
+  }
   await resolveEvents(page)
 }
 async function readSave(page) {
@@ -161,19 +165,75 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
     assert.match((await wasm).headers()['content-type'], /application\/wasm/)
     await page.screenshot({ path: resolve(screenshots, 'v4-welcome-desktop.png'), fullPage: true })
 
+    const fundedRecord = await save(page)
+    fundedRecord.state.finance.opening_funds = 500000000
+    fundedRecord.state.finance.balance = 500000000
+    await putSave(page, fundedRecord)
+    await page.reload()
+    await page.getByRole('button', { name: '读取本地存档' }).click()
+    await page.getByText('已读取本地存档。', { exact: true }).waitFor()
+
     await startOffer(page, 0, true)
-    await page.locator('.v4-recruit-list article').filter({ hasText: '监督' }).first().getByRole('button', { name: '签约核心' }).click()
-    await startOffer(page, 0)
-    assert.equal(await page.locator('.v4-work-tabs [role="tab"]').count(), 2)
+    await page.locator('.v4-recruit-list article').filter({ has: page.getByRole('button', { name: '签约临时' }) }).first().getByRole('button', { name: '签约临时' }).click()
+    const initialSave = await save(page)
+    const dual = await page.evaluate(async (record) => {
+      const { default: create } = await import('/wasm/v4.mjs')
+      const core = await create()
+      const command = (name, payload) => {
+        const result = JSON.parse(core[name](JSON.stringify(payload)))
+        if (result.error) throw new Error(`${name}: ${result.error.code} ${result.error.message}`)
+        return result
+      }
+      let { state } = record
+      state = command('assign_staff', { state, staff_id: 'staff_dir', work_id: null }).state
+      state = command('dismiss_staff', { state, staff_id: 'staff_dir' }).state
+      const supervisor = state.recruitment.pool.find((entry) => entry.origin === 'regular' && entry.staff.role === '监督')
+      state = command('hire_core', { state, staff_id: supervisor.staff.id }).state
+      state = command('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
+      const work01 = state.works.find((work) => work.id === 'work_01')
+      for (const item of work01.common.items) {
+        item.work_done = Math.ceil(item.work_total * item.deliver_at / 1000)
+        item.in_house_points = item.work_done
+        item.in_house_ability_centi_sum = item.work_done * 5000
+        item.quality = { story: 50, direction: 50, drawing: 50, animation: 50, art: 50, sound: 50 }
+      }
+      for (const stage of work01.episodes[0].stages) {
+        for (const item of stage.items) {
+          if (!['script', 'episode_direction_plan', 'layout'].includes(item.key)) continue
+          item.work_done = Math.ceil(item.work_total * item.deliver_at / 1000)
+          item.in_house_points = item.work_done
+          item.in_house_ability_centi_sum = item.work_done * 5000
+          item.quality = { story: 50, direction: 50, drawing: 50, animation: 50, art: 50, sound: 50 }
+        }
+      }
+      return { ...record, state }
+    }, initialSave)
+    await putSave(page, dual)
+    await page.reload()
+    await page.getByRole('button', { name: '读取本地存档' }).click()
+    await page.getByText('已读取本地存档。', { exact: true }).waitFor()
+    await page.getByRole('button', { name: /^制作与外包/ }).click()
+    assert.equal(await page.getByRole('tab').count(), 2)
     await page.getByLabel('陈原画 所属项目').selectOption('work_02')
-    await page.getByRole('combobox', { name: /^工作项/ }).selectOption('work_01.common.character_design')
-    await page.getByLabel('供应商').selectOption('supplier_draw')
+    const itemSelect = page.getByRole('combobox', { name: /^工作项/ })
+    assert.ok(await itemSelect.locator('option').count() > 0, '公共制作门槛完成后应解锁可外包工作项')
+    await itemSelect.selectOption({ index: 0 })
+    const outsourceState = await readSave(page)
+    const outsourceWork = outsourceState.state.works.find((work) => work.id === 'work_01')
+    const outsourceItems = outsourceWork.common.items.concat(outsourceWork.episodes.flatMap((episode) =>
+      episode.stages.flatMap((stage) => stage.items)))
+    const outsourceItemId = await itemSelect.inputValue()
+    const outsourceItem = outsourceItems.find((item) => item.id === outsourceItemId)
+    const outsourceSupplier = outsourceState.state.suppliers.find((supplier) =>
+      supplier.specialties.includes(outsourceItem.ability))
+    await page.getByLabel('供应商').selectOption(outsourceSupplier.id)
     await page.getByLabel('工作量').fill('20')
     await page.getByRole('button', { name: '签约并预留产能' }).click()
-    await page.locator('.v4-contract-list').getByText('曙光作画协力', { exact: true }).waitFor()
+    await page.locator('.v4-contract-list strong').first().waitFor()
+    const signedWeek = Number(await page.getByTestId('week').textContent())
     await advance(page)
     await advance(page)
-    assert.equal(await page.getByTestId('week').textContent(), '002')
+    assert.equal(await page.getByTestId('week').textContent(), String(signedWeek + 2).padStart(3, '0'))
     const first = await save(page)
     assert.equal(first.version, 4)
     assert.equal(first.state.works.length, 2)
@@ -186,8 +246,10 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
 
     await page.getByRole('button', { name: '员工成长' }).click()
     await page.getByRole('heading', { name: '员工成长' }).waitFor()
-    assert.match(await page.locator('.v4-growth-receipt').textContent(), /最近推进回执 · 结算周 W1/)
-    assert.match(await page.locator('.v4-growth-receipt').textContent(), /名员工获得经验或潜力揭示/)
+    const growthReceipt = await page.locator('.v4-growth-receipt').textContent()
+    const receiptWeek = Number(growthReceipt.match(/结算周 W(\d+)/)?.[1])
+    assert.ok(receiptWeek > signedWeek && receiptWeek <= signedWeek + 2, growthReceipt)
+    assert.match(growthReceipt, /名员工获得经验或潜力揭示/)
     assert.ok(await page.locator('.v4-growth-badges').count() > 0)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     await page.screenshot({ path: resolve(screenshots, 'v4-staff-growth-desktop.png'), fullPage: true })
@@ -201,11 +263,11 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
     assert.deepEqual(await readSave(page), first)
     await save(page)
     const overwritten = await readSave(page)
-    assert.equal(overwritten.state.company.week, 3)
+    assert.equal(overwritten.state.company.week, signedWeek + 3)
     await page.reload()
     await page.getByRole('button', { name: '读取本地存档' }).click()
     await page.getByText('已读取本地存档。', { exact: true }).waitFor()
-    assert.equal(await page.getByTestId('week').textContent(), '003')
+    assert.equal(await page.getByTestId('week').textContent(), String(signedWeek + 3).padStart(3, '0'))
     await page.getByRole('button', { name: '员工成长' }).click()
     assert.match(await page.locator('.v4-growth-receipt').textContent(), /尚无周结算回执/)
     await page.getByRole('button', { name: /^制作与外包/ }).click()
@@ -215,13 +277,35 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
     await page.getByRole('button', { name: '委员会与 Archive', exact: true }).click()
     assert.equal(await page.locator('.v4-archive-card').count(), 2)
     assert.ok(await page.locator('.v4-committee').count() >= 1)
+    const firstArchiveTeam = page.locator('.v4-archive-card').first()
+      .getByRole('table', { name: /交付时团队快照/ })
+    await firstArchiveTeam.waitFor()
+    assert.ok(await firstArchiveTeam.locator('tbody tr').count() > 0)
+    assert.match(await firstArchiveTeam.textContent(), /核心|临时/)
+    assert.ok(await page.locator('.v4-archive-card').filter({ hasText: 'staff_dir' }).count() > 0)
+    assert.match(await firstArchiveTeam.textContent(), /企划|演出|作画|动画|管理|后期/)
+    const timeline = page.getByTestId('commercial-records-timeline')
+    await timeline.waitFor()
+    const final = await save(page)
+    assert.equal(await timeline.locator('tbody tr').count(), final.state.archive.works.length)
+    const expectedGross = final.state.archive.works.reduce((sum, work) => sum + work.commercial_revenue, 0)
+    const expectedCompany = final.state.archive.works.reduce((sum, work) => sum + work.finance_summary.commercial_share, 0)
+    const expectedProfit = final.state.archive.works.reduce((sum, work) => sum + work.finance_summary.profit, 0)
+    const totals = page.getByTestId('commercial-records-totals')
+    assert.ok((await totals.textContent()).includes(`¥${expectedGross.toLocaleString('zh-CN')}`))
+    assert.ok((await totals.textContent()).includes(`¥${expectedCompany.toLocaleString('zh-CN')}`))
+    assert.ok((await totals.textContent()).includes(`¥${expectedProfit.toLocaleString('zh-CN')}`))
+    assert.ok((await totals.textContent()).includes(`¥${final.state.archive.company_result.net_cash_change.toLocaleString('zh-CN')}`))
     const report = page.getByRole('region', { name: '公司经营总结' })
     await report.waitFor()
+    const bestTeam = report.getByRole('table', { name: /最佳作品团队快照/ })
+    await bestTeam.waitFor()
+    assert.ok(await bestTeam.locator('tbody tr').count() > 0)
+    assert.match(await bestTeam.textContent(), /企划|演出|作画|动画|管理|后期/)
     assert.match((await report.getByTestId('company-ending').textContent()) ?? '', /^[SABCD]$/)
     assert.match((await report.getByTestId('portfolio-rating').textContent()) ?? '', /^[SABCD]$/)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     await page.screenshot({ path: resolve(screenshots, 'v4-company-ending-desktop.png'), fullPage: true })
-    const final = await save(page)
     assert.equal(final.state.company.status, 'ended')
     assert.equal(final.state.archive.company_result.total_projects, 2)
     assert.ok(final.state.archive.works.some((work) => work.mode === 'committee' && work.channel_breakdown.length > 1))
@@ -232,6 +316,53 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
     await page.screenshot({ path: resolve(screenshots, 'v4-final-ledger-desktop.png'), fullPage: true })
     assert.deepEqual(errors, [])
   } finally { await context.close() }
+})
+
+test('v4 浏览器：临时候选在开工当周与项目中周均通过界面签约', async () => {
+  const runScenario = async (startWeek) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
+    try {
+      const page = await context.newPage()
+      const errors = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+      await open(page, 42)
+      await startOffer(page, 0, false)
+      for (let week = 0; week < startWeek; week += 1) await advance(page)
+
+      const before = await save(page)
+      assert.equal(before.state.company.week, startWeek)
+      assert.equal(before.state.works[0].status, 'producing')
+      assert.equal(before.state.temporary_candidates.length, 1)
+      const candidate = before.state.temporary_candidates[0]
+      await page.getByRole('button', { name: /^制作与外包/ }).click()
+      const panel = page.getByRole('region', { name: '临时候选' })
+      await panel.getByRole('button', { name: /签约临时/ }).click()
+      await panel.getByText('暂无临时候选。核心会从独立供给源补充。').waitFor()
+      const after = await save(page)
+
+      assert.equal(after.state.temporary_candidates.length, 0)
+      assert.deepEqual(after.state.recruitment.pool, before.state.recruitment.pool)
+      const member = after.state.staff.find((entry) => entry.id === candidate.staff.id)
+      assert.equal(member.employment, 'temporary')
+      assert.equal(member.assignment_work_id, 'work_01')
+      assert.deepEqual(member.temporary_contract, {
+        work_id: 'work_01', start_week: startWeek, end_week: after.state.works[0].deadline_week
+      })
+      assert.equal(after.state.finance.entries.filter((entry) => entry.category === 'temporary' && entry.id.endsWith('.signing')).length, 1)
+      assert.equal(after.state.finance.balance,
+        after.state.finance.opening_funds + after.state.finance.entries.reduce((sum, entry) => sum + entry.amount, 0))
+      if (startWeek === 3) {
+        await page.screenshot({ path: resolve(screenshots, 'v4-temporary-mid-project.png'), fullPage: true })
+      }
+      assert.deepEqual(errors, [])
+      return candidate.staff.id
+    } finally { await context.close() }
+  }
+
+  const openingCandidate = await runScenario(0)
+  const midProjectCandidate = await runScenario(3)
+  assert.notEqual(midProjectCandidate, openingCandidate)
 })
 
 test('v4 浏览器：自然市场企划可接手，合法临界存档通过界面正常交付', async () => {
@@ -277,6 +408,8 @@ test('v4 浏览器：自然市场企划可接手，合法临界存档通过界�
     await page.getByText('已读取本地存档。', { exact: true }).waitFor()
     await page.getByRole('button', { name: /交付作品/ }).click()
     await page.getByRole('button', { name: '员工成长' }).click()
+    assert.equal(await page.getByTestId('facility-level').textContent(), 'Lv.1')
+    assert.equal(await page.getByTestId('facility-core-count').textContent(), '4 / 8')
     assert.ok(await page.locator('.v4-ability-row progress').count() > 0)
     assert.match(await page.locator('.v4-growth-grid').textContent(), /MAX|\/ \d+/)
     await page.getByRole('button', { name: '委员会与 Archive', exact: true }).click()
@@ -288,6 +421,125 @@ test('v4 浏览器：自然市场企划可接手，合法临界存档通过界�
     }
     assert.match(await archive.textContent(), /completed/)
     assert.ok(Number((await archive.locator('dd').nth(4).textContent()).replace(/[^\d-]/g, '')) > 0)
+    const timeline = page.getByTestId('commercial-records-timeline')
+    await timeline.waitFor()
+    assert.equal(await timeline.locator('tbody tr').count(), 1)
+    assert.match(await timeline.locator('tbody tr').first().textContent(), /正常完成/)
+  } finally { await context.close() }
+})
+
+test('v4 浏览器：设施扩建现金不足时锁定，付款后更新等级、余额与公司账本', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  try {
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await open(page, 3)
+    const initial = await save(page)
+    const lowCash = structuredClone(initial)
+    lowCash.state.company.facility_expansion_level = 1
+    lowCash.state.finance.opening_funds = 1000000
+    lowCash.state.finance.balance = 1000000
+    lowCash.state.finance.entries = []
+    await putSave(page, lowCash)
+    await page.reload()
+    await page.getByRole('button', { name: '读取本地存档' }).click()
+    await page.getByText('已读取本地存档。', { exact: true }).waitFor()
+    await page.getByRole('button', { name: '员工成长' }).click()
+    assert.equal(await page.getByTestId('facility-level').textContent(), 'Lv.1')
+    assert.equal(await page.getByTestId('facility-upgrade').isDisabled(), true)
+    assert.match((await page.getByTestId('facility-expansion-panel').textContent()) ?? '', /现金不足/)
+
+    const funded = structuredClone(initial)
+    funded.state.company.facility_expansion_level = 1
+    funded.state.finance.opening_funds = 1000000000
+    funded.state.finance.balance = 1000000000
+    funded.state.finance.entries = []
+    await putSave(page, funded)
+    await page.reload()
+    await page.getByRole('button', { name: '读取本地存档' }).click()
+    await page.getByText('已读取本地存档。', { exact: true }).waitFor()
+    await page.getByRole('button', { name: '员工成长' }).click()
+    assert.equal(await page.getByTestId('facility-upgrade').isEnabled(), true)
+    await page.getByTestId('facility-upgrade').click()
+    await page.getByTestId('facility-level').filter({ hasText: 'Lv.2' }).waitFor()
+    assert.equal(await page.getByTestId('facility-core-count').textContent(), '4 / 12')
+    assert.equal((await page.getByTestId('balance').textContent())?.replace(/[^\d-]/g, ''), '976000000')
+    assert.match((await page.getByTestId('facility-expansion-panel').textContent()) ?? '', /下次推进周/)
+    await page.screenshot({ path: resolve(screenshots, 'v4-facility-expansion-desktop.png'), fullPage: true })
+    await page.getByRole('button', { name: '公司账本', exact: true }).click()
+    const upgradeEntry = page.locator('tbody tr').filter({ hasText: 'facility_expansion' })
+    await upgradeEntry.waitFor()
+    assert.match((await upgradeEntry.textContent()) ?? '', /operations/)
+    assert.match((await upgradeEntry.textContent()) ?? '', /-24,000,000/)
+    assert.deepEqual(errors, [])
+  } finally { await context.close() }
+})
+
+test('v4 浏览器：系列谱系按真实 IP 交付链展示同系列作品与移动端布局', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  try {
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+    await open(page, 3)
+    const ready = await page.evaluate(async () => {
+      const { default: create } = await import('/wasm/v4.mjs')
+      const core = await create()
+      const command = (method, input) => {
+        const result = JSON.parse(core[method](JSON.stringify(input)))
+        if (result.error) throw new Error(result.error.message)
+        return result
+      }
+      const completeCurrentWork = (state) => {
+        const work = state.works.find((entry) => entry.status === 'producing') ?? state.works[0]
+        for (const item of [...work.common.items, ...work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]) {
+          item.work_done = item.work_total
+          item.deliver_at = 1000
+        }
+        return work.id
+      }
+      let state = command('initialize_game', { seed: 3 }).state
+      state.market.slots[0].ip_id = 'ip_series'
+      state.market.slots[0].name = '星海邮差'
+      state.market.slots[1].ip_id = 'ip_series'
+      state.market.slots[1].name = '星海邮差 续篇'
+      state = command('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+      state = command('deliver_work', { state, work_id: completeCurrentWork(state) }).state
+      state = command('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
+      state.company.week = 1
+      state = command('deliver_work', { state, work_id: completeCurrentWork(state) }).state
+      return { version: 4, savedAt: new Date().toISOString(), rules_version: 'v4', state }
+    })
+    assert.deepEqual(ready.state.archive.series, [{
+      ip_id: 'ip_series', title: '星海邮差', works: ['work_01', 'work_02'], last_week: 1,
+    }])
+    await putSave(page, ready)
+    await page.reload()
+    await page.getByRole('button', { name: '读取本地存档' }).click()
+    await page.getByText('已读取本地存档。', { exact: true }).waitFor()
+    await page.getByRole('button', { name: '委员会与 Archive', exact: true }).click()
+    const panel = page.getByTestId('series-panel')
+    await panel.waitFor()
+    const cards = panel.getByTestId('series-card')
+    assert.equal(await cards.count(), 1)
+    assert.match(await cards.textContent(), /ip_series/)
+    assert.match(await cards.textContent(), /2 部 · 最后交付 W1/)
+    const rows = cards.locator('tbody tr')
+    assert.equal(await rows.count(), 2)
+    assert.match(await rows.nth(0).textContent(), /星海邮差/)
+    assert.match(await rows.nth(0).textContent(), /W0/)
+    assert.match(await rows.nth(1).textContent(), /星海邮差 续篇/)
+    assert.match(await rows.nth(1).textContent(), /W1/)
+    for (const [index, work] of ready.state.archive.works.entries()) {
+      assert.ok((await rows.nth(index).textContent()).includes(work.finance_summary.commercial_share.toLocaleString('zh-CN')))
+    }
+    await page.screenshot({ path: resolve(screenshots, 'v4-series-genealogy-desktop.png'), fullPage: true })
+    await page.setViewportSize({ width: 375, height: 812 })
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    await page.screenshot({ path: resolve(screenshots, 'v4-series-genealogy-mobile.png'), fullPage: true })
+    assert.deepEqual(errors, [])
   } finally { await context.close() }
 })
 
@@ -304,6 +556,10 @@ test('v4 浏览器：中止项目必须二次确认并写入 Archive', async () 
     const archive = page.locator('.v4-archive-card').first()
     await archive.waitFor()
     assert.match(await archive.textContent(), /aborted/)
+    const timeline = page.getByTestId('commercial-records-timeline')
+    await timeline.waitFor()
+    assert.equal(await timeline.locator('tbody tr').count(), 1)
+    assert.match(await timeline.locator('tbody tr').first().textContent(), /主动中止/)
   } finally { await context.close() }
 })
 
@@ -319,6 +575,8 @@ test('v4 浏览器：375px 工作台无横向溢出且键盘可达', async () =>
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     await page.screenshot({ path: resolve(screenshots, 'v4-production-375.png'), fullPage: true })
     await page.getByRole('button', { name: '员工成长' }).click()
+    assert.equal(await page.getByTestId('facility-upgrade').isDisabled(), true)
+    assert.match((await page.getByTestId('facility-upgrade').textContent()) ?? '', /等待首作解锁/)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     await page.screenshot({ path: resolve(screenshots, 'v4-staff-growth-375.png'), fullPage: true })
     await page.getByRole('button', { name: '公司账本', exact: true }).click()
@@ -328,6 +586,7 @@ test('v4 浏览器：375px 工作台无横向溢出且键盘可达', async () =>
     await page.getByRole('button', { name: '确认中止', exact: true }).click()
     await settleClosing(page)
     await page.getByRole('button', { name: '委员会与 Archive', exact: true }).click()
+    await page.getByTestId('commercial-records-timeline').waitFor()
     const report = page.getByRole('region', { name: '公司经营总结' })
     await report.waitFor()
     assert.match((await report.getByTestId('company-ending').textContent()) ?? '', /^[SABCD]$/)

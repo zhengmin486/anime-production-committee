@@ -6,7 +6,19 @@
 // M1 的领域实现必须与它一致；若规则要改，先改用例与本文档，再改实现。
 import { readFileSync } from 'node:fs'
 
-const SUPERVISOR_ROLES = new Set(['director', 'animation_director', 'production_manager'])
+const SUPERVISOR_ROLES = new Set(['director', 'animation_director', 'production_manager', '监督'])
+const SUPERVISOR_TRANSFER_ROLES = new Set(['演出', '作画', '脚本', 'key_animator', 'scriptwriter'])
+const SUPERVISOR_DIRECTION_THRESHOLD = 70 // [M7_TEMP] D-03
+const SUPERVISOR_MANAGEMENT_THRESHOLD = 70 // [M7_TEMP] D-03
+
+function canSupervise(staff, appointed = false) {
+  if (SUPERVISOR_ROLES.has(staff.role)) return true
+  if (!SUPERVISOR_TRANSFER_ROLES.has(staff.role)) return false
+  return appointed || (
+    (staff.abilities?.direction ?? 0) >= SUPERVISOR_DIRECTION_THRESHOLD &&
+    (staff.abilities?.management ?? 0) >= SUPERVISOR_MANAGEMENT_THRESHOLD
+  )
+}
 
 const path = process.argv[2] || 'docs/fixtures/handover_cases.json'
 
@@ -20,14 +32,14 @@ try {
 
 // 规则参考实现（对应 DOMAIN_ARCHITECTURE §7.2.1）
 export function judge(testCase) {
-  const { staff, item, last_participation: last, current } = testCase
+  const { staff, item, last_participation: last, current, appointed = false } = testCase
   const produced = current?.produced ?? 0
   const contributes = produced > 0
 
   // 没有产出就不是"参与"，不记参与者、不判损失
   if (!contributes) return { item_loss: false, supervisor_loss: false, contributor_added: false }
 
-  const isSupervisor = SUPERVISOR_ROLES.has(staff.role)
+  const isSupervisor = canSupervise(staff, appointed)
   const alreadyInvolved = (item.contributors ?? []).includes(staff.id)
   const started = item.work_done > 0 && item.work_done < item.work_total // 已完成项分配不到，不构成接手
   const switchingProject = last == null || last.work_id !== current.work_id

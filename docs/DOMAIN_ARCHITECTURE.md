@@ -66,7 +66,7 @@ v1.0 只给了骨架，并把"公共制作 + 单集 + 工作项"和"资金预检
 
 制作蓝图已从"待设计"变为"有可检查样例"：[蓝图规范](BLUEPRINT_SPEC.md) + [`tv_standard` 样例](blueprints/tv_standard.blueprint.json) + `npm run validate:blueprint`。
 
-**M0 契约已冻结**：[M0 契约冻结（v4.0）](M0_CONTRACT_FREEZE.md) 把状态形状、29 条不变式、23 个现行命令、16 个错误码、存档拒绝策略固化为可检查条目，并附两类校验器的运行记录。旧危机白名单仅作历史记录；冻结后改契约需走变更说明。
+**M0 契约已冻结**：[M0 契约冻结（v4.0）](M0_CONTRACT_FREEZE.md) 把状态形状、29 条不变式、24 个现行命令、16 个错误码、存档拒绝策略固化为可检查条目，并附两类校验器的运行记录。旧危机白名单仅作历史记录；冻结后改契约需走变更说明。
 
 ---
 
@@ -405,6 +405,10 @@ v1.0 只给了骨架，并把"公共制作 + 单集 + 工作项"和"资金预检
 
 **为什么单独成域**：作品履历是"写入即冻结"的数据，与可变状态混放会导致历史被结算逻辑意外修改。物理隔离后，WorkRecord 只有 append、没有 update；Series 仅允许追加作品引用并单调推进 last_week，首次标题与既有作品引用不得改写。
 
+**读模型与 UI**：Archive 页只读展示既有 Series 与 WorkRecord 的引用关系、冻结标题、交付周、评级与商业归因；该投影不写入状态、不新增命令，也不把尚未标定的续作继承系数写入商业公式。
+
+**团队快照边界**：交付时 Archive 冻结当前成员的雇佣形态、六维能力与项目监督履历；成员离岗前由 Staff/Project 边界把同一份详情写入 `Project.contributor_snapshots`，交付结算只读取该快照，不重新猜测历史能力。`is_supervisor` 表示“曾任或当前监督”，不是当前唯一监督槽，因此允许多名成员为 true。旧 v4 Archive 与离岗快照可缺少三个详情字段，但必须整体缺失；UI 只展示“旧档未记录”，不得回填当前名册能力。
+
 ---
 
 ## 6. 数据所有权矩阵与生命周期
@@ -426,6 +430,7 @@ v1.0 只给了骨架，并把"公共制作 + 单集 + 工作项"和"资金预检
 | 单集、阶段、工作项状态与质量 | Project | Project | 结算快照、UI | 立项→交付 |
 | 工作项依赖图与最低交付门槛 | Project | Project（立项时按模板实例化后冻结） | 分配、交付判定 | 立项→交付 |
 | 工作项参与者集合（用于磨合判定） | Project | Project（周结算） | 分配求解 | 随工作项，1–3 个 id |
+| 离岗贡献者团队快照 | Project | Staff/Project（离岗时冻结） | 交付结算、Archive | 随项目；员工离岗后只读 |
 | 制作计划 | Project | Project（玩家命令） | 分配、生产 | 当前未结算经营周的计划态；周结算按最终计划执行，已结算周不追溯 |
 | 风险快照 | Project（派生） | 内核计算，Project 持有 | Event、UI | 每次结算重算 |
 | 供应商目录与产能 | Vendor | Vendor（解锁时） | 分配、UI | 全公司，只增不改 |
@@ -486,7 +491,9 @@ GameState (v4)
 ├─ version: 4
 ├─ seed: uint32                      // master seed，唯一随机输入
 ├─ company: Company
-├─ staff: Staff[]                    // 含临时人员
+├─ staff: Staff[]                    // 含已签约临时人员
+├─ recruitment: Recruitment          // 核心招聘池/自由池/Scout 事实
+├─ temporary_candidates: PoolCandidate[] // 独立临时候选，0..1 项
 ├─ works: Project[]                  // 活动项目（settled 后移出）
 ├─ suppliers: Supplier[]
 ├─ contracts: OutsourceContract[]
@@ -500,6 +507,28 @@ GameState (v4)
 
 标识约定（沿用并收紧）：ID 为非空字符串、全局唯一、语义前缀（`work_`、`staff_`、`cplt_`、`sup_`、`ctr_`、`partner_`、`evt_`、`ip_`）。不再使用"当前项目""当前事件"这类隐含单例的语义。
 
+#### 7.1.1 Recruitment 与临时候选来源（zm 裁决 7238468997）
+
+```text
+PoolCandidate =
+  | { staff: Staff, expires_week: uint | null, origin: "regular" | "scout" }
+  | { staff: Staff, expires_week: null,         origin: "temporary" }
+
+Recruitment {
+  pool: PoolCandidate[]        // 仅核心候选；人才市场四槽只展示这里
+  free_pool: PoolCandidate[]   // 仅 regular 回池核心候选
+  pity: { since_sr: uint, since_ssr: uint }
+  last_scout_week: uint | null
+}
+GameState.temporary_candidates: PoolCandidate[] // 仅 temporary，0..1 项
+```
+
+- 核心候选与临时候选是两条分离的 Staff 供给来源：`recruitment.pool` 只接受 regular/scout，`free_pool` 只接受 regular；根 `temporary_candidates` 只接受 `origin="temporary"`、`expires_week=null`、`staff.employment="temporary"`。候选都不是公司员工，不参与周结算、不计薪，但 id 仍全局唯一。
+- 人才市场固定四槽只展示核心候选；临时候选由 UI 独立区域展示，不占槽、不参与核心轮换或冷却。`hire_core` 只读 `recruitment.pool`；`hire_temporary` 只读根 `temporary_candidates`，签走时移除包装项，`expires_week/origin` 不进入名册 Staff。候选在签走前不是名册员工、不建立临时合同，签约时首次写入三字段合同。
+- `initialize_game` 必须真实生成并展示 1 张临时候选；签走后根数组允许为空。每次 `advance_week` 在阶段 7 为下一周开局刷新 1 张并替换旧候选，签空时同样补 1 张。能力档、薪资、三字段合同、项目归因和弹性工位规则不变；相关参数仍归 `[M7_TEMP]`，不冻结数值。
+- 首版验收必须覆盖真实初始化后的 `start_work → hire_temporary` 首次招聘，以及签空、周补位后在同一 `producing` 项目再次招聘；后一场景须满足既有现金与弹性工位守卫，不得放宽容量。注入候选或仅验证合同/计薪链路不算通过。
+- 旧 v4 缺 `temporary_candidates` 时，加载边界按 M0 §8.3 将 `recruitment.pool` 中 `origin="temporary"` 或 `staff.employment="temporary"` 的候选迁入；迁入项保留原字段，并须严格满足临时供给形状，不得改写字段掩盖非法旧档，也不得截断或丢弃。根字段已存在的新存档混放临时候选必须拒绝。
+
 ### 7.2 Company 与 Staff
 
 ```text
@@ -509,10 +538,11 @@ Company {
   status: running | closing | ended
   end_reason: null | time_limit | bankrupt | voluntary
   reputation: >=0 ; reputation_log[{week, reason, delta, after}]
-  office_tier: small | medium | large  // 玩家主动扩容后的当前办公场地规模；可跨级直达已解锁目标规模
-  base_weekly_rent: >=0                // 当前办公场地规模对应的每周基础房租；扩容新增增量从确认后的下一次周结算起计提
-  facilities: []                       // 已建造设施；可用槽位由 office_tier 推导
-  // core_staff_capacity 由设施扩建等级派生；只统计 core 员工名册，临时员工不占用；开局 4 人，后续等级 8→12→16→20→24→30
+  facility_expansion_level: 0..6          // 已实现；核心编制 4/8/12/16/20/24/30；旧 v4 缺省 0
+  office_tier: small | medium | large  // 目标契约，尚未实现；玩家主动扩容后的当前办公场地规模，可跨级直达
+  base_weekly_rent: >=0                // 目标契约，尚未实现；扩容新增增量从确认后的下一次周结算起计提
+  facilities: []                       // 目标契约，尚未实现；六项具体设施效果待标定
+  // core_staff_capacity 由 facility_expansion_level 派生；只统计 core 员工名册，临时员工不占用
 }
 
 Staff {
@@ -529,6 +559,10 @@ Staff {
   joined_week, works_history[]
 }
 ```
+
+**Company 严格校验边界**
+- 当前实现只接受已实现的 Company 键；`office_tier`、`base_weekly_rent` 与 `facilities` 仍是目标契约，未落地前出现即按未知字段拒绝，不能以“未来可选”名义静默读取。
+- 除旧 v4 可缺省的 `facility_expansion_level` 外，Company 必填键不得省略；`reputation_log[]` 每项必须恰含 `week/reason/delta/after`，并校验周范围、非空原因、非负余额及末项余额与公司声望一致。结构错误在命令边界返回 `INVALID_INPUT`，状态不变式违例返回 `INVALID_STATE`。
 
 **概念与不变式**
 - `Staff.role` 表示八种基础职业身份之一，不表示某个项目内的监督、脚本主责或作画主责岗位。项目岗位属于项目内分工，同一员工可在不同项目承担不同岗位；具体岗位数据归项目分配/制作模型管理。
@@ -567,7 +601,7 @@ Staff {
 
 **监督人员**：岗位为 `director`、`animation_director`、`production_manager` 的员工。其切换代价是团队级的，因为监督换人会打断整条线的判断连续性；这一条仍然按项目判定，不拆到工作项。
 
-**存储成本**：`contributors` 挂在每个工作项上，只记"参与过的人"，同一人只出现一次。TV 12 集 × 14 项 ≈ 168 项，每项通常 1–3 个 id，约 5–10 KB/项目。这是**为正确性付出的必要成本**：容器级省下的几 KB，换来的是每周都可能出现的错误扣减，而玩家无法从回执里看出为什么。
+**存储成本**：`contributors` 挂在每个工作项上，只记"参与过的人"，同一人只出现一次。当前 `tv_standard` 为 10 集 × 12 项 + 5 项公共制作 = 125 项，每项通常 1–3 个 id，约 5–10 KB/项目。这是**为正确性付出的必要成本**：容器级省下的几 KB，换来的是每周都可能出现的错误扣减，而玩家无法从回执里看出为什么。
 
 **实现要点**
 - 员工在本周首次对某工作项产生非零产出时，把其 id 追加进该工作项 `contributors`，同时判断是否触发扣减（顺序不能颠倒，否则会把自己算成"已有参与者"）。
@@ -641,7 +675,8 @@ WorkItem {
   deliver_at: 1..1000                     // 最低交付门槛（占 work_total 的千分比）
   deps: item_id[]                         // 可跨容器：公共制作 → 单集
   is_gate: bool                           // 是否为作品交付门槛项（仅单集末阶段）
-  quality: {story,direction,drawing,animation,art,sound}: 0..100
+  outsourceable: bool                     // 公共制作与 gate 必须为 false；仅 episode 非 gate 可外包
+  quality: {story,direction,drawing,animation,art,sound}: 0..105  // 展示分截顶 100
   contributors: staff_id[]                // 磨合判定用；首次产出时追加，同一人只记一次
 }
 
@@ -674,13 +709,13 @@ start_work ⇒ 实例化：
 
 **蓝图必须先有可检查的样例，M0 才算完成**。规范见 [制作蓝图规范](BLUEPRINT_SPEC.md)，样例见 [`blueprints/tv_standard.blueprint.json`](blueprints/tv_standard.blueprint.json)，校验命令 `npm run validate:blueprint`。
 
-样例（12 集）的读数：
+样例（v0.5 `tv_standard`，10 集）的读数：
 
 ```text
-单集 14 个工作项 / 596 点（5.96 人周）
-公共制作 6 项 / 325 点（3.25 人周）
-实例化 174 个工作项 / 7477 点（74.8 人周）
-关键路径最重链 574 点（占单集总工作量 96%）
+单集 12 个工作项 / 2,100 点（30.00 人周），其中核心 580、可外包 1,520
+公共制作 5 项 / 4,800 点（68.57 人周），全部不可外包
+实例化 125 个工作项 / 25,800 点（368.57 人周）
+关键路径最重链 1,780 点（25.43 人周，单集内）
 ```
 
 **为什么这条不能省**：字段齐全不等于结构成立。依赖有没有环、门槛是否可达、公共项是否真的成为单集前置、每集 14 项的粒度玩家是否还读得懂——这些只能靠一个真实样例 + 校验器回答。校验器已经用五类人为破坏（成环、删门槛、悬空依赖、缺阶段、孤立项）验证过会报错，见规范 §4。
@@ -766,7 +801,7 @@ WorkPlan.target: null
 
 **为什么不加效率惩罚**：定向已经通过"产能有限"产生了真实代价。再叠一个"非目标集效率下降"的系数，就是又一个隐性惩罚数值，既难解释也难平衡。痛感应当来自"别的地方真的变慢了"，而不是来自一个乘数。
 
-**为什么不做 O3（逐集/逐项指派）**：174 个工作项一旦可指派，UI 必然长成排班表，与"决策少而有分量"和 DEC-PLAY-002 的自动化边界直接冲突。需要更强控制时，应增加下一个低维旋钮（例如"暂停某集"），而不是把工作项摊开。
+**为什么不做 O3（逐集/逐项指派）**：125 个工作项一旦可指派，UI 必然长成排班表，与"决策少而有分量"和 DEC-PLAY-002 的自动化边界直接冲突。需要更强控制时，应增加下一个低维旋钮（例如"暂停某集"），而不是把工作项摊开。
 
 #### 7.3.6 交付：门槛达标后由玩家决定何时交
 
@@ -775,8 +810,9 @@ WorkPlan.target: null
 ```text
 可交付（全部 is_gate 项 delivered）
   ⇒ 玩家可 deliver_work：当次提交内完成交付结算，立即停止生产
-  ⇒ 或继续投入直到 deadline_week 自动强制交付
-不可交付 且 到达 deadline_week
+  ⇒ 或继续投入直到 deadline_week − 1（最后一个生产周）；该周生产与外包交付完成后，
+    结算记在 deadline_week 名下自动完成
+不可交付 且 已结算周达到 deadline_week
   ⇒ 强制交付：按当前完成度结算，扣罚与声望损失
 ```
 
@@ -820,7 +856,7 @@ Supplier { id, name, specialties[], capacity_per_week>0, quality, speed, price_p
 
 OutsourceContract {
   id, supplier_id, work_id
-  episode_id: null | episode_id     // null = 项目级公共制作的工作项
+  episode_id: episode_id                 // 外包只承接 episode 非 gate 工作项，不接受公共制作
   item_id                            // 外包的落点是具体工作项，不是"某个阶段"
   ability
   mode: normal | emergency
@@ -843,7 +879,7 @@ MarketState {
   competitors: Competitor[]        // 由 seed 派生，见 §12.3
 }
 
-企划市场与招聘市场完全独立。企划市场每周只补空槽，未过期企划保留，已锁定企划继续占原槽；补位后至少 2 个企划可立即承接。IP 上门企划占企划槽，自定企划走独立入口。招聘市场另有固定 4 个候选人展示槽，四槽全部属于 Recruitment；项目临时员工不进入招聘候选池。
+企划市场与招聘市场完全独立。企划市场每周只补空槽，未过期企划保留，已锁定企划继续占原槽；补位后至少 2 个企划可立即承接。IP 上门企划占企划槽，自定企划走独立入口。招聘市场另有固定 4 个核心候选人展示槽，只允许 regular/scout；项目临时候选由根 `temporary_candidates` 独立供给和展示，不进入招聘候选池或四槽。
 
 Offer { id, name, source, genre, scale, contract_budget, duration_weeks, target_quality,
         audience_base, commercial_potential, channel_potentials{}, channels_baseline[],
@@ -851,11 +887,15 @@ Offer { id, name, source, genre, scale, contract_budget, duration_weeks, target_
         ip_id: null|series_id,               // 可选 IP；立项时冻结，不按标题推断续作
         blueprint_id, episode_count>0, workload_scale_permille>0,   // 立项时实例化为具体工作项
         origin, style }
+
+Offer 生命周期新增：`expires_week, locked_until, lock_used, deposit_paid, offer_source_type,
+deposit_basis, deposit_rate_permille, deposit_amount`。后两项是生成时冻结的定金档位与金额快照；
+普通企划 5%、IP 上门 10%，DEC-PROD-006 的 TV-小按 5.5%，已支付金额不随后续字段篡改重算。
 ```
 
 **不变式**
 - `OutsourceContract.weekly_cap` 之和（同一供应商、active）≤ `Supplier.capacity_per_week`。
-- 合同的 `item_id` 必须属于同一 `work_id`；`episode_id` 与该工作项所在容器一致。
+- 合同的 `item_id` 必须属于同一 `work_id`，且是 `outsourceable=true` 的 episode 非 gate 项；`episode_id` 与该工作项所在单集一致。公共制作与 gate 不可外包。
 - 同一工作项可同时接受内部产能与多个外包合同，但累计交付不得超过其 `work_total`（超出部分不出产、不退款）。
 - `Committee.members` 中成员不重复、渠道不重复（一个成员一个渠道，`bd_dvd` 不挂成员），且成员渠道必须属于该 Partner。
 - active `Committee` 必须与同一 `mode=committee` 项目双向引用；项目允许 `producing/delivering`，`formed_week=opened_week`。
@@ -865,11 +905,15 @@ Offer { id, name, source, genre, scale, contract_budget, duration_weeks, target_
 - `mode=committee ⇒ investment.percent ∈ {10,20,…,100} ∧ committee_id≠null`。
 - `Offer.allowed_modes`：普通企划必含 contract 与 committee；原创只含 committee。
 
-**Vendor 运行时现状（2026-11-27）**：`suppliers` / `contracts` 仍以 `Json` 存储，但解析要求根数组必填，`validate` 已精确校验 Supplier 9 字段与 OutsourceContract 15 字段，并落实 INV-19/20、全局 id、供应商解锁/专业匹配、active 项目状态、episode 容器、能力一致性、费用/周期边界和 int64 汇总保护。active 合同计入共享容量；delivered/failed 合同不计入，但所有终态合同仍必须保留可校验的项目与工作项引用。`state_hash` 按 id 规范化 suppliers / contracts，并排序 specialties。
+**Vendor 运行时现状（2026-11-27）**：`suppliers` / `contracts` 仍以 `Json` 存储，但解析要求根数组必填，`validate` 已精确校验 Supplier 9 字段与 OutsourceContract 15 字段，并落实 INV-19/20、全局 id、供应商解锁/专业匹配、active 项目状态、episode 容器、能力一致性、可外包非 gate 限制、费用/周期边界和 int64 汇总保护。active 合同计入共享容量；delivered/failed 合同不计入。`state_hash` 按 id 规范化 suppliers / contracts，并排序 specialties。
+
+周结算已实现 DEC-VENDOR-003/004 的确定性正常/延误/返工、返工倒扣、同项比例与最大余数分配、截止失败和 active 容量释放；先完成本周交付，再按本周结算后的已结算周判断 `company.week >= due_week`。`end_company` 预演会将活动合同终态化。供应商基础目录（6 家、按周解锁）与 `sign_outsourcing`（`weekly_cap` 共享池预检、签约即付清、`due_week` 缓冲推导）已实现；`due_week` 缓冲系数与目录数值仍是 `[PLACEHOLDER]`，终态合同归档形状未实现。
+
+**未决冲突**：本节冻结约束要求所有终态合同保留可校验的项目与工作项引用，但当前 `settle_project` 会删除该项目的合同，Archive 28 字段也没有外包快照。#53 尚未裁决终态合同的保留或归档形状；在裁决前保留上述契约与引用校验，并把结项删除行为登记为实现缺口，不新增 Archive 字段、不删除项目后放宽引用校验，也不把删除合同美化为已实现归档。
 
 **Partnership 运行时现状（2026-11-27）**：`partners` / `committees` 根数组解析必填；Partner 精确 8 字段、history 精确 4 字段、Committee 精确 6 字段、member 精确 2 字段。INV-13 已断言成员/渠道唯一、伙伴渠道归属、BD 不挂成员、项目双向引用、active/closed 生命周期、关闭后 Archive 一致性及 history 归档引用。active Committee 允许指向 `delivering`，以覆盖 `end_company → finalize_delivery` 的合法中间态。`state_hash` 按 id 规范化 partners / committees，并排序 Partner.channels 与 Committee.members；history 保持追加顺序，不用排序掩盖乱序。
 
-上述状态约束不等于外包玩法已开放：`sign_outsourcing`、供应商默认目录、`weekly_cap` 推导、按周交付、费用支付和可靠性失败均尚未实现。项目交付/中止时删除其未完成 active 合同并释放产能，不退款；§6.4 / §7.3 的“未完成合同置 failed”目标语义已由该活动聚合清理实现，不得伪报未实际写入的终态合同。
+外包玩法已开放到"可签约、可交付、可失败"：`sign_outsourcing`、基础供应商目录、`weekly_cap` 签约推导与签约即付清均已实现，按周交付/可靠性失败/截止释放沿用 DEC-VENDOR-003/004；交付结项时终态合同仍被删除，终态归档形状未定，当前删除行为不得视为完整归档。
 
 ### 7.5 Finance
 
@@ -939,7 +983,7 @@ WorkRecord { id, ip_id, offer_id, name, source, genre, scale, mode, investment_p
              channel_breakdown[], episodes[{id, quality}], team[{id, name, role}], rules_status }
 ```
 
-以上是当前 runtime 已冻结并输出的 31 字段载荷。`episode_count/occurrence_issues/commercial_rank/episode_summary/committee_snapshot/major_events` 属于未来扩展，尚未实现，不得伪装成当前字段。履历保留单集质量摘要而不保留全部工作项：`episodes[{id, quality}]` + 六维质量 + 团队快照足以支持分集复盘，同时避免存档随工作项数量线性膨胀。
+以上是当前 runtime 已冻结并输出的 31 字段载荷，加上 2026-11-27 授权的外包履历快照 `outsourcing_summary{contracts,failed,points,spend}` 共 32 字段。`episode_count/occurrence_issues/commercial_rank/episode_summary/committee_snapshot/major_events` 属于未来扩展，尚未实现，不得伪装成当前字段。履历保留单集质量摘要而不保留全部工作项：`episodes[{id, quality}]` + 六维质量 + 团队快照足以支持分集复盘，同时避免存档随工作项数量线性膨胀。
 
 **写入时机与来源**
 - 来源链固定为 `OfferSnapshot.ip_id → Project.ip_id → WorkRecord.ip_id → Archive.series`；不按标题猜测续作，不恢复线性 `previous_work_id`。
@@ -985,14 +1029,14 @@ WorkRecord { id, ip_id, offer_id, name, source, genre, scale, mode, investment_p
 
 | 命令 | 归属 | 守卫 | 主要效果 |
 | --- | --- | --- | --- |
-| `initialize_game(seed)` | Application | — | 建立公司、初始名册、供应商、合作方、市场首轮、空项目集 |
+| `initialize_game(seed)` | Application | — | 建立公司、初始名册、供应商、合作方、市场首轮、空项目集；生成核心招聘池与 1 张独立临时候选 |
 | `start_work(offer_id, mode, percent, committee_partner_ids)` | Application | 公司 running；企划存在且有效（市场槽自然到期或锁定到期均拒绝）；模式合法；普通企划满足 `min_reputation/required_works` 或原创草稿存在且有效；现金覆盖全部应付款，锁定期内可按 M0 §14.13 抵扣已对账定金 | Project 建立、委员会成立、Market 消费企划、Finance 保留投资与合同预算两笔账且定金不重复计支出、员工可归属。原创声望资格在创建草稿时检查，不因有效期内轻微波动重复卡开工 |
 | `set_work_plan(work_id, plan)` | Project | 公司 running；项目 producing；`plan.target` 须引用本项目单集/阶段，至多一个 | 更新周内计划态并刷新只读预览；实际制作效果在周结算发生 |
 | `assign_staff(staff_id, work_id \| null)` | Staff | 项目存在且 producing；核心员工每周仅能归属一个项目；同时校验职业与目标工作项资格；项目/本周外派/主动待命三选一互斥 | 更新周内计划态并刷新只读预览；实际归属与产能效果在周结算快照中生效 |
-| `hire_core(staff_id)` | Staff + Finance | 公司 running；候选人存在；现金 ≥ signing_fee；名册上限（若有）。不要求全公司空闲（DEC-PLAY-003） | 签约即入职、立即进入核心名册并可当周分配；signing_fee 入账，首周周薪计入本周下一次结算 |
+| `hire_core(staff_id)` | Staff + Finance | 公司 running；`staff_id` 命中 `recruitment.pool` 的 regular/scout 核心候选；现金 ≥ signing_fee；名册上限（若有）。不要求全公司空闲（DEC-PLAY-003） | 签约即入职、立即进入核心名册并可当周分配；signing_fee 入账，首周周薪计入本周下一次结算 |
 | `scout(role?, focus_ability?)` | Staff + Finance | 公司 running；`events.pending[]` 为空；`recruitment.last_scout_week ≠ week`（每周至多一次）；`role` 与 `focus_ability` 至多提供一个；现金 ≥ 本次费用 | 按 M0 §14.13 更新招聘池与保底计数、记录 `last_scout_week` 并记费用；scout 候选带签约窗口，参数未标定前不宣称已开放 |
 | `dismiss_staff(staff_id)` | Staff | 公司 running；core 员工存在；解雇后 core 数 ≥1。不要求全公司空闲 | 移出名册、清空归属；不预付遣散费 |
-| `hire_temporary(work_id, candidate_id)` | Staff + Finance | 公司 running；项目 producing；现金 ≥ signing_fee | 临时合同建立、signing_fee 即时入账；weekly_salary 从后续周结算计提并归属合同项目 |
+| `hire_temporary(work_id, candidate_id)` | Staff + Finance | 公司 running；项目 producing；`candidate_id` 只命中根 `temporary_candidates`；现金 ≥ signing_fee；公司级弹性工位有空位 | 移除签走的候选包装项（数组可空），建立临时合同并即时入职；signing_fee 走 `temporary` 即时入账，weekly_salary 从后续周结算计提并归属合同项目；不得回退查 `recruitment.pool` |
 | `sign_outsourcing(work_id, item_id, supplier_id, work_total, mode)` | Vendor + Finance | 工作项已解锁；专业匹配；供应商产能余量；现金 | 合同建立、费用入账、占用产能 |
 | `deliver_work(work_id)` | Project + Application | 全部门槛项已交付；未过截止 | 转 delivering 并当次结清（§7.3.6） |
 | `abort_work(work_id)` | Project + Finance | 项目 producing | 项目终止、违约扣罚入账、释放人员与外包占用 |
@@ -1037,7 +1081,7 @@ WeekSnapshot {
 
 **收益**：依赖关系从 O(n²) 降为"各自 → 快照"。也让"顺序无关"变成可测试属性——只要所有计算只读快照，遍历顺序就不可能影响结果。
 
-**成本**：快照含全部工作项，TV 项目约 174 项（样例 12 集）。若实测拷断开销过大，允许快照持有只读引用而非深拷贝——但必须在类型层面禁止写入（`const`/只读视图），不能靠约定。
+**成本**：快照含全部工作项，当前 `tv_standard` 约 125 项（10 集）。若实测拷断开销过大，允许快照持有只读引用而非深拷贝——但必须在类型层面禁止写入（`const`/只读视图），不能靠约定。
 
 ### 8.4 读模型
 
@@ -1098,13 +1142,13 @@ UI 不计算规则。核心在每次命令后输出读模型；读模型**不持
 | 即时操作 | 命令成功后立即改状态 | start_work（扣立项本金）、定金锁单、create_custom_offer、buy_tv_service、特殊商业机会签约（扣前置费）、sign_outsourcing（占供应商产能/扣费）、scout（扣寻访费）、hire_core / hire_temporary（签约占名额）、dismiss_staff、设施建造/升级、办公场地扩容、deliver_work、abort_work、resolve_event |
 | 计划态操作 | 周内实时预览；推进周结算后才产生实际效果 | assign_staff（社内项目/本周外派/主动待命三选一互斥）、set_work_plan（方针与定向目标）、项目加班开关 |
 | 周结算操作 | advance_week 指定阶段统一执行，统一预检与原子提交 | 常规制作推进、一次性磨合判定、适配/疲劳/经验结算、外包按周交付、外派结算、固定成本与周薪预检扣款、市场与常规招聘池刷新 |
-| 延迟生效操作 | 显式记录生效周数与状态标识，到期自动转换或结算 | 企划 2 周定金锁定倒计时、设施 2 周建设期（第 3 周起启用并计提维护费）、红灯员工 1–2 周强制休养、特殊商业机会约定收益（deliver_work 时入账） |
+| 延迟生效操作 | 显式记录生效周数与状态标识，到期自动转换或结算 | 企划 2 周定金锁定倒计时、具体设施 2 周建设期（第 3 周起启用并计提维护费；设施扩建等级升级为 0 周等待）、红灯员工 1–2 周强制休养、特殊商业机会约定收益（deliver_work 时入账） |
 
 **hire_core 特例：** 只属于即时操作。签约即入职并占用名册，当周即可通过 assign_staff 分配；周薪从签约后的下一次 advance_week 周结算开始计提，不存在“下周才可用”的延迟状态。
 
 **办公场地扩容：** 不再设置声望硬门槛；玩家主动确认并支付对应一次性搬迁费后立即完成 2→4 或 4→6 槽扩容，同时每周基础房租上调。扩容成本与租金增量待标定。
 
-**容量隔离：** Company 的办公场地规模（office_tier）决定设施槽位，初期/中型/大型分别为 2/4/6 槽；核心员工名册上限（core_staff_capacity）改由设施扩建等级派生，开局 4 人，首部作品后暂定免费升至 8 人，后续为 12/16/20/24/30。设施扩建完全自愿，8 人核心团队加临时员工应足以支撑高质量路线；升级费用、维护费与精确触发时点待标定。当前运行时仅实现开局 4 人守卫。
+**容量隔离：** Company 的办公场地规模（office_tier）决定设施槽位，初期/中型/大型分别为 2/4/6 槽，但办公场地扩容命令与经济参数尚未实现；核心员工名册上限（core_staff_capacity）由已实现的 `facility_expansion_level` 派生，Lv.0..6 对应 4/8/12/16/20/24/30。设施扩建完全自愿，8 人核心团队加临时员工足以支撑高质量路线；付费升级通过 `upgrade_facility_expansion` 命令执行，无声望门槛、等待 0 周、即时原子扣款，维护费从下一次周结算起计提。**ASSUMPTION：** 首个正常直接 `deliver_work` 完成且非强制时免费赠送 Lv.1；中止、强制交付与关闭路径 `finalize_delivery` 不触发。旧 v4 缺该字段时默认 Lv.0。六项具体设施效果与最终经济平衡仍未完成。
 
 ---
 
@@ -1208,7 +1252,7 @@ WeekReceipt {
 
 要求：
 - `causes` 必须能回答"为什么这周只推进了这么多"，且必须能解释**没有推进**（例如"分镜与原画未达门槛，动画制作不可开工"）。
-- 工作项推进只列**有变化**的项，不把 174 项全部铺给玩家；默认折叠。
+- 工作项推进只列**有变化**的项，不把 125 项全部铺给玩家；默认折叠。核心回执中的净推进同时包含外包交付与返工倒扣，前端派生 `work_delta` 必须沿用同一口径。
 - 磨合损失必须逐条出现在回执里，否则玩家会认为"换人无缘无故变慢"。
 - `blocking_items[]` 与 `actionable_clues[]` 是互斥信息分区：所有待处理事件/强制事项完整进入前者，普通机会与预警进入后者；普通线索默认突出 2–3 条但不得因此丢弃其他重要信息。
 - 资金风险通过现金预测与周回执呈现；周结算刚性支出预检失败按 §22.2 直接破产，不进入可继续推进的危机状态。
@@ -1260,7 +1304,7 @@ advance_week → §22 八阶段原子结算
 - **关闭路径**：公司因破产或主动结束转 `closing` → 按公司关闭规则将未结项目转入交付清算 → 由 `finalize_delivery` 逐个结清。刚性支出预检失败即触发不可逆破产，不存在危机期限内继续经营的中间状态。
 
 ```text
-前置：全部 is_gate 项 delivered（提前交付）或已到 deadline_week（强制交付）
+前置：全部 is_gate 项 delivered（提前交付）或已结算周达到 deadline_week（截止周生产完成后自动结算）
 1. 门槛完成度：gate_completion_permille（强制交付时用于扣罚与评价修正）
 2. 质量：工作项 → 阶段 → 单集 → 作品（六维聚合链，§7.3.4）；适配度只修正评价
 3. 评价：S/A/B/C/D（固定分数线）；重大事故独立影响
@@ -1380,7 +1424,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version, state: GameState }
 
 估算（520 周）：项目 ≤ 5、员工 ≤ 30、流水 ≤ 6000 条、履历 ≤ 30 部、竞争公司 30。
 
-**工作项是本架构新增的主要体积来源**：按样例 12 集 × 14 项 + 6 项公共制作 = 174 项/项目（13 集约 188 项）；每项约 150–200 字节（六维质量 + 1–3 个参与者 id），单项目约 30 KB；5 个项目并行 ≈ 150 KB。叠加其他状态，单文档预计 **0.5–1.5 MB**。
+**工作项是本架构新增的主要体积来源**：按当前 `tv_standard` 10 集 × 12 项 + 5 项公共制作 = 125 项/项目；每项约 150–200 字节（六维质量 + 1–3 个参与者 id），单项目约 25 KB；5 个项目并行 ≈ 125 KB。叠加其他状态，单文档预计 **0.5–1.5 MB**。
 
 | 措施 | 何时用 |
 | --- | --- |
@@ -1519,7 +1563,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version, state: GameState }
 | # | 风险 | 影响 | 缓解 |
 | --- | --- | --- | --- |
 | R1 | 结算服务变成"上帝对象"（13 阶段 × 9 领域） | 难维护、难测试 | 每阶段独立函数 + 快照只读 + 每阶段单独测试；禁止在编排里写公式 |
-| R2 | 工作项模型过度复杂（TV 约 174 项） | 玩家理解与架构维护成本 | 玩家只看到单集/阶段；工作项只在详情页折叠展示；分派由内核完成，玩家不做逐项微操 |
+| R2 | 工作项模型过度复杂（当前 `tv_standard` 约 125 项） | 玩家理解与架构维护成本 | 玩家只看到单集/阶段；工作项只在详情页折叠展示；分派由内核完成，玩家不做逐项微操 |
 | R3 | 六维质量提高理解成本 | 玩家看不懂质量为什么低 | 只显示维度详情；总览只给阶段质量与最终质量；回执用文案解释而非罗列数值 |
 | R4 | 多项目资源竞争缺乏可读反馈 | 多开退化为"多几条进度条" | 通过现金、核心员工唯一归属、供应商产能和项目风险形成自然约束；不得新增独立管理负荷数值 |
 | R10 | 工作项自动分派结果难解释 | 玩家觉得"系统乱安排"，失去掌控感 | 回执逐项说明本周投入与原因；排序规则固定且公开；需要更强控制在"项目优先级/关键单集"层解决，而不是摊开工作项 |
@@ -1601,7 +1645,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version, state: GameState }
 | 融资条件与期限 | 仅未来更新候选；当前不提供 `arrange_financing`、贷款或偿付状态 | 不属于首版接口/参数标定 |
 | 临时员工/供应商跨项目 | 临时员工绑定单项目；供应商按合同占用周产能；二者都不放宽核心员工约束 | §7.4 |
 | 工作项与依赖图 | 工作项为唯一生产原子，依赖跨容器，状态全派生 | §7.3.1–§7.3.3 |
-| 质量聚合参数 | 工作项→阶段→单集→作品；保留 600‰+40 传递上限 | §7.3.4 |
+| 质量聚合参数 | 工作项（按 `quality_weight_permille` 加权）→ 单集（层内归一）→ 作品（公共层 200‰ + 单集 800‰）；保留 600‰+40 传递上限 | §7.3.4、DEC-STAFF-008 |
 | 交付时机 | 门槛达标后玩家可主动交付（C13，需知情） | §7.3.6 |
 
 ## 19. 与现有文档的关系与冲突登记
@@ -1662,7 +1706,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version, state: GameState }
 
 ### DISC-01 Q2–Q8、Q10–Q11 的架构约束补充（2026-11-25）
 
-- **机会刷新与定金**：Market 持有企划池、招聘/Scout 候选机会及锁定状态；企划池自然周更、招聘池部分轮换、Scout 付费即时刷新和企划两周定金锁定属于 Market/Staff 的业务规则。定金档位固定为普通企划 5%、IP 上门企划 10%，计算基数为企划生成时固定的基础立项费用；其他池规模与费用仍属于待标定参数。
+- **机会刷新与定金**：Market 持有企划池及锁定状态；Staff 持有核心招聘/Scout 候选与根 `temporary_candidates`。企划池自然周更、核心招聘池部分轮换、Scout 付费即时刷新和企划两周定金锁定分属 Market/Staff；临时候选独立生成、展示并在每周开局刷新 1 张，不占核心槽。定金档位固定为普通企划 5%、IP 上门企划 10%，DEC-PROD-006 的 TV-小按 5.5% 分档；计算基数为企划生成时固定的基础立项费用，金额在生成时冻结。其他池规模与费用仍属于待标定参数。
 - **托管与玩家承诺边界**：自动执行只消费玩家已配置的计划和已承诺资源；招聘、外包等新增重大支出仍由玩家明确确认，不新增自动采购或隐式承诺。
 - **周内计划态**：assign_staff 与 set_work_plan 的周内操作只更新计划态。预览是从当前最终计划态派生的只读结果，不写入存档、不产生进度、磨合损失、现金变化或合同承诺；周结算统一校验并原子提交实际结果。
 - **人员磨合**：普通员工磨合按“员工 × 工作项”的历史实际参与关系判定；监督团队层面的切换损失独立计算。具体事实字段由 Staff/Project 的唯一写入权威落实，不建立重复事实源。
@@ -1685,9 +1729,10 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version, state: GameState }
 
 ### 21.2 Scout 与机会刷新（Q3）
 
-- Staff 招聘状态必须能验证 Scout 首版每周最多使用一次，并记录候选人的限时签约窗口；候选池每周部分轮换，不得全池洗牌。
+- Staff 招聘状态必须能验证 Scout 首版每周最多使用一次，并记录核心候选人的限时签约窗口；`recruitment.pool/free_pool` 每周部分轮换，不得全池洗牌，也不得混入临时候选。
+- 根 `temporary_candidates` 是独立临时供给：初始化生成 1 张，签走可空，周结算阶段 7 为下一周开局刷新 1 张并替换旧候选；临时候选无到期窗口，不占人才市场四槽（zm 裁决 7238468997）。
 - Market 企划池每周自然滚动；员工提案按里程碑/状态节点触发，不以固定周期或免费生成绕过正常招聘渠道。
-- 池规模、候选刷新数量、Scout 费用和提案触发参数待设计/标定。
+- 核心池规模、候选刷新数量、Scout 费用和提案触发参数待设计/标定；临时候选能力/薪资参数归 `[M7_TEMP]`，本次不冻结数值。
 
 ### 21.3 企划定金锁定（Q4）
 
@@ -1725,7 +1770,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version, state: GameState }
 4. **项目生产推进与阶段切换**：按冻结计划结算有效产能、监督统筹、协同/磨合及外包进度；推进工作量并处理阶段切换。项目完结或中止时，在本阶段解绑并释放所属临时员工。
 5. **人员经验/疲劳结算与红灯判定**：按本周实际参与结算经验、能力成长与疲劳；本周触发红灯的员工，本周工作与薪资照算，强制休养从下一周开局生效。
 6. **商业窗口与交付收入结算**：结算已满足条件的商业收入、委员会分账、渠道成本及外包交付尾款。此阶段收入不得用于回填阶段 2 预检。
-7. **延迟状态倒计时与到期**：延迟状态统一减 1 周；归零时标记到期，能力/资格从下一周开局生效。定金或机会在最后有效周末未确认则立即失效、释放槽位、定金不退。
+7. **延迟状态倒计时与到期**：延迟状态统一减 1 周；归零时标记到期，能力/资格从下一周开局生效。定金或机会在最后有效周末未确认则立即失效、释放槽位、定金不退。同时为下一周开局刷新根 `temporary_candidates`：生成 1 张并替换旧候选，签空时同样补 1 张；预检失败时刷新随整周回滚。
 8. **随机事件抽取与周数递增**：基于本周最新状态抽取事件，然后周数加 1、清理周内临时缓存并生成周回执。
 
 ### 22.2 预检失败与事务提交
@@ -1742,7 +1787,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version, state: GameState }
 ### 22.3 延迟状态计时
 
 - 第 W 周下单/触发即占当周计数；每周末阶段 7 统一减 1；倒计时归零后，状态从下一周开局起生效。
-- 设施建设期间不计维护费；设施在竣工后的下一周开局启用，维护费从启用周阶段 2 起计提。
+- 具体设施建设期间不计维护费；设施在竣工后的下一周开局启用，维护费从启用周阶段 2 起计提。设施扩建等级升级不经过建设期，新等级维护费从确认后的下一次周结算起计提。
 - 红灯触发周工作与薪资照算，创建当周跳过该休养计时器的阶段 7 扣减；从下一周开局进入强制休养，连续锁定 K 个完整周并照付周薪，每个休养周末减 1，满 K 周后的下一周开局恢复调度。
 - 有效 M 周的企划定金/机会覆盖 W 至 W+M-1 周；最后有效周末未确认时于阶段 7 失效，定金不退，W+M 周开局不再可见。
 
