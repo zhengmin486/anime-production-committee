@@ -105,15 +105,27 @@ describe('useV4Game 状态边界', () => {
     const invalid = structuredClone(initialState)
     Object.assign(invalid.company, { status: 'corrupt' })
     expect(isV4State(invalid)).toBe(true)
-    expect(await saveGameV4(invalid)).toBe('saved')
+    const record = { version: 4, savedAt: new Date().toISOString(), rules_version: 'v4', state: invalid }
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('anime-production-committee', 1)
+      request.onupgradeneeded = () => request.result.createObjectStore('saves')
+      request.onsuccess = () => {
+        const database = request.result
+        const transaction = database.transaction('saves', 'readwrite')
+        transaction.objectStore('saves').put(record, 'current')
+        transaction.oncomplete = () => { database.close(); resolve() }
+        transaction.onerror = () => { database.close(); reject(transaction.error) }
+      }
+      request.onerror = () => reject(request.error)
+    })
 
     let accepted = true
     await act(async () => { accepted = await result.current.load() })
     expect(accepted).toBe(false)
     expect(result.current.state).toBe(beforeState)
     expect(result.current.receipts).toBe(beforeReceipts)
-    expect(result.current.error).toContain('存档未通过核心校验（INVALID_STATE）')
-    expect(result.current.error).toContain('INV-01 company.status 非法')
+    expect(result.current.error).toContain('核心拒绝此存档，当前经营状态与存档均未改变。')
+    await expect(loadGameV4()).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
     expect(result.current.rulesWarning).toBe(false)
     expect(result.current.busy).toBe(false)
   })

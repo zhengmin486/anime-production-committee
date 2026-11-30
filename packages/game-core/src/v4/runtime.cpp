@@ -327,6 +327,10 @@ GameState decode_state(const Json& request) {
             throw Json::type_error::create(302, "缺少必填字段 " + where + "." + key, nullptr);
         }
     };
+    require(state, "seed", "state");
+    if (!state.at("seed").is_number_unsigned() || state.at("seed").get<std::uint64_t>() > 0xffffffffULL) {
+        throw Json::type_error::create(302, "state.seed 必须是 0–4294967295 的整数", nullptr);
+    }
     require(state, "company", "state");
     require(state, "staff", "state");
     require(state, "works", "state");
@@ -1401,10 +1405,11 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
             }
             const auto fee_rate = channel.at("channel_fee_permille").get<std::int64_t>();
             const auto channel_fee = channel.at("channel_fee").get<std::int64_t>();
+            std::int64_t channel_fee_remainder = 0;
             if (channel_fee > gross ||
                 ((bd || (channel.at("window") == "tv" && channel.at("agency_fee_permille").get<std::int64_t>() == 0)) &&
                  (fee_rate != 0 || channel_fee != 0)) ||
-                static_cast<__int128>(channel_fee) != static_cast<__int128>(gross) * fee_rate / 10000 ||
+                mul_divmod(gross, fee_rate, 10000, &channel_fee_remainder) != channel_fee ||
                 (channel.at("agency_fee_permille").get<std::int64_t>() > 0 &&
                  fee_rate != channel.at("agency_fee_permille").get<std::int64_t>() * 10)) {
                 error("INV-22 archive.works[].channel_breakdown[] 渠道费非法或与代理费叠加: " + id);
@@ -6056,8 +6061,8 @@ std::string validate_state(const std::string& input) {
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
         return encode(Json{{"valid", true}});
-    } catch (const Json::exception&) {
-        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (const Json::exception& error) {
+        return encode(error_body("INVALID_INPUT", error.what()));
     } catch (...) {
         return encode(error_body("INTERNAL_ERROR", "内部错误"));
     }

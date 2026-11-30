@@ -353,6 +353,35 @@ test('v4 浏览器：自然市场企划可接手，合法临界存档通过界�
   } finally { await context.close() }
 })
 
+test('v4 浏览器：#148 损坏、旧版与核心不变量档均拒绝且保留会话和原档', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
+  try {
+    const page = await context.newPage()
+    await open(page, 31)
+    await startOffer(page, 0, false)
+    const valid = await save(page)
+    const week = await page.getByTestId('week').textContent()
+    const corrupt = { ...valid, state: { ...valid.state, company: { ...valid.state.company, week: 'bad' } } }
+    const legacy = { ...valid, version: 3 }
+    const invalidInvariant = structuredClone(valid)
+    invalidInvariant.state.works[0].supervisor_staff_id = 'staff_post'
+    invalidInvariant.state.staff.find((member) => member.id === 'staff_post').assignment_work_id = 'work_01'
+    for (const [index, record] of [corrupt, legacy, invalidInvariant].entries()) {
+      await putSave(page, record)
+      await page.getByRole('button', { name: '读取存档', exact: true }).click()
+      await page.getByRole('button', { name: '确认读取并替换', exact: true }).click()
+      try {
+        await page.locator('.v4-feedback.v4-error').waitFor()
+      } catch (error) {
+        throw new Error(`负向读档 ${index} 未显示错误：${await page.locator('body').innerText()}`, { cause: error })
+      }
+      assert.match(await page.locator('.v4-feedback.v4-error').innerText(), record.version === 3 ? /SAVE_VERSION_UNSUPPORTED/ : /SAVE_CORRUPT/)
+      assert.equal(await page.getByTestId('week').textContent(), week)
+      assert.deepEqual(await readSave(page), record)
+    }
+  } finally { await context.close() }
+})
+
 test('v4 浏览器：中止项目必须二次确认并写入 Archive', async () => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
   try {

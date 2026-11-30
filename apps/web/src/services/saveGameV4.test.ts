@@ -1,6 +1,16 @@
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import type { V4GameState, V4Staff, V4WorkItem } from '../types/gameV4State'
+
+const mocks = vi.hoisted(() => ({ validateStateV4: vi.fn() }))
+vi.mock('./gameV4', () => ({ validateStateV4: mocks.validateStateV4 }))
+
 import { loadGameV4, saveGameV4 } from './saveGameV4'
+
+mocks.validateStateV4.mockImplementation(async (value: V4GameState) => {
+  if (value.company.status !== 'running' && value.company.status !== 'closing' && value.company.status !== 'ended') {
+    throw new Error('INV-01 company.status 非法')
+  }
+})
 
 const state = (week: number): V4GameState => ({
   version: 4, seed: 3,
@@ -111,16 +121,22 @@ it('拒绝覆盖旧版存档并保留原记录', async () => {
   expect(await rawRecord()).toEqual(legacy)
 })
 
-it('真实状态校验拒绝损坏账目并保留旧档，读取损坏存档也失败', async () => {
+it('核心校验边界拒绝损坏账目与不变量并保留旧档，读取损坏存档也失败', async () => {
   await saveGameV4(state(1))
-  const before = await rawRecord()
-  const invalid = state(2)
-  invalid.finance.balance += 1
-  await expect(saveGameV4(invalid, true)).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
-  expect(await rawRecord()).toEqual(before)
+  const invalidBalance = state(2)
+  invalidBalance.finance.balance += 1
+  const invalidStatus = state(2)
+  Object.assign(invalidStatus.company, { status: 'corrupt' })
+  for (const invalid of [invalidBalance, invalidStatus]) {
+    const before = await rawRecord()
+    await expect(saveGameV4(invalid, true)).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
+    expect(await rawRecord()).toEqual(before)
 
-  await putRawRecord({ version: 4, savedAt: new Date().toISOString(), rules_version: 'v4', state: invalid })
-  await expect(loadGameV4()).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
+    const record = { version: 4, savedAt: new Date().toISOString(), rules_version: 'v4', state: invalid }
+    await putRawRecord(record)
+    await expect(loadGameV4()).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
+    expect(await rawRecord()).toEqual(record)
+  }
 })
 
 it.each([
