@@ -153,7 +153,9 @@ struct WorkPlan {
     // 生效状态（M1）：
     // - intensity：已生效，决定每周制作费；
     // - focus：部分生效，schedule/cost 影响同阶段工作项排序，quality 仅保存（质量落点由阶段权重决定）；
-    // - outsourcing / overtime：仅保存，等 M2/M3 外包与加班规则接入后才有效果。
+    // - outsourcing：周结算消费——按可外包项 pace − 本周产出 − 已签合同周覆盖补缺口，
+    //   none / gap_fill（补 pace）/ aggressive（补 2×pace）；[PLACEHOLDER] 系数待 #59 标定（#147）。
+    // - overtime：周结算消费——团队产能 +300‰、制作费 +500‰、产出员工额外疲劳/士气惩罚（#147）。
     std::string intensity = "standard";   // low / standard / high
     std::string focus = "quality";        // quality / schedule / cost
     std::string outsourcing = "gap_fill"; // none / gap_fill / aggressive（M3）
