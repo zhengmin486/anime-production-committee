@@ -411,6 +411,7 @@ partialLegacy.archive.works[0].fixed_prelaunch_cost = 0
 const partialLegacyResult = call('validate_state', { state: partialLegacy })
 if (partialLegacyResult.error?.code !== 'INVALID_STATE' || !partialLegacyResult.error.message.includes('INV-22')) {
   fail('M4 旧 Archive 仅补部分商业字段时必须以 INV-22 拒绝')
+}
 const commercialRecordsReceipt = unwrap('commercial_records', { state: deliveryReceipt.state })
 collect(commercialRecordsReceipt, 'commercial_records', observed)
 if (commercialRecordsReceipt.as_of_week !== deliveryReceipt.state.company.week
@@ -497,9 +498,10 @@ for (const [invalidLevel, expectedCode] of [[-1, 'INVALID_STATE'], [7, 'INVALID_
   }
 }
 const poorFacility = structuredClone(deliveryReceipt.state)
-poorFacility.finance.opening_funds = 1
+// INV-22 按流水对账 Archive 成本，不能清空 entries；保留流水，只调整期初资金使余额=1
 poorFacility.finance.balance = 1
-poorFacility.finance.entries = []
+poorFacility.finance.opening_funds =
+  1 - poorFacility.finance.entries.reduce((sum, entry) => sum + entry.amount, 0)
 const poorResult = call('upgrade_facility_expansion', { state: poorFacility })
 if (poorResult.error?.code !== 'INSUFFICIENT_FUNDS' || 'state' in poorResult) {
   fail('设施升级现金不足时未原子拒绝')
