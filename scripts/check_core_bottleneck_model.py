@@ -26,9 +26,9 @@ BASE_WEEKLY_WP = 70.0
 OUTSOURCE_COST_PER_WP = 0.40
 PRODUCTION_FEE = 20000  # 万日元 = 200M
 
-ABILITIES = (75, 70, 60, 60)  # A, B, C, D working assumption
-TV_SUPERVISOR_INDEX = 0
-SHORT_SUPERVISOR_INDEX = 1
+ABILITIES = (75, 70, 60, 60)  # Anonymous A/B/C/D ability bands; not Staff.role or fixed posts.
+TV_SCOPE_ABILITY_INDEX = 0
+SHORT_OVA_SCOPE_ABILITY_INDEX = 1
 CORE_WORK_PER_EPISODE = 580   # verified inside (543.74, 652.49]
 OLD_CORE_WORK_PER_EPISODE = 350
 DEADLINE_WEEKS = 52
@@ -124,6 +124,7 @@ def quality_factor(mean: int) -> int:
 
 
 def execution_capacity(supervisor_index: int | None) -> float:
+    """Capacity for a scenario; the 50% cut follows whoever is assigned supervisor this week."""
     total = 0.0
     for i, ability in enumerate(ABILITIES):
         factor = SUPERVISOR_EXECUTION_FACTOR if i == supervisor_index else 1.0
@@ -132,7 +133,7 @@ def execution_capacity(supervisor_index: int | None) -> float:
 
 
 def tv_weekly_capacity() -> float:
-    return execution_capacity(TV_SUPERVISOR_INDEX)
+    return execution_capacity(TV_SCOPE_ABILITY_INDEX)
 
 
 def core_work(episodes: int, per_episode: int = CORE_WORK_PER_EPISODE) -> int:
@@ -140,11 +141,11 @@ def core_work(episodes: int, per_episode: int = CORE_WORK_PER_EPISODE) -> int:
 
 
 def meets_tv_supervisor(ability: int) -> bool:
-    return ability == ABILITIES[TV_SUPERVISOR_INDEX]
+    return ability == ABILITIES[TV_SCOPE_ABILITY_INDEX]
 
 
 def meets_short_supervisor(ability: int) -> bool:
-    return ability >= ABILITIES[SHORT_SUPERVISOR_INDEX]
+    return ability >= ABILITIES[SHORT_OVA_SCOPE_ABILITY_INDEX]
 
 
 def can_double_open(project_a: str, project_b: str) -> bool:
@@ -285,10 +286,10 @@ def checks() -> list[Check]:
     ten, twelve = core_work(10), core_work(12)
     lower = (cap_52 - SHARED_WORKLOAD) / 12
     upper = (cap_52 - SHARED_WORKLOAD) / 10
-    short_cap = execution_capacity(SHORT_SUPERVISOR_INDEX)
+    short_cap = execution_capacity(SHORT_OVA_SCOPE_ABILITY_INDEX)
     dual_capacity = (
-        effective_capacity_points(ABILITIES[TV_SUPERVISOR_INDEX]) * SUPERVISOR_EXECUTION_FACTOR
-        + effective_capacity_points(ABILITIES[SHORT_SUPERVISOR_INDEX]) * SUPERVISOR_EXECUTION_FACTOR
+        effective_capacity_points(ABILITIES[TV_SCOPE_ABILITY_INDEX]) * SUPERVISOR_EXECUTION_FACTOR
+        + effective_capacity_points(ABILITIES[SHORT_OVA_SCOPE_ABILITY_INDEX]) * SUPERVISOR_EXECUTION_FACTOR
         + effective_capacity_points(ABILITIES[2]) + effective_capacity_points(ABILITIES[3])
     ) * WEEKLY_CAPACITY_UTILIZATION
     opening_total = sum(weekly_wage(a) for a in ABILITIES)
@@ -306,19 +307,21 @@ def checks() -> list[Check]:
               twelve > cap_52, "C 层不可购买"),
         Check(4, "初始团队 4 人，能力假设 75/70/60/60",
               ABILITIES == (75, 70, 60, 60) and len(ABILITIES) == 4, str(ABILITIES)),
-        Check(5, "开局只有 1 人达标准 TV 监督门槛",
+        Check(5, "A/B/C/D 能力档中仅 A 达 TV 级监督门槛",
               sum(meets_tv_supervisor(a) for a in ABILITIES) == 1,
-              f"A={ABILITIES[0]} 达标，B={ABILITIES[1]} 不达标"),
-        Check(6, "次强者能监督短篇 / OVA",
+              f"A={ABILITIES[0]} 达 TV 级；B={ABILITIES[1]} 未达 TV 级"),
+        Check(6, "B 档达短篇/OVA 级但未达 TV 级，C/D 不具备短篇/OVA 级资格",
               meets_short_supervisor(ABILITIES[SHORT_SUPERVISOR_INDEX])
-              and not meets_tv_supervisor(ABILITIES[SHORT_SUPERVISOR_INDEX]),
-              f"B={ABILITIES[1]} 达短篇门槛，未达 TV 门槛"),
-        Check(7, "谁做监督谁打 5 折",
+              and not meets_tv_supervisor(ABILITIES[SHORT_OVA_SCOPE_ABILITY_INDEX])
+              and not meets_short_supervisor(ABILITIES[2])
+              and not meets_short_supervisor(ABILITIES[3]),
+              f"B={ABILITIES[1]} 达短篇/OVA 级；C/D={ABILITIES[2:] } 未达该门槛"),
+        Check(7, "当周实际担任监督的人执行产能打 5 折（动态任命）",
               SUPERVISOR_EXECUTION_FACTOR == 0.5 and tv_weekly_capacity() < short_cap,
               f"A 监督 {tv_weekly_capacity():.1f} < B 监督 {short_cap:.1f} 点/周"),
-        Check(8, "4 人不能双开两个标准 TV",
+        Check(8, "开局只有 A 档具备 TV 级资格，不能双开两个标准 TV",
               not can_double_open("tv", "tv"), "只有 A 达 TV 监督门槛"),
-        Check(9, "4 人可双开标准 TV + 短篇/OVA",
+        Check(9, "A/B 能力档可分别监督 TV + 短篇/OVA",
               can_double_open("tv", "short") and can_double_open("tv", "ova"),
               f"A+B 监督，合计 {dual_capacity:.1f} 点/周"),
         Check(10, "旧候选 350 点/集不满足锚点",
