@@ -185,7 +185,7 @@ M7 已于首版提交后恢复推进。验证前先确保 Runtime、TS Oracle、
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | 环境、协作、分支、PR 和提交规范 |
 | [GitHub Issue 模板](../.github/ISSUE_TEMPLATE/) | Bug、功能请求和任务模板 |
 | [GitHub PR 模板](../.github/pull_request_template.md) | PR 自检与变更说明 |
-| [scripts/README.md](../scripts/README.md) | 构建、校验、审计、模拟和内容工具 |
+| [scripts/README.md](../scripts/README.md) | V0.6 独立经济模拟器使用说明；旧实验假设不是当前 M7 结论 |
 | [docs/evidence/](evidence/) | 日期化截图和验收证据；必须注明对应版本和场景 |
 | [apps/web/public/assets/](../apps/web/public/assets/) | 前端素材、素材包与许可文件 |
 
