@@ -47,6 +47,7 @@ export interface V4FinanceSummary {
   commercial_share: number
   bd_revenue: number
   success_reward: number
+  event_income: number
   penalty: number
   costs: Partial<Record<V4WorkCostCategory, number>>
   total_costs: number
@@ -301,13 +302,13 @@ const isV4ChannelRevenue = (value: unknown): value is V4ChannelRevenue => exactF
   && (value.window === 'bd_dvd' ? value.owner === 'company' : value.owner === 'committee_pool')
 
 const isV4FinanceSummary = (value: unknown): value is V4FinanceSummary => exactFields(value,
-  ['contract_received', 'contract_refund', 'investment_paid', 'commercial_share', 'bd_revenue', 'success_reward', 'penalty', 'costs', 'total_costs', 'profit'])
+  ['contract_received', 'contract_refund', 'investment_paid', 'commercial_share', 'bd_revenue', 'success_reward', 'event_income', 'penalty', 'costs', 'total_costs', 'profit'])
   && integer(value.contract_received) && integer(value.contract_refund) && integer(value.investment_paid) && integer(value.commercial_share)
-  && integer(value.bd_revenue, 0, value.commercial_share as number) && integer(value.success_reward) && integer(value.penalty)
+  && integer(value.bd_revenue, 0, value.commercial_share as number) && integer(value.success_reward) && integer(value.event_income) && integer(value.penalty)
   && isRecord(value.costs) && Object.entries(value.costs).every(([category, amount]) => choice(category, V4_WORK_COST_CATEGORIES) && integer(amount))
   && integer(value.total_costs) && value.total_costs === Object.values(value.costs).reduce<number>((sum, amount) => sum + (amount as number), 0)
   && signed(value.profit) && value.profit === safeIntegerFromBigInt(BigInt(value.contract_received) - BigInt(value.contract_refund)
-    + BigInt(value.commercial_share) + BigInt(value.success_reward) - BigInt(value.investment_paid) - BigInt(value.total_costs))
+    + BigInt(value.commercial_share) + BigInt(value.success_reward) + BigInt(value.event_income) - BigInt(value.investment_paid) - BigInt(value.total_costs))
 
 const isV4EpisodeRecord = (value: unknown): value is V4EpisodeRecord => exactFields(value, ['id', 'quality']) && isText(value.id) && isV4Quality(value.quality)
 const isV4TeamMember = (value: unknown): value is V4TeamMember => {
@@ -361,7 +362,7 @@ export const isV4WorkRecord = (value: unknown): value is V4WorkRecord => {
   const committeePool = value.channel_breakdown.filter(({ window }) => window !== 'bd_dvd').reduce((sum, line) => sum + line.net, 0)
   if (committeePool !== value.committee_pool) return false
   if (value.investor_share !== committeePool - (value.finance_summary.commercial_share - value.bd_revenue)) return false
-  if (value.finance_summary.commercial_share + value.finance_summary.success_reward !== value.company_received) return false
+  if (value.finance_summary.commercial_share + value.finance_summary.success_reward + value.finance_summary.event_income !== value.company_received) return false
   return true
 }
 

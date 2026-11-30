@@ -682,6 +682,16 @@ void from_json(const Json& j, GameState& value) {
     value.events = j.contains("events") ? j.at("events").get<EventState>() : EventState{};
     value.finance = j.at("finance").get<Finance>();
     value.archive = j.value("archive", Json::object());
+    // DEC-EVENT-004：旧档的 finance_summary 没有 event_income，读档时补 0。
+    // 只补派生汇总字段，不改其他归档字段、不追溯改写磁盘存档。
+    if (value.archive.is_object() && value.archive.contains("works") && value.archive.at("works").is_array()) {
+        for (auto& record : value.archive["works"]) {
+            if (!record.is_object() || !record.contains("finance_summary")) continue;
+            if (!record.at("finance_summary").is_object()) continue;
+            auto& finance = record["finance_summary"];
+            if (!finance.contains("event_income")) finance["event_income"] = 0;
+        }
+    }
 }
 
 // ---------------- 查询 ----------------

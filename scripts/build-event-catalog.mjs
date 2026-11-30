@@ -36,4 +36,18 @@ const char* embedded_event_cards() {
 }  // namespace apc::v4::event
 `
 writeFileSync(target, output)
+
+// 前端只读展示元数据：由同一份内容卡生成，不进入 GameState，也不参与存档哈希。
+// C++ 仍是运行时唯一权威；这里只给工作台展示 description/foreshadow/category/polarity/tier。
+const displayTarget = 'apps/web/src/copy/eventCards.generated.json'
+const display = sorted.map((card) => ({
+  id: card.id,
+  description: card.description,
+  foreshadow: typeof card.foreshadow === 'string' ? card.foreshadow : '',
+  category: card.category,
+  polarity: card.polarity,
+  tier: card.tier,
+}))
+writeFileSync(displayTarget, `${JSON.stringify(display, null, 2)}\n`)
 console.log(`事件内容已打包：${sorted.length} 张卡 -> ${target}`)
+console.log(`事件展示元数据已生成：${display.length} 张卡 -> ${displayTarget}`)

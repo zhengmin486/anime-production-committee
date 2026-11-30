@@ -3,7 +3,7 @@ import { useGameStoreV4 } from '../stores/gameStoreV4'
 import { commercialRecordsV4 } from '../services/gameV4'
 import { companyReputationProfile, type V4CommercialRecords, type V4CompanyResult, type V4CooperationMode, type V4TeamMember, type V4WorkRecord } from '../types/gameV4'
 import { V4_ABILITIES, V4_FACILITY_EXPANSION_CAPACITIES, V4_FACILITY_EXPANSION_MAX_LEVEL, V4_FACILITY_EXPANSION_MAINTENANCE, V4_FACILITY_EXPANSION_UPGRADE_COSTS, facilityExpansionLevel, type V4GameState, type V4JsonObject, type V4Project, type V4Staff, type V4WeekReport, type V4WorkItem } from '../types/gameV4State'
-import { abilityNames, bench, channelNames, committeeStatusNames, companyEndingNames, companyStatusNames, deliveryOutcomeNames, effortNames, endReasonNames, evalModelStatusNames, evaluationLabels, eventNames, experience, fmt, genreNames, heatLevelNames, ledgerNames, modeNames, money, offerOriginNames, outsourceModeNames, outsourcePolicyNames, pick, priorityNames, rejectReason, roleNames, scaleNames, signedMoney, sourceNames, studioText, styleNames, talentNames, thousandRate, workItemNames, workProgressStatusNames } from '../copy'
+import { abilityNames, bench, channelNames, committeeStatusNames, companyEndingNames, companyStatusNames, deliveryOutcomeNames, effortNames, endReasonNames, evalModelStatusNames, evaluationLabels, eventCardOf, eventCategoryNames, eventNames, eventPolarityNames, eventTierNames, experience, fmt, genreNames, heatLevelNames, ledgerNames, modeNames, money, offerOriginNames, outsourceModeNames, outsourcePolicyNames, pick, priorityNames, rejectReason, roleNames, scaleNames, signedMoney, sourceNames, studioText, styleNames, talentNames, thousandRate, workItemNames, workProgressStatusNames } from '../copy'
 import './V4Workbench.css'
 
 const number = (value: unknown) => Number(value ?? 0)
@@ -193,10 +193,19 @@ export default function V4Workbench() {
         <div className="v4-subheading"><h3 id="event-title">{bench.event.title}</h3><span>{fmt(bench.event.count, { count: game.events.pending.length })}</span></div>
         {game.events.pending.length === 0 ? <p className="v4-empty">{bench.event.empty}</p> : game.events.pending.map((event) => {
           const unaffordable = event.options.length > 0 && event.options.every((option) => option.cost > game.finance.balance)
+          const card = eventCardOf(event.event_id)
+          const description = event.escalated && event.escalation ? event.escalation.description : card?.description
           return <article className="v4-event" key={`${event.work_id}.${event.event_id}`}>
             <div>
               <span className="v4-tag">{game.works.find((work) => work.id === event.work_id)?.offer.name ?? bench.workUnknown}</span>
               <h4>{label(eventNames, event.event_id, studioText(event.name))}</h4>
+              <p className="v4-event-meta">{fmt(bench.event.meta, {
+                category: pick(eventCategoryNames, card?.category, bench.event.unknown),
+                polarity: pick(eventPolarityNames, card?.polarity, bench.event.unknown),
+                tier: pick(eventTierNames, card?.tier, bench.event.unknown),
+              })}</p>
+              {description && <p className="v4-event-desc">{studioText(description)}</p>}
+              {event.viewed && card?.foreshadow && <p className="v4-event-foreshadow">{fmt(bench.event.foreshadow, { text: studioText(card.foreshadow) })}</p>}
               {event.source_partner_name && event.source_channel && <p className="v4-event-source">{fmt(bench.event.fromMember, { name: event.source_partner_name, channel: label(channelNames, event.source_channel) })}</p>}
               <p>{fmt(bench.event.triggerLine, { week: event.triggered_week, expires: event.expires_week !== null ? fmt(bench.event.expiresBefore, { week: event.expires_week }) : '', viewed: event.viewed ? bench.event.viewed : bench.event.unviewed })}</p>
               {!event.viewed && <button className="v4-button" disabled={busy || game.company.status !== 'running'} onClick={() => store.command('view_event', { work_id: event.work_id, event_id: event.event_id })}>{bench.event.view}</button>}

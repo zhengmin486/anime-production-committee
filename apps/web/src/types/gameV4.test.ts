@@ -32,7 +32,7 @@ function work(): V4WorkRecord {
     quality_score: 70, rating: 'B', commercial_revenue: 100, bd_gross: 100, bd_revenue: 50, committee_pool: 0,
     investor_share: 0, company_received: 50,
     finance_summary: {
-      contract_received: 1000, contract_refund: 0, investment_paid: 0, commercial_share: 50, bd_revenue: 50, success_reward: 0,
+      contract_received: 1000, contract_refund: 0, investment_paid: 0, commercial_share: 50, bd_revenue: 50, success_reward: 0, event_income: 0,
       penalty: 0, costs: { production: 100 }, total_costs: 100, profit: 950
     },
     channel_breakdown: [{
@@ -425,7 +425,7 @@ describe('v4 完整 WorkRecord 契约', () => {
     value.company_received = maximum - 1
     value.finance_summary = {
       contract_received: maximum, contract_refund: 0, investment_paid: maximum, commercial_share: maximum - 1,
-      bd_revenue: 0, success_reward: 0, penalty: 0, costs: { production: maximum - 1 }, total_costs: maximum - 1, profit: 0,
+      bd_revenue: 0, success_reward: 0, event_income: 0, penalty: 0, costs: { production: maximum - 1 }, total_costs: maximum - 1, profit: 0,
     }
     value.channel_breakdown = [{
       window: 'domestic_streaming', potential: maximum - 1, quality_factor: 1000, heat_factor: 1000, reputation_factor: 1000,

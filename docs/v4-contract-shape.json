@@ -635,6 +635,7 @@
       "contract_refund",
       "development",
       "distribution",
+      "event_income",
       "events",
       "extension",
       "investment_paid",
@@ -647,6 +648,7 @@
       "temporary"
     ],
     "categories_produced": [
+      "event_income",
       "events",
       "operations",
       "production",
@@ -943,6 +945,7 @@
       "contract_received",
       "contract_refund",
       "costs",
+      "event_income",
       "investment_paid",
       "penalty",
       "profit",
@@ -2093,7 +2096,7 @@
     "series_source": "OfferSnapshot.ip_id -> Project.ip_id -> WorkRecord.ip_id -> Archive.series",
     "series_write": "completed/deadline/company_closed 交付结算与 WorkRecord 同次原子提交；aborted 保留 WorkRecord 但不写 series",
     "series_title": "首次交付冻结；同 IP 续作只追加 works 并更新 last_week",
-    "profit_formula": "contract_received - contract_refund + commercial_share + success_reward - investment_paid - total_costs",
+    "profit_formula": "contract_received - contract_refund + commercial_share + success_reward + event_income - investment_paid - total_costs",
     "cost_categories_are_dynamic_subset": true,
     "allowed_cost_categories": [
       "salary",

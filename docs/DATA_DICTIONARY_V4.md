@@ -206,11 +206,12 @@ GameState {
 | 项目制作 | `w{week}.production.{work_id}` | `production` | work_id | 强度值 |
 | 定金锁定（lock_offer） | `w{week}.production.{offer_id}.deposit` | `production` | null | 定金锁定（到期不退） |
 | 事件选项 `cost` | `w{week}.event.{event_id}.{work_id}` | `events` | work_id | 事件 id |
-| 事件 `funds` 效果 | `w{week}.event.{event_id}.{work_id}.e{effectIndex}` | `events` | work_id | 事件 id |
+| 事件 `funds` 效果（负值） | `w{week}.event.{event_id}.{work_id}.e{effectIndex}` | `events` | work_id | 事件 id |
+| 事件 `funds` 效果（正值，DEC-EVENT-004） | `w{week}.event.{event_id}.{work_id}.e{effectIndex}` | `event_income` | work_id | 事件 id |
 
 - 同一命令内所有 id 全局唯一（INV-02，`claim_id`）。
-- 路径段用单数 `event`，category 用复数 `events`，登记 D-08。
-- DA §7.5 冻结 14 个当前 category；当前 v4 已产出 `salary/operations/production/temporary/events/contract_received/investment_paid/commercial_share_received/success_reward_received/penalty/distribution`。临时员工签约费与周薪走 `temporary` 并通过 `work_id` 归因合同项目，不复用核心 `salary`。BD 公司所得与委员会净池份额均记 `commercial_share_received`，靠 `memo` 区分。
+- 路径段用单数 `event`；支出 category 用复数 `events`，正向事件收入用单数语义类目 `event_income`，登记 D-08。
+- DA §7.5 冻结 14 个当前 category；DEC-EVENT-004 兼容扩展 `event_income`。当前 v4 已产出 `salary/operations/production/temporary/events/event_income/contract_received/investment_paid/commercial_share_received/success_reward_received/penalty/distribution`。临时员工签约费与周薪走 `temporary` 并通过 `work_id` 归因合同项目，不复用核心 `salary`。BD 公司所得与委员会净池份额均记 `commercial_share_received`，靠 `memo` 区分。
 - 定金锁定与签约抵扣必须继续使用 `investment_paid` 与 `contract_received` 两笔立项账，`deposit_paid` 只是 Market 对账快照，不是第二本账。定金在 `lock_offer` 时以 `production` 流水一次性入账；锁定期内 `start_work` 的 `investment_paid` 流水按抵扣后差额入账，不重复计支出、不新增退款流水。
 
 ### 3.8 `EventState`
@@ -241,7 +242,7 @@ GameState {
 | 时间与结论 | `start_week, end_week, end_reason, status, forced, gate_completion_permille, aborted_week, penalty_paid` | 0..520 且不倒退；end_reason 为 completed/deadline/company_closed/aborted；status 为 DELIVERED/ABORTED；completed 必须 forced=false 且完成度=1000；aborted 必须 status=ABORTED、aborted_week=end_week，非 aborted 的 aborted_week=null；penalty_paid 必须等于 finance_summary.penalty |
 | 质量 | `quality, quality_score, rating` | quality 为 `{dims{六维}, mean}`，六维与均值均为 0..105 整数，均值四舍五入；`quality_score=Q_final`，范围 0..105；rating 按 S≥85/A≥75/B≥65/C≥50/D 分档 |
 | 商业汇总 | `commercial_revenue, bd_gross, bd_revenue, committee_pool, investor_share, company_received` | 非负整数；由 `channel_breakdown` 精确对账 |
-| 财务 | `finance_summary` | 根字段为 contract_received/contract_refund/investment_paid/commercial_share/bd_revenue/success_reward/penalty/costs/total_costs/profit；costs 是允许类目的动态子集 |
+| 财务 | `finance_summary` | 根字段为 contract_received/contract_refund/investment_paid/commercial_share/bd_revenue/success_reward/event_income/penalty/costs/total_costs/profit；costs 是允许类目的动态子集 |
 | 明细与快照 | `channel_breakdown, episodes, team, outsourcing_summary, rules_status` | channel 窗口不重复；episodes 非空且 id 不重复；team 的 id/name/role 快照 id 不重复；outsourcing_summary 固定 `{contracts,failed,points,spend}` 且 `failed≤contracts`、`spend=costs.outsourcing`；rules_status 当前固定 placeholder |
 
 **105 分边界已实现**：`quality_score=Q_final∈[0,105]` 与 `quality_factor≤1040` 在 Runtime、Archive 校验、TypeScript exactFields 和浏览器读模型中一致；`CompanyResult.best_work.quality_score` 使用同一标尺，超过 105 拒绝。Archive 展示分按契约截顶 100，内部质量分不截断。
@@ -251,9 +252,9 @@ GameState {
 - `Σrevenue = commercial_revenue`，`Σcompany_received = finance_summary.commercial_share`。
 - BD 的 `Σgross=bd_gross`、`Σnet=bd_revenue`；非 BD 的 `Σnet=committee_pool`。
 - `investor_share = committee_pool - (commercial_share - bd_revenue)`。
-- `company_received = commercial_share + success_reward`。
-- `Σcosts = total_costs`；允许类目为 salary/production/temporary/outsourcing/events/extension/distribution/penalty/development，不要求全部出现。
-- `profit = contract_received - contract_refund + commercial_share + success_reward - investment_paid - total_costs`。penalty 已计入 costs 时不再重复扣除。C++ 以有符号 int64 安全逐次减法对账，拒绝中间下溢或回绕；TypeScript 以 BigInt 计算中间值，但只接受 JS 安全整数载荷。
+- `company_received = commercial_share + success_reward + event_income`。
+- `Σcosts = total_costs`；允许类目为 salary/production/temporary/outsourcing/events/extension/distribution/penalty/development，不要求全部出现；`event_income` 是收入类目，不进 costs。
+- `profit = contract_received - contract_refund + commercial_share + success_reward + event_income - investment_paid - total_costs`。penalty 已计入 costs 时不再重复扣除。C++ 以有符号 int64 安全逐次减法对账，拒绝中间下溢或回绕；TypeScript 以 BigInt 计算中间值，但只接受 JS 安全整数载荷。
 
 `episodes[]` 当前固定为 `{id, quality}`；`team[]` 必填 `{id,name,role}`，并可带完整的 `{employment,abilities,is_supervisor}` 详情，角色枚举与项目岗位快照一致，接受旧七岗位代码以及 DEC-STAFF-006 的八职业身份（作画/演出/脚本/摄影/监督/音乐/声优/美术），id 不重复。`employment` 仅 `core/temporary`，`abilities` 固定为 planning/direction/drawing/animation/management/postproduction 六键且取值 0–100；`is_supervisor` 表示“曾任或当前担任该项目监督”，因此允许多名历史成员为 true。旧三字段 `team[]` 保持合法，三个详情字段必须同时出现或同时缺失；旧档缺详情时 UI 显示“旧档未记录”，不得反推能力或监督身份。完整键树见 `docs/v4-contract-shape.json`，TypeScript 守卫见 `apps/web/src/types/gameV4.ts`，不得用 v3 WorkRecord 代替。
 
@@ -293,7 +294,7 @@ v4 `CompanyResult` 固定 15 个根字段：`reason/weeks/final_funds/net_cash_c
 
 返回根固定为 `{as_of_week, records, totals, net_cash_change}`。`records` 严格保持 Archive 顺序，每项固定 14 字段：`work_id/name/mode/start_week/end_week/end_reason/forced/completed/gross_revenue/company_revenue/project_profit/cumulative_gross_revenue/cumulative_company_revenue/cumulative_project_profit`；`totals` 固定 6 字段：`total_projects/completed_projects/unfinished_projects/gross_revenue/company_revenue/project_profit`。
 
-- `gross_revenue = Σ WorkRecord.commercial_revenue`；`company_revenue = Σ finance_summary.commercial_share`，**不得**使用含成功奖励的 `company_received`。
+- `gross_revenue = Σ WorkRecord.commercial_revenue`；`company_revenue = Σ finance_summary.commercial_share`，**不得**使用含成功奖励或事件收入的 `company_received`。
 - `project_profit = Σ finance_summary.profit`；正常完成口径与 `CompanyResult.commercial` 相同，即 `end_reason != "aborted" && !forced`。
 - 三个 `cumulative_*` 字段是截至该 Archive 条目的精确整数累计；最后一条等于 `totals`，空档全部为 0。累计使用 C++ checked add，任一级 int64 溢出即整次拒绝。
 - `net_cash_change = finance.balance - finance.opening_funds`，只是全周期公司现金指标，不虚构逐作品现金余额。Archive 仍是项目归因，Finance 仍是唯一现金权威。

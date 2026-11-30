@@ -60,7 +60,7 @@ const endedWork = (): V4WorkRecord => ({
   quality_score: 70, rating: 'B', commercial_revenue: 100, bd_gross: 100, bd_revenue: 100, committee_pool: 0,
   investor_share: 0, company_received: 100,
   finance_summary: {
-    contract_received: 1000, contract_refund: 0, investment_paid: 0, commercial_share: 100, bd_revenue: 100, success_reward: 0,
+    contract_received: 1000, contract_refund: 0, investment_paid: 0, commercial_share: 100, bd_revenue: 100, success_reward: 0, event_income: 0,
     penalty: 0, costs: { production: 900 }, total_costs: 900, profit: 200,
   },
   channel_breakdown: [{
@@ -219,6 +219,22 @@ it('未查看现场异常会阻塞推进，覆盖存档必须显式确认', asyn
   expect(screen.getByRole('heading', { name: '进度滑坡' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '看看怎么回事' }))
   expect(mocks.store.command).toHaveBeenCalledWith('view_event', { work_id: 'work_01', event_id: 'schedule_slip' })
+})
+
+it('现场异常展示内容卡的描述、类别与迹象，不改动存档形状', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.events.pending.push({
+    event_id: 'schedule_slip', name: '进度滑坡', work_id: 'work_01', triggered_week: 4,
+    expires_week: null, cooldown_weeks: 0, once_per_project: false, viewed: true, options: [],
+    timeout_option_id: '', escalated: false, escalation: null,
+  })
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外注/ }))
+  expect(screen.getByText('工期 · 麻烦 · 常规')).toBeInTheDocument()
+  expect(screen.getByText('离交付只剩三周，作画进度明显落后于计划。')).toBeInTheDocument()
+  expect(screen.getByText('此前迹象：上周的完成量只达到计划的一半。')).toBeInTheDocument()
 })
 
 it('已查看异常不再阻塞推进，现金不足的选项不可点击', async () => {

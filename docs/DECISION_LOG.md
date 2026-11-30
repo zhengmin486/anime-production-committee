@@ -1290,3 +1290,15 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 - 员工六维字段只允许使用冻结枚举：planning、direction、drawing、animation、management、postproduction。
 - script、art、post 等不是 Schema 字段，不得写入数据结构、接口、运行时或正式能力映射表。
 - 已有工作项能力映射中出现上述别名的部分必须逐项修正为冻结字段；在负责人给出的正式映射表落实前，不得由实现者自行猜测替换关系，也不得改变既有数值结果。
+
+### DEC-EVENT-004｜事件正向 funds 收入分类（M0 §13 变更说明）
+
+**状态：已裁决并实现。属于决策变更，替代 #53 关闭评论中「事件 funds 只能为负」的口径；extension 选项仍按 #122 保持禁用。**
+
+- 事件效果 `funds > 0` 允许，按符号自动归入新账目类目 `event_income`；`EffectSpec`、`PendingEvent` 和存档中的事件形状不变，不新增周数或费用载荷。
+- 单次 `funds` 绝对值上限为 2,000,000；公司级事件与项目级事件同口径。正值与负值共用流水 id 模式 `w{week}.event.{event_id}.{work_id}.e{effectIndex}`，正值 `work_id` 取事件来源项目，`memo` 取事件 id。
+- 项目结算时按 `work_id` 汇总 `event_income`，写入 `WorkRecord.finance_summary.event_income`，并进入 `company_received` 与 `profit`；Archive 精确对账同步纳入该字段。`commercial_received` 等既有收入语义不变。
+- 旧档兼容：`from_json` 读入 Archive 时为缺少 `event_income` 的 `finance_summary` 补 0；不追溯改写磁盘存档。新生成 Archive 必须带该字段。
+- 现有形状无法合理表达的原因：复用 `success_reward` 会破坏 INV-17 的来源约束；只写现金流水不归因项目，Archive 利润会漏账；新增事件效果载荷会改变存档形状。按符号分类是最小充分修补。
+- 影响范围：`event.cpp` 内容校验、`runtime.cpp` 事件结算与 Archive、`model.cpp` 旧档补 0、TypeScript 读模型与测试、`docs/v4-contract-shape.json`、数据字典和事件内容构建校验。
+- 验收口径：事件构建校验接受绝对值不超过 2,000,000 的正负 `funds`，拒绝超限；正向入账后现金、项目利润、`company_received` 与 Archive 对账一致；缺少新字段的旧档可读；工作台定向测试与类型检查通过。

@@ -144,11 +144,9 @@ std::vector<OptionSpec> parse_options(const Json& raw, const char* key, const st
                         effect.scope != "instant") {
                         checker.fail(id, ep + ".scope", effect.target + " 只能即时结算");
                     }
-                    if (effect.target == "funds" && effect.value > 0) {
-                        checker.fail(id, ep + ".value", "事件收入分类未定：funds 只能为负");
-                    }
-                    if (effect.target == "funds" && effect.value < -2000000) {
-                        checker.fail(id, ep + ".value", "单次扣款不能超过 2,000,000");
+                    // DEC-EVENT-004：正负 funds 对称上限；正值按符号归入 event_income 账目类目。
+                    if (effect.target == "funds" && (effect.value > 2000000 || effect.value < -2000000)) {
+                        checker.fail(id, ep + ".value", "单次资金变动绝对值不能超过 2,000,000");
                     }
                     option.effects.push_back(effect);
                 }
@@ -325,9 +323,7 @@ bool parse_card(const Json& raw, Checker& checker, std::set<std::string>& ids, E
                 if (effect.target == "quality" || effect.target == "work_done") {
                     checker.fail(id, "scope", "公司级事件不得写 quality/work_done");
                 }
-                if (effect.target == "funds" && effect.value > 0) {
-                    checker.fail(id, "scope", "公司级事件不得正向加钱");
-                }
+                // DEC-EVENT-004 已定义正向 funds 的 event_income 分类；公司级事件也按同一口径入账。
             }
         }
     }

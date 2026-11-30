@@ -149,6 +149,9 @@
 .v4-event { display: grid; grid-template-columns: minmax(180px, .6fr) minmax(0, 1.4fr); gap: 30px; margin-top: 12px; padding: 22px; border-left: 4px solid var(--v4-accent); background: var(--v4-accent-soft); }
 .v4-event h4 { margin: 4px 0; font-size: 20px; }
 .v4-event p { margin: 0; color: var(--v4-muted); font-size: 10px; }
+.v4-event p.v4-event-meta { margin-bottom: 6px; color: var(--v4-accent); }
+.v4-event p.v4-event-desc { margin-bottom: 8px; color: var(--v4-ink); font-size: 12px; line-height: 1.65; }
+.v4-event p.v4-event-foreshadow { margin-bottom: 8px; font-size: 10px; font-style: italic; }
 .v4-event-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .v4-event-options .v4-button { align-items: start; flex-direction: column; gap: 3px; text-align: left; }
 .v4-event-options small { color: var(--v4-muted); font-size: 10px; }

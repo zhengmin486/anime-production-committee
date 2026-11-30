@@ -1322,11 +1322,11 @@ bool archive_work_record(const Json& record, std::int64_t company_week,
         }
     }
     if (!archive_exact_fields(finance, {"contract_received", "contract_refund", "investment_paid", "commercial_share", "bd_revenue",
-                                        "success_reward", "penalty", "costs", "total_costs", "profit"})) {
+                                        "success_reward", "event_income", "penalty", "costs", "total_costs", "profit"})) {
         error("INV-22 archive.works[].finance_summary 根字段缺失或含未知字段: " + id);
         return false;
     }
-    for (const char* key : {"contract_received", "contract_refund", "investment_paid", "commercial_share", "bd_revenue", "success_reward", "penalty", "total_costs"}) {
+    for (const char* key : {"contract_received", "contract_refund", "investment_paid", "commercial_share", "bd_revenue", "success_reward", "event_income", "penalty", "total_costs"}) {
         if (!archive_integer(finance.at(key), 0)) { error("INV-22 archive.works[].finance_summary." + std::string(key) + " 必须为非负整数"); return false; }
     }
     if (finance.at("penalty").get<std::int64_t>() != record.at("penalty_paid").get<std::int64_t>()) {
@@ -1358,6 +1358,7 @@ bool archive_work_record(const Json& record, std::int64_t company_week,
     }
     auto commercial_share = finance.at("commercial_share").get<std::int64_t>();
     const auto success_reward = finance.at("success_reward").get<std::int64_t>();
+    const auto event_income = finance.at("event_income").get<std::int64_t>();
     const auto total_costs = finance.at("total_costs").get<std::int64_t>();
     auto investment_paid = finance.at("investment_paid").get<std::int64_t>();
     auto contract_received = finance.at("contract_received").get<std::int64_t>();
@@ -1365,6 +1366,7 @@ bool archive_work_record(const Json& record, std::int64_t company_week,
     auto invested_cost = investment_paid;
     auto contract_total = contract_received;
     if (!archive_add(contract_received, commercial_share) || !archive_add(contract_received, success_reward)
+        || !archive_add(contract_received, event_income)
         || !archive_add(invested_cost, total_costs) || !archive_add(contract_total, contract_refund)) {
         error("INV-22 archive.works[].finance_summary 对账溢出: " + id);
         return false;
@@ -1375,7 +1377,8 @@ bool archive_work_record(const Json& record, std::int64_t company_week,
         && archive_subtract(expected_profit, investment_paid) && archive_subtract(expected_profit, total_costs)
         && finance.at("profit").get<std::int64_t>() == expected_profit;
     if (costs_sum != total_costs || !profit_matches
-        || !archive_add(company_total, success_reward) || company_total != record.at("company_received").get<std::int64_t>()) {
+        || !archive_add(company_total, success_reward) || !archive_add(company_total, event_income)
+        || company_total != record.at("company_received").get<std::int64_t>()) {
         error("INV-22 archive.works[].finance_summary 对账失败: " + id);
         return false;
     }
@@ -3955,8 +3958,14 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
         cost_breakdown[entry.category] = cost_breakdown.value(entry.category, static_cast<std::int64_t>(0)) + amount;
         total_costs += amount;
     }
+    // DEC-EVENT-004：事件正向收入按来源项目归因，进入该项目 Archive 汇总。
+    std::int64_t event_income = 0;
+    for (const auto& entry : state.finance.entries) {
+        if (!entry.work_id || *entry.work_id != work_id || entry.category != "event_income" || entry.amount <= 0) continue;
+        event_income += entry.amount;
+    }
     const std::int64_t investment_paid = work.investment.value("paid", static_cast<std::int64_t>(0));
-    const std::int64_t profit = budget - contract_refund + company_revenue - investment_paid - total_costs;
+    const std::int64_t profit = budget - contract_refund + company_revenue + event_income - investment_paid - total_costs;
 
     // 外包归因（DEC-VENDOR-003 的终态：项目结清时把合同聚合成一份履历快照，
     // 保留"花多少、坏了几分、交出多少点"，随后合同实体仍随项目删除）。
@@ -3998,13 +4007,14 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
                        {"bd_revenue", bd_revenue},
                        {"committee_pool", committee_pool},
                        {"investor_share", investor_share},
-                       {"company_received", company_revenue},
+                       {"company_received", company_revenue + event_income},
                        {"finance_summary", Json{{"contract_received", budget},
                                                 {"contract_refund", contract_refund},
                                                 {"investment_paid", investment_paid},
                                                 {"commercial_share", company_share + bd_revenue},
                                                 {"bd_revenue", bd_revenue},
                                                 {"success_reward", reward},
+                                                {"event_income", event_income},
                                                 {"penalty", penalty},
                                                 {"costs", cost_breakdown},
                                                 {"total_costs", total_costs},
@@ -6084,6 +6094,15 @@ bool apply_event_effects(GameState& state, Project& work, const std::vector<Effe
             for (Staff* member : targets) {
                 if (!kernel::apply_staff_effect(*member, effect.target, effect.value)) return false;
             }
+            continue;
+        }
+        if (effect.target == "funds" && effect.value > 0) {
+            // DEC-EVENT-004：正向资金走独立收入类目，仍归因事件来源项目，参与 Archive 对账。
+            const std::int64_t amount = effect.value;
+            if (!checked_add(state.finance.balance, amount)) return false;
+            state.finance.entries.push_back(LedgerEntry{
+                "w" + std::to_string(week) + ".event." + event_id + "." + work.id + ".e" + std::to_string(index),
+                week, work.id, "event_income", amount, std::nullopt, event_id});
             continue;
         }
         if (effect.target == "funds" && effect.value < 0) {

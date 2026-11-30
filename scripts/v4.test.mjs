@@ -1349,8 +1349,11 @@ test('事件内容：非法卡被拒绝并定位到卡片与字段', () => {
   const unknownTarget = validate([{ ...card, options: [{ ...card.options[0], effects: [{ scope: 'instant', target: 'luck', value: 1 }] }] }])
   assert.ok(unknownTarget.issues.some((issue) => issue.field === 'options[0].effects[0].target'))
 
+  // DEC-EVENT-004：正负 funds 对称放行，超限整卡拒绝。
   const fundsGain = validate([{ ...card, options: [{ ...card.options[0], effects: [{ scope: 'instant', target: 'funds', value: 100 }] }] }])
-  assert.ok(fundsGain.issues.some((issue) => issue.field === 'options[0].effects[0].value'))
+  assert.equal(fundsGain.ok, true)
+  const fundsOverflow = validate([{ ...card, options: [{ ...card.options[0], effects: [{ scope: 'instant', target: 'funds', value: 2000001 }] }] }])
+  assert.ok(fundsOverflow.issues.some((issue) => issue.field === 'options[0].effects[0].value'))
 
   const missingLabel = validate([{ ...card, options: [{ ...card.options[0], label: '' }] }])
   assert.ok(missingLabel.issues.some((issue) => issue.field === 'options[0].label'))
@@ -1369,7 +1372,7 @@ test('事件内容：非法卡被拒绝并定位到卡片与字段', () => {
   const companyQuality = { ...card, scope: 'company', options: [{ ...card.options[0], effects: [{ scope: 'instant', target: 'quality', value: -1 }] }] }
   assert.ok(validate([companyQuality]).issues.some((issue) => issue.field === 'scope'))
   const companyFunds = { ...card, scope: 'company', options: [{ ...card.options[0], effects: [{ scope: 'instant', target: 'funds', value: 1 }] }] }
-  assert.ok(validate([companyFunds]).issues.some((issue) => issue.field === 'scope'))
+  assert.equal(validate([companyFunds]).ok, true)
 
   const expiry = validate([{ ...card, expires_weeks: 9 }])
   assert.ok(expiry.issues.some((issue) => issue.field === 'expires_weeks'))
@@ -1881,6 +1884,47 @@ test('事件结算：选项 cost 与 funds 效果同周入账时账本 id 不冲
   // 事件支出不得让现金转负，也不得改到另一条 pending
   assert.ok(resolved.finance.balance >= 0)
   assert.equal(resolved.events.pending.length, 1)
+})
+
+test('DEC-EVENT-004：正向 funds 入 event_income 并进入项目 Archive，旧档缺字段补 0', () => {
+  let state = twoProjectsNearDeadline()
+  state = ok('advance_week', { state }).state
+  const event = state.events.pending.find((entry) => entry.work_id === 'work_a')
+  const option = event.options.find((entry) => entry.id === 'accept')
+  option.effects.push({ scope: 'instant', target: 'funds', stage: '', value: 1500 })
+
+  const before = state.finance.balance
+  const resolved = ok('resolve_event', {
+    state: JSON.parse(JSON.stringify(state)),
+    work_id: 'work_a',
+    event_id: 'schedule_slip',
+    option_id: 'accept'
+  }).state
+  assert.equal(resolved.finance.balance, before + 1500)
+  const gains = resolved.finance.entries.filter((entry) => entry.category === 'event_income' && entry.memo === 'schedule_slip')
+  assert.equal(gains.length, 1)
+  assert.equal(gains[0].work_id, 'work_a')
+  assert.equal(gains[0].amount, 1500)
+  assert.match(gains[0].id, /^w\d+\.event\.schedule_slip\.work_a\.e\d+$/)
+  assert.equal(resolved.events.pending.length, 1)
+  const resolvedBoth = ok('resolve_event', {
+    state: resolved,
+    work_id: 'work_b',
+    event_id: 'schedule_slip',
+    option_id: 'accept'
+  }).state
+  assert.equal(resolvedBoth.events.pending.length, 0)
+
+  const closing = ok('end_company', { state: resolvedBoth }).state
+  const settled = ok('finalize_delivery', { state: closing, work_id: 'work_a' }).state
+  const record = settled.archive.works.find((entry) => entry.id === 'work_a')
+  assert.equal(record.finance_summary.event_income, 1500)
+  assert.equal(record.company_received, record.finance_summary.commercial_share + record.finance_summary.success_reward + 1500)
+
+  const legacy = structuredClone(settled)
+  const legacyRecord = legacy.archive.works.find((entry) => entry.id === 'work_a')
+  delete legacyRecord.finance_summary.event_income
+  assert.doesNotThrow(() => ok('hash_state', { state: legacy }))
 })
 
 // ---- M2 项目全链路 + M4 委员会/渠道结算 ----

@@ -66,8 +66,8 @@ function validateOptionList(options, prefix, card, fail) {
       if (['fatigue', 'morale', 'funds'].includes(effect.target) && effect.scope !== 'instant') {
         fail(`${ep}.scope`, `${effect.target} 只能即时结算`)
       }
-      if (effect.target === 'funds' && effect.value > 0) fail(`${ep}.value`, '事件收入分类未定：funds 只能为负')
-      if (effect.target === 'funds' && effect.value < -2000000) fail(`${ep}.value`, '单次扣款不能超过 2,000,000')
+      // DEC-EVENT-004：正负 funds 对称上限；正值按符号归入 event_income 账目类目。
+      if (effect.target === 'funds' && Math.abs(effect.value) > 2000000) fail(`${ep}.value`, '单次资金变动绝对值不能超过 2,000,000')
     })
     // #122：vendor_request 只允许 kind=outsource，三项齐全；悬空引用在运行时按 Vendor 错误码拒绝。
     if (option.vendor_request !== undefined && option.vendor_request !== null) {
@@ -164,7 +164,7 @@ export function validateCard(card, source) {
     for (const option of (Array.isArray(card.options) ? card.options : [])) {
       for (const effect of (Array.isArray(option?.effects) ? option.effects : [])) {
         if (['quality', 'work_done'].includes(effect?.target)) fail('scope', '公司级事件不得写 quality/work_done')
-        if (effect?.target === 'funds' && effect.value > 0) fail('scope', '公司级事件不得正向加钱')
+        // DEC-EVENT-004：公司级正向 funds 按 event_income 入账，不再单独禁止。
       }
     }
   }
