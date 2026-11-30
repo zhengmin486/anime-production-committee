@@ -5748,7 +5748,6 @@ std::string advance_week(const std::string& input) {
                 }
             }
         }
-        }
 
         // ---- 阶段 6：商业窗口、完成与交付收入 ----
         // 已达门槛记 completed；未达门槛按当前进度强制交付（deadline），
