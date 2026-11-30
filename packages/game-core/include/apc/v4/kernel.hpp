@@ -61,6 +61,7 @@ struct ItemAssignment {
 
 struct ItemCandidate {
     std::string item_id;
+    std::string key;             // 工作项类型键，职业资格表按此查询
     std::string ability;         // 该工作项驱动能力（分配期用，避免重复查表）
     std::string episode_id;
     std::string stage_key;

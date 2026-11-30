@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "note": "工作项职业资格表。命中 primary 名单为主责，其余全部为协力；不设不适配档位，任何人都能参与。系数千分比，可在此文件标定后重新生成。",
+  "coefficients": {
+    "primary_permille": 1000,
+    "support_permille": 800
+  },
+  "professions": ["作画", "演出", "脚本", "摄影", "监督", "音乐", "声优", "美术", "后期"],
+  "role_aliases": {
+    "director": "监督",
+    "scriptwriter": "脚本",
+    "animation_director": "演出",
+    "key_animator": "作画",
+    "animator": "作画",
+    "production_manager": "监督",
+    "postproduction": "后期"
+  },
+  "legacy_professions": {
+    "后期": "冻结八职业之外、现存员工卡中实际使用的职业，归入 postproduction 类工作项主责"
+  },
+  "work_items": {
+    "series_composition": ["脚本"],
+    "script": ["脚本"],
+    "storyboard": ["演出", "监督"],
+    "episode_direction_plan": ["演出", "监督"],
+    "editing": ["演出", "监督"],
+    "layout": ["作画"],
+    "key_animation": ["作画"],
+    "animation": ["作画"],
+    "inbetween": ["作画"],
+    "character_design": ["美术"],
+    "art_setting": ["美术"],
+    "background": ["美术"],
+    "art": ["美术"],
+    "coloring": ["美术"],
+    "composite": ["摄影", "后期"],
+    "op_ed": ["摄影", "后期"],
+    "music": ["音乐"],
+    "sound_control": ["音乐", "后期"],
+    "sound_mix": ["音乐", "后期"],
+    "delivery_master": ["摄影", "后期"]
+  }
+}
