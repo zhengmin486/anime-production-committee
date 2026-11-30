@@ -42,7 +42,7 @@ const stateWithWorkItem = (): V4GameState => {
 }
 
 const staff = (id: string): V4Staff => ({
-  id, name: '测试候选', role: 'director', employment: 'core',
+  id, name: '测试候选', role: '作画', employment: 'core',
   abilities: { planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 },
   experience: { planning: 0, direction: 0, drawing: 0, animation: 0, management: 0, postproduction: 0 },
   potential: { planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 },
@@ -93,6 +93,30 @@ it('首次保存与完整读取使用 v4 信封', async () => {
   expect(await saveGameV4(state(0))).toBe('saved')
   expect(await loadGameV4()).toEqual({ state: state(0), rulesVersion: 'v4' })
   expect(await rawRecord()).toEqual({ version: 4, savedAt: expect.any(String), rules_version: 'v4', state: state(0) })
+})
+
+it('设施等级兼容旧存档缺省、往返新值并拒绝越界或小数', async () => {
+  const legacy = state(0)
+  expect(await saveGameV4(legacy)).toBe('saved')
+  expect((await rawRecord() as { state: V4GameState }).state.company.facility_expansion_level).toBeUndefined()
+  expect(await loadGameV4()).toEqual({ state: legacy, rulesVersion: 'v4' })
+
+  const upgraded = state(1)
+  upgraded.company.facility_expansion_level = 3
+  expect(await saveGameV4(upgraded, true)).toBe('saved')
+  expect(await loadGameV4()).toEqual({ state: upgraded, rulesVersion: 'v4' })
+  expect((await rawRecord() as { state: V4GameState }).state.company.facility_expansion_level).toBe(3)
+
+  const before = await rawRecord()
+  for (const level of [-1, 7, 1.5]) {
+    const invalid = state(2)
+    invalid.company.facility_expansion_level = level
+    await expect(saveGameV4(invalid, true)).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
+    expect(await rawRecord()).toEqual(before)
+    await putRawRecord({ version: 4, savedAt: new Date().toISOString(), rules_version: 'v4', state: invalid })
+    await expect(loadGameV4()).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
+    await putRawRecord(before)
+  }
 })
 
 it('占用时默认不覆盖，确认覆盖后返回 saved 而非 occupied', async () => {

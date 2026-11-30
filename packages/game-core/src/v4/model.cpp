@@ -1,6 +1,7 @@
 #include "apc/v4/model.hpp"
 
 #include <algorithm>
+#include <limits>
 
 namespace apc::v4 {
 
@@ -45,9 +46,17 @@ std::array<int, kAbilityCount> abilities_from_json(const Json& value) {
     std::array<int, kAbilityCount> values{};
     if (!value.is_object()) return values;
     for (int i = 0; i < kAbilityCount; ++i) {
-        if (value.contains(kAbilities[i]) && value.at(kAbilities[i]).is_number_integer()) {
-            values[i] = value.at(kAbilities[i]).get<int>();
+        if (!value.contains(kAbilities[i]) || !value.at(kAbilities[i]).is_number_integer()) continue;
+        const auto& number = value.at(kAbilities[i]);
+        if (number.is_number_unsigned()) {
+            if (number.get<std::uint64_t>() > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) {
+                throw Json::out_of_range::create(302, "v4 能力数值超出 int 范围", nullptr);
+            }
+        } else if (number.get<std::int64_t>() < std::numeric_limits<int>::min() ||
+                   number.get<std::int64_t>() > std::numeric_limits<int>::max()) {
+            throw Json::out_of_range::create(302, "v4 能力数值超出 int 范围", nullptr);
         }
+        values[i] = number.get<int>();
     }
     return values;
 }
@@ -96,24 +105,93 @@ void to_json(Json& j, const Company& value) {
              {"status", value.status},
              {"end_reason", value.end_reason ? Json(*value.end_reason) : Json(nullptr)},
              {"reputation", value.reputation},
-             {"reputation_log", log}};
+             {"reputation_log", log},
+             {"facility_expansion_level", value.facility_expansion_level}};
 }
 
 void from_json(const Json& j, Company& value) {
-    value.id = j.value("id", std::string{});
-    value.name = j.value("name", std::string{});
-    value.founded_week = j.value("founded_week", 0);
-    value.week = j.value("week", 0);
-    value.status = j.value("status", std::string{"running"});
-    if (j.contains("end_reason") && j.at("end_reason").is_string()) value.end_reason = j.at("end_reason").get<std::string>();
-    else value.end_reason.reset();
-    value.reputation = j.value("reputation", static_cast<std::int64_t>(0));
-    value.reputation_log.clear();
-    if (j.contains("reputation_log") && j.at("reputation_log").is_array()) {
-        for (const auto& entry : j.at("reputation_log")) {
-            value.reputation_log.push_back(ReputationLog{entry.value("week", 0), entry.value("reason", std::string{}),
-                                                         entry.value("delta", 0), entry.value("after", static_cast<std::int64_t>(0))});
+    if (!j.is_object()) throw Json::type_error::create(302, "company 必须是对象", nullptr);
+    for (const char* key : {"id", "name", "founded_week", "week", "status", "end_reason", "reputation", "reputation_log"}) {
+        if (!j.contains(key)) throw Json::type_error::create(302, std::string("company 缺少必填字段: ") + key, nullptr);
+    }
+    for (const auto& field : j.items()) {
+        const std::string& key = field.key();
+        if (key != "id" && key != "name" && key != "founded_week" && key != "week" && key != "status"
+            && key != "end_reason" && key != "reputation" && key != "reputation_log"
+            && key != "facility_expansion_level") {
+            throw Json::type_error::create(302, "company 含未知字段: " + key, nullptr);
         }
+    }
+    for (const char* key : {"id", "name", "status"}) {
+        if (!j.at(key).is_string()) throw Json::type_error::create(302, std::string("company.") + key + " 必须是字符串", nullptr);
+    }
+    for (const char* key : {"founded_week", "week"}) {
+        if (!j.at(key).is_number_integer()) throw Json::type_error::create(302, std::string("company.") + key + " 必须是整数", nullptr);
+    }
+    if (!j.at("end_reason").is_null() && !j.at("end_reason").is_string()) {
+        throw Json::type_error::create(302, "company.end_reason 必须是字符串或 null", nullptr);
+    }
+    const auto read_i64 = [](const Json& input, const char* key) {
+        if (!input.is_number_integer()) throw Json::type_error::create(302, std::string("company.") + key + " 必须是整数", nullptr);
+        if (input.is_number_unsigned()) {
+            const auto raw = input.get<std::uint64_t>();
+            if (raw > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
+                throw Json::type_error::create(302, std::string("company.") + key + " 超出整数范围", nullptr);
+            }
+            return static_cast<std::int64_t>(raw);
+        }
+        return input.get<std::int64_t>();
+    };
+    value.id = j.at("id").get<std::string>();
+    value.name = j.at("name").get<std::string>();
+    const auto founded_week = read_i64(j.at("founded_week"), "founded_week");
+    const auto week = read_i64(j.at("week"), "week");
+    if (founded_week < std::numeric_limits<int>::min() || founded_week > std::numeric_limits<int>::max()
+        || week < std::numeric_limits<int>::min() || week > std::numeric_limits<int>::max()) {
+        throw Json::type_error::create(302, "company.founded_week/week 超出整数范围", nullptr);
+    }
+    value.founded_week = static_cast<int>(founded_week);
+    value.week = static_cast<int>(week);
+    value.status = j.at("status").get<std::string>();
+    value.end_reason = j.at("end_reason").is_null() ? std::nullopt : std::optional<std::string>(j.at("end_reason").get<std::string>());
+    value.reputation = read_i64(j.at("reputation"), "reputation");
+    if (!j.at("reputation_log").is_array()) throw Json::type_error::create(302, "company.reputation_log 必须是数组", nullptr);
+    value.reputation_log.clear();
+    for (const auto& entry : j.at("reputation_log")) {
+        if (!entry.is_object()) throw Json::type_error::create(302, "company.reputation_log[] 必须是对象", nullptr);
+        for (const char* key : {"week", "reason", "delta", "after"}) {
+            if (!entry.contains(key)) {
+                throw Json::type_error::create(302, std::string("company.reputation_log[] 缺少字段: ") + key, nullptr);
+            }
+        }
+        for (const auto& field : entry.items()) {
+            const std::string& key = field.key();
+            if (key != "week" && key != "reason" && key != "delta" && key != "after") {
+                throw Json::type_error::create(302, "company.reputation_log[] 含未知字段: " + key, nullptr);
+            }
+        }
+        if (!entry.at("week").is_number_integer() || !entry.at("reason").is_string()
+            || !entry.at("delta").is_number_integer() || !entry.at("after").is_number_integer()) {
+            throw Json::type_error::create(302, "company.reputation_log[] 字段类型无效", nullptr);
+        }
+        const auto entry_week = read_i64(entry.at("week"), "reputation_log[].week");
+        const auto delta = read_i64(entry.at("delta"), "reputation_log[].delta");
+        const auto after = read_i64(entry.at("after"), "reputation_log[].after");
+        if (entry_week < std::numeric_limits<int>::min() || entry_week > std::numeric_limits<int>::max()
+            || delta < std::numeric_limits<int>::min() || delta > std::numeric_limits<int>::max()) {
+            throw Json::type_error::create(302, "company.reputation_log[].week/delta 超出整数范围", nullptr);
+        }
+        value.reputation_log.push_back(ReputationLog{static_cast<int>(entry_week), entry.at("reason").get<std::string>(),
+                                                     static_cast<int>(delta), after});
+    }
+    if (j.contains("facility_expansion_level")) {
+        const auto& level = j.at("facility_expansion_level");
+        if (!level.is_number_integer()) {
+            throw Json::type_error::create(302, "company.facility_expansion_level 必须是整数", nullptr);
+        }
+        value.facility_expansion_level = level.get<int>();
+    } else {
+        value.facility_expansion_level = 0;
     }
 }
 
@@ -236,7 +314,11 @@ void to_json(Json& j, const Project& value) {
     if (value.plan.target) target = Json{{"kind", value.plan.target->kind}, {"id", value.plan.target->id}};
     Json contributor_snapshots = Json::array();
     for (const auto& snapshot : value.contributor_snapshots) {
-        contributor_snapshots.push_back(Json{{"id", snapshot.id}, {"name", snapshot.name}, {"role", snapshot.role}});
+        Json entry = Json{{"id", snapshot.id}, {"name", snapshot.name}, {"role", snapshot.role}};
+        if (snapshot.employment) entry["employment"] = *snapshot.employment;
+        if (snapshot.abilities) entry["abilities"] = abilities_to_json(*snapshot.abilities);
+        if (snapshot.is_supervisor) entry["is_supervisor"] = *snapshot.is_supervisor;
+        contributor_snapshots.push_back(std::move(entry));
     }
 
     j = Json{{"id", value.id},
@@ -280,9 +362,14 @@ void from_json(const Json& j, Project& value) {
     }
     value.contributor_snapshots.clear();
     for (const auto& snapshot : j.at("contributor_snapshots")) {
-        value.contributor_snapshots.push_back(ContributorSnapshot{
-            snapshot.at("id").get<std::string>(), snapshot.at("name").get<std::string>(),
-            snapshot.at("role").get<std::string>()});
+        ContributorSnapshot parsed;
+        parsed.id = snapshot.at("id").get<std::string>();
+        parsed.name = snapshot.at("name").get<std::string>();
+        parsed.role = snapshot.at("role").get<std::string>();
+        if (snapshot.contains("employment")) parsed.employment = snapshot.at("employment").get<std::string>();
+        if (snapshot.contains("abilities")) parsed.abilities = abilities_from_json(snapshot.at("abilities"));
+        if (snapshot.contains("is_supervisor")) parsed.is_supervisor = snapshot.at("is_supervisor").get<bool>();
+        value.contributor_snapshots.push_back(std::move(parsed));
     }
     if (j.contains("ip_id") && j.at("ip_id").is_string()) value.ip_id = j.at("ip_id").get<std::string>();
     else value.ip_id.reset();

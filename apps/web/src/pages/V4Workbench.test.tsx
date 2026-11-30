@@ -1,12 +1,14 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
-import type { V4GameState, V4Project, V4Staff } from '../types/gameV4State'
+import type { V4CommercialRecords, V4CompanyResult, V4WorkRecord } from '../types/gameV4'
+import type { V4GameState, V4Project, V4Staff, V4WeekReport } from '../types/gameV4State'
 import V4Workbench from './V4Workbench'
 
 const mocks = vi.hoisted(() => ({
   store: {
     game: null as V4GameState | null,
+    lastReport: null as V4WeekReport | null,
     busy: false,
     error: null as string | null,
     notice: null as string | null,
@@ -19,8 +21,10 @@ const mocks = vi.hoisted(() => ({
     command: vi.fn(),
     clearMessage: vi.fn(),
   },
+  commercialRecordsV4: vi.fn(),
 }))
 vi.mock('../stores/gameStoreV4', () => ({ useGameStoreV4: () => mocks.store }))
+vi.mock('../services/gameV4', () => ({ commercialRecordsV4: mocks.commercialRecordsV4 }))
 
 const offer = {
   id: 'offer_01', name: '星海邮差', source: 'publisher', origin: 'publisher', genre: '科幻', scale: 'tv',
@@ -28,7 +32,7 @@ const offer = {
   commercial_potential: 600, allowed_modes: ['contract', 'committee'], expires_week: 6, style: '清爽',
   committee_candidates: ['partner_tv', 'partner_stream'],
 }
-const staff = (id: string, name: string, employment: V4Staff['employment'] = 'core'): V4Staff => ({
+const candidateStaff = (id: string, name: string, employment: V4Staff['employment'] = 'core'): V4Staff => ({
   id, name, role: 'director', employment,
   abilities: { planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 },
   experience: { planning: 0, direction: 0, drawing: 0, animation: 0, management: 0, postproduction: 0 },
@@ -50,8 +54,90 @@ const game = (): V4GameState => ({
   archive: { works: [], series: [], company_result: null },
 }) as unknown as V4GameState
 
+const staff = (): V4Staff => ({
+  id: 'staff_01', name: '测试员工', role: 'director', employment: 'core',
+  abilities: { planning: 30, direction: 40, drawing: 50, animation: 50, management: 50, postproduction: 50 },
+  experience: { planning: 10, direction: 25, drawing: 0, animation: 0, management: 0, postproduction: 0 },
+  potential: { planning: 50, direction: 60, drawing: 65, animation: 65, management: 65, postproduction: 65 },
+  revealed_potential: { planning: false, direction: true, drawing: false, animation: false, management: false, postproduction: false },
+  talent_type: 'specialist', weekly_salary: 100, signing_fee: 0, fatigue: 8, morale: 78,
+  departure_warning: false, assignment_work_id: null, last_participation: null, temporary_contract: null,
+})
+
+const endedWork = (): V4WorkRecord => ({
+  id: 'work_01', ip_id: null, offer_id: 'offer_01', name: '星海邮差', source: 'publisher', genre: 'sf', scale: 'tv',
+  mode: 'contract', investment_percent: 0, start_week: 0, end_week: 26, end_reason: 'completed', status: 'DELIVERED', forced: false,
+  gate_completion_permille: 1000, aborted_week: null, penalty_paid: 0,
+  quality: { dims: { story: 70, direction: 70, drawing: 70, animation: 70, art: 70, sound: 70 }, mean: 70 },
+  quality_score: 70, rating: 'B', commercial_revenue: 100, bd_gross: 100, bd_revenue: 100, committee_pool: 0,
+  investor_share: 0, company_received: 100,
+  finance_summary: {
+    contract_received: 1000, contract_refund: 0, investment_paid: 0, commercial_share: 100, bd_revenue: 100, success_reward: 0,
+    penalty: 0, costs: { production: 900 }, total_costs: 900, profit: 200,
+  },
+  channel_breakdown: [{
+    window: 'bd_dvd', potential: 100, quality_factor: 760, heat_factor: 1100, reputation_factor: 800,
+    tv_multiplier: 1000, agency_fee_permille: 0, gross: 100, net: 100, revenue: 100, company_received: 100, owner: 'company',
+  }],
+  episodes: [{ id: 'ep01', quality: { dims: { story: 70, direction: 70, drawing: 70, animation: 70, art: 70, sound: 70 }, mean: 70 } }],
+  team: [{
+    id: 'staff_01', name: '测试员工', role: 'director', employment: 'core', is_supervisor: true,
+    abilities: { planning: 60, direction: 65, drawing: 55, animation: 50, management: 70, postproduction: 45 },
+  }],
+  outsourcing_summary: { contracts: 0, failed: 0, points: 0, spend: 0 },
+  rules_status: 'placeholder',
+})
+
+const endedResult = (): V4CompanyResult => ({
+  reason: 'voluntary', weeks: 26, final_funds: 1800000, net_cash_change: -200000, total_projects: 1,
+  best_work_id: 'work_01', rating: 'B',
+  overall: {
+    score: 41, max_score: 70, quality: 14, finance: 9, influence: 11, team: 7,
+    base_ending: 'B', achievement_promotions: 1, ending: 'A', evaluation_model: { id: 'm5_company_v1', status: 'candidate' },
+  },
+  commercial: { completed_projects: 1, unfinished_projects: 0, gross_revenue: 100, company_revenue: 100, project_profit: 200 },
+  reputation: 10000,
+  team: {
+    core_staff_count: 1, temporary_staff_count: 0, average_ability: 60, current_experience: 40,
+    revealed_potential_dimensions: 1, maxed_dimensions: 0,
+    core_members: [{
+      id: 'staff_01', name: '测试员工', role: 'director',
+      abilities: { planning: 60, direction: 60, drawing: 60, animation: 60, management: 60, postproduction: 60 },
+      experience: { planning: 0, direction: 40, drawing: 0, animation: 0, management: 0, postproduction: 0 },
+      revealed_potential: { planning: false, direction: true, drawing: false, animation: false, management: false, postproduction: false },
+      maxed_dimensions: [], representative_work_id: 'work_01', works: ['work_01'],
+    }],
+  },
+  best_work: { id: 'work_01', name: '星海邮差', rating: 'B', quality_score: 70, team: endedWork().team },
+  evaluations: [
+    { code: 'industry_influence', label: '声望达到 T5 及以上', polarity: 'positive' },
+    { code: 'team_growth', label: '核心团队仍有成长积累', polarity: 'positive' },
+    { code: 'cash_burn', label: '公司现金净流出', polarity: 'negative' },
+  ],
+  highlights: ['最佳作品：星海邮差（B）'], negatives: ['公司现金净流出'],
+})
+
+const commercialRecords = (): V4CommercialRecords => ({
+  as_of_week: 26,
+  records: [
+    {
+      work_id: 'work_01', name: '星海邮差', mode: 'contract', start_week: 0, end_week: 26,
+      end_reason: 'completed', forced: false, completed: true, gross_revenue: 100, company_revenue: 50, project_profit: 200,
+      cumulative_gross_revenue: 100, cumulative_company_revenue: 50, cumulative_project_profit: 200,
+    },
+    {
+      work_id: 'work_02', name: '未完成企划', mode: 'committee', start_week: 7, end_week: 20,
+      end_reason: 'deadline', forced: true, completed: false, gross_revenue: 20, company_revenue: 5, project_profit: -30,
+      cumulative_gross_revenue: 120, cumulative_company_revenue: 55, cumulative_project_profit: 170,
+    },
+  ],
+  totals: { total_projects: 2, completed_projects: 1, unfinished_projects: 1, gross_revenue: 120, company_revenue: 55, project_profit: 170 },
+  net_cash_change: -200000,
+})
+
 beforeEach(() => {
   mocks.store.game = null
+  mocks.store.lastReport = null
   mocks.store.busy = false
   mocks.store.error = null
   mocks.store.notice = null
@@ -59,6 +145,11 @@ beforeEach(() => {
   mocks.store.command.mockReset().mockResolvedValue(true)
   mocks.store.save.mockReset().mockResolvedValue(undefined)
   mocks.store.load.mockReset().mockResolvedValue(undefined)
+  mocks.commercialRecordsV4.mockReset().mockImplementation(async (state: V4GameState) => ({
+    as_of_week: state.company.week, records: [],
+    totals: { total_projects: 0, completed_projects: 0, unfinished_projects: 0, gross_revenue: 0, company_revenue: 0, project_profit: 0 },
+    net_cash_change: state.finance.balance - state.finance.opening_funds,
+  }))
 })
 
 it('未开局不隐式初始化，显式新开与读取可用', async () => {
@@ -79,6 +170,28 @@ it('普通市场企划以承制模式提交真实 start_work 参数', async () =
   await user.click(screen.getByRole('button', { name: '确认立项' }))
   expect(mocks.store.command).toHaveBeenCalledWith('start_work', { offer_id: 'offer_01', mode: 'contract' })
   expect(screen.getByRole('heading', { name: '制作与外包' })).toBeInTheDocument()
+})
+
+it('声望卡展示档位、下一档、临时能力区间与弹性工位用量', () => {
+  const state = game()
+  state.company.reputation = 250
+  state.staff = [1, 2].map((index) => ({
+    ...staff(), id: `temp_0${index}`, role: 'animator', employment: 'temporary', assignment_work_id: null, temporary_contract: null,
+  }))
+  mocks.store.game = state
+  const view = render(<V4Workbench />)
+  expect(screen.getByText('T2 · 新锐工作室')).toBeInTheDocument()
+  expect(screen.getByText('距 T3 350')).toBeInTheDocument()
+  expect(screen.getByText('临时候选能力 56–65 · 弹性工位 2/2')).toBeInTheDocument()
+
+  view.unmount()
+  const peak = game()
+  peak.company.reputation = 1_000_001
+  mocks.store.game = peak
+  render(<V4Workbench />)
+  expect(screen.getByText('T7 · 国民级 / 殿堂级传奇')).toBeInTheDocument()
+  expect(screen.getByText('1M 为巅峰标杆，仍可增长')).toBeInTheDocument()
+  expect(screen.getByText('临时候选能力 66–74 · 弹性工位 0/4')).toBeInTheDocument()
 })
 
 it('委员会立项保留公司投资比例并提交去重后的成员', async () => {
@@ -171,8 +284,8 @@ it('核心与临时候选分区展示，并分别调用 hire_core 与 hire_tempo
     plan: { intensity: 'standard', focus: 'quality', outsourcing: 'none', overtime: false },
     common: { id: 'work_01.common', items: [] }, episodes: [],
   } as unknown as V4Project]
-  state.recruitment.pool.push({ staff: staff('core_01', '核心候选'), origin: 'regular', expires_week: null })
-  state.temporary_candidates.push({ staff: staff('temporary_01', '临时专员', 'temporary'), origin: 'temporary', expires_week: null })
+  state.recruitment.pool.push({ staff: candidateStaff('core_01', '核心候选'), origin: 'regular', expires_week: null })
+  state.temporary_candidates.push({ staff: candidateStaff('temporary_01', '临时专员', 'temporary'), origin: 'temporary', expires_week: null })
   mocks.store.game = state
   render(<V4Workbench />)
   await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
@@ -193,7 +306,7 @@ it('核心与临时候选分区展示，并分别调用 hire_core 与 hire_tempo
 it('临时候选独立空态，无在制项目时禁止签约', async () => {
   const user = userEvent.setup()
   const state = game()
-  state.temporary_candidates.push({ staff: staff('temporary_01', '临时专员', 'temporary'), origin: 'temporary', expires_week: null })
+  state.temporary_candidates.push({ staff: candidateStaff('temporary_01', '临时专员', 'temporary'), origin: 'temporary', expires_week: null })
   mocks.store.game = state
   const view = render(<V4Workbench />)
   await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
@@ -224,4 +337,210 @@ it('制作中项目可中止且必须二次确认', async () => {
   await user.click(screen.getByRole('button', { name: '中止项目' }))
   await user.click(screen.getByRole('button', { name: '确认中止' }))
   expect(mocks.store.command).toHaveBeenCalledWith('abort_work', { work_id: 'work_01' })
+})
+
+it('员工成长面板展示经验、升级与潜力揭示，未揭示上限保持隐藏', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 1
+  state.staff = [staff()]
+  mocks.store.game = state
+  mocks.store.lastReport = {
+    week: 0,
+    staff: [{
+      staff_id: 'staff_01', produced: 80, fatigue: 8, morale: 78,
+      growth: { experience_gain: { planning: 10 }, ability_gain: { planning: 1 }, potential_revealed: ['direction'] },
+    }],
+  }
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '员工成长' }))
+  expect(screen.getByRole('heading', { name: '员工成长' })).toBeInTheDocument()
+  expect(screen.getByText('最近推进回执 · 结算周 W000')).toBeInTheDocument()
+  const card = screen.getByRole('heading', { name: '测试员工' }).closest('article')!
+  expect(within(card).getByText('30')).toBeInTheDocument()
+  expect(within(card).getByText(/经验 1/)).toBeInTheDocument()
+  expect(within(card).getByText(/EXP \+1/)).toBeInTheDocument()
+  expect(within(card).getByText(/能力 \+1/)).toBeInTheDocument()
+  expect(within(card).getByText('潜力揭示')).toBeInTheDocument()
+  expect(within(card).getByText(/40 \/ 60/)).toBeInTheDocument()
+  expect(within(card).getByLabelText('测试员工 演出 潜力进度')).toBeInTheDocument()
+  expect(within(card).queryByLabelText('测试员工 企划 潜力进度')).not.toBeInTheDocument()
+  expect(within(card).getAllByText(/潜力未揭示/).length).toBeGreaterThan(0)
+  expect(within(card).queryByText('30 / 50')).not.toBeInTheDocument()
+})
+
+it('经营总结区分综合结局与作品评级，并展示商业、评价和员工终局快照', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.status = 'ended'
+  state.company.week = 26
+  state.company.reputation = 10000
+  state.finance.balance = 1800000
+  const member = staff()
+  for (const ability of Object.keys(member.abilities) as (keyof V4Staff['abilities'])[]) member.abilities[ability] = 60
+  state.staff = [member]
+  state.archive = { works: [endedWork()], series: [], company_result: endedResult() }
+  const snapshot = state.archive.company_result!.team.core_members[0]
+  snapshot.maxed_dimensions = ['planning', 'direction']
+  state.archive.company_result!.team.maxed_dimensions = 2
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '委员会与 Archive' }))
+  const report = screen.getByRole('region', { name: '公司经营总结' })
+  expect(within(report).getByTestId('company-ending')).toHaveTextContent('A')
+  expect(within(report).getByTestId('portfolio-rating')).toHaveTextContent('B')
+  expect(within(report).getByText('m5_company_v1 · candidate')).toBeInTheDocument()
+  expect(within(report).getByText('质量 20＋财务 20＋影响 15＋团队 15，满分 70。权重、门槛与成就倍率尚未冻结，不代表经济平衡验收。')).toBeInTheDocument()
+  expect(within(report).getByText(/仅成就评价按候选模型跨档，风险评价不直接降档/)).toBeInTheDocument()
+  expect(within(report).getByText('¥1,800,000')).toBeInTheDocument()
+  expect(within(report).getAllByText('¥100').length).toBeGreaterThanOrEqual(2)
+  expect(within(report).getByText('¥200')).toBeInTheDocument()
+  expect(within(report).getByText('当时团队')).toBeInTheDocument()
+  const bestTeam = within(report).getByRole('table', { name: '星海邮差 · 最佳作品团队快照' })
+  expect(within(bestTeam).getByText('核心')).toBeInTheDocument()
+  expect(within(bestTeam).getByText('是')).toBeInTheDocument()
+  expect(within(bestTeam).getByText('65')).toBeInTheDocument()
+  expect(within(report).getByText('声望达到 T5 及以上')).toBeInTheDocument()
+  expect(within(report).getByText('公司现金净流出')).toBeInTheDocument()
+  expect(within(report).getByText('代表作：星海邮差')).toBeInTheDocument()
+  expect(within(report).getByText('参与作品：星海邮差')).toBeInTheDocument()
+  expect(within(report).getByText(/当前等级经验仅是升级阈值内的进度总和/)).toBeInTheDocument()
+  expect(within(report).getByLabelText('测试员工 演出 终局能力')).toBeInTheDocument()
+  expect(within(report).queryByLabelText('测试员工 企划 终局能力')).not.toBeInTheDocument()
+  expect(within(report).getByText('触顶维度').nextElementSibling).toHaveTextContent('1')
+  const card = within(report).getByRole('heading', { name: '测试员工' }).closest('article')!
+  const hiddenRow = within(card).getByText('企划').closest<HTMLElement>('.v4-ability-row')!
+  expect(hiddenRow).not.toHaveClass('is-maxed')
+  expect(within(hiddenRow).queryByText('60 MAX')).not.toBeInTheDocument()
+  expect(within(card).getAllByText('60 MAX')).toHaveLength(1)
+})
+
+it('长期商业记录空档查询只读展示，不新增玩家命令', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '委员会与 Archive' }))
+  expect(await screen.findByText('尚无 Archive 记录；空档查询不会改变经营状态。')).toBeInTheDocument()
+  expect(mocks.commercialRecordsV4).toHaveBeenCalledWith(state)
+  expect(mocks.store.command).not.toHaveBeenCalled()
+})
+
+it('长期商业记录按 Archive 顺序展示逐作品与累计金额', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 26
+  mocks.store.game = state
+  mocks.commercialRecordsV4.mockResolvedValue(commercialRecords())
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '委员会与 Archive' }))
+  const table = await screen.findByTestId('commercial-records-timeline')
+  const rows = within(table).getAllByRole('row')
+  expect(rows).toHaveLength(3)
+  expect(rows[1]).toHaveTextContent('星海邮差')
+  expect(rows[1]).toHaveTextContent('¥100')
+  expect(rows[2]).toHaveTextContent('未完成企划')
+  expect(rows[2]).toHaveTextContent('强制')
+  expect(rows[2]).toHaveTextContent('¥120')
+  expect(screen.getByTestId('commercial-records-totals')).toHaveTextContent('累计公司商业所得')
+  expect(screen.getByTestId('commercial-records-totals')).toHaveTextContent('¥55')
+  expect(screen.getByTestId('commercial-records-totals')).toHaveTextContent('¥170')
+  expect(screen.getByTestId('commercial-records-totals')).toHaveTextContent('¥-200,000')
+  expect(screen.getByText(/公司所得不含成功奖励/)).toBeInTheDocument()
+})
+
+it('Archive 团队表展示交付能力与监督标记，并兼容旧档缺字段', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  const legacy = {
+    ...endedWork(), id: 'work_legacy', name: '旧档作品',
+    team: [{ id: 'staff_old', name: '旧档员工', role: 'animator' as const }],
+  }
+  state.archive = { works: [endedWork(), legacy], series: [], company_result: null }
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '委员会与 Archive' }))
+  const current = screen.getByRole('table', { name: '星海邮差 · 交付时团队快照' })
+  expect(within(current).getByText('核心')).toBeInTheDocument()
+  expect(within(current).getByText('是')).toBeInTheDocument()
+  expect(within(current).getByText('65')).toBeInTheDocument()
+  const old = screen.getByRole('table', { name: '旧档作品 · 交付时团队快照' })
+  expect(within(old).getAllByText('旧档未记录')).toHaveLength(2)
+  expect(within(old).getAllByText('—')).toHaveLength(6)
+  expect(mocks.store.command).not.toHaveBeenCalled()
+})
+
+it('系列谱系空态只读展示，不新增玩家命令', async () => {
+  const user = userEvent.setup()
+  mocks.store.game = game()
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '委员会与 Archive' }))
+  expect(screen.getByTestId('series-panel')).toHaveTextContent('尚无已交付 IP 系列。无 IP 或已中止作品不会进入系列。')
+  expect(screen.queryAllByTestId('series-card')).toHaveLength(0)
+  expect(mocks.store.command).not.toHaveBeenCalled()
+})
+
+it('系列谱系按 IP 展示同系列作品、冻结标题与商业归因，不合并同名或中止作品', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  const first = { ...endedWork(), ip_id: 'ip_a' }
+  const second = {
+    ...endedWork(), id: 'work_02', ip_id: 'ip_a', name: '星海邮差 续篇', end_week: 52, rating: 'A' as const, quality_score: 80,
+    finance_summary: { ...endedWork().finance_summary, commercial_share: 150, profit: 300 },
+  }
+  const otherIp = { ...endedWork(), id: 'work_03', ip_id: 'ip_b', end_week: 30 }
+  const aborted = { ...endedWork(), id: 'work_04', ip_id: 'ip_a', name: '中止篇', end_week: 40, end_reason: 'aborted' as const, status: 'ABORTED' as const, aborted_week: 40 }
+  state.archive = {
+    works: [first, second, otherIp, aborted],
+    series: [
+      { ip_id: 'ip_a', title: '星海邮差', works: ['work_01', 'work_02'], last_week: 52 },
+      { ip_id: 'ip_b', title: '星海邮差', works: ['work_03'], last_week: 30 },
+    ],
+    company_result: null,
+  }
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '委员会与 Archive' }))
+  const cards = screen.getAllByTestId('series-card')
+  expect(cards).toHaveLength(2)
+  expect(cards[0]).toHaveTextContent('ip_a')
+  expect(cards[0]).toHaveTextContent('2 部 · 最后交付 W52')
+  expect(within(cards[0]).getAllByRole('row')).toHaveLength(3)
+  expect(within(cards[0]).getAllByRole('row')[1]).toHaveTextContent('星海邮差')
+  expect(within(cards[0]).getAllByRole('row')[1]).toHaveTextContent('W26')
+  expect(within(cards[0]).getAllByRole('row')[1]).toHaveTextContent('¥100')
+  expect(within(cards[0]).getAllByRole('row')[2]).toHaveTextContent('星海邮差 续篇')
+  expect(within(cards[0]).getAllByRole('row')[2]).toHaveTextContent('W52')
+  expect(within(cards[0]).getAllByRole('row')[2]).toHaveTextContent('A')
+  expect(within(cards[0]).getAllByRole('row')[2]).toHaveTextContent('¥150')
+  expect(cards[1]).toHaveTextContent('ip_b')
+  expect(cards[1]).toHaveTextContent('1 部 · 最后交付 W30')
+  expect(within(cards[1]).getAllByRole('row')).toHaveLength(2)
+  expect(within(screen.getByTestId('series-panel')).queryByText('中止篇')).not.toBeInTheDocument()
+  expect(screen.getByText(/不按标题猜测续作/)).toBeInTheDocument()
+  expect(mocks.store.command).not.toHaveBeenCalled()
+})
+
+it('长期商业记录查询失败时显示独立错误且不写入状态', async () => {
+  const user = userEvent.setup()
+  mocks.store.game = game()
+  mocks.commercialRecordsV4.mockRejectedValue(new Error('规则核心返回了无效长期商业记录。'))
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '委员会与 Archive' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('长期商业记录不可用：规则核心返回了无效长期商业记录。')
+  expect(screen.queryByTestId('commercial-records-totals')).not.toBeInTheDocument()
+  expect(mocks.store.command).not.toHaveBeenCalled()
+})
+
+it('员工成长面板说明临时员工不进入长期成长', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  const member = staff()
+  member.employment = 'temporary'
+  state.staff = [member]
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '员工成长' }))
+  expect(screen.getByText('尚无周结算回执')).toBeInTheDocument()
+  expect(screen.getByText('临时员工不进入长期成长，结项后退出名册。')).toBeInTheDocument()
 })

@@ -103,9 +103,31 @@ describe('useV4Game 状态边界', () => {
     const beforeState = result.current.state
     const beforeReceipts = result.current.receipts
     const invalid = structuredClone(initialState)
-    Object.assign(invalid.company, { status: 'corrupt' })
+    invalid.staff[0].last_participation = { work_id: 'fixture_work', item_id: 'fixture_item', week: 0 }
     expect(isV4State(invalid)).toBe(true)
-    expect(await saveGameV4(invalid)).toBe('saved')
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('anime-production-committee', 1)
+      request.onupgradeneeded = () => request.result.createObjectStore('saves')
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const database = request.result
+        const transaction = database.transaction('saves', 'readwrite')
+        transaction.objectStore('saves').put({
+          version: 4,
+          savedAt: new Date().toISOString(),
+          rules_version: 'v4',
+          state: invalid,
+        }, 'current')
+        transaction.oncomplete = () => {
+          database.close()
+          resolve()
+        }
+        transaction.onerror = () => {
+          database.close()
+          reject(transaction.error)
+        }
+      }
+    })
 
     let accepted = true
     await act(async () => { accepted = await result.current.load() })
@@ -113,7 +135,7 @@ describe('useV4Game 状态边界', () => {
     expect(result.current.state).toBe(beforeState)
     expect(result.current.receipts).toBe(beforeReceipts)
     expect(result.current.error).toContain('存档未通过核心校验（INVALID_STATE）')
-    expect(result.current.error).toContain('INV-01 company.status 非法')
+    expect(result.current.error).toContain(`INV-11 last_participation.week 必须是上一周或 null: ${initialState.staff[0].id}`)
     expect(result.current.rulesWarning).toBe(false)
     expect(result.current.busy).toBe(false)
   })
@@ -174,7 +196,6 @@ describe('useV4Game 状态边界', () => {
       expect(await loadGameV4()).toEqual(before)
     }
   })
-
   it('破产周报的回滚状态不会被公司关闭状态覆盖', async () => {
     const { result } = renderHook(() => useV4Game())
     await waitFor(() => expect(result.current.state).not.toBeNull())

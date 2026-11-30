@@ -30,6 +30,7 @@ inline constexpr int kMaxWeek = 520;
 inline constexpr int kAbilityCount = 6;
 inline constexpr int kDimensionCount = 6;
 inline constexpr int kStageCount = 6;
+inline constexpr int kFacilityExpansionMaxLevel = 6;
 
 // 能力顺序与 game_rules 一致：planning/direction/drawing/animation/management/postproduction
 extern const std::array<const char*, kAbilityCount> kAbilities;
@@ -58,6 +59,7 @@ struct Company {
     std::optional<std::string> end_reason;
     int64_t reputation = 0;
     std::vector<ReputationLog> reputation_log;
+    int facility_expansion_level = 0;
 };
 
 struct Participation {
@@ -70,6 +72,10 @@ struct ContributorSnapshot {
     std::string id;
     std::string name;
     std::string role;
+    // 新离岗快照保留雇佣形态、能力与监督身份；旧 v4 快照缺省时不补猜。
+    std::optional<std::string> employment;
+    std::optional<std::array<int, kAbilityCount>> abilities;
+    std::optional<bool> is_supervisor;
 };
 
 struct Staff {

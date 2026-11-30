@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { isV4GameState, isV4Offer, type V4Committee, type V4GameState, type V4PersistedWorkItem, type V4PoolCandidate, type V4Project, type V4Staff } from './gameV4State'
+import type { V4CompanyResult } from './gameV4'
+import { V4_RECRUIT_PROFESSIONS } from './gameV4'
+import { V4_FACILITY_EXPANSION_MAX_LEVEL, facilityExpansionLevel, isV4Company, isV4GameState, isV4Offer, isV4Staff, isV4WeekReport, type V4Committee, type V4GameState, type V4PersistedWorkItem, type V4PoolCandidate, type V4Project, type V4Staff, type V4WeekReport } from './gameV4State'
 
 const scores = () => ({ planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 })
 const flags = () => ({ planning: false, direction: false, drawing: false, animation: false, management: false, postproduction: false })
@@ -25,7 +27,7 @@ const staff = (id = 'staff_01'): V4Staff => ({
 })
 
 const candidate = (id: string, origin = 'regular', employment: V4Staff['employment'] = 'core', expiresWeek: number | null = null): V4PoolCandidate => ({
-  staff: { ...staff(id), employment }, expires_week: expiresWeek, origin,
+  staff: { ...staff(id), role: '监督', employment }, expires_week: expiresWeek, origin,
 })
 
 const state = (): V4GameState => ({
@@ -54,6 +56,42 @@ const state = (): V4GameState => ({
   },
   archive: { works: [], series: [], company_result: null },
 })
+
+const endedState = (): V4GameState => {
+  const value = state()
+  value.company.week = 26
+  value.company.status = 'ended'
+  value.company.end_reason = 'voluntary'
+  const member = value.staff[0]
+  const result: V4CompanyResult = {
+    reason: 'voluntary', weeks: 26, final_funds: 900, net_cash_change: -100, total_projects: 0,
+    best_work_id: null, rating: 'D', reputation: 100,
+    overall: {
+      score: 22, max_score: 70, quality: 0, finance: 9, influence: 6, team: 7,
+      base_ending: 'D', achievement_promotions: 0, ending: 'D', evaluation_model: { id: 'm5_company_v1', status: 'candidate' },
+    },
+    commercial: { completed_projects: 0, unfinished_projects: 0, gross_revenue: 0, company_revenue: 0, project_profit: 0 },
+    team: {
+      core_staff_count: 1, temporary_staff_count: 0, average_ability: 50, current_experience: 300,
+      revealed_potential_dimensions: 0, maxed_dimensions: 6,
+      core_members: [{
+        id: member.id, name: member.name, role: 'director', abilities: structuredClone(member.abilities), experience: structuredClone(member.experience),
+        revealed_potential: structuredClone(member.revealed_potential),
+        maxed_dimensions: ['planning', 'direction', 'drawing', 'animation', 'management', 'postproduction'],
+        representative_work_id: null, works: [],
+      }],
+    },
+    best_work: null,
+    evaluations: [
+      { code: 'team_growth', label: '核心团队仍有成长积累', polarity: 'positive' },
+      { code: 'cash_burn', label: '公司现金净流出', polarity: 'negative' },
+      { code: 'no_deliveries', label: '没有形成作品归档', polarity: 'negative' },
+    ],
+    highlights: [], negatives: [],
+  }
+  value.archive.company_result = result
+  return value
+}
 
 const workItem = (): V4PersistedWorkItem => ({
   id: 'work_01.common.series_comp',
@@ -179,6 +217,49 @@ describe('v4 GameState 关键不变式', () => {
     expect(isV4GameState(JSON.parse(JSON.stringify(state())))).toBe(true)
   })
 
+  it('设施等级缺省为 Lv.0，只接受 0..6 整数且拒绝未知字段', () => {
+    const value = state()
+    expect(isV4Company(value.company)).toBe(true)
+    expect(facilityExpansionLevel(value.company)).toBe(0)
+    for (let level = 0; level <= V4_FACILITY_EXPANSION_MAX_LEVEL; level += 1) {
+      value.company.facility_expansion_level = level
+      expect(isV4Company(value.company)).toBe(true)
+      expect(isV4GameState(value)).toBe(true)
+    }
+    for (const level of [-1, 7, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '1']) {
+      Object.assign(value.company, { facility_expansion_level: level })
+      expect(isV4Company(value.company)).toBe(false)
+      expect(isV4GameState(value)).toBe(false)
+    }
+    Object.assign(value.company, { facility_expansion_level: 0, unknown_facility_field: true })
+    expect(isV4Company(value.company)).toBe(false)
+  })
+
+  it('Company 与声望日志要求完整字段、合法周和最终余额一致', () => {
+    const value = state()
+    value.company.week = 3
+    value.company.reputation = 110
+    value.company.reputation_log = [{ week: 3, reason: '交付奖励', delta: 10, after: 110 }]
+    expect(isV4Company(value.company)).toBe(true)
+    expect(isV4GameState(value)).toBe(true)
+
+    for (const key of ['id', 'name', 'founded_week', 'week', 'status', 'end_reason', 'reputation', 'reputation_log']) {
+      const invalid = structuredClone(value.company) as unknown as Record<string, unknown>
+      delete invalid[key]
+      expect(isV4Company(invalid)).toBe(false)
+    }
+
+    const invalidCompanies = [
+      { ...value.company, unknown_company_field: true },
+      { ...value.company, founded_week: 4 },
+      { ...value.company, reputation_log: [{ week: 4, reason: '交付奖励', delta: 10, after: 110 }] },
+      { ...value.company, reputation_log: [{ week: 3, reason: '交付奖励', delta: 10, after: 109 }] },
+      { ...value.company, reputation_log: [{ week: 3, reason: '', delta: 10, after: 110 }] },
+      { ...value.company, reputation_log: [{ week: 3, reason: '交付奖励', delta: 10, after: -1 }] },
+      { ...value.company, reputation_log: [{ week: 3, reason: '交付奖励', delta: 10, after: 110, extra: true }] },
+    ]
+    for (const invalid of invalidCompanies) expect(isV4Company(invalid)).toBe(false)
+  })
   it('接受核心池与独立临时候选供给源，并要求根字段存在', () => {
     const value = state()
     value.recruitment.pool = [candidate('core_01'), candidate('scout_01', 'scout', 'core', 2)]
@@ -320,8 +401,10 @@ describe('v4 GameState 关键不变式', () => {
     expect(isV4GameState(duplicateStaff)).toBe(false)
 
     const duplicateCandidate = state()
-    duplicateCandidate.recruitment.pool.push({ staff: staff('candidate_01'), expires_week: null, origin: 'regular' })
-    duplicateCandidate.recruitment.pool.push({ staff: staff('candidate_01'), expires_week: null, origin: 'regular' })
+    const candidate = staff('candidate_01')
+    candidate.role = '作画'
+    duplicateCandidate.recruitment.pool.push({ staff: candidate, expires_week: null, origin: 'regular' })
+    duplicateCandidate.recruitment.pool.push({ staff: candidate, expires_week: null, origin: 'regular' })
     expect(isV4GameState(duplicateCandidate)).toBe(false)
 
     const danglingLedger = state()
@@ -341,7 +424,7 @@ describe('v4 GameState 关键不变式', () => {
 
   it('拒绝非法 employment 或非正周薪', () => {
     const employment = state()
-    employment.staff[0].employment = 'intern'
+    Object.assign(employment.staff[0], { employment: 'intern' })
     expect(isV4GameState(employment)).toBe(false)
 
     const salary = state()
@@ -349,15 +432,37 @@ describe('v4 GameState 关键不变式', () => {
     expect(isV4GameState(salary)).toBe(false)
   })
 
+  it('招聘候选只接受八个职业标签', () => {
+    for (const role of V4_RECRUIT_PROFESSIONS) {
+      const value = state()
+      const candidate = staff('candidate_01')
+      candidate.role = role
+      value.recruitment.pool.push({ staff: candidate, expires_week: null, origin: 'regular' })
+      expect(isV4GameState(value), role).toBe(true)
+      value.recruitment.pool = []
+      value.recruitment.free_pool = [{ staff: candidate, expires_week: 2, origin: 'regular' }]
+      expect(isV4GameState(value), `free_pool:${role}`).toBe(true)
+    }
+    for (const role of ['director', 'animation_director', 'unknown', '']) {
+      const value = state()
+      const candidate = staff('candidate_01')
+      candidate.role = role
+      value.recruitment.pool.push({ staff: candidate, expires_week: null, origin: 'regular' })
+      expect(isV4GameState(value), role).toBe(false)
+    }
+  })
+
   it('拒绝带项目归属或临时合同的招聘候选', () => {
     const assigned = withProject()
     const assignedCandidate = staff('candidate_01')
+    assignedCandidate.role = '作画'
     assignedCandidate.assignment_work_id = 'work_01'
     assigned.recruitment.pool.push({ staff: assignedCandidate, expires_week: null, origin: 'regular' })
     expect(isV4GameState(assigned)).toBe(false)
 
     const contracted = withProject()
     const contractedCandidate = staff('candidate_01')
+    contractedCandidate.role = '作画'
     contractedCandidate.temporary_contract = { work_id: 'work_01', start_week: 0, end_week: 26 }
     contracted.recruitment.pool.push({ staff: contractedCandidate, expires_week: null, origin: 'regular' })
     expect(isV4GameState(contracted)).toBe(false)
@@ -414,6 +519,36 @@ describe('v4 GameState 关键不变式', () => {
     const value = withProject()
     delete (value.works[0] as unknown as Record<string, unknown>).contributor_snapshots
     expect(isV4GameState(value)).toBe(false)
+  })
+
+  it('contributor_snapshots 详情兼容旧三字段，并拒绝缺失键与越界能力', () => {
+    const legacy = withProject()
+    legacy.works[0].contributor_snapshots.push({ id: 'former_staff', name: '离岗员工', role: 'director' })
+    expect(isV4GameState(legacy)).toBe(true)
+
+    const value = withProject()
+    value.works[0].contributor_snapshots.push({
+      id: 'former_staff', name: '离岗员工', role: 'director', employment: 'temporary', is_supervisor: true,
+      abilities: { planning: 40, direction: 60, drawing: 50, animation: 30, management: 20, postproduction: 10 },
+    })
+    expect(isV4GameState(value)).toBe(true)
+    expect(isV4GameState(JSON.parse(JSON.stringify(value)))).toBe(true)
+
+    const partial = structuredClone(value)
+    delete partial.works[0].contributor_snapshots[0].is_supervisor
+    expect(isV4GameState(partial)).toBe(false)
+
+    const excessive = structuredClone(value)
+    excessive.works[0].contributor_snapshots[0].abilities!.direction = 101
+    expect(isV4GameState(excessive)).toBe(false)
+
+    const missingAbility = structuredClone(value)
+    delete (missingAbility.works[0].contributor_snapshots[0].abilities as unknown as Record<string, unknown>).direction
+    expect(isV4GameState(missingAbility)).toBe(false)
+
+    const unknown = structuredClone(value)
+    ;(unknown.works[0].contributor_snapshots[0] as unknown as Record<string, unknown>).extra = true
+    expect(isV4GameState(unknown)).toBe(false)
   })
 
   it('拒绝缺失任一 WorkItem 持久化必填字段的存档', () => {
@@ -570,5 +705,99 @@ describe('v4 GameState 关键不变式', () => {
     delete missing.music
     invalid.push({ ...offer, channel_overhead_bps: missing })
     for (const value of invalid) expect(isV4Offer(value), JSON.stringify(value)).toBe(false)
+  })
+})
+
+describe('v4 公司终局状态契约', () => {
+  it('接受与当前公司、财务和员工快照精确一致的终局', () => {
+    expect(isV4GameState(endedState())).toBe(true)
+    expect(isV4GameState(JSON.parse(JSON.stringify(endedState())))).toBe(true)
+  })
+
+  it('拒绝非法状态、终局原因和错误十年期满周数', () => {
+    const negativeReputation = endedState()
+    negativeReputation.company.reputation = -1
+    negativeReputation.archive.company_result = null
+    expect(isV4Company(negativeReputation.company)).toBe(false)
+    expect(isV4GameState(negativeReputation)).toBe(false)
+
+    const invalidStates = [
+      ['status', (value: V4GameState) => { Object.assign(value.company, { status: 'paused' }) }],
+      ['reason', (value: V4GameState) => { Object.assign(value.company, { end_reason: 'retired' }) }],
+      ['time_limit', (value: V4GameState) => { value.company.end_reason = 'time_limit' }],
+      ['running_520', (value: V4GameState) => { value.company.status = 'running'; value.company.week = 520; value.company.end_reason = null }],
+      ['running_reason', (value: V4GameState) => { value.company.status = 'running'; value.company.end_reason = 'voluntary' }],
+      ['closing_null_reason', (value: V4GameState) => { value.company.status = 'closing'; value.company.end_reason = null; value.archive.company_result = null }],
+      ['result_running', (value: V4GameState) => { value.company.status = 'running'; value.company.end_reason = null }],
+    ] as const
+    for (const [name, invalidate] of invalidStates) {
+      const value = endedState()
+      invalidate(value)
+      expect(isV4GameState(value), name).toBe(false)
+    }
+    const timed = endedState()
+    timed.company.end_reason = 'time_limit'
+    timed.company.week = 520
+    timed.archive.company_result!.reason = 'time_limit'
+    timed.archive.company_result!.weeks = 520
+    expect(isV4GameState(timed)).toBe(true)
+
+    const awaitingFinalization = endedState()
+    awaitingFinalization.archive.company_result = null
+    expect(isV4GameState(awaitingFinalization)).toBe(true)
+  })
+
+  it('拒绝只篡改当前公司、财务或员工而保留旧终局快照', () => {
+    const mutations = [
+      ['week', (value: V4GameState) => { value.company.week++ }],
+      ['reputation', (value: V4GameState) => { value.company.reputation++ }],
+      ['reason', (value: V4GameState) => { value.company.end_reason = 'bankrupt' }],
+      ['finance', (value: V4GameState) => { value.finance.opening_funds += 100; value.finance.balance += 100 }],
+      ['name', (value: V4GameState) => { value.staff[0].name = '篡改员工' }],
+      ['ability', (value: V4GameState) => { value.staff[0].abilities.direction = 51; value.staff[0].potential.direction = 51 }],
+      ['staff', (value: V4GameState) => { value.staff = [] }],
+    ] as const
+    for (const [name, mutate] of mutations) {
+      const value = endedState()
+      mutate(value)
+      expect(isV4GameState(value), name).toBe(false)
+    }
+  })
+})
+
+describe('v4 员工成长契约', () => {
+  it('拒绝负经验、潜力低于能力或能力超过 100', () => {
+    const negative = staff()
+    negative.experience.planning = -1
+    expect(isV4Staff(negative)).toBe(false)
+
+    const capped = staff()
+    capped.potential.planning = 49
+    expect(isV4Staff(capped)).toBe(false)
+
+    const excessive = staff()
+    excessive.abilities.planning = 101
+    excessive.potential.planning = 101
+    expect(isV4Staff(excessive)).toBe(false)
+
+    const overflowingExperience = staff()
+    overflowingExperience.experience.planning = Number.MAX_SAFE_INTEGER
+    expect(isV4Staff(overflowingExperience)).toBe(false)
+    expect(isV4Staff({ ...staff(), experience: { ...staff().experience, planning: 2_147_483_647 } })).toBe(true)
+  })
+
+  it('接受六维成长回执并拒绝非法能力、重复揭示或负增长', () => {
+    const report: V4WeekReport = {
+      week: 0,
+      staff: [{
+        staff_id: 'staff_01', produced: 80, fatigue: 8, morale: 78,
+        growth: { experience_gain: { planning: 10 }, ability_gain: { planning: 1 }, potential_revealed: ['direction'] },
+      }],
+    }
+    expect(isV4WeekReport(report)).toBe(true)
+    expect(isV4WeekReport({ ...report, week: 521 })).toBe(false)
+    expect(isV4WeekReport({ ...report, staff: [{ ...report.staff[0], growth: { ...report.staff[0].growth, experience_gain: { unknown: 10 } } }] })).toBe(false)
+    expect(isV4WeekReport({ ...report, staff: [{ ...report.staff[0], growth: { ...report.staff[0].growth, ability_gain: { planning: -1 } } }] })).toBe(false)
+    expect(isV4WeekReport({ ...report, staff: [{ ...report.staff[0], growth: { ...report.staff[0].growth, potential_revealed: ['direction', 'direction'] } }] })).toBe(false)
   })
 })

@@ -41,6 +41,7 @@ std::string end_company(const std::string& input);       // M0 命令 20：{stat
 std::string finalize_delivery(const std::string& input); // M0 命令 21：{state, work_id}
 std::string finalize_company(const std::string& input);  // M0 命令 22：{state}
 std::string hash_state(const std::string& input);        // {state}
+std::string commercial_records(const std::string& input); // 只读查询：{state}
 std::string validate_state(const std::string& input);    // 内部/存档校验：{state}，不是玩家命令
 
 // M0 契约名适配层（薄封装，不改变语义）：
@@ -54,6 +55,9 @@ std::string resolve_event(const std::string& input);
 
 // M0 命令 23：{state, offer_id}。Q4 定金锁定，语义见 §14.13.2。
 std::string lock_offer(const std::string& input);
+
+// M0 命令 24：{state}。设施扩建付费升级，现金扣减与等级变更原子完成。
+std::string upgrade_facility_expansion(const std::string& input);
 
 // 内部/构建诊断：校验一份事件卡目录，返回 {ok,count,ids,issues}。不是玩家命令。
 std::string validate_event_catalog(const std::string& input);  // {catalog, source?}
