@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { validateCard } from './lib/event-schema.mjs'
 import { generateCandidate, generateTemporary, refreshTemporary, scout as oracleScout, rotatePool, PURPOSE } from './lib/recruit-oracle.mjs'
-import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount } from './lib/market-oracle.mjs'
+import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount, generateProposal } from './lib/market-oracle.mjs'
 import { draw, drawBelow, hashText, Stream } from './lib/coordinate-random.mjs'
 import { finalQualityMilli } from './lib/quality-oracle.mjs'
 
@@ -275,13 +275,13 @@ test('首周产出与独立手算逐项一致', () => {
   assert.equal(scriptDims.filter((value) => value > 0).length, 6, '脚本同样先铺满六维')
   assert.ok(new Set(scriptDims).size <= 2, '第二笔投入最多只精修一个维度')
 
-  // 周结算同时记账：四人工资 786000 + 运营 30000 + 制作 60000 = 876000
+  // 周结算同时记账：四人工资 786000 + 运营 200000 + 制作 60000 = 1046000
   assert.equal(advanced.report.funds.costs.salary, 786000)
-  assert.equal(advanced.report.funds.costs.operations, 30000)
+  assert.equal(advanced.report.funds.costs.operations, 200000)
   assert.equal(advanced.report.funds.costs.production, 60000)
-  assert.equal(advanced.report.funds.delta, -876000)
-  assert.equal(advanced.report.funds.balance, 13124000)
-  assert.equal(advanced.state.finance.balance, 13124000)
+  assert.equal(advanced.report.funds.delta, -1046000)
+  assert.equal(advanced.report.funds.balance, 12954000)
+  assert.equal(advanced.state.finance.balance, 12954000)
   const ledgerSum = advanced.state.finance.entries.reduce((sum, entry) => sum + entry.amount, 0)
   assert.equal(advanced.state.finance.opening_funds + ledgerSum, advanced.state.finance.balance)
   assert.equal(advanced.state.finance.entries.length, 6)   // 4 工资 + 1 运营 + 1 制作
@@ -314,6 +314,7 @@ function runCapacityAnchor(anchor, fatigue = 0, morale = 100) {
   state.staff = state.staff.filter((member) => ['staff_dir', 'staff_anim'].includes(member.id))
   for (const member of state.staff) {
     member.abilities = Object.fromEntries(Object.keys(member.abilities).map((ability) => [ability, anchor]))
+    member.potential = Object.fromEntries(Object.keys(member.potential).map((ability) => [ability, anchor]))
     member.fatigue = fatigue
     member.morale = morale
   }
@@ -371,6 +372,303 @@ test('临时员工不积累长期经验，结项后退出名册但保留团队�
   const delivered = ok('deliver_work', { state, work_id: 'work_01' })
   assert.equal(delivered.state.staff.some((member) => member.id === temporary.id), false)
   assert.ok(delivered.state.archive.works[0].team.some((member) => member.id === temporary.id))
+})
+
+test('M5 创始员工保留成长空间且潜力默认不揭示', () => {
+  const state = ok('initialize', { seed: 7 }).state
+  for (const member of state.staff) {
+    for (const ability of Object.keys(member.abilities)) {
+      assert.ok(member.potential[ability] > member.abilities[ability])
+      assert.equal(member.revealed_potential[ability], false)
+    }
+  }
+})
+
+test('M5 正产出按主责 100%、协力 60% 获取经验，监督另获方向与管理经验', () => {
+  let state = setupTiny()
+  state.works[0].common.items[0].work_total = 1000
+  state = assign(state, 'staff_dir')
+  state = assign(state, 'staff_ka')
+  const advanced = ok('advance_week', { state })
+  const reports = Object.fromEntries(advanced.report.staff.map((entry) => [entry.staff_id, entry.growth]))
+  assert.deepEqual([reports.staff_dir.experience_gain.planning, reports.staff_ka.experience_gain.planning].sort((a, b) => b - a), [10, 6])
+  assert.equal(reports.staff_dir.experience_gain.direction, 10)
+  assert.equal(reports.staff_dir.experience_gain.management, 10)
+  assert.deepEqual(reports.staff_anim, { experience_gain: {}, ability_gain: {}, potential_revealed: [] })
+  assert.equal(advanced.state.staff.find((entry) => entry.id === 'staff_dir').experience.planning, reports.staff_dir.experience_gain.planning)
+})
+
+test('M5 升级扣除阈值、保留溢出并允许连续跨级', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('instantiate_work', { state, blueprint: singleItemBlueprint(1000), work_id: 'work_01', duration_weeks: 26 }).state
+  const member = state.staff.find((entry) => entry.id === 'staff_dir')
+  member.abilities.planning = 30
+  member.potential.planning = 100
+  member.experience.planning = 25
+  state = assign(state, 'staff_dir')
+  const advanced = ok('advance_week', { state })
+  const grown = advanced.state.staff.find((entry) => entry.id === 'staff_dir')
+  assert.equal(grown.abilities.planning, 33)
+  assert.equal(grown.experience.planning, 5)
+  const report = advanced.report.staff.find((entry) => entry.staff_id === 'staff_dir').growth
+  assert.equal(report.experience_gain.planning, 10)
+  assert.equal(report.ability_gain.planning, 3)
+})
+
+test('M5 触顶维度停止累计但保留最后升级溢出，其他维度继续成长', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('instantiate_work', { state, blueprint: singleItemBlueprint(1000), work_id: 'work_01', duration_weeks: 26 }).state
+  const member = state.staff.find((entry) => entry.id === 'staff_dir')
+  member.abilities.planning = 50
+  member.potential.planning = 50
+  member.experience.planning = 7
+  member.abilities.direction = 30
+  member.potential.direction = 100
+  member.experience.direction = 9
+  state = assign(state, 'staff_dir')
+  const advanced = ok('advance_week', { state })
+  const grown = advanced.state.staff.find((entry) => entry.id === 'staff_dir')
+  assert.equal(grown.abilities.planning, 50)
+  assert.equal(grown.experience.planning, 7)
+  assert.equal(grown.revealed_potential.planning, true)
+  assert.equal(grown.abilities.direction, 31)
+  assert.equal(grown.experience.direction, 9)
+  const report = advanced.report.staff.find((entry) => entry.staff_id === 'staff_dir').growth
+  assert.equal(report.experience_gain.planning, undefined)
+  assert.equal(report.experience_gain.direction, 10)
+})
+
+test('M5 周结算接近潜力上限时揭示对应维度', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('instantiate_work', { state, blueprint: singleItemBlueprint(1000), work_id: 'work_01', duration_weeks: 26 }).state
+  const member = state.staff.find((entry) => entry.id === 'staff_dir')
+  member.abilities.planning = 95
+  member.potential.planning = 100
+  member.experience.planning = 0
+  state = assign(state, 'staff_dir')
+  const advanced = ok('advance_week', { state })
+  const grown = advanced.state.staff.find((entry) => entry.id === 'staff_dir')
+  assert.equal(grown.revealed_potential.planning, true)
+  const report = advanced.report.staff.find((entry) => entry.staff_id === 'staff_dir').growth
+  assert.deepEqual(report.potential_revealed, ['planning'])
+})
+
+test('M5 完整交付为实际核心贡献者揭示一个潜力维度，中止不揭示', () => {
+  let state = setupTiny()
+  state = assign(state, 'staff_ka')
+  state = ok('advance_week', { state }).state
+  const member = state.staff.find((entry) => entry.id === 'staff_ka')
+  for (const ability of Object.keys(member.revealed_potential)) member.revealed_potential[ability] = false
+  completeWork(state, 'work_01', 80)
+  const delivered = ok('deliver_work', { state, work_id: 'work_01' })
+  const grown = delivered.state.staff.find((entry) => entry.id === 'staff_ka')
+  assert.equal(Object.values(grown.revealed_potential).filter(Boolean).length, 1)
+  const reveal = delivered.report.growth.potential_revealed.find((entry) => entry.staff_id === 'staff_ka')
+  assert.equal(reveal.potential_revealed.length, 1)
+
+  state = setupTiny()
+  state = assign(state, 'staff_ka')
+  state = ok('advance_week', { state }).state
+  const abortedMember = state.staff.find((entry) => entry.id === 'staff_ka')
+  for (const ability of Object.keys(abortedMember.revealed_potential)) abortedMember.revealed_potential[ability] = false
+  const aborted = ok('abort_work', { state, work_id: 'work_01' })
+  assert.equal(Object.values(aborted.state.staff.find((entry) => entry.id === 'staff_ka').revealed_potential).some(Boolean), false)
+  assert.deepEqual(aborted.report.growth.potential_revealed, [])
+})
+
+test('M5 拒绝负经验或潜力低于当前能力的存档', () => {
+  for (const mutate of [
+    (member) => { member.experience.planning = -1 },
+    (member) => { member.potential.planning = member.abilities.planning - 1 },
+  ]) {
+    const state = setupTiny()
+    mutate(state.staff[0])
+    const result = call('advance_week', { state })
+    assert.equal(result.error?.code, 'INVALID_STATE')
+  }
+})
+
+test('M5 零产出不获取经验或揭示潜力', () => {
+  const state = setupTiny()
+  for (const item of allItems(state, 'work_01')) item.work_done = item.work_total
+  const member = state.staff.find((entry) => entry.id === 'staff_dir')
+  member.abilities.planning = member.potential.planning
+  member.abilities.direction = member.potential.direction - 1
+  for (const ability of Object.keys(member.revealed_potential)) member.revealed_potential[ability] = false
+  const before = state.staff.map((entry) => entry.experience)
+  const revealedBefore = state.staff.map((entry) => entry.revealed_potential)
+  const advanced = ok('advance_week', { state })
+  assert.deepEqual(advanced.state.staff.map((entry) => entry.experience), before)
+  assert.deepEqual(advanced.state.staff.map((entry) => entry.revealed_potential), revealedBefore)
+  for (const entry of advanced.report.staff) assert.deepEqual(entry.growth, {
+    experience_gain: {}, ability_gain: {}, potential_revealed: [],
+  })
+})
+
+test('M5 离任监督保留历史快照并进入归档团队', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state.staff.find((entry) => entry.id === 'staff_ka').role = '监督'
+  state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: null }).state
+  assert.deepEqual(state.works[0].contributor_snapshots.map((entry) => entry.id), ['staff_dir'])
+  assert.equal(state.works[0].supervisor_staff_id, 'staff_ka')
+  state = ok('end_company', { state }).state
+  const finalized = ok('finalize_delivery', { state, work_id: 'work_01' })
+  const teamIds = finalized.state.archive.works[0].team.map((entry) => entry.id)
+  assert.ok(teamIds.includes('staff_dir'), JSON.stringify(teamIds))
+  assert.ok(teamIds.includes('staff_ka'), JSON.stringify(teamIds))
+})
+
+test('M5 同工作项同点按员工 ID 定主责，跨工作项同能力取最高系数', () => {
+  let tied = setupTiny()
+  for (const item of allItems(tied, 'work_01')) item.work_done = item.work_total
+  const common = findItem(tied, 'work_01', 'common.series_comp')
+  common.work_total = 200
+  common.work_done = 0
+  for (const id of ['staff_dir', 'staff_ka']) {
+    const member = tied.staff.find((entry) => entry.id === id)
+    member.abilities = Object.fromEntries(Object.keys(member.abilities).map((ability) => [ability, 60]))
+    member.potential = Object.fromEntries(Object.keys(member.potential).map((ability) => [ability, 80]))
+  }
+  tied = addIdleSupervisor(tied)
+  tied = assign(tied, 'staff_dir')
+  tied = assign(tied, 'staff_pm')
+  tied.works[0].supervisor_staff_id = 'staff_pm'
+  tied = assign(tied, 'staff_ka')
+  const tiedAdvanced = ok('advance_week', { state: tied })
+  const tieReports = Object.fromEntries(tiedAdvanced.report.staff.map((entry) => [entry.staff_id, entry.growth]))
+  assert.equal(tieReports.staff_dir.experience_gain.planning, 10, JSON.stringify(tiedAdvanced.report))
+  assert.equal(tieReports.staff_ka.experience_gain.planning, 6, JSON.stringify(tiedAdvanced.report))
+
+  let sharedAbility = setupTiny()
+  sharedAbility = assign(sharedAbility, 'staff_dir', 'work_01')
+  sharedAbility = addIdleSupervisor(sharedAbility)
+  sharedAbility = ok('instantiate_work', {
+    state: sharedAbility, blueprint: tiny, work_id: 'work_02', duration_weeks: 26
+  }).state
+  sharedAbility = assign(sharedAbility, 'staff_pm', 'work_02')
+  sharedAbility = assign(sharedAbility, 'staff_ka', 'work_02')
+  for (const workId of ['work_01', 'work_02']) {
+    for (const item of allItems(sharedAbility, workId)) {
+      item.work_done = item.id === `${workId}.common.series_comp` ? 0 : item.work_total
+    }
+  }
+  const reports = Object.fromEntries(ok('advance_week', { state: sharedAbility }).report.staff.map((entry) => [entry.staff_id, entry.growth]))
+  assert.equal(reports.staff_dir.experience_gain.planning, 10)
+  assert.equal(reports.staff_ka.experience_gain.planning, 10)
+})
+
+test('M5 纯外包正产出同样形成实际监督履职', () => {
+  let state = tickFixture('normal')
+  const outsourced = findItem(state, 'work_01', 'ep01.inbetween')
+  for (const item of allItems(state, 'work_01')) {
+    if (item.id !== outsourced.id) item.work_done = item.work_total
+  }
+  outsourced.work_done = outsourced.work_total - 40
+  state.suppliers[0].speed = 100
+  state = signTickContract(state).state
+  state = assign(state, 'staff_dir')
+  const advanced = ok('advance_week', { state })
+  assert.equal(advanced.report.outsourcing[0].points, 40)
+  assert.equal(advanced.report.works[0].total_points, 40)
+  const report = advanced.report.staff.find((entry) => entry.staff_id === 'staff_dir')
+  assert.equal(report.produced, 0)
+  assert.equal(report.growth.experience_gain.planning, undefined)
+  assert.equal(report.growth.experience_gain.direction, 10)
+  assert.equal(report.growth.experience_gain.management, 10)
+})
+
+test('M5 正外包与返工同周抵消仍形成实际监督履职', () => {
+  let state = setupTiny(5)
+  const item = findItem(state, 'work_01', 'ep01.inbetween')
+  for (const entry of allItems(state, 'work_01')) {
+    if (entry.id !== item.id) entry.work_done = entry.work_total
+  }
+  item.work_total = 100
+  item.work_done = 0
+  let week = 0
+  let aReworks = false
+  for (; week < 200; week++) {
+    const hashA = hashText(`supplier_a|${item.id}|${week}`)
+    const hashB = hashText(`supplier_b|${item.id}|${week}`)
+    const contractA = `oc_${hashA.toString(16)}`
+    const contractB = `oc_${hashB.toString(16)}`
+    const rollA = Math.floor(draw(5, week, Stream.production, hashText(contractA), hashText('outsource_tick')) * 10000 / 2 ** 32)
+    const rollB = Math.floor(draw(5, week, Stream.production, hashText(contractB), hashText('outsource_tick')) * 10000 / 2 ** 32)
+    if (contractA < contractB && rollA >= 9600) {
+      aReworks = true
+      break
+    }
+    if (contractB < contractA && rollB >= 9600) {
+      aReworks = false
+      break
+    }
+  }
+  assert.ok(week < 200, '找不到确定返工周')
+  state.company.week = week
+  state.works[0].deadline_week = week + 10
+  state.suppliers = [
+    { id: 'supplier_a', name: '供应商 A', specialties: ['animation'], capacity_per_week: 80,
+      quality: 70, speed: 100, price_per_unit: 40, reliability: aReworks ? 80 : 100, unlocked_week: 0 },
+    { id: 'supplier_b', name: '供应商 B', specialties: ['animation'], capacity_per_week: 80,
+      quality: 70, speed: 100, price_per_unit: 40, reliability: aReworks ? 100 : 80, unlocked_week: 0 },
+  ]
+  state = ok('sign_outsourcing', {
+    state, work_id: 'work_01', item_id: item.id, supplier_id: 'supplier_a', work_total: aReworks ? 80 : 20, mode: 'normal'
+  }).state
+  state = ok('sign_outsourcing', {
+    state, work_id: 'work_01', item_id: item.id, supplier_id: 'supplier_b', work_total: aReworks ? 20 : 80, mode: 'normal'
+  }).state
+  const rework = state.contracts.find((entry) => entry.supplier_id === (aReworks ? 'supplier_a' : 'supplier_b'))
+  rework.work_done = 80
+  const currentItem = findItem(state, 'work_01', 'ep01.inbetween')
+  currentItem.work_done = 100
+  currentItem.contributors = []
+  currentItem.external_points = 80
+  currentItem.external_quality_milli_sum = 80 * 70 * 1000
+  currentItem.external_min_quality = 70
+  state = assign(state, 'staff_dir')
+
+  const advanced = ok('advance_week', { state })
+  assert.deepEqual(advanced.report.outsourcing.map((entry) => entry.points), [-20, 20])
+  assert.equal(findItem(advanced.state, 'work_01', 'ep01.inbetween').work_done, 100)
+  assert.equal(advanced.report.works[0].total_points, 0)
+  const report = advanced.report.staff.find((entry) => entry.staff_id === 'staff_dir')
+  assert.equal(report.produced, 0)
+  assert.equal(report.growth.experience_gain.animation, undefined)
+  assert.equal(report.growth.experience_gain.direction, 10)
+  assert.equal(report.growth.experience_gain.management, 10)
+})
+
+test('M5 int32 经验上界不溢出，越界数值在入口拒绝', () => {
+  let state = setupTiny()
+  const member = state.staff.find((entry) => entry.id === 'staff_dir')
+  member.abilities.planning = 30
+  member.potential.planning = 31
+  member.experience.planning = 2_147_483_647
+  state = assign(state, 'staff_dir')
+  const grown = ok('advance_week', { state }).state.staff.find((entry) => entry.id === 'staff_dir')
+  assert.equal(grown.abilities.planning, 31)
+  assert.equal(grown.experience.planning, 2_147_483_647)
+
+  const invalid = structuredClone(state)
+  invalid.staff.find((entry) => entry.id === 'staff_dir').experience.planning = Number.MAX_SAFE_INTEGER
+  assert.equal(call('advance_week', { state: invalid }).error?.code, 'INVALID_INPUT')
+})
+
+test('M5 强制交付不揭示潜力', () => {
+  let state = setupTiny()
+  state.works[0].deadline_week = 2
+  state = assign(state, 'staff_ka')
+  state = ok('advance_week', { state }).state
+  state.events.pending = []
+  for (const member of state.staff) {
+    for (const ability of Object.keys(member.revealed_potential)) member.revealed_potential[ability] = false
+  }
+  const forced = ok('advance_week', { state })
+  assert.equal(forced.report.settlements[0].forced, true)
+  assert.deepEqual(forced.report.settlements[0].growth.potential_revealed, [])
+  assert.equal(forced.state.staff.some((member) => Object.values(member.revealed_potential).some(Boolean)), false)
 })
 
 test('周结算重复提交同一状态不产生双工资、双生产或双推进', () => {
@@ -578,14 +876,14 @@ test('§14.7 预检失败：整周回滚并直接破产终局，不产生半结�
   for (const staffId of ['staff_dir', 'staff_ka', 'staff_anim']) {
     state = ok('assign_staff', { state, staff_id: staffId, work_id: 'work_01' }).state
   }
-  // 本周需要 876000，只留 100000
+  // 本周需要 1046000，只留 100000
   state.finance.opening_funds = 100000
   state.finance.balance = 100000
 
   const result = ok('advance_week', { state })
   assert.equal(result.report.bankrupt, true)
   assert.equal(result.report.skipped, true)
-  assert.equal(result.report.gap, 776000)
+  assert.equal(result.report.gap, 946000)
   assert.equal(result.state.company.week, 0)
   assert.equal(result.state.company.status, 'closing')
   assert.equal(result.state.company.end_reason, 'bankrupt')
@@ -918,6 +1216,7 @@ test('质量：同等工作量下，能力与随机都会改变质量', () => {
     state.staff.find((entry) => entry.id === 'staff_dir').assignment_work_id = null
     const member = state.staff.find((entry) => entry.id === 'staff_dir')
     member.abilities.planning = ability
+    member.potential.planning = Math.max(member.potential.planning, ability)
     member.role = 'scriptwriter'   // planning 主专业，排除适配差异
     state = assign(state, 'staff_dir')
     const advanced = ok('advance_week', { state })
@@ -1031,6 +1330,7 @@ test('质量：公共制作通过依赖上限影响下游与作品层', () => {
     state.staff.find((entry) => entry.id === 'staff_dir').assignment_work_id = null
     const member = state.staff.find((entry) => entry.id === 'staff_dir')
     member.abilities.planning = 90
+    member.potential.planning = Math.max(member.potential.planning, 90)
     member.role = 'scriptwriter'
     state = assign(state, 'staff_dir')
     const advanced = ok('advance_week', { state })
@@ -1810,9 +2110,9 @@ test('INV-29：多项目按 work_id/event_id 稳定到期，其他 pending 不�
 
 test('INV-29：自动默认分支成本按现金封顶，余额不为负', () => {
   const state = timedEventState()
-  forceCash(state, 900000)
   state.events.pending[0].options[0].cost = 2000000
-  const weeklyCost = state.staff.reduce((sum, member) => sum + member.weekly_salary, 0) + 30000 + 60000
+  const weeklyCost = state.staff.reduce((sum, member) => sum + member.weekly_salary, 0) + 200000 + 60000
+  forceCash(state, weeklyCost + 100000)
   const remaining = state.finance.balance - weeklyCost
   const result = ok('advance_week', { state })
   assert.equal(result.state.finance.balance, 0)
@@ -2287,6 +2587,8 @@ test('DEC-STAFF-008：核心审美奖励按 min(S_sup,Q_item) 计算，Q_final �
       const director = state.staff.find((member) => member.id === 'staff_dir')
       director.abilities.direction = supervisor
       director.abilities.management = supervisor
+      director.potential.direction = supervisor
+      director.potential.management = supervisor
     }
     for (const item of allItems(state, 'work_01')) item.core_aesthetic = markCore
     state = completeWork(state, 'work_01', 100)
@@ -2320,6 +2622,8 @@ test('DEC-STAFF-008 四段修型：Q_base→Q_sup→Q_cap→Q_ext_cap 取最小'
     const director = state.staff.find((member) => member.id === 'staff_dir')
     director.abilities.direction = supervisor
     director.abilities.management = supervisor
+    director.potential.direction = supervisor
+    director.potential.management = supervisor
     for (const item of allItems(state, 'work_01')) {
       for (const dim of Object.keys(item.quality)) item.quality[dim] = 0
       if (item.is_gate) item.work_done = item.work_total
@@ -3070,6 +3374,9 @@ test('INV-22：Archive 载荷、系列引用和追加顺序损坏时整周拒绝
   state = ok('deliver_work', { state, work_id: 'work_01' }).state
   const probes = [
     (archive) => { delete archive.works[0].team },
+    (archive) => { archive.works[0].team[0].abilities.planning = 101 },
+    (archive) => { delete archive.works[0].team[0].is_supervisor },
+    (archive) => { archive.works[0].team[0].extra = true },
     (archive) => { archive.works[0].channel_breakdown[0].revenue += 1 },
     (archive) => { archive.works[0].finance_summary.profit -= 1 },
     (archive) => { archive.works[0].ip_id = 'ip_other' },
@@ -3085,6 +3392,13 @@ test('INV-22：Archive 载荷、系列引用和追加顺序损坏时整周拒绝
     assert.match(result.error.message, /INV-22/)
     assert.equal('state' in result, false)
   }
+  const legacy = structuredClone(state)
+  for (const member of legacy.archive.works[0].team) {
+    delete member.employment
+    delete member.abilities
+    delete member.is_supervisor
+  }
+  assert.equal(ok('validate_state', { state: legacy }).valid, true)
   const overflow = structuredClone(state)
   const maxInt64 = JSON.rawJSON('9223372036854775807')
   overflow.archive.works[0].finance_summary.costs = { production: maxInt64, salary: maxInt64 }
@@ -3265,6 +3579,8 @@ test('M3 跨项目供应商竞争：周产能原子占用，终态后释放', ()
   state.company.week = 12
   state = addIdleSupervisor(state)
   state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_b', duration_weeks: 26 }).state
+  // #147：本场景手动管理供应商产能占用，关闭两项目的自动外购策略
+  for (const work of state.works) work.plan.outsourcing = 'none'
   state.suppliers[2].capacity_per_week = 20
   state.suppliers[2].speed = 100
   const itemA = findItem(state, 'work_01', 'ep01.inbetween')
@@ -3381,6 +3697,56 @@ test('M3 hire_temporary：报酬、合同、周薪、弹性工位与延期同步
   const oldDeadline = committee.works[0].deadline_week
   committee = ok('request_extension', { state: committee, work_id: 'work_01' }).state
   assert.equal(committee.staff.find((entry) => entry.id === committeeCandidate).temporary_contract.end_week, oldDeadline + 4)
+})
+
+test('M5 声望剖面：真实 WASM 临时能力分档与冻结阈值一致', () => {
+  const tiers = [[99, 42, 52], [100, 42, 52], [249, 42, 52], [250, 56, 65], [9_999, 56, 65], [10_000, 66, 74], [300_000, 66, 74]]
+  for (const [reputation, minimum, maximum] of tiers) {
+    const state = setupTiny(17)
+    state.company.reputation = reputation
+    const candidateId = prepareTemporaryCandidate(state)
+    const candidate = state.temporary_candidates.find((entry) => entry.staff.id === candidateId).staff
+    for (const ability of [minimum - 1, maximum + 1]) {
+      candidate.abilities.drawing = ability
+      candidate.potential.drawing = ability
+      const rejected = call('hire_temporary', { state, work_id: 'work_01', candidate_id: candidateId })
+      assert.equal(rejected.error?.code, 'INVALID_INPUT', `reputation=${reputation} ability=${ability}`)
+      assert.match(rejected.error.message, /临时候选能力不符合当前声望档位/)
+    }
+    candidate.abilities.drawing = minimum
+    candidate.potential.drawing = minimum
+    assert.equal(call('hire_temporary', { state, work_id: 'work_01', candidate_id: candidateId }).error, undefined)
+  }
+})
+
+test('M5 声望剖面：真实 WASM 弹性工位按 T0–T7 分组映射', () => {
+  const tiers = [[100, 1, 42], [250, 2, 56], [600, 2, 56], [2_000, 3, 56], [10_000, 3, 66], [60_000, 4, 66], [300_000, 4, 66]]
+  for (const [reputation, capacity, ability] of tiers) {
+    let state = setupTiny(17)
+    state.company.reputation = reputation
+    const source = state.temporary_candidates[0]
+    for (let index = 0; index <= capacity; index++) {
+      const entry = structuredClone(source)
+      entry.staff.id = `fixture_capacity_${reputation}_${index}`
+      entry.staff.employment = 'temporary'
+      entry.origin = 'temporary'
+      entry.expires_week = null
+      entry.staff.role = '作画'
+      for (const key of Object.keys(entry.staff.abilities)) entry.staff.abilities[key] = ability
+      for (const key of Object.keys(entry.staff.potential)) entry.staff.potential[key] = ability
+      for (const key of Object.keys(entry.staff.experience)) entry.staff.experience[key] = 0
+      state.temporary_candidates = [entry]
+      const result = call('hire_temporary', {
+        state, work_id: 'work_01', candidate_id: entry.staff.id
+      })
+      if (index < capacity) {
+        assert.equal(result.error, undefined, `reputation=${reputation} capacity=${capacity}`)
+        state = result.state
+      } else {
+        assert.equal(result.error?.code, 'CAPACITY_EXCEEDED', `reputation=${reputation}`)
+      }
+    }
+  }
 })
 
 function rejectVendorState(state, invariant) {
@@ -3615,7 +3981,6 @@ test('sign_outsourcing：守卫齐全且失败原子', () => {
   assert.equal('state' in notYet, false)
   assert.equal(ok('hash_state', { state: early }).hash, earlyBefore)
 
-  // 剩余周数不足以完成：不允许签下必定违约的合同
   // 剩余周数不足以完成：把 supplier 周产能压到 40 点/周，100 点需要 3 周，只剩 2 周
   const rushed = outsourcedState()
   const slow = rushed.suppliers.find((entry) => entry.id === 'supplier_douga')
@@ -3763,6 +4128,20 @@ test('外包周结算：同项按剩余需求比例、最大余数及 weekly_cap
   assert.deepEqual(remainderResult.state.contracts.map((contract) => contract.work_done), [2, 2])
   assert.equal(findItem(remainderResult.state, 'work_01', 'ep01.inbetween').work_done, 100)
   assert.equal(remainderResult.report.works[0].items.find((item) => item.item_id === 'work_01.ep01.inbetween').points, 4)
+})
+
+test('外包周结算：封顶后余量按剩余权重重分配，不漏分', () => {
+  const state = outsourceTickState('contract_a', 100, { work_total: 25, weekly_cap: 27 })
+  state.contracts.push(
+    outsourceContract(state, 'contract_b', 'work_01', 27, { work_total: 1 }),
+    outsourceContract(state, 'contract_c', 'work_01', 5, { work_total: 10 })
+  )
+  findItem(state, 'work_01', 'ep01.inbetween').work_done = 70
+  const result = ok('advance_week', { state })
+  const delivered = Object.fromEntries(result.state.contracts.map((contract) => [contract.work_total, contract.work_done]))
+  assert.deepEqual(delivered, { 1: 1, 10: 5, 25: 24 })
+  assert.equal(findItem(result.state, 'work_01', 'ep01.inbetween').work_done, 100)
+  assert.equal(result.report.works[0].items.find((item) => item.item_id === 'work_01.ep01.inbetween').points, 30)
 })
 
 test('外包周结算：截止周正常交付优先，未完成转 failed 并释放产能', () => {
@@ -4536,6 +4915,362 @@ test('M2 关闭路径：end_company 锁 closing，finalize_delivery 结清，fin
   assert.equal(call('finalize_company', { state: outcome.state }).error.code, 'INVALID_PHASE')
 })
 
+test('M5 公司结局：空归档生成候选综合评价与核心员工终局快照', () => {
+  const closed = ok('end_company', { state: ok('initialize', { seed: 7 }).state })
+  assert.equal(closed.state.company.status, 'ended')
+  const outcome = ok('finalize_company', { state: closed.state })
+  const result = outcome.result
+  assert.equal(result.reason, 'voluntary')
+  assert.equal(result.total_projects, 0)
+  assert.equal(result.rating, 'D')
+  assert.equal(result.best_work_id, null)
+  assert.equal(result.best_work, null)
+  assert.equal(result.overall.max_score, 70)
+  assert.ok(result.overall.score <= 70)
+  assert.equal(result.overall.score, result.overall.quality + result.overall.finance + result.overall.influence + result.overall.team)
+  assert.deepEqual(result.overall.evaluation_model, { id: 'm5_company_v1', status: 'candidate' })
+  assert.ok(result.evaluations.some((entry) => entry.code === 'no_deliveries' && entry.polarity === 'negative'))
+  assert.equal(result.team.core_staff_count, outcome.state.staff.filter((member) => member.employment === 'core').length)
+  assert.equal(result.team.core_members.length, result.team.core_staff_count)
+  for (const member of result.team.core_members) {
+    assert.deepEqual(member.works, [])
+    assert.equal(member.representative_work_id, null)
+    assert.deepEqual(Object.keys(member.abilities).sort(), ['animation', 'direction', 'drawing', 'management', 'planning', 'postproduction'])
+  }
+})
+
+test('M5 长期商业记录：空档只读查询可在终局前使用且拒绝额外参数', () => {
+  const state = ok('initialize', { seed: 7 }).state
+  const before = ok('hash_state', { state }).hash
+  const result = ok('commercial_records', { state })
+  assert.equal(result.as_of_week, 0)
+  assert.deepEqual(result.records, [])
+  assert.deepEqual(result.totals, {
+    total_projects: 0, completed_projects: 0, unfinished_projects: 0,
+    gross_revenue: 0, company_revenue: 0, project_profit: 0,
+  })
+  assert.equal(result.net_cash_change, 0)
+  assert.deepEqual(ok('commercial_records', { state }), result)
+  assert.equal(ok('hash_state', { state }).hash, before)
+  assert.equal(call('commercial_records', { state, extra: true }).error.code, 'INVALID_INPUT')
+})
+
+test('M5 长期商业记录：按 Archive 顺序累计并排除成功奖励，存档重放不变', () => {
+  const normal = completedChannelHistory('history_normal', ['bd_dvd', 'domestic_streaming'])
+  normal.finance_summary.success_reward = 25
+  normal.company_received += 25
+  normal.finance_summary.profit += 25
+  const aborted = ok('abort_work', {
+    state: ok('start_work', { state: ok('initialize', { seed: 7 }).state, offer_id: 'offer_01', mode: 'contract' }).state,
+    work_id: 'work_01',
+  }).state.archive.works[0]
+  aborted.id = 'history_aborted'
+  aborted.name = '中止项目'
+  const forced = structuredClone(normal)
+  forced.id = 'history_forced'
+  forced.name = '强制交付'
+  forced.end_reason = 'company_closed'
+  forced.forced = true
+  forced.gate_completion_permille = 500
+  const state = ok('end_company', { state: ok('initialize', { seed: 7 }).state }).state
+  state.archive.works = [normal, aborted, forced]
+  const before = ok('hash_state', { state }).hash
+  const result = ok('commercial_records', { state })
+  assert.deepEqual(result.records.map((record) => record.work_id), ['history_normal', 'history_aborted', 'history_forced'])
+  assert.deepEqual(result.records.map((record) => record.completed), [true, false, false])
+  assert.equal(result.totals.total_projects, 3)
+  assert.equal(result.totals.completed_projects, 1)
+  assert.equal(result.totals.unfinished_projects, 2)
+  const sum = (key) => state.archive.works.reduce((total, record) => total + key(record), 0)
+  assert.equal(result.totals.gross_revenue, sum((record) => record.commercial_revenue))
+  assert.equal(result.totals.company_revenue, sum((record) => record.finance_summary.commercial_share))
+  assert.equal(result.totals.project_profit, sum((record) => record.finance_summary.profit))
+  assert.equal(result.records.at(-1).cumulative_gross_revenue, result.totals.gross_revenue)
+  assert.equal(result.records.at(-1).cumulative_company_revenue, result.totals.company_revenue)
+  assert.equal(result.records.at(-1).cumulative_project_profit, result.totals.project_profit)
+  assert.equal(sum((record) => record.company_received) - result.totals.company_revenue, 50)
+  assert.equal(ok('hash_state', { state }).hash, before)
+  const restored = JSON.parse(JSON.stringify(state))
+  assert.deepEqual(ok('commercial_records', { state: restored }), result)
+  assert.equal(ok('hash_state', { state: restored }).hash, before)
+  const finalized = ok('finalize_company', { state }).result.commercial
+  assert.equal(finalized.gross_revenue, result.totals.gross_revenue)
+  assert.equal(finalized.company_revenue, result.totals.company_revenue)
+  assert.equal(finalized.project_profit, result.totals.project_profit)
+})
+
+test('M5 长期商业记录：真实 WASM 拒绝坏档、未知字段与累计溢出', () => {
+  const state = ok('end_company', { state: ok('initialize', { seed: 7 }).state }).state
+  state.archive.works = [completedChannelHistory('history_valid', ['bd_dvd'])]
+  const unknown = structuredClone(state)
+  unknown.archive.works[0].extra = true
+  const unknownResponse = call('commercial_records', { state: unknown })
+  assert.equal(unknownResponse.error?.code, 'INVALID_STATE')
+  assert.match(unknownResponse.error.message, /INV-22/)
+  const badChannel = structuredClone(state)
+  badChannel.archive.works[0].channel_breakdown[0].owner = 'committee_pool'
+  assert.equal(call('commercial_records', { state: badChannel }).error?.code, 'INVALID_STATE')
+
+  const large = structuredClone(state.archive.works[0])
+  Object.assign(large, {
+    commercial_revenue: '__INT64_MAX__', bd_gross: 0, bd_revenue: 0, committee_pool: '__INT64_MAX__',
+    investor_share: '__INT64_MAX__', company_received: 0,
+    channel_breakdown: [{
+      ...large.channel_breakdown[0], window: 'domestic_streaming', potential: '__INT64_MAX__',
+      gross: '__INT64_MAX__', net: '__INT64_MAX__', revenue: '__INT64_MAX__', company_received: 0, owner: 'committee_pool',
+    }],
+    finance_summary: {
+      contract_received: 0, contract_refund: 0, investment_paid: 0, commercial_share: 0, bd_revenue: 0,
+      success_reward: 0, penalty: 0, costs: {}, total_costs: 0, profit: 0,
+    },
+  })
+  const second = structuredClone(large)
+  second.id = 'history_large_second'
+  second.name = '第二笔大额收入'
+  const overflow = structuredClone(state)
+  overflow.archive.works = [large, second]
+  const response = JSON.parse(core.commercial_records(JSON.stringify({ state: overflow }).replaceAll('"__INT64_MAX__"', '9223372036854775807')))
+  assert.equal(response.error?.code, 'INVALID_STATE')
+  assert.match(response.error.message, /商业记录累计值溢出/)
+  assert.equal('records' in response, false)
+})
+
+test('M5 公司结局：团队能力与成熟度合计封顶 15 分', () => {
+  const closed = ok('end_company', { state: ok('initialize', { seed: 7 }).state }).state
+  for (const member of closed.staff.filter((entry) => entry.employment === 'core')) {
+    for (const ability of Object.keys(member.abilities)) {
+      member.abilities[ability] = 100
+      member.potential[ability] = 100
+      member.revealed_potential[ability] = true
+      member.experience[ability] = 1000
+    }
+  }
+  const result = ok('finalize_company', { state: closed }).result
+  assert.equal(result.overall.team, 15)
+  assert.ok(result.overall.score <= result.overall.max_score)
+})
+
+test('M5 公司结局：S 级代表作跨多个档次且同分最佳保持首个', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = assign(state, 'staff_dir')
+  state = completeWork(state, 'work_01', 70)
+  state = ok('end_company', { state }).state
+  state = ok('finalize_delivery', { state, work_id: 'work_01' }).state
+  state.archive.works[0].quality_score = 90
+  state.archive.works[0].rating = 'S'
+  const tied = structuredClone(state.archive.works[0])
+  tied.id = 'work_02'
+  tied.name = '同分代表作'
+  state.archive.works.push(tied)
+  const tiedDistribution = state.finance.entries.find((entry) =>
+    entry.work_id === 'work_01' && entry.category === 'distribution'
+  )
+  assert.ok(tiedDistribution)
+  state.finance.entries.push({
+    ...tiedDistribution,
+    id: 'w0.distribution.work_02.prelaunch',
+    work_id: 'work_02',
+  })
+  state.finance.entries.push({
+    ...tiedDistribution,
+    id: 'fixture.s-level-offset',
+    category: 'contract_received',
+    amount: -tiedDistribution.amount,
+    memo: 'fixture representative cash offset',
+    work_id: 'work_02',
+  })
+
+  const result = ok('finalize_company', { state }).result
+  const levels = ['D', 'C', 'B', 'A', 'S']
+  const base = levels.indexOf(result.overall.base_ending)
+  const ending = levels.indexOf(result.overall.ending)
+  assert.ok(result.overall.achievement_promotions >= 2)
+  assert.ok(ending >= Math.min(4, base + 2))
+  assert.ok(result.evaluations.some((entry) => entry.code === 'masterpiece' && entry.polarity === 'positive'))
+  assert.equal(result.rating, 'S')
+  assert.equal(result.best_work_id, 'work_01')
+  assert.equal(result.best_work.name, state.archive.works[0].name)
+  assert.deepEqual(result.team.core_members.find((member) => member.id === 'staff_dir').works, ['work_01', 'work_02'])
+})
+
+test('M5 公司结局：破产优先覆盖成就，正负特殊评价仍可并存', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = assign(state, 'staff_dir')
+  state = completeWork(state, 'work_01', 70)
+  state = ok('end_company', { state }).state
+  state = ok('finalize_delivery', { state, work_id: 'work_01' }).state
+  state.company.end_reason = 'bankrupt'
+  state.staff.find((member) => member.id === 'staff_dir').experience.planning = 1
+  const delta = -1 - state.finance.balance
+  state.finance.entries.push({
+    id: 'fixture.bankrupt', week: 0, work_id: null, category: 'penalty', amount: delta, counterparty: null, memo: 'fixture bankruptcy'
+  })
+  state.finance.balance = -1
+
+  const result = ok('finalize_company', { state }).result
+  assert.equal(result.reason, 'bankrupt')
+  assert.equal(result.final_funds, -1)
+  assert.equal(result.overall.base_ending, 'D')
+  assert.equal(result.overall.ending, 'D')
+  assert.equal(result.rating, state.archive.works[0].rating)
+  assert.ok(result.evaluations.some((entry) => entry.polarity === 'positive'))
+  assert.ok(result.evaluations.some((entry) => entry.code === 'bankruptcy' && entry.polarity === 'negative'))
+  assert.ok(result.evaluations.some((entry) => entry.code === 'cash_burn' && entry.polarity === 'negative'))
+})
+
+test('M5 公司结局：主动结束与十年期满使用同一评价标准', () => {
+  const closed = ok('end_company', { state: ok('initialize', { seed: 7 }).state }).state
+  const voluntary = ok('finalize_company', { state: closed }).result
+  const timed = structuredClone(closed)
+  timed.company.end_reason = 'time_limit'
+  timed.company.week = 520
+  const timeLimit = ok('finalize_company', { state: timed }).result
+  assert.equal(timeLimit.weeks, 520)
+  for (const field of ['rating', 'overall', 'commercial', 'team', 'best_work', 'evaluations', 'highlights', 'negatives']) {
+    assert.deepEqual(timeLimit[field], voluntary[field], field)
+  }
+})
+
+test('M5 公司结局：大额现金比例不溢出且损失封顶', () => {
+  const closed = ok('end_company', { state: ok('initialize', { seed: 7 }).state }).state
+  const loss = structuredClone(closed)
+  loss.finance.opening_funds = Number.MAX_SAFE_INTEGER
+  loss.finance.balance = 0
+  loss.finance.entries = [{
+    id: 'fixture.loss', week: 0, work_id: null, category: 'penalty', amount: -Number.MAX_SAFE_INTEGER,
+    counterparty: null, memo: 'fixture maximum safe loss'
+  }]
+  const lossResult = ok('finalize_company', { state: loss }).result
+  assert.equal(lossResult.net_cash_change, -Number.MAX_SAFE_INTEGER)
+  assert.equal(lossResult.overall.finance, 0)
+
+  const gain = structuredClone(closed)
+  gain.finance.opening_funds = 1
+  gain.finance.balance = Number.MAX_SAFE_INTEGER
+  gain.finance.entries = [{
+    id: 'fixture.gain', week: 0, work_id: null, category: 'success_reward', amount: Number.MAX_SAFE_INTEGER - 1,
+    counterparty: null, memo: 'fixture maximum safe gain'
+  }]
+  const gainResult = ok('finalize_company', { state: gain }).result
+  assert.equal(gainResult.overall.finance, 20)
+})
+
+test('M5 公司结局：损坏的结构化结局在命令入口精确拒绝', () => {
+  const finalized = ok('finalize_company', {
+    state: ok('end_company', { state: ok('initialize', { seed: 7 }).state }).state
+  }).state
+  const mutations = [
+    (state) => { delete state.archive.company_result.overall },
+    (state) => { state.archive.company_result.overall.score++ },
+    (state) => { state.archive.company_result.commercial.gross_revenue = 1 },
+    (state) => { state.archive.company_result.evaluations[0].label = '篡改评价' },
+    (state) => { state.archive.company_result.team.core_members[0].works = ['ghost'] },
+    (state) => { state.archive.company_result.extra = true },
+    (state) => { state.staff[0].name = '篡改员工' },
+    (state) => { state.company.week++ },
+    (state) => { state.company.reputation++ }
+  ]
+  for (const mutate of mutations) {
+    const invalid = structuredClone(finalized)
+    mutate(invalid)
+    const response = call('finalize_company', { state: invalid })
+    assert.equal(response.error?.code, 'INVALID_STATE')
+    assert.match(response.error.message, /INV-22/)
+  }
+})
+
+test('M5 公司结局：拒绝未知终局原因和不足 520 周的十年期满', () => {
+  const closed = ok('end_company', { state: ok('initialize', { seed: 7 }).state }).state
+  for (const [reason, week, invariant] of [['retired', 0, /INV-21 company.end_reason/], ['time_limit', 519, /INV-21 time_limit/]]) {
+    const invalid = structuredClone(closed)
+    invalid.company.end_reason = reason
+    invalid.company.week = week
+    const response = call('finalize_company', { state: invalid })
+    assert.equal(response.error?.code, 'INVALID_STATE')
+    assert.match(response.error.message, invariant)
+  }
+})
+
+test('M5 公司结局：真实 WASM 拒绝负声望终局', () => {
+  const closed = ok('end_company', { state: ok('initialize', { seed: 7 }).state }).state
+  closed.company.reputation = -1
+  const response = call('finalize_company', { state: closed })
+  assert.equal(response.error?.code, 'INVALID_STATE')
+  assert.match(response.error.message, /INV-21 company.reputation/)
+  assert.equal('state' in response, false)
+})
+
+test('M5 公司结局：真实 WASM 拒绝 Archive 利润的 int64 下溢回绕', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = ok('abort_work', { state, work_id: 'work_01' }).state
+  state = ok('end_company', { state }).state
+  const record = state.archive.works[0]
+  Object.assign(record, {
+    commercial_revenue: 0, bd_gross: 0, bd_revenue: 0, committee_pool: 0, investor_share: 0,
+    company_received: 0, penalty_paid: 0, channel_breakdown: [],
+    finance_summary: {
+      contract_received: 0, contract_refund: 2, investment_paid: 0, commercial_share: 0, bd_revenue: 0,
+      success_reward: 0, penalty: 0, costs: { production: '__INT64_MAX__' }, total_costs: '__INT64_MAX__', profit: '__INT64_MAX__'
+    }
+  })
+  const input = JSON.stringify({ state }).replaceAll('"__INT64_MAX__"', '9223372036854775807')
+  const response = JSON.parse(core.finalize_company(input))
+  assert.equal(response.error?.code, 'INVALID_STATE')
+  assert.match(response.error.message, /INV-22/)
+})
+
+test('M5 公司结局：真实 WASM 拒绝财务流水合计与余额计算溢出', () => {
+  const closed = ok('end_company', { state: ok('initialize', { seed: 7 }).state }).state
+  const sumOverflow = structuredClone(closed)
+  sumOverflow.company.end_reason = 'bankrupt'
+  sumOverflow.finance.opening_funds = 0
+  sumOverflow.finance.balance = -2
+  sumOverflow.finance.entries = [
+    { id: 'fixture.wasm-overflow-a', week: 0, work_id: null, category: 'penalty', amount: '__INT64_MAX__', counterparty: null, memo: 'fixture' },
+    { id: 'fixture.wasm-overflow-b', week: 0, work_id: null, category: 'penalty', amount: '__INT64_MAX__', counterparty: null, memo: 'fixture' }
+  ]
+  const sumResponse = JSON.parse(core.finalize_company(JSON.stringify({ state: sumOverflow }).replaceAll('"__INT64_MAX__"', '9223372036854775807')))
+  assert.equal(sumResponse.error?.code, 'INVALID_STATE')
+  assert.match(sumResponse.error.message, /INV-16 流水合计溢出/)
+
+  const balanceOverflow = structuredClone(closed)
+  balanceOverflow.company.end_reason = 'bankrupt'
+  balanceOverflow.finance.opening_funds = '__INT64_MAX__'
+  balanceOverflow.finance.balance = '__INT64_MIN__'
+  balanceOverflow.finance.entries = [
+    { id: 'fixture.wasm-balance-overflow', week: 0, work_id: null, category: 'success_reward', amount: 1, counterparty: null, memo: 'fixture' }
+  ]
+  const balanceResponse = JSON.parse(core.finalize_company(JSON.stringify({ state: balanceOverflow })
+    .replaceAll('"__INT64_MAX__"', '9223372036854775807').replaceAll('"__INT64_MIN__"', '-9223372036854775808')))
+  assert.equal(balanceResponse.error?.code, 'INVALID_STATE')
+  assert.match(balanceResponse.error.message, /INV-16 期初加流水合计溢出/)
+})
+
+test('M5 公司结局：真实 WASM 拒绝状态、原因与结局归属不一致', () => {
+  const closed = ok('end_company', { state: ok('initialize', { seed: 7 }).state }).state
+  const missingReason = structuredClone(closed)
+  missingReason.company.end_reason = null
+  const missingResponse = call('finalize_company', { state: missingReason })
+  assert.equal(missingResponse.error?.code, 'INVALID_STATE')
+  assert.match(missingResponse.error.message, /INV-21 closing\/ended/)
+
+  const runningReason = ok('initialize', { seed: 7 }).state
+  runningReason.company.end_reason = 'voluntary'
+  const runningResponse = call('finalize_company', { state: runningReason })
+  assert.equal(runningResponse.error?.code, 'INVALID_STATE')
+  assert.match(runningResponse.error.message, /INV-21 running/)
+
+  const finalized = ok('finalize_company', { state: closed }).state
+  finalized.company.status = 'running'
+  finalized.company.end_reason = null
+  const resultResponse = call('finalize_company', { state: finalized })
+  assert.equal(resultResponse.error?.code, 'INVALID_STATE')
+  assert.match(resultResponse.error.message, /INV-22 archive.company_result/)
+})
+
 test('M2 结清负余额：提交前原子拒绝，不写流水或 Archive', () => {
   let state = ok('initialize', { seed: 7 }).state
   state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
@@ -4723,7 +5458,7 @@ test('#121 首次超时：执行预设轻罚并原地升级，固定 2 周新期
 })
 
 test('#121 二次超时：自动执行升级预设硬罚并移除 pending，不乘倍', () => {
-  const first = ok('advance_week', { state: forceCash(escalationReady(timedEventState()), 2000000) }).state
+  const first = ok('advance_week', { state: forceCash(escalationReady(timedEventState()), 5000000) }).state
   const escalated = first.events.pending.find((item) => item.event_id === 'schedule_slip')
   assert.ok(escalated?.escalated)
   const second = ok('advance_week', { state: first })
@@ -4770,7 +5505,7 @@ test('#121 同样输入重放：升级与二次超时结果逐位一致', () => 
 
 test('#121 二次硬罚沿用现金封顶：预设金额大于现金时不产生负余额', () => {
   const state = escalationReady(timedEventState())
-  const weeklyCost = state.staff.reduce((sum, member) => sum + member.weekly_salary, 0) + 30000 + 60000
+  const weeklyCost = state.staff.reduce((sum, member) => sum + member.weekly_salary, 0) + 200000 + 60000
   forceCash(state, weeklyCost + 1000)
   const event = state.events.pending[0]
   event.escalation.triggered_week = state.company.week - 1
@@ -5043,6 +5778,7 @@ test('INV-27 监督执行产能五折，与普通成员同条件产量精确为 
     let state = ok('initialize', { seed: 42 }).state
     const member = state.staff.find((entry) => entry.id === 'staff_dir')
     for (const ability of Object.keys(member.abilities)) member.abilities[ability] = 60
+    for (const ability of Object.keys(member.potential)) member.potential[ability] = 60
     const blueprint = singleItemBlueprint(1000)
     blueprint.common[0].ability = 'direction'
     state = ok('instantiate_work', {
@@ -5116,6 +5852,8 @@ function stateWithTransferCandidate(role, direction, management) {
   candidate.role = role
   candidate.abilities.direction = direction
   candidate.abilities.management = management
+  candidate.potential.direction = Math.max(candidate.potential.direction, direction)
+  candidate.potential.management = Math.max(candidate.potential.management, management)
   candidate.assignment_work_id = null
   candidate.last_participation = null
   state.staff.push(candidate)
@@ -5154,7 +5892,7 @@ test('D-03：任职后能力下降不撤销监督资格，基础监督职业仍�
   const director = initial.staff.find((member) => member.id === 'staff_dir')
   director.abilities.direction = 0
   director.abilities.management = 0
-  const natural = startWork({ state: initial, offer_id: 'offer_01', mode: 'contract' }).state
+  const natural = ok('start_work', { state: initial, offer_id: 'offer_01', mode: 'contract' }).state
   assert.equal(supervisorOf(natural, 'work_01'), 'staff_dir')
 })
 
@@ -5455,7 +6193,7 @@ test('临时候选：能力按声望档、单点补位、周薪 1.2 倍与两周
 
 test('临时候选：签走后下周补位，且不占用常规 6 槽', () => {
   let state = ok('initialize', { seed: 42 }).state
-  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
   const card = state.temporary_candidates[0]
   const hired = ok('hire_temporary', { state, work_id: 'work_01', candidate_id: card.staff.id })
   assert.equal(hired.state.temporary_candidates.length, 0, '签走后独立供给源暂时为空')
@@ -5776,9 +6514,13 @@ test('dismiss_staff：监督关键岗位锁定与原子替换', () => {
   const replaced = ok('dismiss_staff', { state: withBackup, staff_id: 'staff_dir' })
   assert.equal(supervisorOf(replaced.state, 'work_01'), 'staff_pm')
   assert.ok(!replaced.state.staff.some((member) => member.id === 'staff_dir'))
+  const snapshot = replaced.state.works[0].contributor_snapshots.find((entry) => entry.id === 'staff_dir')
+  assert.equal(snapshot?.employment, 'core')
+  assert.equal(snapshot?.is_supervisor, true)
+  assert.deepEqual(snapshot?.abilities, withBackup.staff.find((member) => member.id === 'staff_dir').abilities)
 })
 
-test('dismiss_staff：历史 contributors 不阻止解雇且保持不变', () => {
+test('dismiss_staff：历史 contributors 不阻止解雇且离岗能力快照进入 Archive', () => {
   let state = setupTiny(42)
   state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_01' }).state
   state = ok('advance_week', { state }).state
@@ -5786,6 +6528,35 @@ test('dismiss_staff：历史 contributors 不阻止解雇且保持不变', () =>
   const dismissed = ok('dismiss_staff', { state, staff_id: 'staff_ka' })
   assert.equal(dismissed.state.staff.some((member) => member.id === 'staff_ka'), false)
   assert.ok(allItems(dismissed.state, 'work_01').some((item) => item.contributors.includes('staff_ka')))
+  const snapshot = dismissed.state.works[0].contributor_snapshots.find((entry) => entry.id === 'staff_ka')
+  assert.equal(snapshot?.employment, 'core')
+  assert.equal(snapshot?.is_supervisor, false)
+  assert.deepEqual(snapshot?.abilities, state.staff.find((member) => member.id === 'staff_ka').abilities)
+  const legacy = structuredClone(dismissed.state)
+  for (const entry of legacy.works[0].contributor_snapshots) {
+    delete entry.employment
+    delete entry.abilities
+    delete entry.is_supervisor
+  }
+  assert.equal(ok('validate_state', { state: legacy }).valid, true)
+  const partial = structuredClone(dismissed.state)
+  delete partial.works[0].contributor_snapshots[0].is_supervisor
+  assert.equal(call('validate_state', { state: partial }).error?.code, 'INVALID_INPUT')
+  const badAbility = structuredClone(dismissed.state)
+  badAbility.works[0].contributor_snapshots[0].abilities.planning = 101
+  assert.equal(call('validate_state', { state: badAbility }).error?.code, 'INVALID_STATE')
+  const missingAbility = structuredClone(dismissed.state)
+  delete missingAbility.works[0].contributor_snapshots[0].abilities.planning
+  assert.equal(call('validate_state', { state: missingAbility }).error?.code, 'INVALID_INPUT')
+  const unknown = structuredClone(dismissed.state)
+  unknown.works[0].contributor_snapshots[0].extra = true
+  assert.equal(call('validate_state', { state: unknown }).error?.code, 'INVALID_INPUT')
+  state = completeWork(dismissed.state, 'work_01', 80)
+  state = ok('deliver_work', { state, work_id: 'work_01' }).state
+  const archived = state.archive.works[0].team.find((entry) => entry.id === 'staff_ka')
+  assert.equal(archived?.employment, 'core')
+  assert.equal(archived?.is_supervisor, false)
+  assert.deepEqual(archived?.abilities, snapshot?.abilities)
 })
 
 test('dismiss_staff：Archive 团队历史不阻止解雇且快照保持不变', () => {
@@ -6361,6 +7132,8 @@ function runTvEpisode(seed, config) {
 
   const started = startWork({ state, offer_id: offer.id, mode: 'contract' })
   state = started.state
+  // #147：该场景手动管理全部外包合同，显式关闭周结算自动外购策略
+  state.works[0].plan.outsourcing = 'none'
   const workId = started.work_id
   const initialHash = ok('hash_state', { state }).hash
   const earlyDelivery = call('deliver_work', { state, work_id: workId })
@@ -6563,6 +7336,7 @@ test('M2 v0.5：全外包经济情景使用独立成本口径', () => {
 })
 
 test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Finance 与 Archive', () => {
+  const initial = ok('initialize', { seed: 20261127 }).state
   const first = runTvTenEpisode(20261127)
   const detail = JSON.stringify(first.diagnostics)
   assert.equal(first.state.archive.works.length, 1, detail)
@@ -6576,11 +7350,11 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   assert.equal(first.diagnostics.settlement_path, 'automatic_deadline', detail)
   assert.equal(first.diagnostics.failed_contracts, 0, detail)
   assert.equal(first.diagnostics.contracts, 55, detail)
-  assert.equal(first.diagnostics.outsourcePoints, 13023, detail)
-  assert.equal(first.diagnostics.outsourceSpend, 52092000, detail)
-  assert.equal(first.diagnostics.inhousePoints, 12777, detail)
+  assert.equal(first.diagnostics.outsourcePoints, 12968, detail)
+  assert.equal(first.diagnostics.outsourceSpend, 51872000, detail)
+  assert.equal(first.diagnostics.inhousePoints, 12832, detail)
   assert.equal(first.diagnostics.inhouseCorePoints, 10600, detail)
-  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2177, detail)
+  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2232, detail)
   assert.equal(first.diagnostics.delivered_contracts, null, detail)
   assert.equal(first.diagnostics.contract_work_total, first.diagnostics.outsourcePoints, detail)
   assert.equal(first.diagnostics.contract_work_done, first.diagnostics.outsourcePoints, detail)
@@ -6597,11 +7371,15 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   assert.deepEqual(first.state.contracts, [])
 
   const record = first.state.archive.works[0]
-  // v0.5 基线质量：权重制 + 外包质量的首次可复现锚点（全外包、四人混合派工）
-  // 单集层先在集内归一，再按公共层 200‰ + 单集层 800‰ 组合，不放大单集层权重。
-  assert.equal(first.diagnostics.quality_mean, 56, detail)
-  assert.equal(first.diagnostics.quality_score, 65, detail)
+  // v0.5 + M5 成长基线：正产出经验提升有效产能，55 点由外包转为社内；
+  // 总工作量、合同、Finance、Archive 与确定性回放不变量保持不变。
+  assert.equal(first.diagnostics.quality_mean, 58, detail)
+  assert.equal(first.diagnostics.quality_score, 68, detail)
   assert.equal(first.diagnostics.rating, 'B', detail)
+  const abilityTotal = (state) => state.staff.reduce(
+    (sum, member) => sum + Object.values(member.abilities).reduce((total, ability) => total + ability, 0), 0)
+  assert.ok(abilityTotal(first.state) > abilityTotal(initial),
+    `M5 成长未提升员工能力: initial=${abilityTotal(initial)} final=${abilityTotal(first.state)}`)
   assert.equal(record.episodes.length, 10)
   assert.equal(record.start_week, 0)
   assert.equal(record.end_week, 52)
@@ -6649,26 +7427,27 @@ test('M2 出口：固定 seed 真实推进十二集 TV-medium 并贯通事件、
   assert.equal(first.diagnostics.failed_contracts, 0, detail)
   assert.equal(first.diagnostics.contracts, 68, detail)
   assert.equal(first.diagnostics.delivered_contracts, 68, detail)
-  assert.equal(first.diagnostics.contract_work_total, 15999, detail)
-  assert.equal(first.diagnostics.contract_work_done, 15999, detail)
-  assert.equal(first.diagnostics.inhousePoints, 14001, detail)
+  // M5 成长与外包封顶重分配基线：总工作量不变，外包合同少 7 点。
+  assert.equal(first.diagnostics.contract_work_total, 15992, detail)
+  assert.equal(first.diagnostics.contract_work_done, 15992, detail)
+  assert.equal(first.diagnostics.inhousePoints, 14008, detail)
   assert.equal(first.diagnostics.inhouseCorePoints, 11760, detail)
-  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2241, detail)
-  assert.equal(first.diagnostics.outsourcePoints, 15999, detail)
-  assert.equal(first.diagnostics.outsourceSpend, 63996000, detail)
-  assert.equal(first.diagnostics.quality_mean, 51, detail)
-  assert.equal(first.diagnostics.quality_score, 63, detail)
-  assert.equal(first.diagnostics.rating, 'C', detail)
+  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2248, detail)
+  assert.equal(first.diagnostics.outsourcePoints, 15992, detail)
+  assert.equal(first.diagnostics.outsourceSpend, 63968000, detail)
+  assert.equal(first.diagnostics.quality_mean, 53, detail)
+  assert.equal(first.diagnostics.quality_score, 65, detail)
+  assert.equal(first.diagnostics.rating, 'B', detail)
   assert.equal(first.diagnostics.temporaryIds.length, 1, detail)
   assert.ok(first.diagnostics.events.length > 0, detail)
-  assert.equal(first.diagnostics.week, 48, detail)
-  assert.equal(first.diagnostics.weeks, 48, detail)
+  assert.equal(first.diagnostics.week, 47, detail)
+  assert.equal(first.diagnostics.weeks, 47, detail)
   assert.deepEqual(first.state.contracts, [])
   const record = first.state.archive.works[0]
   assert.equal(record.episodes.length, 12)
   assert.equal(record.start_week, 0)
-  assert.equal(record.end_week, 48)
-  assert.equal(record.finance_summary.penalty, 20000000)
+  assert.equal(record.end_week, 47)
+  assert.equal(record.finance_summary.penalty, 12000000)
   assert.ok(first.state.company.reputation_log.some((entry) => entry.reason.includes('Q_min')))
   assert.ok(record.team.some((member) => first.diagnostics.temporaryIds.includes(member.id)))
   assert.ok(first.state.staff.every((member) => !first.diagnostics.temporaryIds.includes(member.id)))
@@ -6693,7 +7472,7 @@ test('M2 出口：固定 seed 真实推进十二集 TV-medium 并贯通事件、
   assert.equal(replay.hash, first.hash)
 })
 
-// #142：玩家主流程的短程闭环（完整 48/52 周交付见 runTvEpisode 系列）。
+// #142：玩家主流程的短程闭环（完整 47/52 周交付见 runTvEpisode 系列）。
 // 顺序：初始化 → 锁企划 → 招聘 → 开工 → 周推进 → 事件 → Vendor → 存档往返；
 // 失败路径：重复/未知锁定、提前交付、现金不足、重复处理。
 test('#142 主流程闭环：锁企划→招聘→开工→周推进→事件→外包→存档往返', () => {
@@ -6769,4 +7548,470 @@ test('#142 主流程闭环：锁企划→招聘→开工→周推进→事件→
   assert.deepEqual(roundTrip.contracts, state.contracts)
   assert.deepEqual(roundTrip.finance.entries, state.finance.entries)
   assert.deepEqual(roundTrip.works, state.works)
+})
+
+// ==================== #145：原创草稿提供真实委员会候选 ====================
+
+const withReputation = (state, reputation) => {
+  const copy = JSON.parse(JSON.stringify(state))
+  copy.company.reputation = reputation
+  return copy
+}
+
+test('#145 原创草稿携带真实委员会候选（known 伙伴按渠道去重，同种子重放）', () => {
+  for (const seed of [42, 20261130]) {
+    const a = ok('create_custom_offer', {
+      state: withReputation(ok('initialize', { seed }).state, 150),
+      name: '候选测试A', source: 'manga', scale: 'tv', style: 'normal',
+    })
+    const b = ok('create_custom_offer', {
+      state: withReputation(ok('initialize', { seed }).state, 150),
+      name: '候选测试B', source: 'manga', scale: 'tv', style: 'normal',
+    })
+    // 初始伙伴全部 known 且渠道互异：候选 = 三个伙伴 id（顺序按 partners 遍历）
+    assert.deepEqual(a.state.market.custom_offer.committee_candidates,
+                     ['partner_tv', 'partner_stream', 'partner_pub'])
+    // 同种子重放：候选一致
+    assert.deepEqual(b.state.market.custom_offer.committee_candidates,
+                     a.state.market.custom_offer.committee_candidates)
+    assert.deepEqual(a.state.market.custom_offer.allowed_modes, ['committee'])
+  }
+})
+
+test('#145 非法候选拒绝且零变化；真实候选通过委员会模式原子立项', () => {
+  const state = ok('create_custom_offer', {
+    state: withReputation(ok('initialize', { seed: 42 }).state, 150),
+    name: '候选测试', source: 'manga', scale: 'tv', style: 'normal',
+  }).state
+  const hashBefore = ok('hash_state', { state }).hash
+
+  // 不存在的伙伴 → NOT_FOUND，状态哈希不变
+  const ghost = call('start_work', { state, offer_id: state.market.custom_offer.id, mode: 'committee',
+                                     percent: 10, committee_partner_ids: ['partner_tv', 'partner_ghost'] })
+  assert.ok(ghost.error)
+  assert.equal(ghost.error.code, 'NOT_FOUND')
+  assert.equal('state' in ghost, false)
+  assert.equal(ok('hash_state', { state }).hash, hashBefore)
+
+  // 不可合作状态（把 partner_pub 置 unavailable）→ MODE_NOT_ALLOWED，仍然零变化
+  const unavailable = JSON.parse(JSON.stringify(state))
+  unavailable.partners.find((p) => p.id === 'partner_pub').status = 'unavailable'
+  const blocked = call('start_work', { state: unavailable, offer_id: state.market.custom_offer.id, mode: 'committee',
+                                       percent: 10, committee_partner_ids: ['partner_pub'] })
+  assert.ok(blocked.error)
+  assert.equal(blocked.error.code, 'MODE_NOT_ALLOWED')
+
+  // 真实候选 → 原子立项：草稿槽清空、委员会成员与所选候选一致
+  const started = ok('start_work', { state, offer_id: state.market.custom_offer.id, mode: 'committee',
+                                     percent: 10, committee_partner_ids: ['partner_tv', 'partner_pub'] })
+  assert.ok(started.work_id)
+  assert.equal(started.state.market.custom_offer, null)
+  const committee = started.state.committees.find((c) => c.work_id === started.work_id)
+  assert.deepEqual(committee.members.map((m) => m.partner_id).sort(), ['partner_pub', 'partner_tv'])
+})
+
+// ==================== #146：外部提案生成与市场刷新 ====================
+
+test('#146 外部提案确定性生成，与 oracle 逐字段一致且占用不堆叠', () => {
+  const seed = 42
+  let state = ok('initialize', { seed }).state
+  let hit = null
+  for (let i = 0; i < 8 && !hit; i++) {
+    state = ok('advance_week', { state }).state
+    if (state.market.proposal) hit = JSON.parse(JSON.stringify(state.market.proposal))
+  }
+  assert.ok(hit, '8 周内应出现至少一次提案（seed 42 确定性）')
+  const currentWeek = state.company.week
+  assert.deepEqual(hit, generateProposal(seed, currentWeek, state.partners))
+
+  // 占用时刷新不重复堆叠：再推一周提案原样保留
+  state = ok('advance_week', { state }).state
+  assert.deepEqual(state.market.proposal, hit)
+
+  // 同种子重放：同路径得到同提案
+  let replay = ok('initialize', { seed }).state
+  for (let i = 0; i < currentWeek; i++) replay = ok('advance_week', { state: replay }).state
+  assert.deepEqual(replay.market.proposal, hit)
+})
+
+test('#146 提案采纳生成合法草稿并原子立项；拒绝清空槽位', () => {
+  const seed = 42
+  let state = ok('initialize', { seed }).state
+  state = ok('advance_week', { state }).state
+  state = ok('advance_week', { state }).state
+  assert.ok(state.market.proposal, '第 2 周应有提案（seed 42 确定性）')
+
+  // 采纳：草稿入自定槽、提案槽清空、draft_status=valid
+  const adopted = ok('adopt_proposal', { state })
+  assert.equal(adopted.state.market.proposal, null)
+  assert.equal(adopted.state.market.custom_offer.id, adopted.offer_id)
+  assert.equal(adopted.state.market.custom_offer.draft_status, 'valid')
+  assert.equal(adopted.state.market.custom_offer.origin, 'custom')
+
+  // 采纳的草稿用真实候选走委员会模式原子立项
+  const cands = adopted.state.market.custom_offer.committee_candidates
+  assert.ok(cands.length >= 1)
+  const started = ok('start_work', { state: adopted.state, offer_id: adopted.offer_id, mode: 'committee',
+                                     percent: 10, committee_partner_ids: cands.slice(0, 2) })
+  assert.ok(started.work_id)
+  assert.equal(started.state.market.custom_offer, null)
+
+  // 拒绝：提案槽清空，自定槽不受影响
+  let s2 = ok('initialize', { seed }).state
+  s2 = ok('advance_week', { state: s2 }).state
+  s2 = ok('advance_week', { state: s2 }).state
+  const rejected = ok('reject_proposal', { state: s2 })
+  assert.equal(rejected.state.market.proposal, null)
+  assert.equal(rejected.state.market.custom_offer, null)
+})
+
+// ==================== #147：WorkPlan 外包与加班进入真实周结算 ====================
+
+const buildStrategyState = (strategy, { overtime = false, balance } = {}) => {
+  let s = rich(ok('initialize', { seed: 20261130 }).state)
+  s = ok('dismiss_staff', { state: s, staff_id: 'staff_anim' }).state
+  s = ok('instantiate_work', { state: s, blueprint: tiny, work_id: 'work_plan', duration_weeks: 26 }).state
+  s = ok('assign_staff', { state: s, staff_id: 'staff_dir', work_id: 'work_plan' }).state
+  s = ok('set_work_plan', { state: s, work_id: 'work_plan',
+                            plan: { intensity: 'standard', focus: 'quality', outsourcing: strategy, overtime } }).state
+  // 夹具：上游 storyboard 置满，解锁可外包的 inbetween（tiny：work_total=100，deps storyboard）
+  const upstream = findItem(s, 'work_plan', 'ep01.storyboard')
+  upstream.work_done = upstream.work_total
+  if (balance !== undefined) {
+    // INV-16：调整余额必须同步调整期初资金（保持 期初 + 流水合计 == 余额）
+    const delta = balance - s.finance.balance
+    s.finance.opening_funds += delta
+    s.finance.balance = balance
+  }
+  return s
+}
+
+test('#147 加班开关影响产能、疲劳/士气与费用（周结算消费）', () => {
+  const normal = buildStrategyState('none')
+  const overtime = buildStrategyState('none', { overtime: true })
+  const rNormal = ok('advance_week', { state: normal }).report
+  const rOver = ok('advance_week', { state: overtime }).report
+
+  // 费用：加班补贴 = 本周制作费 × 500‰，未开加班为 0
+  assert.equal(rNormal.funds.costs.overtime, 0)
+  assert.equal(rOver.funds.costs.overtime, 60000 * 500 / 1000)
+  assert.equal(rOver.funds.costs.production, rNormal.funds.costs.production)
+
+  // 疲劳/士气：加班出活员工额外 +6 疲劳 / −4 士气
+  const dNormal = rNormal.staff.find((x) => x.staff_id === 'staff_dir')
+  const dOver = rOver.staff.find((x) => x.staff_id === 'staff_dir')
+  assert.equal(dNormal.overtime, false)
+  assert.equal(dOver.overtime, true)
+  assert.equal(dOver.fatigue, Math.min(100, dNormal.fatigue + 6))
+  assert.equal(dOver.morale, Math.max(0, dNormal.morale - 4))
+
+  // 产能：团队周产能 ×(1000+300)/1000，产出严格更多
+  assert.ok(dOver.produced > dNormal.produced,
+            `加班产出应更高: over=${dOver.produced} normal=${dNormal.produced}`)
+})
+
+test('#147 外包策略影响真实缺口、供应商容量与费用（gap_fill/aggressive）', () => {
+  // tiny 夹具：inbetween work_total=100，deps storyboard（已置满解锁）
+  // 剩余生产周 = 26 - (0+1) = 25 → required_pace = ceil(100/25) = 4；aggressive ×2 = 8
+  const rGap = ok('advance_week', { state: buildStrategyState('gap_fill') })
+  const rAgg = ok('advance_week', { state: buildStrategyState('aggressive') })
+
+  const sum = (report) => report.outsourcing_plan.reduce((total, c) => total + c.work_total, 0)
+  assert.equal(sum(rGap.report), 4)
+  assert.equal(sum(rAgg.report), 8)
+
+  // 两个策略都只从匹配专业的供应商处签约，合同进入状态并占用产能
+  for (const result of [rGap, rAgg]) {
+    assert.ok(result.state.contracts.length >= 1)
+    for (const contract of result.state.contracts) {
+      assert.equal(contract.status, 'active')
+      assert.equal(contract.work_id, 'work_plan')
+      const supplier = result.state.suppliers.find((s) => s.id === contract.supplier_id)
+      assert.ok(supplier.specialties.includes('animation'), '供应商专业必须匹配')
+      assert.equal(contract.fee_paid, contract.work_total * supplier.price_per_unit)
+    }
+    // 费用入账 outsourcing 流水
+    assert.ok(result.state.finance.entries.some((e) => e.category === 'outsourcing' && e.amount < 0))
+  }
+
+  // 合同下周真实交付（周报 outsourcing 回执）；延误按 reliability 掷签，数周内必然交付
+  let s2 = rGap.state
+  const autoIds = new Set(rGap.report.outsourcing_plan.map((c) => c.contract_id))
+  let delivered = false
+  for (let week = 0; week < 4 && !delivered; week++) {
+    while (s2.events.pending.length) {
+      const e = s2.events.pending[0]
+      s2 = ok('view_event', { state: s2, work_id: e.work_id, event_id: e.event_id }).state
+      const cur = s2.events.pending.find((x) => x.work_id === e.work_id && x.event_id === e.event_id)
+      s2 = ok('resolve_event', { state: s2, work_id: e.work_id, event_id: e.event_id, option_id: cur.options[0].id }).state
+    }
+    const next = ok('advance_week', { state: s2 })
+    s2 = next.state
+    delivered = next.report.outsourcing.some((o) => autoIds.has(o.contract_id) && o.result === 'normal' && o.points > 0)
+  }
+  assert.ok(delivered, '自动外包合同应在数周内真实交付')
+
+  // 同种子重放：相同路径两次推进哈希一致
+  const a = ok('advance_week', { state: buildStrategyState('gap_fill') }).state
+  const b = ok('advance_week', { state: buildStrategyState('gap_fill') }).state
+  assert.equal(ok('hash_state', { state: a }).hash, ok('hash_state', { state: b }).hash)
+})
+
+test('#147 现金不足时自动外包逐供应商降级跳过，整周仍原子提交', () => {
+  // 资金恰好覆盖刚性支出（工资+运营+制作费），不够支付 aggressive 的 8 点 × 3200 外包费
+  // staff_dir 238k + staff_ka 208k + staff_post 170k = 616k（staff_anim 已解雇）
+  const salary = 238000 + 208000 + 170000
+  const s = buildStrategyState('aggressive', { balance: salary + 30000 + 60000 + 5000 })
+  const result = ok('advance_week', { state: s })
+  assert.equal(result.report.outsourcing_plan.length, 0, '现金不足应跳过自动外包')
+  assert.equal(result.state.contracts.length, 0)
+  // 项目仍在制、状态合法、周正常推进
+  assert.equal(result.state.works[0].status, 'producing')
+  assert.equal(result.state.company.week, 1)
+})
+
+// ==================== #148：存档反序列化与核心不变量校验入口 ====================
+
+test('#148 validate_state：合法通过、损坏/旧版/非法拒绝、只读零副作用、往返哈希一致', () => {
+  const state = ok('initialize', { seed: 42 }).state
+
+  // 合法存档通过
+  assert.deepEqual(call('validate_state', { state }), { valid: true })
+
+  // 损坏输入：反序列化阶段即拒绝（字段类型非法）
+  const corruptType = JSON.parse(JSON.stringify(state))
+  corruptType.finance.balance = 'lots-of-money'
+  assert.equal(call('validate_state', { state: corruptType }).error.code, 'INVALID_INPUT')
+  const corruptShape = JSON.parse(JSON.stringify(state))
+  corruptShape.staff = 'not-an-array'
+  assert.equal(call('validate_state', { state: corruptShape }).error.code, 'INVALID_INPUT')
+
+  // 旧版存档拒绝（version != 4 → INV-01）
+  const legacy = JSON.parse(JSON.stringify(state))
+  legacy.version = 3
+  const legacyResult = call('validate_state', { state: legacy })
+  assert.equal(legacyResult.error.code, 'INVALID_STATE')
+  assert.ok(legacyResult.error.message.includes('INV-01'))
+
+  // 非法状态拒绝
+  const invalid = JSON.parse(JSON.stringify(state))
+  invalid.company.status = 'zombie'
+  const invalidResult = call('validate_state', { state: invalid })
+  assert.equal(invalidResult.error.code, 'INVALID_STATE')
+
+  // 只读入口：不返回状态、不改输入
+  const before = JSON.stringify(state)
+  call('validate_state', { state })
+  assert.equal(JSON.stringify(state), before)
+
+  // 合法往返：JSON 序列化往返后哈希一致
+  const roundTrip = JSON.parse(JSON.stringify(state))
+  assert.equal(ok('hash_state', { state }).hash, ok('hash_state', { state: roundTrip }).hash)
+})
+
+test('Company 契约：真实 WASM 拒绝缺少必填字段、未知字段和错误类型', () => {
+  const initialized = ok('initialize_game', { seed: 81 }).state
+  for (const key of ['id', 'name', 'founded_week', 'week', 'status', 'end_reason', 'reputation', 'reputation_log']) {
+    const invalid = structuredClone(initialized)
+    delete invalid.company[key]
+    const before = JSON.stringify(invalid)
+    const result = call('validate_state', { state: invalid })
+    assert.equal(result.error.code, 'INVALID_INPUT', `${key} 缺少时应返回 INVALID_INPUT`)
+    assert.equal('state' in result, false)
+    assert.equal(JSON.stringify(invalid), before)
+  }
+
+  const unknown = structuredClone(initialized)
+  unknown.company.unknown_company_field = true
+  assert.equal(call('validate_state', { state: unknown }).error.code, 'INVALID_INPUT')
+
+  for (const value of [null, 1.5, '100', true]) {
+    const invalid = structuredClone(initialized)
+    invalid.company.reputation = value
+    assert.equal(call('validate_state', { state: invalid }).error.code, 'INVALID_INPUT')
+  }
+})
+
+test('Company 契约：真实 WASM 严格校验声望日志载荷、周范围与最终余额', () => {
+  const ready = completeWork(funded(setupTiny(82)), 'work_01', 80)
+  const delivered = ok('deliver_work', { state: ready, work_id: 'work_01' })
+  assert.ok(delivered.state.company.reputation_log.length > 0)
+
+  for (const key of ['week', 'reason', 'delta', 'after']) {
+    const invalid = structuredClone(delivered.state)
+    delete invalid.company.reputation_log[0][key]
+    const result = call('validate_state', { state: invalid })
+    assert.equal(result.error.code, 'INVALID_INPUT', `${key} 缺少时应返回 INVALID_INPUT`)
+    assert.equal('state' in result, false)
+  }
+
+  const unknown = structuredClone(delivered.state)
+  unknown.company.reputation_log[0].unknown_log_field = true
+  assert.equal(call('validate_state', { state: unknown }).error.code, 'INVALID_INPUT')
+
+  const notArray = structuredClone(delivered.state)
+  notArray.company.reputation_log = {}
+  assert.equal(call('validate_state', { state: notArray }).error.code, 'INVALID_INPUT')
+  const notObject = structuredClone(delivered.state)
+  notObject.company.reputation_log = ['bad']
+  assert.equal(call('validate_state', { state: notObject }).error.code, 'INVALID_INPUT')
+
+  const futureWeek = structuredClone(delivered.state)
+  futureWeek.company.reputation_log[0].week = futureWeek.company.week + 1
+  assert.equal(call('validate_state', { state: futureWeek }).error.code, 'INVALID_STATE')
+  const emptyReason = structuredClone(delivered.state)
+  emptyReason.company.reputation_log[0].reason = ''
+  assert.equal(call('validate_state', { state: emptyReason }).error.code, 'INVALID_STATE')
+  const negativeAfter = structuredClone(delivered.state)
+  negativeAfter.company.reputation_log[0].after = -1
+  assert.equal(call('validate_state', { state: negativeAfter }).error.code, 'INVALID_STATE')
+  const mismatchedBalance = structuredClone(delivered.state)
+  mismatchedBalance.company.reputation_log.at(-1).after = mismatchedBalance.company.reputation - 1
+  assert.equal(call('validate_state', { state: mismatchedBalance }).error.code, 'INVALID_STATE')
+
+  const emptyName = structuredClone(delivered.state)
+  emptyName.company.name = ''
+  assert.equal(call('validate_state', { state: emptyName }).error.code, 'INVALID_STATE')
+  const futureFounding = structuredClone(delivered.state)
+  futureFounding.company.founded_week = futureFounding.company.week + 1
+  assert.equal(call('validate_state', { state: futureFounding }).error.code, 'INVALID_STATE')
+})
+
+test('设施扩建：真实 WASM 发出 Lv.0、兼容缺省字段并拒绝越界或小数', () => {
+  const initialized = ok('initialize_game', { seed: 71 }).state
+  assert.equal(initialized.company.facility_expansion_level, 0)
+
+  const legacy = structuredClone(initialized)
+  delete legacy.company.facility_expansion_level
+  assert.deepEqual(ok('validate_state', { state: legacy }), { valid: true })
+  const serialized = JSON.stringify(legacy)
+  const blocked = call('upgrade_facility_expansion', { state: legacy })
+  assert.equal(blocked.error.code, 'INVALID_PHASE')
+  assert.equal('state' in blocked, false)
+  assert.equal(JSON.stringify(legacy), serialized)
+
+  for (const [level, code] of [[-1, 'INVALID_STATE'], [7, 'INVALID_STATE'], [1.5, 'INVALID_INPUT']]) {
+    const invalid = structuredClone(initialized)
+    invalid.company.facility_expansion_level = level
+    const before = JSON.stringify(invalid)
+    const result = call('upgrade_facility_expansion', { state: invalid })
+    assert.equal(result.error.code, code)
+    assert.equal('state' in result, false)
+    assert.equal(JSON.stringify(invalid), before)
+  }
+})
+
+test('设施扩建：首个正常直接交付免费获得 Lv.1，核心编制提升到 8 人', () => {
+  const ready = completeWork(funded(setupTiny(72)), 'work_01', 80)
+  const delivered = ok('deliver_work', { state: ready, work_id: 'work_01' })
+  assert.deepEqual(delivered.report.facility_expansion, {
+    granted: true, previous_level: 0, facility_expansion_level: 1, core_staff_capacity: 8,
+    cost: 0, weekly_maintenance: 350000, ledger_entry_id: null,
+  })
+  assert.equal(delivered.state.company.facility_expansion_level, 1)
+  assert.equal(delivered.state.finance.entries.some((entry) => entry.memo === 'facility_expansion'), false)
+
+  let state = delivered.state
+  for (let index = 0; index < 4; index += 1) {
+    const candidate = state.recruitment.pool[0]
+    state = ok('hire_core', { state, staff_id: candidate.staff.id }).state
+  }
+  assert.equal(state.staff.filter((member) => member.employment === 'core').length, 8)
+  const before = ok('hash_state', { state }).hash
+  const overflow = call('hire_core', { state, staff_id: state.recruitment.pool[0].staff.id })
+  assert.equal(overflow.error.code, 'CAPACITY_EXCEEDED')
+  assert.equal('state' in overflow, false)
+  assert.equal(ok('hash_state', { state }).hash, before)
+})
+
+test('设施扩建：中止、强制关闭交付与正常关闭交付均不赠送首作升级', () => {
+  const aborted = ok('abort_work', { state: funded(setupTiny(73)), work_id: 'work_01' })
+  assert.equal(aborted.state.company.facility_expansion_level, 0)
+
+  for (const completed of [false, true]) {
+    let state = funded(setupTiny(completed ? 75 : 74))
+    if (completed) state = completeWork(state, 'work_01', 80)
+    state = ok('end_company', { state }).state
+    const finalized = ok('finalize_delivery', { state, work_id: 'work_01' })
+    assert.equal(finalized.state.company.facility_expansion_level, 0)
+    assert.equal(finalized.state.archive.works[0].forced, !completed)
+  }
+})
+
+test('设施扩建：真实 WASM 逐级扣款、回执、维护费与最高等级守卫完全一致', () => {
+  const costs = [24_000_000, 48_000_000, 85_000_000, 135_000_000, 210_000_000]
+  const capacities = [8, 12, 16, 20, 24, 30]
+  const maintenance = [350_000, 550_000, 850_000, 1_250_000, 1_750_000, 2_450_000]
+  let state = funded(ok('initialize', { seed: 76 }).state, 1_000_000_000)
+  state.company.facility_expansion_level = 1
+
+  for (let index = 0; index < costs.length; index += 1) {
+    const previousLevel = index + 1
+    const nextLevel = previousLevel + 1
+    const before = state.finance.balance
+    const result = ok('upgrade_facility_expansion', { state })
+    assert.deepEqual(result.facility_expansion, {
+      granted: false,
+      previous_level: previousLevel,
+      facility_expansion_level: nextLevel,
+      core_staff_capacity: capacities[index + 1],
+      cost: costs[index],
+      weekly_maintenance: maintenance[index + 1],
+      ledger_entry_id: `w0.operations.facility_expansion.lv${nextLevel}`,
+    })
+    assert.equal(result.state.finance.balance, before - costs[index])
+    assert.equal(result.state.company.week, 0)
+    assert.equal(result.state.finance.entries.at(-1).category, 'operations')
+    assert.equal(result.state.finance.entries.at(-1).amount, -costs[index])
+    assert.equal(result.state.finance.entries.at(-1).memo, 'facility_expansion')
+    state = result.state
+  }
+  assert.equal(state.company.facility_expansion_level, 6)
+  assert.equal(state.finance.entries.filter((entry) => entry.memo === 'facility_expansion').length, 5)
+  const beforeMax = ok('hash_state', { state }).hash
+  const maxed = call('upgrade_facility_expansion', { state })
+  assert.equal(maxed.error.code, 'INVALID_PHASE')
+  assert.equal('state' in maxed, false)
+  assert.equal(ok('hash_state', { state }).hash, beforeMax)
+
+  const opening = ok('initialize', { seed: 77 }).state
+  const openingHash = ok('hash_state', { state: opening }).hash
+  const locked = call('upgrade_facility_expansion', { state: opening })
+  assert.equal(locked.error.code, 'INVALID_PHASE')
+  assert.equal(ok('hash_state', { state: opening }).hash, openingHash)
+
+  const poor = funded(ok('initialize', { seed: 78 }).state)
+  poor.company.facility_expansion_level = 1
+  poor.finance.opening_funds = 23_999_999
+  poor.finance.balance = 23_999_999
+  poor.finance.entries = []
+  const poorHash = ok('hash_state', { state: poor }).hash
+  const insufficient = call('upgrade_facility_expansion', { state: poor })
+  assert.equal(insufficient.error.code, 'INSUFFICIENT_FUNDS')
+  assert.equal('state' in insufficient, false)
+  assert.equal(ok('hash_state', { state: poor }).hash, poorHash)
+})
+
+test('设施扩建：升级不打断项目，新维护费从下次周结算起计且超编状态合法', () => {
+  let active = funded(setupTiny(79))
+  active.company.facility_expansion_level = 1
+  const workBefore = structuredClone(active.works[0])
+  const assignmentsBefore = active.staff.map((member) => [member.id, member.assignment_work_id])
+  const upgraded = ok('upgrade_facility_expansion', { state: active })
+  assert.deepEqual(upgraded.state.works[0], workBefore)
+  assert.deepEqual(upgraded.state.staff.map((member) => [member.id, member.assignment_work_id]), assignmentsBefore)
+  assert.equal(upgraded.state.finance.balance, active.finance.balance - 24_000_000)
+
+  const firstWeek = ok('advance_week', { state: upgraded.state })
+  assert.equal(firstWeek.report.funds.costs.operations, 550_000)
+  assert.equal(firstWeek.state.company.facility_expansion_level, 2)
+
+  const overCapacity = addIdleSupervisor(ok('initialize', { seed: 80 }).state, 'staff_overflow')
+  assert.equal(overCapacity.company.facility_expansion_level, 0)
+  assert.deepEqual(ok('validate_state', { state: overCapacity }), { valid: true })
+  const before = ok('hash_state', { state: overCapacity }).hash
+  const blocked = call('hire_core', { state: overCapacity, staff_id: overCapacity.recruitment.pool[0].staff.id })
+  assert.equal(blocked.error.code, 'CAPACITY_EXCEEDED')
+  assert.equal('state' in blocked, false)
+  assert.equal(ok('hash_state', { state: overCapacity }).hash, before)
 })

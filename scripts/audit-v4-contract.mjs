@@ -86,6 +86,18 @@ if (!contributorDelivery.state.archive.works[0].team.some((member) =>
   member.id === 'staff_anim' && member.name === '许动画')) {
   fail('Archive 团队快照未保留已解雇贡献者的身份')
 }
+const contributorSnapshot = contributorDismissal.state.works.find((work) => work.id === 'work_audit')
+  ?.contributor_snapshots.find((member) => member.id === 'staff_anim')
+if (!contributorSnapshot?.employment || !contributorSnapshot.abilities
+    || typeof contributorSnapshot.is_supervisor !== 'boolean') {
+  fail('离岗 contributor_snapshots 未持久化雇佣形态、六维能力与监督标记')
+}
+const contributorTeamMember = contributorDelivery.state.archive.works[0].team.find((member) => member.id === 'staff_anim')
+if (!contributorTeamMember || contributorTeamMember.employment !== contributorSnapshot?.employment
+    || JSON.stringify(contributorTeamMember.abilities) !== JSON.stringify(contributorSnapshot?.abilities)
+    || contributorTeamMember.is_supervisor !== contributorSnapshot?.is_supervisor) {
+  fail('Archive 团队快照未复用离岗 contributor_snapshots 的完整详情')
+}
 if (vendorAdvanced.state.contracts[0].status !== 'delivered' || vendorAdvanced.state.contracts[0].work_done !== 60) {
   fail('Vendor 周交付未按 reliability=100 正常交付 60 点')
 }
@@ -147,11 +159,12 @@ const leakedCommands = documentedNotExported.filter((name) => typeof core[name] 
 if (missingExports.length) fail(`核心缺少已登记入口：${missingExports.join(', ')}`)
 if (leakedCommands.length) fail(`M0 §5 未实现命令已出现入口，请同步数据字典 §4：${leakedCommands.join(', ')}`)
 const expectedCommandCount = shape.commands.documented_total
-if (expectedCommandCount !== 23) fail('M0 §5 当前冻结命令总数必须为 23')
+if (expectedCommandCount !== 24) fail('M0 §5 当前冻结命令总数必须为 24')
 if (shape.commands.documented_total !== shape.commands.documented.length) fail('M0 §5 命令总数与命令清单不一致')
 if (new Set(shape.commands.documented).size !== shape.commands.documented.length) fail('M0 §5 命令清单存在重复项')
-if (shape.commands.positions.view_event !== 22 || shape.commands.positions.lock_offer !== 23) {
-  fail('M0 §5 命令编号必须保持 view_event=22、lock_offer=23')
+if (shape.commands.positions.view_event !== 22 || shape.commands.positions.lock_offer !== 23 ||
+    shape.commands.positions.upgrade_facility_expansion !== 24) {
+  fail('M0 §5 命令编号必须保持 view_event=22、lock_offer=23、upgrade_facility_expansion=24')
 }
 
 const m0Source = readText('docs', 'M0_CONTRACT_FREEZE.md')
@@ -209,6 +222,11 @@ for (const term of ['100% 抵扣', '定金不退', '锁定一次', '每周至多
     return /每周(?:至多|最多)(?:使用)?一次/.test(source)
   })) {
     fail(`Q3/Q4 产品语义未在四份权威文档同步：${term}`)
+  }
+}
+for (const term of ['facility_expansion_level', 'upgrade_facility_expansion', 'ASSUMPTION']) {
+  if (![m0Source, dictionarySource, architectureSource, decisionSource].every((source) => source.includes(term))) {
+    fail(`设施扩建字段、命令或首作触发假设未在四份权威文档同步：${term}`)
   }
 }
 if (shape.future_contract.market_slots.initial !== 4 || shape.future_contract.market_slots.maximum !== 4) {
@@ -393,6 +411,102 @@ partialLegacy.archive.works[0].fixed_prelaunch_cost = 0
 const partialLegacyResult = call('validate_state', { state: partialLegacy })
 if (partialLegacyResult.error?.code !== 'INVALID_STATE' || !partialLegacyResult.error.message.includes('INV-22')) {
   fail('M4 旧 Archive 仅补部分商业字段时必须以 INV-22 拒绝')
+const commercialRecordsReceipt = unwrap('commercial_records', { state: deliveryReceipt.state })
+collect(commercialRecordsReceipt, 'commercial_records', observed)
+if (commercialRecordsReceipt.as_of_week !== deliveryReceipt.state.company.week
+    || commercialRecordsReceipt.net_cash_change !== deliveryReceipt.state.finance.balance - deliveryReceipt.state.finance.opening_funds
+    || commercialRecordsReceipt.records.length !== 1
+    || commercialRecordsReceipt.records[0].work_id !== archived.id
+    || commercialRecordsReceipt.records[0].gross_revenue !== archived.commercial_revenue
+    || commercialRecordsReceipt.records[0].company_revenue !== archived.finance_summary.commercial_share
+    || commercialRecordsReceipt.records[0].project_profit !== archived.finance_summary.profit
+    || commercialRecordsReceipt.totals.gross_revenue !== archived.commercial_revenue
+    || commercialRecordsReceipt.totals.company_revenue !== archived.finance_summary.commercial_share
+    || commercialRecordsReceipt.totals.project_profit !== archived.finance_summary.profit) {
+  fail('长期商业记录未按 Archive 财务事实投影')
+}
+const commercialHashBefore = unwrap('hash_state', { state: deliveryReceipt.state }).hash
+const commercialExtra = call('commercial_records', { state: deliveryReceipt.state, extra: true })
+if (commercialExtra.error?.code !== 'INVALID_INPUT') fail('commercial_records 未拒绝额外参数')
+if (unwrap('hash_state', { state: deliveryReceipt.state }).hash !== commercialHashBefore) fail('只读商业记录查询改变了状态哈希')
+
+const facilityContract = shape.facility_expansion_contract
+if (!facilityContract?.implemented || facilityContract.max_level !== 6 ||
+    facilityContract.core_staff_capacities.join(',') !== '4,8,12,16,20,24,30' ||
+    facilityContract.upgrade_costs_current_to_next.join(',') !== '0,24000000,48000000,85000000,135000000,210000000,0' ||
+    facilityContract.weekly_maintenance.join(',') !== '200000,350000,550000,850000,1250000,1750000,2450000' ||
+    facilityContract.cumulative_paid_investment_lv1_to_lv6 !== 502000000 ||
+    facilityContract.first_normal_completion_grant.status !== 'ASSUMPTION') {
+  fail('设施扩建形状表已偏离 DEC-COMPANY-004 阶梯或首作触发假设')
+}
+const firstFacility = deliveryReceipt.report.facility_expansion
+if (deliveryReceipt.state.company.facility_expansion_level !== 1 || !firstFacility ||
+    firstFacility.granted !== true || firstFacility.previous_level !== 0 ||
+    firstFacility.facility_expansion_level !== 1 || firstFacility.core_staff_capacity !== 8 ||
+    firstFacility.cost !== 0 || firstFacility.weekly_maintenance !== 350000 ||
+    firstFacility.ledger_entry_id !== null) {
+  fail('首个正常直接交付未按 ASSUMPTION 免费发放设施 Lv.1')
+}
+let facilityState = structuredClone(deliveryReceipt.state)
+facilityState.finance.opening_funds += 1000000000
+facilityState.finance.balance += 1000000000
+let facilityUpgradeReceipt
+for (let level = 1; level < facilityContract.max_level; level++) {
+  const beforeBalance = facilityState.finance.balance
+  const upgrade = unwrap('upgrade_facility_expansion', { state: facilityState })
+  if (!facilityUpgradeReceipt) facilityUpgradeReceipt = upgrade
+  collect(upgrade.state, 'state', observed)
+  collect(upgrade.facility_expansion, 'facility_expansion', observed)
+  const expectedCost = facilityContract.upgrade_costs_current_to_next[level]
+  const expectedCapacity = facilityContract.core_staff_capacities[level + 1]
+  const expectedMaintenance = facilityContract.weekly_maintenance[level + 1]
+  const entry = upgrade.state.finance.entries.find((line) => line.id === upgrade.facility_expansion.ledger_entry_id)
+  if (upgrade.state.company.facility_expansion_level !== level + 1 ||
+      upgrade.facility_expansion.previous_level !== level ||
+      upgrade.facility_expansion.facility_expansion_level !== level + 1 ||
+      upgrade.facility_expansion.core_staff_capacity !== expectedCapacity ||
+      upgrade.facility_expansion.cost !== expectedCost ||
+      upgrade.facility_expansion.weekly_maintenance !== expectedMaintenance ||
+      upgrade.state.finance.balance !== beforeBalance - expectedCost ||
+      entry?.category !== 'operations' || entry?.memo !== 'facility_expansion' || entry?.amount !== -expectedCost) {
+    fail(`设施 Lv.${level}→Lv.${level + 1} 的扣款、编制、维护费或 operations 流水不一致`)
+  }
+  facilityState = upgrade.state
+}
+const maxFacility = call('upgrade_facility_expansion', { state: facilityState })
+if (maxFacility.error?.code !== 'INVALID_PHASE' || 'state' in maxFacility) {
+  fail('设施 Lv.6 继续升级未以 INVALID_PHASE 原子拒绝')
+}
+const facilityWeek = unwrap('advance_week', { state: facilityState })
+if (facilityWeek.report.funds.costs.operations !== 2450000) {
+  fail('设施升级后的新维护费未从下一次周结算起计提')
+}
+const legacyFacility = structuredClone(init.state)
+delete legacyFacility.company.facility_expansion_level
+const legacyFacilityWeek = unwrap('advance_week', { state: legacyFacility })
+if (legacyFacilityWeek.state.company.facility_expansion_level !== 0 ||
+    legacyFacilityWeek.report.funds.costs.operations !== 200000) {
+  fail('旧 v4 存档缺少 facility_expansion_level 时未按 Level B 默认 Lv.0')
+}
+for (const [invalidLevel, expectedCode] of [[-1, 'INVALID_STATE'], [7, 'INVALID_STATE'], [1.5, 'INVALID_INPUT'], ['1', 'INVALID_INPUT']]) {
+  const probe = structuredClone(init.state)
+  probe.company.facility_expansion_level = invalidLevel
+  const result = call('validate_state', { state: probe })
+  if (result.error?.code !== expectedCode) {
+    fail(`设施等级 ${JSON.stringify(invalidLevel)} 未以 ${expectedCode} 拒绝`)
+  }
+}
+const poorFacility = structuredClone(deliveryReceipt.state)
+poorFacility.finance.opening_funds = 1
+poorFacility.finance.balance = 1
+poorFacility.finance.entries = []
+const poorResult = call('upgrade_facility_expansion', { state: poorFacility })
+if (poorResult.error?.code !== 'INSUFFICIENT_FUNDS' || 'state' in poorResult) {
+  fail('设施升级现金不足时未原子拒绝')
+}
+const lockedFacility = call('upgrade_facility_expansion', { state: init.state })
+if (lockedFacility.error?.code !== 'INVALID_PHASE' || 'state' in lockedFacility) {
+  fail('设施 Lv.0 未完成首作时未锁定付费升级')
 }
 
 const abortBase = fundedInitialize()
@@ -443,6 +557,17 @@ collect(endReceipt.state, 'state', observed)
 finalizeCompanyReceipt = unwrap('finalize_company', { state: endReceipt.state })
 collect(finalizeCompanyReceipt.state, 'state', observed)
 collect(finalizeCompanyReceipt.result, 'result', observed)
+const finalCommercialRecords = unwrap('commercial_records', { state: finalizeCompanyReceipt.state })
+const finalCommercial = finalizeCompanyReceipt.result.commercial
+if (finalCommercialRecords.totals.total_projects !== finalizeCompanyReceipt.result.total_projects
+    || finalCommercialRecords.totals.completed_projects !== finalCommercial.completed_projects
+    || finalCommercialRecords.totals.unfinished_projects !== finalCommercial.unfinished_projects
+    || finalCommercialRecords.totals.gross_revenue !== finalCommercial.gross_revenue
+    || finalCommercialRecords.totals.company_revenue !== finalCommercial.company_revenue
+    || finalCommercialRecords.totals.project_profit !== finalCommercial.project_profit
+    || finalCommercialRecords.net_cash_change !== finalizeCompanyReceipt.result.net_cash_change) {
+  fail('长期商业记录与 finalize_company.result.commercial 对账不一致')
+}
 
 const tvCommerce = fundedInitialize()
 const tvStart = unwrap('start_work', {
@@ -537,7 +662,8 @@ for (const [path, keys] of Object.entries(shape.optional_paths || {})) {
   const actual = observed.get(path)
   if (!actual) continue
   const expected = new Set(keys)
-  const added = [...actual].filter((key) => !expected.has(key))
+  const optional = new Set(shape.optional_fields?.[path] ?? [])
+  const added = [...actual].filter((key) => !expected.has(key) && !optional.has(key))
   const removed = keys.filter((key) => !actual.has(key))
   if (added.length) fail(`未登记字段 ${path}: ${added.sort().join(', ')}`)
   if (removed.length) fail(`字段消失 ${path}: ${removed.join(', ')}`)
@@ -560,7 +686,8 @@ for (const [path, keys] of Object.entries(golden)) {
     continue
   }
   const expected = new Set(keys)
-  const added = [...actual].filter((key) => !expected.has(key))
+  const optional = new Set(shape.optional_fields?.[path] ?? [])
+  const added = [...actual].filter((key) => !expected.has(key) && !optional.has(key))
   const removed = keys.filter((key) => !actual.has(key))
   if (added.length) fail(`未登记字段 ${path}: ${added.sort().join(', ')}`)
   if (removed.length) fail(`字段消失 ${path}: ${removed.join(', ')}`)
@@ -630,6 +757,7 @@ const receipts = {
   end_company: Object.keys(endReceipt).filter((key) => key !== 'error'),
   finalize_delivery: Object.keys(finalizeDeliveryReceipt).filter((key) => key !== 'error'),
   finalize_company: Object.keys(finalizeCompanyReceipt).filter((key) => key !== 'error'),
+  commercial_records: Object.keys(commercialRecordsReceipt).filter((key) => key !== 'error'),
   buy_tv_service: Object.keys(tvServiceReceipt).filter((key) => key !== 'error'),
   create_custom_offer: Object.keys(customOfferReceipt).filter((key) => key !== 'error'),
   adopt_proposal: Object.keys(adoptReceipt).filter((key) => key !== 'error'),
@@ -640,6 +768,7 @@ const receipts = {
   sign_outsourcing: Object.keys(outsourcingReceipt).filter((key) => key !== 'error'),
   dismiss_staff: Object.keys(dismissReceipt).filter((key) => key !== 'error'),
   lock_offer: Object.keys(lockReceipt).filter((key) => key !== 'error'),
+  upgrade_facility_expansion: Object.keys(facilityUpgradeReceipt).filter((key) => key !== 'error'),
   hash_state: Object.keys(unwrap('hash_state', { state })).filter((key) => key !== 'error'),
   validate_state: Object.keys(unwrap('validate_state', { state })).filter((key) => key !== 'error')
 }
@@ -651,8 +780,11 @@ for (const [command, expected] of Object.entries(shape.receipt_keys)) {
     fail(`回执未采集：${command}`)
     continue
   }
-  if (actual.slice().sort().join(',') !== expected.slice().sort().join(',')) {
-    fail(`回执键不一致 ${command}: 期望 [${expected.join(', ')}] 实际 [${actual.sort().join(', ')}]`)
+  const optional = shape.optional_receipt_keys?.[command] ?? []
+  const missing = expected.filter((key) => !actual.includes(key))
+  const unexpected = actual.filter((key) => !expected.includes(key) && !optional.includes(key))
+  if (missing.length || unexpected.length) {
+    fail(`回执键不一致 ${command}: 期望 [${expected.join(', ')}] 可选 [${optional.join(', ')}] 实际 [${actual.slice().sort().join(', ')}]`)
   }
 }
 

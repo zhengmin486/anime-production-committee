@@ -1,11 +1,16 @@
 #include "game_core.hpp"
 #include "game_rules.hpp"
 #include "game_validation.hpp"
+#include "apc/v4/kernel.hpp"
+#include "apc/v4/model.hpp"
 #include "apc/v4/runtime.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <cstdio>
 #include <functional>
+#include <limits>
 #include <map>
 #include <string>
 #include <vector>
@@ -1764,6 +1769,1014 @@ TEST(ValidatorCompatibility, ContractDeadlineMatchesItsOfferDuration) {
     short_project["project"]["deadline_week"] = 2;
     short_project["project"]["offer"]["duration_weeks"] = 2;
     expect_validation(short_project, true);
+}
+
+namespace {
+apc::v4::Staff growth_staff() {
+    apc::v4::Staff member;
+    member.id = "staff_growth";
+    member.name = "Growth fixture";
+    member.role = "director";
+    member.abilities.fill(30);
+    member.potential.fill(60);
+    member.experience.fill(0);
+    member.revealed_potential.fill(false);
+    return member;
+}
+
+template <typename Method>
+Json v4_call(Method method, const Json& request) {
+    return Json::parse(method(request.dump()));
+}
+
+Json v4_empty_ended() {
+    const auto initialized = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    return v4_call(apc::v4::end_company, Json{{"state", initialized}}).at("state");
+}
+
+Json v4_archive_record(bool completed) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_call(apc::v4::start_work, Json{{"state", state}, {"offer_id", "offer_01"}, {"mode", "contract"}}).at("state");
+    if (completed) {
+        auto& work = state.at("works").at(0);
+        for (auto& item : work.at("common").at("items")) item["work_done"] = item.at("work_total");
+        for (auto& episode : work.at("episodes")) {
+            for (auto& stage : episode.at("stages")) {
+                for (auto& item : stage.at("items")) item["work_done"] = item.at("work_total");
+            }
+        }
+        return v4_call(apc::v4::deliver_work, Json{{"state", state}, {"work_id", "work_01"}}).at("state").at("archive").at("works").at(0);
+    }
+    return v4_call(apc::v4::abort_work, Json{{"state", state}, {"work_id", "work_01"}}).at("state").at("archive").at("works").at(0);
+}
+
+Json v4_ready_work_state() {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_call(apc::v4::start_work, Json{{"state", state}, {"offer_id", "offer_01"}, {"mode", "contract"}}).at("state");
+    auto& work = state.at("works").at(0);
+    for (auto& item : work.at("common").at("items")) item["work_done"] = item.at("work_total");
+    for (auto& episode : work.at("episodes")) {
+        for (auto& stage : episode.at("stages")) {
+            for (auto& item : stage.at("items")) item["work_done"] = item.at("work_total");
+        }
+    }
+    return state;
+}
+
+Json v4_funded_facility_state(int level, std::int64_t balance) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state["company"]["facility_expansion_level"] = level;
+    state["finance"]["opening_funds"] = 0;
+    state["finance"]["balance"] = balance;
+    state["finance"]["entries"] = Json::array({{{"id", "fixture.facility.funding"}, {"week", 0}, {"work_id", nullptr},
+        {"category", "operations"}, {"amount", balance}, {"counterparty", nullptr}, {"memo", "fixture"}}});
+    return state;
+}
+}
+
+TEST(V4CompanyContract, RequiredCompanyFieldsCannotBeSilentlyDefaulted) {
+    const auto initialized = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    const auto expect_invalid = [](const Json& state, const char* code, const char* message) {
+        const auto before = state.dump();
+        const auto response = v4_call(apc::v4::validate_state, Json{{"state", state}});
+        ASSERT_TRUE(response.contains("error")) << response.dump();
+        EXPECT_EQ(response.at("error").at("code"), code);
+        if (std::string(code) == "INVALID_STATE") {
+            EXPECT_NE(response.at("error").at("message").get<std::string>().find(message), std::string::npos);
+        }
+        EXPECT_FALSE(response.contains("state"));
+        EXPECT_EQ(state.dump(), before);
+    };
+    for (const char* key : {"id", "name", "founded_week", "week", "status", "end_reason", "reputation", "reputation_log"}) {
+        SCOPED_TRACE(key);
+        auto missing = initialized;
+        missing.at("company").erase(key);
+        expect_invalid(missing, "INVALID_INPUT", key);
+    }
+    auto unknown = initialized;
+    unknown.at("company")["unknown_company_field"] = true;
+    expect_invalid(unknown, "INVALID_INPUT", "unknown_company_field");
+
+    const std::vector<Json> invalid_values{Json(nullptr), Json(1.5), Json("100"), Json(true)};
+    for (const auto& invalid : invalid_values) {
+        auto bad = initialized;
+        bad.at("company")["reputation"] = invalid;
+        expect_invalid(bad, "INVALID_INPUT", "reputation");
+    }
+}
+
+TEST(V4CompanyContract, ReputationLogShapeAndBalancesAreStrictlyValidated) {
+    const auto delivered = v4_call(apc::v4::deliver_work, Json{{"state", v4_ready_work_state()}, {"work_id", "work_01"}});
+    ASSERT_FALSE(delivered.contains("error")) << delivered.dump();
+    const auto& state = delivered.at("state");
+    ASSERT_FALSE(state.at("company").at("reputation_log").empty());
+    const auto expect_invalid = [](const Json& input, const char* code, const char* message) {
+        const auto before = input.dump();
+        const auto response = v4_call(apc::v4::validate_state, Json{{"state", input}});
+        ASSERT_TRUE(response.contains("error")) << response.dump();
+        EXPECT_EQ(response.at("error").at("code"), code);
+        if (std::string(code) == "INVALID_STATE") {
+            EXPECT_NE(response.at("error").at("message").get<std::string>().find(message), std::string::npos);
+        }
+        EXPECT_FALSE(response.contains("state"));
+        EXPECT_EQ(input.dump(), before);
+    };
+    for (const char* key : {"week", "reason", "delta", "after"}) {
+        SCOPED_TRACE(key);
+        auto missing = state;
+        missing.at("company").at("reputation_log").at(0).erase(key);
+        expect_invalid(missing, "INVALID_INPUT", key);
+    }
+    auto unknown = state;
+    unknown.at("company").at("reputation_log").at(0)["unknown_log_field"] = true;
+    expect_invalid(unknown, "INVALID_INPUT", "unknown_log_field");
+
+    auto not_array = state;
+    not_array.at("company")["reputation_log"] = Json::object();
+    expect_invalid(not_array, "INVALID_INPUT", "reputation_log");
+    auto not_object = state;
+    not_object.at("company").at("reputation_log") = Json::array({Json("bad")});
+    expect_invalid(not_object, "INVALID_INPUT", "reputation_log");
+
+    auto future_week = state;
+    future_week.at("company").at("reputation_log").at(0)["week"] = state.at("company").at("week").get<int>() + 1;
+    expect_invalid(future_week, "INVALID_STATE", "reputation_log[].week");
+    auto empty_reason = state;
+    empty_reason.at("company").at("reputation_log").at(0)["reason"] = "";
+    expect_invalid(empty_reason, "INVALID_STATE", "reputation_log[].reason");
+    auto negative_after = state;
+    negative_after.at("company").at("reputation_log").at(0)["after"] = -1;
+    expect_invalid(negative_after, "INVALID_STATE", "reputation_log[].after");
+    auto mismatched_balance = state;
+    mismatched_balance.at("company").at("reputation_log").back()["after"] = state.at("company").at("reputation").get<std::int64_t>() - 1;
+    expect_invalid(mismatched_balance, "INVALID_STATE", "最后余额");
+
+    auto invalid_company = state;
+    invalid_company.at("company")["name"] = "";
+    expect_invalid(invalid_company, "INVALID_STATE", "company.name");
+    invalid_company = state;
+    invalid_company.at("company")["founded_week"] = state.at("company").at("week").get<int>() + 1;
+    expect_invalid(invalid_company, "INVALID_STATE", "company.founded_week");
+}
+
+TEST(V4FacilityExpansion, LadderMatchesConfirmedCapacityCostAndMaintenance) {
+    const std::array<int, 7> capacities{4, 8, 12, 16, 20, 24, 30};
+    const std::array<std::int64_t, 7> maintenance{200000, 350000, 550000, 850000, 1250000, 1750000, 2450000};
+    const std::array<std::int64_t, 6> costs{24000000, 48000000, 85000000, 135000000, 210000000, 0};
+    for (int level = 0; level <= apc::v4::kFacilityExpansionMaxLevel; ++level) {
+        EXPECT_EQ(apc::v4::kernel::core_staff_capacity(level), capacities[static_cast<std::size_t>(level)]);
+        EXPECT_EQ(apc::v4::kernel::weekly_operations_cost(level), maintenance[static_cast<std::size_t>(level)]);
+    }
+    for (int level = 1; level < apc::v4::kFacilityExpansionMaxLevel; ++level) {
+        EXPECT_EQ(apc::v4::kernel::facility_expansion_upgrade_cost(level), costs[static_cast<std::size_t>(level - 1)]);
+    }
+}
+
+TEST(V4FacilityExpansion, LegacyMissingLevelDefaultsToZeroAndNewStateSerializesIt) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    ASSERT_EQ(state.at("company").at("facility_expansion_level"), 0);
+    state["company"].erase("facility_expansion_level");
+    const auto valid = v4_call(apc::v4::validate_state, Json{{"state", state}});
+    ASSERT_TRUE(valid.at("valid").get<bool>()) << valid.dump();
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    EXPECT_EQ(advanced.at("state").at("company").at("facility_expansion_level"), 0);
+    EXPECT_EQ(advanced.at("report").at("funds").at("costs").at("operations"), 200000);
+
+    for (const int invalid : {-1, 7}) {
+        auto bad = state;
+        bad["company"]["facility_expansion_level"] = invalid;
+        const auto response = v4_call(apc::v4::validate_state, Json{{"state", bad}});
+        ASSERT_TRUE(response.contains("error"));
+        EXPECT_EQ(response.at("error").at("code"), "INVALID_STATE");
+        EXPECT_NE(response.at("error").at("message").get<std::string>().find("facility_expansion_level"), std::string::npos);
+    }
+    auto fractional = state;
+    fractional["company"]["facility_expansion_level"] = 1.5;
+    const auto fractional_response = v4_call(apc::v4::validate_state, Json{{"state", fractional}});
+    ASSERT_TRUE(fractional_response.contains("error"));
+    EXPECT_EQ(fractional_response.at("error").at("code"), "INVALID_INPUT");
+}
+
+TEST(V4FacilityExpansion, FirstNormalCompletionGrantsFreeLevelOneAndCapacityEight) {
+    const auto delivered = v4_call(apc::v4::deliver_work, Json{{"state", v4_ready_work_state()}, {"work_id", "work_01"}});
+    ASSERT_FALSE(delivered.contains("error")) << delivered.dump();
+    EXPECT_EQ(delivered.at("state").at("company").at("facility_expansion_level"), 1);
+    const auto& receipt = delivered.at("report").at("facility_expansion");
+    EXPECT_TRUE(receipt.at("granted").get<bool>());
+    EXPECT_EQ(receipt.at("cost"), 0);
+    EXPECT_EQ(receipt.at("core_staff_capacity"), 8);
+    EXPECT_EQ(receipt.at("weekly_maintenance"), 350000);
+    for (const auto& entry : delivered.at("state").at("finance").at("entries")) {
+        EXPECT_NE(entry.at("memo"), "facility_expansion");
+    }
+    auto state = delivered.at("state");
+    for (int hired = 0; hired < 4; ++hired) {
+        const auto staff_id = state.at("recruitment").at("pool").at(0).at("staff").at("id");
+        const auto result = v4_call(apc::v4::hire_core, Json{{"state", state}, {"staff_id", staff_id}});
+        ASSERT_FALSE(result.contains("error")) << result.dump();
+        state = result.at("state");
+    }
+    const auto staff_id = state.at("recruitment").at("pool").at(0).at("staff").at("id");
+    const auto full = v4_call(apc::v4::hire_core, Json{{"state", state}, {"staff_id", staff_id}});
+    ASSERT_TRUE(full.contains("error"));
+    EXPECT_EQ(full.at("error").at("code"), "CAPACITY_EXCEEDED");
+}
+
+TEST(V4FacilityExpansion, AbortAndClosingDeliveriesDoNotGrantFirstExpansion) {
+    auto started = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    started = v4_call(apc::v4::start_work, Json{{"state", started}, {"offer_id", "offer_01"}, {"mode", "contract"}}).at("state");
+    const auto aborted = v4_call(apc::v4::abort_work, Json{{"state", started}, {"work_id", "work_01"}});
+    ASSERT_FALSE(aborted.contains("error")) << aborted.dump();
+    EXPECT_EQ(aborted.at("state").at("company").at("facility_expansion_level"), 0);
+
+    auto forced = started;
+    forced = v4_call(apc::v4::end_company, Json{{"state", forced}}).at("state");
+    const auto forced_result = v4_call(apc::v4::finalize_delivery, Json{{"state", forced}, {"work_id", "work_01"}});
+    ASSERT_FALSE(forced_result.contains("error")) << forced_result.dump();
+    EXPECT_TRUE(forced_result.at("report").at("forced").get<bool>());
+    EXPECT_EQ(forced_result.at("state").at("company").at("facility_expansion_level"), 0);
+
+    auto normal = v4_ready_work_state();
+    normal = v4_call(apc::v4::end_company, Json{{"state", normal}}).at("state");
+    const auto normal_result = v4_call(apc::v4::finalize_delivery, Json{{"state", normal}, {"work_id", "work_01"}});
+    ASSERT_FALSE(normal_result.contains("error")) << normal_result.dump();
+    EXPECT_FALSE(normal_result.at("report").at("forced").get<bool>());
+    EXPECT_EQ(normal_result.at("state").at("company").at("facility_expansion_level"), 0);
+}
+
+TEST(V4FacilityExpansion, PaidUpgradesFollowExactCostsAndStopAtMaximum) {
+    auto state = v4_funded_facility_state(1, 1000000000);
+    const std::array<std::int64_t, 5> costs{24000000, 48000000, 85000000, 135000000, 210000000};
+    const std::array<int, 5> capacities{12, 16, 20, 24, 30};
+    for (std::size_t index = 0; index < costs.size(); ++index) {
+        const auto before = state.at("finance").at("balance").get<std::int64_t>();
+        const auto result = v4_call(apc::v4::upgrade_facility_expansion, Json{{"state", state}});
+        ASSERT_FALSE(result.contains("error")) << result.dump();
+        state = result.at("state");
+        EXPECT_EQ(state.at("company").at("facility_expansion_level"), static_cast<int>(index + 2));
+        EXPECT_EQ(state.at("finance").at("balance"), before - costs[index]);
+        EXPECT_EQ(result.at("facility_expansion").at("cost"), costs[index]);
+        EXPECT_EQ(result.at("facility_expansion").at("core_staff_capacity"), capacities[index]);
+        const auto& entry = state.at("finance").at("entries").back();
+        EXPECT_EQ(entry.at("category"), "operations");
+        EXPECT_EQ(entry.at("amount"), -costs[index]);
+        EXPECT_EQ(entry.at("memo"), "facility_expansion");
+    }
+    const auto maximum = v4_call(apc::v4::upgrade_facility_expansion, Json{{"state", state}});
+    ASSERT_TRUE(maximum.contains("error"));
+    EXPECT_EQ(maximum.at("error").at("code"), "INVALID_PHASE");
+}
+
+TEST(V4FacilityExpansion, UpgradeGuardsAndInsufficientFundsAreAtomic) {
+    auto initial = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    const auto first = v4_call(apc::v4::upgrade_facility_expansion, Json{{"state", initial}});
+    ASSERT_TRUE(first.contains("error"));
+    EXPECT_EQ(first.at("error").at("code"), "INVALID_PHASE");
+
+    auto poor = v4_funded_facility_state(1, 23999999);
+    const auto before_hash = v4_call(apc::v4::hash_state, Json{{"state", poor}}).at("hash");
+    const auto insufficient = v4_call(apc::v4::upgrade_facility_expansion, Json{{"state", poor}});
+    ASSERT_TRUE(insufficient.contains("error"));
+    EXPECT_EQ(insufficient.at("error").at("code"), "INSUFFICIENT_FUNDS");
+    EXPECT_FALSE(insufficient.contains("state"));
+    EXPECT_EQ(v4_call(apc::v4::hash_state, Json{{"state", poor}}).at("hash"), before_hash);
+}
+
+TEST(V4FacilityExpansion, NewMaintenanceStartsAtNextWeeklySettlement) {
+    auto state = v4_funded_facility_state(1, 1000000000);
+    const auto upgraded = v4_call(apc::v4::upgrade_facility_expansion, Json{{"state", state}});
+    ASSERT_FALSE(upgraded.contains("error")) << upgraded.dump();
+    state = upgraded.at("state");
+    EXPECT_EQ(state.at("finance").at("balance"), 1000000000LL - 24000000LL);
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    EXPECT_EQ(advanced.at("report").at("funds").at("costs").at("operations"), 550000);
+    EXPECT_EQ(advanced.at("report").at("funds").at("delta"), -786000 - 550000);
+    EXPECT_EQ(advanced.at("state").at("company").at("week"), 1);
+}
+
+TEST(V4FacilityExpansion, OverCapacityStateRemainsLegalButBlocksNewCoreHiring) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    const auto first_candidate = state.at("recruitment").at("pool").at(0).at("staff").at("id");
+    const auto opening_full = v4_call(apc::v4::hire_core, Json{{"state", state}, {"staff_id", first_candidate}});
+    ASSERT_TRUE(opening_full.contains("error"));
+    EXPECT_EQ(opening_full.at("error").at("code"), "CAPACITY_EXCEEDED");
+
+    auto extra = state.at("staff").at(0);
+    extra["id"] = "staff_over_capacity";
+    extra["name"] = "Over capacity fixture";
+    state["staff"].push_back(extra);
+    const auto valid = v4_call(apc::v4::validate_state, Json{{"state", state}});
+    ASSERT_TRUE(valid.at("valid").get<bool>()) << valid.dump();
+    const auto blocked = v4_call(apc::v4::hire_core, Json{{"state", state}, {"staff_id", first_candidate}});
+    ASSERT_TRUE(blocked.contains("error"));
+    EXPECT_EQ(blocked.at("error").at("code"), "CAPACITY_EXCEEDED");
+}
+
+TEST(V4StaffGrowth, ParticipationUsesPrimaryAndAssistCoefficients) {
+    EXPECT_EQ(apc::v4::kernel::experience_for_participation(true), 10);
+    EXPECT_EQ(apc::v4::kernel::experience_for_participation(false), 6);
+}
+
+TEST(V4StaffGrowth, AppliesThresholdsAcrossMultipleLevelsAndKeepsRemainder) {
+    auto member = growth_staff();
+    member.experience[0] = 25;
+    std::array<int, apc::v4::kAbilityCount> gains{};
+    gains[0] = 10;
+    const auto result = apc::v4::kernel::apply_growth(member, gains);
+    EXPECT_EQ(member.abilities[0], 33);
+    EXPECT_EQ(member.experience[0], 5);
+    EXPECT_EQ(result.experience_gain[0], 10);
+    EXPECT_EQ(result.ability_gain[0], 3);
+    for (std::size_t i = 1; i < result.ability_gain.size(); ++i) EXPECT_EQ(result.ability_gain[i], 0);
+}
+
+TEST(V4StaffGrowth, RevealsNearCapAndStopsOnlyTheMaxedDimension) {
+    auto member = growth_staff();
+    member.abilities[0] = 60;
+    member.experience[0] = 7;
+    member.abilities[1] = 55;
+    std::array<int, apc::v4::kAbilityCount> gains{};
+    gains[0] = 100;
+    gains[1] = 10;
+    const auto result = apc::v4::kernel::apply_growth(member, gains);
+    EXPECT_EQ(member.experience[0], 7);
+    EXPECT_EQ(result.experience_gain[0], 0);
+    EXPECT_TRUE(result.potential_revealed[0]);
+    EXPECT_EQ(member.experience[1], 10);
+    EXPECT_TRUE(result.potential_revealed[1]);
+    EXPECT_TRUE(member.revealed_potential[1]);
+}
+
+TEST(V4StaffGrowth, UsesCandidateCurveThresholdBoundaries) {
+    const std::array<int, 9> abilities{29, 30, 59, 60, 74, 75, 89, 90, 99};
+    const std::array<int, 9> thresholds{10, 10, 16, 35, 65, 100, 200, 250, 450};
+    for (std::size_t i = 0; i < abilities.size(); ++i) {
+        auto member = growth_staff();
+        member.abilities[0] = abilities[i];
+        member.potential[0] = 100;
+        member.experience[0] = thresholds[i] - 1;
+        std::array<int, apc::v4::kAbilityCount> gains{};
+        gains[0] = 1;
+        apc::v4::kernel::apply_growth(member, gains);
+        EXPECT_EQ(member.abilities[0], abilities[i] + 1) << "ability=" << abilities[i];
+        EXPECT_EQ(member.experience[0], 0) << "ability=" << abilities[i];
+    }
+}
+
+TEST(V4StaffGrowth, HandlesExperienceAtIntegerLimitWithoutOverflow) {
+    auto member = growth_staff();
+    member.potential[0] = 31;
+    member.experience[0] = std::numeric_limits<int>::max();
+    std::array<int, apc::v4::kAbilityCount> gains{};
+    gains[0] = 10;
+    const auto result = apc::v4::kernel::apply_growth(member, gains);
+    EXPECT_EQ(member.abilities[0], 31);
+    EXPECT_EQ(member.experience[0], std::numeric_limits<int>::max());
+    EXPECT_EQ(result.experience_gain[0], 10);
+    EXPECT_EQ(result.ability_gain[0], 1);
+}
+
+TEST(V4StaffGrowth, DeliveryRevealsOneDimensionInArrayOrder) {
+    auto member = growth_staff();
+    member.potential[0] = 40;
+    member.potential[1] = 50;
+    EXPECT_TRUE(apc::v4::kernel::reveal_next_potential(member));
+    EXPECT_TRUE(member.revealed_potential[0]);
+    EXPECT_FALSE(member.revealed_potential[1]);
+    EXPECT_TRUE(apc::v4::kernel::reveal_next_potential(member));
+    EXPECT_TRUE(member.revealed_potential[1]);
+    for (std::size_t i = 2; i < member.revealed_potential.size(); ++i) member.revealed_potential[i] = true;
+    EXPECT_FALSE(apc::v4::kernel::reveal_next_potential(member));
+}
+
+TEST(V4StaffGrowth, ZeroGainDoesNotRevealCappedOrNearCappedPotential) {
+    auto member = growth_staff();
+    member.abilities[0] = 60;
+    member.potential[0] = 60;
+    member.abilities[1] = 55;
+    member.potential[1] = 60;
+    member.experience[0] = 7;
+    member.experience[1] = 9;
+    const auto result = apc::v4::kernel::apply_growth(member, {});
+    EXPECT_EQ(member.experience[0], 7);
+    EXPECT_EQ(member.experience[1], 9);
+    for (std::size_t i = 0; i < result.potential_revealed.size(); ++i) {
+        EXPECT_FALSE(result.potential_revealed[i]);
+        EXPECT_FALSE(member.revealed_potential[i]);
+    }
+}
+
+TEST(V4StaffGrowth, ReassigningSupervisorPreservesHistoricalArchiveTeam) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_call(apc::v4::start_work, Json{{"state", state}, {"offer_id", "offer_01"}, {"mode", "contract"}}).at("state");
+    for (auto& member : state["staff"]) {
+        if (member.at("id") == "staff_ka") member["role"] = "监督";
+    }
+    const auto reassigned = v4_call(apc::v4::assign_staff,
+        Json{{"state", state}, {"staff_id", "staff_dir"}, {"work_id", nullptr}});
+    ASSERT_FALSE(reassigned.contains("error")) << reassigned.dump();
+    state = reassigned.at("state");
+    const auto& snapshots = state.at("works").at(0).at("contributor_snapshots");
+    ASSERT_EQ(snapshots.size(), 1U);
+    EXPECT_EQ(snapshots.at(0).at("id"), "staff_dir");
+    EXPECT_EQ(snapshots.at(0).at("employment"), "core");
+    EXPECT_TRUE(snapshots.at(0).at("abilities").is_object());
+    EXPECT_EQ(snapshots.at(0).at("is_supervisor"), true);
+    EXPECT_EQ(state.at("works").at(0).at("supervisor_staff_id"), "staff_ka");
+
+    state = v4_call(apc::v4::end_company, Json{{"state", state}}).at("state");
+    const auto finalized = v4_call(apc::v4::finalize_delivery, Json{{"state", state}, {"work_id", "work_01"}});
+    ASSERT_FALSE(finalized.contains("error")) << finalized.dump();
+    std::set<std::string> team_ids;
+    for (const auto& member : finalized.at("state").at("archive").at("works").at(0).at("team")) {
+        team_ids.insert(member.at("id").get<std::string>());
+        EXPECT_EQ(member.at("employment"), "core");
+        EXPECT_TRUE(member.at("abilities").is_object());
+        if (member.at("id") == "staff_dir") EXPECT_EQ(member.at("is_supervisor"), true);
+        if (member.at("id") == "staff_ka") EXPECT_EQ(member.at("is_supervisor"), true);
+    }
+    EXPECT_TRUE(team_ids.count("staff_dir"));
+    EXPECT_TRUE(team_ids.count("staff_ka"));
+}
+
+TEST(V4Outsourcing, CappedAllocationRedistributesRemainder) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 42}}).at("state");
+    state = v4_call(apc::v4::start_work, Json{{"state", state}, {"offer_id", "offer_01"}, {"mode", "contract"}}).at("state");
+    Json work = state.at("works").at(0);
+    const auto find_target = [](Json& candidate) -> Json* {
+        for (auto& episode : candidate.at("episodes")) {
+            for (auto& stage : episode.at("stages")) {
+                for (auto& item : stage.at("items")) {
+                    if (item.at("outsourceable") == true && item.at("ability") == "animation") return &item;
+                }
+            }
+        }
+        return nullptr;
+    };
+    Json* target = find_target(work);
+    ASSERT_NE(target, nullptr);
+    const std::string item_id = target->at("id").get<std::string>();
+    const std::string work_id = work.at("id").get<std::string>();
+    for (auto& item : work.at("common").at("items")) item["work_done"] = item.at("work_total");
+    for (auto& episode : work.at("episodes")) {
+        for (auto& stage : episode.at("stages")) {
+            for (auto& item : stage.at("items")) item["work_done"] = item.at("work_total");
+        }
+    }
+    target->at("work_total") = 100;
+    target->at("work_done") = 0;
+    state.at("works").at(0) = work;
+    state["suppliers"] = Json::array({
+        Json{{"id", "supplier_allocation"}, {"name", "Allocation Supplier"},
+            {"specialties", Json::array({"animation"})}, {"capacity_per_week", 100},
+            {"quality", 70}, {"speed", 100}, {"price_per_unit", 40},
+            {"reliability", 100}, {"unlocked_week", 0}}
+    });
+    for (const std::int64_t total : {25, 1, 10}) {
+        const auto signed_contract = v4_call(apc::v4::sign_outsourcing,
+            Json{{"state", state}, {"work_id", work_id}, {"item_id", item_id},
+                 {"supplier_id", "supplier_allocation"}, {"work_total", total}, {"mode", "normal"}});
+        ASSERT_FALSE(signed_contract.contains("error")) << signed_contract.dump();
+        state = signed_contract.at("state");
+    }
+    work = state.at("works").at(0);
+    target = find_target(work);
+    ASSERT_NE(target, nullptr);
+    target->at("work_done") = 70;
+    state.at("works").at(0) = work;
+    for (auto& contract : state.at("contracts")) {
+        const auto total = contract.at("work_total").get<std::int64_t>();
+        contract.at("weekly_cap") = total == 10 ? 5 : 27;
+    }
+
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    std::map<std::int64_t, std::int64_t> delivered;
+    for (const auto& contract : advanced.at("state").at("contracts")) {
+        delivered[contract.at("work_total").get<std::int64_t>()] = contract.at("work_done").get<std::int64_t>();
+    }
+    EXPECT_EQ(delivered.at(25), 24);
+    EXPECT_EQ(delivered.at(1), 1);
+    EXPECT_EQ(delivered.at(10), 5);
+    work = advanced.at("state").at("works").at(0);
+    target = find_target(work);
+    ASSERT_NE(target, nullptr);
+    EXPECT_EQ(target->at("work_done"), 100);
+    const auto& report_item = advanced.at("report").at("works").at(0).at("items");
+    int points = 0;
+    for (const auto& item : report_item) {
+        if (item.at("item_id") == item_id) points = item.at("points").get<int>();
+    }
+    EXPECT_EQ(points, 30);
+}
+
+TEST(V4StaffGrowth, PositiveOutsourcingOffsetByReworkStillCountsAsSupervisorWork) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_call(apc::v4::start_work, Json{{"state", state}, {"offer_id", "offer_01"}, {"mode", "contract"}}).at("state");
+    Json work = state.at("works").at(0);
+    Json* target = nullptr;
+    for (auto& episode : work.at("episodes")) {
+        for (auto& stage : episode.at("stages")) {
+            for (auto& item : stage.at("items")) {
+                if (item.at("outsourceable") == true && item.at("ability") == "animation") target = &item;
+            }
+        }
+    }
+    ASSERT_NE(target, nullptr);
+    const std::string item_id = target->at("id").get<std::string>();
+    const std::string work_id = work.at("id").get<std::string>();
+    for (auto& item : work.at("common").at("items")) item["work_done"] = item.at("work_total");
+    for (auto& episode : work.at("episodes")) {
+        for (auto& stage : episode.at("stages")) {
+            for (auto& item : stage.at("items")) item["work_done"] = item.at("work_total");
+        }
+    }
+    target->at("work_total") = 100;
+    target->at("work_done") = 0;
+    state.at("works").at(0) = work;
+    int week = 0;
+    bool a_reworks = false;
+    const auto outsource_purpose = apc::v4::kernel::hash_text("outsource_tick");
+    const auto contract_id = [](std::uint32_t contract_hash) {
+        char id[12];
+        std::snprintf(id, sizeof(id), "oc_%x", contract_hash);
+        return std::string(id);
+    };
+    for (; week < 200; ++week) {
+        const auto id_a = contract_id(apc::v4::kernel::hash_text(
+            "supplier_a|" + item_id + "|" + std::to_string(week)));
+        const auto id_b = contract_id(apc::v4::kernel::hash_text(
+            "supplier_b|" + item_id + "|" + std::to_string(week)));
+        const auto roll = [week, outsource_purpose](const std::string& id) {
+            const auto purpose = apc::v4::kernel::hash_text(id);
+            return static_cast<int>((static_cast<std::uint64_t>(apc::v4::kernel::draw(
+                7, week, apc::v4::kernel::Stream::production, purpose, outsource_purpose)) * 10000) >> 32U);
+        };
+        if (id_a < id_b && roll(id_a) >= 9600) {
+            a_reworks = true;
+            break;
+        }
+        if (id_b < id_a && roll(id_b) >= 9600) {
+            a_reworks = false;
+            break;
+        }
+    }
+    ASSERT_LT(week, 200);
+    state.at("company").at("week") = week;
+    work.at("deadline_week") = week + 10;
+    state.at("works").at(0) = work;
+    state["suppliers"] = Json::array({
+        Json{{"id", "supplier_a"}, {"name", "Supplier A"}, {"specialties", Json::array({"animation"})},
+            {"capacity_per_week", 80}, {"quality", 70}, {"speed", 100}, {"price_per_unit", 40},
+            {"reliability", a_reworks ? 80 : 100}, {"unlocked_week", 0}},
+        Json{{"id", "supplier_b"}, {"name", "Supplier B"}, {"specialties", Json::array({"animation"})},
+            {"capacity_per_week", 80}, {"quality", 70}, {"speed", 100}, {"price_per_unit", 40},
+            {"reliability", a_reworks ? 100 : 80}, {"unlocked_week", 0}},
+    });
+    for (const char* supplier : {"supplier_a", "supplier_b"}) {
+        const auto signed_contract = v4_call(apc::v4::sign_outsourcing,
+            Json{{"state", state}, {"work_id", work_id}, {"item_id", item_id},
+                 {"supplier_id", supplier},
+                 {"work_total", (supplier == std::string("supplier_a")) == a_reworks ? 80 : 20},
+                 {"mode", "normal"}});
+        ASSERT_FALSE(signed_contract.contains("error")) << signed_contract.dump();
+        state = signed_contract.at("state");
+    }
+    work = state.at("works").at(0);
+    target = nullptr;
+    for (auto& episode : work.at("episodes")) {
+        for (auto& stage : episode.at("stages")) {
+            for (auto& item : stage.at("items")) {
+                if (item.at("id") == item_id) target = &item;
+            }
+        }
+    }
+    ASSERT_NE(target, nullptr);
+    for (auto& contract : state.at("contracts")) {
+        const std::string supplier_id = contract.at("supplier_id").get<std::string>();
+        const bool rework = supplier_id == (a_reworks ? "supplier_a" : "supplier_b");
+        contract.at("work_done") = rework ? 80 : 0;
+    }
+    target->at("work_done") = 100;
+    target->at("contributors") = Json::array();
+    target->at("external_points") = 80;
+    target->at("external_quality_milli_sum") = 80 * 70 * 1000;
+    target->at("external_min_quality") = 70;
+    work.at("supervisor_staff_id") = "staff_dir";
+    state.at("works").at(0) = work;
+    const Json* rework_contract = nullptr;
+    for (const auto& contract : state.at("contracts")) {
+        if (contract.at("supplier_id") == (a_reworks ? "supplier_a" : "supplier_b")) rework_contract = &contract;
+    }
+    ASSERT_NE(rework_contract, nullptr);
+    const auto rework_purpose = apc::v4::kernel::hash_text(rework_contract->at("id").get<std::string>());
+    const auto rework_roll = static_cast<int>((static_cast<std::uint64_t>(apc::v4::kernel::draw(
+        state.at("seed").get<std::uint32_t>(), state.at("company").at("week").get<int>(),
+        apc::v4::kernel::Stream::production, rework_purpose, outsource_purpose)) * 10000) >> 32U);
+    EXPECT_GE(rework_roll, 9600) << rework_contract->dump();
+    for (auto& member : state.at("staff")) {
+        member["assignment_work_id"] = member.at("id") == "staff_dir" ? Json(work.at("id")) : Json(nullptr);
+    }
+
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    const auto& outsourcing = advanced.at("report").at("outsourcing");
+    ASSERT_EQ(outsourcing.size(), 2U);
+    EXPECT_EQ(outsourcing.at(0).at("points"), -20) << outsourcing.dump();
+    EXPECT_EQ(outsourcing.at(1).at("points"), 20) << outsourcing.dump();
+    EXPECT_EQ(advanced.at("report").at("works").at(0).at("total_points"), 0);
+    const Json* supervisor_report = nullptr;
+    for (const auto& entry : advanced.at("report").at("staff")) {
+        if (entry.at("staff_id") == "staff_dir") supervisor_report = &entry;
+    }
+    ASSERT_NE(supervisor_report, nullptr);
+    EXPECT_EQ(supervisor_report->at("produced"), 0);
+    const auto& growth = supervisor_report->at("growth").at("experience_gain");
+    EXPECT_FALSE(growth.contains("animation"));
+    ASSERT_TRUE(growth.contains("direction")) << growth.dump();
+    ASSERT_TRUE(growth.contains("management")) << growth.dump();
+    EXPECT_EQ(growth.at("direction"), 10);
+    EXPECT_EQ(growth.at("management"), 10);
+}
+
+TEST(V4CompanyEnding, EmptyArchiveKeepsQualityRatingAndBuildsCandidateSummary) {
+    const auto outcome = v4_call(apc::v4::finalize_company, Json{{"state", v4_empty_ended()}});
+    ASSERT_FALSE(outcome.contains("error")) << outcome.dump();
+    const auto& result = outcome.at("result");
+    EXPECT_EQ(result.at("total_projects"), 0);
+    EXPECT_EQ(result.at("rating"), "D");
+    EXPECT_TRUE(result.at("best_work").is_null());
+    EXPECT_EQ(result.at("overall").at("evaluation_model").at("status"), "candidate");
+    EXPECT_EQ(result.at("overall").at("score"), result.at("overall").at("quality").get<int>()
+        + result.at("overall").at("finance").get<int>() + result.at("overall").at("influence").get<int>()
+        + result.at("overall").at("team").get<int>());
+}
+
+TEST(V4CommercialRecords, EmptyProjectionIsReadOnlyAndAvailableBeforeEnding) {
+    const auto initialized = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    const auto before = apc::v4::state_hash(initialized);
+    const auto running = v4_call(apc::v4::commercial_records, Json{{"state", initialized}});
+    ASSERT_FALSE(running.contains("error")) << running.dump();
+    EXPECT_EQ(running.at("as_of_week"), 0);
+    EXPECT_TRUE(running.at("records").empty());
+    EXPECT_EQ(running.at("totals").at("total_projects"), 0);
+    EXPECT_EQ(running.at("totals").at("gross_revenue"), 0);
+    EXPECT_EQ(running.at("totals").at("company_revenue"), 0);
+    EXPECT_EQ(running.at("totals").at("project_profit"), 0);
+    EXPECT_EQ(running.at("net_cash_change"), 0);
+    EXPECT_EQ(apc::v4::state_hash(initialized), before);
+    EXPECT_EQ(v4_call(apc::v4::commercial_records, Json{{"state", initialized}}), running);
+    expect_error(apc::v4::commercial_records(Json{{"state", initialized}, {"extra", true}}.dump()), "INVALID_INPUT");
+}
+
+TEST(V4CommercialRecords, TimelineUsesArchiveOrderAndExcludesSuccessRewardFromCompanyRevenue) {
+    auto completed = v4_archive_record(true);
+    auto& completed_finance = completed["finance_summary"];
+    completed_finance["success_reward"] = 0;
+    completed["company_received"] = completed_finance["commercial_share"].get<std::int64_t>();
+    completed_finance["profit"] = completed_finance["contract_received"].get<std::int64_t>()
+        - completed_finance["contract_refund"].get<std::int64_t>() + completed_finance["commercial_share"].get<std::int64_t>()
+        - completed_finance["investment_paid"].get<std::int64_t>() - completed_finance["total_costs"].get<std::int64_t>();
+    completed_finance["success_reward"] = 25;
+    completed["company_received"] = completed["company_received"].get<std::int64_t>() + 25;
+    completed_finance["profit"] = completed_finance["profit"].get<std::int64_t>() + 25;
+    auto aborted = v4_archive_record(false);
+    aborted["id"] = "work_aborted";
+    aborted["name"] = "Aborted delivery";
+    auto forced = completed;
+    forced["id"] = "work_forced";
+    forced["name"] = "Forced delivery";
+    forced["end_reason"] = "company_closed";
+    forced["forced"] = true;
+    forced["gate_completion_permille"] = 500;
+
+    auto state = v4_empty_ended();
+    state["archive"]["works"] = Json::array({completed, aborted, forced});
+    const auto before = apc::v4::state_hash(state);
+    const auto projection = v4_call(apc::v4::commercial_records, Json{{"state", state}});
+    ASSERT_FALSE(projection.contains("error")) << projection.dump();
+    const auto& records = projection.at("records");
+    ASSERT_EQ(records.size(), 3U);
+    EXPECT_EQ(records.at(0).at("work_id"), completed.at("id"));
+    EXPECT_EQ(records.at(1).at("work_id"), aborted.at("id"));
+    EXPECT_EQ(records.at(2).at("work_id"), "work_forced");
+    EXPECT_TRUE(records.at(0).at("completed").get<bool>());
+    EXPECT_FALSE(records.at(1).at("completed").get<bool>());
+    EXPECT_FALSE(records.at(2).at("completed").get<bool>());
+    EXPECT_EQ(projection.at("totals").at("completed_projects"), 1);
+    EXPECT_EQ(projection.at("totals").at("unfinished_projects"), 2);
+
+    std::int64_t gross = 0;
+    std::int64_t company = 0;
+    std::int64_t profit = 0;
+    for (const auto& record : state.at("archive").at("works")) {
+        gross += record.at("commercial_revenue").get<std::int64_t>();
+        company += record.at("finance_summary").at("commercial_share").get<std::int64_t>();
+        profit += record.at("finance_summary").at("profit").get<std::int64_t>();
+    }
+    EXPECT_EQ(projection.at("totals").at("gross_revenue"), gross);
+    EXPECT_EQ(projection.at("totals").at("company_revenue"), company);
+    EXPECT_EQ(projection.at("totals").at("project_profit"), profit);
+    EXPECT_EQ(records.at(2).at("cumulative_gross_revenue"), gross);
+    EXPECT_EQ(records.at(2).at("cumulative_company_revenue"), company);
+    EXPECT_EQ(records.at(2).at("cumulative_project_profit"), profit);
+    EXPECT_NE(company, completed.at("company_received").get<std::int64_t>() + aborted.at("company_received").get<std::int64_t>()
+        + forced.at("company_received").get<std::int64_t>());
+    EXPECT_EQ(apc::v4::state_hash(state), before);
+
+    const auto finalized = v4_call(apc::v4::finalize_company, Json{{"state", state}});
+    ASSERT_FALSE(finalized.contains("error")) << finalized.dump();
+    EXPECT_EQ(finalized.at("result").at("commercial").at("gross_revenue"), projection.at("totals").at("gross_revenue"));
+    EXPECT_EQ(finalized.at("result").at("commercial").at("company_revenue"), projection.at("totals").at("company_revenue"));
+    EXPECT_EQ(finalized.at("result").at("commercial").at("project_profit"), projection.at("totals").at("project_profit"));
+}
+
+TEST(V4ArchiveTeamSnapshot, AcceptsLegacyShapeAndRejectsMalformedDetails) {
+    auto state = v4_empty_ended();
+    auto record = v4_archive_record(true);
+    ASSERT_FALSE(record.at("team").empty());
+    auto legacy = record;
+    for (const char* key : {"employment", "abilities", "is_supervisor"}) legacy["team"][0].erase(key);
+    state["archive"]["works"] = Json::array({legacy});
+    const auto legacy_response = v4_call(apc::v4::validate_state, Json{{"state", state}});
+    ASSERT_FALSE(legacy_response.contains("error")) << legacy_response.dump();
+    EXPECT_EQ(legacy_response.at("valid"), true);
+
+    auto partial = record;
+    partial["team"][0].erase("is_supervisor");
+    state["archive"]["works"] = Json::array({partial});
+    EXPECT_TRUE(v4_call(apc::v4::validate_state, Json{{"state", state}}).contains("error"));
+
+    auto bad_ability = record;
+    bad_ability["team"][0]["abilities"]["planning"] = 101;
+    state["archive"]["works"] = Json::array({bad_ability});
+    EXPECT_TRUE(v4_call(apc::v4::validate_state, Json{{"state", state}}).contains("error"));
+
+    auto unknown = record;
+    unknown["team"][0]["extra"] = true;
+    state["archive"]["works"] = Json::array({unknown});
+    EXPECT_TRUE(v4_call(apc::v4::validate_state, Json{{"state", state}}).contains("error"));
+}
+
+TEST(V4ContributorSnapshot, AcceptsLegacyShapeAndRejectsMalformedDetails) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_call(apc::v4::start_work, Json{{"state", state}, {"offer_id", "offer_01"}, {"mode", "contract"}}).at("state");
+    state["works"][0]["contributor_snapshots"] = Json::array({{{"id", "staff_former"}, {"name", "Former"}, {"role", "animator"}}});
+    const auto legacy_response = v4_call(apc::v4::validate_state, Json{{"state", state}});
+    ASSERT_FALSE(legacy_response.contains("error")) << legacy_response.dump();
+    EXPECT_EQ(legacy_response.at("valid"), true);
+
+    auto partial = state;
+    partial["works"][0]["contributor_snapshots"][0]["employment"] = "core";
+    EXPECT_TRUE(v4_call(apc::v4::validate_state, Json{{"state", partial}}).contains("error"));
+
+    auto bad_ability = state;
+    bad_ability["works"][0]["contributor_snapshots"][0] = {{"id", "staff_former"}, {"name", "Former"}, {"role", "animator"},
+        {"employment", "core"}, {"is_supervisor", false},
+        {"abilities", {{"planning", 101}, {"direction", 50}, {"drawing", 50}, {"animation", 50}, {"management", 50}, {"postproduction", 50}}}};
+    EXPECT_TRUE(v4_call(apc::v4::validate_state, Json{{"state", bad_ability}}).contains("error"));
+
+    auto unknown = state;
+    unknown["works"][0]["contributor_snapshots"][0]["extra"] = true;
+    EXPECT_TRUE(v4_call(apc::v4::validate_state, Json{{"state", unknown}}).contains("error"));
+}
+
+TEST(V4CommercialRecords, RejectsMalformedArchiveAndAtomicOverflow) {
+    auto state = v4_empty_ended();
+    state["archive"]["works"] = Json::array({v4_archive_record(true)});
+    auto unknown = state;
+    unknown["archive"]["works"][0]["extra"] = true;
+    const auto unknown_response = v4_call(apc::v4::commercial_records, Json{{"state", unknown}});
+    ASSERT_TRUE(unknown_response.contains("error"));
+    EXPECT_EQ(unknown_response.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(unknown_response.at("error").at("message").get<std::string>().find("INV-22"), std::string::npos);
+
+    auto bad_channel = state;
+    bad_channel["archive"]["works"][0]["channel_breakdown"][0]["owner"] = "committee_pool";
+    const auto channel_response = v4_call(apc::v4::commercial_records, Json{{"state", bad_channel}});
+    ASSERT_TRUE(channel_response.contains("error"));
+    EXPECT_EQ(channel_response.at("error").at("code"), "INVALID_STATE");
+
+    const auto maximum = std::numeric_limits<std::int64_t>::max();
+    auto large = state.at("archive").at("works").at(0);
+    large["commercial_revenue"] = maximum;
+    large["bd_gross"] = 0;
+    large["bd_revenue"] = 0;
+    large["committee_pool"] = maximum;
+    large["investor_share"] = maximum;
+    large["company_received"] = 0;
+    large["channel_breakdown"] = Json::array({large.at("channel_breakdown").at(0)});
+    auto& channel = large["channel_breakdown"][0];
+    channel["window"] = "domestic_streaming";
+    channel["potential"] = maximum;
+    channel["gross"] = maximum;
+    channel["net"] = maximum;
+    channel["revenue"] = maximum;
+    channel["company_received"] = 0;
+    channel["owner"] = "committee_pool";
+    auto& finance = large["finance_summary"];
+    finance["contract_received"] = 0;
+    finance["contract_refund"] = 0;
+    finance["investment_paid"] = 0;
+    finance["commercial_share"] = 0;
+    finance["bd_revenue"] = 0;
+    finance["success_reward"] = 0;
+    finance["costs"] = Json::object();
+    finance["total_costs"] = 0;
+    finance["profit"] = 0;
+    auto overflow = state;
+    auto second = large;
+    second["id"] = "work_large_second";
+    second["name"] = "Second large delivery";
+    overflow["archive"]["works"] = Json::array({large, second});
+    const auto overflow_response = v4_call(apc::v4::commercial_records, Json{{"state", overflow}});
+    ASSERT_TRUE(overflow_response.contains("error"));
+    EXPECT_EQ(overflow_response.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(overflow_response.at("error").at("message").get<std::string>().find("商业记录累计值溢出"), std::string::npos);
+}
+
+TEST(V4CompanyEnding, TeamScoreCapsAbilityAndMaturityAtFifteenPoints) {
+    auto state = v4_empty_ended();
+    for (auto& member : state["staff"]) {
+        if (member.at("employment") != "core") continue;
+        for (auto& ability : member["abilities"].items()) ability.value() = 100;
+        for (auto& potential : member["potential"].items()) potential.value() = 100;
+        for (auto& revealed : member["revealed_potential"].items()) revealed.value() = true;
+        for (auto& experience : member["experience"].items()) experience.value() = 1000;
+    }
+    const auto outcome = v4_call(apc::v4::finalize_company, Json{{"state", state}});
+    ASSERT_FALSE(outcome.contains("error")) << outcome.dump();
+    EXPECT_EQ(outcome.at("result").at("overall").at("team"), 15);
+    EXPECT_LE(outcome.at("result").at("overall").at("score").get<int>(), 70);
+}
+
+TEST(V4CompanyEnding, BankruptcyOverridesAchievementsButKeepsBothPolarities) {
+    auto state = v4_empty_ended();
+    state["company"]["end_reason"] = "bankrupt";
+    state["staff"][0]["experience"]["planning"] = 1;
+    std::int64_t ledger_total = 0;
+    for (const auto& entry : state["finance"]["entries"]) ledger_total += entry["amount"].get<std::int64_t>();
+    const std::int64_t opening_funds = state["finance"]["opening_funds"].get<std::int64_t>();
+    state["finance"]["entries"].push_back({{"id", "fixture_native_bankrupt"}, {"week", 0}, {"work_id", nullptr},
+        {"category", "penalty"}, {"amount", -opening_funds - ledger_total - 1}, {"counterparty", nullptr}, {"memo", "fixture"}});
+    state["finance"]["balance"] = -1;
+    const auto outcome = v4_call(apc::v4::finalize_company, Json{{"state", state}});
+    ASSERT_FALSE(outcome.contains("error")) << outcome.dump();
+    const auto& result = outcome.at("result");
+    EXPECT_EQ(result.at("overall").at("base_ending"), "D");
+    EXPECT_EQ(result.at("overall").at("ending"), "D");
+    bool positive = false;
+    bool negative = false;
+    for (const auto& evaluation : result.at("evaluations")) {
+        positive = positive || evaluation.at("polarity") == "positive";
+        negative = negative || evaluation.at("polarity") == "negative";
+    }
+    EXPECT_TRUE(positive);
+    EXPECT_TRUE(negative);
+}
+
+TEST(V4CompanyEnding, CashRatioHandlesInt64BoundariesWithoutOverflow) {
+    const auto maximum = std::numeric_limits<std::int64_t>::max();
+    auto loss = v4_empty_ended();
+    loss["finance"]["opening_funds"] = maximum;
+    loss["finance"]["balance"] = 0;
+    loss["finance"]["entries"] = Json::array({{{"id", "fixture_native_loss"}, {"week", 0}, {"work_id", nullptr},
+        {"category", "penalty"}, {"amount", -maximum}, {"counterparty", nullptr}, {"memo", "fixture"}}});
+    const auto loss_result = v4_call(apc::v4::finalize_company, Json{{"state", loss}});
+    ASSERT_FALSE(loss_result.contains("error")) << loss_result.dump();
+    EXPECT_EQ(loss_result.at("result").at("net_cash_change"), -maximum);
+    EXPECT_EQ(loss_result.at("result").at("overall").at("finance"), 0);
+
+    auto gain = v4_empty_ended();
+    gain["finance"]["opening_funds"] = 1;
+    gain["finance"]["balance"] = maximum;
+    gain["finance"]["entries"] = Json::array({{{"id", "fixture_native_gain"}, {"week", 0}, {"work_id", nullptr},
+        {"category", "success_reward"}, {"amount", maximum - 1}, {"counterparty", nullptr}, {"memo", "fixture"}}});
+    const auto gain_result = v4_call(apc::v4::finalize_company, Json{{"state", gain}});
+    ASSERT_FALSE(gain_result.contains("error")) << gain_result.dump();
+    EXPECT_EQ(gain_result.at("result").at("overall").at("finance"), 20);
+}
+
+TEST(V4CompanyEnding, TamperedSummaryIsRejectedBeforeFinalization) {
+    const auto finalized = v4_call(apc::v4::finalize_company, Json{{"state", v4_empty_ended()}}).at("state");
+    auto invalid = finalized;
+    invalid["archive"]["company_result"]["overall"]["score"] = invalid["archive"]["company_result"]["overall"]["score"].get<int>() + 1;
+    const auto response = v4_call(apc::v4::finalize_company, Json{{"state", invalid}});
+    ASSERT_TRUE(response.contains("error"));
+    EXPECT_EQ(response.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(response.at("error").at("message").get<std::string>().find("INV-22"), std::string::npos);
+}
+
+TEST(V4CompanyEnding, RejectsUnknownEndReasonAndTimeLimitBeforeWeekFiveTwenty) {
+    auto unknown = v4_empty_ended();
+    unknown["company"]["end_reason"] = "retired";
+    auto unknown_response = v4_call(apc::v4::finalize_company, Json{{"state", unknown}});
+    ASSERT_TRUE(unknown_response.contains("error"));
+    EXPECT_EQ(unknown_response.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(unknown_response.at("error").at("message").get<std::string>().find("INV-21 company.end_reason"), std::string::npos);
+
+    auto early = v4_empty_ended();
+    early["company"]["end_reason"] = "time_limit";
+    early["company"]["week"] = 519;
+    auto early_response = v4_call(apc::v4::finalize_company, Json{{"state", early}});
+    ASSERT_TRUE(early_response.contains("error"));
+    EXPECT_EQ(early_response.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(early_response.at("error").at("message").get<std::string>().find("INV-21 time_limit"), std::string::npos);
+}
+
+TEST(V4CompanyEnding, RejectsNegativeCompanyReputation) {
+    auto state = v4_empty_ended();
+    state["company"]["reputation"] = -1;
+    const auto response = v4_call(apc::v4::finalize_company, Json{{"state", state}});
+    ASSERT_TRUE(response.contains("error"));
+    EXPECT_EQ(response.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(response.at("error").at("message").get<std::string>().find("INV-21 company.reputation"), std::string::npos);
+}
+
+TEST(V4CompanyEnding, ArchiveProfitRejectsSignedInt64Underflow) {
+    const auto initialized = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    const auto started = v4_call(apc::v4::start_work, Json{{"state", initialized}, {"offer_id", "offer_01"}, {"mode", "contract"}}).at("state");
+    const auto aborted = v4_call(apc::v4::abort_work, Json{{"state", started}, {"work_id", "work_01"}}).at("state");
+    auto state = v4_call(apc::v4::end_company, Json{{"state", aborted}}).at("state");
+    ASSERT_EQ(state.at("archive").at("works").size(), 1);
+    auto& finance = state["archive"]["works"][0]["finance_summary"];
+    const auto maximum = std::numeric_limits<std::int64_t>::max();
+    finance["contract_received"] = 0;
+    finance["contract_refund"] = 2;
+    finance["investment_paid"] = 0;
+    finance["commercial_share"] = 0;
+    finance["bd_revenue"] = 0;
+    finance["success_reward"] = 0;
+    finance["penalty"] = 0;
+    finance["costs"] = Json{{"production", maximum}};
+    finance["total_costs"] = maximum;
+    finance["profit"] = maximum;
+    state["archive"]["works"][0]["commercial_revenue"] = 0;
+    state["archive"]["works"][0]["bd_gross"] = 0;
+    state["archive"]["works"][0]["bd_revenue"] = 0;
+    state["archive"]["works"][0]["committee_pool"] = 0;
+    state["archive"]["works"][0]["investor_share"] = 0;
+    state["archive"]["works"][0]["company_received"] = 0;
+    state["archive"]["works"][0]["channel_breakdown"] = Json::array();
+    const auto response = v4_call(apc::v4::finalize_company, Json{{"state", state}});
+    ASSERT_TRUE(response.contains("error"));
+    EXPECT_EQ(response.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(response.at("error").at("message").get<std::string>().find("INV-22"), std::string::npos);
+}
+
+TEST(V4CompanyEnding, FinanceLedgerRejectsInt64Overflow) {
+    const auto maximum = std::numeric_limits<std::int64_t>::max();
+    const auto minimum = std::numeric_limits<std::int64_t>::min();
+    auto sum_overflow = v4_empty_ended();
+    sum_overflow["company"]["end_reason"] = "bankrupt";
+    sum_overflow["finance"]["opening_funds"] = 0;
+    sum_overflow["finance"]["balance"] = -2;
+    sum_overflow["finance"]["entries"] = Json::array({
+        {{"id", "fixture_native_overflow_a"}, {"week", 0}, {"work_id", nullptr}, {"category", "penalty"}, {"amount", maximum}, {"counterparty", nullptr}, {"memo", "fixture"}},
+        {{"id", "fixture_native_overflow_b"}, {"week", 0}, {"work_id", nullptr}, {"category", "penalty"}, {"amount", maximum}, {"counterparty", nullptr}, {"memo", "fixture"}}
+    });
+    const auto sum_response = v4_call(apc::v4::finalize_company, Json{{"state", sum_overflow}});
+    ASSERT_TRUE(sum_response.contains("error"));
+    EXPECT_EQ(sum_response.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(sum_response.at("error").at("message").get<std::string>().find("INV-16 流水合计溢出"), std::string::npos);
+
+    auto balance_overflow = v4_empty_ended();
+    balance_overflow["company"]["end_reason"] = "bankrupt";
+    balance_overflow["finance"]["opening_funds"] = maximum;
+    balance_overflow["finance"]["balance"] = minimum;
+    balance_overflow["finance"]["entries"] = Json::array({
+        {{"id", "fixture_native_balance_overflow"}, {"week", 0}, {"work_id", nullptr}, {"category", "success_reward"}, {"amount", 1}, {"counterparty", nullptr}, {"memo", "fixture"}}
+    });
+    const auto balance_response = v4_call(apc::v4::finalize_company, Json{{"state", balance_overflow}});
+    ASSERT_TRUE(balance_response.contains("error"));
+    EXPECT_EQ(balance_response.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(balance_response.at("error").at("message").get<std::string>().find("INV-16 期初加流水合计溢出"), std::string::npos);
+}
+
+TEST(V4CompanyEnding, EnforcesTerminalStatusReasonAndResultOwnership) {
+    auto missing_reason = v4_empty_ended();
+    missing_reason["company"]["end_reason"] = nullptr;
+    const auto missing_response = v4_call(apc::v4::finalize_company, Json{{"state", missing_reason}});
+    ASSERT_TRUE(missing_response.contains("error"));
+    EXPECT_EQ(missing_response.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(missing_response.at("error").at("message").get<std::string>().find("INV-21 closing/ended"), std::string::npos);
+
+    auto initialized = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    initialized["company"]["end_reason"] = "voluntary";
+    const auto running_response = v4_call(apc::v4::finalize_company, Json{{"state", initialized}});
+    ASSERT_TRUE(running_response.contains("error"));
+    EXPECT_EQ(running_response.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(running_response.at("error").at("message").get<std::string>().find("INV-21 running"), std::string::npos);
+
+    auto finalized = v4_call(apc::v4::finalize_company, Json{{"state", v4_empty_ended()}}).at("state");
+    finalized["company"]["status"] = "running";
+    finalized["company"]["end_reason"] = nullptr;
+    const auto result_response = v4_call(apc::v4::finalize_company, Json{{"state", finalized}});
+    ASSERT_TRUE(result_response.contains("error"));
+    EXPECT_EQ(result_response.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(result_response.at("error").at("message").get<std::string>().find("INV-22 archive.company_result"), std::string::npos);
 }
 
 namespace {

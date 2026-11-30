@@ -1,7 +1,14 @@
 import { isV4State, isV4WeekResponse, V4_METHODS } from '../prototype/v4Types'
+import { isV4CommercialRecords } from '../types/gameV4'
 import type { V4GameState, V4Method, V4StateResponse, V4VendorReceipt, V4WeekResponse, V4WorkActionResponse } from '../prototype/v4Types'
+import type { V4CommercialRecords } from '../types/gameV4'
+import type { V4GameState as V4TypedGameState } from '../types/gameV4State'
 
-export type V4Module = Record<V4Method, (input: string) => string> & { hash_state: (input: string) => string; validate_state: (input: string) => string }
+export type V4Module = Record<V4Method, (input: string) => string> & {
+  hash_state: (input: string) => string
+  commercial_records: (input: string) => string
+  validate_state: (input: string) => string
+}
 export type V4ServiceErrorCode = 'LOAD_FAILED' | 'CALL_FAILED' | 'INVALID_RESPONSE' | 'INVALID_STATE' | 'INVALID_INPUT' | 'NOT_FOUND' | 'INVALID_PHASE' | 'INSUFFICIENT_FUNDS' | 'CAPACITY_EXCEEDED' | 'DEPENDENCY_UNMET' | 'COMPANY_ENDED' | 'MODE_NOT_ALLOWED' | 'GATE_UNMET' | 'NOT_IMPLEMENTED' | 'INTERNAL_ERROR'
 
 export class GameV4Error extends Error {
@@ -20,7 +27,7 @@ export function loadGameV4(): Promise<V4Module> {
         const url = new URL(`${import.meta.env.BASE_URL}wasm/v4.mjs`, window.location.href)
         const { default: createGameCoreV4 } = await import(/* @vite-ignore */ url.href)
         const module: V4Module = await createGameCoreV4({ locateFile: (file: string) => new URL(file, url).href })
-        for (const method of [...V4_METHODS, 'hash_state', 'validate_state'] as const) {
+        for (const method of [...V4_METHODS, 'hash_state', 'commercial_records', 'validate_state'] as const) {
           if (typeof module?.[method] !== 'function') throw new Error(`缺少 ${method} 导出`)
         }
         return module
@@ -35,7 +42,7 @@ export function loadGameV4(): Promise<V4Module> {
   return modulePromise
 }
 
-async function call(method: V4Method | 'hash_state' | 'validate_state', input: unknown): Promise<Record<string, unknown>> {
+async function call(method: V4Method | 'hash_state' | 'commercial_records' | 'validate_state', input: unknown): Promise<Record<string, unknown>> {
   const module = await loadGameV4()
   let raw: string
   try {
@@ -81,6 +88,20 @@ export function startWorkV4(state: V4GameState, offerId: string, mode: 'contract
 
 export function lockOfferV4(state: V4GameState, offerId: string): Promise<V4StateResponse & { offer_id?: string; deposit_paid?: number }> {
   return stateResponse('lock_offer', { state, offer_id: offerId })
+}
+
+export interface V4FacilityExpansionReceipt {
+  granted: boolean
+  previous_level: number
+  facility_expansion_level: number
+  core_staff_capacity: number
+  cost: number
+  weekly_maintenance: number
+  ledger_entry_id: string | null
+}
+
+export function upgradeFacilityExpansionV4(state: V4GameState): Promise<V4StateResponse & { facility_expansion: V4FacilityExpansionReceipt }> {
+  return stateResponse('upgrade_facility_expansion', { state }) as Promise<V4StateResponse & { facility_expansion: V4FacilityExpansionReceipt }>
 }
 
 export function assignStaffV4(state: V4GameState, staffId: string, workId: string | null): Promise<V4StateResponse> {
@@ -155,6 +176,12 @@ export async function workActionV4(method: 'deliver_work' | 'abort_work' | 'buy_
       : `${title} 已由核心交付并写入 Archive：${rating}，${revenue}，${net}。可在发行与市场 → 查看公司作品墙复核。`
   }
   return result
+}
+
+export async function commercialRecordsV4(state: V4TypedGameState): Promise<V4CommercialRecords> {
+  const response = await call('commercial_records', { state })
+  if (!isV4CommercialRecords(response)) throw new GameV4Error('INVALID_RESPONSE', '规则核心返回了无效长期商业记录。')
+  return response
 }
 
 export async function hashStateV4(state: V4GameState): Promise<string> {

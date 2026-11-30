@@ -38,6 +38,16 @@ int points_from_capacity(int capacity_permille_value);
 // 员工主专业（由岗位推导，未知岗位按最高能力兜底）
 std::string staff_specialty(const Staff& staff);
 
+// ---- 员工成长 ----
+int experience_for_participation(bool primary);
+struct GrowthResult {
+    std::array<int, kAbilityCount> experience_gain{};
+    std::array<int, kAbilityCount> ability_gain{};
+    std::array<bool, kAbilityCount> potential_revealed{};
+};
+GrowthResult apply_growth(Staff& staff, const std::array<int, kAbilityCount>& experience_gains);
+bool reveal_next_potential(Staff& staff);
+
 // ---- 分派 ----
 struct ItemAssignment {
     std::string work_id;
@@ -150,8 +160,10 @@ int effective_ability_centi(const Staff& staff, const std::string& ability);
 // Q_base（贡献加权）→ Q_sup（监督修型）→ Q_cap（主责上限）→ Q_ext_cap（协力木桶）取最小。
 int item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli);
 
-// ---- 费用（周结算的强制成本，[PLACEHOLDER] 数值）----
-int64_t weekly_operations_cost();
+// ---- 设施扩建与费用 ----
+int core_staff_capacity(int facility_expansion_level);
+int64_t facility_expansion_upgrade_cost(int facility_expansion_level);
+int64_t weekly_operations_cost(int facility_expansion_level);
 int64_t weekly_production_cost(const std::string& intensity);
 
 }  // namespace apc::v4::kernel

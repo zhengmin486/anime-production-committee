@@ -2,7 +2,7 @@
   "baseline": "d56bc95",
   "contract_freeze_merge": "4870e6193ff36032f3a38a19e6ff2a0feada0e5a",
   "commands": {
-    "documented_total": 23,
+    "documented_total": 24,
     "documented": [
       "initialize_game",
       "start_work",
@@ -26,7 +26,8 @@
       "finalize_delivery",
       "finalize_company",
       "view_event",
-      "lock_offer"
+      "lock_offer",
+      "upgrade_facility_expansion"
     ],
     "aliases": [
       "initialize",
@@ -40,6 +41,7 @@
       "advance_week",
       "assign_staff",
       "buy_tv_service",
+      "commercial_records",
       "create_custom_offer",
       "deliver_work",
       "dismiss_staff",
@@ -62,6 +64,7 @@
       "set_work_plan",
       "sign_outsourcing",
       "start_work",
+      "upgrade_facility_expansion",
       "validate_event_catalog",
       "validate_state",
       "view_event"
@@ -70,7 +73,8 @@
       "hire_temporary": 8,
       "sign_outsourcing": 9,
       "view_event": 22,
-      "lock_offer": 23
+      "lock_offer": 23,
+      "upgrade_facility_expansion": 24
     }
   },
   "contract_fields": {
@@ -224,6 +228,8 @@
     ]
   },
   "dynamic_key_maps": [
+    "report.staff[].growth.ability_gain",
+    "report.staff[].growth.experience_gain",
     "state.archive.works[].finance_summary.costs",
     "state.events.per_work",
     "state.events.per_work.*.cooldowns"
@@ -729,11 +735,13 @@
       "company_received",
       "contract_refund",
       "end_reason",
+      "facility_expansion",
       "fixed_prelaunch_cost",
       "fixed_prelaunch_cost_paid",
       "fixed_prelaunch_cost_waived",
       "forced",
       "gate_completion_permille",
+      "growth",
       "investor_share",
       "net_received",
       "penalty",
@@ -772,16 +780,118 @@
       "participant_id",
       "share_bps"
     ],
+    "report.settlements[].facility_expansion": [
+      "core_staff_capacity",
+      "cost",
+      "facility_expansion_level",
+      "granted",
+      "ledger_entry_id",
+      "previous_level",
+      "weekly_maintenance"
+    ],
     "state.archive.company_result": [
+      "best_work",
       "best_work_id",
+      "commercial",
+      "evaluations",
       "final_funds",
       "highlights",
       "negatives",
       "net_cash_change",
+      "overall",
       "rating",
       "reason",
+      "reputation",
+      "team",
       "total_projects",
       "weeks"
+    ],
+    "state.archive.company_result.best_work": [
+      "id",
+      "name",
+      "quality_score",
+      "rating",
+      "team"
+    ],
+    "state.archive.company_result.best_work.team[]": [
+      "abilities",
+      "employment",
+      "id",
+      "is_supervisor",
+      "name",
+      "role"
+    ],
+    "state.archive.company_result.commercial": [
+      "company_revenue",
+      "completed_projects",
+      "gross_revenue",
+      "project_profit",
+      "unfinished_projects"
+    ],
+    "state.archive.company_result.evaluations[]": [
+      "code",
+      "label",
+      "polarity"
+    ],
+    "state.archive.company_result.overall": [
+      "achievement_promotions",
+      "base_ending",
+      "ending",
+      "evaluation_model",
+      "finance",
+      "influence",
+      "max_score",
+      "quality",
+      "score",
+      "team"
+    ],
+    "state.archive.company_result.overall.evaluation_model": [
+      "id",
+      "status"
+    ],
+    "state.archive.company_result.team": [
+      "average_ability",
+      "core_members",
+      "core_staff_count",
+      "current_experience",
+      "maxed_dimensions",
+      "revealed_potential_dimensions",
+      "temporary_staff_count"
+    ],
+    "state.archive.company_result.team.core_members[]": [
+      "abilities",
+      "experience",
+      "id",
+      "maxed_dimensions",
+      "name",
+      "representative_work_id",
+      "revealed_potential",
+      "role",
+      "works"
+    ],
+    "state.archive.company_result.team.core_members[].abilities": [
+      "animation",
+      "direction",
+      "drawing",
+      "management",
+      "planning",
+      "postproduction"
+    ],
+    "state.archive.company_result.team.core_members[].experience": [
+      "animation",
+      "direction",
+      "drawing",
+      "management",
+      "planning",
+      "postproduction"
+    ],
+    "state.archive.company_result.team.core_members[].revealed_potential": [
+      "animation",
+      "direction",
+      "drawing",
+      "management",
+      "planning",
+      "postproduction"
     ],
     "state.archive.series[]": [
       "ip_id",
@@ -875,6 +985,30 @@
       "name",
       "role"
     ],
+    "state.archive.works[].team[].abilities": [
+      "animation",
+      "direction",
+      "drawing",
+      "management",
+      "planning",
+      "postproduction"
+    ],
+    "state.archive.company_result.best_work.team[].abilities": [
+      "animation",
+      "direction",
+      "drawing",
+      "management",
+      "planning",
+      "postproduction"
+    ],
+    "result.best_work.team[].abilities": [
+      "animation",
+      "direction",
+      "drawing",
+      "management",
+      "planning",
+      "postproduction"
+    ],
     "state.archive.works[].finance_summary": [
       "bd_revenue",
       "commercial_share",
@@ -958,6 +1092,48 @@
       "workload_scale_permille"
     ],
     "state.market.custom_offer.channel_potentials": [
+      "bd_dvd",
+      "domestic_streaming",
+      "merchandise",
+      "music",
+      "overseas",
+      "tv"
+    ],
+    "state.market.proposal": [
+      "allowed_modes",
+      "audience_base",
+      "blueprint_id",
+      "channel_potentials",
+      "channels_baseline",
+      "commercial_potential",
+      "committee_candidates",
+      "contract_budget",
+      "created_week",
+      "deposit_amount",
+      "deposit_basis",
+      "deposit_paid",
+      "deposit_rate_permille",
+      "development_fee",
+      "draft_status",
+      "duration_weeks",
+      "episode_count",
+      "expires_week",
+      "genre",
+      "id",
+      "lock_used",
+      "locked_until",
+      "min_reputation",
+      "name",
+      "origin",
+      "required_works",
+      "rules_status",
+      "scale",
+      "source",
+      "style",
+      "target_quality",
+      "workload_scale_permille"
+    ],
+    "state.market.proposal.channel_potentials": [
       "bd_dvd",
       "domestic_streaming",
       "merchandise",
@@ -1050,22 +1226,167 @@
       "purchased"
     ],
     "result": [
+      "best_work",
       "best_work_id",
+      "commercial",
+      "evaluations",
       "final_funds",
       "highlights",
       "negatives",
       "net_cash_change",
+      "overall",
       "rating",
       "reason",
+      "reputation",
+      "team",
       "total_projects",
       "weeks"
+    ],
+    "result.best_work": [
+      "id",
+      "name",
+      "quality_score",
+      "rating",
+      "team"
+    ],
+    "result.best_work.team[]": [
+      "abilities",
+      "employment",
+      "id",
+      "is_supervisor",
+      "name",
+      "role"
+    ],
+    "result.commercial": [
+      "company_revenue",
+      "completed_projects",
+      "gross_revenue",
+      "project_profit",
+      "unfinished_projects"
+    ],
+    "result.evaluations[]": [
+      "code",
+      "label",
+      "polarity"
+    ],
+    "result.overall": [
+      "achievement_promotions",
+      "base_ending",
+      "ending",
+      "evaluation_model",
+      "finance",
+      "influence",
+      "max_score",
+      "quality",
+      "score",
+      "team"
+    ],
+    "result.overall.evaluation_model": [
+      "id",
+      "status"
+    ],
+    "result.team": [
+      "average_ability",
+      "core_members",
+      "core_staff_count",
+      "current_experience",
+      "maxed_dimensions",
+      "revealed_potential_dimensions",
+      "temporary_staff_count"
+    ],
+    "result.team.core_members[]": [
+      "abilities",
+      "experience",
+      "id",
+      "maxed_dimensions",
+      "name",
+      "representative_work_id",
+      "revealed_potential",
+      "role",
+      "works"
+    ],
+    "result.team.core_members[].abilities": [
+      "animation",
+      "direction",
+      "drawing",
+      "management",
+      "planning",
+      "postproduction"
+    ],
+    "result.team.core_members[].experience": [
+      "animation",
+      "direction",
+      "drawing",
+      "management",
+      "planning",
+      "postproduction"
+    ],
+    "result.team.core_members[].revealed_potential": [
+      "animation",
+      "direction",
+      "drawing",
+      "management",
+      "planning",
+      "postproduction"
+    ]
+  },
+  "optional_fields": {
+    "state.archive.works[].team[]": [
+      "abilities",
+      "employment",
+      "is_supervisor"
+    ],
+    "state.works[].contributor_snapshots[]": [
+      "abilities",
+      "employment",
+      "is_supervisor"
     ]
   },
   "paths": {
+    "commercial_records": [
+      "as_of_week",
+      "net_cash_change",
+      "records",
+      "totals"
+    ],
+    "commercial_records.records[]": [
+      "completed",
+      "company_revenue",
+      "cumulative_company_revenue",
+      "cumulative_gross_revenue",
+      "cumulative_project_profit",
+      "end_reason",
+      "end_week",
+      "forced",
+      "gross_revenue",
+      "mode",
+      "name",
+      "project_profit",
+      "start_week",
+      "work_id"
+    ],
+    "commercial_records.totals": [
+      "company_revenue",
+      "completed_projects",
+      "gross_revenue",
+      "project_profit",
+      "total_projects",
+      "unfinished_projects"
+    ],
+    "facility_expansion": [
+      "core_staff_capacity",
+      "cost",
+      "facility_expansion_level",
+      "granted",
+      "ledger_entry_id",
+      "previous_level",
+      "weekly_maintenance"
+    ],
         "report": [
       "events",
       "funds",
       "outsourcing",
+      "outsourcing_plan",
       "settlements",
       "staff",
       "week",
@@ -1088,6 +1409,7 @@
     ],
     "report.funds.costs": [
       "operations",
+      "overtime",
       "production",
       "salary",
       "temporary"
@@ -1105,8 +1427,22 @@
     ],
     "report.staff[]": [
       "fatigue",
+      "growth",
       "morale",
+      "overtime",
       "produced",
+      "staff_id"
+    ],
+    "report.staff[].growth": [
+      "ability_gain",
+      "experience_gain",
+      "potential_revealed"
+    ],
+    "report.settlements[].growth": [
+      "potential_revealed"
+    ],
+    "report.settlements[].growth.potential_revealed[]": [
+      "potential_revealed",
       "staff_id"
     ],
     "report.works[]": [
@@ -1156,6 +1492,7 @@
     ],
     "state.company": [
       "end_reason",
+      "facility_expansion_level",
       "founded_week",
       "id",
       "name",
@@ -1492,6 +1829,14 @@
       "name",
       "role"
     ],
+    "state.works[].contributor_snapshots[].abilities": [
+      "animation",
+      "direction",
+      "drawing",
+      "management",
+      "planning",
+      "postproduction"
+    ],
     "state.works[].common.items[]": [
       "ability",
       "contributors",
@@ -1704,6 +2049,12 @@
       "paid",
       "state"
     ],
+    "commercial_records": [
+      "as_of_week",
+      "net_cash_change",
+      "records",
+      "totals"
+    ],
     "create_custom_offer": [
       "contract_budget",
       "offer_id",
@@ -1774,6 +2125,10 @@
     "validate_state": [
       "valid"
     ],
+    "upgrade_facility_expansion": [
+      "facility_expansion",
+      "state"
+    ],
     "view_event": [
       "already_viewed",
       "state",
@@ -1809,6 +2164,19 @@
     "state.archive.works[].outsourcing_summary.points",
     "state.archive.works[].outsourcing_summary.spend",
     "state.company",
+    "state.company.id",
+    "state.company.name",
+    "state.company.founded_week",
+    "state.company.week",
+    "state.company.status",
+    "state.company.end_reason",
+    "state.company.reputation",
+    "state.company.reputation_log",
+    "state.company.reputation_log[]",
+    "state.company.reputation_log[].week",
+    "state.company.reputation_log[].reason",
+    "state.company.reputation_log[].delta",
+    "state.company.reputation_log[].after",
     "state.staff",
     "state.suppliers",
     "state.contracts",
@@ -1898,6 +2266,14 @@
     "state.temporary_candidates[].staff.weekly_salary"
   ],
   "numeric_ranges": {
+    "facility_expansion_level": {
+      "paths": [
+        "state.company.facility_expansion_level"
+      ],
+      "type": "integer",
+      "min": 0,
+      "max": 6
+    },
     "quality_dimensions": {
       "paths": [
         "state.works[].common.items[].quality",
@@ -1948,6 +2324,9 @@
   "legacy_save_policy": {
     "missing_new_required_fields": "reject",
     "silent_defaults_allowed": false,
+    "compatible_optional_defaults": {
+      "state.company.facility_expansion_level": 0
+    },
     "required_paths_source": "required_on_parse",
     "temporary_candidates_migration": "缺少 state.temporary_candidates 的旧存档，将 recruitment.pool 中 origin=temporary 或 employment=temporary 的候选迁入独立数组；新存档出现混放则拒绝",
     "new_required_contract_groups": [
@@ -1976,7 +2355,36 @@
     "abort_work_implemented": true,
     "bankrupt_negative_balance_allowed": true,
     "strict_new_required_field_decode_implemented": true,
-    "quality_score_105_and_factor_1040_implemented": true
+    "quality_score_105_and_factor_1040_implemented": true,
+    "facility_expansion_level_implemented": true,
+    "facility_expansion_missing_level_defaults_to_zero": true,
+    "facility_upgrade_command_implemented": true,
+    "facility_concrete_effects_implemented": false
+  },
+  "facility_expansion_contract": {
+    "implemented": true,
+    "max_level": 6,
+    "core_staff_capacities": [4, 8, 12, 16, 20, 24, 30],
+    "upgrade_costs_current_to_next": [0, 24000000, 48000000, 85000000, 135000000, 210000000, 0],
+    "weekly_maintenance": [200000, 350000, 550000, 850000, 1250000, 1750000, 2450000],
+    "cumulative_paid_investment_lv1_to_lv6": 502000000,
+    "paid_upgrade_ledger_category": "operations",
+    "paid_upgrade_ledger_memo": "facility_expansion",
+    "first_normal_completion_grant": {
+      "status": "ASSUMPTION",
+      "level": 1,
+      "cost": 0,
+      "trigger": "successful direct deliver_work normal completion only",
+      "abort_grants": false,
+      "forced_delivery_grants": false,
+      "closing_finalize_delivery_grants": false
+    },
+    "new_maintenance_starts": "next advance_week",
+    "waiting_weeks": 0,
+    "active_projects_interrupted": false,
+    "overcapacity_allowed": true,
+    "new_core_hiring_blocked_when_overcapacity": true,
+    "six_concrete_facility_effects_implemented": false
   },
   "vendor_contract": {
     "status_validation_implemented": true,

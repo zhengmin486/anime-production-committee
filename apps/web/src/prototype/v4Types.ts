@@ -343,6 +343,7 @@ export interface V4GameState {
     end_reason: string | null
     reputation: number
     reputation_log: { week: number; reason: string; delta: number; after: number }[]
+    facility_expansion_level?: number
   }
   staff: V4Staff[]
   recruitment: { pool: V4PoolCandidate[]; free_pool?: V4PoolCandidate[]; pity: { since_sr: number; since_ssr: number }; last_scout_week: number | null }
@@ -384,7 +385,7 @@ export interface V4WorkActionResponse extends V4StateResponse { report?: Record<
 export const V4_METHODS = [
   'initialize_game', 'start_work', 'create_custom_offer', 'adopt_proposal', 'reject_proposal',
   'assign_staff', 'scout', 'hire_core', 'hire_temporary', 'dismiss_staff', 'sign_outsourcing', 'set_work_plan', 'deliver_work', 'abort_work', 'buy_tv_service', 'request_extension',
-  'advance_week', 'view_event', 'resolve_event', 'lock_offer', 'end_company', 'finalize_delivery', 'finalize_company',
+  'advance_week', 'view_event', 'resolve_event', 'lock_offer', 'upgrade_facility_expansion', 'end_company', 'finalize_delivery', 'finalize_company',
 ] as const
 export type V4Method = typeof V4_METHODS[number]
 
@@ -404,6 +405,9 @@ const isV4TemporaryPoolCandidate = (value: unknown): value is V4PoolCandidate =>
 export function isV4State(value: unknown): value is V4GameState {
   if (!record(value) || value.version !== 4 || typeof value.seed !== 'number' || !record(value.company) ||
     typeof value.company.week !== 'number' || typeof value.company.name !== 'string' || !Array.isArray(value.staff) ||
+    (value.company.facility_expansion_level !== undefined && (typeof value.company.facility_expansion_level !== 'number'
+      || !Number.isInteger(value.company.facility_expansion_level)
+      || value.company.facility_expansion_level < 0 || value.company.facility_expansion_level > 6)) ||
     !Array.isArray(value.works) || !record(value.recruitment) || !Array.isArray(value.recruitment.pool)
     || !Array.isArray(value.temporary_candidates)
     || (value.recruitment.free_pool !== undefined && !Array.isArray(value.recruitment.free_pool))
