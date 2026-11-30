@@ -186,6 +186,26 @@ test('validate_state 通过严格 decode_state 拒绝损坏或缺少必填字段
   }
 })
 
+test('validate_state 拒绝缺失、越界或非整数 seed，不静默重置未来随机状态', () => {
+  const { state } = ok('initialize_game', { seed: 42 })
+  for (const seed of [undefined, -1, 4294967296, 1.5, '42', null]) {
+    const invalid = structuredClone(state)
+    if (seed === undefined) delete invalid.seed
+    else invalid.seed = seed
+    const serialized = JSON.stringify(invalid)
+    const result = call('validate_state', { state: invalid })
+    assert.equal(result.error?.code, 'INVALID_INPUT')
+    assert.match(result.error.message, /seed/)
+    assert.equal(JSON.stringify(invalid), serialized)
+    assert.equal('state' in result, false)
+  }
+  for (const seed of [0, 42, 4294967295]) {
+    const valid = structuredClone(state)
+    valid.seed = seed
+    assert.deepEqual(ok('validate_state', { state: valid }), { valid: true })
+  }
+})
+
 test('validate_state 拒绝结构合理但违反不变量的状态并保留原校验消息', () => {
   const { state } = ok('initialize_game', { seed: 42 })
   const invalidStatus = structuredClone(state)
@@ -4416,6 +4436,7 @@ test('M4：旧企划与旧委员会保持两份额结算，新归档拒绝不一
       record.commercial_allocations[1].share_bps -= 1
     },
     (record) => { record.channel_breakdown[0].channel_fee += 1 },
+    (record) => { record.channel_breakdown[0].channel_fee -= 1 },
     (record) => { delete record.channel_breakdown[0].channel_fee_permille },
     (record) => { delete record.channel_breakdown[0].channel_fee; delete record.channel_breakdown[0].channel_fee_permille }
   ]

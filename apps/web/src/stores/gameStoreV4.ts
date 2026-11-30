@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { callV4Core, initializeGameV4, type V4CoreMethod } from '../services/gameCoreV4'
-import { loadGameV4, saveGameV4, V4_RULES_VERSION } from '../services/saveGameV4'
+import { loadGameV4, saveGameV4, V4_RULES_VERSION, V4SaveError } from '../services/saveGameV4'
 import { isV4WeekReport, type V4GameState, type V4WeekReport } from '../types/gameV4State'
 
 type StateCommand = Exclude<V4CoreMethod, 'initialize_game' | 'hash_state'>
@@ -21,7 +21,9 @@ interface GameStoreV4 {
   clearMessage: () => void
 }
 
-const messageOf = (error: unknown) => error instanceof Error ? error.message : '操作失败，请重试。'
+const messageOf = (error: unknown) => error instanceof V4SaveError
+  ? `${error.code}：${error.message}`
+  : error instanceof Error ? error.message : '操作失败，请重试。'
 const isSeed = (value: number): boolean => Number.isSafeInteger(value) && value >= 0 && value <= 0xffffffff
 
 function startingSeed(explicit?: number): number {

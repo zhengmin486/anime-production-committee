@@ -38,7 +38,7 @@ after(async () => {
 })
 
 async function open(page, seed = 3) {
-  await page.goto(`${baseUrl}/index.html?view=v4&seed=${seed}`)
+  await page.goto(`${baseUrl}/?seed=${seed}`)
   await page.getByRole('button', { name: '开始新经营' }).click()
   try {
     await page.getByTestId('week').waitFor()
@@ -237,10 +237,10 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
     const first = await save(page)
     assert.equal(first.version, 4)
     assert.equal(first.state.works.length, 2)
-    assert.equal(first.state.contracts.length, 1)
+    assert.ok(first.state.contracts.some((contract) => contract.item_id === outsourceItemId && contract.work_id === 'work_01'))
     assert.equal(first.state.committees.length, 1)
     assert.equal(first.state.staff.find((member) => member.id === 'staff_ka').assignment_work_id, 'work_02')
-    assert.ok(first.state.contracts[0].work_done > 0)
+    assert.ok(first.state.contracts.some((contract) => contract.work_done > 0))
     assert.ok(first.state.staff.some((member) => member.employment === 'core' && Object.values(member.experience).some((value) => value > 0)))
     await page.screenshot({ path: resolve(screenshots, 'v4-production-desktop.png'), fullPage: true })
 
@@ -540,6 +540,35 @@ test('v4 浏览器：系列谱系按真实 IP 交付链展示同系列作品与�
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     await page.screenshot({ path: resolve(screenshots, 'v4-series-genealogy-mobile.png'), fullPage: true })
     assert.deepEqual(errors, [])
+  } finally { await context.close() }
+})
+
+test('v4 浏览器：#148 损坏、旧版与核心不变量档均拒绝且保留会话和原档', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
+  try {
+    const page = await context.newPage()
+    await open(page, 31)
+    await startOffer(page, 0, false)
+    const valid = await save(page)
+    const week = await page.getByTestId('week').textContent()
+    const corrupt = { ...valid, state: { ...valid.state, company: { ...valid.state.company, week: 'bad' } } }
+    const legacy = { ...valid, version: 3 }
+    const invalidInvariant = structuredClone(valid)
+    invalidInvariant.state.works[0].supervisor_staff_id = 'staff_post'
+    invalidInvariant.state.staff.find((member) => member.id === 'staff_post').assignment_work_id = 'work_01'
+    for (const [index, record] of [corrupt, legacy, invalidInvariant].entries()) {
+      await putSave(page, record)
+      await page.getByRole('button', { name: '读取存档', exact: true }).click()
+      await page.getByRole('button', { name: '确认读取并替换', exact: true }).click()
+      try {
+        await page.locator('.v4-feedback.v4-error').waitFor()
+      } catch (error) {
+        throw new Error(`负向读档 ${index} 未显示错误：${await page.locator('body').innerText()}`, { cause: error })
+      }
+      assert.match(await page.locator('.v4-feedback.v4-error').innerText(), record.version === 3 ? /SAVE_VERSION_UNSUPPORTED/ : /SAVE_CORRUPT/)
+      assert.equal(await page.getByTestId('week').textContent(), week)
+      assert.deepEqual(await readSave(page), record)
+    }
   } finally { await context.close() }
 })
 

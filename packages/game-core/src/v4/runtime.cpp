@@ -339,6 +339,10 @@ GameState decode_state(const Json& request) {
             throw Json::type_error::create(302, "缺少必填字段 " + where + "." + key, nullptr);
         }
     };
+    require(state, "seed", "state");
+    if (!state.at("seed").is_number_unsigned() || state.at("seed").get<std::uint64_t>() > 0xffffffffULL) {
+        throw Json::type_error::create(302, "state.seed 必须是 0–4294967295 的整数", nullptr);
+    }
     require(state, "company", "state");
     require(state, "staff", "state");
     require(state, "works", "state");
@@ -1564,12 +1568,11 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
             }
             const auto fee_rate = channel.at("channel_fee_permille").get<std::int64_t>();
             const auto channel_fee = channel.at("channel_fee").get<std::int64_t>();
+            std::int64_t channel_fee_remainder = 0;
             if (channel_fee > gross ||
                 ((bd || (channel.at("window") == "tv" && channel.at("agency_fee_permille").get<std::int64_t>() == 0)) &&
                  (fee_rate != 0 || channel_fee != 0)) ||
-                // MSVC 无 __int128（#149 同因）：floor(gross*fee_rate/10000) 用先除后乘的分段展开，
-                // (gross%10000)*fee_rate ≤ 9999*10000 不会溢出，且与 128 位整除逐位一致。
-                (gross / 10000) * fee_rate + ((gross % 10000) * fee_rate) / 10000 != channel_fee ||
+                mul_divmod(gross, fee_rate, 10000, &channel_fee_remainder) != channel_fee ||
                 (channel.at("agency_fee_permille").get<std::int64_t>() > 0 &&
                  fee_rate != channel.at("agency_fee_permille").get<std::int64_t>() * 10)) {
                 error("INV-22 archive.works[].channel_breakdown[] 渠道费非法或与代理费叠加: " + id);
@@ -3827,7 +3830,6 @@ bool advance_outsourcing(GameState& state, int week, Json& log, std::string& err
             error = "外包工作项分配溢出: " + item_id;
             return false;
         }
-        }
         // 外包交付同样要写质量：供应商 quality 作为样本，通道与社内同构。
         // 不写质量会让"72% 的活由协力完成"在作品分里完全消失，v0.5 的质量线就永远够不到。
         const std::string stage_key = stage_key_of(*owner, item_id);
@@ -5749,7 +5751,6 @@ std::string advance_week(const std::string& input) {
                 }
             }
         }
-        }
 
         // ---- 阶段 6：商业窗口、完成与交付收入 ----
         // 已达门槛记 completed；未达门槛按当前进度强制交付（deadline），
@@ -6852,8 +6853,8 @@ std::string validate_state(const std::string& input) {
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
         return encode(Json{{"valid", true}});
-    } catch (const Json::exception&) {
-        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (const Json::exception& error) {
+        return encode(error_body("INVALID_INPUT", error.what()));
     } catch (...) {
         return encode(error_body("INTERNAL_ERROR", "内部错误"));
     }

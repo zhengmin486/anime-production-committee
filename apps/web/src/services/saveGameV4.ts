@@ -1,3 +1,4 @@
+import { validateStateV4 } from './gameV4'
 import { isV4GameState, type V4GameState } from '../types/gameV4State'
 
 export const V4_RULES_VERSION = 'v4'
@@ -85,7 +86,14 @@ export async function loadGameV4(): Promise<{ state: V4GameState; rulesVersion: 
         database.close()
         try {
           const decoded = decodeV4SaveRecord(request.result)
-          resolve(decoded ? { state: decoded.state, rulesVersion: decoded.rules_version } : null)
+          if (!decoded) {
+            resolve(null)
+            return
+          }
+          validateStateV4(decoded.state).then(
+            () => resolve({ state: decoded.state, rulesVersion: decoded.rules_version }),
+            (cause) => reject(new V4SaveError('SAVE_CORRUPT', '核心拒绝此存档，当前经营状态与存档均未改变。', { cause })),
+          )
         } catch (error) {
           reject(error)
         }
@@ -107,6 +115,11 @@ export async function loadGameV4(): Promise<{ state: V4GameState; rulesVersion: 
 
 export async function saveGameV4(state: unknown, overwrite = false): Promise<'saved' | 'occupied'> {
   if (!isV4GameState(state)) throw new V4SaveError('SAVE_CORRUPT', '经营数据无效，已有存档未被覆盖。')
+  try {
+    await validateStateV4(state)
+  } catch (cause) {
+    throw new V4SaveError('SAVE_CORRUPT', '核心拒绝此经营状态，已有存档未被覆盖。', { cause })
+  }
   const database = await openDatabase()
   return new Promise((resolve, reject) => {
     try {

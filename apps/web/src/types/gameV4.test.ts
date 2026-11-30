@@ -410,6 +410,21 @@ describe('v4 完整 WorkRecord 契约', () => {
     expect(isV4WorkRecord({ ...work(), quality_score: 106, rating: 'S' })).toBe(false)
   })
 
+  it('Archive 质量六维与均值接受 105，拒绝 106', () => {
+    for (const quality of [100, 101, 105]) {
+      const value = work()
+      value.quality.dims = { story: quality, direction: quality, drawing: quality, animation: quality, art: quality, sound: quality }
+      value.quality.mean = quality
+      value.episodes[0].quality = structuredClone(value.quality)
+      expect(isV4WorkRecord(value), String(quality)).toBe(true)
+      expect(isV4WorkRecord(JSON.parse(JSON.stringify(value))), String(quality)).toBe(true)
+    }
+    const invalid = work()
+    invalid.quality.dims.story = 106
+    invalid.quality.mean = 102
+    expect(isV4WorkRecord(invalid)).toBe(false)
+  })
+
   it('channel quality_factor 接受至 1040 并保持边界 JSON 往返', () => {
     for (const qualityFactor of [1000, 1010, 1040]) {
       const value = changed(work(), 'channel_breakdown.0.quality_factor', qualityFactor)

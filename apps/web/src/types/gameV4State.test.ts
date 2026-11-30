@@ -790,7 +790,7 @@ describe('v4 员工成长契约', () => {
     const report: V4WeekReport = {
       week: 0,
       staff: [{
-        staff_id: 'staff_01', produced: 80, fatigue: 8, morale: 78,
+        staff_id: 'staff_01', produced: 80, fatigue: 8, morale: 78, overtime: false,
         growth: { experience_gain: { planning: 10 }, ability_gain: { planning: 1 }, potential_revealed: ['direction'] },
       }],
     }

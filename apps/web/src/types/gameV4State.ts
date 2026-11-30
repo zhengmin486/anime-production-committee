@@ -98,6 +98,7 @@ export interface V4StaffWeekReport {
   produced: number
   fatigue: number
   morale: number
+  overtime: boolean
   growth: V4StaffGrowth
 }
 
@@ -495,9 +496,9 @@ const isV4StaffGrowth = (value: unknown): value is V4StaffGrowth => exactFields(
   && arrayOf(value.potential_revealed, (ability) => choice(ability, V4_ABILITIES))
   && new Set(value.potential_revealed).size === value.potential_revealed.length
 
-const isV4StaffWeekReport = (value: unknown): value is V4StaffWeekReport => exactFields(value, ['staff_id', 'produced', 'fatigue', 'morale', 'growth'])
+const isV4StaffWeekReport = (value: unknown): value is V4StaffWeekReport => exactFields(value, ['staff_id', 'produced', 'fatigue', 'morale', 'overtime', 'growth'])
   && isText(value.staff_id) && integer(value.produced) && integer(value.fatigue, 0, 100)
-  && integer(value.morale, 0, 100) && isV4StaffGrowth(value.growth)
+  && integer(value.morale, 0, 100) && typeof value.overtime === 'boolean' && isV4StaffGrowth(value.growth)
 
 export const isV4WeekReport = (value: unknown): value is V4WeekReport => isRecord(value)
   && integer(value.week, 0, 520) && arrayOf(value.staff, isV4StaffWeekReport)
@@ -553,14 +554,6 @@ export const isV4Project = (value: unknown): value is V4Project => {
 const isV4PoolCandidate = (value: unknown): value is V4PoolCandidate => exactFields(value, ['staff', 'expires_week', 'origin'])
   && isV4Staff(value.staff) && choice(value.staff.role, V4_RECRUIT_PROFESSIONS)
   && nullableInteger(value.expires_week) && choice(value.origin, ['regular', 'scout', 'temporary'])
-
-const isV4CorePoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
-  && choice(value.origin, ['regular', 'scout']) && value.staff.employment === 'core'
-  && value.staff.assignment_work_id === null && value.staff.temporary_contract === null
-
-const isV4TemporaryPoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
-  && value.origin === 'temporary' && value.staff.employment === 'temporary' && value.expires_week === null
-  && value.staff.assignment_work_id === null && value.staff.temporary_contract === null
 
 const isV4CorePoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
   && choice(value.origin, ['regular', 'scout']) && value.staff.employment === 'core'

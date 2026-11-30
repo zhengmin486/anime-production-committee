@@ -49,7 +49,7 @@ async function putSave(page, record) {
       request.onsuccess = () => {
         const database = request.result
         const transaction = database.transaction('saves', 'readwrite')
-        transaction.objectStore('saves').put(record, 'current')
+        transaction.objectStore('saves').put(record, 'current:v3')
         transaction.oncomplete = () => { database.close(); done() }
         transaction.onerror = () => { database.close(); fail(transaction.error) }
       }
@@ -63,7 +63,7 @@ async function readSave(page) {
     request.onsuccess = () => {
       const database = request.result
       const transaction = database.transaction('saves', 'readonly')
-      const entry = transaction.objectStore('saves').get('current')
+      const entry = transaction.objectStore('saves').get('current:v3')
       transaction.oncomplete = () => { database.close(); done(entry.result) }
       transaction.onerror = () => { database.close(); fail(transaction.error) }
     }
@@ -86,7 +86,7 @@ async function savedState(page) {
   return readSave(page)
 }
 async function newProject(page, seed = 12345) {
-  await page.goto(`${baseUrl}/?seed=${seed}`)
+  await page.goto(`${baseUrl}/?view=v3&seed=${seed}`)
   await ready(page)
   await page.getByRole('button', { name: '开始经营', exact: true }).click()
   await page.getByRole('button', { name: '接手：放学后的第七帧', exact: true }).click()
@@ -135,7 +135,7 @@ test('浏览器真实 WASM 新游戏→阶段配置→周推进→违约结算�
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
     const wasmResponse = page.waitForResponse((response) => response.url().endsWith('/wasm/game-core.wasm'))
-    await page.goto(`${baseUrl}/?seed=12345`)
+    await page.goto(`${baseUrl}/?view=v3&seed=12345`)
     await ready(page)
     const response = await wasmResponse
     assert.match(response.headers()['content-type'], /application\/wasm/)
@@ -201,7 +201,7 @@ test('IndexedDB 保存、刷新恢复、无存档提示与继续经营', async (
   const context = await browser.newContext()
   try {
     const page = await context.newPage()
-    await page.goto(baseUrl); await ready(page)
+    await page.goto(`${baseUrl}/?view=v3`); await ready(page)
     await page.getByRole('button', { name: '读取本地存档' }).click()
     await page.getByText('此浏览器还没有存档。', { exact: true }).waitFor()
     await newProject(page)
@@ -282,7 +282,7 @@ for (const asset of ['mjs', 'wasm']) {
       const page = await context.newPage()
       const pattern = `**/wasm/game-core.${asset}*`
       await page.route(pattern, (route) => route.abort('failed'))
-      await page.goto(`${baseUrl}/?seed=12345`)
+      await page.goto(`${baseUrl}/?view=v3&seed=12345`)
       await page.getByRole('alert').filter({ hasText: '游戏核心加载失败' }).waitFor()
       assert.equal(await page.getByRole('button', { name: '开始经营', exact: true }).isDisabled(), true)
       await page.unroute(pattern)
@@ -301,7 +301,7 @@ test('周支出预检破产零变化、经营总结与损坏/旧版存档拒绝'
   const context = await browser.newContext()
   try {
     const page = await context.newPage()
-    await page.goto(baseUrl); await ready(page)
+    await page.goto(`${baseUrl}/?view=v3`); await ready(page)
     const state = await realCoreFixture(page)
     const poor = { ...state, company: { ...state.company, funds: 179999 } }
     await putSave(page, { version: 3, state: poor, savedAt: new Date().toISOString() })
@@ -333,7 +333,8 @@ test('周支出预检破产零变化、经营总结与损坏/旧版存档拒绝'
       await page.getByRole('button', { name: '读取存档', exact: true }).click()
       await page.getByRole('alert').waitFor()
       assert.match(await page.getByRole('alert').textContent(), record.version === 99 ? /存档损坏/ : new RegExp(`v${record.version} 存档不兼容周制经营 v3`))
-      assert.deepEqual((await savedState(page)).state, settled.state)
+      assert.deepEqual(await readSave(page), record)
+      await putSave(page, settled)
     }
   } finally { await context.close() }
 })
@@ -342,7 +343,7 @@ test('读取临近截止的合法边界存档并强制违约交付结算', async
   const context = await browser.newContext()
   try {
     const page = await context.newPage()
-    await page.goto(baseUrl); await ready(page)
+    await page.goto(`${baseUrl}/?view=v3`); await ready(page)
     const state = await realCoreFixture(page)
     // 校验器要求 deadline_week == start_week + offer.duration_weeks，只改截止周会造出非法存档。
     state.project.offer.duration_weeks = 1
@@ -530,7 +531,7 @@ for (const width of [375, 768]) {
     try {
       const page = await context.newPage()
       const noOverflow = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
-      await page.goto(`${baseUrl}/?seed=13`); await ready(page)
+      await page.goto(`${baseUrl}/?view=v3&seed=13`); await ready(page)
       await noOverflow()
       await page.screenshot({ path: resolve(screenshots, `home-${width}.png`), fullPage: true, animations: 'disabled' })
       await page.getByRole('button', { name: '开始经营', exact: true }).click()

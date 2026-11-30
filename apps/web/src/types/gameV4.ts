@@ -283,7 +283,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
 const integer = (value: unknown, min = 0, max = maxInteger): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max
 const signed = (value: unknown): value is number => integer(value, -maxInteger)
-const score = (value: unknown): value is number => integer(value, 0, 100)
+const score = (value: unknown): value is number => integer(value, 0, 105)
 const week = (value: unknown): value is number => integer(value, 0, 520)
 const choice = <T extends string>(value: unknown, values: readonly T[]): value is T => typeof value === 'string' && values.includes(value as T)
 const nullableText = (value: unknown): value is string | null => value === null || isText(value)

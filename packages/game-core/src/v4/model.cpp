@@ -700,7 +700,7 @@ void to_json(Json& j, const GameState& value) {
 
 void from_json(const Json& j, GameState& value) {
     value.version = j.value("version", 0);
-    value.seed = j.value("seed", static_cast<std::uint32_t>(0));
+    value.seed = j.at("seed").get<std::uint32_t>();
     value.company = j.at("company").get<Company>();
     value.staff.clear();
     for (const auto& member : j.value("staff", Json::array())) value.staff.push_back(member.get<Staff>());

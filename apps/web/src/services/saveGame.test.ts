@@ -11,7 +11,7 @@ beforeEach(async () => {
   })
 })
 
-async function rawRecord(value?: unknown): Promise<{ record: unknown; version: number }> {
+async function rawRecord(value?: unknown, key = 'current:v3'): Promise<{ record: unknown; version: number }> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('anime-production-committee', 1)
     request.onupgradeneeded = () => request.result.createObjectStore('saves')
@@ -19,8 +19,8 @@ async function rawRecord(value?: unknown): Promise<{ record: unknown; version: n
       const database = request.result
       const transaction = database.transaction('saves', value === undefined ? 'readonly' : 'readwrite')
       const store = transaction.objectStore('saves')
-      if (value !== undefined) store.put(value, 'current')
-      const read = store.get('current')
+      if (value !== undefined) store.put(value, key)
+      const read = store.get(key)
       transaction.oncomplete = () => { database.close(); resolve({ record: read.result, version: database.version }) }
       transaction.onerror = () => { database.close(); reject(transaction.error) }
       transaction.onabort = () => { database.close(); reject(transaction.error) }
@@ -35,17 +35,17 @@ it('不存在存档时返回 null', async () => {
 
 it.each([1, 2])('读取拒绝旧 v%s 信封且不覆盖原记录', async (version) => {
   const record = { version, savedAt: '2026-11-21T00:00:00.000Z', state: idleState() }
-  await rawRecord(record)
+  await rawRecord(record, 'current')
   await expect(loadGame()).rejects.toThrow(`v${version} 存档不兼容周制经营 v3，请新开游戏；旧存档未被覆盖。`)
-  expect((await rawRecord()).record).toEqual(record)
+  expect((await rawRecord(undefined, 'current')).record).toEqual(record)
 })
 
 it('读取完整恢复事件、作品与终局，DB schema 不变且没有写操作', async () => {
   for (const state of [v3IdleState(), v3ProducingState(), v3EventState(), v3ReadyState(), v3SettledState(), v3EndedState()]) {
     const record = { version: 3, savedAt: '2026-11-21T00:00:00.000Z', state }
-    await rawRecord(record)
+    await rawRecord(record, 'current')
     expect(await loadGame()).toEqual(state)
-    expect(await rawRecord()).toEqual({ record, version: 1 })
+    expect(await rawRecord(undefined, 'current')).toEqual({ record, version: 1 })
   }
 })
 
@@ -54,9 +54,9 @@ it('拒绝信封/状态版本错配、缺失字段和损坏记录，原档保持
   for (const record of [null, {}, Object.assign([], valid), { ...valid, version: 99 }, { ...valid, savedAt: 'invalid' },
     { ...valid, savedAt: 42 }, { version: 3, state: valid.state }, { version: 3, savedAt: valid.savedAt },
     { ...valid, state: idleState() }, { ...valid, state: { ...valid.state, company: null } }]) {
-    await rawRecord(record)
+    await rawRecord(record, 'current')
     await expect(loadGame()).rejects.toThrow('存档损坏或版本不受支持')
-    expect((await rawRecord()).record).toEqual(record)
+    expect((await rawRecord(undefined, 'current')).record).toEqual(record)
   }
   expect(decodeV3SaveRecord(undefined)).toBeNull()
 })
@@ -73,9 +73,30 @@ it('IndexedDB 事务保存完整 v3 状态与 savedAt，数据库仍为 version 
 
 it.each([1, 2])('旧 v%s 记录同样占用单槽，未确认不覆盖', async (version) => {
   const legacy = { version, savedAt: '2026-11-21T00:00:00.000Z', state: idleState() }
-  await rawRecord(legacy)
+  await rawRecord(legacy, 'current')
   expect(await saveGame(v3ProducingState())).toBe('occupied')
-  expect(await rawRecord()).toEqual({ record: legacy, version: 1 })
+  expect(await rawRecord(undefined, 'current')).toEqual({ record: legacy, version: 1 })
+})
+
+it('v3 不读取也不覆盖 v4 current，确认后只写独立 v3 槽', async () => {
+  const v4Record = { version: 4, savedAt: '2026-11-30T00:00:00.000Z', rules_version: 'v4', state: { version: 4 } }
+  await rawRecord(v4Record, 'current')
+  expect(await loadGame()).toBeNull()
+
+  const state = v3ProducingState()
+  expect(await saveGame(state)).toBe('occupied')
+  expect((await rawRecord(undefined, 'current')).record).toEqual(v4Record)
+  expect(await saveGame(state, true)).toBe('saved')
+  expect((await rawRecord(undefined, 'current')).record).toEqual(v4Record)
+  expect((await rawRecord()).record).toMatchObject({ version: 3, state })
+  expect(await loadGame()).toEqual(state)
+})
+
+it('v3 覆盖拒绝自身槽位中的非 v3 记录并保留原档', async () => {
+  const foreign = { version: 4, savedAt: '2026-11-30T00:00:00.000Z', rules_version: 'v4', state: { version: 4 } }
+  await rawRecord(foreign)
+  await expect(saveGame(v3ProducingState(), true)).rejects.toThrow('v3 存档损坏或版本不受支持')
+  expect((await rawRecord()).record).toEqual(foreign)
 })
 
 it('单槽已有存档时默认拒绝覆盖，显式确认后才替换', async () => {
@@ -192,7 +213,7 @@ it.each([
   { version: 2, savedAt: 42, state: idleState() },
   { version: 2, savedAt: '2026-01-01T00:00:00.000Z', state: { ...idleState(), funds: -1 } },
 ])('拒绝损坏/不兼容存档且不改写原记录 %j', async (record) => {
-  await rawRecord(record)
+  await rawRecord(record, 'current')
   await expect(loadGame()).rejects.toThrow(/存档损坏或版本不受支持|不兼容周制经营/)
-  expect((await rawRecord()).record).toEqual(record)
+  expect((await rawRecord(undefined, 'current')).record).toEqual(record)
 })

@@ -3,6 +3,10 @@ import type { GameState, SaveRecord } from '../types/gameV3'
 
 const databaseName = 'anime-production-committee'
 const storeName = 'saves'
+const saveKey = 'current:v3'
+const legacySaveKey = 'current'
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -32,17 +36,32 @@ export async function saveGame(state: GameState, overwrite = false): Promise<Sav
     return await new Promise<SaveOutcome>((resolve, reject) => {
       const transaction = database.transaction(storeName, 'readwrite')
       const store = transaction.objectStore(storeName)
-      const existing = store.get('current')
       let occupied = false
+      let unsupportedExistingVersion = false
+      const existing = store.get(saveKey)
       existing.onsuccess = () => {
-        occupied = existing.result !== undefined
-        if (occupied && !overwrite) transaction.abort()
-        else store.put(record, 'current')
+        const ownRecord = existing.result
+        const legacy = store.get(legacySaveKey)
+        legacy.onsuccess = () => {
+          occupied = ownRecord !== undefined || legacy.result !== undefined
+          if (occupied && !overwrite) {
+            transaction.abort()
+            return
+          }
+          if (ownRecord !== undefined && (!isRecord(ownRecord) || ownRecord.version !== 3)) {
+            unsupportedExistingVersion = true
+            transaction.abort()
+            return
+          }
+          store.put(record, saveKey)
+        }
       }
       transaction.oncomplete = () => resolve('saved')
       transaction.onabort = () => occupied && !overwrite
         ? resolve('occupied')
-        : reject(transaction.error ?? new Error('保存失败'))
+        : reject(unsupportedExistingVersion
+          ? new Error('v3 存档损坏或版本不受支持，原存档未被覆盖。')
+          : transaction.error ?? new Error('保存失败'))
       transaction.onerror = () => reject(transaction.error ?? new Error('保存失败'))
     })
   } finally {
@@ -56,9 +75,22 @@ async function readSaveRecord(): Promise<unknown> {
   try {
     await new Promise<void>((resolve, reject) => {
       const transaction = database.transaction(storeName, 'readonly')
-      const request = transaction.objectStore(storeName).get('current')
-      request.onsuccess = () => { record = request.result }
-      transaction.oncomplete = () => resolve()
+      const store = transaction.objectStore(storeName)
+      const own = store.get(saveKey)
+      let ownRecord: unknown
+      let legacyRecord: unknown
+      own.onsuccess = () => {
+        ownRecord = own.result
+        if (ownRecord !== undefined) return
+        const legacy = store.get(legacySaveKey)
+        legacy.onsuccess = () => { legacyRecord = legacy.result }
+      }
+      transaction.oncomplete = () => {
+        record = ownRecord !== undefined
+          ? ownRecord
+          : isRecord(legacyRecord) && legacyRecord.version === 4 ? undefined : legacyRecord
+        resolve()
+      }
       transaction.onabort = () => reject(transaction.error ?? new Error('读取失败'))
       transaction.onerror = () => reject(transaction.error ?? new Error('读取失败'))
     })

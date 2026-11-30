@@ -8,7 +8,8 @@
 - PR #114 旧头：`d401feecda57c78d948dbda999fb12eca463341d`。
 - 本地 main 合并提交：`857be9bf96327cea178b8af4014a892bdfb8ed1c`。
 - 本轮前端改动已纳入 M2/M6 合并验证。
-- 四场景入口：`?view=prototype`；默认入口仍保留原界面，`?view=v4` 仍进入完整 V4 Workbench。
+- 四场景入口：`?view=prototype`；默认入口与 `?view=v4` 进入完整 V4 Workbench；旧 v3 仅在 `?view=v3` 显式隔离。
+- 存档隔离：v4 保持权威 `current` 槽；旧 v3 写入 `current:v3`，仅在自身槽位缺省时兼容读取旧 `current` 中的 v3 记录，绝不改写 v4 存档。
 - 运行时链路：`PrototypeApp → useV4Game → services/gameV4.ts → wasm/v4.mjs → v4 C++`。
 - 所有经营命令只在核心成功后提交状态；失败不采用前端假状态。
 

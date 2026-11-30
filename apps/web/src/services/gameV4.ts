@@ -190,7 +190,7 @@ export async function hashStateV4(state: V4GameState): Promise<string> {
   return response.hash
 }
 
-export async function validateStateV4(state: V4GameState): Promise<void> {
+export async function validateStateV4(state: unknown): Promise<void> {
   const response = await call('validate_state', { state })
   if (response.valid !== true) throw new GameV4Error('INVALID_RESPONSE', '规则核心未确认存档状态有效。')
 }
