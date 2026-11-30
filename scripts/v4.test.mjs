@@ -309,6 +309,27 @@ test('M5 正产出按主责 100%、协力 60% 获取经验，监督另获方向�
   assert.equal(advanced.state.staff.find((entry) => entry.id === 'staff_dir').experience.planning, reports.staff_dir.experience_gain.planning)
 })
 
+test('职业档位产能：主责 100%、协力 80%，未知工作项按能力兜底', () => {
+  const run = (role) => {
+    let state = setupTiny()
+    const common = findItem(state, 'work_01', 'common.series_comp')
+    common.work_total = 1000
+    const member = state.staff.find((entry) => entry.id === 'staff_ka')
+    member.role = role
+    for (const key of Object.keys(member.abilities)) {
+      member.abilities[key] = 60
+      member.potential[key] = 60
+    }
+    state = ok('assign_staff', { state, staff_id: member.id, work_id: 'work_01' }).state
+    return ok('advance_week', { state })
+  }
+  const producedOf = (role) => run(role).report.staff.find((entry) => entry.staff_id === 'staff_ka').produced
+  const primary = producedOf('脚本')
+  const support = producedOf('音乐')
+  assert.ok(primary > 0)
+  assert.equal(support, Math.floor(primary * 800 / 1000))
+})
+
 test('M5 升级扣除阈值、保留溢出并允许连续跨级', () => {
   let state = ok('initialize', { seed: 7 }).state
   state = ok('instantiate_work', { state, blueprint: singleItemBlueprint(1000), work_id: 'work_01', duration_weeks: 26 }).state

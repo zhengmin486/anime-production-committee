@@ -1,5 +1,7 @@
 #include "apc/v4/profession_map.hpp"
 
+#include <map>
+
 namespace apc::v4::profession_map {
 
 const Json& catalog() {
@@ -22,23 +24,33 @@ std::string normalize_role(const std::string& role) {
     return role;
 }
 
-bool is_primary(const std::string& item_key, const std::string& role) {
+bool is_primary(const std::string& item_key, const std::string& role, const std::string& ability) {
     const auto& root = catalog();
-    if (!root.is_object() || !root.contains("work_items") || !root.at("work_items").is_object()) return false;
-    const auto& items = root.at("work_items");
-    if (!items.contains(item_key) || !items.at(item_key).is_array()) return false;
     const std::string normalized = normalize_role(role);
-    for (const auto& entry : items.at(item_key)) {
-        if (entry.is_string() && entry.get<std::string>() == normalized) return true;
+    if (root.is_object() && root.contains("work_items") && root.at("work_items").is_object()) {
+        const auto& items = root.at("work_items");
+        if (items.contains(item_key) && items.at(item_key).is_array()) {
+            for (const auto& entry : items.at(item_key)) {
+                if (entry.is_string() && entry.get<std::string>() == normalized) return true;
+            }
+            return false;
+        }
     }
-    return false;
+    // 测试夹具或旧蓝图可能使用未在正式映射表中的工作项 key；
+    // 按该工作项驱动能力的天然对口职业兜底，避免整批被误判为协力。
+    static const std::map<std::string, std::string> by_ability{
+        {"planning", "脚本"}, {"direction", "演出"}, {"drawing", "作画"},
+        {"animation", "作画"}, {"management", "监督"}, {"postproduction", "摄影"},
+    };
+    const auto hit = by_ability.find(ability);
+    return hit != by_ability.end() && hit->second == normalized;
 }
 
-int capacity_permille(const std::string& item_key, const std::string& role) {
+int capacity_permille(const std::string& item_key, const std::string& role, const std::string& ability) {
     const auto& root = catalog();
     if (!root.is_object() || !root.contains("coefficients") || !root.at("coefficients").is_object()) return 1000;
     const auto& coefficients = root.at("coefficients");
-    if (is_primary(item_key, role)) return coefficients.value("primary_permille", 1000);
+    if (is_primary(item_key, role, ability)) return coefficients.value("primary_permille", 1000);
     return coefficients.value("support_permille", 800);
 }
 

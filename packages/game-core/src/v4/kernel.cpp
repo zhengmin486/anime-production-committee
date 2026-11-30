@@ -327,7 +327,7 @@ std::vector<ItemAssignment> allocate(const Project& work, const std::vector<cons
             const int committed = std::min({budget, available, weekly_cap});
             if (committed <= 0) continue;
             // 职业资格只折算产出，不折算投入：协力花同样的时间，只交付 80% 的点数。
-            const int fit_permille = profession_map::capacity_permille(candidate.key, member->role);
+            const int fit_permille = profession_map::capacity_permille(candidate.key, member->role, candidate.ability);
             const int take = committed * fit_permille / 1000;
             if (take <= 0) continue;
             assignments.push_back(ItemAssignment{work.id, candidate.item_id, candidate.episode_id, candidate.stage_key,
@@ -492,7 +492,7 @@ ProductionResult apply_production(WorkItem& item, const Staff& staff, int points
     // Q_inhouse 只统计职业对口的主责核心员工；非对口核心员工、临时员工与外部供应商
     // 统一进 external 桶，走 Q_ext_cap 木桶：能推进度，但拉不动主责质量上限。
     const int ability_centi = effective_ability_centi(staff, item.ability);
-    if (staff.employment == "temporary" || !profession_map::is_primary(item.key, staff.role)) {
+    if (staff.employment == "temporary" || !profession_map::is_primary(item.key, staff.role, item.ability)) {
         item.external_points += gain;
         item.external_quality_milli_sum += static_cast<std::int64_t>(gain) * ability_centi * 10;
         const int quality = ability_centi / 100;

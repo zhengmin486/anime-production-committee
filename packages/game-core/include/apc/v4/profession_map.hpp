@@ -15,10 +15,11 @@ const char* embedded_map();
 // {schema_version, coefficients, work_items}；解析失败时返回空对象。
 const Json& catalog();
 
-// 该职业是否命中工作项的主责名单。未知工作项/未知职业一律按协力处理。
-bool is_primary(const std::string& item_key, const std::string& role);
+// 该职业是否命中工作项的主责名单。未知工作项按 ability 兜底推导主责职业；
+// 两者都无法判定时按协力处理。
+bool is_primary(const std::string& item_key, const std::string& role, const std::string& ability = {});
 
 // 参与产能千分比：主责 1000，协力取规则表中的 support_permille。
-int capacity_permille(const std::string& item_key, const std::string& role);
+int capacity_permille(const std::string& item_key, const std::string& role, const std::string& ability = {});
 
 }  // namespace apc::v4::profession_map
