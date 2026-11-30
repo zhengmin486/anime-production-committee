@@ -186,7 +186,7 @@ GameState {
 
 **版本边界**：`loans/solvency` 是后续更新预留，不是废弃设计，也不是非法扩展。当前不产生 `Loan` 实体，不启用借款、利息、还款、`arrange_financing`、危机周推进或危机结算。`financing_in/loan_repayment/loan_interest` 属于未来机制候选，不是当前冻结账本类目。未来恢复融资必须作为独立规则变更重新评审。
 
-**周回执 `report.funds.costs` 口径**：固定四桶 `{salary, temporary, operations, production}`，与账本类目一一对应——核心员工周薪进 `salary`，项目临时员工周薪进 `temporary`，不再把临时工资并进 `salary`。刚性预检用的合计数是四桶之和；`delta` 仍取余额差，因此与四桶之和的差额只能来自结算、事件等非刚性收支。
+**周回执 `report.funds.costs` 口径**：固定五桶 `{salary, temporary, operations, production, overtime}`；前四桶与账本类目一一对应——核心员工周薪进 `salary`，项目临时员工周薪进 `temporary`，不再把临时工资并进 `salary`；第五桶 `overtime` 是 #147 加班开关带来的制作费加成 [PLACEHOLDER]（同走 `production` 账本类目，仅供回拆展示）。刚性预检用的合计数是五桶之和；`delta` 仍取余额差，因此与五桶之和的差额只能来自结算、事件等非刚性收支。
 
 ### 3.7 `LedgerEntry.id` 与 `category` 约定
 
@@ -424,9 +424,9 @@ report {
 
 - 破产回执使用 `mode="bankrupt"`、`bankrupt=true`、`skipped=true`、`gap`，`works/staff/settlements` 为空，`funds.delta=0`。
 - `works[].items[].points` 是本周工作项净推进，包含社内生产与外包交付；外包返工倒扣时可为负数。`staff[].produced` 仍只统计社内生产，`quality_gain` 记录社内生产引起的质量变化。
-- `funds.costs` 固定为 `salary/temporary/operations/production` 四个键；核心与临时工资分桶，完整 category 对账边界仍登记 D-13。
+- `funds.costs` 固定为 `salary/temporary/operations/production/overtime` 五个键；核心与临时工资分桶，完整 category 对账边界仍登记 D-13。
 - `report` 不是 DA §9.4 的 `WeekReceipt`；后者是前端派生读模型，边界见 D-14。
-- `report.outsourcing[]` 只在存在外包合同 tick 时出现，固定六字段；`result` 为 normal/delay/rework，`status` 为结算后的合同状态。没有合同时省略该数组，不影响 `report` 根七字段。
+- `report.outsourcing[]` 只在存在外包合同 tick 时出现，固定六字段；`result` 为 normal/delay/rework，`status` 为结算后的合同状态。`report.outsourcing_plan[]` 记录 #147 外包策略当周新签合同（策略/供应商/工作量/费用），与手动签约的 tick 回执分开，不影响 `report` 根八字段。
 - 交付/结清的 `report.settlements[]` 同时记录 `bd_gross`（BD/DVD 毛收入）与 `bd_revenue`（公司 50% 所得）；`commercial_revenue` 为全部开放窗口毛收入，`committee_pool` 为非 BD 净池，`commercial_share + investor_share = committee_pool`。
 - `report.settlements[].penalty_waived`（#120 裁决 B1）：仅在 `bankrupt` / `time_limit` 终局清算中可能出现，等于名义扣罚与实付扣罚之差，语义为「因终局可用现金不足而未能收取的部分」，不是规则豁免、不改变名义扣罚金额；主动 `voluntary` 关闭不封顶、该字段恒为 0（现金不足原子拒绝，无回执）。归档 `archive.works[].finance_summary.penalty` 只记实付，与账本一致。
 - 外部代理按 DEC-COMM-001 使用 450/400/350‰；当前“同类成功合作”从 Archive 中 `end_reason=completed` 且 `channel_breakdown[]` 对应渠道 `net>0` 的已完成作品派生，不新增持久化计数字段。
