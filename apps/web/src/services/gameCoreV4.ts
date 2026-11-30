@@ -8,6 +8,8 @@ import {
 export const V4_CORE_METHODS = [
   'initialize_game',
   'start_work',
+  'adopt_proposal',
+  'reject_proposal',
   'set_work_plan',
   'assign_staff',
   'hire_core',
@@ -27,6 +29,7 @@ export const V4_CORE_METHODS = [
   'view_event',
   'lock_offer',
   'upgrade_facility_expansion',
+  'respond_special_commercial',
   'hash_state',
 ] as const
 

@@ -1,5 +1,5 @@
 import { EPISODE_STAGES, sumWork } from './model'
-import type { Ability, CompanyClosing, EpisodeStage, Facility, LedgerCategory, LedgerEntry, MarketOffer, Mode, PartnerRelationship, Project, ProjectWeekLine, PrototypeData, RiskLevel, RiskSignal, StaffWeekLine, WeeklyReceipt, WorkItem, WorkRecord, WorkState } from './model'
+import type { Ability, CompanyClosing, EpisodeStage, Facility, LedgerCategory, LedgerEntry, MarketOffer, Mode, PartnerRelationship, Project, ProjectWeekLine, PrototypeData, RiskLevel, RiskSignal, SpecialCommercialContract, SpecialCommercialOffer, StaffWeekLine, WeeklyReceipt, WorkItem, WorkRecord, WorkState } from './model'
 import type { V4GameState, V4OutsourcingContract, V4PendingEvent, V4Project, V4WeekReport, V4WorkItem, V4WorkPlan } from './v4Types'
 
 const itemNames: Record<string, string> = {
@@ -7,6 +7,7 @@ const itemNames: Record<string, string> = {
   script: '单集脚本', episode_direction_plan: '演出构想', storyboard: '分镜', layout: '构图与 Layout', key_animation: '原画',
   inbetween: '动画（中割）', animation_check: '作画检查', background: '背景', art_check: '美术检查', composite: '摄影合成',
   editing: '剪辑', dubbing: '配音收录', sound_mix: '音响调整', delivery_master: '完成母版',
+  special_brand: '品牌联名履约', special_event: '活动演出履约', special_screening: '先行上映履约', special_game: '游戏联动履约', special_pachinko: '弹珠机联动履约',
 }
 const roleName = (role: string) => ({ director: '导演', scriptwriter: '编剧', animation_director: '作画监督', key_animator: '原画', animator: '动画', production_manager: '制作进行', postproduction: '摄影' } as Record<string, string>)[role] ?? role
 const ledgerCategory = (category: string): LedgerCategory => ({
@@ -15,6 +16,22 @@ const ledgerCategory = (category: string): LedgerCategory => ({
   events: 'event', extension: 'extension', penalty: 'penalty', development: 'development', distribution: 'distribution',
 } as Record<string, LedgerCategory>)[category] ?? 'development'
 const workloadLabel = (permille: number) => `工作量 ${permille > 1000 ? '+' : ''}${Number(((permille - 1000) / 10).toFixed(1))}%`
+const adaptSpecialOffer = (source: NonNullable<V4Project['special_commercial_offer']>): SpecialCommercialOffer => ({
+  id: source.id, type: source.type, name: source.name, qualityThreshold: source.quality_threshold,
+  tier: source.tier, heatTier: source.heat_tier, chancePermille: source.chance_permille,
+  upfrontCost: source.upfront_cost, revenue: source.revenue, revenueMin: source.revenue_min, revenueMax: source.revenue_max,
+  workPoints: source.work_points, workWeeks: source.work_weeks, graceWeeks: source.grace_weeks,
+  heatBonusPermille: source.heat_bonus_permille, checkpoint: source.checkpoint,
+  offeredWeek: source.offered_week, expiresWeek: source.expires_week,
+})
+const adaptSpecialContract = (source: NonNullable<V4Project['special_commercial_contracts']>[number]): SpecialCommercialContract => ({
+  offer: adaptSpecialOffer(source.offer), acceptedWeek: source.accepted_week, itemId: source.item_id,
+  prepayPaid: source.prepay_paid, status: source.status,
+})
+const specialTypeNames: Record<SpecialCommercialOffer['type'], string> = {
+  brand: '品牌联名', event: '活动演出', screening: '先行上映', game: '游戏联动', pachinko: '弹珠机联动',
+}
+const fulfillmentNames: Record<'fulfilled' | 'grace' | 'failed', string> = { fulfilled: '按期履约', grace: '宽限履约', failed: '履约失败' }
 
 function itemState(item: V4WorkItem, allItems: V4WorkItem[]): WorkState {
   const byId = new Map(allItems.map((candidate) => [candidate.id, candidate]))
@@ -100,6 +117,8 @@ function adaptProject(source: V4Project, state: V4GameState): Project {
       projectedCommercial: '交付前未结算', balance: entries.reduce((sum, entry) => sum + entry.amount, 0),
     },
     series: null, marks: ['confirmed'],
+    specialCommercialOffer: source.special_commercial_offer ? adaptSpecialOffer(source.special_commercial_offer) : undefined,
+    specialCommercialContracts: source.special_commercial_contracts?.map(adaptSpecialContract),
   }
 }
 
@@ -161,6 +180,55 @@ function adaptReceipt(state: V4GameState, report?: V4WeekReport): WeeklyReceipt 
     const net = typeof entry.net_received === 'number' ? `净到账 ¥${entry.net_received.toLocaleString('zh-CN')}` : '净到账 —'
     return `${archived?.name ?? workId}：${status}，${rating}，${revenue}，${net}。`
   }) ?? []
+  const workloadLines = report?.works.flatMap((work) => {
+    if (!work.assignments || work.assignments.length === 0) return []
+    const project = state.works.find((candidate) => candidate.id === work.work_id)
+    const allItems = project ? allProjectItems(project) : []
+    return [{
+      workId: work.work_id, title: project?.offer.name ?? work.work_id,
+      assignments: work.assignments.map((assignment) => {
+        const item = allItems.find((candidate) => candidate.id === assignment.item_id)
+        return {
+          staffId: assignment.staff_id, staffName: state.staff.find((candidate) => candidate.id === assignment.staff_id)?.name ?? assignment.staff_id,
+          itemId: assignment.item_id, itemName: item ? itemNames[item.key] ?? item.key : assignment.item_id,
+          plannedPoints: assignment.planned_points, allocatedPoints: assignment.allocated_points,
+          appliedPoints: assignment.applied_points, workloadPermille: assignment.workload_permille,
+        }
+      }),
+    }]
+  }) ?? []
+  const triggerLines = report?.project_triggers?.map((trigger) => {
+    const project = state.works.find((candidate) => candidate.id === trigger.work_id)
+    if (trigger.kind === 'staff_proposal') {
+      const episode = project?.episodes.find((candidate) => candidate.id === trigger.episode_id)
+      const staff = state.staff.find((candidate) => candidate.id === trigger.staff_id)
+      return `员工提案：${staff?.name ?? trigger.staff_id} 基于《${project?.offer.name ?? trigger.work_id}》第 ${episode?.index ?? '—'} 集完成里程碑提出新原创企划。`
+    }
+    if (trigger.kind === 'committee_appeal') {
+      const partner = state.partners.find((candidate) => candidate.id === trigger.partner_id)
+      return `委员会诉求：${partner?.name ?? trigger.partner_id} 在《${project?.offer.name ?? trigger.work_id}》${trigger.checkpoint === 0 ? '50%' : '80%'} 检查点提出中期要求。`
+    }
+    return `特殊商业机会：《${project?.offer.name ?? trigger.work_id}》获得${trigger.offer.name}，第 ${trigger.offer.expires_week} 周前答复。`
+  }) ?? []
+  const commercialOutcomes = report?.settlements.flatMap((entry) => {
+    const workId = typeof entry.work_id === 'string' ? entry.work_id : '未知作品'
+    const name = state.archive.works.find((work) => work.id === workId)?.name ?? workId
+    const lines: string[] = []
+    if (entry.meme_hit === true) lines.push(`《${name}》触发 meme 爆款：原创短篇渠道毛收入 ×5，再进入 BD 与委员会分账。`)
+    if (Array.isArray(entry.special_commercial)) {
+      for (const special of entry.special_commercial) {
+        if (typeof special !== 'object' || special === null || Array.isArray(special)) continue
+        const record = special as Record<string, unknown>
+        const type = typeof record.type === 'string' ? record.type : ''
+        const fulfillment = record.fulfillment === 'fulfilled' || record.fulfillment === 'grace' || record.fulfillment === 'failed' ? record.fulfillment : null
+        const revenue = typeof record.revenue === 'number' ? record.revenue : null
+        if (type in specialTypeNames && fulfillment && revenue !== null) {
+          lines.push(`《${name}》${specialTypeNames[type as SpecialCommercialOffer['type']]}：${fulfillmentNames[fulfillment]}，锁定收入结算 ¥${revenue.toLocaleString('zh-CN')}。`)
+        }
+      }
+    }
+    return lines
+  }) ?? []
   return {
     week: state.company.week, state: report?.bankrupt ? 'settlement_rejected' : closing ? 'closing' : event ? 'event_pending' : 'normal',
     stateNote: closing ? `核心状态：${state.company.status}${state.company.end_reason ? `（${state.company.end_reason}）` : ''}` : event ? '事件由 v4 核心按项目维护；查看与处理是两个独立动作。' : '核心状态正常。',
@@ -172,6 +240,7 @@ function adaptReceipt(state: V4GameState, report?: V4WeekReport): WeeklyReceipt 
     ] satisfies WeeklyReceipt['costLines']).filter((line) => line.amount !== 0) : [],
     projectLines, staffLines, mustDecide: [], autoExecuted: ['持续计划按核心冻结快照执行', '人员每周严格归属一个项目'],
     reportOnly: ['流水与 Archive 只展示核心事实'], nextFocus: closing ? ['逐部结清作品并生成核心经营总结'] : report?.settlements.length ? ['查看核心交付结算与 Archive'] : event ? ['处理待议事件'] : ['检查计划与人员归属后推进一周'], event, eventOutcomes, settlements: settlementLines,
+    workloadLines, triggerLines, commercialOutcomes,
   }
 }
 
@@ -201,13 +270,14 @@ export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [])
   ]
   const marketOffers: MarketOffer[] = [...state.market.slots, ...(state.market.custom_offer ? [state.market.custom_offer] : [])].map((offer) => ({
     id: offer.id, title: offer.name, source: offer.source, scale: offer.scale,
-    origin: offer.origin === 'custom' ? 'self_original' : offer.origin === 'studio' ? 'staff_proposal' : 'market',
+    origin: offer.offer_source_type === 'ip_visit' ? 'ip_incoming' : offer.offer_source_type === 'staff_proposal' || offer.origin === 'studio' ? 'staff_proposal' : offer.origin === 'custom' ? 'self_original' : 'market',
     budget: offer.contract_budget, durationWeeks: offer.duration_weeks, minReputation: offer.min_reputation,
-    heat: state.market.heat[offer.genre]?.level === 'high' ? 'hot' : state.market.heat[offer.genre]?.level === 'low' ? 'cold' : 'warm',
+    heat: state.market.heat[offer.genre]?.level === 'boom' ? 'boom' : state.market.heat[offer.genre]?.level === 'high' ? 'hot' : state.market.heat[offer.genre]?.level === 'low' ? 'cold' : 'warm',
     hook: `${offer.genre} · 目标质量 ${offer.target_quality} · ${offer.episode_count} 集`, blockedBy: state.company.reputation < offer.min_reputation ? `声望不足（需要 ${offer.min_reputation}）` : null,
     allowedModes: offer.allowed_modes as Mode[], committeeCandidates: offer.committee_candidates,
     expiresWeek: offer.expires_week, lockedUntil: offer.locked_until ?? null, lockUsed: offer.lock_used ?? false,
-    depositPaid: offer.deposit_paid ?? 0, depositBasis: offer.deposit_basis ?? 0, offerSourceType: offer.offer_source_type ?? 'market',
+    depositPaid: offer.deposit_paid ?? 0, depositBasis: offer.deposit_basis ?? 0,
+    depositRatePermille: offer.deposit_rate_permille, depositAmount: offer.deposit_amount, offerSourceType: offer.offer_source_type ?? 'market',
     workloadLabel: offer.workload_scale_permille != null && offer.workload_scale_permille !== 1000
       ? workloadLabel(offer.workload_scale_permille)
       : undefined,
@@ -215,7 +285,12 @@ export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [])
   const history: WorkRecord[] = state.archive.works.map((work) => ({
     id: work.id, title: work.name, source: work.source, scale: work.scale, endWeek: work.end_week, quality: work.quality_score,
     commercial: work.commercial_revenue, profit: work.finance_summary.profit, rating: work.rating,
-    note: `核心归档：${work.end_reason} · 质量评分 ${work.quality_score}`,
+    note: `核心归档：${work.end_reason} · 质量评分 ${work.quality_score}${work.meme_hit ? ' · meme 爆款 ×5' : ''}${work.special_commercial?.length ? ` · 特殊商业 ${work.special_commercial.length} 项` : ''}`,
+    memeHit: work.meme_hit,
+    specialCommercial: work.special_commercial?.map((special) => ({
+      offerId: special.offer_id, type: special.type, itemId: special.item_id,
+      fulfillment: special.fulfillment, revenue: special.revenue, prepayPaid: special.prepay_paid,
+    })),
   }))
   const ledger: LedgerEntry[] = state.finance.entries.map((entry) => ({ id: entry.id, week: entry.week, scope: entry.work_id ? 'project' : 'company', projectId: entry.work_id, category: ledgerCategory(entry.category), label: entry.memo, amount: entry.amount }))
   return {

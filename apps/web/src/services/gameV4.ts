@@ -1,6 +1,6 @@
 import { isV4State, isV4WeekResponse, V4_METHODS } from '../prototype/v4Types'
 import { isV4CommercialRecords } from '../types/gameV4'
-import type { V4GameState, V4Method, V4StateResponse, V4VendorReceipt, V4WeekResponse, V4WorkActionResponse } from '../prototype/v4Types'
+import type { V4GameState, V4Method, V4SpecialCommercialOffer, V4StateResponse, V4VendorReceipt, V4WeekResponse, V4WorkActionResponse } from '../prototype/v4Types'
 import type { V4CommercialRecords } from '../types/gameV4'
 import type { V4GameState as V4TypedGameState } from '../types/gameV4State'
 
@@ -9,7 +9,7 @@ export type V4Module = Record<V4Method, (input: string) => string> & {
   commercial_records: (input: string) => string
   validate_state: (input: string) => string
 }
-export type V4ServiceErrorCode = 'LOAD_FAILED' | 'CALL_FAILED' | 'INVALID_RESPONSE' | 'INVALID_STATE' | 'INVALID_INPUT' | 'NOT_FOUND' | 'INVALID_PHASE' | 'INSUFFICIENT_FUNDS' | 'CAPACITY_EXCEEDED' | 'DEPENDENCY_UNMET' | 'COMPANY_ENDED' | 'MODE_NOT_ALLOWED' | 'GATE_UNMET' | 'NOT_IMPLEMENTED' | 'INTERNAL_ERROR'
+export type V4ServiceErrorCode = 'LOAD_FAILED' | 'CALL_FAILED' | 'INVALID_RESPONSE' | 'INVALID_STATE' | 'INVALID_INPUT' | 'NOT_FOUND' | 'INVALID_PHASE' | 'EXPIRED' | 'INSUFFICIENT_FUNDS' | 'CAPACITY_EXCEEDED' | 'DEPENDENCY_UNMET' | 'COMPANY_ENDED' | 'MODE_NOT_ALLOWED' | 'GATE_UNMET' | 'NOT_IMPLEMENTED' | 'INTERNAL_ERROR'
 
 export class GameV4Error extends Error {
   constructor(public readonly code: V4ServiceErrorCode, message: string, options?: ErrorOptions) {
@@ -65,7 +65,7 @@ async function call(method: V4Method | 'hash_state' | 'commercial_records' | 'va
     if (typeof error !== 'object' || error === null || !('code' in error) || typeof error.code !== 'string' || !('message' in error) || typeof error.message !== 'string') {
       throw new GameV4Error('INVALID_RESPONSE', '规则核心返回的错误结构无效。')
     }
-    const allowed: V4ServiceErrorCode[] = ['INVALID_STATE', 'INVALID_INPUT', 'NOT_FOUND', 'INVALID_PHASE', 'INSUFFICIENT_FUNDS', 'CAPACITY_EXCEEDED', 'DEPENDENCY_UNMET', 'COMPANY_ENDED', 'MODE_NOT_ALLOWED', 'GATE_UNMET', 'NOT_IMPLEMENTED', 'INTERNAL_ERROR']
+    const allowed: V4ServiceErrorCode[] = ['INVALID_STATE', 'INVALID_INPUT', 'NOT_FOUND', 'INVALID_PHASE', 'EXPIRED', 'INSUFFICIENT_FUNDS', 'CAPACITY_EXCEEDED', 'DEPENDENCY_UNMET', 'COMPANY_ENDED', 'MODE_NOT_ALLOWED', 'GATE_UNMET', 'NOT_IMPLEMENTED', 'INTERNAL_ERROR']
     if (!allowed.includes(error.code as V4ServiceErrorCode)) throw new GameV4Error('INVALID_RESPONSE', '规则核心返回了未知错误码。')
     throw new GameV4Error(error.code as V4ServiceErrorCode, error.message)
   }
@@ -102,6 +102,48 @@ export interface V4FacilityExpansionReceipt {
 
 export function upgradeFacilityExpansionV4(state: V4GameState): Promise<V4StateResponse & { facility_expansion: V4FacilityExpansionReceipt }> {
   return stateResponse('upgrade_facility_expansion', { state }) as Promise<V4StateResponse & { facility_expansion: V4FacilityExpansionReceipt }>
+}
+
+export interface V4SpecialCommercialOfferEntry {
+  work_id: string
+  offer: V4SpecialCommercialOffer
+}
+
+const isSpecialCommercialOffer = (value: unknown): value is V4SpecialCommercialOffer => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const offer = value as Record<string, unknown>
+  const integerFields = ['quality_threshold', 'tier', 'heat_tier', 'chance_permille', 'upfront_cost', 'revenue', 'revenue_min',
+    'revenue_max', 'work_points', 'work_weeks', 'grace_weeks', 'heat_bonus_permille', 'checkpoint', 'offered_week', 'expires_week']
+  return typeof offer.id === 'string' && typeof offer.name === 'string'
+    && ['brand', 'event', 'screening', 'game', 'pachinko'].includes(String(offer.type))
+    && integerFields.every((field) => typeof offer[field] === 'number' && Number.isInteger(offer[field]))
+}
+
+export async function specialCommercialOffersV4(state: V4GameState): Promise<V4SpecialCommercialOfferEntry[]> {
+  const response = await call('special_commercial_offers', { state })
+  const offers = response.offers
+  if (!Array.isArray(offers) || !offers.every((entry) => typeof entry === 'object' && entry !== null
+    && typeof (entry as Record<string, unknown>).work_id === 'string'
+    && isSpecialCommercialOffer((entry as Record<string, unknown>).offer))) {
+    throw new GameV4Error('INVALID_RESPONSE', '规则核心返回了无效特殊商业机会。')
+  }
+  return offers as V4SpecialCommercialOfferEntry[]
+}
+
+export type V4SpecialCommercialResponse = V4StateResponse & {
+  accepted: boolean
+  offer_id: string
+  item_id?: string
+  prepay_paid?: number
+}
+
+export async function respondSpecialCommercialV4(state: V4GameState, workId: string, accept: boolean): Promise<V4SpecialCommercialResponse> {
+  const response = await stateResponse('respond_special_commercial', { state, work_id: workId, accept }) as V4SpecialCommercialResponse
+  if (typeof response.accepted !== 'boolean' || typeof response.offer_id !== 'string'
+    || (response.accepted && (typeof response.item_id !== 'string' || typeof response.prepay_paid !== 'number'))) {
+    throw new GameV4Error('INVALID_RESPONSE', '规则核心返回了无效特殊商业回应。')
+  }
+  return response as V4SpecialCommercialResponse
 }
 
 export function assignStaffV4(state: V4GameState, staffId: string, workId: string | null): Promise<V4StateResponse> {

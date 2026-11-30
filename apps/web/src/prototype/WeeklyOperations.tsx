@@ -134,10 +134,12 @@ export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWe
       </li>)}</ul>}
     </Panel>
 
-    {((receipt.eventOutcomes?.length ?? 0) > 0 || (receipt.settlements?.length ?? 0) > 0) && <Panel eyebrow="CORE OUTCOME / 核心自动结果" title="本周自动执行与交付结算" marks={['confirmed']}
-      note="以下内容来自 advance_week 的核心周报；事件到期默认分支与期限交付不会在前端模拟。">
+    {((receipt.eventOutcomes?.length ?? 0) > 0 || (receipt.settlements?.length ?? 0) > 0 || (receipt.commercialOutcomes?.length ?? 0) > 0 || (receipt.triggerLines?.length ?? 0) > 0) && <Panel eyebrow="CORE OUTCOME / 核心自动结果" title="本周自动执行、随机触发与交付结算" marks={['confirmed']}
+      note="以下内容来自 advance_week 的核心周报；事件到期默认分支、里程碑触发与期限交付不会在前端模拟。">
       {(receipt.eventOutcomes?.length ?? 0) > 0 && <><h3 className="sub-heading">事件到期结果</h3><ul className="quiet-list">{receipt.eventOutcomes?.map((line) => <li key={line}>{line}</li>)}</ul></>}
+      {(receipt.triggerLines?.length ?? 0) > 0 && <><h3 className="sub-heading">随机触发</h3><ul className="quiet-list">{receipt.triggerLines?.map((line) => <li key={line}>{line}</li>)}</ul></>}
       {(receipt.settlements?.length ?? 0) > 0 && <><h3 className="sub-heading">作品结算结果</h3><ul className="quiet-list">{receipt.settlements?.map((line) => <li key={line}>{line}</li>)}</ul></>}
+      {(receipt.commercialOutcomes?.length ?? 0) > 0 && <><h3 className="sub-heading">特殊商业与 meme 结果</h3><ul className="quiet-list">{receipt.commercialOutcomes?.map((line) => <li key={line}>{line}</li>)}</ul></>}
     </Panel>}
 
     <div className="proto-two-col">
@@ -151,6 +153,16 @@ export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWe
               <p className="week-deltas">工作量 <strong>{signedPoint(line.workDelta)}</strong> · 质量 <strong>{signedPoint(line.qualityDelta)}</strong></p><p className="week-detail">{line.detail}</p><p className="week-reason">原因：{line.reason}</p>
             </li>
           })}</ul>}
+        {(receipt.workloadLines?.length ?? 0) > 0 && <div className="week-workload" aria-label="周工作量随机波动">
+          <h3 className="sub-heading">周工作量波动</h3>
+          {receipt.workloadLines?.map((work) => <section key={work.workId}>
+            <h4>{work.title}</h4>
+            <ul className="quiet-list">{work.assignments.map((assignment) => <li key={`${assignment.staffId}-${assignment.itemId}`}>
+              <strong>{assignment.staffName}</strong> · {assignment.itemName}：计划 {assignment.plannedPoints} 点，分配 {assignment.allocatedPoints} 点，实际 {assignment.appliedPoints} 点
+              <span className={assignment.workloadPermille >= 1000 ? 'cell-ahead' : 'cell-behind'}>（{assignment.workloadPermille > 1000 ? '+' : ''}{((assignment.workloadPermille - 1000) / 10).toFixed(1)}%）</span>
+            </li>)}</ul>
+          </section>)}
+        </div>}
         <ul className="people-list staff-changes">{receipt.staffLines.map((line) => <li key={line.staffId}>
           <div className="people-head"><strong>{staffName(line.staffId)}</strong><span>疲劳 {signedPoint(line.fatigueDelta)} · 士气 {signedPoint(line.moraleDelta)}</span></div><p className="people-note">{line.note}</p>
         </li>)}</ul>

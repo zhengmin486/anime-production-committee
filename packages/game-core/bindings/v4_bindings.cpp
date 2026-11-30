@@ -36,6 +36,8 @@ EMSCRIPTEN_BINDINGS(apc_v4) {
     emscripten::function("view_event", &apc::v4::view_event);
     emscripten::function("lock_offer", &apc::v4::lock_offer);
     emscripten::function("upgrade_facility_expansion", &apc::v4::upgrade_facility_expansion);
+    emscripten::function("special_commercial_offers", &apc::v4::special_commercial_offers);
+    emscripten::function("respond_special_commercial", &apc::v4::respond_special_commercial);
     emscripten::function("hash_state", &apc::v4::hash_state);
     emscripten::function("commercial_records", &apc::v4::commercial_records);
     emscripten::function("validate_state", &apc::v4::validate_state);

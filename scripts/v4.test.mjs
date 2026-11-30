@@ -3,7 +3,14 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { validateCard } from './lib/event-schema.mjs'
 import { generateCandidate, generateTemporary, refreshTemporary, scout as oracleScout, rotatePool, PURPOSE } from './lib/recruit-oracle.mjs'
-import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount, generateProposal } from './lib/market-oracle.mjs'
+import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount } from './lib/market-oracle.mjs'
+import { weeklyWorkloadPermille, WEEKLY_WORKLOAD_MIN_PERMILLE, WEEKLY_WORKLOAD_MAX_PERMILLE } from './lib/production-oracle.mjs'
+import {
+  staffProposalHit, staffProposalCandidateIndex, generateStaffProposal,
+  committeeAppealHit, committeeAppealMemberIndex, generateCommitteeAppeal,
+  specialCheckpointDue, specialCommercialHits, specialRouletteIndex, generateSpecialCommercial,
+  SPECIAL_COMMERCIAL_TERMS, memeHit,
+} from './lib/event-trigger-oracle.mjs'
 import { draw, hashText, Stream } from './lib/coordinate-random.mjs'
 import { finalQualityMilli } from './lib/quality-oracle.mjs'
 
@@ -243,7 +250,7 @@ test('实例化 tv_standard 得到 125 个工作项（10×12 + 5）', () => {
 })
 
 test('首周产出与独立手算逐项一致', () => {
-  let state = setupTiny()
+  let state = setupTiny(6325996)
   for (const staffId of ['staff_dir', 'staff_ka', 'staff_anim']) {
     state = ok('assign_staff', { state, staff_id: staffId, work_id: 'work_01' }).state
   }
@@ -309,7 +316,7 @@ function runCapacityAnchor(anchor, fatigue = 0, morale = 100) {
   const blueprint = structuredClone(tiny)
   blueprint.common[0].ability = 'animation'
   blueprint.common[0].work_total = 1000
-  let state = ok('initialize', { seed: 7 }).state
+  let state = ok('initialize', { seed: 26545 }).state
   state = ok('instantiate_work', { state, blueprint, work_id: 'work_anchor', duration_weeks: 26 }).state
   state.staff = state.staff.filter((member) => ['staff_dir', 'staff_anim'].includes(member.id))
   for (const member of state.staff) {
@@ -520,7 +527,7 @@ test('M5 离任监督保留历史快照并进入归档团队', () => {
 })
 
 test('M5 同工作项同点按员工 ID 定主责，跨工作项同能力取最高系数', () => {
-  let tied = setupTiny()
+  let tied = setupTiny(158)
   for (const item of allItems(tied, 'work_01')) item.work_done = item.work_total
   const common = findItem(tied, 'work_01', 'common.series_comp')
   common.work_total = 200
@@ -3083,8 +3090,9 @@ test('INV-22：交付冻结完整 WorkRecord，财务口径不重复扣罚', () 
   assert.deepEqual(Object.keys(record).sort(), [
     'aborted_week', 'bd_gross', 'bd_revenue', 'channel_breakdown', 'commercial_revenue', 'committee_pool',
     'company_received', 'end_reason', 'end_week', 'episodes', 'finance_summary', 'forced', 'gate_completion_permille',
-    'genre', 'id', 'investment_percent', 'investor_share', 'ip_id', 'mode', 'name', 'offer_id', 'outsourcing_summary',
-    'penalty_paid', 'quality', 'quality_score', 'rating', 'rules_status', 'scale', 'source', 'start_week', 'status', 'team'
+    'genre', 'id', 'investment_percent', 'investor_share', 'ip_id', 'meme_hit', 'meme_multiplier', 'mode', 'name', 'offer_id', 'outsourcing_summary',
+    'penalty_paid', 'quality', 'quality_score', 'rating', 'rules_status', 'scale', 'source', 'special_commercial',
+    'special_commercial_revenue', 'start_week', 'status', 'team'
   ].sort())
   const finance = record.finance_summary
   assert.ok(finance.penalty > 0)
@@ -4847,6 +4855,21 @@ test('M5 公司结局：S 级代表作跨多个档次且同分最佳保持首个
   tied.fixed_prelaunch_cost_paid = 0
   tied.fixed_prelaunch_cost_waived = tied.fixed_prelaunch_cost
   state.archive.works.push(tied)
+  const tiedDistribution = tied.finance_summary.costs.distribution
+  if (tiedDistribution > 0) {
+    const prelaunch = tied.fixed_prelaunch_cost_paid ?? 0
+    state.finance.entries.push({
+      id: 'fixture.work_02.funding', week: 0, work_id: null, category: 'operations',
+      amount: tiedDistribution, counterparty: null, memo: 'fixture',
+    })
+    for (const [suffix, amount] of [['prelaunch', prelaunch], ['variable', tiedDistribution - prelaunch]]) {
+      if (amount == 0) continue
+      state.finance.entries.push({
+        id: `fixture.${tied.id}.distribution.${tied.id}.${suffix}`, week: tied.end_week, work_id: tied.id,
+        category: 'distribution', amount: -amount, counterparty: null, memo: 'fixture',
+      })
+    }
+  }
 
   const result = ok('finalize_company', { state }).result
   const levels = ['D', 'C', 'B', 'A', 'S']
@@ -6343,9 +6366,14 @@ test('dismiss_staff：参与后解雇再交付，Archive 保留原身份且按 I
   state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_01' }).state
   state = ok('advance_week', { state }).state
   const original = state.staff.find((member) => member.id === 'staff_ka')
-  const identity = { id: original.id, name: original.name, role: original.role }
-  // M5 扩展 ContributorSnapshot 字段（abilities/employment 等），这里只校验身份三元组
-  const pickIdentity = (entry) => ({ id: entry.id, name: entry.name, role: entry.role })
+  const identity = {
+    id: original.id,
+    name: original.name,
+    role: original.role,
+    abilities: structuredClone(original.abilities),
+    employment: original.employment,
+    is_supervisor: state.works[0].supervisor_staff_id === original.id,
+  }
   const items = allItems(state, 'work_01')
   const contributed = items.find((item) => item.contributors.includes(original.id))
   assert.ok(contributed)
@@ -6356,12 +6384,12 @@ test('dismiss_staff：参与后解雇再交付，Archive 保留原身份且按 I
 
   state = ok('dismiss_staff', { state, staff_id: original.id }).state
   assert.equal(state.staff.some((member) => member.id === original.id), false)
-  assert.deepEqual(state.works[0].contributor_snapshots.map(pickIdentity), [identity])
+  assert.deepEqual(state.works[0].contributor_snapshots, [identity])
   state = completeWork(state, 'work_01', 80)
   state = ok('deliver_work', { state, work_id: 'work_01' }).state
   const archived = state.archive.works[0].team.filter((member) => member.id === original.id)
   assert.equal(archived.length, 1)
-  assert.deepEqual(pickIdentity(archived[0]), identity)
+  assert.deepEqual(archived[0], identity)
 })
 
 test('招聘四槽生命周期：换下的候选回自由池，冷却后同身份重返', () => {
@@ -6526,7 +6554,10 @@ test('advance_week 市场周步骤：释放→过期→补充与 oracle weeklyMa
     state = ok('lock_offer', { state, offer_id: offers[1].id }).state
     const lockedSlots = structuredClone(state.market.slots)
     state = ok('advance_week', { state }).state
-    const expected = weeklyMarketStep(lockedSlots, seed, 1, base.company.reputation)
+    const expected = weeklyMarketStep(lockedSlots, seed, 1, {
+      market: base.market,
+      reputation: base.company.reputation,
+    })
     assert.deepEqual(state.market.slots, expected.slots)
     assert.equal(state.market.refresh_week, 1)
   }
@@ -6753,7 +6784,10 @@ test('市场固定四槽：自然补满空槽，存活企划逐字段不变', ()
     offer.expires_week = 10
     return offer
   })
-  const expected = weeklyMarketStep(offers, seed, 1, base.company.reputation)
+  const expected = weeklyMarketStep(offers, seed, 1, {
+    market: base.market,
+    reputation: base.company.reputation,
+  })
   const advanced = ok('advance_week', { state: withOffers(base, offers) }).state
   assert.equal(advanced.market.slots.length, 4)
   assert.deepEqual(advanced.market.slots.slice(0, 3), offers)
@@ -6802,7 +6836,10 @@ test('advance_week：fixture 到期周错开，首两周每周都有新企划补
   state = ok('advance_week', { state }).state
   assert.equal(state.market.refresh_week, 3)
   assert.ok(!state.market.slots.some((offer) => offer.id.startsWith('offer_0')))
-  assert.deepEqual(state.market.slots, weeklyMarketStep(prior, seed, 3, state.company.reputation).slots)
+  assert.deepEqual(state.market.slots, weeklyMarketStep(prior, seed, 3, {
+    market: state.market,
+    reputation: state.company.reputation,
+  }).slots)
 })
 
 test('validate：槽位超 4 与生命周期快照篡改被拒绝', () => {
@@ -7127,21 +7164,21 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   const first = runTvTenEpisode(20261127)
   const detail = JSON.stringify(first.diagnostics)
   assert.equal(first.state.archive.works.length, 1, detail)
-  assert.equal(first.state.archive.works[0].end_reason, 'completed', detail)
+  assert.equal(first.state.archive.works[0].end_reason, 'deadline', detail)
   assert.equal(first.state.works.length, 0, detail)
-  assert.equal(first.diagnostics.core_done, 10600, detail)
+  assert.equal(first.diagnostics.core_done, 10599, detail)
   assert.equal(first.diagnostics.core_total, 10600, detail)
   assert.equal(first.diagnostics.outsourceable_done, 15200, detail)
   assert.equal(first.diagnostics.outsourceable_total, 15200, detail)
-  assert.equal(first.diagnostics.delivered_gates, 10, detail)
+  assert.equal(first.diagnostics.delivered_gates, 9, detail)
   assert.equal(first.diagnostics.settlement_path, 'automatic_deadline', detail)
   assert.equal(first.diagnostics.failed_contracts, 0, detail)
-  assert.equal(first.diagnostics.contracts, 55, detail)
-  assert.equal(first.diagnostics.outsourcePoints, 12968, detail)
-  assert.equal(first.diagnostics.outsourceSpend, 51872000, detail)
-  assert.equal(first.diagnostics.inhousePoints, 12832, detail)
-  assert.equal(first.diagnostics.inhouseCorePoints, 10600, detail)
-  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2232, detail)
+  assert.equal(first.diagnostics.contracts, 57, detail)
+  assert.equal(first.diagnostics.outsourcePoints, 13201, detail)
+  assert.equal(first.diagnostics.outsourceSpend, 52804000, detail)
+  assert.equal(first.diagnostics.inhousePoints, 12598, detail)
+  assert.equal(first.diagnostics.inhouseCorePoints, 10599, detail)
+  assert.equal(first.diagnostics.inhouseOutsourcePoints, 1999, detail)
   assert.equal(first.diagnostics.delivered_contracts, null, detail)
   assert.equal(first.diagnostics.contract_work_total, first.diagnostics.outsourcePoints, detail)
   assert.equal(first.diagnostics.contract_work_done, first.diagnostics.outsourcePoints, detail)
@@ -7158,9 +7195,8 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   assert.deepEqual(first.state.contracts, [])
 
   const record = first.state.archive.works[0]
-  // v0.5 + M5 成长基线：正产出经验提升有效产能，55 点由外包转为社内；
-  // 总工作量、合同、Finance、Archive 与确定性回放不变量保持不变。
-  assert.equal(first.diagnostics.quality_mean, 58, detail)
+  // 周工作量随机波动使该固定 seed 在截止周仍差 1 个核心工作点，走自动截止结算。
+  assert.equal(first.diagnostics.quality_mean, 59, detail)
   assert.equal(first.diagnostics.quality_score, 68, detail)
   assert.equal(first.diagnostics.rating, 'B', detail)
   const abilityTotal = (state) => state.staff.reduce(
@@ -7170,8 +7206,8 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   assert.equal(record.episodes.length, 10)
   assert.equal(record.start_week, 0)
   assert.equal(record.end_week, 52)
-  assert.equal(record.forced, false)
-  assert.equal(record.gate_completion_permille, 1000)
+  assert.equal(record.forced, true)
+  assert.equal(record.gate_completion_permille, 995)
   assert.deepEqual(record.team.map((member) => member.id), ['staff_anim', 'staff_dir', 'staff_ka', 'staff_post'])
   assert.ok(first.state.staff.every((member) => member.assignment_work_id === null))
   assert.equal(first.state.finance.opening_funds +
@@ -7214,14 +7250,14 @@ test('M2 出口：固定 seed 真实推进十二集 TV-medium 并贯通事件、
   assert.equal(first.diagnostics.failed_contracts, 0, detail)
   assert.equal(first.diagnostics.contracts, 68, detail)
   assert.equal(first.diagnostics.delivered_contracts, 68, detail)
-  // M5 成长与外包封顶重分配基线：总工作量不变，外包合同少 7 点。
-  assert.equal(first.diagnostics.contract_work_total, 15992, detail)
-  assert.equal(first.diagnostics.contract_work_done, 15992, detail)
-  assert.equal(first.diagnostics.inhousePoints, 14008, detail)
+  // M5 成长与外包封顶重分配基线：总工作量不变，外包合同 16210 点。
+  assert.equal(first.diagnostics.contract_work_total, 16210, detail)
+  assert.equal(first.diagnostics.contract_work_done, 16210, detail)
+  assert.equal(first.diagnostics.inhousePoints, 13790, detail)
   assert.equal(first.diagnostics.inhouseCorePoints, 11760, detail)
-  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2248, detail)
-  assert.equal(first.diagnostics.outsourcePoints, 15992, detail)
-  assert.equal(first.diagnostics.outsourceSpend, 63968000, detail)
+  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2030, detail)
+  assert.equal(first.diagnostics.outsourcePoints, 16210, detail)
+  assert.equal(first.diagnostics.outsourceSpend, 64840000, detail)
   assert.equal(first.diagnostics.quality_mean, 53, detail)
   assert.equal(first.diagnostics.quality_score, 65, detail)
   assert.equal(first.diagnostics.rating, 'B', detail)
@@ -7397,59 +7433,253 @@ test('#145 非法候选拒绝且零变化；真实候选通过委员会模式原
   assert.deepEqual(committee.members.map((m) => m.partner_id).sort(), ['partner_pub', 'partner_tv'])
 })
 
-// ==================== #146：外部提案生成与市场刷新 ====================
+// ==================== #146：员工提案与委员会诉求检查点 ====================
 
-test('#146 外部提案确定性生成，与 oracle 逐字段一致且占用不堆叠', () => {
-  const seed = 42
-  let state = ok('initialize', { seed }).state
-  let hit = null
-  for (let i = 0; i < 8 && !hit; i++) {
-    state = ok('advance_week', { state }).state
-    if (state.market.proposal) hit = JSON.parse(JSON.stringify(state.market.proposal))
+test('#146 员工提案按完成单集触发，与 oracle 逐字段一致并可采纳立项', () => {
+  let fixture = null
+  for (let seed = 0; seed < 1000 && !fixture; seed++) {
+    let state = ok('initialize', { seed }).state
+    state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
+    const work = state.works[0]
+    const episode = work.episodes[0]
+    if (staffProposalHit(seed, 1, work.id, episode.id)) fixture = { seed, state, work, episode }
   }
-  assert.ok(hit, '8 周内应出现至少一次提案（seed 42 确定性）')
-  const currentWeek = state.company.week
-  assert.deepEqual(hit, generateProposal(seed, currentWeek, state.partners))
+  assert.ok(fixture, '应找到命中单集完成提案的确定性种子')
+  const { seed, state: before, work, episode } = fixture
+  const contributors = ['staff_ka', 'staff_dir']
+  for (const stage of before.works[0].episodes[0].stages) {
+    for (const item of stage.items) {
+      item.work_done = item.work_total
+      item.contributors = [...contributors]
+    }
+  }
+  const advanced = ok('advance_week', { state: before })
+  const proposal = advanced.state.market.proposal
+  assert.ok(proposal, '完成单集当周应生成员工提案')
+  const candidates = before.staff.filter((member) => contributors.includes(member.id))
+    .sort((a, b) => a.id.localeCompare(b.id))
+  const selected = candidates[staffProposalCandidateIndex(seed, 1, work.id, episode.id, candidates.length)]
+  assert.deepEqual(proposal, generateStaffProposal(seed, 1, work, episode, selected, before.partners))
+  assert.deepEqual(advanced.report.project_triggers, [{
+    kind: 'staff_proposal', work_id: work.id, episode_id: episode.id,
+    staff_id: selected.id, proposal_id: proposal.id,
+  }])
+  assert.equal(advanced.state.works[0].staff_proposal_checkpoint_mask, 1)
+  assert.deepEqual(ok('advance_week', { state: before }), advanced)
 
-  // 占用时刷新不重复堆叠：再推一周提案原样保留
-  state = ok('advance_week', { state }).state
-  assert.deepEqual(state.market.proposal, hit)
-
-  // 同种子重放：同路径得到同提案
-  let replay = ok('initialize', { seed }).state
-  for (let i = 0; i < currentWeek; i++) replay = ok('advance_week', { state: replay }).state
-  assert.deepEqual(replay.market.proposal, hit)
-})
-
-test('#146 提案采纳生成合法草稿并原子立项；拒绝清空槽位', () => {
-  const seed = 42
-  let state = ok('initialize', { seed }).state
-  state = ok('advance_week', { state }).state
-  state = ok('advance_week', { state }).state
-  assert.ok(state.market.proposal, '第 2 周应有提案（seed 42 确定性）')
-
-  // 采纳：草稿入自定槽、提案槽清空、draft_status=valid
-  const adopted = ok('adopt_proposal', { state })
+  const adopted = ok('adopt_proposal', { state: advanced.state })
   assert.equal(adopted.state.market.proposal, null)
-  assert.equal(adopted.state.market.custom_offer.id, adopted.offer_id)
+  assert.equal(adopted.state.market.custom_offer.id, proposal.id)
   assert.equal(adopted.state.market.custom_offer.draft_status, 'valid')
-  assert.equal(adopted.state.market.custom_offer.origin, 'custom')
+  assert.equal(adopted.state.market.custom_offer.staff_id, selected.id)
+  assert.equal(adopted.state.market.custom_offer.milestone_episode_id, episode.id)
+  const started = startWork({
+    state: funded(addIdleSupervisor(adopted.state)),
+    offer_id: adopted.offer_id, mode: 'committee', percent: 10,
+    committee_partner_ids: adopted.state.market.custom_offer.committee_candidates.slice(0, 2),
+  })
+  const proposedWork = started.state.works.find((entry) => entry.id === started.work_id)
+  assert.equal(proposedWork.offer.staff_id, selected.id)
+  assert.equal(proposedWork.offer.source_work_id, work.id)
 
-  // 采纳的草稿用真实候选走委员会模式原子立项
-  const cands = adopted.state.market.custom_offer.committee_candidates
-  assert.ok(cands.length >= 1)
-  const started = ok('start_work', { state: adopted.state, offer_id: adopted.offer_id, mode: 'committee',
-                                     percent: 10, committee_partner_ids: cands.slice(0, 2) })
-  assert.ok(started.work_id)
-  assert.equal(started.state.market.custom_offer, null)
-
-  // 拒绝：提案槽清空，自定槽不受影响
-  let s2 = ok('initialize', { seed }).state
-  s2 = ok('advance_week', { state: s2 }).state
-  s2 = ok('advance_week', { state: s2 }).state
-  const rejected = ok('reject_proposal', { state: s2 })
+  let expiryState = advanced.state
+  for (const pending of [...expiryState.events.pending]) {
+    expiryState = ok('view_event', { state: expiryState, work_id: pending.work_id, event_id: pending.event_id }).state
+    const current = expiryState.events.pending.find((event) =>
+      event.work_id === pending.work_id && event.event_id === pending.event_id)
+    const option = [...current.options].sort((a, b) => a.cost - b.cost || a.id.localeCompare(b.id))[0]
+    expiryState = ok('resolve_event', {
+      state: expiryState, work_id: pending.work_id, event_id: pending.event_id, option_id: option.id,
+    }).state
+  }
+  const expired = ok('advance_week', { state: expiryState })
+  assert.equal(expired.state.market.proposal, null, '未采纳提案只保留一周')
+  const rejected = ok('reject_proposal', { state: structuredClone(advanced.state) })
   assert.equal(rejected.state.market.proposal, null)
   assert.equal(rejected.state.market.custom_offer, null)
+})
+
+test('#146 委员会诉求按 50%/80% 检查，来源真实成员且每项目最多两次', () => {
+  const setProgress = (state, permille) => {
+    for (const item of allItems(state, 'work_01')) {
+      item.work_done = Math.floor(item.work_total * permille / 1000)
+      item.contributors = item.work_done > 0 ? ['staff_dir'] : []
+    }
+  }
+  const resolve = (state, event) => {
+    const viewed = ok('view_event', { state, work_id: event.work_id, event_id: event.event_id })
+    return ok('resolve_event', { state: viewed.state, work_id: event.work_id, event_id: event.event_id, option_id: 'decline' }).state
+  }
+  const build = (seed) => {
+    const initialized = funded(ok('initialize', { seed }).state)
+    return startWork({ state: initialized, offer_id: 'offer_01', mode: 'committee', percent: 10,
+                       committee_partner_ids: ['partner_tv'] }).state
+  }
+  const expectedAppeal = (seed, week, state, work, checkpoint, balance) => {
+    const committee = state.committees.find((entry) => entry.work_id === work.id)
+    const members = [...committee.members].sort((a, b) =>
+      a.partner_id.localeCompare(b.partner_id) || a.channel.localeCompare(b.channel))
+    const member = members[committeeAppealMemberIndex(seed, week, work.id, checkpoint, members.length)]
+    const partner = state.partners.find((entry) => entry.id === member.partner_id)
+    return generateCommitteeAppeal(seed, week, work, checkpoint, member, partner.name, balance)
+  }
+  let fixture = null
+  for (let seed = 0; seed < 2000 && !fixture; seed++) {
+    if (!committeeAppealHit(seed, 1, 'work_01', 0) || !committeeAppealHit(seed, 2, 'work_01', 1)) continue
+    let state = build(seed)
+    setProgress(state, 600)
+    const firstStateBefore = state
+    const firstWork = structuredClone(state.works[0])
+    const firstBalance = state.finance.balance
+    const first = ok('advance_week', { state })
+    const firstEvent = first.state.events.pending.find((event) => event.event_id.startsWith('committee_appeal_'))
+    if (!firstEvent) continue
+    assert.deepEqual(firstEvent, expectedAppeal(seed, 1, firstStateBefore, firstWork, 0, firstBalance))
+    state = resolve(first.state, firstEvent)
+    setProgress(state, 850)
+    const secondStateBefore = state
+    const secondWork = structuredClone(state.works[0])
+    const secondBalance = state.finance.balance
+    const second = ok('advance_week', { state })
+    const secondEvent = second.state.events.pending.find((event) => event.event_id.startsWith('committee_appeal_'))
+    if (!secondEvent) continue
+    assert.deepEqual(secondEvent, expectedAppeal(seed, 2, secondStateBefore, secondWork, 1, secondBalance))
+    state = resolve(second.state, secondEvent)
+    assert.equal(state.works[0].committee_appeal_count, 2)
+    assert.equal(state.works[0].committee_appeal_checkpoint_mask, 3)
+    setProgress(state, 900)
+    const third = ok('advance_week', { state })
+    assert.equal(third.state.works[0].committee_appeal_count, 2)
+    assert.equal(third.state.events.pending.some((event) => event.event_id.startsWith('committee_appeal_')), false)
+    fixture = { seed }
+  }
+  assert.ok(fixture, '应找到连续两次委员会诉求均命中且无事件阻塞的确定性种子')
+})
+
+test('#146 周工作量波动与 production oracle 逐坐标一致且同员工同周共享', () => {
+  const seed = 7
+  let state = ok('initialize', { seed }).state
+  state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
+  for (const member of state.staff) {
+    state = ok('assign_staff', { state, staff_id: member.id, work_id: 'work_01' }).state
+  }
+  const advanced = ok('advance_week', { state })
+  assert.deepEqual(ok('advance_week', { state }), advanced)
+  const assignments = advanced.report.works[0].assignments
+  assert.ok(assignments.length > 0)
+  const byStaff = new Map()
+  for (const assignment of assignments) {
+    const expected = weeklyWorkloadPermille(seed, state.week, 'work_01', assignment.staff_id)
+    assert.equal(assignment.workload_permille, expected)
+    assert.ok(expected >= WEEKLY_WORKLOAD_MIN_PERMILLE && expected <= WEEKLY_WORKLOAD_MAX_PERMILLE)
+    if (byStaff.has(assignment.staff_id)) assert.equal(assignment.workload_permille, byStaff.get(assignment.staff_id))
+    byStaff.set(assignment.staff_id, assignment.workload_permille)
+  }
+  assert.ok(byStaff.size > 1)
+})
+
+// ==================== #146：特殊商业机会与 meme 爆款 ====================
+
+test('#146 特殊商业机会按质量/热度/坐标触发，轮盘与收入锁定和 oracle 一致', () => {
+  const setProgress = (state, permille) => {
+    for (const item of allItems(state, 'work_01')) {
+      item.work_done = Math.floor(item.work_total * permille / 1000)
+      item.in_house_points = item.work_done
+      item.in_house_ability_centi_sum = item.work_done * 10000
+      item.contributors = ['staff_dir']
+    }
+  }
+  let fixture = null
+  for (let seed = 0; seed < 2000 && !fixture; seed++) {
+    let state = funded(ok('initialize', { seed }).state)
+    state = ok('start_work', { state, offer_id: 'offer_01', mode: 'committee', percent: 10,
+                              committee_partner_ids: ['partner_tv'] }).state
+    const work = state.works[0]
+    state.market.heat[work.offer.genre] = { level: 'boom', changed_week: 0 }
+    setProgress(state, 350)
+    const quality = Math.floor(finalQualityMilli(work, state.staff.find((member) => member.id === work.supervisor_staff_id)) / 1000)
+    const hits = specialCommercialHits(seed, 1, work, 0, quality, 3)
+    if (!specialCheckpointDue(work, 0, 1) || hits.length === 0) continue
+    const chosen = hits[specialRouletteIndex(seed, 1, work.id, 0, hits)]
+    fixture = { seed, state, work, hits, chosen, quality }
+  }
+  assert.ok(fixture, '应找到特殊商业机会命中的确定性种子')
+  const { seed, state: before, work, hits, chosen } = fixture
+  const advanced = ok('advance_week', { state: before })
+  const nextWork = advanced.state.works[0]
+  const offer = nextWork.special_commercial_offer
+  assert.ok(offer, '达标检查点应生成非阻塞机会')
+  assert.deepEqual(offer, generateSpecialCommercial(seed, 1, work, 0, chosen))
+  const typeIndex = SPECIAL_COMMERCIAL_TERMS.findIndex((term) => term.type === chosen.type)
+  assert.equal(nextWork.special_commercial_type_mask, 1 << typeIndex)
+  assert.equal(nextWork.special_commercial_checkpoint_mask, 1)
+  assert.deepEqual(advanced.report.project_triggers.find((entry) => entry.kind === 'special_commercial'),
+    { kind: 'special_commercial', work_id: work.id, offer })
+  assert.deepEqual(ok('special_commercial_offers', { state: advanced.state }).offers,
+    [{ work_id: work.id, offer }])
+  assert.deepEqual(ok('advance_week', { state: before }), advanced)
+
+  const balanceBefore = advanced.state.finance.balance
+  const accepted = ok('respond_special_commercial', { state: advanced.state, work_id: work.id, accept: true })
+  assert.equal(accepted.state.finance.balance, balanceBefore - offer.upfront_cost)
+  assert.equal(accepted.state.works[0].special_commercial_offer, undefined)
+  const contract = accepted.state.works[0].special_commercial_contracts[0]
+  assert.deepEqual(contract.offer, offer)
+  assert.equal(contract.prepay_paid, offer.upfront_cost)
+  const specialItem = allItems(accepted.state, work.id).find((item) => item.id === contract.item_id)
+  assert.equal(specialItem.work_total, offer.work_points)
+  assert.equal(specialItem.quality_weight_permille, 0)
+  for (const item of allItems(accepted.state, work.id)) item.work_done = item.work_total
+  let ready = accepted.state
+  for (const pending of [...ready.events.pending]) {
+    ready = ok('view_event', { state: ready, work_id: pending.work_id, event_id: pending.event_id }).state
+    const current = ready.events.pending.find((event) =>
+      event.work_id === pending.work_id && event.event_id === pending.event_id)
+    const option = [...current.options].sort((a, b) => a.cost - b.cost || a.id.localeCompare(b.id))[0]
+    ready = ok('resolve_event', {
+      state: ready, work_id: pending.work_id, event_id: pending.event_id, option_id: option.id,
+    }).state
+  }
+  const delivered = ok('deliver_work', { state: ready, work_id: work.id })
+  assert.equal(delivered.report.special_commercial[0].fulfillment, 'fulfilled')
+  assert.equal(delivered.report.special_commercial_revenue,
+    Math.floor(offer.revenue * (1000 + offer.heat_bonus_permille) / 1000))
+  assert.equal(delivered.report.channels.reduce((sum, channel) => sum + channel.revenue, 0),
+    delivered.report.commercial_revenue)
+  assert.equal(delivered.report.channels.reduce((sum, channel) => sum + channel.company_received, 0),
+    delivered.report.commercial_share + delivered.report.bd_revenue)
+  assert.equal(delivered.state.finance.balance,
+    delivered.state.finance.opening_funds + delivered.state.finance.entries.reduce((sum, entry) => sum + entry.amount, 0))
+  assert.equal(ok('validate_state', { state: delivered.state }).valid, true)
+})
+
+test('#146 meme 仅在原创短篇交付时按坐标爆款，并在 BD 分账前乘以五', () => {
+  const deliver = (seed, style) => {
+    let state = ok('initialize', { seed }).state
+    state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
+    Object.assign(state.works[0].offer, { origin: 'custom', source: 'original', style, scale: 'short' })
+    for (const item of allItems(state, 'work_01')) item.work_done = item.work_total
+    return ok('deliver_work', { state, work_id: 'work_01' })
+  }
+  let hitSeed = null
+  let missSeed = null
+  for (let seed = 0; seed < 1000 && (hitSeed === null || missSeed === null); seed++) {
+    if (memeHit(seed, 0, 'work_01')) hitSeed ??= seed
+    else missSeed ??= seed
+  }
+  assert.notEqual(hitSeed, null)
+  assert.notEqual(missSeed, null)
+  const normalHit = deliver(hitSeed, 'normal')
+  const viral = deliver(hitSeed, 'meme')
+  assert.equal(viral.report.meme_hit, true)
+  assert.equal(viral.report.meme_multiplier, 5)
+  assert.equal(viral.report.commercial_revenue, normalHit.report.commercial_revenue * 5)
+  assert.equal(viral.report.bd_gross, normalHit.report.bd_gross * 5)
+  assert.equal(viral.state.company.reputation, normalHit.state.company.reputation)
+  const normalMiss = deliver(missSeed, 'normal')
+  const memeMiss = deliver(missSeed, 'meme')
+  assert.equal(memeMiss.report.meme_hit, false)
+  assert.equal(memeMiss.report.commercial_revenue, normalMiss.report.commercial_revenue)
 })
 
 // ==================== #147：WorkPlan 外包与加班进入真实周结算 ====================

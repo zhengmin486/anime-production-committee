@@ -49,6 +49,9 @@ GrowthResult apply_growth(Staff& staff, const std::array<int, kAbilityCount>& ex
 bool reveal_next_potential(Staff& staff);
 
 // ---- 分派 ----
+inline constexpr int kWeeklyWorkloadMinPermille = 900;
+inline constexpr int kWeeklyWorkloadMaxPermille = 1100;
+
 struct ItemAssignment {
     std::string work_id;
     std::string item_id;
@@ -56,7 +59,9 @@ struct ItemAssignment {
     std::string stage_key;       // 公共制作填空串
     std::string staff_id;
     std::string ability;         // 该工作项驱动能力
-    int points = 0;              // 本周投入该工作项的点数（已受工序周产能上限约束）
+    int points = 0;              // 本周实际投入该工作项的点数
+    int planned_points = 0;      // 未施加周波动前的计划点数
+    int workload_permille = 1000;
 };
 
 struct ItemCandidate {
@@ -73,7 +78,8 @@ struct ItemCandidate {
 bool is_unlocked(const Project& work, const WorkItem& item);
 std::vector<ItemCandidate> order_candidates(const Project& work);
 // team_permille：团队级系数（监督换项目的团队磨合），默认 1000 表示无惩罚。
-std::vector<ItemAssignment> allocate(const Project& work, const std::vector<const Staff*>& staff, int team_permille = 1000);
+std::vector<ItemAssignment> allocate(const Project& work, const std::vector<const Staff*>& staff,
+                                     int team_permille, std::uint32_t seed, int week);
 
 // ---- 产出与质量 ----
 inline constexpr int kQualityMax = 105;

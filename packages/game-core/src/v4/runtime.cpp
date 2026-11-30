@@ -990,16 +990,26 @@ constexpr int kOfferBudgetMaxPermille = 1100;
 constexpr int kOfferDurationDeltaWeeks = 2;   // DEC-PROD-006：工期 ±2 周
 constexpr int kOfferWorkloadMinPermille = 920; // DEC-PROD-006：工作量 ±8%
 constexpr int kOfferWorkloadMaxPermille = 1080;
-// #146：外部提案槽每周生成概率 [PLACEHOLDER]（待 #59/M7 标定）；purpose 见 purpose_proposal_gen。
-constexpr int kProposalChancePercent = 40;
+constexpr int kHeatUpdatePeriodWeeks = 4;       // [PLACEHOLDER] 热度长期更新周期
+constexpr int kHeatChangeChancePercent = 30;    // [PLACEHOLDER] 每个题材独立变化概率
+constexpr int kIpVisitBaseChancePermille = 50;  // [PLACEHOLDER] IP 上门基础概率
+constexpr int kIpVisitMaxChancePermille = 150;
+constexpr int kIpAudienceBonusPermille = 1500;  // [PLACEHOLDER] IP 自带上客与商业加成
+constexpr int kIpCommercialBonusPermille = 1500;
 
-const char* const kOfferGenres[6] = {"action", "fantasy", "scifi", "daily", "idol", "sports"};
+const char* const kOfferGenres[9] = {"action", "fantasy", "scifi", "daily", "idol", "sports",
+                                    "drama", "family", "romance"};
+constexpr int kOfferGenreCount = 9;
 // 非 TV 蓝图尚未注册；生成器暂只产出可立项的 TV 企划，规模词表仍保留给其他来源。
 const char* const kGeneratedOfferScales[1] = {"tv"};
 
 std::uint32_t purpose_offer_gen() { return kernel::hash_text("offer_gen"); }
-// #146：外部提案槽的抽取 purpose，与 scripts/lib/market-oracle.mjs 的 PURPOSE.proposal_gen 同名同值。
-std::uint32_t purpose_proposal_gen() { return kernel::hash_text("proposal_gen"); }
+std::uint32_t purpose_heat_update() { return kernel::hash_text("heat_update"); }
+std::uint32_t purpose_ip_visit() { return kernel::hash_text("ip_visit"); }
+std::uint32_t purpose_ip_theme() { return kernel::hash_text("ip_theme"); }
+// 员工提案与委员会诉求坐标，与 scripts/lib/event-trigger-oracle.mjs 同名同值。
+std::uint32_t purpose_staff_proposal() { return kernel::hash_text("staff_proposal"); }
+std::uint32_t purpose_committee_appeal() { return kernel::hash_text("committee_appeal"); }
 
 int episode_count_of_scale(const std::string& scale) {
     if (scale == "short") return 1;
@@ -1008,33 +1018,71 @@ int episode_count_of_scale(const std::string& scale) {
     return 10;
 }
 
+int heat_level_index(const Json& heat, const std::string& genre) {
+    if (!heat.is_object() || !heat.contains(genre) || !heat.at(genre).is_object()) return 1;
+    const std::string level = heat.at(genre).value("level", std::string("mid"));
+    if (level == "low") return 0;
+    if (level == "high") return 2;
+    if (level == "boom") return 3;
+    return 1;
+}
+
+// [PLACEHOLDER] 热度供给权重；所有题材保底可出，低热度不会被完全屏蔽。
+int heat_supply_weight(const Json& heat, const std::string& genre) {
+    constexpr int kWeights[4] = {650, 1000, 1450, 2100};
+    return kWeights[heat_level_index(heat, genre)];
+}
+
+std::string weighted_offer_genre(std::uint32_t roll, const Json& heat) {
+    int total = 0;
+    for (const char* genre : kOfferGenres) total += heat_supply_weight(heat, genre);
+    std::uint32_t cursor = roll % static_cast<std::uint32_t>(total);
+    for (const char* genre : kOfferGenres) {
+        const int weight = heat_supply_weight(heat, genre);
+        if (cursor < static_cast<std::uint32_t>(weight)) return genre;
+        cursor -= static_cast<std::uint32_t>(weight);
+    }
+    return kOfferGenres[kOfferGenreCount - 1];
+}
+
 // 候选内子坐标 index*16+k（k=0..15），与 oracle generateOffer 逐位一致。
 Json generate_offer(std::uint32_t seed, int week, int index, const std::string& source_type,
-                    int reputation_cap = 120) {
+                    int reputation_cap = 120, const Json& heat = Json::object()) {
     const auto sub = [&](int k) {
         return kernel::draw(seed, week, kernel::Stream::market, purpose_offer_gen(),
                             static_cast<std::uint32_t>(index * 16 + k));
     };
-    const std::string genre = kOfferGenres[sub(0) % 6];
+    const std::string genre = weighted_offer_genre(sub(0), heat);
     const std::string scale = kGeneratedOfferScales[0];
     const int budget_permille = kOfferBudgetMinPermille + static_cast<int>(sub(1) % static_cast<std::uint32_t>(kOfferBudgetMaxPermille - kOfferBudgetMinPermille + 1));
     const std::int64_t budget = (170000000LL * budget_permille + 500) / 1000;
     const int duration_weeks = 52 + static_cast<int>(sub(2) % static_cast<std::uint32_t>(kOfferDurationDeltaWeeks * 2 + 1)) - kOfferDurationDeltaWeeks;
     const int workload_scale_permille = kOfferWorkloadMinPermille + static_cast<int>(sub(3) % static_cast<std::uint32_t>(kOfferWorkloadMaxPermille - kOfferWorkloadMinPermille + 1));
-    const int deposit_rate = source_type == "ip_visit" ? kDepositIpPermille : kDepositTvSmallPermille;
+    const bool is_ip = source_type == "ip_visit";
+    const int deposit_rate = is_ip ? kDepositIpPermille : kDepositTvSmallPermille;
     const std::string id = "offer_" + hex32(purpose_offer_gen()) + "_" + std::to_string(week) + "_" + std::to_string(index);
+    const char* const kIpThemes[3] = {"Anime", "Game", "Novel"};
+    const std::string ip_theme = kIpThemes[sub(9) % 3];
+    const std::string ip_id = is_ip ? "ip_" + hex32(purpose_ip_theme()) + "_" + std::to_string(week) + "_" + std::to_string(index) : "";
+    const int audience_bonus = is_ip ? kIpAudienceBonusPermille : 1000;
+    const int commercial_bonus = is_ip ? kIpCommercialBonusPermille : 1000;
     // 渠道比例沿用原创草稿占位基线，待 #59/M7 标定。
-    const auto potential = [budget](int permille) { return budget * permille / 1000; };
+    const auto potential = [budget, audience_bonus](int permille) {
+        return budget * permille / 1000 * audience_bonus / 1000;
+    };
+    const std::string name = (is_ip ? ip_theme + "_" : "") + genre + "_" + scale + "_" + std::to_string(week) + "_" + std::to_string(index);
+    const int audience_base = (1000 + static_cast<int>(sub(5) % 9000)) * audience_bonus / 1000;
+    const int commercial_potential = std::min(100, static_cast<int>((static_cast<std::int64_t>(sub(6) % 101) * commercial_bonus) / 1000));
     return Json{{"id", id},
-                {"name", genre + "_" + scale + "_" + std::to_string(week) + "_" + std::to_string(index)},
+                {"name", name},
                 {"source", "market"},
                 {"genre", genre},
                 {"scale", scale},
                 {"contract_budget", budget},
                 {"duration_weeks", duration_weeks},
                 {"target_quality", 65},
-                {"audience_base", 1000 + static_cast<int>(sub(5) % 9000)},
-                {"commercial_potential", static_cast<int>(sub(6) % 101)},
+                {"audience_base", audience_base},
+                {"commercial_potential", commercial_potential},
                 {"channel_potentials", Json{{"domestic_streaming", potential(2000)},
                                             {"overseas", potential(1200)},
                                             {"merchandise", potential(1000)},
@@ -1052,6 +1100,7 @@ Json generate_offer(std::uint32_t seed, int week, int index, const std::string& 
                 {"origin", "market"},
                 {"style", "standard"},
                 {"offer_source_type", source_type},
+                {"ip_id", is_ip ? Json(ip_id) : Json(nullptr)},
                 {"deposit_basis", budget},
                 {"deposit_rate_permille", deposit_rate},
                 {"deposit_amount", (budget / 1000) * deposit_rate + (budget % 1000) * deposit_rate / 1000},
@@ -1061,20 +1110,18 @@ Json generate_offer(std::uint32_t seed, int week, int index, const std::string& 
                 {"deposit_paid", 0}};
 }
 
-// #146：外部提案生成（weekly_market_step 消费）。字段形状与 create_custom_offer 的原创草稿一致，
-// 采纳后可直接走 start_work 委员会模式；规模/预算沿用草稿基线，[PLACEHOLDER] 内容样本待 #59 标定。
-// 坐标：stream=market，purpose=hash('proposal_gen')，候选内子坐标 k（k=0..7）。
-Json generate_proposal(std::uint32_t seed, int week, const Json& partners) {
+// 员工提案只在单集完成后触发；内容坐标与触发判定共用同一 purpose，避免按数组顺序抽签。
+Json generate_staff_proposal(std::uint32_t seed, int week, const Project& work, const Episode& episode,
+                             const Json& staff, const Json& partners) {
+    const std::string purpose_text = work.id + "|staff_proposal|" + episode.id;
+    const std::uint32_t purpose = kernel::hash_text(purpose_text);
     const auto sub = [&](int k) {
-        return kernel::draw(seed, week, kernel::Stream::market, purpose_proposal_gen(), static_cast<std::uint32_t>(k));
+        return kernel::draw(seed, week, kernel::Stream::event, purpose, static_cast<std::uint32_t>(k));
     };
-    const std::string genre = kOfferGenres[sub(1) % 6];
-    const char* const kProposalScales[4] = {"ova", "short", "tv", "movie"};
-    const std::string scale = kProposalScales[sub(2) % 4];
-    const char* const kProposalSources[4] = {"manga", "light_novel", "game", "original"};
-    const std::string source = kProposalSources[sub(3) % 4];
-    const char* const kProposalStyles[3] = {"normal", "meme", "ai"};
-    const std::string style = kProposalStyles[sub(4) % 3];
+    const char* const kStyles[3] = {"normal", "meme", "ai"};
+    const std::string style = kStyles[sub(2) % 3];
+    const std::string scale = work.offer.value("scale", std::string("tv"));
+    const std::string genre = work.offer.value("genre", std::string("original"));
     const std::int64_t budget = draft_budget(scale);
     const int weeks = draft_weeks(scale);
     const auto potential = [budget](int permille) { return budget * permille / 1000; };
@@ -1087,13 +1134,21 @@ Json generate_proposal(std::uint32_t seed, int week, const Json& partners) {
             committee_candidates.push_back(partner.at("id"));
         }
     }
-    return Json{{"id", "proposal_" + hex32(purpose_proposal_gen()) + "_" + std::to_string(week)},
-                {"name", genre + "_proposal_" + std::to_string(week)},
-                {"source", source},
+    const std::string staff_id = staff.at("id").get<std::string>();
+    const std::string staff_name = staff.at("name").get<std::string>();
+    return Json{{"id", "proposal_staff_" + hex32(purpose)},
+                {"name", staff_name + "的原创提案·" + genre},
+                {"source", "original"},
                 {"scale", scale},
                 {"style", style},
                 {"genre", "original"},
                 {"origin", "custom"},
+                {"offer_source_type", "staff_proposal"},
+                {"staff_id", staff_id},
+                {"staff_name", staff_name},
+                {"staff_role", staff.at("role").get<std::string>()},
+                {"source_work_id", work.id},
+                {"milestone_episode_id", episode.id},
                 {"draft_status", "pending"},
                 {"created_week", week},
                 {"contract_budget", budget},
@@ -1102,13 +1157,13 @@ Json generate_proposal(std::uint32_t seed, int week, const Json& partners) {
                 {"audience_base", 0},
                 {"commercial_potential", 0},
                 {"blueprint_id", "tv_standard"},
-                {"episode_count", 10},
+                {"episode_count", episode_count_of_scale(scale)},
                 {"workload_scale_permille", 1000},
                 {"deposit_basis", budget},
                 {"deposit_rate_permille", kDepositRegularPermille},
                 {"deposit_amount", (budget / 1000) * kDepositRegularPermille +
                                    (budget % 1000) * kDepositRegularPermille / 1000},
-                {"expires_week", kMaxWeek},
+                {"expires_week", week + 1},
                 {"locked_until", nullptr},
                 {"lock_used", false},
                 {"deposit_paid", 0},
@@ -1171,10 +1226,46 @@ bool offer_in_lock(const Json& offer, int week) {
            week < offer.at("locked_until").get<int>();
 }
 
-// 周结算市场步（开局边界）：先释放到期锁定（定金不退），再自然过期（锁定期内受保护），
-// 最后补满空槽——不是清空重抽，存活企划逐字段不变。
-Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int reputation, const Json& partners) {
+// [PLACEHOLDER] 每 4 周检查一次，每个题材至多移动一档；作品交付越多，市场热度变化越快。
+Json update_market_heat(const Json& market, std::uint32_t seed, int week, int completed_works) {
+    Json heat = market.contains("heat") && market.at("heat").is_object() ? market.at("heat") : Json::object();
+    const char* const kLevels[4] = {"low", "mid", "high", "boom"};
+    const int chance = std::min(50, kHeatChangeChancePercent + completed_works * 2);
+    for (const char* genre : kOfferGenres) {
+        Json entry = heat.contains(genre) && heat.at(genre).is_object()
+                         ? heat.at(genre)
+                         : Json{{"level", "mid"}, {"changed_week", 0}};
+        const int changed_week = entry.contains("changed_week") && entry.at("changed_week").is_number_integer()
+                                     ? entry.at("changed_week").get<int>()
+                                     : 0;
+        if (week % kHeatUpdatePeriodWeeks == 0 && week >= changed_week + kHeatUpdatePeriodWeeks) {
+            const std::uint32_t purpose = kernel::hash_text(std::string(genre) + "|heat_update");
+            const bool changes = kernel::draw_below(seed, week, kernel::Stream::market, purpose, 0, 100) <
+                                 static_cast<std::uint32_t>(chance);
+            if (changes) {
+                const int current = heat_level_index(Json{{genre, entry}}, genre);
+                const int direction = static_cast<int>(kernel::draw_below(
+                    seed, week, kernel::Stream::market, purpose, 1, 2));
+                int next = current;
+                if (direction == 0 && current > 0) --next;
+                if (direction == 1 && current < 3) ++next;
+                if (next != current) {
+                    entry["level"] = kLevels[next];
+                    entry["changed_week"] = week;
+                }
+            }
+        }
+        heat[genre] = std::move(entry);
+    }
+    return heat;
+}
+
+// 周结算市场步（开局边界）：先更新热度，再释放到期锁定、自然过期、补充空槽。
+// 存活企划逐字段不变；IP 上门与普通企划共用四槽，不额外占槽。
+Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int reputation,
+                        int completed_works) {
     Json next = market;
+    next["heat"] = update_market_heat(market, seed, week, completed_works);
     Json slots = Json::array();
     if (market.contains("slots") && market.at("slots").is_array()) {
         for (const auto& offer : market.at("slots")) {
@@ -1190,24 +1281,313 @@ Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int re
         if (offer.value("min_reputation", 0) <= reputation) ++acceptable;
     }
     const int free = std::max(0, kMarketCap - static_cast<int>(slots.size()));
+    const int ip_chance = std::min(kIpVisitMaxChancePermille,
+                                   kIpVisitBaseChancePermille + completed_works * 10);
     for (int i = 0; i < free; ++i) {
         const int cap = acceptable < kMinimumAcceptableOffers ? reputation : 120;
-        slots.push_back(generate_offer(seed, week, i, "market", cap));
+        const bool ip_visit = kernel::draw_below(seed, week, kernel::Stream::market,
+                                                 purpose_ip_visit(), static_cast<std::uint32_t>(i),
+                                                 1000) < static_cast<std::uint32_t>(ip_chance);
+        slots.push_back(generate_offer(seed, week, i, ip_visit ? "ip_visit" : "market", cap,
+                                       next.at("heat")));
         if (cap <= reputation) ++acceptable;
     }
     next["slots"] = std::move(slots);
     next["refresh_week"] = week;
-    // #146：外部提案槽——占用时保留既有提案（不重复堆叠）；空槽按坐标确定性抽取，
-    // 未命中时显式落 nullptr（"本周期无提案"）。采纳/拒绝命令复用既有语义。
-    if (!market.contains("proposal") || !market.at("proposal").is_object()) {
-        const std::uint32_t roll = kernel::draw(seed, week, kernel::Stream::market, purpose_proposal_gen(), 0);
-        if (static_cast<int>(roll % 100) < kProposalChancePercent) {
-            next["proposal"] = generate_proposal(seed, week, partners);
-        } else {
-            next["proposal"] = nullptr;
-        }
+    if (next.contains("proposal") && next.at("proposal").is_object() &&
+        week >= next.at("proposal").value("expires_week", kMaxWeek)) {
+        next["proposal"] = nullptr;
     }
     return next;
+}
+
+bool episode_complete(const Episode& episode) {
+    if (episode.stages.empty()) return false;
+    for (const auto& stage : episode.stages) {
+        for (const auto& item : stage.items) {
+            if (item.work_done < item.work_total) return false;
+        }
+    }
+    return true;
+}
+
+void trigger_staff_proposal(GameState& state, Project& work, int week, Json& report) {
+    if (work.status != "producing" || state.company.week + 1 >= work.deadline_week) return;
+    if (state.market.contains("proposal") && state.market.at("proposal").is_object()) return;
+    if (work.episodes.size() >= 32U) return;
+    for (std::size_t index = 0; index < work.episodes.size(); ++index) {
+        const auto bit = std::uint32_t{1} << index;
+        if ((work.staff_proposal_checkpoint_mask & bit) != 0) continue;
+        const Episode& episode = work.episodes[index];
+        if (!episode_complete(episode)) continue;
+        std::set<std::string> contributors;
+        for (const auto& stage : episode.stages) {
+            for (const auto& item : stage.items) {
+                contributors.insert(item.contributors.begin(), item.contributors.end());
+            }
+        }
+        std::vector<const Staff*> candidates;
+        for (const auto& member : state.staff) {
+            if (contributors.count(member.id) != 0) candidates.push_back(&member);
+        }
+        std::sort(candidates.begin(), candidates.end(), [](const Staff* a, const Staff* b) { return a->id < b->id; });
+        if (candidates.empty()) continue;
+        const std::uint32_t purpose = kernel::hash_text(work.id + "|staff_proposal|" + episode.id);
+        work.staff_proposal_checkpoint_mask |= bit;
+        const bool hit = kernel::draw_below(state.seed, week, kernel::Stream::event, purpose, 0, 100) < 25;
+        if (!hit) break;
+        const auto selected = candidates[static_cast<std::size_t>(
+            kernel::draw_below(state.seed, week, kernel::Stream::event, purpose, 1,
+                               static_cast<std::uint32_t>(candidates.size())))];
+        Json proposal = generate_staff_proposal(state.seed, week, work, episode, Json(*selected), state.partners);
+        state.market["proposal"] = std::move(proposal);
+        report.push_back(Json{{"kind", "staff_proposal"},
+                              {"work_id", work.id},
+                              {"episode_id", episode.id},
+                              {"staff_id", selected->id},
+                              {"proposal_id", state.market.at("proposal").at("id")}});
+        break;
+    }
+}
+
+int production_progress_permille(const Project& work) {
+    std::int64_t total = 0;
+    std::int64_t done = 0;
+    walk_items(work, [&](const WorkItem& item) {
+        total += item.work_total;
+        done += item.work_done;
+    });
+    if (total <= 0) return 0;
+    return static_cast<int>(std::min<std::int64_t>(1000, done * 1000 / total));
+}
+
+void trigger_committee_appeal(GameState& state, Project& work, int week, Json& report) {
+    if (work.status != "producing" || work.mode != "committee" || work.committee_appeal_count >= 2) return;
+    if (state.company.week + 1 >= work.deadline_week) return;
+    for (const auto& pending : state.events.pending) {
+        if (pending.work_id == work.id) return;
+    }
+    const int progress = production_progress_permille(work);
+    constexpr int kThresholds[2] = {500, 800};
+    constexpr int kChances[2] = {45, 60};
+    for (int checkpoint = 0; checkpoint < 2; ++checkpoint) {
+        const auto bit = std::uint32_t{1} << checkpoint;
+        if ((work.committee_appeal_checkpoint_mask & bit) != 0) continue;
+        if (progress < kThresholds[checkpoint]) continue;
+        const std::uint32_t purpose =
+            kernel::hash_text(work.id + "|committee_appeal|" + std::to_string(checkpoint));
+        work.committee_appeal_checkpoint_mask |= bit;
+        const bool hit = kernel::draw_below(state.seed, week, kernel::Stream::event, purpose, 0, 100) <
+                         static_cast<std::uint32_t>(kChances[checkpoint]);
+        if (!hit) break;
+        const Json* committee = nullptr;
+        for (const auto& candidate : state.committees) {
+            if (candidate.is_object() && candidate.value("id", std::string{}) == work.committee_id.value_or("")) {
+                committee = &candidate;
+                break;
+            }
+        }
+        if (committee == nullptr || !committee->contains("members") || !committee->at("members").is_array()) break;
+        std::vector<Json> members;
+        for (const auto& member : committee->at("members")) {
+            if (member.is_object() && member.value("partner_id", std::string{}).empty() == false) members.push_back(member);
+        }
+        if (members.empty()) break;
+        std::sort(members.begin(), members.end(), [](const Json& a, const Json& b) {
+            const std::string a_id = a.value("partner_id", std::string{});
+            const std::string b_id = b.value("partner_id", std::string{});
+            if (a_id != b_id) return a_id < b_id;
+            return a.value("channel", std::string{}) < b.value("channel", std::string{});
+        });
+        const Json& member = members[static_cast<std::size_t>(
+            kernel::draw_below(state.seed, week, kernel::Stream::event, purpose, 1,
+                               static_cast<std::uint32_t>(members.size())))];
+        const std::string partner_id = member.at("partner_id").get<std::string>();
+        const std::string channel = member.value("channel", std::string("tv"));
+        std::string partner_name = partner_id;
+        for (const auto& partner : state.partners) {
+            if (partner.is_object() && partner.value("id", std::string{}) == partner_id) {
+                partner_name = partner.value("name", partner_name);
+                break;
+            }
+        }
+        const std::string event_id = "committee_appeal_" + hex32(purpose);
+        const std::int64_t requested_cost = std::max<std::int64_t>(1, work.offer.value("contract_budget", std::int64_t{0}) / 100);
+        const int cost = static_cast<int>(std::min<std::int64_t>(state.finance.balance, requested_cost));
+        PendingEvent pending;
+        pending.event_id = event_id;
+        pending.name = partner_name + "的中期诉求";
+        pending.work_id = work.id;
+        pending.triggered_week = week;
+        pending.expires_week = week + 1;
+        pending.cooldown_weeks = 0;
+        pending.once_per_project = false;
+        pending.viewed = false;
+        pending.timeout_option_id = "decline";
+        pending.escalated = false;
+        EventOptionView compromise;
+        compromise.id = "compromise";
+        compromise.label = "妥协并承担追加制作";
+        compromise.kind = "accept";
+        compromise.risk_hint = "消耗现金并略微拉低质量，但稳住委员会合作预期";
+        compromise.cost = cost;
+        compromise.effects = {{"project", "quality", "", -2}, {"instant", "morale", "", 6}};
+        EventOptionView decline;
+        decline.id = "decline";
+        decline.label = "拒绝追加要求";
+        decline.kind = "decline";
+        decline.risk_hint = "保留创作方向，但项目团队士气下降";
+        decline.cost = 0;
+        decline.effects = {{"instant", "morale", "", -6}};
+        EventOptionView abandon;
+        abandon.id = "abandon";
+        abandon.label = "搁置诉求";
+        abandon.kind = "abandon";
+        abandon.risk_hint = "不处理追加要求，委员会与团队关系继续恶化";
+        abandon.cost = 0;
+        abandon.effects = {{"instant", "morale", "", -8}};
+        pending.options = {compromise, decline, abandon};
+        state.events.pending.push_back(std::move(pending));
+        ++work.committee_appeal_count;
+        report.push_back(Json{{"kind", "committee_appeal"},
+                              {"work_id", work.id},
+                              {"event_id", event_id},
+                              {"partner_id", partner_id},
+                              {"channel", channel},
+                              {"checkpoint", checkpoint}});
+        break;
+    }
+}
+
+struct SpecialCommercialTerm {
+    const char* type;
+    const char* name;
+    int quality_threshold;
+    int tier;
+    int heat_tier;
+    int chance_permille;
+    int roulette_weight;
+    std::int64_t upfront_cost;
+    std::int64_t revenue_min;
+    std::int64_t revenue_max;
+    int work_points;
+    int work_weeks;
+    int heat_bonus_permille;
+};
+
+constexpr SpecialCommercialTerm kSpecialCommercialTerms[] = {
+    {"brand", "品牌联名", 62, 1, 0, 350, 30, 3000000, 8000000, 14000000, 250, 4, 0},
+    {"event", "活动演出", 70, 2, 1, 280, 25, 6000000, 15000000, 26000000, 400, 6, 0},
+    {"screening", "先行上映", 75, 2, 2, 220, 20, 10000000, 22000000, 38000000, 600, 6, 100},
+    {"game", "游戏联动", 78, 3, 2, 180, 15, 12000000, 30000000, 55000000, 800, 8, 0},
+    {"pachinko", "弹珠机联动", 80, 4, 3, 120, 10, 15000000, 45000000, 85000000, 900, 10, 0},
+};
+
+bool special_checkpoint_due(const Project& work, int checkpoint, int week) {
+    const std::string scale = work.offer.value("scale", std::string{});
+    int count = 0;
+    if (scale == "ova") count = 1;
+    else if (scale == "short") count = 2;
+    else if (scale == "movie") count = 2;
+    else count = work.offer.value("episode_count", 0) > 12 ? 4 : 3;
+    if (checkpoint >= count) return false;
+    if (scale == "movie") {
+        return checkpoint == 0 ? production_progress_permille(work) >= 600 : week >= work.deadline_week - 1;
+    }
+    const int progress = production_progress_permille(work);
+    constexpr int kTvThresholds[4] = {300, 450, 600, 750};
+    constexpr int kShortThresholds[4] = {400, 600, 750, 900};
+    const int threshold = scale == "short" ? kShortThresholds[checkpoint] : kTvThresholds[checkpoint];
+    return progress >= threshold;
+}
+
+Json generate_special_commercial(GameState& state, const Project& work, int week, int checkpoint,
+                                 const SpecialCommercialTerm& term) {
+    const std::uint32_t purpose = kernel::hash_text(work.id + "|special_commercial|" +
+                                                    std::to_string(checkpoint) + "|" + term.type);
+    const auto range = static_cast<std::uint32_t>(term.revenue_max - term.revenue_min + 1);
+    const std::int64_t revenue = term.revenue_min + kernel::draw_below(
+        state.seed, week, kernel::Stream::event, purpose, 0, range);
+    return Json{{"id", "special_" + hex32(purpose)},
+                {"type", term.type},
+                {"name", term.name},
+                {"quality_threshold", term.quality_threshold},
+                {"tier", term.tier},
+                {"heat_tier", term.heat_tier},
+                {"chance_permille", term.chance_permille},
+                {"upfront_cost", term.upfront_cost},
+                {"revenue", revenue},
+                {"revenue_min", term.revenue_min},
+                {"revenue_max", term.revenue_max},
+                {"work_points", term.work_points},
+                {"work_weeks", term.work_weeks},
+                {"grace_weeks", 2},
+                {"heat_bonus_permille", term.heat_bonus_permille},
+                {"checkpoint", checkpoint},
+                {"offered_week", week},
+                {"expires_week", week + 1}};
+}
+
+void trigger_special_commercial(GameState& state, Project& work, int week, Json& report) {
+    if (work.status != "producing" || work.mode != "committee" || state.company.week + 1 >= work.deadline_week) return;
+    if (work.special_commercial_offer) return;
+    const std::string genre = work.offer.value("genre", std::string{});
+    const Staff* supervisor = nullptr;
+    if (work.supervisor_staff_id) {
+        for (const auto& member : state.staff) {
+            if (member.id == *work.supervisor_staff_id) supervisor = &member;
+        }
+    }
+    const int quality = kernel::final_quality_milli(work, supervisor) / 1000;
+    const int heat = heat_level_index(state.market, genre);
+    for (int checkpoint = 0; checkpoint < 4; ++checkpoint) {
+        const auto bit = std::uint32_t{1} << checkpoint;
+        if ((work.special_commercial_checkpoint_mask & bit) != 0 ||
+            !special_checkpoint_due(work, checkpoint, week)) continue;
+        std::vector<const SpecialCommercialTerm*> hits;
+        for (const auto& term : kSpecialCommercialTerms) {
+            if (quality < term.quality_threshold || heat < term.heat_tier) continue;
+            if ((work.special_commercial_type_mask & (std::uint32_t{1} << (&term - kSpecialCommercialTerms))) != 0) continue;
+            const std::uint32_t purpose = kernel::hash_text(work.id + "|special_commercial|" +
+                                                            std::to_string(checkpoint) + "|" + term.type);
+            if (kernel::draw_below(state.seed, week, kernel::Stream::event, purpose, 0, 1000) <
+                static_cast<std::uint32_t>(term.chance_permille)) hits.push_back(&term);
+        }
+        work.special_commercial_checkpoint_mask |= bit;
+        if (hits.empty()) break;
+        int total_weight = 0;
+        for (const auto* term : hits) total_weight += term->roulette_weight;
+        const std::uint32_t ticket = kernel::draw_below(
+            state.seed, week, kernel::Stream::event,
+            kernel::hash_text(work.id + "|special_commercial|" + std::to_string(checkpoint) + "|opp_roulette"),
+            0, static_cast<std::uint32_t>(total_weight));
+        const SpecialCommercialTerm* chosen = hits.front();
+        int cumulative = 0;
+        for (const auto* term : hits) {
+            cumulative += term->roulette_weight;
+            if (ticket < static_cast<std::uint32_t>(cumulative)) {
+                chosen = term;
+                break;
+            }
+        }
+        Json offer = generate_special_commercial(state, work, week, checkpoint, *chosen);
+        work.special_commercial_offer = offer;
+        work.special_commercial_type_mask |= std::uint32_t{1} << (chosen - kSpecialCommercialTerms);
+        report.push_back(Json{{"kind", "special_commercial"}, {"work_id", work.id}, {"offer", offer}});
+        break;
+    }
+}
+
+void trigger_project_checkpoints(GameState& state, int week, Json& report) {
+    std::vector<Project*> ordered;
+    for (auto& work : state.works) ordered.push_back(&work);
+    std::sort(ordered.begin(), ordered.end(), [](const Project* a, const Project* b) { return a->id < b->id; });
+    for (Project* work : ordered) {
+        if (work->special_commercial_offer) work->special_commercial_offer.reset();
+        trigger_staff_proposal(state, *work, week, report);
+        trigger_committee_appeal(state, *work, week, report);
+        trigger_special_commercial(state, *work, week, report);
+    }
 }
 
 
@@ -1347,7 +1727,8 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
                                          "company_received", "finance_summary", "channel_breakdown", "episodes", "team",
                                          "outsourcing_summary", "rules_status"},
                                 {"commercial_allocations", "fixed_prelaunch_cost", "fixed_prelaunch_cost_paid",
-                                 "fixed_prelaunch_cost_waived"})) {
+                                 "fixed_prelaunch_cost_waived", "meme_hit", "meme_multiplier",
+                                 "special_commercial_revenue", "special_commercial"})) {
         error("INV-22 " + path + " 根字段缺失或含未知字段");
         return false;
     }
@@ -1410,6 +1791,49 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
     }
     for (const char* key : {"commercial_revenue", "bd_gross", "bd_revenue", "committee_pool", "investor_share", "company_received"}) {
         if (!archive_integer(record.at(key), 0)) { error("INV-22 " + path + "." + key + " 必须为非负整数"); return false; }
+    }
+    const bool has_meme_hit = record.contains("meme_hit");
+    const bool has_meme_multiplier = record.contains("meme_multiplier");
+    const bool has_special_revenue = record.contains("special_commercial_revenue");
+    const bool has_special_report = record.contains("special_commercial");
+    if (has_meme_hit != has_meme_multiplier || has_special_revenue != has_special_report) {
+        error("INV-22 " + path + " meme/特殊商业字段必须成对存在或整体缺省: " + id);
+        return false;
+    }
+    if (has_meme_hit && (!record.at("meme_hit").is_boolean() ||
+        !archive_integer(record.at("meme_multiplier"), 1, 5) ||
+        record.at("meme_multiplier").get<int>() != (record.at("meme_hit").get<bool>() ? 5 : 1))) {
+        error("INV-22 " + path + ".meme_* 非法: " + id);
+        return false;
+    }
+    if (has_special_revenue) {
+        if (!archive_integer(record.at("special_commercial_revenue"), 0) || !record.at("special_commercial").is_array()) {
+            error("INV-22 " + path + ".special_commercial* 非法: " + id);
+            return false;
+        }
+        std::int64_t special_sum = 0;
+        std::set<std::string> special_offer_ids;
+        std::set<std::string> special_item_ids;
+        std::set<std::string> special_types;
+        for (const auto& special : record.at("special_commercial")) {
+            if (!archive_exact_fields(special, {"offer_id", "type", "item_id", "fulfillment", "revenue", "prepay_paid"}) ||
+                !archive_text(special.at("offer_id")) || !archive_text(special.at("type")) || !archive_text(special.at("item_id")) ||
+                !one_of_text(special.at("type").get<std::string>(), {"brand", "event", "screening", "game", "pachinko"}) ||
+                !special_offer_ids.insert(special.at("offer_id").get<std::string>()).second ||
+                !special_item_ids.insert(special.at("item_id").get<std::string>()).second ||
+                !special_types.insert(special.at("type").get<std::string>()).second ||
+                !archive_text(special.at("fulfillment")) ||
+                !one_of_text(special.at("fulfillment").get<std::string>(), {"fulfilled", "grace", "failed"}) ||
+                !archive_integer(special.at("revenue"), 0) || !archive_integer(special.at("prepay_paid"), 0) ||
+                !archive_add(special_sum, special.at("revenue").get<std::int64_t>())) {
+                error("INV-22 " + path + ".special_commercial[] 非法: " + id);
+                return false;
+            }
+        }
+        if (special_sum != record.at("special_commercial_revenue").get<std::int64_t>()) {
+            error("INV-22 " + path + ".special_commercial 收入对账失败: " + id);
+            return false;
+        }
     }
     const bool has_fixed_cost = record.contains("fixed_prelaunch_cost");
     const bool has_fixed_paid = record.contains("fixed_prelaunch_cost_paid");
@@ -1531,14 +1955,16 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
     std::int64_t bd_gross = 0;
     std::int64_t bd_revenue = 0;
     std::int64_t committee_pool = 0;
+    std::int64_t special_gross_sum = 0;
     std::int64_t non_bd_before_fixed_sum = 0;
     std::int64_t fixed_pool_deduction = 0;
+    std::map<std::string, const Json*> special_channels;
     std::optional<bool> channel_m4_shape;
     for (const auto& channel : channels) {
         if (!archive_allowed_fields(channel, {"window", "potential", "quality_factor", "heat_factor", "reputation_factor",
                                               "tv_multiplier", "agency_fee_permille", "gross", "net", "revenue",
                                               "company_received", "owner"},
-                                    {"channel_fee_permille", "channel_fee"})) {
+                                    {"channel_fee_permille", "channel_fee", "meme_multiplier", "locked", "fulfillment"})) {
             error("INV-22 archive.works[].channel_breakdown[] 根字段缺失或含未知字段: " + id);
             return false;
         }
@@ -1549,18 +1975,30 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
             return false;
         }
         channel_m4_shape = has_fee_rate;
-        if (!archive_text(channel.at("window")) || !one_of_text(channel.at("window").get<std::string>(),
-            {"domestic_streaming", "overseas", "merchandise", "music", "tv", "bd_dvd"})
-            || !windows.insert(channel.at("window").get<std::string>()).second || !archive_integer(channel.at("potential"), 0)
+        const bool special = channel.contains("locked");
+        const std::string window = channel.value("window", std::string{});
+        const bool special_window = special &&
+            (window == "special_brand" || window == "special_event" || window == "special_screening" ||
+             window == "special_game" || window == "special_pachinko");
+        if (!archive_text(channel.at("window")) ||
+            (!special_window && !one_of_text(window, {"domestic_streaming", "overseas", "merchandise", "music", "tv", "bd_dvd"}))
+            || !windows.insert(window).second || !archive_integer(channel.at("potential"), 0)
             || !archive_integer(channel.at("quality_factor"), 0, kQualityFactorMax) || !archive_integer(channel.at("heat_factor"), 0, 2000)
             || !archive_integer(channel.at("reputation_factor"), 0, 2000) || !archive_integer(channel.at("tv_multiplier"), 0, 2000)
             || !archive_integer(channel.at("agency_fee_permille"), 0, 1000) || !archive_integer(channel.at("gross"), 0)
             || !archive_integer(channel.at("net"), 0, channel.at("gross").get<std::int64_t>())
             || !archive_integer(channel.at("revenue"), 0) || channel.at("revenue") != channel.at("gross")
-            || !archive_integer(channel.at("company_received"), 0, channel.at("net").get<std::int64_t>())) {
+            || !archive_integer(channel.at("company_received"), 0, channel.at("net").get<std::int64_t>())
+            || (special && (!channel.at("locked").is_boolean() || !channel.at("locked").get<bool>() ||
+                            !archive_text(channel.at("fulfillment")) ||
+                            !one_of_text(channel.at("fulfillment").get<std::string>(), {"fulfilled", "grace", "failed"})))
+            || (!special && (channel.contains("fulfillment") || channel.contains("locked")))
+            || (special && !has_special_revenue)
+            || (channel.contains("meme_multiplier") && !archive_integer(channel.at("meme_multiplier"), 1, 5))) {
             error("INV-22 archive.works[].channel_breakdown[] 字段或数值非法: " + id);
             return false;
         }
+        if (special) special_channels.emplace(window, &channel);
         const bool bd = channel.at("window") == "bd_dvd";
         if (!archive_text(channel.at("owner")) || channel.at("owner").get<std::string>() != (bd ? "company" : "committee_pool")) {
             error("INV-22 archive.works[].channel_breakdown[].owner 非法: " + id);
@@ -1596,10 +2034,25 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
             }
         }
         if (!archive_add(revenue_sum, gross) || !archive_add(company_sum, channel.at("company_received").get<std::int64_t>())
+            || (special && !archive_add(special_gross_sum, gross))
             || (bd && (!archive_add(bd_gross, gross) || !archive_add(bd_revenue, net)))
             || (!bd && !archive_add(committee_pool, net))) {
             error("INV-22 archive.works[].channel_breakdown 合计溢出: " + id);
             return false;
+        }
+    }
+    if (has_special_revenue) {
+        if (special_channels.size() != record.at("special_commercial").size()) {
+            error("INV-22 archive.works[].special_commercial 与特殊渠道数量不一致: " + id);
+            return false;
+        }
+        for (const auto& special : record.at("special_commercial")) {
+            const auto found = special_channels.find("special_" + special.at("type").get<std::string>());
+            if (found == special_channels.end() || found->second->at("fulfillment") != special.at("fulfillment") ||
+                found->second->at("gross") != special.at("revenue")) {
+                error("INV-22 archive.works[].special_commercial 与特殊渠道不一致: " + id);
+                return false;
+            }
         }
     }
     if (!channels.empty() && channel_m4_shape.value_or(false) != has_fixed_cost) {
@@ -1614,7 +2067,8 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
     if (revenue_sum != record.at("commercial_revenue").get<std::int64_t>() || company_sum != commercial_share
         || bd_gross != record.at("bd_gross").get<std::int64_t>() || bd_revenue != record.at("bd_revenue").get<std::int64_t>()
         || committee_pool != record.at("committee_pool").get<std::int64_t>()
-        || record.at("investor_share").get<std::int64_t>() != committee_pool - (commercial_share - bd_revenue)) {
+        || record.at("investor_share").get<std::int64_t>() != committee_pool - (commercial_share - bd_revenue)
+        || (has_special_revenue && special_gross_sum != record.at("special_commercial_revenue").get<std::int64_t>())) {
         error("INV-22 archive.works[].channel_breakdown 对账失败: " + id);
         return false;
     }
@@ -2860,6 +3314,65 @@ std::vector<std::string> validate(const GameState& state) {
         if (common_weight + episode_weight != 1000) {
             error("INV-30 公共层与单集质量权重合计必须为 1000‰: " + work.id);
         }
+        const std::uint32_t staff_checkpoint_limit =
+            work.episodes.size() >= 32U ? std::numeric_limits<std::uint32_t>::max()
+                                       : (std::uint32_t{1} << work.episodes.size()) - 1U;
+        if ((work.staff_proposal_checkpoint_mask & ~staff_checkpoint_limit) != 0) {
+            error("INV-01 staff_proposal_checkpoint_mask 越界: " + work.id);
+        }
+        if ((work.committee_appeal_checkpoint_mask & ~std::uint32_t{3}) != 0 ||
+            work.committee_appeal_count < 0 || work.committee_appeal_count > 2) {
+            error("INV-01 委员会诉求检查点或次数非法: " + work.id);
+        }
+        if (work.mode == "contract" &&
+            (work.committee_appeal_checkpoint_mask != 0 || work.committee_appeal_count != 0)) {
+            error("INV-01 承制项目不能有委员会诉求记录: " + work.id);
+        }
+        if ((work.special_commercial_checkpoint_mask & ~std::uint32_t{15}) != 0 ||
+            (work.special_commercial_type_mask & ~std::uint32_t{31}) != 0 ||
+            work.special_commercial_contracts.size() > sizeof(kSpecialCommercialTerms) / sizeof(kSpecialCommercialTerms[0])) {
+            error("INV-01 特殊商业检查点、类型或契约数非法: " + work.id);
+        }
+        if (work.mode == "contract" &&
+            (work.special_commercial_checkpoint_mask != 0 || work.special_commercial_type_mask != 0 ||
+             work.special_commercial_offer || !work.special_commercial_contracts.empty())) {
+            error("INV-01 承制项目不能有特殊商业记录: " + work.id);
+        }
+        const auto valid_special_offer = [](const Json& offer) {
+            if (!offer.is_object() || !archive_text(offer.value("id", Json{})) ||
+                !archive_text(offer.value("type", Json{}))) return false;
+            const std::string type = offer.at("type").get<std::string>();
+            for (const auto& term : kSpecialCommercialTerms) {
+                if (type != term.type) continue;
+                return archive_integer(offer.value("revenue", Json{}), term.revenue_min, term.revenue_max) &&
+                    archive_integer(offer.value("upfront_cost", Json{}), term.upfront_cost, term.upfront_cost) &&
+                    archive_integer(offer.value("work_points", Json{}), term.work_points, term.work_points) &&
+                    archive_integer(offer.value("expires_week", Json{}), 0, kMaxWeek);
+            }
+            return false;
+        };
+        if (work.special_commercial_offer && !valid_special_offer(*work.special_commercial_offer)) {
+            error("INV-01 special_commercial_offer 非法: " + work.id);
+        }
+        std::set<std::string> special_types;
+        for (const auto& contract : work.special_commercial_contracts) {
+            if (!contract.is_object() || !contract.contains("offer") || !valid_special_offer(contract.at("offer")) ||
+                !archive_text(contract.value("item_id", Json{})) ||
+                !archive_integer(contract.value("prepay_paid", Json{}), 0) ||
+                !one_of_text(contract.value("status", std::string{}), {"active"})) {
+                error("INV-01 special_commercial_contracts[] 非法: " + work.id);
+                break;
+            }
+            const std::string type = contract.at("offer").at("type").get<std::string>();
+            const std::string item_id = contract.at("item_id").get<std::string>();
+            const WorkItem* special_item = find_item(work, item_id);
+            if (!special_types.insert(type).second || special_item == nullptr ||
+                contract.at("prepay_paid") != contract.at("offer").at("upfront_cost") ||
+                special_item->work_total != contract.at("offer").at("work_points").get<int>() ||
+                special_item->quality_weight_permille != 0) {
+                error("INV-01 特殊商业类型重复或履约工作项非法: " + work.id);
+            }
+        }
 
         // 计划取值与定向目标（非法枚举会让排序静默退回默认行为，必须在这里拦住）
         const auto one_of = [](const std::string& value, std::initializer_list<const char*> allowed) {
@@ -3067,8 +3580,17 @@ std::vector<std::string> validate(const GameState& state) {
         }
         if (state.market.contains("heat") && state.market.at("heat").is_object()) {
             for (const auto& [genre, value] : state.market.at("heat").items()) {
+                if (!value.is_object()) {
+                    error("INV-01 market.heat 档位必须是对象: " + genre);
+                    continue;
+                }
                 const std::string level = value.value("level", std::string{});
                 if (!one_of_text(level, {"boom", "high", "mid", "low"})) error("INV-01 market.heat 档位非法: " + genre);
+                if (!value.contains("changed_week") || !value.at("changed_week").is_number_integer() ||
+                    value.at("changed_week").get<int>() < 0 ||
+                    value.at("changed_week").get<int>() > state.company.week) {
+                    error("INV-01 market.heat.changed_week 越界: " + genre);
+                }
             }
         }
     }
@@ -3364,7 +3886,7 @@ Json make_offer(const char* id, const char* name, const char* source, const char
 
 Json initial_market() {
     Json slots = Json::array();
-    slots.push_back(make_offer("offer_01", "星海邮差", "publisher", "sf", 170000000, 52, 65, 600, 700,
+    slots.push_back(make_offer("offer_01", "星海邮差", "publisher", "scifi", 170000000, 52, 65, 600, 700,
                                Json{{"domestic_streaming", 1800000}, {"overseas", 1400000}, {"merchandise", 1200000},
                                     {"music", 500000}, {"tv", 600000}, {"bd_dvd", 500000}},
                                Json::array({"domestic_streaming", "tv"}),
@@ -3384,10 +3906,13 @@ Json initial_market() {
                                     {"music", 600000}, {"tv", 400000}, {"bd_dvd", 500000}},
                                Json::array({"domestic_streaming"}),
                                Json::array({"contract", "committee"}), Json::array({"partner_stream"}), 3));
-    return Json{{"heat", Json{{"sf", Json{{"level", "high"}, {"changed_week", 0}}},
-                              {"drama", Json{{"level", "mid"}, {"changed_week", 0}}},
-                              {"family", Json{{"level", "mid"}, {"changed_week", 0}}},
-                              {"romance", Json{{"level", "low"}, {"changed_week", 0}}}}},
+    Json heat = Json::object();
+    for (int i = 0; i < kOfferGenreCount; ++i) {
+        const std::string genre = kOfferGenres[i];
+        const std::string level = genre == "scifi" ? "high" : genre == "romance" ? "low" : "mid";
+        heat[genre] = Json{{"level", level}, {"changed_week", 0}};
+    }
+    return Json{{"heat", heat},
                 {"slots", slots},
                 {"custom_offer", nullptr},
                 {"proposal", nullptr},
@@ -3949,10 +4474,10 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     const std::int64_t budget = offer.value("contract_budget", static_cast<std::int64_t>(0));
     const std::string genre = offer.value("genre", std::string{});
     const int qf = quality_factor(raw_score);
-    const int hf = heat_factor(state.market, genre);
+    const bool contract = work.mode != "committee";
+    const int hf = contract ? 1000 : heat_factor(state.market, genre);
     const int rf = reputation_factor(state.company.reputation);
 
-    const bool contract = work.mode != "committee";
     const int percent = work.investment.value("percent", 0);
     const auto [progress_done, progress_total] = project_work_progress(work);
 
@@ -3981,12 +4506,72 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
                               : tv_agency.has_value()                     ? kTvMultiplierAgency
                                                                            : 1000;
 
+    const bool meme_hit = !aborted && offer.value("origin", std::string{}) == "custom" &&
+                          offer.value("source", std::string{}) == "original" &&
+                          offer.value("style", std::string{}) == "meme" &&
+                          offer.value("scale", std::string{}) == "short" &&
+                          kernel::draw_below(state.seed, week, kernel::Stream::event,
+                                             kernel::hash_text(work_id + "|meme_hit"), 0, 1000) < 200;
+    const int meme_multiplier = meme_hit ? 5 : 1;
+
     Json channel_report = Json::array();
     std::int64_t gross_total = 0;
     std::int64_t bd_gross = 0;
     std::int64_t bd_revenue = 0;
     std::int64_t committee_pool = 0;
     std::int64_t non_bd_net_total = 0;
+    std::int64_t special_commercial_revenue = 0;
+    Json special_commercial_report = Json::array();
+    for (const auto& contract : work.special_commercial_contracts) {
+        const Json& special_offer = contract.at("offer");
+        const WorkItem* special_item = find_item(work, contract.at("item_id").get<std::string>());
+        std::string fulfillment = "failed";
+        int revenue_factor = 0;
+        if (!aborted && special_item != nullptr && special_item->complete()) {
+            fulfillment = "fulfilled";
+            revenue_factor = 1000;
+        } else if (!aborted && week <= work.deadline_week + 2) {
+            fulfillment = "grace";
+            revenue_factor = 750;
+        }
+        int heat_bonus = special_offer.value("heat_bonus_permille", 0);
+        if (fulfillment != "fulfilled") heat_bonus = 0;
+        const std::int64_t locked_revenue = special_offer.at("revenue").get<std::int64_t>();
+        std::int64_t revenue = 0;
+        if (!checked_multiply_divide(locked_revenue, revenue_factor, 1000, revenue)) {
+            outcome.code = "INTERNAL_ERROR";
+            outcome.message = "特殊商业收入计算溢出";
+            return outcome;
+        }
+        const std::int64_t revenue_with_heat = revenue * (1000 + heat_bonus) / 1000;
+        special_commercial_revenue += revenue_with_heat;
+        gross_total += revenue_with_heat;
+        non_bd_net_total += revenue_with_heat;
+        committee_pool += revenue_with_heat;
+        const std::string type = special_offer.at("type").get<std::string>();
+        channel_report.push_back(Json{{"window", "special_" + type},
+                                      {"potential", locked_revenue},
+                                      {"quality_factor", 1000},
+                                      {"heat_factor", 1000 + heat_bonus},
+                                      {"reputation_factor", 1000},
+                                      {"tv_multiplier", 1000},
+                                      {"agency_fee_permille", 0},
+                                      {"gross", revenue_with_heat},
+                                      {"net", revenue_with_heat},
+                                      {"owner", "committee_pool"},
+                                      {"locked", true},
+                                      {"fulfillment", fulfillment}});
+        if (m4_commercial) {
+            channel_report.back()["channel_fee_permille"] = 0;
+            channel_report.back()["channel_fee"] = 0;
+        }
+        special_commercial_report.push_back(Json{{"offer_id", special_offer.at("id")},
+                                                  {"type", type},
+                                                  {"item_id", contract.at("item_id")},
+                                                  {"fulfillment", fulfillment},
+                                                  {"revenue", revenue_with_heat},
+                                                  {"prepay_paid", contract.value("prepay_paid", std::int64_t{0})}});
+    }
     for (const char* window_key : kCommercialWindows) {
         if (aborted) break;   // 中止项目不产生商业收入
         const std::string window = window_key;
@@ -4018,6 +4603,7 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
         gross = gross * rf / 1000;
         if (tv_boost_window(window)) gross = gross * tv_multiplier / 1000;
         if (forced) gross = gross * kForcedCommercialPermille / 1000;
+        if (meme_hit) gross *= meme_multiplier;
 
         int channel_fee_permille = 0;
         if (m4_commercial && !bd) {
@@ -4047,6 +4633,7 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
                             {"heat_factor", hf},
                             {"reputation_factor", rf},
                             {"tv_multiplier", tv_boost_window(window) ? tv_multiplier : 1000},
+                            {"meme_multiplier", meme_multiplier},
                             {"agency_fee_permille", agency},
                             {"gross", gross},
                             {"net", net},
@@ -4281,6 +4868,13 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
                                : forced ? std::min(0, kReputationDelta.at(rating))
                                         : kReputationDelta.at(rating);
     change_reputation(state, reputation_delta, aborted ? "项目中止" : "作品交付 " + rating + (forced ? "（强制）" : ""), week);
+    if (!aborted) {
+        for (const auto& special : special_commercial_report) {
+            if (special.at("fulfillment") == "failed") {
+                change_reputation(state, -5, "特殊商业机会违约：" + special.at("type").get<std::string>(), week);
+            }
+        }
+    }
     if (quality_miss) {
         // DEC-QUALITY-001：未达 Q_min 另扣 5–10 点，具体值由企划/事件预设提供，缺省 5。
         const int preset_penalty = offer.value("q_min_reputation_penalty", 5);
@@ -4441,6 +5035,10 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
                                                 {"total_costs", total_costs},
                                                 {"profit", profit}}},
                        {"channel_breakdown", channel_report},
+                       {"meme_hit", meme_hit},
+                       {"meme_multiplier", meme_multiplier},
+                       {"special_commercial_revenue", special_commercial_revenue},
+                       {"special_commercial", special_commercial_report},
                        {"episodes", episode_records},
                        {"team", team},
                        {"outsourcing_summary", Json{{"contracts", outsourcing_contracts},
@@ -4503,6 +5101,10 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
                           {"total_costs", total_costs},
                           {"net_received", company_revenue + contract_refund - fixed_prelaunch_cost_paid - penalty},
                           {"channels", channel_report},
+                          {"meme_hit", meme_hit},
+                          {"meme_multiplier", meme_multiplier},
+                          {"special_commercial_revenue", special_commercial_revenue},
+                          {"special_commercial", special_commercial_report},
                           {"growth", {{"potential_revealed", delivery_growth}}}};
     if (m4_commercial) {
         outcome.report["commercial_allocations"] = commercial_allocations;
@@ -5507,6 +6109,7 @@ std::string advance_week(const std::string& input) {
 
             std::map<std::string, Json> item_reports;
             std::map<std::string, std::vector<std::pair<std::string, int>>> item_contributions;
+            Json assignments_report = Json::array();
             std::vector<std::string> order;
             for (const auto& [item_id, delta] : outsource_changes) {
                 order.push_back(item_id);
@@ -5520,7 +6123,7 @@ std::string advance_week(const std::string& input) {
                     team_permille = team_permille * (1000 + kOvertimeBoostPermille) / 1000;
                     for (const Staff* member : assigned) overtime_staff.insert(member->id);
                 }
-                const auto assignments = kernel::allocate(*work, assigned, team_permille);
+                const auto assignments = kernel::allocate(*work, assigned, team_permille, state.seed, week);
 
                 for (const auto& assignment : assignments) {
                     Staff* member = find_staff(state, assignment.staff_id);
@@ -5542,6 +6145,12 @@ std::string advance_week(const std::string& input) {
                     const auto result = kernel::apply_production(*item, *member, assignment.points, hands_over, state.seed,
                                                                  week, assignment.stage_key, caps);
                     produced_by_staff[member->id] += result.points;
+                    assignments_report.push_back(Json{{"staff_id", assignment.staff_id},
+                                                       {"item_id", assignment.item_id},
+                                                       {"planned_points", assignment.planned_points},
+                                                       {"allocated_points", assignment.points},
+                                                       {"applied_points", result.points},
+                                                       {"workload_permille", assignment.workload_permille}});
                     if (item_reports.find(item->id) == item_reports.end()) {
                         order.push_back(item->id);
                         item_reports[item->id] = Json{{"item_id", item->id}, {"points", 0}, {"quality_gain", 0}};
@@ -5596,6 +6205,7 @@ std::string advance_week(const std::string& input) {
             for (int i = 0; i < kDimensionCount; ++i) dims[kDimensions[static_cast<std::size_t>(i)]] = aggregated.dims[static_cast<std::size_t>(i)];
             works_report.push_back(Json{{"work_id", work->id},
                                         {"items", items},
+                                        {"assignments", assignments_report},
                                         {"total_points", total_points},
                                         {"quality", Json{{"dims", dims}, {"mean", aggregated.mean}}}});
         }
@@ -5760,6 +6370,10 @@ std::string advance_week(const std::string& input) {
             }
         }
 
+        // ---- 阶段 5.6：员工提案与委员会诉求检查点 ----
+        Json project_triggers = Json::array();
+        trigger_project_checkpoints(state, week + 1, project_triggers);
+
         // ---- 阶段 6：商业窗口、完成与交付收入 ----
         // 已达门槛记 completed；未达门槛按当前进度强制交付（deadline），
         // 扣罚与评价修正由 gate_completion_permille 决定。
@@ -5847,7 +6461,12 @@ std::string advance_week(const std::string& input) {
         state.recruitment.pool = rotate_pool(state.recruitment.pool, state.recruitment.free_pool,
                                              state.seed, next_week);
         refresh_temporary_slot(state, next_week);
-        state.market = weekly_market_step(state.market, state.seed, next_week, state.company.reputation, state.partners);
+        int completed_works = 0;
+        for (const auto& record : state.archive.at("works")) {
+            if (record.value("end_reason", std::string{}) == "completed") ++completed_works;
+        }
+        state.market = weekly_market_step(state.market, state.seed, next_week,
+                                          state.company.reputation, completed_works);
 
         // ---- 阶段 8：随机事件抽取与周数 +1 ----
         // 每个 producing 项目各自至多一条；已有待处理事件的项目不再追加。
@@ -5886,6 +6505,7 @@ std::string advance_week(const std::string& input) {
                            {"works", works_report},
                            {"outsourcing", outsource_report},
                            {"outsourcing_plan", outsourcing_plan},
+                           {"project_triggers", project_triggers},
                            {"staff", staff_report},
                            {"settlements", settlements},
                            {"events", events_report},
@@ -6002,7 +6622,7 @@ std::string create_custom_offer(const std::string& input) {
     }
 }
 
-// M0 命令 13/14：提案转草稿 / 清空提案。提案目前由 fixture 注入，生成属 M3。
+// M0 命令 13/14：提案转草稿 / 清空提案。
 std::string adopt_proposal(const std::string& input) {
     try {
         const Json request = Json::parse(input);
@@ -6522,6 +7142,82 @@ std::string upgrade_facility_expansion(const std::string& input) {
                                                        {"cost", cost},
                                                        {"weekly_maintenance", kernel::weekly_operations_cost(next_level)},
                                                        {"ledger_entry_id", ledger_id}}}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
+std::string special_commercial_offers(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
+        Json offers = Json::array();
+        for (const auto& work : state.works) {
+            if (!work.special_commercial_offer) continue;
+            offers.push_back(Json{{"work_id", work.id}, {"offer", *work.special_commercial_offer}});
+        }
+        return encode(Json{{"offers", offers}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
+std::string respond_special_commercial(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        if (state.company.status != "running") return encode(error_body("COMPANY_ENDED", "公司已结束"));
+        if (!request.contains("work_id") || !request.at("work_id").is_string() ||
+            !request.contains("accept") || !request.at("accept").is_boolean()) {
+            return encode(error_body("INVALID_INPUT", "work_id 必须是字符串，accept 必须是布尔值"));
+        }
+        Project* work = find_work(state, request.at("work_id").get<std::string>());
+        if (work == nullptr) return encode(error_body("NOT_FOUND", "项目不存在"));
+        if (work->mode != "committee") return encode(error_body("MODE_NOT_ALLOWED", "承制项目没有特殊商业机会"));
+        if (work->status != "producing") return encode(error_body("INVALID_PHASE", "只有 producing 项目可以回应机会"));
+        if (!work->special_commercial_offer) return encode(error_body("NOT_FOUND", "当前没有待回应机会"));
+        const Json offer = *work->special_commercial_offer;
+        if (state.company.week >= offer.value("expires_week", 0)) {
+            return encode(error_body("EXPIRED", "该商业机会已过期"));
+        }
+        if (!request.at("accept").get<bool>()) {
+            work->special_commercial_offer.reset();
+            return encode(Json{{"state", state}, {"accepted", false}, {"offer_id", offer.at("id")}});
+        }
+        const std::int64_t cost = offer.at("upfront_cost").get<std::int64_t>();
+        if (state.finance.balance < cost) return encode(error_body("INSUFFICIENT_FUNDS", "现金不足，无法支付前置费"));
+        const std::string item_id = "special_" + work->id + "_" + offer.at("type").get<std::string>();
+        for (const auto& item : work->common.items) {
+            if (item.id == item_id) return encode(error_body("INVALID_PHASE", "该特殊商业工作项已存在"));
+        }
+        WorkItem item;
+        item.id = item_id;
+        item.key = "special_" + offer.at("type").get<std::string>();
+        item.ability = "management";
+        item.work_total = offer.at("work_points").get<int>();
+        item.deliver_at = 1000;
+        item.quality_weight_permille = 0;
+        work->common.items.push_back(std::move(item));
+        Json contract = Json{{"offer", offer}, {"accepted_week", state.company.week},
+                             {"item_id", item_id}, {"prepay_paid", cost}, {"status", "active"}};
+        work->special_commercial_contracts.push_back(std::move(contract));
+        work->special_commercial_offer.reset();
+        const std::string ledger_id = "w" + std::to_string(state.company.week) + ".special_commercial." + item_id;
+        state.finance.entries.push_back(LedgerEntry{ledger_id, state.company.week, work->id, "distribution",
+                                                     -cost, std::nullopt, "special_commercial:" + offer.at("type").get<std::string>()});
+        state.finance.balance -= cost;
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", "接受后状态非法: " + errors.front()));
+        return encode(Json{{"state", state}, {"accepted", true}, {"offer_id", offer.at("id")},
+                           {"item_id", item_id}, {"prepay_paid", cost}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
     } catch (...) {

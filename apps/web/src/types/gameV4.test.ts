@@ -600,11 +600,20 @@ describe('v4 市场状态契约', () => {
     last_competition_round: 0,
     competitors: [],
   })
+  const offer = (id: string) => ({
+    id, name: '星海邮差', source: 'publisher', genre: 'sf', scale: 'tv', contract_budget: 1200000,
+    duration_weeks: 26, target_quality: 70, audience_base: 600, commercial_potential: 700,
+    channel_potentials: { domestic_streaming: 1800000 }, channels_baseline: ['domestic_streaming', 'tv'],
+    allowed_modes: ['contract', 'committee'], committee_candidates: ['partner_tv', 'partner_stream'],
+    min_reputation: 0, required_works: [], blueprint_id: 'tv_standard', episode_count: 12,
+    workload_scale_permille: 1000, origin: 'publisher', style: 'standard', offer_source_type: 'market',
+    deposit_basis: 1200000, expires_week: 3, locked_until: null, lock_used: false, deposit_paid: 0,
+  })
 
   it('接受运行时七字段市场及 JSON 往返', () => {
     expect(isV4Market(market())).toBe(true)
     expect(isV4Market(JSON.parse(JSON.stringify(market())))).toBe(true)
-    expect(isV4Market({ ...market(), custom_offer: { id: 'custom_01' }, proposal: { id: 'proposal_01' }, competitors: [{}] })).toBe(true)
+    expect(isV4Market({ ...market(), custom_offer: offer('custom_01'), proposal: offer('proposal_01'), competitors: [{}] })).toBe(true)
   })
 
   it('拒绝缺字段、未知字段、非法热度和负数竞争轮次', () => {

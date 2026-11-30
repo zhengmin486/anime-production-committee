@@ -4,7 +4,7 @@ import type { Mode, Project, PrototypeData, Scale } from './model'
 import { Bar, Panel, Stat, signedYuan, yuan } from './bits'
 import { FinanceArchive } from './FinanceArchive'
 import type { V4GameState } from './v4Types'
-import { createCustomOfferV4, lockOfferV4, proposalActionV4, startWorkV4 } from '../services/gameV4'
+import { createCustomOfferV4, lockOfferV4, proposalActionV4, respondSpecialCommercialV4, startWorkV4 } from '../services/gameV4'
 
 type Execute = (command: () => Promise<{ state: V4GameState }>) => Promise<boolean>
 
@@ -44,8 +44,14 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute 
   const blocked = selected?.blockedBy != null
   const draftUnavailable = selected?.origin === 'self_original' && selected.allowedModes.includes('committee') && selected.committeeCandidates.length === 0
   const proposal = state.market.proposal
-  const depositRate = selected?.offerSourceType === 'ip_visit' ? 100 : 50
-  const depositPreview = Math.floor((selected?.depositBasis ?? 0) * depositRate / 1000)
+  const proposalSourceWorkId = proposal?.source_work_id
+  const proposalMilestoneEpisodeId = proposal?.milestone_episode_id
+  const depositPreview = selected?.depositAmount ?? (selected?.depositBasis != null && selected?.depositRatePermille != null
+    ? Math.floor(selected.depositBasis * selected.depositRatePermille / 1000)
+    : 0)
+  const proposalSource = proposalSourceWorkId ? state.works.find((work) => work.id === proposalSourceWorkId) : undefined
+  const proposalEpisode = proposalSource?.episodes.find((episode) => episode.id === proposalMilestoneEpisodeId)
+  const specialProjects = data.projects.filter((project) => project.specialCommercialOffer || (project.specialCommercialContracts?.length ?? 0) > 0)
   const lockActive = selected?.lockedUntil != null && state.company.week < selected.lockedUntil
   const lockUnavailable = !selected || selected.origin === 'self_original' || selected.lockUsed === true || state.company.week >= (selected.expiresWeek ?? Number.POSITIVE_INFINITY)
 
@@ -109,10 +115,45 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute 
       </div>
     </Panel>
 
-    {proposal && <Panel eyebrow="PROPOSAL / 外部提案" title={proposal.name} marks={['confirmed']}
-      note="提案生成尚未开放；采纳只生成草稿。若核心未给委员会候选，草稿仍不能承接。">
+    {proposal && <Panel eyebrow="PROPOSAL / 员工提案" title={proposal.name} marks={['confirmed']}
+      note="员工在单集制作完成后可能提出原创企划；提案只占用独立提案槽，不占用市场四槽。采纳只生成草稿，拒绝会释放提案槽。">
+      <dl className="portfolio-facts">
+        <div><dt>提案人</dt><dd>{proposal.staff_name ?? proposal.staff_id ?? '—'}{proposal.staff_role ? ` · ${proposal.staff_role}` : ''}</dd></div>
+        <div><dt>来源作品</dt><dd>{proposalSource?.offer.name ?? proposal.source_work_id ?? '—'}</dd></div>
+        <div><dt>里程碑</dt><dd>{proposalEpisode ? `第 ${proposalEpisode.index} 集完成` : proposal.milestone_episode_id ?? '—'}</dd></div>
+        <div><dt>规模 / 风格</dt><dd>{scaleNames[proposal.scale]} · {proposal.style ?? '常规'}</dd></div>
+        <div><dt>预算 / 周期</dt><dd>{yuan(proposal.contract_budget)} · {proposal.duration_weeks} 周</dd></div>
+        <div><dt>有效期</dt><dd>{proposal.expires_week == null ? '本周有效' : `第 ${proposal.expires_week} 周前`}</dd></div>
+      </dl>
       <button className="button primary" disabled={busy || closed || state.market.custom_offer !== null} onClick={() => execute(() => proposalActionV4('adopt_proposal', state))}>采纳为草稿（核心）</button>
       <button className="button secondary" disabled={busy || closed} onClick={() => execute(() => proposalActionV4('reject_proposal', state))}>拒绝提案（核心）</button>
+    </Panel>}
+
+    {specialProjects.length > 0 && <Panel eyebrow="COMMERCIAL / 特殊商业机会" title="项目级商业合作" marks={['confirmed']}
+      note="机会不阻塞经营周；接受后立即支付前置费、冻结锁定收入，并在作品中增加真实履约工作项。拒绝不会扣款。">
+      {specialProjects.map((project) => <section className="closing-preview" key={project.id} aria-label={`${project.title}特殊商业机会`}>
+        <h3 className="sub-heading">{project.title}</h3>
+        {project.specialCommercialOffer && <div>
+          <p className="eyebrow">限时机会 · 第 {project.specialCommercialOffer.expiresWeek} 周前答复</p>
+          <h4>{project.specialCommercialOffer.name}</h4>
+          <dl className="portfolio-facts">
+            <div><dt>锁定收入</dt><dd>{yuan(project.specialCommercialOffer.revenue)}</dd></div>
+            <div><dt>前置费</dt><dd>{yuan(project.specialCommercialOffer.upfrontCost)}</dd></div>
+            <div><dt>履约工作</dt><dd>{project.specialCommercialOffer.workPoints} 点 · {project.specialCommercialOffer.workWeeks} 周参考</dd></div>
+            <div><dt>宽限期</dt><dd>项目截止后 {project.specialCommercialOffer.graceWeeks} 周</dd></div>
+            <div><dt>触发门槛</dt><dd>质量 {project.specialCommercialOffer.qualityThreshold} · 热度 T{project.specialCommercialOffer.heatTier}</dd></div>
+          </dl>
+          <div className="closing-actions">
+            <button className="button primary" disabled={busy || closed || state.finance.balance < project.specialCommercialOffer.upfrontCost} onClick={() => execute(() => respondSpecialCommercialV4(state, project.id, true))}>接受并支付前置费（核心）</button>
+            <button className="button secondary" disabled={busy || closed} onClick={() => execute(() => respondSpecialCommercialV4(state, project.id, false))}>拒绝机会（核心）</button>
+          </div>
+          {state.finance.balance < project.specialCommercialOffer.upfrontCost && <p className="disabled-reason">现金不足，无法支付前置费。</p>}
+        </div>}
+        {(project.specialCommercialContracts?.length ?? 0) > 0 && <div>
+          <h4>已接受履约</h4>
+          <ul className="quiet-list">{project.specialCommercialContracts?.map((contract) => <li key={contract.itemId}>{contract.offer.name} · 第 {contract.acceptedWeek} 周接受 · 前置费 {yuan(contract.prepayPaid)} · 工作项 {contract.itemId}</li>)}</ul>
+        </div>}
+      </section>)}
     </Panel>}
 
     <Panel eyebrow="RELATIONSHIP / 合作" title="长期合作关系" marks={['confirmed']}
@@ -162,6 +203,8 @@ export function ReleaseStatus({ data, onOpen }: { data: PrototypeData; onOpen: (
           <div><dt>经营利润</dt><dd className={work.profit < 0 ? 'cell-behind' : 'cell-ahead'}>{signedYuan(work.profit)}</dd></div>
           <div><dt>交付周</dt><dd>第 {work.endWeek} 周</dd></div>
         </dl><p>{work.note}</p>
+        {work.memeHit && <p className="cell-ahead">meme 爆款：原创短篇渠道毛收入 ×5 后参与分账。</p>}
+        {(work.specialCommercial?.length ?? 0) > 0 && <ul className="quiet-list">{work.specialCommercial?.map((special) => <li key={special.offerId}>{special.type} · {special.fulfillment === 'fulfilled' ? '按期履约' : special.fulfillment === 'grace' ? '宽限履约' : '履约失败'} · 锁定收入结算 {yuan(special.revenue)}</li>)}</ul>}
       </article>)}</div>
       {projects.length + history.length === 0 && <p className="proto-inline-note">当前筛选下没有作品。</p>}
     </Panel>
@@ -177,6 +220,8 @@ export function ReleaseStatus({ data, onOpen }: { data: PrototypeData; onOpen: (
           <div><dt>商业表现</dt><dd>{work.commercial}</dd></div>
         </dl>
         <p>{work.note}</p>
+        {work.memeHit && <p className="cell-ahead">meme 爆款：原创短篇渠道毛收入 ×5 后参与分账。</p>}
+        {(work.specialCommercial?.length ?? 0) > 0 && <ul className="quiet-list">{work.specialCommercial?.map((special) => <li key={special.offerId}>{special.type} · {special.fulfillment === 'fulfilled' ? '按期履约' : special.fulfillment === 'grace' ? '宽限履约' : '履约失败'} · 锁定收入结算 {yuan(special.revenue)}</li>)}</ul>}
       </li>)}</ul>
     </Panel>
   </div>
@@ -196,6 +241,8 @@ export function MarketArchive({ data }: { data: PrototypeData }) {
           <div><dt>经营利润</dt><dd className={work.profit < 0 ? 'cell-behind' : 'cell-ahead'}>{signedYuan(work.profit)}</dd></div>
         </dl>
         <p>{work.note}</p>
+        {work.memeHit && <p className="cell-ahead">meme 爆款：原创短篇渠道毛收入 ×5 后参与分账。</p>}
+        {(work.specialCommercial?.length ?? 0) > 0 && <ul className="quiet-list">{work.specialCommercial?.map((special) => <li key={special.offerId}>{special.type} · {special.fulfillment === 'fulfilled' ? '按期履约' : special.fulfillment === 'grace' ? '宽限履约' : '履约失败'} · 锁定收入结算 {yuan(special.revenue)}</li>)}</ul>}
       </li>)}</ul>
     </Panel>
   </div>

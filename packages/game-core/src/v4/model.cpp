@@ -343,6 +343,17 @@ void to_json(Json& j, const Project& value) {
                            {"overtime", value.plan.overtime},
                            {"target", target}}},
              {"delivery", value.delivery}};
+    if (value.staff_proposal_checkpoint_mask != 0) {
+        j["staff_proposal_checkpoint_mask"] = value.staff_proposal_checkpoint_mask;
+    }
+    if (value.committee_appeal_checkpoint_mask != 0) {
+        j["committee_appeal_checkpoint_mask"] = value.committee_appeal_checkpoint_mask;
+    }
+    if (value.committee_appeal_count != 0) j["committee_appeal_count"] = value.committee_appeal_count;
+    if (value.special_commercial_checkpoint_mask != 0) j["special_commercial_checkpoint_mask"] = value.special_commercial_checkpoint_mask;
+    if (value.special_commercial_type_mask != 0) j["special_commercial_type_mask"] = value.special_commercial_type_mask;
+    if (value.special_commercial_offer) j["special_commercial_offer"] = *value.special_commercial_offer;
+    if (!value.special_commercial_contracts.empty()) j["special_commercial_contracts"] = value.special_commercial_contracts;
 }
 
 void from_json(const Json& j, Project& value) {
@@ -377,6 +388,17 @@ void from_json(const Json& j, Project& value) {
     else value.committee_id.reset();
     value.tv_service = j.value("tv_service", Json(nullptr));
     value.delivery = j.value("delivery", Json(nullptr));
+    value.staff_proposal_checkpoint_mask = j.value("staff_proposal_checkpoint_mask", std::uint32_t{0});
+    value.committee_appeal_checkpoint_mask = j.value("committee_appeal_checkpoint_mask", std::uint32_t{0});
+    value.committee_appeal_count = j.value("committee_appeal_count", 0);
+    value.special_commercial_checkpoint_mask = j.value("special_commercial_checkpoint_mask", std::uint32_t{0});
+    value.special_commercial_type_mask = j.value("special_commercial_type_mask", std::uint32_t{0});
+    if (j.contains("special_commercial_offer") && !j.at("special_commercial_offer").is_null()) {
+        value.special_commercial_offer = j.at("special_commercial_offer").get<Json>();
+    } else {
+        value.special_commercial_offer.reset();
+    }
+    value.special_commercial_contracts = j.value("special_commercial_contracts", Json::array()).get<std::vector<Json>>();
 
     const auto& common = j.value("common", Json::object());
     value.common.id = common.value("id", std::string{});

@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import {
   initialMarket, topUpMarket, expireOffers, releaseExpiredLocks,
-  lockOffer, depositAmount, startWorkCash, isIdReuse, generateOffer, heatLevel, HEAT_LEVELS,
+  lockOffer, depositAmount, startWorkCash, isIdReuse, generateOffer, updateMarketHeat, HEAT_LEVELS,
 } from './lib/market-oracle.mjs'
 
 const path = process.argv[2] || 'docs/fixtures/market_cases.json'
@@ -65,9 +65,10 @@ function actual(testCase) {
       return { identical: JSON.stringify(a) === JSON.stringify(b) }
     }
     case 'heat': {
-      const a = heatLevel(input.seed, input.week, input.genre)
-      const b = heatLevel(input.seed, input.week, input.genre)
-      return { deterministic: a === b, valid_level: HEAT_LEVELS.includes(a) }
+      const market = { heat: { [input.genre]: { level: 'mid', changed_week: 0 } } }
+      const a = updateMarketHeat(market, input.seed, input.week, input.completedWorks ?? 0)
+      const b = updateMarketHeat(market, input.seed, input.week, input.completedWorks ?? 0)
+      return { deterministic: JSON.stringify(a) === JSON.stringify(b), valid_level: HEAT_LEVELS.includes(a[input.genre].level) }
     }
     default:
       throw new Error(`未知 op: ${op}`)

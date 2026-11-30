@@ -298,20 +298,22 @@ std::vector<ItemCandidate> order_candidates(const Project& work) {
     return candidates;
 }
 
-std::vector<ItemAssignment> allocate(const Project& work, const std::vector<const Staff*>& staff, int team_permille) {
+std::vector<ItemAssignment> allocate(const Project& work, const std::vector<const Staff*>& staff,
+                                     int team_permille, std::uint32_t seed, int week) {
     std::vector<ItemAssignment> assignments;
     std::vector<ItemCandidate> candidates = order_candidates(work);
     if (candidates.empty()) return assignments;
 
     std::vector<const Staff*> ordered = staff;
     std::sort(ordered.begin(), ordered.end(), [](const Staff* a, const Staff* b) { return a->id < b->id; });
+    std::map<std::string, const Staff*> staff_by_id;
+    for (const Staff* member : ordered) staff_by_id[member->id] = member;
 
-    // 分配期按"未被占用的剩余量"顺序扣减，避免同一周多人重复承诺同一段工作量。
+    // 先按稳定顺序做确定性计划，再按员工周坐标施加工作量波动。
     std::map<std::string, int> remaining;
     for (const auto& candidate : candidates) remaining[candidate.item_id] = candidate.remaining;
 
     for (const Staff* member : ordered) {
-        // 保留既有周预算与稳定顺序；每项投入再受该工序 S_eff 周产能上限约束。
         int budget = points_from_capacity(capacity_permille(*member, staff_specialty(*member)));
         budget = budget * team_permille / 1000;
         if (work.supervisor_staff_id && *work.supervisor_staff_id == member->id) {
@@ -325,10 +327,32 @@ std::vector<ItemAssignment> allocate(const Project& work, const std::vector<cons
             const int take = std::min({budget, available, weekly_cap});
             if (take <= 0) continue;
             assignments.push_back(ItemAssignment{work.id, candidate.item_id, candidate.episode_id, candidate.stage_key,
-                                                 member->id, candidate.ability, take});
+                                                 member->id, candidate.ability, take, take, 1000});
             remaining[candidate.item_id] -= take;
             budget -= take;
         }
+    }
+
+    std::map<std::string, int> actual_remaining;
+    for (const auto& candidate : candidates) actual_remaining[candidate.item_id] = candidate.remaining;
+    std::map<std::string, int> workload_by_staff;
+    for (auto& assignment : assignments) {
+        auto factor_it = workload_by_staff.find(assignment.staff_id);
+        if (factor_it == workload_by_staff.end()) {
+            const std::uint32_t purpose = hash_text(work.id + "|" + assignment.staff_id + "|weekly_workload");
+            const int roll = static_cast<int>(draw_below(
+                seed, week, Stream::production, purpose, 0,
+                static_cast<std::uint32_t>(kWeeklyWorkloadMaxPermille - kWeeklyWorkloadMinPermille + 1)));
+            factor_it = workload_by_staff.emplace(assignment.staff_id, kWeeklyWorkloadMinPermille + roll).first;
+        }
+        const int factor = factor_it->second;
+        const Staff* member = staff_by_id.at(assignment.staff_id);
+        const int weekly_cap = points_from_capacity(capacity_permille(*member, assignment.ability));
+        const int scaled_cap = (weekly_cap * factor + 500) / 1000;
+        const int scaled = (assignment.planned_points * factor + 500) / 1000;
+        assignment.workload_permille = factor;
+        assignment.points = std::min({scaled, scaled_cap, actual_remaining[assignment.item_id]});
+        actual_remaining[assignment.item_id] -= assignment.points;
     }
     return assignments;
 }

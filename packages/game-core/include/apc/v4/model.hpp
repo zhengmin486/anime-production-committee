@@ -190,6 +190,13 @@ struct Project {
     std::vector<Episode> episodes;
     WorkPlan plan;
     Json delivery = nullptr;
+    std::uint32_t staff_proposal_checkpoint_mask = 0;
+    std::uint32_t committee_appeal_checkpoint_mask = 0;
+    int committee_appeal_count = 0;
+    std::uint32_t special_commercial_checkpoint_mask = 0;
+    std::uint32_t special_commercial_type_mask = 0;
+    std::optional<Json> special_commercial_offer;
+    std::vector<Json> special_commercial_contracts;
 
     // 派生：作品是否可交付（全部门槛项 delivered）
     bool deliverable() const;

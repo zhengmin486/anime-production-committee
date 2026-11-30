@@ -795,6 +795,14 @@ describe('v4 员工成长契约', () => {
       }],
     }
     expect(isV4WeekReport(report)).toBe(true)
+    expect(isV4WeekReport({
+      ...report,
+      works: [{
+        work_id: 'work_01', total_points: 30,
+        quality: { dims: { story: 13, direction: 13, drawing: 13, animation: 13, art: 13, sound: 13 }, mean: 13 },
+        items: [{ item_id: 'work_01.ep02.script', points: 30, quality_gain: -1 }],
+      }],
+    })).toBe(true)
     expect(isV4WeekReport({ ...report, week: 521 })).toBe(false)
     expect(isV4WeekReport({ ...report, staff: [{ ...report.staff[0], growth: { ...report.staff[0].growth, experience_gain: { unknown: 10 } } }] })).toBe(false)
     expect(isV4WeekReport({ ...report, staff: [{ ...report.staff[0], growth: { ...report.staff[0].growth, ability_gain: { planning: -1 } } }] })).toBe(false)

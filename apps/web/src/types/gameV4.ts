@@ -1,5 +1,7 @@
 export const V4_DIMENSIONS = ['story', 'direction', 'drawing', 'animation', 'art', 'sound'] as const
 export const V4_WINDOWS = ['domestic_streaming', 'overseas', 'merchandise', 'music', 'tv', 'bd_dvd'] as const
+export const V4_SPECIAL_WINDOWS = ['special_brand', 'special_event', 'special_screening', 'special_game', 'special_pachinko'] as const
+export const V4_COMMERCIAL_WINDOWS = [...V4_WINDOWS, ...V4_SPECIAL_WINDOWS] as const
 export const V4_PARTNERSHIP_CHANNELS = [...V4_WINDOWS, 'publishing'] as const
 export const V4_WORK_COST_CATEGORIES = ['salary', 'production', 'temporary', 'outsourcing', 'events', 'extension', 'distribution', 'penalty', 'development'] as const
 export const V4_RECRUIT_PROFESSIONS = ['作画', '演出', '脚本', '摄影', '监督', '音乐', '声优', '美术'] as const
@@ -8,6 +10,9 @@ export const V4_STAFF_ROLES = ['director', 'scriptwriter', 'animation_director',
 
 export type V4Dimension = typeof V4_DIMENSIONS[number]
 export type V4Window = typeof V4_WINDOWS[number]
+export type V4CommercialWindow = typeof V4_COMMERCIAL_WINDOWS[number]
+export type V4SpecialCommercialType = 'brand' | 'event' | 'screening' | 'game' | 'pachinko'
+export type V4SpecialFulfillment = 'fulfilled' | 'grace' | 'failed'
 export type V4PartnershipChannel = typeof V4_PARTNERSHIP_CHANNELS[number]
 export type V4WorkCostCategory = typeof V4_WORK_COST_CATEGORIES[number]
 export type V4WorkRating = 'S' | 'A' | 'B' | 'C' | 'D'
@@ -32,7 +37,7 @@ export interface V4CommercialAllocation {
 }
 
 export interface V4ChannelRevenue {
-  window: V4Window
+  window: V4CommercialWindow
   potential: number
   quality_factor: number
   heat_factor: number
@@ -46,6 +51,18 @@ export interface V4ChannelRevenue {
   revenue: number
   company_received: number
   owner: 'company' | 'committee_pool'
+  meme_multiplier?: 1 | 5
+  locked?: boolean
+  fulfillment?: V4SpecialFulfillment
+}
+
+export interface V4SpecialCommercialResult {
+  offer_id: string
+  type: V4SpecialCommercialType
+  item_id: string
+  fulfillment: V4SpecialFulfillment
+  revenue: number
+  prepay_paid: number
 }
 
 export interface V4FinanceSummary {
@@ -115,6 +132,10 @@ export interface V4WorkRecord {
   fixed_prelaunch_cost?: number
   fixed_prelaunch_cost_paid?: number
   fixed_prelaunch_cost_waived?: number
+  meme_hit?: boolean
+  meme_multiplier?: 1 | 5
+  special_commercial_revenue?: number
+  special_commercial?: V4SpecialCommercialResult[]
   episodes: V4EpisodeRecord[]
   team: V4TeamMember[]
   outsourcing_summary: V4OutsourcingSummary
@@ -326,29 +347,44 @@ export const isV4Quality = (value: unknown): value is V4Quality => {
 const isV4ChannelRevenue = (value: unknown): value is V4ChannelRevenue => {
   if (!exactFieldsWithOptional(value,
     ['window', 'potential', 'quality_factor', 'heat_factor', 'reputation_factor', 'tv_multiplier', 'agency_fee_permille', 'gross', 'net', 'revenue', 'company_received', 'owner'],
-    ['channel_fee_permille', 'channel_fee'])) return false
+    ['channel_fee_permille', 'channel_fee', 'meme_multiplier', 'locked', 'fulfillment'])) return false
   const hasFeeRate = Object.hasOwn(value, 'channel_fee_permille')
   const hasFee = Object.hasOwn(value, 'channel_fee')
-  return hasFeeRate === hasFee
-    && choice(value.window, V4_WINDOWS) && integer(value.potential)
-    && integer(value.quality_factor, 0, 1040) && integer(value.heat_factor, 0, 2000)
-    && integer(value.reputation_factor, 0, 2000) && integer(value.tv_multiplier, 0, 2000)
-    && integer(value.agency_fee_permille, 0, 1000) && integer(value.gross) && integer(value.net, 0, value.gross as number)
-    && integer(value.revenue) && value.revenue === value.gross && integer(value.company_received, 0, value.net as number)
-    && (value.window === 'bd_dvd' ? value.owner === 'company' : value.owner === 'committee_pool')
-    && (!hasFeeRate || (integer(value.channel_fee_permille, 0, 10000)
-      && integer(value.channel_fee, 0, value.gross as number)
-      && (value.window === 'bd_dvd'
+  const hasLocked = Object.hasOwn(value, 'locked')
+  const hasFulfillment = Object.hasOwn(value, 'fulfillment')
+  const special = typeof value.window === 'string' && value.window.startsWith('special_')
+  if (hasFeeRate !== hasFee || hasLocked !== hasFulfillment || hasLocked !== special) return false
+  if (Object.hasOwn(value, 'meme_multiplier') && value.meme_multiplier !== 1 && value.meme_multiplier !== 5) return false
+  if (!choice(value.window, V4_COMMERCIAL_WINDOWS) || !integer(value.potential)
+    || !integer(value.quality_factor, 0, 1040) || !integer(value.heat_factor, 0, 2000)
+    || !integer(value.reputation_factor, 0, 2000) || !integer(value.tv_multiplier, 0, 2000)
+    || !integer(value.agency_fee_permille, 0, 1000) || !integer(value.gross) || !integer(value.net, 0, value.gross as number)
+    || !integer(value.revenue) || value.revenue !== value.gross || !integer(value.company_received, 0, value.net as number)) return false
+  if (special) {
+    if (value.owner !== 'committee_pool' || value.locked !== true
+      || !choice(value.fulfillment, ['fulfilled', 'grace', 'failed']) || value.agency_fee_permille !== 0) return false
+  } else if (value.window === 'bd_dvd' ? value.owner !== 'company' : value.owner !== 'committee_pool') return false
+  return !hasFeeRate || (integer(value.channel_fee_permille, 0, 10000)
+    && integer(value.channel_fee, 0, value.gross as number)
+    && (value.window === 'bd_dvd'
+      ? value.channel_fee_permille === 0 && value.channel_fee === 0
+      : special
         ? value.channel_fee_permille === 0 && value.channel_fee === 0
         : value.window !== 'tv' || value.agency_fee_permille > 0
           || (value.channel_fee_permille === 0 && value.channel_fee === 0))
-      && BigInt(value.channel_fee) === BigInt(value.gross) * BigInt(value.channel_fee_permille) / 10000n
-      && (value.agency_fee_permille === 0 || value.channel_fee_permille === value.agency_fee_permille * 10)))
+    && BigInt(value.channel_fee) === BigInt(value.gross) * BigInt(value.channel_fee_permille) / 10000n
+    && (value.agency_fee_permille === 0 || value.channel_fee_permille === value.agency_fee_permille * 10))
 }
 
 const isV4CommercialAllocation = (value: unknown): value is V4CommercialAllocation => exactFields(value,
   ['participant_id', 'share_bps', 'amount']) && isText(value.participant_id)
   && integer(value.share_bps, 0, 10000) && integer(value.amount, 0)
+
+const isV4SpecialCommercialResult = (value: unknown): value is V4SpecialCommercialResult => exactFields(value,
+  ['offer_id', 'type', 'item_id', 'fulfillment', 'revenue', 'prepay_paid'])
+  && isText(value.offer_id) && choice(value.type, ['brand', 'event', 'screening', 'game', 'pachinko'])
+  && isText(value.item_id) && choice(value.fulfillment, ['fulfilled', 'grace', 'failed'])
+  && integer(value.revenue, 0) && integer(value.prepay_paid, 0)
 
 const isV4FinanceSummary = (value: unknown): value is V4FinanceSummary => exactFields(value,
   ['contract_received', 'contract_refund', 'investment_paid', 'commercial_share', 'bd_revenue', 'success_reward', 'penalty', 'costs', 'total_costs', 'profit'])
@@ -376,7 +412,8 @@ export const isV4WorkRecord = (value: unknown): value is V4WorkRecord => {
     'gate_completion_permille', 'aborted_week', 'penalty_paid', 'quality', 'quality_score', 'rating',
     'commercial_revenue', 'bd_gross', 'bd_revenue', 'committee_pool', 'investor_share', 'company_received', 'finance_summary',
     'channel_breakdown', 'episodes', 'team', 'outsourcing_summary', 'rules_status'],
-  ['commercial_allocations', 'fixed_prelaunch_cost', 'fixed_prelaunch_cost_paid', 'fixed_prelaunch_cost_waived'])) return false
+  ['commercial_allocations', 'fixed_prelaunch_cost', 'fixed_prelaunch_cost_paid', 'fixed_prelaunch_cost_waived',
+    'meme_hit', 'meme_multiplier', 'special_commercial_revenue', 'special_commercial'])) return false
   const outsourcing = value.outsourcing_summary as unknown as V4OutsourcingSummary
   if (!isText(value.id) || !nullableText(value.ip_id) || !isText(value.offer_id) || !isText(value.name)
     || !choice(value.source, V4_WORK_SOURCES) || !isText(value.genre)
@@ -406,6 +443,21 @@ export const isV4WorkRecord = (value: unknown): value is V4WorkRecord => {
   const m4Fields = ['commercial_allocations', 'fixed_prelaunch_cost', 'fixed_prelaunch_cost_paid', 'fixed_prelaunch_cost_waived']
   const m4Count = m4Fields.filter((field) => Object.hasOwn(value, field)).length
   if (m4Count !== 0 && m4Count !== m4Fields.length) return false
+  const hasMemeHit = Object.hasOwn(value, 'meme_hit')
+  const hasMemeMultiplier = Object.hasOwn(value, 'meme_multiplier')
+  const hasSpecialRevenue = Object.hasOwn(value, 'special_commercial_revenue')
+  const hasSpecialReport = Object.hasOwn(value, 'special_commercial')
+  if (hasMemeHit !== hasMemeMultiplier || hasSpecialRevenue !== hasSpecialReport) return false
+  if (hasMemeHit && (typeof value.meme_hit !== 'boolean'
+    || (value.meme_multiplier !== 1 && value.meme_multiplier !== 5)
+    || value.meme_multiplier !== (value.meme_hit ? 5 : 1))) return false
+  if (hasSpecialRevenue && (!integer(value.special_commercial_revenue, 0)
+    || !arrayOf(value.special_commercial, isV4SpecialCommercialResult))) return false
+  const specialReports = hasSpecialReport ? value.special_commercial as V4SpecialCommercialResult[] : []
+  if (!unique(specialReports.map(({ offer_id }) => offer_id))
+    || !unique(specialReports.map(({ type }) => type))
+    || !unique(specialReports.map(({ item_id }) => item_id))) return false
+  if (hasSpecialRevenue && sumSafeIntegers(specialReports.map(({ revenue }) => revenue)) !== value.special_commercial_revenue) return false
   if (value.finance_summary.penalty !== value.penalty_paid || value.finance_summary.bd_revenue !== value.bd_revenue) return false
   if ((value.finance_summary.costs.outsourcing ?? 0) !== outsourcing.spend) return false
   if (value.end_reason === 'completed' && (value.forced || value.gate_completion_permille !== 1000)) return false
@@ -414,6 +466,17 @@ export const isV4WorkRecord = (value: unknown): value is V4WorkRecord => {
   if (value.channel_breakdown.reduce((sum, line) => sum + line.company_received, 0) !== value.finance_summary.commercial_share) return false
   if (value.channel_breakdown.filter(({ window }) => window === 'bd_dvd').reduce((sum, line) => sum + line.gross, 0) !== value.bd_gross) return false
   if (value.channel_breakdown.filter(({ window }) => window === 'bd_dvd').reduce((sum, line) => sum + line.net, 0) !== value.bd_revenue) return false
+  const specialChannels = value.channel_breakdown.filter(({ window }) => window.startsWith('special_'))
+  if (hasSpecialRevenue) {
+    if (specialChannels.length !== specialReports.length
+      || specialChannels.reduce((sum, line) => sum + line.gross, 0) !== value.special_commercial_revenue) return false
+    for (const report of specialReports) {
+      const channel = specialChannels.find(({ window }) => window === `special_${report.type}`)
+      if (!channel || channel.gross !== report.revenue || channel.fulfillment !== report.fulfillment) return false
+    }
+  } else if (specialChannels.length !== 0) return false
+  if (value.channel_breakdown.some((line) => Object.hasOwn(line, 'meme_multiplier'))
+    && (!hasMemeHit || value.channel_breakdown.some((line) => line.meme_multiplier !== undefined && line.meme_multiplier !== value.meme_multiplier))) return false
   const committeePool = value.channel_breakdown.filter(({ window }) => window !== 'bd_dvd').reduce((sum, line) => sum + line.net, 0)
   if (committeePool !== value.committee_pool) return false
   if (value.investor_share !== committeePool - (value.finance_summary.commercial_share - value.bd_revenue)) return false

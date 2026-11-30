@@ -21,11 +21,16 @@ import { Stream, hashText, draw, drawBelow } from './coordinate-random.mjs'
 export const PURPOSE = Object.freeze({
   offer_gen: hashText('offer_gen'),
   heat: hashText('heat'),
-  proposal_gen: hashText('proposal_gen'),
+  heat_update: hashText('heat_update'),
+  ip_visit: hashText('ip_visit'),
+  ip_theme: hashText('ip_theme'),
 })
 
 // [PLACEHOLDER] 内容样本与生成参数，不是标定结论。
-export const GENRES = Object.freeze(['action', 'fantasy', 'scifi', 'daily', 'idol', 'sports'])
+export const GENRES = Object.freeze([
+  'action', 'fantasy', 'scifi', 'daily', 'idol', 'sports',
+  'drama', 'family', 'romance',
+])
 export const SCALES = Object.freeze(['short', 'ova', 'tv', 'movie'])
 // 非 TV 蓝图尚未注册，生成器暂只产出可立项的 TV 企划；SCALES 保留完整规模词表。
 const GENERATED_SCALES = Object.freeze(['tv'])
@@ -49,16 +54,44 @@ export const DEFAULT_PARAMS = Object.freeze({
   offer_duration_delta_weeks: 2,
   offer_workload_min_permille: 920,
   offer_workload_max_permille: 1080,
+  heat_update_period_weeks: 4,
+  heat_change_chance_percent: 30,
+  heat_completed_work_bonus_percent: 2,
+  heat_change_chance_max_percent: 50,
+  ip_visit_base_chance_permille: 50,
+  ip_visit_completed_work_bonus_permille: 10,
+  ip_visit_max_chance_permille: 150,
+  ip_audience_bonus_permille: 1500,
+  ip_commercial_bonus_permille: 1500,
 })
 
 // ---- 企划生成 ----
+
+const HEAT_LEVELS_BY_INDEX = Object.freeze(['low', 'mid', 'high', 'boom'])
+const HEAT_SUPPLY_WEIGHTS = Object.freeze([650, 1000, 1450, 2100])
+
+function heatLevelIndex(heat, genre) {
+  const level = heat?.[genre]?.level ?? 'mid'
+  return HEAT_LEVELS_BY_INDEX.indexOf(level)
+}
+
+function weightedGenre(roll, heat) {
+  const weights = GENRES.map((genre) => HEAT_SUPPLY_WEIGHTS[heatLevelIndex(heat, genre)] ?? 1000)
+  const total = weights.reduce((sum, weight) => sum + weight, 0)
+  let cursor = roll % total
+  for (let i = 0; i < GENRES.length; i++) {
+    if (cursor < weights[i]) return GENRES[i]
+    cursor -= weights[i]
+  }
+  return GENRES[GENRES.length - 1]
+}
 
 export function generateOffer(seed, week, index, opts = {}) {
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const sub = (k) => draw(seed, week, Stream.market, PURPOSE.offer_gen, index * 16 + k)
   const subBelow = (k, bound) => sub(k) % bound
 
-  const genre = GENRES[subBelow(0, GENRES.length)]
+  const genre = weightedGenre(sub(0), opts.heat)
   const scale = GENERATED_SCALES[0]
   const episodeCount = { short: 1, ova: 2, tv: 10, movie: 1 }[scale]
   const budgetPermille = params.offer_budget_min_permille
@@ -68,25 +101,31 @@ export function generateOffer(seed, week, index, opts = {}) {
   const workloadScalePermille = params.offer_workload_min_permille
     + subBelow(3, params.offer_workload_max_permille - params.offer_workload_min_permille + 1)
   const sourceType = opts.sourceType ?? 'market'
-  const depositRate = sourceType === 'ip_visit'
+  const isIp = sourceType === 'ip_visit'
+  const depositRate = isIp
     ? params.deposit_rate_ip_permille
     : params.deposit_rate_tv_small_permille
   const depositAmount = Math.floor(budget / 1000) * depositRate + Math.floor((budget % 1000) * depositRate / 1000)
   const minReputation = Math.min(subBelow(7, 120), opts.reputationCap ?? 120)
   const commercialPotential = subBelow(6, 101)
-  const potential = (permille) => Math.floor(budget * permille / 1000)
+  const ipThemes = Object.freeze(['Anime', 'Game', 'Novel'])
+  const ipTheme = ipThemes[sub(9) % ipThemes.length]
+  const ipId = isIp ? `ip_${PURPOSE.ip_theme.toString(16)}_${week}_${index}` : null
+  const audienceBonus = isIp ? params.ip_audience_bonus_permille : 1000
+  const commercialBonus = isIp ? params.ip_commercial_bonus_permille : 1000
+  const potential = (permille) => Math.floor(Math.floor(budget * permille / 1000) * audienceBonus / 1000)
 
   return {
     id: `offer_${PURPOSE.offer_gen.toString(16)}_${week}_${index}`,
-    name: `${genre}_${scale}_${week}_${index}`,
+    name: `${isIp ? `${ipTheme}_` : ''}${genre}_${scale}_${week}_${index}`,
     source: 'market',
     genre,
     scale,
     contract_budget: budget,
     duration_weeks: durationWeeks,
     target_quality: params.tv_small_target_quality,
-    audience_base: 1000 + subBelow(5, 9000),
-    commercial_potential: commercialPotential,
+    audience_base: Math.floor((1000 + subBelow(5, 9000)) * audienceBonus / 1000),
+    commercial_potential: Math.min(100, Math.floor(commercialPotential * commercialBonus / 1000)),
     channel_potentials: {
       domestic_streaming: potential(2000),
       overseas: potential(1200),
@@ -106,6 +145,7 @@ export function generateOffer(seed, week, index, opts = {}) {
     origin: 'market',
     style: 'standard',
     offer_source_type: sourceType,
+    ip_id: ipId,
     // §14.13.2：定金基数在生成时固定，后续预算调整不得追溯改变定金。
     deposit_basis: budget,
     deposit_rate_permille: depositRate,
@@ -115,6 +155,13 @@ export function generateOffer(seed, week, index, opts = {}) {
     lock_used: false,
     deposit_paid: 0,
   }
+}
+
+export function initialHeat() {
+  return Object.fromEntries(GENRES.map((genre) => [genre, {
+    level: genre === 'scifi' ? 'high' : genre === 'romance' ? 'low' : 'mid',
+    changed_week: 0,
+  }]))
 }
 
 export function initialMarket(seed, opts = {}) {
@@ -152,19 +199,36 @@ export function topUpMarket(slots, seed, week, opts = {}) {
   const alive = expireOffers(slots, week)
   const free = Math.max(0, params.market_cap - alive.length)
   let acceptable = alive.filter((o) => (o.min_reputation ?? 0) <= reputation).length
+  const completedWorks = opts.completedWorks ?? 0
+  const ipChance = Math.min(
+    params.ip_visit_max_chance_permille,
+    params.ip_visit_base_chance_permille + completedWorks * params.ip_visit_completed_work_bonus_permille,
+  )
   const added = []
   for (let i = 0; i < free; i++) {
     const cap = acceptable < params.min_acceptable ? reputation : 120
-    added.push(generateOffer(seed, week, i, { params, reputationCap: cap }))
+    const ipVisit = opts.enableIpVisits === true && drawBelow(
+      seed, week, Stream.market, PURPOSE.ip_visit, i, 1000,
+    ) < ipChance
+    added.push(generateOffer(seed, week, i, {
+      params,
+      reputationCap: cap,
+      sourceType: ipVisit ? 'ip_visit' : 'market',
+      heat: opts.heat,
+    }))
     if (cap <= reputation) acceptable++
   }
   return { slots: [...alive, ...added], added_ids: added.map((o) => o.id) }
 }
 
-// 周结算市场步：先释放到期锁定，再自然过期，最后补充。
+// 周结算市场步：先更新热度，再释放到期锁定、自然过期、补充空槽。
 export function weeklyMarketStep(slots, seed, week, opts = {}) {
+  const heat = updateMarketHeat(opts.market ?? {}, seed, week, opts.completedWorks ?? 0)
   const released = releaseExpiredLocks(slots, week)
-  return topUpMarket(released, seed, week, opts)
+  return {
+    ...topUpMarket(released, seed, week, { ...opts, heat, enableIpVisits: true }),
+    heat,
+  }
 }
 
 // ---- 定金锁定（lock_offer 的企划侧效果；现金走 Finance，不在 oracle）----
@@ -212,11 +276,35 @@ export function isIdReuse(id, historyIds) {
 
 // ---- 市场热度 ----
 
-export function heatLevel(seed, week, genre) {
-  return HEAT_LEVELS[drawBelow(seed, week, Stream.market, PURPOSE.heat, hashText(genre), HEAT_LEVELS.length)]
+// [PLACEHOLDER] 每 4 周检查一次，每个题材至多移动一档；交付越多，变化概率越高。
+export function updateMarketHeat(market, seed, week, completedWorks = 0, params = DEFAULT_PARAMS) {
+  const heat = { ...(market.heat ?? {}) }
+  const chance = Math.min(
+    params.heat_change_chance_max_percent,
+    params.heat_change_chance_percent + completedWorks * params.heat_completed_work_bonus_percent,
+  )
+  for (const genre of GENRES) {
+    const entry = { level: 'mid', changed_week: 0, ...(heat[genre] ?? {}) }
+    if (week % params.heat_update_period_weeks === 0 &&
+        week >= entry.changed_week + params.heat_update_period_weeks) {
+      const purpose = hashText(`${genre}|heat_update`)
+      const changes = drawBelow(seed, week, Stream.market, purpose, 0, 100) < chance
+      if (changes) {
+        const current = HEAT_LEVELS_BY_INDEX.indexOf(entry.level)
+        const direction = drawBelow(seed, week, Stream.market, purpose, 1, 2)
+        let next = current
+        if (direction === 0 && current > 0) next--
+        if (direction === 1 && current < HEAT_LEVELS_BY_INDEX.length - 1) next++
+        if (next !== current) {
+          entry.level = HEAT_LEVELS_BY_INDEX[next]
+          entry.changed_week = week
+        }
+      }
+    }
+    heat[genre] = entry
+  }
+  return heat
 }
-// ---- 外部提案槽（#146，weekly_market_step 消费）----
-
 // 原创草稿基线（与 runtime.cpp draft_budget/draft_weeks 一致，[PLACEHOLDER] 待 #59 标定）。
 export function draftBudget(scale) {
   if (scale === 'ova') return 600000
@@ -229,81 +317,4 @@ export function draftWeeks(scale) {
   if (scale === 'short') return 20
   if (scale === 'movie') return 32
   return 26
-}
-
-// 提案每周生成概率 [PLACEHOLDER]；占用时保留既有提案（不重复堆叠）。
-export const PROPOSAL_CHANCE_PERCENT = 40
-const PROPOSAL_SCALES = Object.freeze(['ova', 'short', 'tv', 'movie'])
-const PROPOSAL_SOURCES = Object.freeze(['manga', 'light_novel', 'game', 'original'])
-const PROPOSAL_STYLES = Object.freeze(['normal', 'meme', 'ai'])
-
-// 形状与 create_custom_offer 的原创草稿一致；候选复用 known 伙伴按渠道去重。
-// 坐标：stream=market，purpose=hash('proposal_gen')，子坐标 k（k=0..4）。
-export function generateProposal(seed, week, partners) {
-  const sub = (k) => draw(seed, week, Stream.market, PURPOSE.proposal_gen, k)
-  const genre = GENRES[sub(1) % GENRES.length]
-  const scale = PROPOSAL_SCALES[sub(2) % PROPOSAL_SCALES.length]
-  const source = PROPOSAL_SOURCES[sub(3) % PROPOSAL_SOURCES.length]
-  const style = PROPOSAL_STYLES[sub(4) % PROPOSAL_STYLES.length]
-  const budget = draftBudget(scale)
-  const weeks = draftWeeks(scale)
-  const potential = (permille) => Math.floor(budget * permille / 1000)
-  const candidates = []
-  const channels = new Set()
-  for (const partner of partners) {
-    if (!partner || partner.status !== 'known') continue
-    if (!Array.isArray(partner.channels) || partner.channels.length === 0) continue
-    if (channels.has(partner.channels[0])) continue
-    channels.add(partner.channels[0])
-    candidates.push(partner.id)
-  }
-  return {
-    id: `proposal_${PURPOSE.proposal_gen.toString(16)}_${week}`,
-    name: `${genre}_proposal_${week}`,
-    source,
-    scale,
-    style,
-    genre: 'original',
-    origin: 'custom',
-    draft_status: 'pending',
-    created_week: week,
-    contract_budget: budget,
-    duration_weeks: weeks,
-    target_quality: 70,
-    audience_base: 0,
-    commercial_potential: 0,
-    blueprint_id: 'tv_standard',
-    episode_count: 10,
-    workload_scale_permille: 1000,
-    deposit_basis: budget,
-    deposit_rate_permille: DEFAULT_PARAMS.deposit_rate_regular_permille,
-    deposit_amount: Math.floor(budget / 1000) * DEFAULT_PARAMS.deposit_rate_regular_permille +
-      Math.floor((budget % 1000) * DEFAULT_PARAMS.deposit_rate_regular_permille / 1000),
-    expires_week: 520,   // kMaxWeek：草稿/提案不受自然过期约束（与 create_custom_offer 一致）
-    locked_until: null,
-    lock_used: false,
-    deposit_paid: 0,
-    channel_potentials: {
-      domestic_streaming: potential(2000),
-      overseas: potential(1200),
-      merchandise: potential(1000),
-      music: potential(500),
-      tv: potential(500),
-      bd_dvd: potential(400),
-    },
-    channels_baseline: ['domestic_streaming'],
-    allowed_modes: ['committee'],
-    committee_candidates: candidates,
-    min_reputation: 0,
-    required_works: [],
-    development_fee: 0,
-    rules_status: 'placeholder',
-  }
-}
-
-// 周结算提案步：占用时原样保留；空槽按坐标抽取，未命中显式落 null。
-export function weeklyProposalSlot(proposal, seed, week, partners) {
-  if (proposal != null && typeof proposal === 'object') return proposal
-  const roll = draw(seed, week, Stream.market, PURPOSE.proposal_gen, 0)
-  return roll % 100 < PROPOSAL_CHANCE_PERCENT ? generateProposal(seed, week, partners) : null
 }

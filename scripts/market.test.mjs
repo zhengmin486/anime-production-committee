@@ -4,7 +4,7 @@ import {
   GENRES, SCALES, HEAT_LEVELS, DEFAULT_PARAMS,
   generateOffer, initialMarket, expireOffers, releaseExpiredLocks,
   topUpMarket, weeklyMarketStep, lockOffer, depositBase, depositAmount, startWorkCash,
-  isIdReuse, heatLevel,
+  isIdReuse, initialHeat, updateMarketHeat,
 } from './lib/market-oracle.mjs'
 
 // ---- 企划生成 ----
@@ -188,11 +188,62 @@ test('历史 id 复用被拒（防删除再生成绕过锁定历史）', () => {
 
 // ---- 热度 ----
 
-test('热度坐标恒等、取值合法、随周/题材变化', () => {
-  const a = heatLevel(42, 3, 'action')
-  assert.equal(a, heatLevel(42, 3, 'action'))
-  assert.ok(HEAT_LEVELS.includes(a))
-  const levels = new Set()
-  for (let w = 0; w < 40; w++) levels.add(heatLevel(42, w, 'action'))
-  assert.ok(levels.size >= 2, '热度应随周变化')
+test('热度按长周期更新，同坐标恒等且每次至多变化一档', () => {
+  const before = updateMarketHeat({ heat: initialHeat() }, 42, 3)
+  assert.deepEqual(before, initialHeat(), '更新周期前保持原档位')
+
+  let changed = 0
+  for (let seed = 0; seed < 40; seed++) {
+    const initial = initialHeat()
+    const next = updateMarketHeat({ heat: initial }, seed, 4)
+    for (const genre of GENRES) {
+      const delta = HEAT_LEVELS.indexOf(next[genre].level) - HEAT_LEVELS.indexOf(initial[genre].level)
+      assert.ok(Math.abs(delta) <= 1, `${genre} 每次至多变化一档`)
+      if (delta !== 0) {
+        changed++
+        assert.equal(next[genre].changed_week, 4)
+      } else {
+        assert.equal(next[genre].changed_week, 0)
+      }
+    }
+    assert.deepEqual(next, updateMarketHeat({ heat: initial }, seed, 4))
+  }
+  assert.ok(changed > 0, '足够种子下应观察到热度变化')
+})
+
+test('热度权重影响普通企划供给，但不会屏蔽低热度题材', () => {
+  const heat = Object.fromEntries(GENRES.map((genre) => [genre, {
+    level: genre === 'action' ? 'boom' : 'low',
+    changed_week: 0,
+  }]))
+  const counts = Object.fromEntries(GENRES.map((genre) => [genre, 0]))
+  for (let week = 0; week < 80; week++) {
+    for (let index = 0; index < 4; index++) {
+      counts[generateOffer(42, week, index, { heat }).genre]++
+    }
+  }
+  assert.ok(counts.action > counts.fantasy)
+  assert.ok(Object.values(counts).every((count) => count > 0))
+})
+
+test('IP 上门保留正常市场槽语义，并冻结 10% 定金与身份快照', () => {
+  const regular = generateOffer(42, 3, 0)
+  const ip = generateOffer(42, 3, 0, { sourceType: 'ip_visit' })
+  assert.equal(ip.offer_source_type, 'ip_visit')
+  assert.ok(ip.ip_id.startsWith('ip_'))
+  assert.match(ip.name, /^(Anime|Game|Novel)_/)
+  assert.equal(ip.deposit_rate_permille, 100)
+  assert.equal(ip.deposit_basis, ip.contract_budget)
+  assert.ok(ip.audience_base > regular.audience_base)
+  assert.ok(ip.commercial_potential >= regular.commercial_potential)
+
+  const result = topUpMarket([], 42, 3, {
+    enableIpVisits: true,
+    params: {
+      ip_visit_base_chance_permille: 1000,
+      ip_visit_max_chance_permille: 1000,
+    },
+  })
+  assert.equal(result.slots.length, 4)
+  assert.ok(result.slots.every((offer) => offer.offer_source_type === 'ip_visit'))
 })

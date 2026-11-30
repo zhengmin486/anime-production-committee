@@ -194,6 +194,44 @@ export interface RiskSignal {
   sinceWeek: number
 }
 
+export interface SpecialCommercialOffer {
+  id: string
+  type: 'brand' | 'event' | 'screening' | 'game' | 'pachinko'
+  name: string
+  qualityThreshold: number
+  tier: number
+  heatTier: number
+  chancePermille: number
+  upfrontCost: number
+  revenue: number
+  revenueMin: number
+  revenueMax: number
+  workPoints: number
+  workWeeks: number
+  graceWeeks: number
+  heatBonusPermille: number
+  checkpoint: number
+  offeredWeek: number
+  expiresWeek: number
+}
+
+export interface SpecialCommercialContract {
+  offer: SpecialCommercialOffer
+  acceptedWeek: number
+  itemId: string
+  prepayPaid: number
+  status: 'active'
+}
+
+export interface SpecialCommercialResult {
+  offerId: string
+  type: SpecialCommercialOffer['type']
+  itemId: string
+  fulfillment: 'fulfilled' | 'grace' | 'failed'
+  revenue: number
+  prepayPaid: number
+}
+
 export interface Project {
   id: string
   title: string
@@ -224,6 +262,8 @@ export interface Project {
   account: ProjectAccount
   series: { parentTitle: string; relation: string; carried: string } | null
   marks: Mark[]
+  specialCommercialOffer?: SpecialCommercialOffer
+  specialCommercialContracts?: SpecialCommercialContract[]
 }
 
 export type LedgerCategory = 'contract' | 'investment' | 'commercial' | 'salary' | 'operations' | 'production' | 'temporary' | 'outsourcing' | 'event' | 'extension' | 'penalty' | 'development' | 'distribution'
@@ -340,6 +380,13 @@ export interface WeeklyReceipt {
   event: EventCard | null
   eventOutcomes?: string[]
   settlements?: string[]
+  workloadLines?: {
+    workId: string
+    title: string
+    assignments: { staffId: string; staffName: string; itemId: string; itemName: string; plannedPoints: number; allocatedPoints: number; appliedPoints: number; workloadPermille: number }[]
+  }[]
+  triggerLines?: string[]
+  commercialOutcomes?: string[]
 }
 
 export interface MarketOffer {
@@ -351,7 +398,7 @@ export interface MarketOffer {
   budget: number
   durationWeeks: number
   minReputation: number
-  heat: 'cold' | 'warm' | 'hot'
+  heat: 'cold' | 'warm' | 'hot' | 'boom'
   hook: string
   blockedBy: string | null
   allowedModes: Mode[]
@@ -361,6 +408,8 @@ export interface MarketOffer {
   lockUsed?: boolean
   depositPaid?: number
   depositBasis?: number
+  depositRatePermille?: number
+  depositAmount?: number
   offerSourceType?: string
   workloadLabel?: string
 }
@@ -368,7 +417,7 @@ export interface MarketOffer {
 export const offerOriginNames: Record<MarketOffer['origin'], string> = {
   market: '市场企划', ip_incoming: 'IP 上门', self_original: '自定原创', staff_proposal: '员工提案',
 }
-export const heatNames: Record<MarketOffer['heat'], string> = { cold: '偏冷', warm: '平稳', hot: '正热' }
+export const heatNames: Record<MarketOffer['heat'], string> = { cold: '偏冷', warm: '平稳', hot: '正热', boom: '爆热' }
 
 export interface PartnerRelationship {
   id: string
@@ -391,6 +440,8 @@ export interface WorkRecord {
   profit: number
   rating: 'S' | 'A' | 'B' | 'C' | 'D'
   note: string
+  memeHit?: boolean
+  specialCommercial?: SpecialCommercialResult[]
 }
 
 export interface Facility {
