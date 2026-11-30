@@ -121,11 +121,13 @@ GameState {
 | `last_participation` | `{work_id,item_id,week}\|null` | 是 | `实现` | INV-11 |
 | `temporary_contract` | `{work_id,start_week,end_week}\|null` | 是 | `形状校验、签约与延期联动实现` | core 必须为 null；temp 必须指向 producing 项目且 `end_week=project.deadline_week`；签约时快照、成功延期时同步更新，仅作预计结束周，不触发自动解约；`closing/delivering` 过渡态保留合同，`finalize_delivery` 实际结清时退出；临时员工不积累长期经验，团队快照保留贡献 |
 | `forced_rest`（休养期） | — | — | `待实现` | §14.10 / INV-28 / DEC-STAFF-009 的前置数据 |
-| 监督岗位 | `Project.supervisor_staff_id` | string\|null | `实现`（D-03 双门槛） | 项目内岗位，不修改 `Staff.role`；任职/分配时校验资格，INV-27 校验唯一性与 `assignment_work_id` 归属 |
+| 监督岗位 | `Project.supervisor_staff_id` | string\|null | `实现`（D-03 通用门槛；规格层级按 DEC-STAFF-008） | 项目内动态岗位，不修改 `Staff.role`，无“副监督”职业；除通用 D-03 外，还须校验 TV 级或短篇/OVA 级项目资格；INV-27 校验唯一性与 `assignment_work_id` 归属 |
 
 **监督（INV-27 / §14.8 / DEC-STAFF-008）现状**：`Project.supervisor_staff_id` 已实现并在所有 producing 项目上严格校验；开工自动定岗，调离在任监督须原子 Swap/Replace，无合格替补则拒绝。D-03 首版资格：基础职业监督天然合格；演出、作画、脚本转任须 `direction >= 70 && management >= 70`，两项分别达标。现有英文岗位别名按对应职业处理。资格只在任职/分配时校验，任职后能力下降不撤销资格；在任转任监督仍按监督身份执行团队级与项级磨合规则。70/70 为集中配置的 `[M7_TEMP]` 基线，后续标定由 #55/M7 跟进。
 
-**v0.5 开局基线**：现金 `opening_funds=balance=14,000,000`，核心编制 4。当前名册为 `staff_dir`（林监督，周薪 238,000）、`staff_ka`（陈原画，208,000）、`staff_anim`（许动画，170,000）、`staff_post`（周摄影，170,000），周薪合计 786,000。对应能力锚点为 S=75/70/60/60；S 到六维 `abilities` 的正式映射仍未冻结，当前六维夹具值不得宣称为该映射结论。任一在任监督的执行预算按普通预算的 50% 计算，与监督换项目的团队系数独立叠乘。
+**项目规格监督资格补充**：D-03 是通用任职门槛，项目规格资格是独立的第二层判断。开局 A 档能力达到 TV 级门槛，可监督 TV/OVA/短篇；B 档只达到短篇/OVA 级，可监督 OVA/短篇，不可监督 TV；C/D 开局不具备监督资格。A/B/C/D 是匿名能力档，不是 `Staff.role`、固定职位或人员 ID；不存在副监督职业。B 档员工不能监督 TV，但只要基础职业适配，仍可作为普通制作成员参与 TV 项目。S=75/70/60/60 仅为历史相对能力锚点，不是六维 `abilities` 的映射。正式规格阈值和六维映射仍待 #55/#63/M7 标定，修复验收需覆盖通用 D-03 与项目规格两层守卫。
+
+**v0.5 开局基线**：现金 `opening_funds=balance=14,000,000`，核心编制 4。当前名册为 `staff_dir`（林监督，周薪 238,000）、`staff_ka`（陈原画，208,000）、`staff_anim`（许动画，170,000）、`staff_post`（周摄影，170,000），周薪合计 786,000。对应能力锚点为 S=75/70/60/60；S 到六维 `abilities` 的正式映射仍未冻结，当前六维夹具值不得宣称为该映射结论。任一在任监督的执行预算按普通预算的 50% 计算，与监督换项目的团队系数独立叠乘。 名册与姓名仅是归档时的运行时快照，不得据此把 A/B 监督能力档固定映射到某个员工 ID 或基础职业；开局修复应按能力资格验收，不按姓名/职位硬编码。
 
 **疲劳与士气在 v0.5 没有机械后果**：DEC-STAFF-008 的产能只读 `abilities`（S_eff），`fatigue`/`morale` 仍每周记账、仍可在事件里被修改、仍出现在周回执 `report.staff[]`，但不参与产能也不参与质量。它们何时、以何种方式接回（质量抖动 / 事件权重 / 红灯阈值）尚未裁决，因此事件卡文案与前端不得暗示"疲劳会拖慢产量"。
 
