@@ -331,7 +331,7 @@ std::vector<ItemAssignment> allocate(const Project& work, const std::vector<cons
             const int take = committed * fit_permille / 1000;
             if (take <= 0) continue;
             assignments.push_back(ItemAssignment{work.id, candidate.item_id, candidate.episode_id, candidate.stage_key,
-                                                 member->id, candidate.ability, take});
+                                                 member->id, candidate.ability, take, committed});
             remaining[candidate.item_id] -= take;
             budget -= committed;
         }

@@ -57,6 +57,7 @@ struct ItemAssignment {
     std::string staff_id;
     std::string ability;         // 该工作项驱动能力
     int points = 0;              // 本周投入该工作项的点数（已受工序周产能上限约束）
+    int committed = 0;           // 职业档位折算前的承诺工时；仅用于经验记账，不进产出
 };
 
 struct ItemCandidate {
