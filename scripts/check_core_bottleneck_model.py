@@ -311,11 +311,11 @@ def checks() -> list[Check]:
               sum(meets_tv_supervisor(a) for a in ABILITIES) == 1,
               f"A={ABILITIES[0]} 达 TV 级；B={ABILITIES[1]} 未达 TV 级"),
         Check(6, "B 档达短篇/OVA 级但未达 TV 级，C/D 不具备短篇/OVA 级资格",
-              meets_short_supervisor(ABILITIES[SHORT_SUPERVISOR_INDEX])
+              meets_short_supervisor(ABILITIES[SHORT_OVA_SCOPE_ABILITY_INDEX])
               and not meets_tv_supervisor(ABILITIES[SHORT_OVA_SCOPE_ABILITY_INDEX])
               and not meets_short_supervisor(ABILITIES[2])
               and not meets_short_supervisor(ABILITIES[3]),
-              f"B={ABILITIES[1]} 达短篇/OVA 级；C/D={ABILITIES[2:] } 未达该门槛"),
+              f"B={ABILITIES[1]} 达短篇/OVA 级；C/D={ABILITIES[2:]} 未达该门槛"),
         Check(7, "当周实际担任监督的人执行产能打 5 折（动态任命）",
               SUPERVISOR_EXECUTION_FACTOR == 0.5 and tv_weekly_capacity() < short_cap,
               f"A 监督 {tv_weekly_capacity():.1f} < B 监督 {short_cap:.1f} 点/周"),
