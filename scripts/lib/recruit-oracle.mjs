@@ -28,6 +28,16 @@ export const ABILITIES = Object.freeze([
 export const PROFESSIONS = Object.freeze([
   '作画', '演出', '脚本', '摄影', '监督', '音乐', '声优', '美术',
 ])
+export const STAFF_SURNAMES = Object.freeze([
+  '林', '陈', '许', '周', '沈', '苏', '陆', '顾', '江', '叶', '程', '秦', '唐', '宋', '温', '白',
+  '夏', '洛', '云', '韩', '楚', '谢', '裴', '季', '姜', '梁', '杜', '卢', '薛', '严', '段', '柯',
+])
+export const STAFF_GIVEN_NAMES = Object.freeze([
+  '清和', '望舒', '星野', '春树', '夏目', '秋澄', '冬司', '千寻', '结月', '铃音', '澪', '莲',
+  '椿', '杏', '柚', '凪', '悠真', '直树', '和彦', '修司', '明坂', '惠子', '美咲', '纱织',
+  '千夏', '奈绪', '里奈', '菜穗', '由纪', '智也', '健太', '翔太', '莲司', '昴', '凉介', '瞬',
+  '海斗', '阳菜', '结衣', '凛',
+])
 export const PROFESSION_ABILITY = Object.freeze({
   '作画': 'drawing',
   '演出': 'direction',
@@ -50,6 +60,8 @@ export const DEFAULT_PARAMS = Object.freeze({
   scout_count: 1,              // [PLACEHOLDER] 每次 scout 生成候选数
   scout_window_weeks: 2,       // [PLACEHOLDER] 讨论范围 1–2 周
   pool_cap: 6,                 // [PLACEHOLDER] 常规池上限（scout 候选另计）
+  reappear_cooldown_weeks: 2,  // [PLACEHOLDER] 被换下后回自由池的冷却周数
+  free_pool_cap: 8,            // [PLACEHOLDER] 自由池上限，超出丢最旧
   rotate_count: 2,             // [PLACEHOLDER] 每周部分轮换的常规候选数
   ssr_rate: 30,                // [PLACEHOLDER] 千分比
   sr_rate: 150,                // [PLACEHOLDER] 千分比
@@ -104,10 +116,20 @@ export function generateCandidate(seed, week, index, opts = {}) {
     Math.min(100, value + (ABILITIES[i] === primaryAbility ? 10 + subBelow(9, 31) : subBelow(9, 41))))
   const abilitySum = abilityValues.reduce((sum, value) => sum + value, 0)
   const toAbilityObject = (values) => Object.fromEntries(ABILITIES.map((ability, i) => [ability, values[i]]))
+  const takenNames = opts.takenNames ?? new Set()
+  const surnameRoll = sub(10)
+  const givenRoll = sub(11)
+  let name = ''
+  for (let attempt = 0; attempt < STAFF_SURNAMES.length * STAFF_GIVEN_NAMES.length; attempt++) {
+    name = STAFF_SURNAMES[(surnameRoll + attempt) % STAFF_SURNAMES.length]
+      + STAFF_GIVEN_NAMES[(givenRoll + Math.floor(attempt / STAFF_SURNAMES.length)) % STAFF_GIVEN_NAMES.length]
+    if (!takenNames.has(name)) break
+  }
+  if (takenNames.has(name)) name += `·${sub(12).toString(16)}`
 
   const staff = {
     id: `cand_${purpose.toString(16)}_${week}_${index}`,
-    name: `${profession}_${week}_${index}`,
+    name,
     role: profession,
     employment: 'core',
     abilities: toAbilityObject(abilityValues),
@@ -155,6 +177,7 @@ export function scout(ctx, pool, opts = {}) {
 
   let pity = ctx.pity ?? { since_sr: 0, since_ssr: 0 }
   const added = []
+  const takenNames = new Set(pool.map((candidate) => candidate.staff?.name).filter((name) => typeof name === 'string'))
   for (let i = 0; i < params.scout_count; i++) {
     const forced = ctx.role ?? (ctx.focus_ability
       ? PROFESSIONS.find((p) => PROFESSION_ABILITY[p] === ctx.focus_ability)
@@ -164,7 +187,9 @@ export function scout(ctx, pool, opts = {}) {
       profession: forced,
       pity,
       params,
+      takenNames,
     })
+    takenNames.add(staff.name)
     pity = advancePity(pity, tier)
     added.push({ staff, expires_week: ctx.week + params.scout_window_weeks, origin: 'scout' })
   }
@@ -188,10 +213,55 @@ export function expireCandidates(pool, week) {
 // 常规池部分轮换：先到期清理，再确定性选 rotate_count 个常规槽替换；
 // 未选中的常规候选逐字段不变；scout 候选不参与常规轮换。
 // pool_cap 只约束常规候选数量（提案）。
+// ---- 项目临时用工（DEC-STAFF-009）----
+// 独立于 6 个常规槽：每周刷新一张，被签走或过期后补位。
+// 能力档按声望 Tier：T0–T1 42–52、T2–T4 56–65、T5–T7 66–74；
+// 只有主能力落在档位内，其余五维压到档位下限（单点补位，不当通才）。
+export function temporaryAbilityBand(reputation) {
+  if (reputation >= 10000) return [66, 74]
+  if (reputation >= 250) return [56, 65]
+  return [42, 52]
+}
+
+export function generateTemporary(seed, week, index, reputation = 100, opts = {}) {
+  const { staff } = generateCandidate(seed, week, index, { ...opts, purpose: PURPOSE.recruit })
+  const [low, high] = temporaryAbilityBand(reputation)
+  const span = Math.max(1, high - low + 1)
+  const primaryAbility = PROFESSION_ABILITY[staff.role]
+  const primary = low + (staff.abilities[primaryAbility] % span)
+  const abilities = Object.fromEntries(ABILITIES.map((ability) => [ability, ability === primaryAbility ? primary : low]))
+  const salary = Math.floor((20000 + primary * 300) * 120 / 100)
+  return {
+    staff: {
+      ...staff,
+      employment: 'temporary',
+      abilities,
+      experience: Object.fromEntries(ABILITIES.map((ability) => [ability, 0])),
+      potential: { ...abilities },
+      revealed_potential: Object.fromEntries(ABILITIES.map((ability) => [ability, false])),
+      weekly_salary: salary,
+      signing_fee: salary * 2,
+      assignment_work_id: null,
+      last_participation: null,
+      temporary_contract: null,
+    },
+    tier: 'temporary',
+  }
+}
+
+export function refreshTemporary(pool, seed, week, reputation = 100, opts = {}) {
+  const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
+  const kept = pool.filter((c) => c.origin !== 'temporary')
+  const takenNames = new Set(kept.map((candidate) => candidate.staff?.name).filter((name) => typeof name === 'string'))
+  const { staff } = generateTemporary(seed, week, params.pool_cap, reputation, { ...opts, takenNames })
+  return [...kept, { staff, origin: 'temporary', expires_week: null }]
+}
+
 export function rotatePool(pool, seed, week, opts = {}) {
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const alive = expireCandidates(pool, week)
   const regulars = alive.filter((c) => c.origin === 'regular')
+  const temporaries = alive.filter((c) => c.origin === 'temporary')
   const scouts = alive.filter((c) => c.origin === 'scout')
 
   const available = regulars.map((_, index) => index)
@@ -201,13 +271,32 @@ export function rotatePool(pool, seed, week, opts = {}) {
     slots.push(available.splice(roll, 1)[0])
   }
   const kept = regulars.filter((_, i) => !slots.includes(i))
-  const added = []
+  // 被换下的候选回自由池并进入冷却（DEC-STAFF-009 / M0 §14.13）
+  const freePool = [...(opts.freePool ?? [])]
   for (const slot of slots.sort((a, b) => a - b)) {
-    const { staff } = generateCandidate(seed, week, slot, { purpose: PURPOSE.recruit, params })
+    freePool.push({ ...regulars[slot], expires_week: week + params.reappear_cooldown_weeks })
+  }
+  const added = []
+  const takenNames = new Set(alive.map((candidate) => candidate.staff?.name).filter((name) => typeof name === 'string'))
+  for (const slot of slots) {
+    const readyIndex = freePool.findIndex((c) => c.expires_week !== null && c.expires_week <= week)
+    if (readyIndex >= 0) {
+      const [returning] = freePool.splice(readyIndex, 1)
+      added.push({ ...returning, expires_week: null })
+      takenNames.add(returning.staff.name)
+      continue
+    }
+    const { staff } = generateCandidate(seed, week, slot, { purpose: PURPOSE.recruit, params, takenNames })
+    takenNames.add(staff.name)
     added.push({ staff, expires_week: null, origin: 'regular' })
   }
+  if (freePool.length > params.free_pool_cap) freePool.splice(0, freePool.length - params.free_pool_cap)
   const regularPool = [...kept, ...added].slice(0, params.pool_cap)
-  return { pool: [...regularPool, ...scouts], added_ids: added.map((c) => c.staff.id) }
+  return {
+    pool: [...regularPool, ...temporaries, ...scouts],
+    freePool,
+    added_ids: added.map((c) => c.staff.id)
+  }
 }
 
 // ---- hire 解包：包装字段不得残留名册 ----

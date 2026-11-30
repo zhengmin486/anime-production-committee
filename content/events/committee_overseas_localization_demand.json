@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "committee_overseas_localization_demand",
+  "name": "海外成员要求提前审定本地化",
+  "category": "quality",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "committee_demand_overseas",
+  "stages": [
+    "art_visual",
+    "photography_editing",
+    "sound_delivery"
+  ],
+  "member_channel": "overseas",
+  "priority": 50,
+  "cooldown_weeks": 3,
+  "once_per_project": false,
+  "trigger": {
+    "metric": "weeks_in_project",
+    "op": ">=",
+    "threshold": 4
+  },
+  "random_weight": 140,
+  "expires_weeks": 2,
+  "description": "海外成员希望提前审定字幕、配音与文化适配，但版本尚未冻结，反复修改会影响美术与声音质量。",
+  "foreshadow": "海外发行联络人发来一版提前审看清单。",
+  "options": [
+    {
+      "id": "compromise",
+      "kind": "overtime",
+      "label": "妥协：启动提前本地化",
+      "cost": 150000,
+      "risk_hint": "现金支出，换取声音质量",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "sound_delivery",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "refuse",
+      "kind": "abandon",
+      "label": "拒绝：等版本冻结再送审",
+      "cost": 0,
+      "risk_hint": "返工费用与美术质量损失",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "funds",
+          "value": -50000
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "art_visual",
+          "value": -2
+        }
+      ]
+    }
+  ],
+  "timeout_option_id": "refuse"
+}

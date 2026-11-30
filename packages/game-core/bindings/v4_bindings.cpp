@@ -35,7 +35,10 @@ EMSCRIPTEN_BINDINGS(apc_v4) {
     emscripten::function("resolve_event", &apc::v4::resolve_event);
     emscripten::function("view_event", &apc::v4::view_event);
     emscripten::function("lock_offer", &apc::v4::lock_offer);
+    emscripten::function("upgrade_facility_expansion", &apc::v4::upgrade_facility_expansion);
     emscripten::function("hash_state", &apc::v4::hash_state);
+    emscripten::function("commercial_records", &apc::v4::commercial_records);
+    emscripten::function("validate_state", &apc::v4::validate_state);
     // 内部/测试入口：校验内容卡目录，不参与玩家命令契约。
     emscripten::function("validate_event_catalog", &apc::v4::validate_event_catalog);
     emscripten::function("event_catalog_info", &apc::v4::event_catalog_info);

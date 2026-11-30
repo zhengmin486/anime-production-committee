@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <set>
 #include <string>
 #include <vector>
@@ -86,6 +87,26 @@ std::vector<OptionSpec> parse_options(const Json& raw, const char* key, const st
         }
         if (option.cost < 0 || option.cost > 2000000) {
             checker.fail(id, where + ".cost", "cost 必须在 0..2,000,000");
+        }
+        // #122：只有 kind=outsource 的选项可以带 vendor_request，且三项必须齐全。
+        if (raw_option.contains("vendor_request") && !raw_option.at("vendor_request").is_null()) {
+            if (option.kind != "outsource") {
+                checker.fail(id, where + ".vendor_request", "只有 kind=outsource 的选项可配置 vendor_request");
+            } else if (!raw_option.at("vendor_request").is_object()) {
+                checker.fail(id, where + ".vendor_request", "vendor_request 必须是对象或 null");
+            } else {
+                const auto& raw_vendor = raw_option.at("vendor_request");
+                VendorRequestSpec request;
+                request.item_id = text_field(raw_vendor, "item_id");
+                request.supplier_id = text_field(raw_vendor, "supplier_id");
+                request.work_total = int_field(raw_vendor, "work_total", 0);
+                if (request.item_id.empty()) checker.fail(id, where + ".vendor_request.item_id", "缺少 item_id");
+                if (request.supplier_id.empty()) checker.fail(id, where + ".vendor_request.supplier_id", "缺少 supplier_id");
+                if (request.work_total <= 0 || request.work_total > std::numeric_limits<int>::max()) {
+                    checker.fail(id, where + ".vendor_request.work_total", "work_total 必须是正整型工作量");
+                }
+                option.vendor_request = std::move(request);
+            }
         }
         if (raw_option.contains("effects")) {
             if (!raw_option.at("effects").is_array()) {
@@ -216,6 +237,16 @@ bool parse_card(const Json& raw, Checker& checker, std::set<std::string>& ids, E
     if (!one_of(category, {"personnel", "quality", "budget", "schedule"})) {
         checker.fail(id, "category", "category 只能是 personnel/quality/budget/schedule");
     }
+    const std::string card_scope = raw.value("scope", std::string("project"));
+    if (!one_of(card_scope, {"project", "company"})) checker.fail(id, "scope", "scope 只能是 project/company");
+    const std::string member_channel = text_field(raw, "member_channel");
+    if (!member_channel.empty() &&
+        !one_of(member_channel, {"domestic_streaming", "overseas", "merchandise", "music", "tv", "publishing"})) {
+        checker.fail(id, "member_channel", "member_channel 必须是有效委员会渠道");
+    }
+    if (!member_channel.empty() && card_scope != "project") {
+        checker.fail(id, "member_channel", "成员诉求只能属于项目级事件");
+    }
     const std::string polarity = text_field(raw, "polarity");
     if (!one_of(polarity, {"negative", "positive"})) checker.fail(id, "polarity", "polarity 只能是 negative/positive");
     const std::string tier = text_field(raw, "tier");
@@ -288,8 +319,22 @@ bool parse_card(const Json& raw, Checker& checker, std::set<std::string>& ids, E
     if (tier == "major" && !once) checker.fail(id, "once_per_project", "重大事件必须 once_per_project=true");
     if (tier == "major" && cooldown != 0) checker.fail(id, "cooldown_weeks", "重大事件不能配冷却（同项目只触发一次）");
 
+    if (card_scope == "company") {
+        for (const auto& option : options) {
+            for (const auto& effect : option.effects) {
+                if (effect.target == "quality" || effect.target == "work_done") {
+                    checker.fail(id, "scope", "公司级事件不得写 quality/work_done");
+                }
+                if (effect.target == "funds" && effect.value > 0) {
+                    checker.fail(id, "scope", "公司级事件不得正向加钱");
+                }
+            }
+        }
+    }
+
     out = EventSpec{id,
                     name,
+                    card_scope,
                     category,
                     polarity,
                     tier,
@@ -306,6 +351,7 @@ bool parse_card(const Json& raw, Checker& checker, std::set<std::string>& ids, E
                     text_field(raw, "description"),
                     text_field(raw, "foreshadow"),
                     options};
+    out.member_channel = member_channel;
     parse_escalation(raw, id, checker, stages, out);
     return !id.empty();
 }
@@ -465,19 +511,33 @@ bool condition_met(int value, const std::string& op, int threshold) {
     return false;
 }
 
-bool candidate_before(const EventSpec* left, const EventSpec* right) {
-    const bool left_major = left->tier == "major";
-    const bool right_major = right->tier == "major";
+struct EventCandidate {
+    const EventSpec* spec = nullptr;
+    const Json* source_partner = nullptr;
+};
+
+bool candidate_before(const EventCandidate& left, const EventCandidate& right) {
+    const bool left_demand = !left.spec->member_channel.empty();
+    const bool right_demand = !right.spec->member_channel.empty();
+    if (left_demand != right_demand) return left_demand;
+    const bool left_major = left.spec->tier == "major";
+    const bool right_major = right.spec->tier == "major";
     if (left_major != right_major) return left_major;
-    if (left->priority != right->priority) return left->priority < right->priority;
-    return left->id < right->id;
+    if (left.spec->priority != right.spec->priority) return left.spec->priority < right.spec->priority;
+    return left.spec->id < right.spec->id;
 }
 
-PendingEvent build_instance(const EventSpec& spec, const std::string& work_id, int week) {
+PendingEvent build_instance(const EventSpec& spec, const std::string& work_id, int week,
+                            const Json* source_partner = nullptr) {
     PendingEvent event;
     event.event_id = spec.id;
     event.name = spec.name;
     event.work_id = work_id;
+    if (source_partner != nullptr) {
+        event.source_partner_id = source_partner->value("id", std::string{});
+        event.source_partner_name = source_partner->value("name", std::string{});
+        event.source_channel = spec.member_channel;
+    }
     event.triggered_week = week;
     event.cooldown_weeks = spec.cooldown_weeks;
     event.once_per_project = spec.once_per_project;
@@ -493,6 +553,11 @@ PendingEvent build_instance(const EventSpec& spec, const std::string& work_id, i
         // 冻结完整效果载荷：存档或目录更新后仍执行触发时的效果。
         for (const auto& effect : option.effects) {
             view.effects.push_back(EffectView{effect.scope, effect.target, effect.stage, effect.value});
+        }
+        if (option.vendor_request.has_value()) {
+            view.vendor_request = VendorRequestView{option.vendor_request->item_id,
+                                                    option.vendor_request->supplier_id,
+                                                    option.vendor_request->work_total};
         }
         event.options.push_back(std::move(view));
     }
@@ -511,11 +576,33 @@ PendingEvent build_instance(const EventSpec& spec, const std::string& work_id, i
             for (const auto& effect : option.effects) {
                 view.effects.push_back(EffectView{effect.scope, effect.target, effect.stage, effect.value});
             }
+            if (option.vendor_request.has_value()) {
+                view.vendor_request = VendorRequestView{option.vendor_request->item_id,
+                                                        option.vendor_request->supplier_id,
+                                                        option.vendor_request->work_total};
+            }
             snapshot.options.push_back(std::move(view));
         }
         event.escalation = std::move(snapshot);
     }
     return event;
+}
+
+const Json* demand_partner(const GameState& state, const Project& work, const std::string& channel) {
+    if (work.mode != "committee" || !work.committee_id) return nullptr;
+    for (const auto& committee : state.committees) {
+        if (!committee.is_object() || committee.value("id", std::string{}) != *work.committee_id ||
+            committee.value("status", std::string{}) != "active" ||
+            !committee.contains("members") || !committee.at("members").is_array()) continue;
+        for (const auto& member : committee.at("members")) {
+            if (!member.is_object() || member.value("channel", std::string{}) != channel) continue;
+            const std::string partner_id = member.value("partner_id", std::string{});
+            for (const auto& partner : state.partners) {
+                if (partner.is_object() && partner.value("id", std::string{}) == partner_id) return &partner;
+            }
+        }
+    }
+    return nullptr;
 }
 
 }  // namespace
@@ -530,29 +617,50 @@ Json draw(GameState& state, int week) {
 
     for (const Project* work : ordered) {
         if (has_pending(state, work->id)) continue;   // 同一项目同时最多一条待处理
-        std::vector<const EventSpec*> performance;
-        std::vector<const EventSpec*> random_pool;
+        int demand_count = 0;
+        const auto history = state.events.per_work.find(work->id);
+        if (history != state.events.per_work.end()) demand_count = history->second.committee_demands;
+        std::vector<EventCandidate> performance;
+        std::vector<EventCandidate> random_pool;
         for (const auto& spec : catalog().events) {
             if (!stage_open(*work, spec.stages)) continue;
             if (on_cooldown(state, work->id, spec, week)) continue;
             if (major_seen(state, work->id, spec)) continue;
+            const Json* source_partner = nullptr;
+            if (!spec.member_channel.empty()) {
+                if (demand_count >= 2 || week - work->opened_week < 4 || work->deadline_week - week < 4) continue;
+                source_partner = demand_partner(state, *work, spec.member_channel);
+                if (source_partner == nullptr) continue;
+            }
             int value = 0;
-            if (metric_value(state, *work, spec, week, value) && condition_met(value, spec.op, spec.threshold)) {
-                performance.push_back(&spec);
+            const bool triggered = metric_value(state, *work, spec, week, value) && condition_met(value, spec.op, spec.threshold);
+            if (spec.member_channel.empty() && triggered) {
+                performance.push_back(EventCandidate{&spec, nullptr});
                 continue;
             }
-            if (spec.random_weight <= 0) continue;
+            if (!triggered || spec.random_weight <= 0) continue;
             // 每张卡独立抽样：purpose = hash(work_id|card_id)，与项目/卡片遍历顺序无关。
             const auto roll = kernel::draw_below(state.seed, week, kernel::Stream::event,
                                                  fnv1a(work->id + "|" + spec.id), 0, 1000);
-            if (roll < static_cast<std::uint32_t>(spec.random_weight)) random_pool.push_back(&spec);
+            if (roll < static_cast<std::uint32_t>(spec.random_weight)) {
+                random_pool.push_back(EventCandidate{&spec, source_partner});
+            }
         }
         const auto& pool = performance.empty() ? random_pool : performance;
         if (pool.empty()) continue;
-        std::vector<const EventSpec*> sorted = pool;
+        std::vector<EventCandidate> sorted = pool;
         std::sort(sorted.begin(), sorted.end(), candidate_before);
-        state.events.pending.push_back(build_instance(*sorted.front(), work->id, week));
-        drawn.push_back(Json{{"event_id", sorted.front()->id}, {"work_id", work->id}});
+        const EventCandidate& selected = sorted.front();
+        state.events.pending.push_back(build_instance(*selected.spec, work->id, week, selected.source_partner));
+        if (!selected.spec->member_channel.empty()) {
+            state.events.per_work[work->id].committee_demands += 1;
+        }
+        Json drawn_event = Json{{"event_id", selected.spec->id}, {"work_id", work->id}};
+        if (selected.source_partner != nullptr) {
+            drawn_event["source_partner_id"] = selected.source_partner->value("id", std::string{});
+            drawn_event["source_channel"] = selected.spec->member_channel;
+        }
+        drawn.push_back(std::move(drawn_event));
     }
 
     if (!drawn.empty()) state.events.last_event_week = week;
@@ -580,11 +688,16 @@ Resolution inspect(const GameState& state, const std::string& work_id, const std
         result.message = "选项不存在";
         return result;
     }
-    if (result.option->kind == "outsource" || result.option->kind == "extension") {
+    // #122：带 vendor_request 的 outsource 选项走真实 Vendor 内部签约；
+    // 不带载荷的 outsource 与 extension 仍不可用，不演变为隐式自动签约。
+    if (result.option->kind == "extension" ||
+        (result.option->kind == "outsource" && !result.option->vendor_request.has_value())) {
         result.code = "MODE_NOT_ALLOWED";
-        result.message = "供应商外包与延期尚未接入，该选项不可用";
+        result.message = "供应商外包载荷缺失或延期尚未接入，该选项不可用";
         return result;
     }
+    // #122：外包费用由 Vendor 全额预付并校验，这里不能只按 option.cost 放行。
+    if (result.option->vendor_request.has_value()) return result;
     if (result.option->cost > state.finance.balance) {
         result.code = "INSUFFICIENT_FUNDS";
         result.message = "现金不足以支付该选项";

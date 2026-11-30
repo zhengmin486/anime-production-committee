@@ -1,30 +1,36 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useGameStoreV4 } from '../stores/gameStoreV4'
-import { companyReputationProfile, type V4CompanyResult, type V4CooperationMode, type V4PartnershipChannel, type V4WorkRecord } from '../types/gameV4'
-import { V4_ABILITIES, type V4GameState, type V4JsonObject, type V4Project, type V4Staff, type V4WeekReport, type V4WorkItem } from '../types/gameV4State'
+import { commercialRecordsV4 } from '../services/gameV4'
+import { companyReputationProfile, type V4CommercialRecords, type V4CompanyResult, type V4CooperationMode, type V4TeamMember, type V4WorkRecord } from '../types/gameV4'
+import { V4_ABILITIES, V4_FACILITY_EXPANSION_CAPACITIES, V4_FACILITY_EXPANSION_MAX_LEVEL, V4_FACILITY_EXPANSION_MAINTENANCE, V4_FACILITY_EXPANSION_UPGRADE_COSTS, facilityExpansionLevel, type V4GameState, type V4JsonObject, type V4Project, type V4Staff, type V4WeekReport, type V4WorkItem } from '../types/gameV4State'
+import { abilityNames, bench, channelNames, committeeStatusNames, companyEndingNames, companyStatusNames, deliveryOutcomeNames, effortNames, endReasonNames, evalModelStatusNames, evaluationLabels, eventNames, experience, fmt, genreNames, heatLevelNames, ledgerNames, modeNames, money, offerOriginNames, outsourceModeNames, outsourcePolicyNames, pick, priorityNames, rejectReason, roleNames, scaleNames, signedMoney, sourceNames, studioText, styleNames, talentNames, thousandRate, workItemNames, workProgressStatusNames } from '../copy'
 import './V4Workbench.css'
 
-const money = (value: number) => `¥${value.toLocaleString('zh-CN')}`
 const number = (value: unknown) => Number(value ?? 0)
 const text = (value: unknown, fallback = '—') => typeof value === 'string' && value ? value : fallback
-const modeLabel = (mode: V4CooperationMode) => mode === 'committee' ? '委员会' : '承制'
-const windowLabel: Record<V4PartnershipChannel, string> = {
-  domestic_streaming: '国内流媒体', overseas: '海外', merchandise: '衍生品', music: '音乐', tv: '电视', bd_dvd: 'BD/DVD', publishing: '出版',
-}
-const abilityLabel: Record<string, string> = {
-  planning: '企划', direction: '演出', drawing: '作画', animation: '动画', management: '管理', postproduction: '后期',
-}
-const workStatus: Record<string, string> = { producing: '制作中', delivering: '待结清', delivered: '已交付', aborted: '已中止' }
-const endReasonLabel: Record<V4CompanyResult['reason'], string> = { voluntary: '主动结束', time_limit: '十年期满', bankrupt: '破产清算' }
-const experienceText = (value: number) => (value / 10).toFixed(1).replace(/\.0$/, '')
+const label = (map: Record<string, string>, value: unknown, fallback = text(value)) => pick(map, typeof value === 'string' ? value : null, fallback)
 const potentialSummary = (member: V4Staff) => {
   const revealed = V4_ABILITIES.filter((ability) => member.revealed_potential[ability]).map((ability) => member.potential[ability])
-  return revealed.length > 0 ? `已揭示潜力 ${Math.min(...revealed)}–${Math.max(...revealed)}` : '潜力未揭示'
+  return revealed.length > 0 ? fmt(bench.growth.potentialShown, { min: Math.min(...revealed), max: Math.max(...revealed) }) : bench.growth.potentialHidden
 }
 
 function itemsOf(work: V4Project): V4WorkItem[] {
   return [...work.common.items, ...work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
 }
+
+function TeamSnapshotTable({ team, caption }: { team: V4TeamMember[]; caption: string }) {
+  return <div className="v4-table-wrap v4-team-snapshot"><table>
+    <caption>{caption}</caption>
+    <thead><tr><th>{bench.snapshot.cols.member}</th><th>{bench.snapshot.cols.role}</th><th>{bench.snapshot.cols.employment}</th><th>{bench.snapshot.cols.supervisor}</th>{V4_ABILITIES.map((ability) => <th key={ability}>{pick(abilityNames, ability)}</th>)}</tr></thead>
+    <tbody>{team.map((member) => <tr key={member.id}>
+      <th>{member.name}</th><td>{label(roleNames, member.role)}</td>
+      <td>{member.employment === 'core' ? bench.growth.sealCore : member.employment === 'temporary' ? bench.growth.sealTemp : bench.snapshot.unrecorded}</td>
+      <td>{member.is_supervisor === undefined ? bench.snapshot.unrecorded : member.is_supervisor ? bench.snapshot.yes : bench.snapshot.no}</td>
+      {V4_ABILITIES.map((ability) => <td key={ability}>{member.abilities?.[ability] ?? '—'}</td>)}
+    </tr>)}</tbody>
+  </table></div>
+}
+
 function progressOf(work: V4Project) {
   const items = itemsOf(work)
   const total = items.reduce((sum, item) => sum + item.work_total, 0)
@@ -83,25 +89,23 @@ export default function V4Workbench() {
 
   if (!game) {
     return <main className="v4-shell v4-welcome">
-      <header className="v4-masthead"><div><span className="v4-kicker">ANIME PRODUCTION COMMITTEE / RULES V4</span><h1>周制经营工作台</h1></div><span className="v4-seal">未开局</span></header>
+      <header className="v4-masthead"><div><span className="v4-kicker">{bench.brandKicker}</span><h1>{bench.title}</h1></div><span className="v4-seal">{bench.boot.sealIdle}</span></header>
       <section className="v4-welcome-grid" aria-labelledby="welcome-title">
         <div>
-          <p className="v4-index">M3 × M4 / 本地真实核心</p>
-          <h2 id="welcome-title">同时开两部，<br />把每一笔钱对上。</h2>
-          <p className="v4-lead">从企划市场立项，竞争员工与供应商产能；每周推进制作、处理事件，交付后核对 Archive 与公司现金流水。</p>
+          <p className="v4-index">{bench.boot.index}</p>
+          <h2 id="welcome-title">{bench.boot.line1}<br />{bench.boot.line2}</h2>
+          <p className="v4-lead">{bench.boot.lead}</p>
           <div className="v4-welcome-actions">
-            <button className="v4-button v4-primary" disabled={busy} onClick={() => store.start()}>{busy ? '正在初始化…' : '开始新经营'}</button>
-            <button className="v4-button" disabled={busy} onClick={requestLoad}>{busy ? '正在读取…' : '读取本地存档'}</button>
+            <button className="v4-button v4-primary" disabled={busy} onClick={() => store.start()}>{busy ? bench.boot.starting : bench.boot.start}</button>
+            <button className="v4-button" disabled={busy} onClick={requestLoad}>{busy ? bench.boot.loading : bench.boot.load}</button>
           </div>
-          <p className="v4-fineprint">所有数据保存在此浏览器。不会自动初始化、自动保存或访问网络。</p>
+          <p className="v4-fineprint">{bench.boot.privacy}</p>
         </div>
         <ol className="v4-manifest">
-          <li><span>01</span><div><strong>真实 WASM 驱动</strong><p>界面操作直接调用 C++ v4 核心，不使用样本数值。</p></div></li>
-          <li><span>02</span><div><strong>公司现金只有一本账</strong><p>项目账用于归因；Balance 必须等于期初资金加全部流水。</p></div></li>
-          <li><span>03</span><div><strong>边界尚未伪装成完成</strong><p>商业参数仍为占位规则，工程闭环不代表经济平衡验收。</p></div></li>
+          {bench.boot.points.map((item, index) => <li key={item.title}><span>{String(index + 1).padStart(2, '0')}</span><div><strong>{item.title}</strong><p>{item.body}</p></div></li>)}
         </ol>
       </section>
-      {(error || notice || rulesWarning) && <div className={`v4-feedback ${error ? 'v4-error' : ''}`} role={error ? 'alert' : 'status'}>{error ?? notice}{rulesWarning && !error ? ' 规则版本与当前核心不同，请谨慎继续。' : ''}</div>}
+      {(error || notice || rulesWarning) && <div className={`v4-feedback ${error ? 'v4-error' : ''}`} role={error ? 'alert' : 'status'}>{error ? rejectReason(error) : notice}{rulesWarning && !error ? bench.boot.rulesMismatch : ''}</div>}
     </main>
   }
 
@@ -117,88 +121,90 @@ export default function V4Workbench() {
 
   return <main className="v4-shell">
     <header className="v4-masthead v4-running-head">
-      <div><span className="v4-kicker">{game.company.name} / SEED {game.seed}</span><h1>周制经营工作台</h1></div>
+      <div><span className="v4-kicker">{fmt(bench.head.kicker, { company: game.company.name, seed: game.seed })}</span><h1>{bench.title}</h1></div>
       <div className="v4-head-actions">
-        <span className="v4-status" data-testid="company-status">{game.company.status === 'running' ? '经营中' : game.company.status === 'closing' ? '关闭中' : '已结束'}</span>
-        <button className="v4-text-button" disabled={busy} onClick={requestLoad}>读取存档</button>
-        <button className="v4-button" disabled={busy} onClick={() => store.save()}>保存进度</button>
+        <span className="v4-status" data-testid="company-status">{pick(companyStatusNames, game.company.status)}</span>
+        <button className="v4-text-button" disabled={busy} onClick={requestLoad}>{bench.head.load}</button>
+        <button className="v4-button" disabled={busy} onClick={() => store.save()}>{bench.head.save}</button>
       </div>
     </header>
 
-    <section className="v4-dashboard" aria-label="公司概览">
-      <div className="v4-week"><span>当前周</span><strong data-testid="week">{String(game.company.week).padStart(3, '0')}</strong><small>/ 520</small></div>
-      <div className="v4-metric"><span>公司现金</span><strong data-testid="balance">{money(game.finance.balance)}</strong><small className={reconciled ? '' : 'v4-error'}>{reconciled ? '流水对账一致' : '流水对账异常'}</small></div>
-      <div className="v4-metric"><span>制作项目</span><strong>{activeWorks.length}</strong><small>累计交付 {game.archive.works.length} 部</small></div>
-      <div className="v4-metric v4-reputation"><span>声望</span><strong>{game.company.reputation}</strong><div className="v4-reputation-profile">
+    <section className="v4-dashboard" aria-label={bench.dash.aria}>
+      <div className="v4-week"><span>{bench.dash.week}</span><strong data-testid="week">{String(game.company.week).padStart(3, '0')}</strong><small>{bench.dash.weekCap}</small></div>
+      <div className="v4-metric"><span>{bench.dash.cash}</span><strong data-testid="balance">{money(game.finance.balance)}</strong><small className={reconciled ? '' : 'v4-error'}>{reconciled ? bench.dash.ledgerOk : bench.dash.ledgerBad}</small></div>
+      <div className="v4-metric"><span>{bench.dash.works}</span><strong>{activeWorks.length}</strong><small>{fmt(bench.dash.worksHint, { count: game.archive.works.length })}</small></div>
+      <div className="v4-metric v4-reputation"><span>{bench.dash.reputation}</span><strong>{game.company.reputation}</strong><div className="v4-reputation-profile">
         <small>{reputationProfile.tier_label} · {reputationProfile.industry_position}</small>
-        <small>{reputationProfile.next_tier ? `距 T${reputationProfile.next_tier.tier} ${(reputationProfile.next_tier.min_reputation - game.company.reputation).toLocaleString('zh-CN')}` : '1M 为巅峰标杆，仍可增长'}</small>
-        <small>临时候选能力 {reputationProfile.temporary_ability_range.min}–{reputationProfile.temporary_ability_range.max} · 弹性工位 {temporaryStaffCount}/{reputationProfile.flexible_staff_capacity}</small>
-        <small>市场热度 {Object.values(game.market.heat).map((heat) => heat.level).join(' / ') || '—'}</small>
+        <small>{reputationProfile.next_tier ? fmt(bench.dash.tierGap, { tier: `T${reputationProfile.next_tier.tier}`, points: (reputationProfile.next_tier.min_reputation - game.company.reputation).toLocaleString('zh-CN') }) : bench.dash.peak}</small>
+        <small>{fmt(bench.dash.tempPool, { min: reputationProfile.temporary_ability_range.min, max: reputationProfile.temporary_ability_range.max, used: temporaryStaffCount, cap: reputationProfile.flexible_staff_capacity })}</small>
+        <small>{fmt(bench.dash.heat, { levels: Object.values(game.market.heat).map((heat) => pick(heatLevelNames, heat.level)).join(' / ') || bench.dash.heatNone })}</small>
       </div></div>
-      <div className="v4-week-control"><button className="v4-button v4-primary" data-testid="advance-week" disabled={busy || game.company.status !== 'running' || unviewedEvents > 0} onClick={() => store.command('advance_week')}>推进本周 <span aria-hidden="true">→</span></button><small>{unviewedEvents ? '请先在制作与外包中查看待办事件' : game.events.pending.length ? '已查看事件可继续推进，未处理事件将保留' : '人员周薪与外包在推进时结算'}</small></div>
+      <div className="v4-week-control"><button className="v4-button v4-primary" data-testid="advance-week" disabled={busy || game.company.status !== 'running' || unviewedEvents > 0} onClick={() => store.command('advance_week')}>{bench.dash.advance} <span aria-hidden="true">→</span></button><small>{unviewedEvents ? bench.dash.advanceBlocked : game.events.pending.length ? bench.dash.advancePending : bench.dash.advanceHint}</small></div>
     </section>
 
-    <nav className="v4-tabs" aria-label="工作台分区">
-      {([['market', '企划市场'], ['production', '制作与外包'], ['staff', '员工成长'], ['committee', '委员会与 Archive'], ['ledger', '公司账本']] as const).map(([id, label]) =>
-        <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}{id === 'production' && activeWorks.length > 0 ? <span>{activeWorks.length}</span> : null}{id === 'committee' && game.committees.some((entry) => entry.status === 'active') ? <span>委员会</span> : null}</button>)}
+    <nav className="v4-tabs" aria-label={bench.tabs.aria}>
+      {([['market', bench.tabs.market], ['production', bench.tabs.production], ['staff', bench.tabs.staff], ['committee', bench.tabs.committee], ['ledger', bench.tabs.ledger]] as const).map(([id, tabLabel]) =>
+        <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{tabLabel}{id === 'production' && activeWorks.length > 0 ? <span>{activeWorks.length}</span> : null}{id === 'committee' && game.committees.some((entry) => entry.status === 'active') ? <span>{bench.tabs.committeeBadge}</span> : null}</button>)}
     </nav>
 
     {(error || notice || saveConflict) && <div className={`v4-feedback ${error ? 'v4-error' : ''}`} role={error ? 'alert' : 'status'}>
-      <span>{error ?? notice}</span>
-      {saveConflict && !busy ? <div className="v4-feedback-actions">{!error && <button className="v4-button" onClick={() => store.save(true)}>确认覆盖本地存档</button>}<button className="v4-text-button" onClick={store.cancelOverwrite}>取消覆盖</button></div> : null}
+      <span>{error ? rejectReason(error) : notice}</span>
+      {saveConflict && !busy ? <div className="v4-feedback-actions">{!error && <button className="v4-button" onClick={() => store.save(true)}>{bench.feedback.overwrite}</button>}<button className="v4-text-button" onClick={store.cancelOverwrite}>{bench.feedback.overwriteCancel}</button></div> : null}
     </div>}
     {confirmLoad && <div className="v4-feedback" role="alert">
-      <span>读取存档会替换当前经营进度；未保存的内容将丢失。</span>
-      <div className="v4-feedback-actions"><button className="v4-button" disabled={busy} onClick={replaceFromSave}>确认读取并替换</button><button className="v4-text-button" disabled={busy} onClick={() => setConfirmLoad(false)}>取消读取</button></div>
+      <span>{bench.feedback.loadWarn}</span>
+      <div className="v4-feedback-actions"><button className="v4-button" disabled={busy} onClick={replaceFromSave}>{bench.feedback.loadOk}</button><button className="v4-text-button" disabled={busy} onClick={() => setConfirmLoad(false)}>{bench.feedback.loadCancel}</button></div>
     </div>}
 
     {tab === 'market' && <section className="v4-section" aria-labelledby="market-title">
-      <div className="v4-section-title"><div><p className="v4-index">01 / INTAKE</p><h2 id="market-title">企划市场</h2></div><p>可同时承接多部作品；员工与供应商由全公司共享。</p></div>
+      <div className="v4-section-title"><div><p className="v4-index">{bench.market.index}</p><h2 id="market-title">{bench.market.title}</h2></div><p>{bench.market.note}</p></div>
       <div className="v4-offer-layout">
-        <div className="v4-offer-list">{game.market.slots.length === 0 ? <p className="v4-empty">本周没有可接企划。推进周次以刷新市场。</p> : game.market.slots.map((offer) =>
+        <div className="v4-offer-list">{game.market.slots.length === 0 ? <p className="v4-empty">{bench.market.empty}</p> : game.market.slots.map((offer) =>
           <article className={`v4-offer ${selectedOfferId === offer.id ? 'is-selected' : ''}`} key={offer.id}>
-            <div><span className="v4-tag">{offer.offer_source_type === 'market' || offer.source === 'market' ? '市场企划' : offer.origin}</span><h3>{offer.name}</h3><p>{offer.genre} · {offer.episode_count} 集 · {offer.duration_weeks} 周</p></div>
-            <dl><div><dt>合同预算</dt><dd>{money(offer.contract_budget)}</dd></div><div><dt>目标质量</dt><dd>{offer.target_quality}</dd></div><div><dt>到期</dt><dd>W{offer.expires_week}</dd></div></dl>
-            <button className="v4-button" disabled={game.company.status !== 'running'} onClick={() => setSelectedOfferId(offer.id)}>审阅企划</button>
+            <div><span className="v4-tag">{offer.offer_source_type === 'market' || offer.source === 'market' ? bench.market.tagMarket : label(offerOriginNames, offer.offer_source_type, label(sourceNames, offer.origin))}</span><h3>{offer.name}</h3><p>{pick(scaleNames, offer.scale)} · {label(genreNames, offer.genre, bench.market.genreUnknown)} · {fmt(bench.episodeUnit, { count: offer.episode_count })} · {fmt(bench.weekUnit, { count: offer.duration_weeks })}</p></div>
+            <dl><div><dt>{bench.market.budget}</dt><dd>{money(offer.contract_budget)}</dd></div><div><dt>{bench.market.target}</dt><dd>{offer.target_quality}</dd></div><div><dt>{bench.market.expires}</dt><dd>{fmt(bench.weekValue, { week: offer.expires_week })}</dd></div></dl>
+            <button className="v4-button" disabled={game.company.status !== 'running'} onClick={() => setSelectedOfferId(offer.id)}>{bench.market.review}</button>
           </article>)}</div>
-        <aside className="v4-intake-sheet" aria-label="立项审批单">
-          {!selectedOffer ? <div className="v4-empty"><strong>立项审批单</strong><p>选择一份企划，确认合作模式与委员会成员。</p></div> : <>
-            <div className="v4-sheet-heading"><span>立项审批 / {selectedOffer.id}</span><span className="v4-seal">待批</span></div>
+        <aside className="v4-intake-sheet" aria-label={bench.market.sheetAria}>
+          {!selectedOffer ? <div className="v4-empty"><strong>{bench.market.sheetEmpty}</strong><p>{bench.market.sheetEmptyNote}</p></div> : <>
+            <div className="v4-sheet-heading"><span>{bench.market.sheetKicker}</span><span className="v4-seal">{bench.market.seal}</span></div>
             <h3>{selectedOffer.name}</h3>
-            <p>{text(selectedOffer.style)} · 商业潜力 {selectedOffer.commercial_potential / 10}%</p>
-            <label>合作模式<select value={mode} onChange={(event) => setMode(event.target.value as V4CooperationMode)}>{selectedOffer.allowed_modes.map((entry) => <option value={entry} key={entry}>{modeLabel(entry)}</option>)}</select></label>
+            <p>{label(styleNames, selectedOffer.style, bench.market.styleUnknown)} · {fmt(bench.market.potential, { percent: selectedOffer.commercial_potential / 10 })}%</p>
+            <label>{bench.market.mode}<select value={mode} onChange={(event) => setMode(event.target.value as V4CooperationMode)}>{selectedOffer.allowed_modes.map((entry) => <option value={entry} key={entry}>{pick(modeNames, entry)}</option>)}</select></label>
             {mode === 'committee' ? <>
-              <label>公司投资比例<select value={percent} onChange={(event) => setPercent(Number(event.target.value))}>{[10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((value) => <option key={value} value={value}>{value}%</option>)}</select></label>
-              <fieldset><legend>委员会成员</legend>{game.partners.filter((partner) => candidatePartners.includes(text(partner.id))).map((partner) => <label className="v4-check" key={text(partner.id)}><input type="checkbox" checked={partners.includes(text(partner.id))} onChange={() => setPartners((current) => current.includes(text(partner.id)) ? current.filter((id) => id !== partner.id) : [...current, text(partner.id)])} />{text(partner.name)}<small>{Array.isArray(partner.channels) ? text(partner.channels[0]) : '—'}</small></label>)}</fieldset>
-              <p className="v4-fineprint">总池为合同预算 × 2；本次现金支出 {money(selectedOffer.contract_budget * 2 * percent / 100)}，锁定期内定金按规则抵扣。</p>
-            </> : <p className="v4-fineprint">承制不支付投资比例；合同预算在立项时入账，商业收入在交付时结算。</p>}
-            <button className="v4-button v4-primary v4-full" disabled={busy || mode === 'committee' && partners.length === 0} onClick={start}>确认立项</button>
+              <label>{bench.market.share}<select value={percent} onChange={(event) => setPercent(Number(event.target.value))}>{[10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((value) => <option key={value} value={value}>{value}%</option>)}</select></label>
+              <fieldset><legend>{bench.market.members}</legend>{game.partners.filter((partner) => candidatePartners.includes(text(partner.id))).map((partner) => <label className="v4-check" key={text(partner.id)}><input type="checkbox" checked={partners.includes(text(partner.id))} onChange={() => setPartners((current) => current.includes(text(partner.id)) ? current.filter((id) => id !== partner.id) : [...current, text(partner.id)])} />{text(partner.name)}<small>{Array.isArray(partner.channels) ? label(channelNames, partner.channels[0]) : '—'}</small></label>)}</fieldset>
+              <p className="v4-fineprint">{fmt(bench.market.committeeNote, { amount: money(selectedOffer.contract_budget * 2 * percent / 100) })}</p>
+            </> : <p className="v4-fineprint">{bench.market.contractNote}</p>}
+            <button className="v4-button v4-primary v4-full" disabled={busy || mode === 'committee' && partners.length === 0} onClick={start}>{bench.market.confirm}</button>
+            {mode === 'committee' && partners.length === 0 && <p className="v4-fineprint">{bench.market.needPartner}</p>}
           </>}
         </aside>
       </div>
     </section>}
 
     {tab === 'production' && <section className="v4-section" aria-labelledby="production-title">
-      <div className="v4-section-title"><div><p className="v4-index">02 / PRODUCTION</p><h2 id="production-title">制作与外包</h2></div><p>监督必须专属一个项目；外包签约即预付并占用供应商共享周产能。</p></div>
-      {game.works.length === 0 ? <p className="v4-empty">还没有项目。先到企划市场立项。</p> : <div className="v4-work-tabs" role="tablist" aria-label="选择项目">{game.works.map((work) => <button role="tab" aria-selected={selectedWork?.id === work.id} key={work.id} onClick={() => setSelectedWorkId(work.id)}>{work.offer.name}<small>{workStatus[work.status] ?? work.status}</small></button>)}</div>}
+      <div className="v4-section-title"><div><p className="v4-index">{bench.production.index}</p><h2 id="production-title">{bench.production.title}</h2></div><p>{bench.production.note}</p></div>
+      {game.works.length === 0 ? <p className="v4-empty">{bench.production.empty}</p> : <div className="v4-work-tabs" role="tablist" aria-label={bench.production.tabsAria}>{game.works.map((work) => <button role="tab" aria-selected={selectedWork?.id === work.id} key={work.id} onClick={() => setSelectedWorkId(work.id)}>{work.offer.name}<small>{pick(workProgressStatusNames, work.status, bench.production.statusUnknown)}</small></button>)}</div>}
       <RecruitmentPanel game={game} busy={busy} run={store.command} />
       {selectedWork && <ProjectPanel game={game} work={selectedWork} busy={busy} run={store.command} />}
       <SupplierPanel game={game} work={selectedWork} busy={busy} run={store.command} />
       <section className="v4-subsection" aria-labelledby="event-title">
-        <div className="v4-subheading"><h3 id="event-title">待处理事件</h3><span>{game.events.pending.length} 项</span></div>
-        {game.events.pending.length === 0 ? <p className="v4-empty">本周没有待决事件。</p> : game.events.pending.map((event) => {
+        <div className="v4-subheading"><h3 id="event-title">{bench.event.title}</h3><span>{fmt(bench.event.count, { count: game.events.pending.length })}</span></div>
+        {game.events.pending.length === 0 ? <p className="v4-empty">{bench.event.empty}</p> : game.events.pending.map((event) => {
           const unaffordable = event.options.length > 0 && event.options.every((option) => option.cost > game.finance.balance)
           return <article className="v4-event" key={`${event.work_id}.${event.event_id}`}>
             <div>
-              <span className="v4-tag">{game.works.find((work) => work.id === event.work_id)?.offer.name}</span>
-              <h4>{event.name}</h4>
-              <p>触发于 W{event.triggered_week}{event.expires_week !== null ? ` · W${event.expires_week} 前处理` : ''} · {event.viewed ? '已查看' : '未查看'}</p>
-              {!event.viewed && <button className="v4-button" disabled={busy || game.company.status !== 'running'} onClick={() => store.command('view_event', { work_id: event.work_id, event_id: event.event_id })}>查看事件</button>}
-              {event.viewed && unaffordable && <p className="v4-fineprint">当前现金不足以支付任何选项；可继续推进，但未处理事件仍会保留。</p>}
+              <span className="v4-tag">{game.works.find((work) => work.id === event.work_id)?.offer.name ?? bench.workUnknown}</span>
+              <h4>{label(eventNames, event.event_id, studioText(event.name))}</h4>
+              {event.source_partner_name && event.source_channel && <p className="v4-event-source">{fmt(bench.event.fromMember, { name: event.source_partner_name, channel: label(channelNames, event.source_channel) })}</p>}
+              <p>{fmt(bench.event.triggerLine, { week: event.triggered_week, expires: event.expires_week !== null ? fmt(bench.event.expiresBefore, { week: event.expires_week }) : '', viewed: event.viewed ? bench.event.viewed : bench.event.unviewed })}</p>
+              {!event.viewed && <button className="v4-button" disabled={busy || game.company.status !== 'running'} onClick={() => store.command('view_event', { work_id: event.work_id, event_id: event.event_id })}>{bench.event.view}</button>}
+              {event.viewed && unaffordable && <p className="v4-fineprint">{bench.event.cashShort}</p>}
             </div>
             <div className="v4-event-options">{event.options.map((option) => {
               const insufficient = option.cost > game.finance.balance
-              return <button className="v4-button" key={option.id} disabled={busy || insufficient} onClick={() => store.command('resolve_event', { work_id: event.work_id, event_id: event.event_id, option_id: option.id })}>{option.label}<small>{insufficient ? '现金不足' : text(option.risk_hint, '无风险说明')}{option.cost ? ` · ${money(option.cost)}` : ''}</small></button>
+              return <button className="v4-button" key={option.id} disabled={busy || insufficient} onClick={() => store.command('resolve_event', { work_id: event.work_id, event_id: event.event_id, option_id: option.id })}>{studioText(option.label)}<small>{insufficient ? bench.event.costShort : studioText(text(option.risk_hint, bench.event.noRiskNote))}{option.cost ? ` · ${money(option.cost)}` : ''}</small></button>
             })}</div>
           </article>
         })}
@@ -206,53 +212,164 @@ export default function V4Workbench() {
       <ClosingPanel game={game} busy={busy} run={store.command} confirmClose={confirmClose} setConfirmClose={setConfirmClose} />
     </section>}
 
-    {tab === 'staff' && <StaffGrowthPanel game={game} lastReport={lastReport} />}
+    {tab === 'staff' && <StaffGrowthPanel game={game} lastReport={lastReport} busy={busy} run={store.command} />}
 
     {tab === 'committee' && <section className="v4-section" aria-labelledby="archive-title">
-      <div className="v4-section-title"><div><p className="v4-index">04 / PARTNERSHIP</p><h2 id="archive-title">委员会与 Archive</h2></div><p>最大余数法分配整数收益；渠道展示拆分不改变公司应收总额。</p></div>
-      <div className="v4-committee-grid">{game.committees.length === 0 ? <p className="v4-empty">尚未组建委员会。</p> : game.committees.map((committee) => {
+      <div className="v4-section-title"><div><p className="v4-index">{bench.committee.index}</p><h2 id="archive-title">{bench.committee.title}</h2></div><p>{bench.committee.note}</p></div>
+      <div className="v4-committee-grid">{game.committees.length === 0 ? <p className="v4-empty">{bench.committee.empty}</p> : game.committees.map((committee) => {
         const work = game.works.find((entry) => entry.id === committee.work_id) ?? game.archive.works.find((entry) => entry.id === committee.work_id)
         const members = Array.isArray(committee.members) ? committee.members as V4JsonObject[] : []
-        return <article className="v4-committee" key={text(committee.id)}><div className="v4-subheading"><h3>{work ? ('offer' in work ? work.offer.name : work.name) : text(committee.work_id)}</h3><span>{text(committee.status)}</span></div><p>W{number(committee.formed_week)} 组建 · {text(committee.closed_week, '尚未关闭')}</p><ul>{members.map((member) => <li key={text(member.partner_id)}>{text(game.partners.find((partner) => partner.id === member.partner_id)?.name, text(member.partner_id))}<span>{windowLabel[member.channel as V4PartnershipChannel] ?? text(member.channel)}</span></li>)}</ul></article>
+        return <article className="v4-committee" key={text(committee.id)}><div className="v4-subheading"><h3>{work ? ('offer' in work ? work.offer.name : work.name) : bench.workUnknown}</h3><span>{label(committeeStatusNames, committee.status)}</span></div><p>{fmt(bench.committee.formed, { week: number(committee.formed_week), closed: committee.closed_week === null || committee.closed_week === undefined ? bench.committee.notClosed : fmt(bench.weekValue, { week: number(committee.closed_week) }) })}</p><ul>{members.map((member) => <li key={text(member.partner_id)}>{text(game.partners.find((partner) => partner.id === member.partner_id)?.name, bench.committee.memberUnknown)}<span>{label(channelNames, member.channel)}</span></li>)}</ul></article>
       })}</div>
+      <CommercialRecordsPanel game={game} />
+      <SeriesPanel game={game} />
       {game.archive.company_result && <CompanyResultPanel result={game.archive.company_result} works={game.archive.works} />}
-      <div className="v4-archive-list">{game.archive.works.length === 0 ? <p className="v4-empty">交付后，作品报告、团队与逐渠道分账会归档在这里。</p> : [...game.archive.works].reverse().map((work) => <article className="v4-archive-card" key={work.id}>
-        <header><div><span className="v4-tag">{modeLabel(work.mode)} · {work.source}</span><h3>{work.name}</h3></div><div className="v4-rating"><span>评级</span><strong>{work.rating}</strong></div></header>
-        <dl><div><dt>结束周 / 原因</dt><dd>W{work.end_week} · {work.end_reason}</dd></div><div><dt>质量</dt><dd>{work.quality_score}</dd></div><div><dt>BD/DVD 公司净收</dt><dd>{money(work.bd_revenue)}</dd></div><div><dt>委员会池</dt><dd>{money(work.committee_pool)}</dd></div><div><dt>商业应收合计</dt><dd>{money(work.finance_summary.commercial_share)}</dd></div><div><dt>项目归因利润</dt><dd>{money(work.finance_summary.profit)}</dd></div></dl>
-        <div className="v4-table-wrap"><table><caption>逐渠道结算对账</caption><thead><tr><th>渠道</th><th>总票房</th><th>净额</th><th>归属</th><th>公司实收</th></tr></thead><tbody>{work.channel_breakdown.map((channel) => <tr key={channel.window}><th>{windowLabel[channel.window]}</th><td>{money(channel.gross)}</td><td>{money(channel.net)}</td><td>{channel.owner === 'company' ? '公司' : '委员会池'}</td><td>{money(channel.company_received)}</td></tr>)}</tbody><tfoot><tr><th>合计</th><td>{money(work.commercial_revenue)}</td><td>{money(work.committee_pool + work.bd_revenue)}</td><td>—</td><td>{money(work.finance_summary.commercial_share)}</td></tr></tfoot></table></div>
-        <p className="v4-fineprint">Archive 为公司应收归因，不另设项目现金池。团队：{work.team.map((member) => member.name).join('、') || '无'}。</p>
+      <div className="v4-archive-list">{game.archive.works.length === 0 ? <p className="v4-empty">{bench.committee.archiveEmpty}</p> : [...game.archive.works].reverse().map((work) => <article className="v4-archive-card" key={work.id}>
+        <header><div><span className="v4-tag">{pick(modeNames, work.mode)} · {label(sourceNames, work.source)}</span><h3>{work.name}</h3></div><div className="v4-rating"><span>{bench.committee.rating}</span><strong>{work.rating}</strong></div></header>
+        <dl><div><dt>{bench.committee.fields.end}</dt><dd>{fmt(bench.weekValue, { week: work.end_week })} · {label(endReasonNames, work.end_reason)}</dd></div><div><dt>{bench.committee.fields.quality}</dt><dd>{work.quality_score}</dd></div><div><dt>{bench.committee.fields.bd}</dt><dd>{money(work.bd_revenue)}</dd></div><div><dt>{bench.committee.fields.pool}</dt><dd>{money(work.committee_pool)}</dd></div><div><dt>{bench.committee.fields.commercial}</dt><dd>{money(work.finance_summary.commercial_share)}</dd></div><div><dt>{bench.committee.fields.profit}</dt><dd>{signedMoney(work.finance_summary.profit)}</dd></div></dl>
+        <div className="v4-table-wrap"><table><caption>{bench.committee.table.caption}</caption><thead><tr><th>{bench.committee.table.window}</th><th>{bench.committee.table.gross}</th><th>{bench.committee.table.net}</th><th>{bench.committee.table.owner}</th><th>{bench.committee.table.received}</th></tr></thead><tbody>{work.channel_breakdown.map((channel) => <tr key={channel.window}><th>{pick(channelNames, channel.window)}</th><td>{money(channel.gross)}</td><td>{money(channel.net)}</td><td>{channel.owner === 'company' ? bench.committee.table.company : bench.committee.table.poolCell}</td><td>{money(channel.company_received)}</td></tr>)}</tbody><tfoot><tr><th>{bench.committee.table.total}</th><td>{money(work.commercial_revenue)}</td><td>{money(work.committee_pool + work.bd_revenue)}</td><td>—</td><td>{money(work.finance_summary.commercial_share)}</td></tr></tfoot></table></div>
+        <p className="v4-fineprint">{fmt(bench.committee.attribution, { team: work.team.map((member) => member.name).join('、') || bench.committee.noTeam })}</p>
+        <TeamSnapshotTable team={work.team} caption={fmt(bench.committee.snapshotCaption, { name: work.name })} />
       </article>)}</div>
     </section>}
 
     {tab === 'ledger' && <section className="v4-section" aria-labelledby="ledger-title">
-      <div className="v4-section-title"><div><p className="v4-index">05 / RECONCILIATION</p><h2 id="ledger-title">公司账本</h2></div><p>按周追加的公司现金流水；项目字段仅用于归因。</p></div>
-      <div className="v4-ledger-summary"><div><span>期初资金</span><strong>{money(game.finance.opening_funds)}</strong></div><span aria-hidden="true">＋</span><div><span>流水合计</span><strong>{money(ledgerTotal)}</strong></div><span aria-hidden="true">＝</span><div><span>当前现金</span><strong>{money(game.finance.balance)}</strong></div><b className={reconciled ? 'v4-ok' : 'v4-error'}>{reconciled ? '对账通过' : '对账失败'}</b></div>
-      <div className="v4-supplier-strip">{reserved.map((supplier) => <div key={text(supplier.id)}><span>{text(supplier.name)}</span><strong>{supplier.used} / {number(supplier.capacity_per_week)}</strong><small>周产能预留</small></div>)}</div>
-      <div className="v4-table-wrap"><table><caption>最近 80 笔公司现金流水</caption><thead><tr><th>周</th><th>类目</th><th>项目归因</th><th>对方</th><th>摘要</th><th>金额</th></tr></thead><tbody>{[...game.finance.entries].reverse().slice(0, 80).map((entry) => <tr key={entry.id}><th>W{entry.week}</th><td>{entry.category}</td><td>{entry.work_id ?? '公司'}</td><td>{entry.counterparty ?? '—'}</td><td>{entry.memo}</td><td className={entry.amount < 0 ? 'v4-negative' : 'v4-positive'}>{entry.amount > 0 ? '+' : ''}{money(entry.amount)}</td></tr>)}</tbody></table>{game.finance.entries.length === 0 && <p className="v4-empty">尚无现金流水。</p>}</div>
-      <p className="v4-fineprint">未实现的固定前期成本与渠道管理费不会出现在账本中；不得将当前工程账本视为完整经济模型。</p>
+      <div className="v4-section-title"><div><p className="v4-index">{bench.ledger.index}</p><h2 id="ledger-title">{bench.ledger.title}</h2></div><p>{bench.ledger.note}</p></div>
+      <div className="v4-ledger-summary"><div><span>{bench.ledger.opening}</span><strong>{money(game.finance.opening_funds)}</strong></div><span aria-hidden="true">＋</span><div><span>{bench.ledger.sum}</span><strong>{signedMoney(ledgerTotal)}</strong></div><span aria-hidden="true">＝</span><div><span>{bench.ledger.balance}</span><strong>{money(game.finance.balance)}</strong></div><b className={reconciled ? 'v4-ok' : 'v4-error'}>{reconciled ? bench.ledger.ok : bench.ledger.bad}</b></div>
+      <div className="v4-supplier-strip">{reserved.map((supplier) => <div key={text(supplier.id)}><span>{text(supplier.name)}</span><strong>{supplier.used} / {number(supplier.capacity_per_week)}</strong><small>{bench.ledger.supplierUnit}</small></div>)}</div>
+      <div className="v4-table-wrap"><table><caption>{bench.ledger.caption}</caption><thead><tr><th>{bench.ledger.cols.week}</th><th>{bench.ledger.cols.category}</th><th>{bench.ledger.cols.work}</th><th>{bench.ledger.cols.party}</th><th>{bench.ledger.cols.memo}</th><th>{bench.ledger.cols.amount}</th></tr></thead><tbody>{[...game.finance.entries].reverse().slice(0, 80).map((entry) => <tr key={entry.id}><th>{fmt(bench.weekValue, { week: entry.week })}</th><td>{label(ledgerNames, entry.category)}</td><td>{entry.work_id ? game.works.find((work) => work.id === entry.work_id)?.offer.name ?? game.archive.works.find((work) => work.id === entry.work_id)?.name ?? bench.workUnknown : bench.ledger.companyOnly}</td><td>{text(entry.counterparty, bench.ledger.noParty)}</td><td>{studioText(entry.memo)}</td><td className={entry.amount < 0 ? 'v4-negative' : 'v4-positive'}>{signedMoney(entry.amount)}</td></tr>)}</tbody></table>{game.finance.entries.length === 0 && <p className="v4-empty">{bench.ledger.empty}</p>}</div>
+      <p className="v4-fineprint">{bench.ledger.footnote}</p>
     </section>}
-    <footer className="v4-footer"><span>V4 / 本地 C++ + WASM</span><span>规则参数仍为 placeholder · 经济平衡未验收</span></footer>
+    <footer className="v4-footer"><span>{bench.footer.left}</span><span>{bench.footer.right}</span></footer>
   </main>
 }
 
 type Run = (method: Parameters<ReturnType<typeof useGameStoreV4.getState>['command']>[0], input?: Record<string, unknown>) => Promise<boolean>
 
-function StaffGrowthPanel({ game, lastReport }: { game: V4GameState; lastReport: V4WeekReport | null }) {
+function SeriesPanel({ game }: { game: V4GameState }) {
+  const works = new Map(game.archive.works.map((work) => [work.id, work]))
+  return <section className="v4-subsection" aria-labelledby="series-title" data-testid="series-panel">
+    <div className="v4-subheading"><h3 id="series-title">{bench.series.title}</h3><span>{fmt(bench.series.count, { count: game.archive.series.length })}</span></div>
+    <p className="v4-fineprint">{bench.series.note}</p>
+    {game.archive.series.length === 0 ? <p className="v4-empty">{bench.series.empty}</p> : <div className="v4-series-list">{game.archive.series.map((series) => <article className="v4-series-card" key={series.ip_id} data-testid="series-card">
+      <header><div><span className="v4-tag">{bench.series.tag}</span><h4>{series.title}</h4></div><p>{fmt(bench.series.worksUnit, { count: series.works.length, week: series.last_week })}</p></header>
+      <div className="v4-table-wrap"><table><caption>{bench.series.orderCaption}</caption><thead><tr><th>{bench.series.cols.work}</th><th>{bench.series.cols.endWeek}</th><th>{bench.series.cols.rating}</th><th>{bench.series.cols.quality}</th><th>{bench.series.cols.company}</th><th>{bench.series.cols.profit}</th></tr></thead><tbody>{series.works.map((id) => {
+        const work = works.get(id)
+        return work ? <tr key={id}><th>{work.name}</th><td>{fmt(bench.weekValue, { week: work.end_week })}</td><td>{work.rating}</td><td>{work.quality_score}</td><td>{money(work.finance_summary.commercial_share)}</td><td>{signedMoney(work.finance_summary.profit)}</td></tr> : null
+      })}</tbody></table></div>
+    </article>)}</div>}
+  </section>
+}
+
+function CommercialRecordsPanel({ game }: { game: V4GameState }) {
+  const [records, setRecords] = useState<V4CommercialRecords | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setError(null)
+    setRecords(null)
+    void commercialRecordsV4(game).then((result) => {
+      if (active) setRecords(result)
+    }).catch((cause: unknown) => {
+      if (active) setError(cause instanceof Error ? cause.message : bench.records.errorFallback)
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
+  }, [game])
+
+  return <section className="v4-subsection" aria-labelledby="commercial-records-title">
+    <div className="v4-subheading"><h3 id="commercial-records-title">{bench.records.title}</h3><span>{records ? fmt(bench.records.asOf, { week: records.as_of_week }) : bench.records.readonly}</span></div>
+    <p className="v4-fineprint">{bench.records.note}</p>
+    {loading && <p className="v4-empty">{bench.records.loading}</p>}
+    {error && <p className="v4-error" role="alert">{fmt(bench.records.error, { message: rejectReason(error) })}</p>}
+    {records && <>
+      <div className="v4-ledger-summary" data-testid="commercial-records-totals">
+        <div><span>{bench.records.totals.gross}</span><strong>{money(records.totals.gross_revenue)}</strong></div>
+        <span aria-hidden="true">·</span>
+        <div><span>{bench.records.totals.company}</span><strong>{money(records.totals.company_revenue)}</strong></div>
+        <span aria-hidden="true">·</span>
+        <div><span>{bench.records.totals.profit}</span><strong>{signedMoney(records.totals.project_profit)}</strong></div>
+        <span aria-hidden="true">·</span>
+        <div><span>{bench.records.totals.netCash}</span><strong>{signedMoney(records.net_cash_change)}</strong></div>
+      </div>
+      <div className="v4-table-wrap"><table data-testid="commercial-records-timeline">
+        <caption>{fmt(bench.records.caption, { done: records.totals.completed_projects, unfinished: records.totals.unfinished_projects })}</caption>
+        <thead><tr><th>{bench.records.cols.work}</th><th>{bench.records.cols.endWeek}</th><th>{bench.records.cols.outcome}</th><th>{bench.records.cols.gross}</th><th>{bench.records.cols.company}</th><th>{bench.records.cols.profit}</th><th>{bench.records.cols.cumGross}</th><th>{bench.records.cols.cumCompany}</th><th>{bench.records.cols.cumProfit}</th></tr></thead>
+        <tbody>{records.records.map((record) => <tr key={record.work_id}>
+          <th>{record.name}<small>{pick(modeNames, record.mode)}</small></th><td>{fmt(bench.weekValue, { week: record.end_week })}</td>
+          <td>{record.completed ? pick(deliveryOutcomeNames, 'completed') : record.end_reason === 'aborted' ? pick(deliveryOutcomeNames, 'aborted') : bench.records.outcomeUnfinished}{record.forced ? bench.records.forcedTag : ''}</td>
+          <td>{money(record.gross_revenue)}</td><td>{money(record.company_revenue)}</td><td>{signedMoney(record.project_profit)}</td>
+          <td>{money(record.cumulative_gross_revenue)}</td><td>{money(record.cumulative_company_revenue)}</td><td>{signedMoney(record.cumulative_project_profit)}</td>
+        </tr>)}</tbody>
+      </table>{records.records.length === 0 && <p className="v4-empty">{bench.records.empty}</p>}</div>
+    </>}
+  </section>
+}
+
+function FacilityExpansionPanel({ game, busy, run }: { game: V4GameState; busy: boolean; run: Run }) {
+  const [feedback, setFeedback] = useState<string | null>(null)
+  const level = facilityExpansionLevel(game.company)
+  const staffCount = game.staff.filter((member) => member.employment === 'core').length
+  const capacity = V4_FACILITY_EXPANSION_CAPACITIES[level]
+  const maintenance = V4_FACILITY_EXPANSION_MAINTENANCE[level]
+  const maxed = level >= V4_FACILITY_EXPANSION_MAX_LEVEL
+  const cost = maxed ? 0 : V4_FACILITY_EXPANSION_UPGRADE_COSTS[level]
+  const insufficient = !maxed && level > 0 && game.finance.balance < cost
+  const disabled = busy || game.company.status !== 'running' || level === 0 || maxed || insufficient
+  const reason = game.company.status !== 'running' ? bench.facility.reasonStopped
+    : level === 0 ? bench.facility.reasonFirst
+      : maxed ? bench.facility.reasonMaxed
+        : insufficient ? fmt(bench.facility.reasonShort, { cost: money(cost - game.finance.balance) }) : ''
+
+  useEffect(() => setFeedback(null), [level])
+
+  async function upgrade() {
+    if (disabled) return
+    const success = await run('upgrade_facility_expansion')
+    setFeedback(success ? bench.facility.applied : null)
+  }
+
+  return <section className="v4-subsection v4-facility-panel" aria-labelledby="facility-title" data-testid="facility-expansion-panel">
+    <div className="v4-subheading"><h3 id="facility-title">{bench.facility.title}</h3><span>{bench.facility.caption}</span></div>
+    <div className="v4-facility-summary">
+      <div><span>{bench.facility.level}</span><strong data-testid="facility-level">Lv.{level}</strong></div>
+      <div><span>{bench.facility.coreCount}</span><strong data-testid="facility-core-count">{staffCount} / {capacity}</strong></div>
+      <div><span>{bench.facility.maint}</span><strong>{money(maintenance)}</strong></div>
+      <div><span>{bench.facility.nextCap}</span><strong>{maxed ? bench.facility.maxed : V4_FACILITY_EXPANSION_CAPACITIES[level + 1]}</strong></div>
+    </div>
+    <div className="v4-facility-next">
+      <p>{level === 0 ? fmt(bench.facility.firstNote, { count: V4_FACILITY_EXPANSION_CAPACITIES[1] })
+        : maxed ? bench.facility.allUnlocked
+          : fmt(bench.facility.nextNote, { level: level + 1, cost: money(cost), maint: money(V4_FACILITY_EXPANSION_MAINTENANCE[level + 1]) })}</p>
+      <button className="v4-button v4-primary" data-testid="facility-upgrade" disabled={disabled} onClick={() => void upgrade()}>{level === 0 ? bench.facility.waitFirst : maxed ? bench.facility.reachedMax : fmt(bench.facility.payUpgrade, { cost: money(cost) })}</button>
+    </div>
+    {(reason || feedback) && <p className="v4-fineprint" role="status">{feedback ?? reason}</p>}
+    {staffCount > capacity && <p className="v4-error">{bench.facility.overCapacity}</p>}
+    <p className="v4-fineprint">{bench.facility.note}</p>
+  </section>
+}
+
+function StaffGrowthPanel({ game, lastReport, busy, run }: { game: V4GameState; lastReport: V4WeekReport | null; busy: boolean; run: Run }) {
   const reports = new Map(lastReport?.staff.map((entry) => [entry.staff_id, entry]) ?? [])
   const changedCount = lastReport?.staff.filter((entry) => Object.keys(entry.growth.experience_gain).length > 0
     || Object.keys(entry.growth.ability_gain).length > 0 || entry.growth.potential_revealed.length > 0).length ?? 0
   return <section className="v4-section" aria-labelledby="staff-growth-title">
-    <div className="v4-section-title"><div><p className="v4-index">03 / STAFF GROWTH</p><h2 id="staff-growth-title">员工成长</h2></div><p>只有实际正产出才获得经验；主责与协力系数由核心结算，潜力未揭示时不显示上限。</p></div>
+    <div className="v4-section-title"><div><p className="v4-index">{bench.growth.index}</p><h2 id="staff-growth-title">{bench.growth.title}</h2></div><p>{bench.growth.note}</p></div>
+    <FacilityExpansionPanel game={game} busy={busy} run={run} />
     <div className="v4-growth-receipt" role="status" aria-live="polite">
-      <strong>{lastReport ? `最近推进回执 · 结算周 W${lastReport.week}` : '尚无周结算回执'}</strong>
-      <span>{lastReport ? changedCount > 0 ? `${changedCount} 名员工获得经验或潜力揭示` : '本次推进没有员工成长变化' : '推进本周后，这里会显示经验、能力升级与潜力揭示。'}</span>
+      <strong>{lastReport ? fmt(bench.growth.receipt, { week: String(lastReport.week).padStart(3, '0') }) : bench.growth.receiptNone}</strong>
+      <span>{lastReport ? ` · ${changedCount > 0 ? fmt(bench.growth.changed, { count: changedCount }) : bench.growth.unchanged}` : bench.growth.receiptHint}</span>
     </div>
     <div className="v4-growth-grid">{game.staff.map((member) => {
       const growth = reports.get(member.id)?.growth
       const project = game.works.find((work) => work.id === member.assignment_work_id)
       return <article className="v4-growth-card" key={member.id}>
-        <header><div><span className="v4-tag">{member.employment === 'temporary' ? 'TEMPORARY' : member.role}</span><h3>{member.name}</h3><p>{project?.offer.name ?? '公司空闲'} · 疲劳 {member.fatigue} · 士气 {member.morale}</p></div><span className="v4-seal">{member.employment === 'temporary' ? '临时' : '核心'}</span></header>
-        {member.employment === 'temporary' && <p className="v4-fineprint">临时员工不进入长期成长，结项后退出名册。</p>}
+        <header><div><span className="v4-tag">{member.employment === 'temporary' ? bench.growth.sealTemp : label(roleNames, member.role)}</span><h3>{member.name}</h3><p>{project?.offer.name ?? bench.growth.idle} · {fmt(bench.growth.status, { fatigue: member.fatigue, morale: member.morale })}</p></div><span className="v4-seal">{member.employment === 'temporary' ? bench.growth.sealTemp : bench.growth.sealCore}</span></header>
+        {member.employment === 'temporary' && <p className="v4-fineprint">{bench.growth.tempNote}</p>}
         <div className="v4-ability-list">{V4_ABILITIES.map((ability) => {
           const current = member.abilities[ability]
           const revealed = member.revealed_potential[ability]
@@ -262,124 +379,125 @@ function StaffGrowthPanel({ game, lastReport }: { game: V4GameState; lastReport:
           const abilityGain = growth?.ability_gain[ability] ?? 0
           const justRevealed = growth?.potential_revealed.includes(ability) ?? false
           return <div className={`v4-ability-row ${maxed ? 'is-maxed' : ''}`} key={ability}>
-            <div className="v4-ability-heading"><span>{abilityLabel[ability]}</span><strong>{current}{revealed ? ` / ${potential}` : ''}{maxed ? ' MAX' : ''}</strong></div>
-            {revealed ? <progress max={100} value={current} aria-label={`${member.name} ${abilityLabel[ability]} 潜力进度`} /> : <div className="v4-growth-hidden" aria-hidden="true" />}
-            <small>经验 {experienceText(member.experience[ability])}{revealed ? maxed ? ' · 已触顶' : '' : ' · 潜力未揭示'}</small>
+            <div className="v4-ability-heading"><span>{pick(abilityNames, ability)}</span><strong>{fmt(bench.growth.abilityValue, { current, cap: revealed ? fmt(bench.growth.abilityCap, { potential }) : '', maxed: maxed ? bench.growth.abilityMaxed : '' })}</strong></div>
+            {revealed ? <progress max={100} value={current} aria-label={fmt(bench.growth.abilityAria, { name: member.name, ability: pick(abilityNames, ability) })} /> : <div className="v4-growth-hidden" aria-hidden="true" />}
+            <small>{fmt(bench.growth.expLine, { value: experience(member.experience[ability]), note: revealed ? maxed ? bench.growth.expMaxed : '' : bench.growth.expHidden })}</small>
             {(experienceGain > 0 || abilityGain > 0 || justRevealed) && <div className="v4-growth-badges">
-              {experienceGain > 0 && <span>EXP +{experienceText(experienceGain)}</span>}
-              {abilityGain > 0 && <span>能力 +{abilityGain}</span>}
-              {justRevealed && <span>潜力揭示</span>}
+              {experienceGain > 0 && <span>{fmt(bench.growth.badgeExp, { value: experience(experienceGain) })}</span>}
+              {abilityGain > 0 && <span>{fmt(bench.growth.badgeAbility, { value: abilityGain })}</span>}
+              {justRevealed && <span>{bench.growth.badgePotential}</span>}
             </div>}
           </div>
         })}</div>
       </article>
     })}</div>
-    {game.staff.length === 0 && <p className="v4-empty">当前没有在册员工。</p>}
+    {game.staff.length === 0 && <p className="v4-empty">{bench.growth.empty}</p>}
   </section>
 }
 
 function CompanyResultPanel({ result, works }: { result: V4CompanyResult; works: V4WorkRecord[] }) {
   const workNames = new Map(works.map((work) => [work.id, work.name]))
-  const workName = (id: string | null) => id === null ? '暂无代表作' : workNames.get(id) ?? id
+  const workName = (id: string | null) => id === null ? bench.result.repWorkNone : workNames.get(id) ?? bench.result.workUnknown
   const positive = result.evaluations.filter((entry) => entry.polarity === 'positive')
   const negative = result.evaluations.filter((entry) => entry.polarity === 'negative')
   const revealedMaxed = result.team.core_members.reduce((sum, member) => sum
     + member.maxed_dimensions.filter((ability) => member.revealed_potential[ability]).length, 0)
   const scores = [
-    { label: '作品质量', value: result.overall.quality, max: 20, note: '全部归档作品平均质量' },
-    { label: '公司财务', value: result.overall.finance, max: 20, note: '期初资金与净现金变化' },
-    { label: '行业影响', value: result.overall.influence, max: 15, note: '最终声望与正常完成作品数' },
-    { label: '核心团队', value: result.overall.team, max: 15, note: '能力 10 分＋经验成熟度 5 分' },
+    { label: bench.result.dims.quality[0], value: result.overall.quality, max: 20, note: bench.result.dims.quality[1] },
+    { label: bench.result.dims.finance[0], value: result.overall.finance, max: 20, note: bench.result.dims.finance[1] },
+    { label: bench.result.dims.influence[0], value: result.overall.influence, max: 15, note: bench.result.dims.influence[1] },
+    { label: bench.result.dims.team[0], value: result.overall.team, max: 15, note: bench.result.dims.team[1] },
   ]
   return <section className="v4-company-result" aria-labelledby="company-result-title" data-testid="company-result">
     <header className="v4-final-heading">
       <div>
-        <p className="v4-index">FINAL REPORT / M5</p>
-        <span className="v4-tag">{endReasonLabel[result.reason]}</span>
-        <h2 id="company-result-title">公司经营总结</h2>
-        <p>经营 {result.weeks} 周 · 归档 {result.total_projects} 部作品 · 净现金变化 {money(result.net_cash_change)}</p>
+        <p className="v4-index">{bench.result.index}</p>
+        <span className="v4-tag">{pick(endReasonNames, result.reason)}</span>
+        <h2 id="company-result-title">{bench.result.title}</h2>
+        <p>{fmt(bench.result.line, { weeks: result.weeks, count: result.total_projects, net: signedMoney(result.net_cash_change) })}</p>
       </div>
       <div className="v4-final-ending">
-        <span>公司综合结局</span>
-        <strong data-testid="company-ending">{result.overall.ending}</strong>
-        <small>基础结局 {result.overall.base_ending} · 成就晋升 +{result.overall.achievement_promotions}</small>
+        <span>{bench.result.endingKicker}</span>
+        <strong data-testid="company-ending">{pick(companyEndingNames, result.overall.ending)}</strong>
+        <small>{fmt(bench.result.endingDetail, { base: pick(companyEndingNames, result.overall.base_ending), count: result.overall.achievement_promotions })}</small>
       </div>
     </header>
 
     <div className="v4-candidate-model">
-      <div><strong>候选评价模型</strong><span>{result.overall.evaluation_model.id} · {result.overall.evaluation_model.status}</span></div>
-      <p>质量 20＋财务 20＋影响 15＋团队 15，满分 70。权重、门槛与成就倍率尚未冻结，不代表经济平衡验收。</p>
+      <div><strong>{bench.result.modelTitle}</strong><span>{fmt(bench.result.modelStatus, { status: label(evalModelStatusNames, result.overall.evaluation_model.status) })}</span></div>
+      <p>{bench.result.modelNote}</p>
     </div>
 
     <dl className="v4-final-stats">
-      <div><dt>最终资金</dt><dd>{money(result.final_funds)}</dd></div>
-      <div><dt>最终声望</dt><dd>{result.reputation}</dd></div>
-      <div><dt>正常完成</dt><dd>{result.commercial.completed_projects} 部</dd></div>
-      <div><dt>未正常完成</dt><dd>{result.commercial.unfinished_projects} 部</dd></div>
-      <div><dt>累计毛商业收入</dt><dd>{money(result.commercial.gross_revenue)}</dd></div>
-      <div><dt>累计公司商业所得</dt><dd>{money(result.commercial.company_revenue)}</dd></div>
-      <div><dt>累计项目利润</dt><dd>{money(result.commercial.project_profit)}</dd></div>
-      <div><dt>归档作品</dt><dd>{result.total_projects} 部</dd></div>
+      <div><dt>{bench.result.stats.funds}</dt><dd>{money(result.final_funds)}</dd></div>
+      <div><dt>{bench.result.stats.reputation}</dt><dd>{result.reputation}</dd></div>
+      <div><dt>{bench.result.stats.completed}</dt><dd>{fmt(bench.result.unitWorks, { count: result.commercial.completed_projects })}</dd></div>
+      <div><dt>{bench.result.stats.unfinished}</dt><dd>{fmt(bench.result.unitWorks, { count: result.commercial.unfinished_projects })}</dd></div>
+      <div><dt>{bench.result.stats.gross}</dt><dd>{money(result.commercial.gross_revenue)}</dd></div>
+      <div><dt>{bench.result.stats.company}</dt><dd>{money(result.commercial.company_revenue)}</dd></div>
+      <div><dt>{bench.result.stats.profit}</dt><dd>{signedMoney(result.commercial.project_profit)}</dd></div>
+      <div><dt>{bench.result.stats.archived}</dt><dd>{fmt(bench.result.unitWorks, { count: result.total_projects })}</dd></div>
     </dl>
 
     <section className="v4-final-section" aria-labelledby="company-score-title">
-      <div className="v4-subheading"><h3 id="company-score-title">四维评价</h3><span>{result.overall.score} / {result.overall.max_score}</span></div>
+      <div className="v4-subheading"><h3 id="company-score-title">{bench.result.scoreTitle}</h3><span>{result.overall.score} / {result.overall.max_score}</span></div>
       <div className="v4-final-score-layout">
         <div className="v4-final-score-grid">{scores.map((item) => <article className="v4-final-score" key={item.label}>
           <div><span>{item.label}</span><strong>{item.value}<small> / {item.max}</small></strong></div>
-          <progress max={item.max} value={item.value} aria-label={`${item.label}得分`} />
+          <progress max={item.max} value={item.value} aria-label={fmt(bench.result.scoreAria, { label: item.label })} />
           <p>{item.note}</p>
         </article>)}</div>
         <aside className="v4-portfolio-rating">
-          <span>作品平均质量评级</span>
+          <span>{bench.result.portfolioRating}</span>
           <strong data-testid="portfolio-rating">{result.rating}</strong>
-          <p>仅按全部 Archive 作品质量均值计算，与左侧公司综合结局不是同一指标。</p>
+          <p>{bench.result.portfolioNote}</p>
         </aside>
       </div>
     </section>
 
     <section className="v4-final-section" aria-labelledby="company-best-title">
-      <div className="v4-subheading"><h3 id="company-best-title">最佳作品</h3><span>全部归档最高质量 · 同分取最先归档</span></div>
+      <div className="v4-subheading"><h3 id="company-best-title">{bench.result.bestTitle}</h3><span>{bench.result.bestHint}</span></div>
       {result.best_work ? <article className="v4-final-best">
-        <div className="v4-rating"><span>作品评级</span><strong>{result.best_work.rating}</strong></div>
-        <div><h4>{result.best_work.name}</h4><p>质量 {result.best_work.quality_score} · {result.best_work.id}</p></div>
-        <div className="v4-final-best-team"><span>当时团队</span><p>{result.best_work.team.map((member) => member.name).join('、') || '无团队成员记录'}</p></div>
-      </article> : <p className="v4-empty">没有形成作品归档，暂无最佳作品。</p>}
+        <div className="v4-rating"><span>{bench.result.bestRating}</span><strong>{result.best_work.rating}</strong></div>
+        <div><h4>{result.best_work.name}</h4><p>{fmt(bench.result.bestMeta, { score: result.best_work.quality_score })}</p></div>
+        <div className="v4-final-best-team"><span>{bench.result.bestTeam}</span><p>{result.best_work.team.map((member) => member.name).join('、') || bench.result.bestTeamEmpty}</p></div>
+        <div className="v4-final-best-team-details"><TeamSnapshotTable team={result.best_work.team} caption={fmt(bench.committee.snapshotCaption, { name: result.best_work.name })} /></div>
+      </article> : <p className="v4-empty">{bench.result.bestEmpty}</p>}
     </section>
 
     <section className="v4-final-section" aria-labelledby="company-evaluations-title">
-      <div className="v4-subheading"><h3 id="company-evaluations-title">经营评价</h3><span>正负评价可并存；仅成就评价按候选模型跨档，风险评价不直接降档</span></div>
+      <div className="v4-subheading"><h3 id="company-evaluations-title">{bench.result.evalTitle}</h3><span>{bench.result.evalHint}</span></div>
       <div className="v4-final-evaluations">
-        <article className="v4-final-evaluation is-positive"><h4>积极评价</h4>{positive.length > 0 ? <ul>{positive.map((entry) => <li key={entry.code}>{entry.label}</li>)}</ul> : <p>本次没有积极评价。</p>}</article>
-        <article className="v4-final-evaluation is-negative"><h4>风险与遗憾</h4>{negative.length > 0 ? <ul>{negative.map((entry) => <li key={entry.code}>{entry.label}</li>)}</ul> : <p>本次没有负面评价。</p>}</article>
+        <article className="v4-final-evaluation is-positive"><h4>{bench.result.positive}</h4>{positive.length > 0 ? <ul>{positive.map((entry) => <li key={entry.code}>{pick(evaluationLabels, entry.code, studioText(entry.label))}</li>)}</ul> : <p>{bench.result.positiveEmpty}</p>}</article>
+        <article className="v4-final-evaluation is-negative"><h4>{bench.result.negative}</h4>{negative.length > 0 ? <ul>{negative.map((entry) => <li key={entry.code}>{pick(evaluationLabels, entry.code, studioText(entry.label))}</li>)}</ul> : <p>{bench.result.negativeEmpty}</p>}</article>
       </div>
     </section>
 
     <section className="v4-final-section" aria-labelledby="company-team-title">
-      <div className="v4-subheading"><h3 id="company-team-title">核心员工终局</h3><span>终局仍在册快照</span></div>
+      <div className="v4-subheading"><h3 id="company-team-title">{bench.result.teamTitle}</h3><span>{bench.result.teamHint}</span></div>
       <dl className="v4-final-stats v4-final-staff-summary">
-        <div><dt>核心员工</dt><dd>{result.team.core_staff_count} 人</dd></div>
-        <div><dt>临时员工</dt><dd>{result.team.temporary_staff_count} 人</dd></div>
-        <div><dt>平均能力</dt><dd>{result.team.average_ability}</dd></div>
-        <div><dt>当前等级经验进度</dt><dd>{experienceText(result.team.current_experience)}</dd></div>
-        <div><dt>已揭示潜力维度</dt><dd>{result.team.revealed_potential_dimensions}</dd></div>
-        <div><dt>触顶维度</dt><dd>{revealedMaxed}</dd></div>
+        <div><dt>{bench.result.teamStats.core}</dt><dd>{fmt(bench.result.unitPeople, { count: result.team.core_staff_count })}</dd></div>
+        <div><dt>{bench.result.teamStats.temp}</dt><dd>{fmt(bench.result.unitPeople, { count: result.team.temporary_staff_count })}</dd></div>
+        <div><dt>{bench.result.teamStats.avg}</dt><dd>{result.team.average_ability}</dd></div>
+        <div><dt>{bench.result.teamStats.exp}</dt><dd>{experience(result.team.current_experience)}</dd></div>
+        <div><dt>{bench.result.teamStats.revealed}</dt><dd>{result.team.revealed_potential_dimensions}</dd></div>
+        <div><dt>{bench.result.teamStats.maxed}</dt><dd>{revealedMaxed}</dd></div>
       </dl>
-      <p className="v4-fineprint">当前等级经验仅是升级阈值内的进度总和，不是终身累计经验；潜力数值未写入终局契约，已揭示维度不补猜上限。</p>
-      {result.team.core_members.length === 0 ? <p className="v4-empty">终局时没有在册核心员工。</p> : <div className="v4-final-staff-grid">{result.team.core_members.map((member) => <article className="v4-final-staff-card" key={member.id}>
-        <header><div><span className="v4-tag">{member.role}</span><h4>{member.name}</h4><p>代表作：{workName(member.representative_work_id)}</p></div><span className="v4-seal">核心</span></header>
-        <p className="v4-final-works">参与作品：{member.works.length > 0 ? member.works.map(workName).join('、') : '无'}</p>
+      <p className="v4-fineprint">{bench.result.teamNote}</p>
+      {result.team.core_members.length === 0 ? <p className="v4-empty">{bench.result.teamEmpty}</p> : <div className="v4-final-staff-grid">{result.team.core_members.map((member) => <article className="v4-final-staff-card" key={member.id}>
+        <header><div><span className="v4-tag">{label(roleNames, member.role)}</span><h4>{member.name}</h4><p>{fmt(bench.result.repWork, { name: workName(member.representative_work_id) })}</p></div><span className="v4-seal">{bench.growth.sealCore}</span></header>
+        <p className="v4-final-works">{fmt(bench.result.joinedWorks, { names: member.works.length > 0 ? member.works.map(workName).join('、') : bench.result.joinedWorksNone })}</p>
         <div className="v4-ability-list">{V4_ABILITIES.map((ability) => {
           const revealed = member.revealed_potential[ability]
           const maxed = revealed && member.maxed_dimensions.includes(ability)
           return <div className={`v4-ability-row ${maxed ? 'is-maxed' : ''}`} key={ability}>
-            <div className="v4-ability-heading"><span>{abilityLabel[ability]}</span><strong>{member.abilities[ability]}{maxed ? ' MAX' : ''}</strong></div>
-            {revealed ? <progress max={100} value={member.abilities[ability]} aria-label={`${member.name} ${abilityLabel[ability]} 终局能力`} /> : <div className="v4-growth-hidden" aria-hidden="true" />}
-            <small>当前经验 {experienceText(member.experience[ability])} · {revealed ? '潜力已揭示' : '潜力未揭示'}</small>
+            <div className="v4-ability-heading"><span>{pick(abilityNames, ability)}</span><strong>{member.abilities[ability]}{maxed ? bench.growth.abilityMaxed : ''}</strong></div>
+            {revealed ? <progress max={100} value={member.abilities[ability]} aria-label={fmt(bench.result.finalAbilityAria, { name: member.name, ability: pick(abilityNames, ability) })} /> : <div className="v4-growth-hidden" aria-hidden="true" />}
+            <small>{fmt(bench.result.memberExp, { value: experience(member.experience[ability]), state: revealed ? bench.result.revealedState : bench.result.hiddenState })}</small>
           </div>
         })}</div>
       </article>)}</div>}
-      <p className="v4-fineprint">快照仅覆盖终局仍在公司的核心员工，不虚构已离职员工的最终状态或个人命运。</p>
+      <p className="v4-fineprint">{bench.result.teamFootnote}</p>
     </section>
   </section>
 }
@@ -392,40 +510,47 @@ function ProjectPanel({ game, work, busy, run }: { game: V4GameState; work: V4Pr
   const changePlan = (patch: Partial<V4Project['plan']>) => run('set_work_plan', { work_id: work.id, plan: { ...work.plan, ...patch } })
   useEffect(() => setConfirmAbort(false), [work.id])
   return <article className="v4-project-panel">
-    <header className="v4-project-heading"><div><span className="v4-tag">{modeLabel(work.mode)} · {work.id}</span><h3>{work.offer.name}</h3><p>W{work.opened_week} 开工 · W{work.deadline_week} 截止 · 监督 {game.staff.find((member) => member.id === work.supervisor_staff_id)?.name ?? '空缺'}</p></div><div className="v4-progress"><strong>{progress.percent}%</strong><span>{progress.done} / {progress.total} 工作点</span></div></header>
-    <progress max={100} value={progress.percent} aria-label={`${work.offer.name} 制作进度`} />
-    <div className="v4-plan-grid"><label>强度<select value={work.plan.intensity} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ intensity: event.target.value })}><option value="low">低</option><option value="standard">标准</option><option value="high">高</option></select></label><label>取向<select value={work.plan.focus} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ focus: event.target.value })}><option value="quality">质量</option><option value="schedule">进度</option><option value="cost">成本</option></select></label><label>外包方针<select value={work.plan.outsourcing} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ outsourcing: event.target.value })}><option value="none">不外包</option><option value="gap_fill">补缺</option><option value="aggressive">积极</option></select></label><label className="v4-check"><input type="checkbox" checked={work.plan.overtime} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ overtime: event.target.checked })} />允许加班</label></div>
-    <div className="v4-project-columns"><section aria-labelledby={`staff-${work.id}`}><div className="v4-subheading"><h4 id={`staff-${work.id}`}>人员归属</h4><span>专属占用</span></div>{game.staff.map((member) => {
+    <header className="v4-project-heading"><div><span className="v4-tag">{pick(modeNames, work.mode)}</span><h3>{work.offer.name}</h3><p>{fmt(bench.project.opened, { opened: work.opened_week, deadline: work.deadline_week, supervisor: game.staff.find((member) => member.id === work.supervisor_staff_id)?.name ?? bench.project.supervisorVacant })}</p></div><div className="v4-progress"><strong>{progress.percent}%</strong><span>{fmt(bench.project.progressUnit, { done: progress.done, total: progress.total })}</span></div></header>
+    <progress max={100} value={progress.percent} aria-label={fmt(bench.project.progressAria, { name: work.offer.name })} />
+    <div className="v4-plan-grid"><label>{bench.project.planIntensity}<select value={work.plan.intensity} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ intensity: event.target.value })}>{(['low', 'standard', 'high'] as const).map((value) => <option value={value} key={value}>{pick(effortNames, value)}</option>)}</select></label><label>{bench.project.planFocus}<select value={work.plan.focus} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ focus: event.target.value })}>{(['quality', 'schedule', 'cost'] as const).map((value) => <option value={value} key={value}>{pick(priorityNames, value)}</option>)}</select></label><label>{bench.project.planOutsource}<select value={work.plan.outsourcing} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ outsourcing: event.target.value })}>{(['none', 'gap_fill', 'aggressive'] as const).map((value) => <option value={value} key={value}>{pick(outsourcePolicyNames, value)}</option>)}</select></label><label className="v4-check"><input type="checkbox" checked={work.plan.overtime} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ overtime: event.target.checked })} />{bench.project.planOvertime}</label></div>
+    <div className="v4-project-columns"><section aria-labelledby={`staff-${work.id}`}><div className="v4-subheading"><h4 id={`staff-${work.id}`}>{bench.project.staffSection}</h4><span>{bench.project.staffSectionHint}</span></div>{game.staff.map((member) => {
       const supervisor = work.supervisor_staff_id === member.id
-      return <label className="v4-staff-row" key={member.id}><span><strong>{member.name}</strong><small>{member.role} · 疲劳 {member.fatigue} · {money(member.weekly_salary)}/周</small></span><select aria-label={`${member.name} 所属项目`} value={member.assignment_work_id ?? ''} disabled={busy || supervisor || work.status !== 'producing'} onChange={(event) => run('assign_staff', { staff_id: member.id, work_id: event.target.value || null })}><option value="">公司空闲</option>{game.works.filter((entry) => entry.status === 'producing').map((entry) => <option value={entry.id} key={entry.id}>{entry.offer.name}</option>)}</select>{supervisor && <small className="v4-fineprint">监督岗位需先补位才能调离</small>}</label>
-    })}</section><section aria-labelledby={`items-${work.id}`}><div className="v4-subheading"><h4 id={`items-${work.id}`}>工作项</h4><span>{gates.filter((item) => item.work_done * 1000 >= item.deliver_at * item.work_total).length}/{gates.length} 门槛</span></div><div className="v4-item-list">{itemsOf(work).map((item) => <div key={item.id} className={item.is_gate ? 'is-gate' : ''}><span>{item.key}{item.is_gate ? ' / 门槛' : ''}<small>{abilityLabel[item.ability]} · {item.deliver_at / 10}% 交付阈值</small></span><strong>{item.work_done}/{item.work_total}</strong></div>)}</div></section></div>
+      return <label className="v4-staff-row" key={member.id}><span><strong>{member.name}</strong><small>{fmt(bench.project.staffRow, { role: label(roleNames, member.role), fatigue: member.fatigue, salary: money(member.weekly_salary) })}</small></span><select aria-label={fmt(bench.project.staffAria, { name: member.name })} value={member.assignment_work_id ?? ''} disabled={busy || supervisor || work.status !== 'producing'} onChange={(event) => run('assign_staff', { staff_id: member.id, work_id: event.target.value || null })}><option value="">{bench.project.idleOption}</option>{game.works.filter((entry) => entry.status === 'producing').map((entry) => <option value={entry.id} key={entry.id}>{entry.offer.name}</option>)}</select>{supervisor && <small className="v4-fineprint">{bench.project.staffBlocked}</small>}</label>
+    })}</section><section aria-labelledby={`items-${work.id}`}><div className="v4-subheading"><h4 id={`items-${work.id}`}>{bench.project.itemSection}</h4><span>{fmt(bench.project.gateCount, { done: gates.filter((item) => item.work_done * 1000 >= item.deliver_at * item.work_total).length, total: gates.length })}</span></div><div className="v4-item-list">{itemsOf(work).map((item) => <div key={item.id} className={item.is_gate ? 'is-gate' : ''}><span>{pick(workItemNames, item.key, bench.project.itemUnknown)}{item.is_gate ? bench.project.gateTag : ''}<small>{fmt(bench.project.itemMeta, { ability: pick(abilityNames, item.ability), rate: thousandRate(item.deliver_at) })}</small></span><strong>{item.work_done}/{item.work_total}</strong></div>)}</div></section></div>
     {work.status === 'producing' && <div className="v4-project-actions">
-      <button className="v4-button v4-primary" disabled={busy || !ready || game.company.status !== 'running'} onClick={() => run('deliver_work', { work_id: work.id })}>交付作品<small>{ready ? '门槛已达成' : '仍有门槛未达成'}</small></button>
-      <button className="v4-button v4-abort" disabled={busy || game.company.status !== 'running' || game.company.week > work.deadline_week} onClick={() => setConfirmAbort(true)}>中止项目</button>
+      <button className="v4-button v4-primary" disabled={busy || !ready || game.company.status !== 'running'} onClick={() => run('deliver_work', { work_id: work.id })}>{bench.project.deliver}<small>{ready ? bench.project.deliverReady : bench.project.deliverNotReady}</small></button>
+      <button className="v4-button v4-abort" disabled={busy || game.company.status !== 'running' || game.company.week > work.deadline_week} onClick={() => setConfirmAbort(true)}>{bench.project.abort}</button>
     </div>}
     {confirmAbort && work.status === 'producing' && <div className="v4-danger v4-abort-confirm">
-      <p>中止会立即结算退款、违约金与声望惩罚并写入 Archive；若结算导致现金不足，将进入破产终局。</p>
+      <p>{bench.project.abortWarn}</p>
       <button className="v4-button" disabled={busy} onClick={async () => {
         const success = await run('abort_work', { work_id: work.id })
         if (success) setConfirmAbort(false)
-      }}>确认中止</button>
-      <button className="v4-text-button" disabled={busy} onClick={() => setConfirmAbort(false)}>取消中止</button>
+      }}>{bench.project.abortConfirm}</button>
+      <button className="v4-text-button" disabled={busy} onClick={() => setConfirmAbort(false)}>{bench.project.abortCancel}</button>
     </div>}
   </article>
 }
 
 function RecruitmentPanel({ game, busy, run }: { game: V4GameState; busy: boolean; run: Run }) {
-  return <section className="v4-subsection" aria-labelledby="recruit-title"><div className="v4-subheading"><h3 id="recruit-title">核心招聘</h3><button className="v4-text-button" disabled={busy || game.company.status !== 'running' || game.recruitment.last_scout_week === game.company.week} onClick={() => run('scout')}>本周招募</button></div>
-    {game.recruitment.pool.length === 0 ? <p className="v4-empty">招聘池为空。每周可招募一次候选人。</p> : <div className="v4-recruit-list">{game.recruitment.pool.map((candidate) => <article key={candidate.staff.id}><div><strong>{candidate.staff.name}</strong><span>{candidate.staff.role} · {candidate.staff.talent_type}</span><small>主能力 {Math.max(...Object.values(candidate.staff.abilities))} · {potentialSummary(candidate.staff)} · 签约费 {money(candidate.staff.signing_fee)}{candidate.expires_week !== null ? ` · W${candidate.expires_week} 到期` : ''}</small></div><button className="v4-button" disabled={busy || game.company.status !== 'running' || candidate.staff.employment !== 'core'} onClick={() => run('hire_core', { staff_id: candidate.staff.id })}>签约核心</button></article>)}</div>}
-    <p className="v4-fineprint">正常临时候选来源仍受冻结契约冲突阻塞，界面不伪造临时招聘入口。</p>
-  </section>
+  const temporaryWork = game.works.find((work) => work.status === 'producing')
+  return <>
+    <section className="v4-subsection" aria-labelledby="recruit-title"><div className="v4-subheading"><h3 id="recruit-title">{bench.recruit.coreTitle}</h3><button className="v4-text-button" disabled={busy || game.company.status !== 'running' || game.recruitment.last_scout_week === game.company.week} onClick={() => run('scout')}>{bench.recruit.weekly}</button></div>
+      {game.recruitment.pool.length === 0 ? <p className="v4-empty">{bench.recruit.coreEmpty}</p> : <div className="v4-recruit-list">{game.recruitment.pool.map((candidate) => <article key={candidate.staff.id}><div><strong>{candidate.staff.name}</strong><span>{label(roleNames, candidate.staff.role)} · {label(talentNames, candidate.staff.talent_type)}</span><small>{fmt(bench.recruit.coreDetail, { max: Math.max(...Object.values(candidate.staff.abilities)), potential: potentialSummary(candidate.staff), fee: money(candidate.staff.signing_fee), expires: candidate.expires_week !== null ? fmt(bench.recruit.expiresAt, { week: candidate.expires_week }) : '' })}</small></div><button className="v4-button" disabled={busy || game.company.status !== 'running'} onClick={() => run('hire_core', { staff_id: candidate.staff.id })}>{bench.recruit.hireCore}</button></article>)}</div>}
+      <p className="v4-fineprint">{bench.recruit.coreNote}</p>
+    </section>
+    <section className="v4-subsection" aria-labelledby="temporary-recruit-title"><div className="v4-subheading"><h3 id="temporary-recruit-title">{bench.recruit.tempTitle}</h3><span>{bench.recruit.tempHint}</span></div>
+      {game.temporary_candidates.length === 0 ? <p className="v4-empty">{bench.recruit.tempEmpty}</p> : <div className="v4-recruit-list">{game.temporary_candidates.map((candidate) => <article key={candidate.staff.id}><div><strong>{candidate.staff.name}</strong><span>{label(roleNames, candidate.staff.role)} · {label(talentNames, candidate.staff.talent_type)}</span><small>{fmt(bench.recruit.tempDetail, { max: Math.max(...Object.values(candidate.staff.abilities)), fee: money(candidate.staff.signing_fee) })}</small></div><button className="v4-button" disabled={busy || !temporaryWork || game.company.status !== 'running'} onClick={() => { if (temporaryWork) void run('hire_temporary', { work_id: temporaryWork.id, candidate_id: candidate.staff.id }) }}>{bench.recruit.hireTemp}<small>{temporaryWork ? fmt(bench.recruit.hireTempJoin, { name: temporaryWork.offer.name }) : bench.recruit.hireTempNeed}</small></button></article>)}</div>}
+      <p className="v4-fineprint">{bench.recruit.tempNote}</p>
+    </section>
+  </>
 }
 
 function SupplierPanel({ game, work, busy, run }: { game: V4GameState; work: V4Project | null; busy: boolean; run: Run }) {
   const items = useMemo(() => {
     if (!work) return []
     const all = new Map(itemsOf(work).map((item) => [item.id, item]))
-    return [...all.values()].filter((item) => item.work_done < item.work_total && item.deps.every((id) => {
+    return [...all.values()].filter((item) => item.outsourceable && !item.is_gate && item.work_done < item.work_total && item.deps.every((id) => {
       const dependency = all.get(id)
       return dependency && dependency.work_done * 1000 >= dependency.deliver_at * dependency.work_total
     }))
@@ -436,7 +561,9 @@ function SupplierPanel({ game, work, busy, run }: { game: V4GameState; work: V4P
   const [mode, setMode] = useState<'normal' | 'emergency'>('normal')
   const item = items.find((entry) => entry.id === itemId) ?? items[0]
   const suppliers = game.suppliers.filter((supplier) => number(supplier.unlocked_week) <= game.company.week)
-  const supplier = suppliers.find((entry) => entry.id === supplierId && (entry.specialties as string[] ?? []).includes(item?.ability)) ?? suppliers.find((entry) => (entry.specialties as string[] ?? []).includes(item?.ability))
+  const matchingSuppliers = suppliers.filter((entry) => (entry.specialties as string[] ?? []).includes(item?.ability))
+  const supplier = matchingSuppliers.find((entry) => entry.id === supplierId) ?? matchingSuppliers[0]
+  const activeContracts = game.contracts.filter((contract) => contract.status === 'active')
   useEffect(() => {
     setItemId(items[0]?.id ?? '')
     setSupplierId('')
@@ -446,24 +573,31 @@ function SupplierPanel({ game, work, busy, run }: { game: V4GameState; work: V4P
   const room = item ? item.work_total - item.work_done - game.contracts.filter((contract) => contract.status === 'active' && contract.item_id === item.id).reduce((sum, contract) => sum + number(contract.work_total) - number(contract.work_done), 0) : 0
   const capacity = supplier ? number(supplier.capacity_per_week) - reserved : 0
   const fee = supplier && amount > 0 ? Math.floor(amount * number(supplier.price_per_unit) * (mode === 'emergency' ? 1.4 : 1)) : 0
+  const itemKeys = useMemo(() => new Map(game.works.flatMap(itemsOf).map((item) => [item.id, item.key])), [game.works])
+  const itemLabel = (id: unknown) => {
+    const key = itemKeys.get(text(id))
+    return key ? pick(workItemNames, key, bench.outsource.itemUnknown) : bench.outsource.itemUnknown
+  }
   if (!work || work.status !== 'producing') return null
-  return <section className="v4-subsection" aria-labelledby="outsource-title"><div className="v4-section-title"><div><p className="v4-index">SHARED CAPACITY</p><h3 id="outsource-title">外包签约</h3></div><p>签约时全额预付；正常与加急共用供应商周产能。</p></div>
-    <form className="v4-outsource-form" onSubmit={(event) => { event.preventDefault(); if (item && supplier) run('sign_outsourcing', { work_id: work.id, item_id: item.id, supplier_id: supplier.id, work_total: amount, mode }) }}>
-      <label>工作项<select value={item?.id ?? ''} onChange={(event) => { setItemId(event.target.value); setSupplierId('') }}>{items.map((entry) => <option key={entry.id} value={entry.id}>{entry.id} · {abilityLabel[entry.ability]} · 余 {entry.work_total - entry.work_done}</option>)}</select></label>
-      <label>供应商<select value={text(supplier?.id, '')} onChange={(event) => setSupplierId(event.target.value)}>{suppliers.filter((entry) => (entry.specialties as string[] ?? []).includes(item?.ability)).map((entry) => <option key={text(entry.id)} value={text(entry.id)}>{text(entry.name)} · 余 {number(entry.capacity_per_week) - game.contracts.filter((contract) => contract.status === 'active' && contract.supplier_id === entry.id).reduce((sum, contract) => sum + number(contract.weekly_cap), 0)}</option>)}</select></label>
-      <label>工作量<input type="number" min={1} max={Math.max(1, Math.min(room, capacity))} value={amount} onChange={(event) => setAmount(Number(event.target.value))} /></label>
-      <label>模式<select value={mode} onChange={(event) => setMode(event.target.value as 'normal' | 'emergency')}><option value="normal">正常</option><option value="emergency">加急 ×1.4</option></select></label>
-      <div className="v4-quote"><span>预付报价</span><strong>{money(fee)}</strong><small>可用产能 {capacity}</small></div>
-      <button className="v4-button v4-primary" disabled={busy || !item || !supplier || amount < 1 || amount > Math.min(room, capacity) || fee > game.finance.balance}>签约并预留产能</button>
-    </form>
-    <div className="v4-contract-list">{game.contracts.filter((contract) => contract.status === 'active').map((contract) => <div key={text(contract.id)}><strong>{text(game.suppliers.find((supplier) => supplier.id === contract.supplier_id)?.name)}</strong><span>{text(game.works.find((entry) => entry.id === contract.work_id)?.offer.name)} · {text(contract.item_id)}</span><span>{number(contract.work_done)}/{number(contract.work_total)} · 周预留 {number(contract.weekly_cap)}</span></div>)}</div>
+  return <section className="v4-subsection" aria-labelledby="outsource-title"><div className="v4-section-title"><div><p className="v4-index">{bench.outsource.index}</p><h3 id="outsource-title">{bench.outsource.title}</h3></div><p>{bench.outsource.note}</p></div>
+    {items.length === 0 && <p className="v4-empty">{bench.outsource.noItems}</p>}
+    {items.length > 0 && matchingSuppliers.length === 0 && <p className="v4-empty">{bench.outsource.noSuppliers}</p>}
+    {items.length > 0 && matchingSuppliers.length > 0 && <form className="v4-outsource-form" onSubmit={(event) => { event.preventDefault(); if (item && supplier) run('sign_outsourcing', { work_id: work.id, item_id: item.id, supplier_id: supplier.id, work_total: amount, mode }) }}>
+      <label>{bench.outsource.itemLabel}<select value={item?.id ?? ''} onChange={(event) => { setItemId(event.target.value); setSupplierId('') }}>{items.map((entry) => <option key={entry.id} value={entry.id}>{fmt(bench.outsource.itemOption, { name: pick(workItemNames, entry.key, bench.outsource.itemUnknown), ability: pick(abilityNames, entry.ability), left: entry.work_total - entry.work_done })}</option>)}</select></label>
+      <label>{bench.outsource.supplierLabel}<select value={text(supplier?.id, '')} onChange={(event) => setSupplierId(event.target.value)}>{matchingSuppliers.map((entry) => <option key={text(entry.id)} value={text(entry.id)}>{fmt(bench.outsource.supplierOption, { name: text(entry.name), left: number(entry.capacity_per_week) - game.contracts.filter((contract) => contract.status === 'active' && contract.supplier_id === entry.id).reduce((sum, contract) => sum + number(contract.weekly_cap), 0) })}</option>)}</select></label>
+      <label>{bench.outsource.workloadLabel}<input type="number" min={1} max={Math.max(1, Math.min(room, capacity))} value={amount} onChange={(event) => setAmount(Number(event.target.value))} /></label>
+      <label>{bench.outsource.modeLabel}<select value={mode} onChange={(event) => setMode(event.target.value as 'normal' | 'emergency')}><option value="normal">{pick(outsourceModeNames, 'normal')}</option><option value="emergency">{bench.outsource.rushRate}</option></select></label>
+      <div className="v4-quote"><span>{bench.outsource.quote}</span><strong>{money(fee)}</strong><small>{fmt(bench.outsource.capacityHint, { value: capacity })}</small></div>
+      <button className="v4-button v4-primary" disabled={busy || !item || !supplier || amount < 1 || amount > Math.min(room, capacity) || fee > game.finance.balance}>{bench.outsource.sign}</button>
+    </form>}
+    {activeContracts.length === 0 ? <p className="v4-empty">{bench.outsource.noContracts}</p> : <div className="v4-contract-list">{activeContracts.map((contract) => <div key={text(contract.id)}><strong>{text(game.suppliers.find((supplier) => supplier.id === contract.supplier_id)?.name)}</strong><span>{fmt(bench.outsource.contractMeta, { work: text(game.works.find((entry) => entry.id === contract.work_id)?.offer.name), item: itemLabel(contract.item_id) })}</span><span>{fmt(bench.outsource.contractProgress, { done: number(contract.work_done), total: number(contract.work_total), cap: number(contract.weekly_cap) })}</span></div>)}</div>}
   </section>
 }
 
 function ClosingPanel({ game, busy, run, confirmClose, setConfirmClose }: { game: V4GameState; busy: boolean; run: Run; confirmClose: boolean; setConfirmClose: (value: boolean) => void }) {
-  return <section className="v4-subsection" aria-labelledby="closing-title"><div className="v4-subheading"><h3 id="closing-title">交付与终局</h3><span>{game.company.status}</span></div>
-    {game.company.status === 'running' && (confirmClose ? <div className="v4-danger"><p>关闭后不能再制作，所有未交付项目将进入结清流程。</p><button className="v4-button" disabled={busy} onClick={() => { run('end_company'); setConfirmClose(false) }}>确认结束经营</button><button className="v4-text-button" onClick={() => setConfirmClose(false)}>继续经营</button></div> : <button className="v4-text-button" disabled={busy || game.events.pending.length > 0} onClick={() => setConfirmClose(true)}>结束公司经营</button>)}
-    {game.works.filter((work) => work.status === 'delivering').map((work) => <div className="v4-delivery-row" key={work.id}><span>{work.offer.name} · 待结清</span><button className="v4-button" disabled={busy} onClick={() => run('finalize_delivery', { work_id: work.id })}>结清交付</button></div>)}
-    {game.company.status === 'ended' && !game.archive.company_result && <button className="v4-button v4-primary" disabled={busy} onClick={() => run('finalize_company')}>生成经营总结</button>}
+  return <section className="v4-subsection" aria-labelledby="closing-title"><div className="v4-subheading"><h3 id="closing-title">{bench.closing.title}</h3><span>{pick(companyStatusNames, game.company.status)}</span></div>
+    {game.company.status === 'running' && (confirmClose ? <div className="v4-danger"><p>{bench.closing.confirmNote}</p><button className="v4-button" disabled={busy} onClick={() => { run('end_company'); setConfirmClose(false) }}>{bench.closing.confirmBtn}</button><button className="v4-text-button" onClick={() => setConfirmClose(false)}>{bench.closing.keepBtn}</button></div> : <button className="v4-text-button" disabled={busy || game.events.pending.length > 0} onClick={() => setConfirmClose(true)}>{bench.closing.endBtn}</button>)}
+    {game.works.filter((work) => work.status === 'delivering').map((work) => <div className="v4-delivery-row" key={work.id}><span>{fmt(bench.closing.delivering, { name: work.offer.name })}</span><button className="v4-button" disabled={busy} onClick={() => run('finalize_delivery', { work_id: work.id })}>{bench.closing.finalize}</button></div>)}
+    {game.company.status === 'ended' && !game.archive.company_result && <button className="v4-button v4-primary" disabled={busy} onClick={() => run('finalize_company')}>{bench.closing.summary}</button>}
   </section>
 }

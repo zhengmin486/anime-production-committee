@@ -6,7 +6,9 @@
 // 契约依据：M0_CONTRACT_FREEZE §14.13.2（#53 裁决，PR #97 合入）、DECISION_LOG §17 Q4、
 // DATA_DICTIONARY_V4 §3.12、DESIGN_BACKLOG STATUS-49/51。
 // DEC-MARKET-001：企划市场固定四槽，锁定期两周（W/W+1 有效，W+2 开局失效）、
-// 终身一次锁定、定金普通 5%/IP 上门 10% × deposit_basis（生成时固定）、
+// 终身一次锁定、普通 5%/IP 上门 10% × deposit_basis（生成时固定）、
+// DEC-PROD-006：已注册 TV-小企划使用 170M/52 周/10 集/Q_min 65 与 5.5% 定金快照。
+// 其他规模使用首版占位基线，绝对数值仍交由 M7 标定。
 // 签约 100% 抵扣（仅锁定期内）、到期定金不退。每周只补空槽，存活企划不重抽。
 // 危机机制已废除：守卫不含危机分支，CRISIS_COMMITMENT_BLOCKED 为废弃占位码。
 //
@@ -24,8 +26,23 @@ export const PURPOSE = Object.freeze({
 // [PLACEHOLDER] 内容样本与生成参数，不是标定结论。
 export const GENRES = Object.freeze(['action', 'fantasy', 'scifi', 'daily', 'idol', 'sports'])
 export const SCALES = Object.freeze(['short', 'ova', 'tv', 'movie'])
-// 非 TV 蓝图尚未注册，生成器暂只产出可立项的 TV 企划；SCALES 保留完整规模词表。
-const GENERATED_SCALES = Object.freeze(['tv'])
+const GENERATED_SCALES = Object.freeze(['tv', 'ova', 'short', 'movie'])
+export const OFFER_TITLE_PREFIXES = Object.freeze([
+  Object.freeze(['赤色', '钢铁', '灼热', '疾风', '暗夜', '零式', '极限', '雷霆', '破晓', '血翼', '白银', '黑曜']),
+  Object.freeze(['精灵', '龙皇', '星辉', '苍穹', '魔法', '秘境', '圣剑', '幻兽', '王国', '深渊', '黎明', '白银']),
+  Object.freeze(['星屑', '银河', '零号', '轨道', '量子', '霓虹', '深空', '机械', '时空', '宇宙', '平行', '终焉']),
+  Object.freeze(['雨夜', '黄昏', '春日', '深夜', '海岸', '山间', '星期', '旧街', '午后', '雪国', '青空', '阳台']),
+  Object.freeze(['闪耀', '恋色', '星光', '心跳', '夏日', '奇迹', '甜蜜', '梦幻', '旋律', '舞台', '樱花', '银河']),
+  Object.freeze(['钻石', '王牌', '逆风', '青春', '热血', '巅峰', '闪电', '荣光', '决胜', '疾走', '星街', '夏日']),
+])
+export const OFFER_TITLE_SUBJECTS = Object.freeze([
+  Object.freeze(['战线', '拳魂', '刃舞', '追击', '禁区', '突围', '战旗', '烈焰', '逆袭', '终局', '对决', '航线']),
+  Object.freeze(['物语', '编年史', '契约', '远征', '王座', '迷宫', '传承', '咏叹调', '禁咒', '盟约', '黄昏', '奇迹']),
+  Object.freeze(['邮差', '列车', '回声', '花园', '信标', '边境', '少女', '梦境', '协议', '黎明', '方舟', '纪元']),
+  Object.freeze(['食堂', '喫茶店', '广播室', '花店', '公寓', '邮局', '书屋', '小站', '洗衣店', '面包房', '电影馆', '民宿']),
+  Object.freeze(['计划', '物语', '旋律', '恋歌', '应援团', '青春', '灯光', '约定', '演出', '日记', '进行曲', '偶像祭']),
+  Object.freeze(['投手丘', '射门线', '终点线', '更衣室', '应援席', '竞技场', '制胜局', '全垒打', '接力赛', '冠军路', '决胜球', '少年团']),
+])
 export const HEAT_LEVELS = Object.freeze(['low', 'mid', 'high', 'boom'])
 
 export const DEFAULT_PARAMS = Object.freeze({
@@ -35,8 +52,32 @@ export const DEFAULT_PARAMS = Object.freeze({
   expiry_min: 1,         // [PLACEHOLDER] 有效期范围 1–3 周（STATUS-49 确认范围）
   expiry_max: 3,
   lock_weeks: 2,         // Q4 已确认：锁定期两周，非待标定参数
-  deposit_rate_regular_permille: 50,   // §14.13.2 已冻结：普通企划 5%
+  deposit_rate_regular_permille: 50,   // §14.13.2 已冻结：非矩阵普通企划 5%
   deposit_rate_ip_permille: 100,       // §14.13.2 已冻结：IP 上门企划 10%
+  deposit_rate_tv_small_permille: 55,  // DEC-PROD-006：TV-小 5.5%
+  tv_small_budget: 170000000,
+  tv_small_weeks: 52,
+  tv_small_target_quality: 65,
+})
+
+export const SCALE_SPECS = Object.freeze({
+  tv: Object.freeze({
+    blueprint_id: 'tv_standard', episode_count: 10, contract_budget: DEFAULT_PARAMS.tv_small_budget,
+    duration_weeks: DEFAULT_PARAMS.tv_small_weeks, target_quality: DEFAULT_PARAMS.tv_small_target_quality,
+    deposit_rate_permille: DEFAULT_PARAMS.deposit_rate_tv_small_permille,
+  }),
+  ova: Object.freeze({
+    blueprint_id: 'ova_standard', episode_count: 1, contract_budget: 40000000,
+    duration_weeks: 18, target_quality: 65, deposit_rate_permille: DEFAULT_PARAMS.deposit_rate_regular_permille,
+  }),
+  short: Object.freeze({
+    blueprint_id: 'short_standard', episode_count: 3, contract_budget: 25000000,
+    duration_weeks: 16, target_quality: 60, deposit_rate_permille: DEFAULT_PARAMS.deposit_rate_regular_permille,
+  }),
+  movie: Object.freeze({
+    blueprint_id: 'movie_standard', episode_count: 1, contract_budget: 120000000,
+    duration_weeks: 40, target_quality: 75, deposit_rate_permille: DEFAULT_PARAMS.deposit_rate_regular_permille,
+  }),
 })
 
 // ---- 企划生成 ----
@@ -46,24 +87,41 @@ export function generateOffer(seed, week, index, opts = {}) {
   const sub = (k) => draw(seed, week, Stream.market, PURPOSE.offer_gen, index * 16 + k)
   const subBelow = (k, bound) => sub(k) % bound
 
-  const genre = GENRES[subBelow(0, GENRES.length)]
-  const scale = GENERATED_SCALES[0]
-  const episodeCount = { short: 1, ova: 2, tv: 12, movie: 1 }[scale]
-  const budget = (500 + subBelow(2, 1500)) * 10000
+  const genreIndex = subBelow(0, GENRES.length)
+  const genre = GENRES[genreIndex]
+  const scale = GENERATED_SCALES[subBelow(1, GENERATED_SCALES.length)]
+  const scaleSpec = SCALE_SPECS[scale]
+  const episodeCount = scaleSpec.episode_count
+  const budget = scaleSpec.contract_budget
   const sourceType = opts.sourceType ?? 'market'
+  const takenNames = opts.takenNames ?? new Set()
+  const prefixRoll = sub(2)
+  const subjectRoll = sub(3)
+  let name = ''
+  for (let attempt = 0; attempt < 144; attempt++) {
+    name = OFFER_TITLE_PREFIXES[genreIndex][(prefixRoll + attempt) % OFFER_TITLE_PREFIXES[genreIndex].length]
+      + OFFER_TITLE_SUBJECTS[genreIndex][(subjectRoll + Math.floor(attempt / OFFER_TITLE_PREFIXES[genreIndex].length))
+        % OFFER_TITLE_SUBJECTS[genreIndex].length]
+    if (!takenNames.has(name)) break
+  }
+  if (takenNames.has(name)) name += `·${sub(4).toString(16)}`
+  const depositRate = sourceType === 'ip_visit'
+    ? params.deposit_rate_ip_permille
+    : scaleSpec.deposit_rate_permille
+  const depositAmount = Math.floor(budget / 1000) * depositRate + Math.floor((budget % 1000) * depositRate / 1000)
   const minReputation = Math.min(subBelow(7, 120), opts.reputationCap ?? 120)
   const commercialPotential = subBelow(6, 101)
   const potential = (permille) => Math.floor(budget * permille / 1000)
 
   return {
     id: `offer_${PURPOSE.offer_gen.toString(16)}_${week}_${index}`,
-    name: `${genre}_${scale}_${week}_${index}`,
+    name,
     source: 'market',
     genre,
     scale,
     contract_budget: budget,
-    duration_weeks: 12 + subBelow(3, 27),
-    target_quality: 40 + subBelow(4, 51),
+    duration_weeks: scaleSpec.duration_weeks,
+    target_quality: scaleSpec.target_quality,
     audience_base: 1000 + subBelow(5, 9000),
     commercial_potential: commercialPotential,
     channel_potentials: {
@@ -79,7 +137,7 @@ export function generateOffer(seed, week, index, opts = {}) {
     committee_candidates: ['partner_tv', 'partner_stream', 'partner_pub'],
     min_reputation: minReputation,
     required_works: [],
-    blueprint_id: 'tv_standard',
+    blueprint_id: scaleSpec.blueprint_id,
     episode_count: episodeCount,
     workload_scale_permille: 1000,
     origin: 'market',
@@ -87,6 +145,8 @@ export function generateOffer(seed, week, index, opts = {}) {
     offer_source_type: sourceType,
     // §14.13.2：定金基数在生成时固定，后续预算调整不得追溯改变定金。
     deposit_basis: budget,
+    deposit_rate_permille: depositRate,
+    deposit_amount: depositAmount,
     expires_week: week + params.expiry_min + subBelow(8, params.expiry_max - params.expiry_min + 1),
     locked_until: null,
     lock_used: false,
@@ -98,11 +158,15 @@ export function initialMarket(seed, opts = {}) {
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const reputation = opts.reputation ?? 100
   const slots = []
+  const takenNames = new Set()
   for (let i = 0; i < params.initial_slots; i++) {
-    slots.push(generateOffer(seed, 0, i, {
+    const offer = generateOffer(seed, 0, i, {
       params,
       reputationCap: i < params.min_acceptable ? reputation : 120,
-    }))
+      takenNames,
+    })
+    takenNames.add(offer.name)
+    slots.push(offer)
   }
   return slots
 }
@@ -130,9 +194,12 @@ export function topUpMarket(slots, seed, week, opts = {}) {
   const free = Math.max(0, params.market_cap - alive.length)
   let acceptable = alive.filter((o) => (o.min_reputation ?? 0) <= reputation).length
   const added = []
+  const takenNames = new Set(alive.map((offer) => offer.name).filter((name) => typeof name === 'string'))
   for (let i = 0; i < free; i++) {
     const cap = acceptable < params.min_acceptable ? reputation : 120
-    added.push(generateOffer(seed, week, i, { params, reputationCap: cap }))
+    const offer = generateOffer(seed, week, i, { params, reputationCap: cap, takenNames })
+    takenNames.add(offer.name)
+    added.push(offer)
     if (cap <= reputation) acceptable++
   }
   return { slots: [...alive, ...added], added_ids: added.map((o) => o.id) }
@@ -162,12 +229,13 @@ export function depositBase(offer) {
   return offer.deposit_basis
 }
 
-// 定金档位（§14.13.2 已冻结）：普通 5%、IP 上门 10%，来源类型决定档位，玩家不可切换。
-// 整数千分比计算；非整除时的取整规则待标定（CATALOG §11.3），当前向下取整。
+// 定金档位：普通 5%、IP 上门 10%，矩阵企划使用生成时冻结的档位与金额快照。
+// 整数千分比向下取整；旧 fixture 未带快照时由来源档位和 deposit_basis 推导。
 export function depositAmount(offer, params = DEFAULT_PARAMS) {
-  const rate = offer.offer_source_type === 'ip_visit'
+  if (Number.isInteger(offer.deposit_amount) && offer.deposit_amount >= 0) return offer.deposit_amount
+  const rate = offer.deposit_rate_permille ?? (offer.offer_source_type === 'ip_visit'
     ? params.deposit_rate_ip_permille
-    : params.deposit_rate_regular_permille
+    : params.deposit_rate_regular_permille)
   const basis = depositBase(offer)
   return Math.floor(basis / 1000) * rate + Math.floor((basis % 1000) * rate / 1000)
 }

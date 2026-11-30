@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "id": "committee_publishing_character_demand",
+  "name": "出版成员要求强化主角塑造",
+  "category": "personnel",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "committee_demand_publishing",
+  "stages": [
+    "content_design",
+    "storyboard_key_animation"
+  ],
+  "member_channel": "publishing",
+  "priority": 50,
+  "cooldown_weeks": 3,
+  "once_per_project": false,
+  "trigger": {
+    "metric": "weeks_in_project",
+    "op": ">=",
+    "threshold": 4
+  },
+  "random_weight": 140,
+  "expires_weeks": 2,
+  "description": "出版成员希望强化主角前史与人物关系，但追加剧本会挤压分镜时间，并可能让演出重点偏离原计划。",
+  "foreshadow": "编辑建议为中段增加一场主角对手戏。",
+  "options": [
+    {
+      "id": "compromise",
+      "kind": "overtime",
+      "label": "妥协：补写主角对手戏",
+      "cost": 70000,
+      "risk_hint": "现金支出，换取故事质量",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "content_design",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "refuse",
+      "kind": "abandon",
+      "label": "拒绝：保持现有剧本结构",
+      "cost": 0,
+      "risk_hint": "成员失望与演出质量损失",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -2
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "storyboard_key_animation",
+          "value": -2
+        }
+      ]
+    }
+  ],
+  "timeout_option_id": "refuse"
+}

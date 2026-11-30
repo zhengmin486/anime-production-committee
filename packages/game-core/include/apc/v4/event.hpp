@@ -23,6 +23,14 @@ struct EffectSpec {
     int value = 0;
 };
 
+// #122：事件应急外包的冻结请求载荷。work_id 取 pending 归属、mode 固定 emergency，
+// 两者都不在内容卡中重复传参；资格/报价/产能/付款由 Vendor 域内部函数负责。
+struct VendorRequestSpec {
+    std::string item_id;
+    std::string supplier_id;
+    int work_total = 0;
+};
+
 struct OptionSpec {
     std::string id;
     std::string label;
@@ -30,6 +38,7 @@ struct OptionSpec {
     std::string risk_hint;
     int cost = 0;
     std::vector<EffectSpec> effects;
+    std::optional<VendorRequestSpec> vendor_request;
 };
 
 // #121 / DEC-EVENT-003：一次升级的内容载荷。expires_weeks 冻结为 2，
@@ -44,6 +53,9 @@ struct EscalationSpec {
 struct EventSpec {
     std::string id;
     std::string name;
+    // #123：内容层作用范围（project/company）。只用于内容校验与执行路由，
+    // 不进入 PendingEvent 持久化形状；work_id 仍是来源项目。
+    std::string scope = "project";
     std::string category;    // personnel / quality / budget / schedule
     std::string polarity;    // negative / positive
     std::string tier;        // normal / major
@@ -63,6 +75,8 @@ struct EventSpec {
     std::string timeout_option_id;               // 首次超时轻罚分支
     std::optional<EscalationSpec> escalation;   // 至多一层
     std::string escalation_note;
+    // DEC-COMM-005：非空时只向拥有该渠道的实际委员会成员抽取，并在 pending 冻结来源。
+    std::string member_channel;
 };
 
 // 内容校验问题：source（文件/内嵌源）、card_id、field 三段都能定位。

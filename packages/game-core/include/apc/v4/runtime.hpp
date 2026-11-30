@@ -29,9 +29,9 @@ std::string reject_proposal(const std::string& input);    // M0 命令 14：{sta
 std::string assign_staff(const std::string& input);      // M0 命令 4：{state, staff_id, work_id|null}
 std::string hire_core(const std::string& input);         // M0 命令 5：{state, staff_id}（池中候选 id）
 std::string hire_temporary(const std::string& input);    // M0 命令 8：{state, work_id, candidate_id}
-std::string sign_outsourcing(const std::string& input);  // M0 命令 9：{state, work_id, item_id, supplier_id, work_total, mode}
 std::string scout(const std::string& input);             // M0 命令 6：{state, role?, focus_ability?}
 std::string dismiss_staff(const std::string& input);     // M0 命令 7：{state, staff_id}
+std::string sign_outsourcing(const std::string& input);  // M0 命令 9：{state, work_id, item_id, supplier_id, work_total, mode}
 std::string deliver_work(const std::string& input);      // M0 命令 10：{state, work_id}
 std::string abort_work(const std::string& input);        // M0 命令 11：{state, work_id}
 std::string buy_tv_service(const std::string& input);    // M0 命令 15：{state, work_id}
@@ -41,6 +41,8 @@ std::string end_company(const std::string& input);       // M0 命令 20：{stat
 std::string finalize_delivery(const std::string& input); // M0 命令 21：{state, work_id}
 std::string finalize_company(const std::string& input);  // M0 命令 22：{state}
 std::string hash_state(const std::string& input);        // {state}
+std::string commercial_records(const std::string& input); // 只读查询：{state}
+std::string validate_state(const std::string& input);    // 内部/存档校验：{state}，不是玩家命令
 
 // M0 契约名适配层（薄封装，不改变语义）：
 std::string initialize_game(const std::string& input);   // M0 命令 1：{seed}
@@ -53,6 +55,9 @@ std::string resolve_event(const std::string& input);
 
 // M0 命令 23：{state, offer_id}。Q4 定金锁定，语义见 §14.13.2。
 std::string lock_offer(const std::string& input);
+
+// M0 命令 24：{state}。设施扩建付费升级，现金扣减与等级变更原子完成。
+std::string upgrade_facility_expansion(const std::string& input);
 
 // 内部/构建诊断：校验一份事件卡目录，返回 {ok,count,ids,issues}。不是玩家命令。
 std::string validate_event_catalog(const std::string& input);  // {catalog, source?}

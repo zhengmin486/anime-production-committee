@@ -2,6 +2,9 @@ export const V4_DIMENSIONS = ['story', 'direction', 'drawing', 'animation', 'art
 export const V4_WINDOWS = ['domestic_streaming', 'overseas', 'merchandise', 'music', 'tv', 'bd_dvd'] as const
 export const V4_PARTNERSHIP_CHANNELS = [...V4_WINDOWS, 'publishing'] as const
 export const V4_WORK_COST_CATEGORIES = ['salary', 'production', 'temporary', 'outsourcing', 'events', 'extension', 'distribution', 'penalty', 'development'] as const
+export const V4_RECRUIT_PROFESSIONS = ['作画', '演出', '脚本', '摄影', '监督', '音乐', '声优', '美术'] as const
+export const V4_STAFF_ROLES = ['director', 'scriptwriter', 'animation_director', 'key_animator', 'animator', 'production_manager', 'postproduction',
+  ...V4_RECRUIT_PROFESSIONS] as const
 
 export type V4Dimension = typeof V4_DIMENSIONS[number]
 export type V4Window = typeof V4_WINDOWS[number]
@@ -14,9 +17,8 @@ export const V4_WORK_SOURCES = ['publisher', 'studio', 'manga', 'light_novel', '
 export type V4WorkSource = typeof V4_WORK_SOURCES[number]
 export type V4Scale = 'ova' | 'short' | 'tv' | 'movie'
 export type V4CooperationMode = 'contract' | 'committee'
-export const V4_STAFF_ROLES = ['director', 'scriptwriter', 'animation_director', 'key_animator', 'animator', 'production_manager', 'postproduction',
-  '作画', '演出', '脚本', '摄影', '监督', '音乐', '声优', '美术'] as const
 export type V4StaffRole = typeof V4_STAFF_ROLES[number]
+export type V4AbilityScores = Record<'planning' | 'direction' | 'drawing' | 'animation' | 'management' | 'postproduction', number>
 
 export interface V4Quality {
   dims: Record<V4Dimension, number>
@@ -60,6 +62,16 @@ export interface V4TeamMember {
   id: string
   name: string
   role: V4StaffRole
+  employment?: 'core' | 'temporary'
+  abilities?: V4AbilityScores
+  is_supervisor?: boolean
+}
+
+export interface V4OutsourcingSummary {
+  contracts: number
+  failed: number
+  points: number
+  spend: number
 }
 
 export interface V4WorkRecord {
@@ -93,11 +105,12 @@ export interface V4WorkRecord {
   channel_breakdown: V4ChannelRevenue[]
   episodes: V4EpisodeRecord[]
   team: V4TeamMember[]
+  outsourcing_summary: V4OutsourcingSummary
   rules_status: 'placeholder'
 }
 
 const V4_COMPANY_ABILITIES = ['planning', 'direction', 'drawing', 'animation', 'management', 'postproduction'] as const
-export type V4CompanyAbilityScores = Record<typeof V4_COMPANY_ABILITIES[number], number>
+export type V4CompanyAbilityScores = V4AbilityScores
 export type V4CompanyAbilityFlags = Record<typeof V4_COMPANY_ABILITIES[number], boolean>
 export type V4CompanyEvaluationCode = 'masterpiece' | 'quality_portfolio' | 'commercial_success' | 'sustainable_profit'
   | 'industry_influence' | 'team_growth' | 'productive_company' | 'bankruptcy' | 'cash_burn' | 'unfinished_works'
@@ -122,6 +135,39 @@ export interface V4CompanyCommercial {
   gross_revenue: number
   company_revenue: number
   project_profit: number
+}
+
+export interface V4CommercialRecord {
+  work_id: string
+  name: string
+  mode: V4CooperationMode
+  start_week: number
+  end_week: number
+  end_reason: V4DeliveryReason
+  forced: boolean
+  completed: boolean
+  gross_revenue: number
+  company_revenue: number
+  project_profit: number
+  cumulative_gross_revenue: number
+  cumulative_company_revenue: number
+  cumulative_project_profit: number
+}
+
+export interface V4CommercialTotals {
+  total_projects: number
+  completed_projects: number
+  unfinished_projects: number
+  gross_revenue: number
+  company_revenue: number
+  project_profit: number
+}
+
+export interface V4CommercialRecords {
+  as_of_week: number
+  records: V4CommercialRecord[]
+  totals: V4CommercialTotals
+  net_cash_change: number
 }
 
 export interface V4CompanyCoreMember {
@@ -248,7 +294,7 @@ export const isV4Quality = (value: unknown): value is V4Quality => {
 const isV4ChannelRevenue = (value: unknown): value is V4ChannelRevenue => exactFields(value,
   ['window', 'potential', 'quality_factor', 'heat_factor', 'reputation_factor', 'tv_multiplier', 'agency_fee_permille', 'gross', 'net', 'revenue', 'company_received', 'owner'])
   && choice(value.window, V4_WINDOWS) && integer(value.potential)
-  && integer(value.quality_factor, 0, 1000) && integer(value.heat_factor, 0, 2000)
+  && integer(value.quality_factor, 0, 1040) && integer(value.heat_factor, 0, 2000)
   && integer(value.reputation_factor, 0, 2000) && integer(value.tv_multiplier, 0, 2000)
   && integer(value.agency_fee_permille, 0, 1000) && integer(value.gross) && integer(value.net, 0, value.gross as number)
   && integer(value.revenue) && value.revenue === value.gross && integer(value.company_received, 0, value.net as number)
@@ -264,15 +310,21 @@ const isV4FinanceSummary = (value: unknown): value is V4FinanceSummary => exactF
     + BigInt(value.commercial_share) + BigInt(value.success_reward) - BigInt(value.investment_paid) - BigInt(value.total_costs))
 
 const isV4EpisodeRecord = (value: unknown): value is V4EpisodeRecord => exactFields(value, ['id', 'quality']) && isText(value.id) && isV4Quality(value.quality)
-const isV4TeamMember = (value: unknown): value is V4TeamMember => exactFields(value, ['id', 'name', 'role'])
-  && isText(value.id) && isText(value.name) && choice(value.role, V4_STAFF_ROLES)
+const isV4TeamMember = (value: unknown): value is V4TeamMember => {
+  if (!isRecord(value) || !isText(value.id) || !isText(value.name) || !choice(value.role, V4_STAFF_ROLES)) return false
+  if (Object.keys(value).length === 3) return true
+  return exactFields(value, ['id', 'name', 'role', 'employment', 'abilities', 'is_supervisor'])
+    && choice(value.employment, ['core', 'temporary']) && companyAbilityScores(value.abilities)
+    && typeof value.is_supervisor === 'boolean'
+}
 
 export const isV4WorkRecord = (value: unknown): value is V4WorkRecord => {
   if (!exactFields(value, ['id', 'ip_id', 'offer_id', 'name', 'source', 'genre', 'scale', 'mode', 'investment_percent',
     'start_week', 'end_week', 'end_reason', 'status', 'forced',
     'gate_completion_permille', 'aborted_week', 'penalty_paid', 'quality', 'quality_score', 'rating',
     'commercial_revenue', 'bd_gross', 'bd_revenue', 'committee_pool', 'investor_share', 'company_received', 'finance_summary',
-    'channel_breakdown', 'episodes', 'team', 'rules_status'])) return false
+    'channel_breakdown', 'episodes', 'team', 'outsourcing_summary', 'rules_status'])) return false
+  const outsourcing = value.outsourcing_summary as unknown as V4OutsourcingSummary
   if (!isText(value.id) || !nullableText(value.ip_id) || !isText(value.offer_id) || !isText(value.name)
     || !choice(value.source, V4_WORK_SOURCES) || !isText(value.genre)
     || !choice(value.scale, ['ova', 'short', 'tv', 'movie']) || !choice(value.mode, ['contract', 'committee'])
@@ -283,15 +335,23 @@ export const isV4WorkRecord = (value: unknown): value is V4WorkRecord => {
     || !integer(value.gate_completion_permille, 0, 1000)
     || !(value.end_reason === 'aborted'
       ? value.status === 'ABORTED' && week(value.aborted_week) && value.aborted_week === value.end_week && integer(value.penalty_paid)
-      : value.status === 'DELIVERED' && value.aborted_week === null) || !isV4Quality(value.quality) || !score(value.quality_score)
+      : value.status === 'DELIVERED' && value.aborted_week === null) || !isV4Quality(value.quality) || !integer(value.quality_score, 0, 105)
     || !choice(value.rating, ['S', 'A', 'B', 'C', 'D']) || value.rating !== ratingOf(value.quality_score)
     || !integer(value.commercial_revenue) || !integer(value.bd_gross) || !integer(value.bd_revenue)
     || !integer(value.committee_pool) || !integer(value.investor_share) || !integer(value.company_received)
     || !isV4FinanceSummary(value.finance_summary) || !arrayOf(value.channel_breakdown, isV4ChannelRevenue)
     || !arrayOf(value.episodes, isV4EpisodeRecord) || value.episodes.length === 0
     || !unique(value.episodes.map(({ id }) => id)) || !arrayOf(value.team, isV4TeamMember)
-    || !unique(value.team.map(({ id }) => id)) || value.rules_status !== 'placeholder') return false
+    || !unique(value.team.map(({ id }) => id))
+    || !exactFields(value.outsourcing_summary, ['contracts', 'failed', 'points', 'spend'])
+    || !integer(outsourcing.contracts, 0)
+    || !integer(outsourcing.failed, 0)
+    || !integer(outsourcing.points, 0)
+    || !integer(outsourcing.spend, 0)
+    || outsourcing.failed > outsourcing.contracts
+    || value.rules_status !== 'placeholder') return false
   if (value.finance_summary.penalty !== value.penalty_paid || value.finance_summary.bd_revenue !== value.bd_revenue) return false
+  if ((value.finance_summary.costs.outsourcing ?? 0) !== outsourcing.spend) return false
   if (value.end_reason === 'completed' && (value.forced || value.gate_completion_permille !== 1000)) return false
   if (!unique(value.channel_breakdown.map(({ window }) => window))) return false
   if (value.channel_breakdown.reduce((sum, line) => sum + line.revenue, 0) !== value.commercial_revenue) return false
@@ -339,6 +399,43 @@ const isV4CompanyCommercial = (value: unknown): value is V4CompanyCommercial => 
   && integer(value.completed_projects) && integer(value.unfinished_projects)
   && integer(value.gross_revenue) && integer(value.company_revenue) && signed(value.project_profit)
 
+const isV4CommercialRecord = (value: unknown): value is V4CommercialRecord => exactFields(value,
+  ['work_id', 'name', 'mode', 'start_week', 'end_week', 'end_reason', 'forced', 'completed',
+    'gross_revenue', 'company_revenue', 'project_profit', 'cumulative_gross_revenue', 'cumulative_company_revenue', 'cumulative_project_profit'])
+  && isText(value.work_id) && isText(value.name) && choice(value.mode, ['contract', 'committee'])
+  && week(value.start_week) && week(value.end_week) && value.end_week >= value.start_week
+  && choice(value.end_reason, ['completed', 'deadline', 'company_closed', 'aborted']) && typeof value.forced === 'boolean'
+  && typeof value.completed === 'boolean' && value.completed === (value.end_reason !== 'aborted' && !value.forced)
+  && integer(value.gross_revenue) && integer(value.company_revenue) && signed(value.project_profit)
+  && integer(value.cumulative_gross_revenue) && integer(value.cumulative_company_revenue) && signed(value.cumulative_project_profit)
+
+export const isV4CommercialRecords = (value: unknown): value is V4CommercialRecords => {
+  if (!exactFields(value, ['as_of_week', 'records', 'totals', 'net_cash_change']) || !week(value.as_of_week)
+    || !signed(value.net_cash_change) || !arrayOf(value.records, isV4CommercialRecord)) return false
+  const totals = value.totals
+  if (!exactFields(totals, ['total_projects', 'completed_projects', 'unfinished_projects', 'gross_revenue', 'company_revenue', 'project_profit'])
+    || !integer(totals.total_projects) || !integer(totals.completed_projects) || !integer(totals.unfinished_projects)
+    || !integer(totals.gross_revenue) || !integer(totals.company_revenue) || !signed(totals.project_profit)
+    || totals.total_projects !== value.records.length
+    || totals.completed_projects !== value.records.filter((record) => record.completed).length
+    || totals.unfinished_projects !== value.records.filter((record) => !record.completed).length
+    || !unique(value.records.map((record) => record.work_id))) return false
+  let gross = 0
+  let company = 0
+  let profit = 0
+  for (const record of value.records) {
+    const nextGross = safeIntegerFromBigInt(BigInt(gross) + BigInt(record.gross_revenue))
+    const nextCompany = safeIntegerFromBigInt(BigInt(company) + BigInt(record.company_revenue))
+    const nextProfit = safeIntegerFromBigInt(BigInt(profit) + BigInt(record.project_profit))
+    if (nextGross === null || nextCompany === null || nextProfit === null) return false
+    gross = nextGross
+    company = nextCompany
+    profit = nextProfit
+    if (record.cumulative_gross_revenue !== gross || record.cumulative_company_revenue !== company || record.cumulative_project_profit !== profit) return false
+  }
+  return totals.gross_revenue === gross && totals.company_revenue === company && totals.project_profit === profit
+}
+
 const isV4CompanyCoreMember = (value: unknown): value is V4CompanyCoreMember => {
   if (!exactFields(value, ['id', 'name', 'role', 'abilities', 'experience', 'revealed_potential', 'maxed_dimensions',
     'representative_work_id', 'works']) || !isText(value.id) || !isText(value.name) || !choice(value.role, V4_STAFF_ROLES)
@@ -370,7 +467,7 @@ const isV4CompanyTeam = (value: unknown): value is V4CompanyTeam => {
 
 const isV4CompanyBestWork = (value: unknown): value is V4CompanyBestWork => exactFields(value,
   ['id', 'name', 'rating', 'quality_score', 'team']) && isText(value.id) && isText(value.name)
-  && integer(value.quality_score, 0, 100) && choice(value.rating, ['S', 'A', 'B', 'C', 'D'])
+  && integer(value.quality_score, 0, 105) && choice(value.rating, ['S', 'A', 'B', 'C', 'D'])
   && value.rating === ratingOf(value.quality_score) && arrayOf(value.team, isV4TeamMember)
   && unique(value.team.map(({ id }) => id))
 

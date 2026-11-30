@@ -1,8 +1,10 @@
 import {
   V4_DIMENSIONS,
   V4_PARTNERSHIP_CHANNELS,
+  V4_RECRUIT_PROFESSIONS,
   V4_WINDOWS,
   companyResultMatchesState,
+  V4_WORK_SOURCES,
   isV4Archive,
   type V4Archive,
   type V4CompanyEndReason,
@@ -16,6 +18,10 @@ import {
 
 export const V4_ABILITIES = ['planning', 'direction', 'drawing', 'animation', 'management', 'postproduction'] as const
 export const V4_STAGES = ['content_design', 'storyboard_key_animation', 'animation', 'art_visual', 'photography_editing', 'sound_delivery'] as const
+export const V4_FACILITY_EXPANSION_MAX_LEVEL = 6
+export const V4_FACILITY_EXPANSION_CAPACITIES = [4, 8, 12, 16, 20, 24, 30] as const
+export const V4_FACILITY_EXPANSION_MAINTENANCE = [200000, 350000, 550000, 850000, 1250000, 1750000, 2450000] as const
+export const V4_FACILITY_EXPANSION_UPGRADE_COSTS = [0, 24000000, 48000000, 85000000, 135000000, 210000000, 0] as const
 
 export type V4Ability = typeof V4_ABILITIES[number]
 export type V4Stage = typeof V4_STAGES[number]
@@ -43,7 +49,11 @@ export interface V4Company {
   end_reason: V4CompanyEndReason | null
   reputation: number
   reputation_log: V4ReputationLog[]
+  facility_expansion_level?: number
 }
+
+export const facilityExpansionLevel = (company: Pick<V4Company, 'facility_expansion_level'>) =>
+  company.facility_expansion_level ?? 0
 
 export interface V4Participation {
   work_id: string
@@ -106,9 +116,21 @@ export interface V4WorkItem {
   deliver_at: number
   deps: string[]
   is_gate: boolean
+  outsourceable?: boolean
+  quality_weight_permille?: number
+  core_aesthetic?: boolean
+  in_house_points?: number
+  in_house_ability_centi_sum?: number
+  external_points?: number
+  external_quality_milli_sum?: number
+  external_min_quality?: number
   quality: V4QualityDimensions
   contributors: string[]
 }
+
+export type V4PersistedWorkItem = V4WorkItem & Required<Pick<V4WorkItem,
+  'outsourceable' | 'quality_weight_permille' | 'core_aesthetic' | 'in_house_points' | 'in_house_ability_centi_sum'
+  | 'external_points' | 'external_quality_milli_sum' | 'external_min_quality'>>
 
 export interface V4EpisodeStage {
   key: V4Stage
@@ -167,6 +189,15 @@ export interface V4Offer {
   [key: string]: unknown
 }
 
+export interface V4ContributorSnapshot {
+  id: string
+  name: string
+  role: string
+  employment?: 'core' | 'temporary'
+  abilities?: V4AbilityScores
+  is_supervisor?: boolean
+}
+
 export interface V4Project {
   id: string
   offer: V4Offer
@@ -178,6 +209,7 @@ export interface V4Project {
   extension: V4JsonObject
   status: string
   supervisor_staff_id: string | null
+  contributor_snapshots: V4ContributorSnapshot[]
   ip_id: string | null
   committee_id: string | null
   tv_service: V4JsonObject | null
@@ -195,9 +227,12 @@ export interface V4PoolCandidate {
 
 export interface V4Recruitment {
   pool: V4PoolCandidate[]
+  free_pool?: V4PoolCandidate[]
   pity: { since_sr: number; since_ssr: number }
   last_scout_week: number | null
 }
+
+export type V4PersistedRecruitment = V4Recruitment & { free_pool: V4PoolCandidate[] }
 
 export interface V4LedgerEntry {
   id: string
@@ -231,6 +266,12 @@ export interface V4EventEffect {
   value: number
 }
 
+export interface V4VendorRequest {
+  item_id: string
+  supplier_id: string
+  work_total: number
+}
+
 export interface V4EventOption {
   id: string
   label: string
@@ -238,6 +279,15 @@ export interface V4EventOption {
   risk_hint: string
   cost: number
   effects: V4EventEffect[]
+  vendor_request?: V4VendorRequest | null
+}
+
+export interface V4EventEscalation {
+  description: string
+  expires_weeks: number
+  triggered_week: number
+  options: V4EventOption[]
+  timeout_option_id: string
 }
 
 export interface V4PendingEvent {
@@ -250,11 +300,18 @@ export interface V4PendingEvent {
   once_per_project: boolean
   viewed: boolean
   options: V4EventOption[]
+  timeout_option_id?: string
+  escalated?: boolean
+  escalation?: V4EventEscalation | null
+  source_partner_id?: string | null
+  source_partner_name?: string | null
+  source_channel?: V4PartnershipChannel | null
 }
 
 export interface V4WorkEventState {
   cooldowns: Record<string, number>
   major_seen: string[]
+  committee_demands?: number
 }
 
 export interface V4EventState {
@@ -284,6 +341,7 @@ export interface V4GameState {
   company: V4Company
   staff: V4Staff[]
   recruitment: V4Recruitment
+  temporary_candidates: V4PoolCandidate[]
   works: V4Project[]
   suppliers: V4JsonObject[]
   contracts: V4JsonObject[]
@@ -322,6 +380,11 @@ const nullableText = (value: unknown): value is string | null => value === null 
 const choice = <T extends string>(value: unknown, values: readonly T[]): value is T => typeof value === 'string' && values.includes(value as T)
 const exactFields = (value: unknown, fields: readonly string[]): value is Record<string, unknown> => isRecord(value)
   && Object.keys(value).length === fields.length && fields.every((field) => Object.hasOwn(value, field))
+const exactFieldsWithOptional = (value: unknown, required: readonly string[], optional: readonly string[]): value is Record<string, unknown> => {
+  if (!isRecord(value) || !required.every((field) => Object.hasOwn(value, field))) return false
+  const allowed = new Set([...required, ...optional])
+  return Object.keys(value).every((field) => allowed.has(field))
+}
 const arrayOf = <T>(value: unknown, guard: (item: unknown) => item is T): value is T[] => Array.isArray(value) && value.every(guard)
 const isObjectArray = (value: unknown): value is V4JsonObject[] => Array.isArray(value) && value.every(isRecord)
 const scores = (value: unknown): value is V4AbilityScores => exactFields(value, V4_ABILITIES)
@@ -339,8 +402,7 @@ const optionalRulesStatus = (value: Record<string, unknown>): boolean => !Object
 export const isV4Offer = (value: unknown): value is V4Offer => {
   if (!isRecord(value)) return false
   if (!isText(value.id) || !isText(value.name)
-    || !choice(value.source, ['publisher', 'studio', 'manga', 'light_novel', 'game', 'original', 'market'])
-    || !isText(value.genre) || !choice(value.scale, ['ova', 'short', 'tv', 'movie'])
+    || !choice(value.source, V4_WORK_SOURCES) || !isText(value.genre) || !choice(value.scale, ['ova', 'short', 'tv', 'movie'])
     || !integer(value.contract_budget) || !integer(value.duration_weeks) || !integer(value.target_quality, 0, 100)
     || !integer(value.audience_base) || !integer(value.commercial_potential, 0, 1000)
     || !isRecord(value.channel_potentials) || !Object.entries(value.channel_potentials).every(([window, potential]) => choice(window, V4_WINDOWS) && integer(potential))
@@ -356,17 +418,28 @@ export const isV4Offer = (value: unknown): value is V4Offer => {
 }
 
 const isV4ReputationLog = (value: unknown): value is V4ReputationLog => exactFields(value, ['week', 'reason', 'delta', 'after'])
-  && integer(value.week) && isText(value.reason) && signed(value.delta) && signed(value.after)
+  && integer(value.week, 0, 520) && isText(value.reason) && signed(value.delta) && integer(value.after)
 
-export const isV4Company = (value: unknown): value is V4Company => exactFields(value,
-  ['id', 'name', 'founded_week', 'week', 'status', 'end_reason', 'reputation', 'reputation_log'])
-  && isText(value.id) && isText(value.name) && integer(value.founded_week) && integer(value.week, 0, 520)
-  && choice(value.status, ['running', 'closing', 'ended'])
-  && (value.status !== 'running' || value.week < 520)
-  && (value.end_reason === null || choice(value.end_reason, ['voluntary', 'time_limit', 'bankrupt']))
-  && (value.status === 'running' ? value.end_reason === null : value.end_reason !== null)
-  && (value.end_reason !== 'time_limit' || value.week === 520) && integer(value.reputation)
-  && arrayOf(value.reputation_log, isV4ReputationLog)
+export const isV4Company = (value: unknown): value is V4Company => {
+  if (!exactFieldsWithOptional(value,
+    ['id', 'name', 'founded_week', 'week', 'status', 'end_reason', 'reputation', 'reputation_log'],
+    ['facility_expansion_level'])) return false
+  if (!isText(value.id) || !isText(value.name)
+    || !integer(value.founded_week, 0, 520) || !integer(value.week, 0, 520)) return false
+  const foundedWeek = value.founded_week
+  const week = value.week
+  const reputation = value.reputation
+  const reputationLog = value.reputation_log
+  if (foundedWeek > week || !choice(value.status, ['running', 'closing', 'ended'])
+    || (value.status === 'running' && week >= 520)
+    || !(value.end_reason === null || choice(value.end_reason, ['voluntary', 'time_limit', 'bankrupt']))
+    || (value.status === 'running' ? value.end_reason !== null : value.end_reason === null)
+    || (value.end_reason === 'time_limit' && week !== 520) || !integer(reputation)
+    || !arrayOf(reputationLog, isV4ReputationLog)) return false
+  return reputationLog.every((entry) => entry.week <= week)
+    && (reputationLog.length === 0 || reputationLog.at(-1)?.after === reputation)
+    && (!Object.hasOwn(value, 'facility_expansion_level') || integer(value.facility_expansion_level, 0, V4_FACILITY_EXPANSION_MAX_LEVEL))
+}
 
 const isV4Participation = (value: unknown): value is V4Participation => exactFields(value, ['work_id', 'item_id', 'week'])
   && isText(value.work_id) && isText(value.item_id) && integer(value.week)
@@ -404,12 +477,18 @@ const isV4StaffWeekReport = (value: unknown): value is V4StaffWeekReport => exac
 export const isV4WeekReport = (value: unknown): value is V4WeekReport => isRecord(value)
   && integer(value.week, 0, 520) && arrayOf(value.staff, isV4StaffWeekReport)
 
-const isV4WorkItem = (value: unknown): value is V4WorkItem => exactFields(value,
-  ['id', 'key', 'ability', 'work_total', 'work_done', 'deliver_at', 'deps', 'is_gate', 'quality', 'contributors'])
+const isV4WorkItem = (value: unknown): value is V4PersistedWorkItem => exactFields(value,
+  ['id', 'key', 'ability', 'work_total', 'work_done', 'deliver_at', 'deps', 'is_gate', 'outsourceable',
+    'quality_weight_permille', 'core_aesthetic', 'in_house_points', 'in_house_ability_centi_sum', 'external_points',
+    'external_quality_milli_sum', 'external_min_quality', 'quality', 'contributors'])
   && isText(value.id) && isText(value.key) && choice(value.ability, V4_ABILITIES)
-  && integer(value.work_total) && integer(value.work_done) && integer(value.deliver_at)
-  && arrayOf(value.deps, isText) && typeof value.is_gate === 'boolean' && dimensions(value.quality)
-  && arrayOf(value.contributors, isText)
+  && integer(value.work_total, 1) && integer(value.work_done, 0, value.work_total as number) && integer(value.deliver_at, 1, 1000)
+  && arrayOf(value.deps, isText) && typeof value.is_gate === 'boolean' && typeof value.outsourceable === 'boolean'
+  && integer(value.quality_weight_permille, 0, 1000) && typeof value.core_aesthetic === 'boolean'
+  && integer(value.in_house_points) && integer(value.in_house_ability_centi_sum) && integer(value.external_points)
+  && integer(value.external_quality_milli_sum) && integer(value.external_min_quality, 0, 100)
+  && ((value.external_points as number) === 0 || (value.external_min_quality as number) > 0)
+  && dimensions(value.quality) && arrayOf(value.contributors, isText)
 
 const isV4EpisodeStage = (value: unknown): value is V4EpisodeStage => exactFields(value, ['key', 'items'])
   && choice(value.key, V4_STAGES) && arrayOf(value.items, isV4WorkItem)
@@ -423,24 +502,51 @@ const isV4WorkPlan = (value: unknown): value is V4WorkPlan => {
   return value.target === null || (exactFields(value.target, ['kind', 'id']) && isText(value.target.kind) && isText(value.target.id))
 }
 
+const isV4ContributorSnapshot = (value: unknown): value is V4ContributorSnapshot => {
+  if (!exactFieldsWithOptional(value, ['id', 'name', 'role'], ['employment', 'abilities', 'is_supervisor'])
+    || !isText(value.id) || !isText(value.name) || !isText(value.role)) return false
+  if (Object.keys(value).length === 3) return true
+  return exactFields(value, ['id', 'name', 'role', 'employment', 'abilities', 'is_supervisor'])
+    && choice(value.employment, ['core', 'temporary']) && scores(value.abilities)
+    && V4_ABILITIES.every((ability) => (value.abilities as V4AbilityScores)[ability] <= 100)
+    && typeof value.is_supervisor === 'boolean'
+}
+
 export const isV4Project = (value: unknown): value is V4Project => {
   if (!exactFields(value, ['id', 'offer', 'mode', 'investment', 'channels', 'opened_week', 'deadline_week', 'extension',
-    'status', 'supervisor_staff_id', 'ip_id', 'committee_id', 'tv_service', 'common', 'episodes', 'plan', 'delivery'])) return false
+    'status', 'supervisor_staff_id', 'contributor_snapshots', 'ip_id', 'committee_id', 'tv_service', 'common', 'episodes', 'plan', 'delivery'])) return false
   return isText(value.id) && isV4Offer(value.offer) && choice(value.mode, ['contract', 'committee'])
     && isRecord(value.investment) && arrayOf(value.channels, (channel) => choice(channel, V4_PARTNERSHIP_CHANNELS))
     && integer(value.opened_week) && integer(value.deadline_week)
     && isRecord(value.extension) && isText(value.status) && nullableText(value.supervisor_staff_id)
+    && arrayOf(value.contributor_snapshots, isV4ContributorSnapshot)
     && nullableText(value.ip_id) && nullableText(value.committee_id) && nullableObject(value.tv_service)
     && exactFields(value.common, ['id', 'items']) && isText(value.common.id) && arrayOf(value.common.items, isV4WorkItem)
     && arrayOf(value.episodes, isV4Episode) && isV4WorkPlan(value.plan) && nullableObject(value.delivery)
 }
 
 const isV4PoolCandidate = (value: unknown): value is V4PoolCandidate => exactFields(value, ['staff', 'expires_week', 'origin'])
-  && isV4Staff(value.staff) && nullableInteger(value.expires_week) && isText(value.origin)
+  && isV4Staff(value.staff) && choice(value.staff.role, V4_RECRUIT_PROFESSIONS)
+  && nullableInteger(value.expires_week) && choice(value.origin, ['regular', 'scout', 'temporary'])
 
-const isV4Recruitment = (value: unknown): value is V4Recruitment => exactFields(value, ['pool', 'pity', 'last_scout_week'])
-  && arrayOf(value.pool, isV4PoolCandidate) && exactFields(value.pity, ['since_sr', 'since_ssr'])
-  && integer(value.pity.since_sr) && integer(value.pity.since_ssr) && nullableInteger(value.last_scout_week)
+const isV4CorePoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
+  && choice(value.origin, ['regular', 'scout']) && value.staff.employment === 'core'
+  && value.staff.assignment_work_id === null && value.staff.temporary_contract === null
+
+const isV4TemporaryPoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
+  && value.origin === 'temporary' && value.staff.employment === 'temporary' && value.expires_week === null
+  && value.staff.assignment_work_id === null && value.staff.temporary_contract === null
+
+const isV4Recruitment = (value: unknown): value is V4PersistedRecruitment => {
+  if (!exactFields(value, ['pool', 'free_pool', 'pity', 'last_scout_week'])
+    || !arrayOf(value.pool, isV4CorePoolCandidate) || !arrayOf(value.free_pool, isV4CorePoolCandidate)
+    || !exactFields(value.pity, ['since_sr', 'since_ssr'])
+    || !integer(value.pity.since_sr) || !integer(value.pity.since_ssr) || !nullableInteger(value.last_scout_week)) return false
+  if (!value.pool.every((candidate) => (candidate.origin !== 'regular' || candidate.expires_week === null)
+    && (candidate.origin !== 'scout' || candidate.expires_week !== null))) return false
+  return value.free_pool.length <= 24 && value.free_pool.every((candidate) => candidate.origin === 'regular'
+    && candidate.expires_week !== null)
+}
 
 const isV4LedgerEntry = (value: unknown): value is V4LedgerEntry => exactFields(value,
   ['id', 'week', 'work_id', 'category', 'amount', 'counterparty', 'memo'])
@@ -455,21 +561,49 @@ const isV4Finance = (value: unknown): value is V4Finance => exactFields(value, [
   && isObjectArray(value.loans) && isV4Solvency(value.solvency)
 
 const isV4EventEffect = (value: unknown): value is V4EventEffect => exactFields(value, ['scope', 'target', 'stage', 'value'])
-  && isText(value.scope) && isText(value.target) && isText(value.stage) && signed(value.value)
+  && isText(value.scope) && isText(value.target) && typeof value.stage === 'string' && signed(value.value)
 
-const isV4EventOption = (value: unknown): value is V4EventOption => exactFields(value,
-  ['id', 'label', 'kind', 'risk_hint', 'cost', 'effects'])
-  && isText(value.id) && isText(value.label) && isText(value.kind) && isText(value.risk_hint)
+const isV4VendorRequest = (value: unknown): value is V4VendorRequest => exactFields(value, ['item_id', 'supplier_id', 'work_total'])
+  && isText(value.item_id) && isText(value.supplier_id) && integer(value.work_total, 1)
+
+const isV4EventOption = (value: unknown): value is V4EventOption => exactFieldsWithOptional(value,
+  ['id', 'label', 'kind', 'risk_hint', 'cost', 'effects'], ['vendor_request'])
+  && isText(value.id) && isText(value.label) && isText(value.kind) && typeof value.risk_hint === 'string'
   && signed(value.cost) && arrayOf(value.effects, isV4EventEffect)
+  && (value.vendor_request === undefined || value.vendor_request === null || isV4VendorRequest(value.vendor_request))
 
-const isV4PendingEvent = (value: unknown): value is V4PendingEvent => exactFields(value,
-  ['event_id', 'name', 'work_id', 'triggered_week', 'expires_week', 'cooldown_weeks', 'once_per_project', 'viewed', 'options'])
-  && isText(value.event_id) && isText(value.name) && isText(value.work_id) && integer(value.triggered_week)
-  && nullableInteger(value.expires_week) && integer(value.cooldown_weeks) && typeof value.once_per_project === 'boolean'
-  && typeof value.viewed === 'boolean' && arrayOf(value.options, isV4EventOption)
+const isV4EventEscalation = (value: unknown): value is V4EventEscalation => exactFields(value,
+  ['description', 'expires_weeks', 'triggered_week', 'options', 'timeout_option_id'])
+  && isText(value.description) && integer(value.expires_weeks) && value.expires_weeks === 2 && integer(value.triggered_week)
+  && arrayOf(value.options, isV4EventOption) && value.options.length > 0 && typeof value.timeout_option_id === 'string'
+  && value.options.some((option) => option.kind === 'abandon')
+  && value.options.some((option) => option.id === value.timeout_option_id && (option.kind === 'abandon' || option.kind === 'decline'))
 
-const isV4WorkEventState = (value: unknown): value is V4WorkEventState => exactFields(value, ['cooldowns', 'major_seen'])
+const isV4PendingEvent = (value: unknown): value is V4PendingEvent => {
+  if (!exactFieldsWithOptional(value,
+    ['event_id', 'name', 'work_id', 'triggered_week', 'expires_week', 'cooldown_weeks', 'once_per_project', 'viewed', 'options'],
+    ['timeout_option_id', 'escalated', 'escalation', 'source_partner_id', 'source_partner_name', 'source_channel'])) return false
+  if (!isText(value.event_id) || !isText(value.name) || !isText(value.work_id) || !integer(value.triggered_week)
+    || !nullableInteger(value.expires_week) || !integer(value.cooldown_weeks) || typeof value.once_per_project !== 'boolean'
+    || typeof value.viewed !== 'boolean' || !arrayOf(value.options, isV4EventOption) || value.options.length === 0) return false
+  if (Object.hasOwn(value, 'timeout_option_id') && typeof value.timeout_option_id !== 'string') return false
+  if (Object.hasOwn(value, 'escalated') && typeof value.escalated !== 'boolean') return false
+  if (value.escalation !== undefined && value.escalation !== null && !isV4EventEscalation(value.escalation)) return false
+  if (value.escalated === true && (value.escalation === undefined || value.escalation === null)) return false
+  const sourceValues = [value.source_partner_id, value.source_partner_name, value.source_channel]
+  if (sourceValues.some((source) => source !== undefined && source !== null)) {
+    if (typeof value.source_partner_id !== 'string' || !value.source_partner_id
+      || typeof value.source_partner_name !== 'string' || !value.source_partner_name
+      || typeof value.source_channel !== 'string' || value.source_channel === 'bd_dvd'
+      || !V4_PARTNERSHIP_CHANNELS.includes(value.source_channel as V4PartnershipChannel)) return false
+  }
+  return value.expires_week === null || value.options.some((option) => option.kind === 'abandon')
+}
+
+const isV4WorkEventState = (value: unknown): value is V4WorkEventState => exactFieldsWithOptional(value,
+  ['cooldowns', 'major_seen'], ['committee_demands'])
   && isRecord(value.cooldowns) && Object.values(value.cooldowns).every((entry) => integer(entry)) && arrayOf(value.major_seen, isText)
+  && (value.committee_demands === undefined || integer(value.committee_demands, 0, 2))
 
 const isV4EventState = (value: unknown): value is V4EventState => exactFields(value, ['pending', 'last_event_week', 'per_work'])
   && arrayOf(value.pending, isV4PendingEvent) && nullableInteger(value.last_event_week) && isRecord(value.per_work)
@@ -484,9 +618,10 @@ export const isV4Market = (value: unknown): value is V4Market => exactFields(val
 
 export const isV4GameState = (value: unknown): value is V4GameState => {
   if (!exactFields(value,
-    ['version', 'seed', 'company', 'staff', 'recruitment', 'works', 'suppliers', 'contracts', 'partners', 'committees', 'market', 'events', 'finance', 'archive'])
+    ['version', 'seed', 'company', 'staff', 'recruitment', 'temporary_candidates', 'works', 'suppliers', 'contracts', 'partners', 'committees', 'market', 'events', 'finance', 'archive'])
     || value.version !== 4 || !integer(value.seed, 0, 0xffffffff) || !isV4Company(value.company)
-    || !arrayOf(value.staff, isV4Staff) || !isV4Recruitment(value.recruitment) || !arrayOf(value.works, isV4Project)
+    || !arrayOf(value.staff, isV4Staff) || !isV4Recruitment(value.recruitment)
+    || !arrayOf(value.temporary_candidates, isV4TemporaryPoolCandidate) || value.temporary_candidates.length > 1 || !arrayOf(value.works, isV4Project)
     || !isObjectArray(value.suppliers) || !isObjectArray(value.contracts) || !isObjectArray(value.partners) || !isObjectArray(value.committees)
     || !isV4Market(value.market) || !isV4EventState(value.events) || !isV4Finance(value.finance) || !isV4Archive(value.archive)
     || (value.archive.company_result !== null && value.company.status !== 'ended')) return false
@@ -503,13 +638,19 @@ export const isV4GameState = (value: unknown): value is V4GameState => {
   for (const member of state.staff) {
     if (staffIds.has(member.id)) return false
     staffIds.add(member.id)
-    if (member.assignment_work_id !== null && worksById.get(member.assignment_work_id)?.status !== 'producing') return false
+    if (member.assignment_work_id !== null) {
+      const assigned = worksById.get(member.assignment_work_id)
+      const closingHandoff = member.employment === 'temporary' && state.company.status === 'closing'
+        && assigned?.status === 'delivering'
+      if (assigned?.status !== 'producing' && !closingHandoff) return false
+    }
     if (member.employment === 'core' && member.temporary_contract !== null) return false
     if (member.employment === 'temporary') {
       const contract = member.temporary_contract
       if (contract === null || contract.start_week > state.company.week || member.assignment_work_id !== contract.work_id) return false
       const owner = worksById.get(contract.work_id)
-      if (!owner || owner.status !== 'producing' || contract.end_week !== owner.deadline_week) return false
+      const closingHandoff = state.company.status === 'closing' && owner?.status === 'delivering'
+      if (!owner || (owner.status !== 'producing' && !closingHandoff) || contract.end_week !== owner.deadline_week) return false
     }
   }
 
@@ -532,7 +673,9 @@ export const isV4GameState = (value: unknown): value is V4GameState => {
   const knownWorkIds = new Set([...workIds, ...state.archive.works.map((record) => record.id)])
 
   const candidateIds = new Set<string>()
-  for (const candidate of state.recruitment.pool) {
+  const recruitment = state.recruitment as V4PersistedRecruitment
+  if (recruitment.last_scout_week !== null && recruitment.last_scout_week > state.company.week) return false
+  for (const candidate of [...recruitment.pool, ...recruitment.free_pool, ...state.temporary_candidates]) {
     if (candidateIds.has(candidate.staff.id) || staffIds.has(candidate.staff.id)
       || candidate.staff.assignment_work_id !== null || candidate.staff.temporary_contract !== null) return false
     candidateIds.add(candidate.staff.id)
@@ -556,9 +699,17 @@ export const isV4GameState = (value: unknown): value is V4GameState => {
     if (work.committee_id !== null && !committeeIds.has(work.committee_id)) return false
   }
 
+  const validVendorOptions = (options: V4GameState['events']['pending'][number]['options'], work: V4Project | undefined): boolean => {
+    if (!work) return false
+    const itemIds = new Set([...work.common.items, ...work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))].map((item) => item.id))
+    return options.every((option) => option.vendor_request == null
+      || (supplierIds.has(option.vendor_request.supplier_id) && itemIds.has(option.vendor_request.item_id)))
+  }
   const pendingWorks = new Set<string>()
   for (const event of state.events.pending) {
-    if (!workIds.has(event.work_id) || pendingWorks.has(event.work_id)) return false
+    const work = worksById.get(event.work_id)
+    if (!work || pendingWorks.has(event.work_id) || !validVendorOptions(event.options, work)
+      || (event.escalation != null && !validVendorOptions(event.escalation.options, work))) return false
     pendingWorks.add(event.work_id)
   }
   for (const entry of state.finance.entries) {

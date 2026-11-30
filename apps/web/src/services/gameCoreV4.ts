@@ -26,6 +26,7 @@ export const V4_CORE_METHODS = [
   'resolve_event',
   'view_event',
   'lock_offer',
+  'upgrade_facility_expansion',
   'hash_state',
 ] as const
 

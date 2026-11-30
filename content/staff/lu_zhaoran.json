@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "card_id": "character_card_staff_lu_zhaoran",
+  "status": "content_proposal_for_review",
+  "source": {
+    "space": "共享资料库",
+    "document": "陆昭然_定稿",
+    "author": "笑歌自若",
+    "url": "https://www.workbuddy.cn/space/d/ICGYzMDxtkffY4QMIyb3Rn"
+  },
+  "staff": {
+    "id": "staff_lu_zhaoran",
+    "name": "陆昭然",
+    "role": "后期",
+    "employment": "core",
+    "abilities": {
+      "planning": 15,
+      "direction": 15,
+      "drawing": 42,
+      "animation": 40,
+      "management": 15,
+      "postproduction": 76
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "drawing": 0,
+      "animation": 0,
+      "management": 0,
+      "postproduction": 0
+    },
+    "potential": {
+      "planning": 30,
+      "direction": 30,
+      "drawing": 58,
+      "animation": 56,
+      "management": 30,
+      "postproduction": 88
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "drawing": false,
+      "animation": false,
+      "management": false,
+      "postproduction": false
+    },
+    "talent_type": "uneven",
+    "weekly_salary": null,
+    "signing_fee": null,
+    "fatigue": 0,
+    "morale": 60,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null
+  },
+  "contract_injection_ready": false,
+  "pending_fields": [
+    {
+      "field": "staff.weekly_salary",
+      "current": null,
+      "reason": "不采用 20000 + 主能力×300 的占位推导。需先确定能力综合值 S 的口径，再套用数值目录的薪酬曲线统一计算。V4 要求该字段为正整数，补齐前不可注入。"
+    },
+    {
+      "field": "staff.signing_fee",
+      "current": null,
+      "reason": "能力总和×1000 同属占位推导，与薪酬曲线尚未统一，不视为正式数值。V4 要求该字段为整数，补齐前不可注入。"
+    },
+    {
+      "field": "staff.talent_type",
+      "current": "uneven",
+      "reason": "保留内容提案原始值。原文天赋属于旧枚举，与 V4 八类天赋不等价；不为通过 Schema 检查强行映射，等系统负责人决定新增枚举或另行解释。"
+    },
+    {
+      "field": "staff.role",
+      "current": "后期",
+      "reason": "原卡基础职业不在 V4 八职业（作画/演出/脚本/摄影/监督/音乐/声优/美术）内；保留原始提案，等系统负责人确认是映射到既有职业还是新增职业。"
+    }
+  ],
+  "character_content": {
+    "age": 26,
+    "gender": "女",
+    "one_line": "我转都转了，现在说这些晚了。",
+    "bio": "按父母要求读新闻专业，大一下替室友听了一节动画制作课后决定转专业，大二先斩后奏。父母反对断供，她靠食堂帮工和大量约稿完成学业，专业第一并连续拿国家奖学金。接稿风格杂：角色设定、背景、色彩、后期合成；毕业后进公司做美术和后期。",
+    "personality": [
+      "工作时像多带了一卡电，接活先举手、返工不皱眉、眼睛亮、说话快。",
+      "父母电话一来整个人静下来，句子变短、不解释；挂掉后继续画，笔压重到纸背透痕。",
+      "开工前把马尾重新扎紧，橡皮筋咬在嘴里；接电话时把手机屏幕朝下扣在桌上。"
+    ],
+    "quote": "我转都转了。现在说这些，晚了。",
+    "visual": "26 岁女性，小马尾，宽松工作服袖口卷起；暖橙黄主色，灰蓝压底。标志小物件是咬在嘴里的橡皮筋和扣在桌上的手机。头像气质：工作时眼睛亮，接电话时眼神沉。"
+  },
+  "content_proposals": {
+    "ability_qualitative": {
+      "planning": "弱——新闻转动画，偏执行和美术；没做过原创企划。",
+      "direction": "弱——没做过分镜和演出；镜头语言靠美术和接稿经验零碎积累。",
+      "drawing": "中——美术出身，懂构图和角色表演，能协作画原画；不是主担原画。",
+      "animation": "中——懂运动规律和中间帧衔接；不是强项。",
+      "management": "弱——接稿型个人工作，没管过人；协调和进度管理弱。",
+      "postproduction": "强——接稿里后期合成、调色、特效单多，风格杂，实际做过；公司项目后期经验少，所以是强不是顶尖。"
+    },
+    "talent_type_source": "uneven 偏科",
+    "talent_type_mapping": "不映射。保留内容提案原始值；V4 当前天赋枚举不含该值，需系统负责人决定是否新增枚举，不得为通过校验强行替换。",
+    "potential_clues": [
+      "接稿风格杂，若长期做公司项目，可能往“美术设定＋后期合成”双栖走；但需要磨合成规范。",
+      "在独立负责一段美术或后期时可能爆发出高于履历的完成度；不保证兑现。"
+    ],
+    "traits": [
+      {
+        "id": "freelance_multitask",
+        "name": "接稿型多面手",
+        "proposal": "可同时承担美术和后期任务——美术类工作项可做协力，后期为主责，两边切换损失小；但连续做同一风格超过一定时间会烦躁，质量下降。",
+        "status": "content_proposal"
+      },
+      {
+        "id": "family_call",
+        "name": "家庭电话",
+        "proposal": "关键检查阶段若连续安排她加班，会接到父母电话，当天后期环节效率下降；长期高压下家事会侵入工作状态。",
+        "status": "content_proposal"
+      }
+    ],
+    "integration_gaps": [
+      "V4 Staff 契约没有 clues / traits / 简历文本字段；本文件把这些内容放在 content_proposals 下，不注入存档，避免破坏严格字段校验。",
+      "特性效果与幅度、潜力线索的揭示时机由系统负责人决定，当前仅为内容提案。",
+      "潜力是成长系统的上限/输入，不是入职即兑现的第二套能力；当前能力不因潜力字段改变，revealed_potential 全为 false。",
+      "存档键固定使用 V4 六字段 planning/direction/drawing/animation/management/postproduction；中文能力名及原卡额外职业强项仅作内容说明，不作为存档键。",
+      "原卡基础职业未在 V4 八职业中登记，role 保留原文，待系统裁决。"
+    ]
+  },
+  "tuning": {
+    "status": "[PLACEHOLDER] 待系统负责人标定",
+    "ability_key_policy": "存档键固定使用 V4 六字段 planning/direction/drawing/animation/management/postproduction；中文能力名仅作界面显示，不作为存档键。",
+    "ability_basis": "候选值沿用已定口径：强主能力 76、其他强 72、中 38~45、弱 15。这是人为映射，不是职业能力分布标定结果，仅作为候选保留，不采用旧版数值。",
+    "potential_basis": "潜力只表示成长方向合理，遵循成长系统定义：是成长上限/输入，不是入职即兑现的第二套能力；当前能力不变，revealed_potential 全部保持 false。",
+    "salary_status": "待计算。不采用 20000 + 主能力×300 的占位推导，也不把能力总和×1000 的结果当作正式数值。需先统一能力综合值 S 的口径，再按数值目录薪酬曲线计算；两个薪资字段暂置 null，contract_injection_ready=false。",
+    "salary_curve_pending": {
+      "status": "待标定：确定能力综合值 S 的口径后套用",
+      "formula": [
+        {
+          "range": "30 <= S <= 45",
+          "value": "3 + floor((S-30)/8)"
+        },
+        {
+          "range": "46 <= S <= 69",
+          "value": "5 + floor((S-46)/5)"
+        },
+        {
+          "range": "70 <= S <= 84",
+          "value": "10 + floor((S-70)/2)"
+        },
+        {
+          "range": "85 <= S <= 100",
+          "value": "18 + (S-85)"
+        }
+      ],
+      "unit": "沿用数值目录定义，本卡不另行假定单位"
+    },
+    "initial_state": "经验 0、疲劳 0、士气 60、潜力未揭示、无项目归属；作为招聘候选/新入职初始快照。"
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "committee_music_theme_demand",
+  "name": "音乐成员要求重做主题曲",
+  "category": "quality",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "committee_demand_music",
+  "stages": [
+    "sound_delivery"
+  ],
+  "member_channel": "music",
+  "priority": 50,
+  "cooldown_weeks": 3,
+  "once_per_project": false,
+  "trigger": {
+    "metric": "weeks_in_project",
+    "op": ">=",
+    "threshold": 4
+  },
+  "random_weight": 140,
+  "expires_weeks": 2,
+  "description": "音乐成员认为主题曲记忆点不足，要求重做编曲；接受可提升完成度，但会占用其他声音工序资源。",
+  "foreshadow": "作曲方提出重新编曲以强化副歌记忆点。",
+  "options": [
+    {
+      "id": "compromise",
+      "kind": "overtime",
+      "label": "妥协：重做主题曲编曲",
+      "cost": 180000,
+      "risk_hint": "现金支出，换取声音质量",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "sound_delivery",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "refuse",
+      "kind": "abandon",
+      "label": "拒绝：维持现有编曲",
+      "cost": 0,
+      "risk_hint": "声音质量与团队士气受损",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -2
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "sound_delivery",
+          "value": -3
+        }
+      ]
+    }
+  ],
+  "timeout_option_id": "refuse"
+}

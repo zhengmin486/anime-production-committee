@@ -1,122 +1,212 @@
-import { channelNames, deliveredEpisodes, heatNames, markNames, modeNames, offerOriginNames, projectCompletion, roleNames, scaleNames, sourceNames, sumWork } from './model'
-import type { PrototypeData, RiskLevel } from './model'
-import { Bar, Panel, RiskTag, Stat, yuan } from './bits'
+import { useEffect, useState } from 'react'
+import { abilityNames, amount, buttons, channelNames, employmentNames, fmt, heatNames, markNames, modeNames, notices, offerOriginNames, panels, pick, points, roleNames, scaleNames, sourceNames, ui } from '../copy'
+import type { Facility, PrototypeData, RiskLevel, Staff } from './model'
+import type { MainScene } from './AssetScenes'
+import { Bar, Panel, RiskTag, Stat } from './bits'
 import { FinanceArchive } from './FinanceArchive'
+import type { V4GameState } from './v4Types'
+import { assignStaffV4, dismissStaffV4, hireCoreV4, scoutV4 } from '../services/gameV4'
 
 const riskOrder: Record<RiskLevel, number> = { high: 0, medium: 1, low: 2 }
 
-export function CompanyOverview({ data, onOpen }: { data: PrototypeData; onOpen: (projectId: string) => void }) {
-  const { company, projects, staff, allocations, suppliers, marketOffers, relationships } = data
+export type CompanySelection = { kind: 'staff' | 'facility'; id: string } | null
+export type CompanyFocus = 'company' | 'people' | 'facilities'
+
+export function CompanyOverview({ data, state, busy, execute, onOpen, selection, onSelect, focus, onNavigate }: {
+  data: PrototypeData
+  state: V4GameState
+  busy: boolean
+  execute: (command: () => Promise<{ state: V4GameState }>) => Promise<boolean>
+  onOpen: (projectId: string) => void
+  selection: CompanySelection
+  onSelect: (selection: CompanySelection) => void
+  focus: CompanyFocus
+  onNavigate: (scene: MainScene) => void
+}) {
+  const { company, projects, staff, allocations, marketOffers, relationships } = data
+  const [confirmDismiss, setConfirmDismiss] = useState(false)
+  const coreStaffCount = state.staff.filter((person) => person.employment === 'core').length
+  const scoutBlocked = state.recruitment.last_scout_week === company.week ? panels.recruit.blocked.scouted : state.events.pending.length > 0 ? panels.recruit.blocked.events : null
   const allocationOf = (staffId: string) => allocations.find((item) => item.staffId === staffId)
-  const titleOf = (projectId: string | null) => projectId ? projects.find((project) => project.id === projectId)?.title ?? '—' : '本周未分配'
+  const titleOf = (projectId: string | null) => projectId ? projects.find((project) => project.id === projectId)?.title ?? data.history.find((work) => work.id === projectId)?.title ?? ui.unknown : panels.people.values.idle
   const risks = projects.flatMap((project) => project.risks.map((risk) => ({ ...risk, project: project.title }))).sort((a, b) => riskOrder[a.level] - riskOrder[b.level])
   const switched = staff.filter((person) => {
     const allocation = allocationOf(person.id)
     return allocation !== undefined && allocation.previousProjectId !== null && allocation.previousProjectId !== allocation.projectId
   })
+  const selectedStaff: Staff | undefined = selection?.kind === 'staff' ? staff.find((person) => person.id === selection.id) : undefined
+  const selectedFacility: Facility | undefined = selection?.kind === 'facility' ? data.facilities.find((facility) => facility.id === selection.id) : undefined
+
+  useEffect(() => {
+    setConfirmDismiss(false)
+  }, [selection?.kind, selection?.id])
+
+  useEffect(() => {
+    const target = document.querySelector<HTMLElement>(`[data-company-focus="${focus}"]`)
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView?.({ block: 'start' })
+  }, [focus])
 
   return <div className="proto-screen">
-    <Panel eyebrow="COMPANY LEDGER / 公司账" title="公司现金与承诺" marks={['confirmed']}
-      aside={<p className="proto-week">第 <strong>{company.week}</strong> / {company.totalWeeks} 周</p>}
+    <section className="proto-focus-target" data-company-focus="company" tabIndex={-1} aria-label={panels.cash.title}>
+    <Panel eyebrow={panels.cash.kicker} title={panels.cash.title} marks={['confirmed']}
+      aside={<p className="proto-week">{ui.units.weekHead} <strong>{company.week}</strong> {fmt(ui.units.weekTail, { total: company.totalWeeks })}</p>}
       note={company.headline}>
       <dl className="proto-stats">
-        <Stat strong label="现金" value={yuan(company.cash)} hint="全公司只有一个现金池，作品不设独立钱包" />
-        <Stat label="下周强制支出" value={yuan(company.committedNextWeek)} hint={`工资 ${yuan(company.weeklyFixed.salary)} + 运营 ${yuan(company.weeklyFixed.operations)} + 已承诺制作费`} />
-        <Stat label="可支撑周数" value={`${company.runwayWeeks} 周`} hint="按当前承诺支出估算，未计未来回款；预检失败进入限时资金危机，不自动借款、不自动破产" />
-        <Stat label="公司声望" value={String(company.reputation)} hint="影响可接触企划、人才与合作方" />
+        <Stat strong label={panels.cash.fields.cash} value={amount(company.cash)} hint={panels.cash.hints.cash} />
+        <Stat label={panels.cash.fields.committed} value={company.committedNextWeek === null ? panels.cash.hints.committedPending : amount(company.committedNextWeek)} hint={fmt(panels.cash.hints.committed, { salary: amount(company.weeklyFixed.salary), operations: amount(company.weeklyFixed.operations) })} />
+        <Stat label={panels.cash.fields.runway} value={company.runwayWeeks === null ? panels.cash.hints.runwayPending : fmt(panels.cash.values.runWeeks, { count: company.runwayWeeks })} hint={panels.cash.hints.runway} />
+        <Stat label={panels.cash.fields.reputation} value={String(company.reputation)} hint={panels.cash.hints.reputation} />
       </dl>
-      <p className="proto-footnote">现金按周统一结算，同一笔钱只扣一次；项目账只用于分析单部作品表现，不代表公司还能花多少钱。 <a href="#finance-archive">查看财务与历史</a></p>
+      <p className="proto-footnote">{panels.cash.footnote} <a href="#finance-archive">{panels.cash.link}</a></p>
     </Panel>
+    </section>
 
-    <Panel eyebrow="PORTFOLIO / 项目组合" title="同时在制的作品" marks={['confirmed', 'sample']}
-      note="三部作品处于不同的双层进度：公共制作 + 每集各自六阶段。普通周不需要逐个打开。">
+    <Panel eyebrow={panels.portfolio.kicker} title={panels.portfolio.title} marks={['confirmed']}
+      note={panels.portfolio.note}>
       <div className="portfolio-grid">{projects.map((project) => {
-        const completion = projectCompletion(project)
-        const gap = completion - project.plannedCompletion
+        const completion = project.completion
         const people = staff.filter((person) => allocationOf(person.id)?.projectId === project.id)
         const weeksLeft = project.deadlineWeek - company.week
-        const work = sumWork([...project.commonItems, ...project.episodes.flatMap((episode) => episode.workItems)])
+        const work = project.work
         return <article className="portfolio-card" key={project.id}>
-          <p className="eyebrow">{sourceNames[project.source]} · {scaleNames[project.scale]} · {modeNames[project.mode]}</p>
+          <p className="eyebrow">{pick(sourceNames, project.source)} · {pick(scaleNames, project.scale)} · {pick(modeNames, project.mode)}</p>
           <h3>{project.title}</h3>
-          <div className="portfolio-stage"><span>单集 {deliveredEpisodes(project)} / {project.episodeCount} 集已交付</span><span className={gap < 0 ? 'gap-behind' : 'gap-ahead'}>{gap < 0 ? '落后' : '领先'}计划 {Math.abs(gap)} 个百分点</span></div>
-          <Bar value={completion} tone={gap < 0 ? 'behind' : 'lead'} />
+          <div className="portfolio-stage"><span>{fmt(panels.portfolio.stageNote, { count: project.episodeCount })}</span><span>{fmt(panels.portfolio.deadlineNote, { week: project.deadlineWeek })}</span></div>
+          <Bar value={completion} tone="lead" />
           <dl className="portfolio-facts">
-            <div><dt>完成度</dt><dd>{completion}% / 计划 {project.plannedCompletion}%</dd></div>
-            <div><dt>工作点</dt><dd>{work.done} / {work.total}</dd></div>
-            <div><dt>距截止</dt><dd>{weeksLeft} 周</dd></div>
-            <div><dt>质量</dt><dd>{project.quality}</dd></div>
-            <div><dt>本周归属人手</dt><dd>{people.length} 人</dd></div>
-            <div><dt>项目内定向</dt><dd>{project.focusLabel ?? '未设置'}</dd></div>
+            <div><dt>{panels.portfolio.fields.completion}</dt><dd>{completion}%</dd></div>
+            <div><dt>{panels.portfolio.fields.workload}</dt><dd>{points(work.done, work.total)}</dd></div>
+            <div><dt>{panels.portfolio.fields.deadline}</dt><dd>{fmt(ui.units.week, { count: weeksLeft })}</dd></div>
+            <div><dt>{panels.portfolio.fields.quality}</dt><dd>{project.quality}</dd></div>
+            <div><dt>{panels.portfolio.fields.people}</dt><dd>{fmt(ui.units.people, { count: people.length })}</dd></div>
+            <div><dt>{panels.portfolio.fields.focus}</dt><dd>{project.focusLabel ?? panels.plan.values.noFocus}</dd></div>
           </dl>
           <p className="portfolio-risk">{project.risks.slice(0, 2).map((risk) => <RiskTag key={risk.label} level={risk.level} label={risk.label} />)}</p>
-          <button className="button secondary" onClick={() => onOpen(project.id)}>打开作品详情</button>
+          <button className="button secondary" onClick={() => onOpen(project.id)}>{buttons.openWork}</button>
         </article>
       })}</div>
+      {projects.length === 0 && <p className="proto-inline-note">{panels.portfolio.empty}</p>}
     </Panel>
 
     <div className="proto-two-col">
-      <Panel eyebrow="PEOPLE / 人员归属" title="谁在哪个项目上" marks={['confirmed']}
-        note="核心员工每周严格归属一个项目：没有同周支援、借调或拆分工时。周结算后可重新分配，切换要承担一次性磨合损失。">
+      <section className="proto-focus-target" data-company-focus="people" tabIndex={-1} aria-label={panels.people.title}>
+      <Panel eyebrow={panels.people.kicker} title={panels.people.title} marks={['confirmed']}
+        note={panels.people.note}>
         <div className="staff-load">{staff.map((person) => {
           const allocation = allocationOf(person.id)
           const isSwitched = (allocation?.previousProjectId ?? null) !== null && allocation?.previousProjectId !== allocation?.projectId
-          return <div className="staff-load-row" key={person.id}>
-            <div className="staff-load-id"><h3>{person.name}</h3><span>{roleNames[person.role]}{person.employment === 'temporary' ? ' · 临时' : ''}</span></div>
-            <div className="staff-load-where"><strong>{titleOf(allocation?.projectId ?? null)}</strong>
-              <span className="prev-tag">上周：{titleOf(allocation?.previousProjectId ?? null)}</span>
-              {isSwitched && <span className="switch-tag">本周切换</span>}
-            </div>
-            <div className="staff-load-meter"><label>疲劳 <b>{person.fatigue}</b></label><Bar value={person.fatigue} tone={person.fatigue >= 70 ? 'behind' : 'neutral'} /></div>
-            <div className="staff-load-meter"><label>士气 <b>{person.morale}</b></label><Bar value={person.morale} tone={person.morale <= 60 ? 'behind' : 'lead'} /></div>
-            {person.departureWarning && <span className="warn-tag">离职预警</span>}
-          </div>
+          return <button type="button" className={`staff-load-row${selection?.kind === 'staff' && selection.id === person.id ? ' is-selected' : ''}`} key={person.id} onClick={() => onSelect({ kind: 'staff', id: person.id })} aria-pressed={selection?.kind === 'staff' && selection.id === person.id} aria-label={`${panels.people.viewAction} ${person.name}`}>
+            <span className="staff-load-id"><strong>{person.name}</strong><span>{pick(roleNames, person.role)}{person.employment === 'temporary' ? ` · ${employmentNames.temporary}` : ''}</span></span>
+            <span className="staff-load-where"><strong>{titleOf(allocation?.projectId ?? null)}</strong>
+              <span className="prev-tag">{panels.people.fields.previous}：{allocation?.previousProjectId ? titleOf(allocation.previousProjectId) : panels.people.values.noRecord}</span>
+              {isSwitched && <span className="switch-tag">{panels.people.values.switched}</span>}
+            </span>
+            <span className="staff-load-meter"><label>{panels.people.fields.fatigue} <b>{person.fatigue}</b></label><Bar value={person.fatigue} tone={person.fatigue >= 70 ? 'behind' : 'neutral'} /></span>
+            <span className="staff-load-meter"><label>{panels.people.fields.morale} <b>{person.morale}</b></label><Bar value={person.morale} tone={person.morale <= 60 ? 'behind' : 'lead'} /></span>
+            {person.departureWarning && <span className="warn-tag">{panels.people.values.leaving}</span>}
+          </button>
         })}</div>
-        <p className="proto-footnote">周慕本周只能归《雾港信使 II》，另两部的排产冲突不会由系统静默解决，只能等下周重新分配；临时员工按项目计酬、不参与长期培养。</p>
+        {selectedStaff && <div className="selection-detail" role="region" aria-label={`${selectedStaff.name} ${panels.people.detailKicker}`}>
+          <div className="selection-detail-head"><div><p className="eyebrow">{panels.people.detailKicker}</p><h3>{selectedStaff.name} · {pick(roleNames, selectedStaff.role)}</h3></div><button className="text-button" onClick={() => onSelect(null)}>{ui.collapse}</button></div>
+          <dl className="portfolio-facts">
+            <div><dt>{panels.people.fields.belongs}</dt><dd><select aria-label={`${selectedStaff.name} ${panels.people.fields.belongs}`} value={allocationOf(selectedStaff.id)?.projectId ?? ''} disabled={busy || state.company.status !== 'running'} onChange={(event) => execute(() => assignStaffV4(state, selectedStaff.id, event.target.value || null))}><option value="">{panels.people.values.idle}</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></dd></div>
+            <div><dt>{panels.people.fields.specialty}</dt><dd>{pick(abilityNames, selectedStaff.specialty)}</dd></div>
+            <div><dt>{panels.people.fields.fatigue} / {panels.people.fields.morale}</dt><dd>{selectedStaff.fatigue} / {selectedStaff.morale}</dd></div>
+            <div><dt>{panels.people.fields.pay}</dt><dd>{selectedStaff.employment === 'temporary' ? `${panels.people.payLabels.project} ${amount(selectedStaff.projectFee)}` : `${panels.people.payLabels.weekly} ${amount(selectedStaff.weeklySalary)}`}</dd></div>
+          </dl>
+          <p>{selectedStaff.statusNote}</p>
+          <p className="proto-footnote">{panels.people.hints.assign}</p>
+          {selectedStaff.employment === 'core' && <div className="closing-actions">
+            <button className="text-button" disabled={busy || coreStaffCount <= 1 || state.company.status !== 'running'} onClick={async () => {
+              if (!confirmDismiss) { setConfirmDismiss(true); return }
+              if (await execute(() => dismissStaffV4(state, selectedStaff.id))) onSelect(null)
+            }}>{confirmDismiss ? buttons.dismissAgain : buttons.dismiss}</button>
+            <span>{coreStaffCount <= 1 ? panels.people.hints.keepOne : confirmDismiss ? panels.people.hints.dismissArmed : panels.people.hints.dismiss}</span>
+          </div>}
+        </div>}
+        <p className="proto-footnote">{panels.people.hints.idle}</p>
       </Panel>
+      </section>
 
       <div className="proto-stack">
-        <Panel eyebrow="RISK / 近期风险" title="需要留意的经营问题" marks={['proposal']}
-          note="风险带预兆出现，不按周随机摧毁项目。">
+        <Panel eyebrow={panels.risk.kicker} title={panels.risk.title} marks={['confirmed']}
+          note={panels.risk.note}>
           <ul className="risk-list">{risks.map((risk) => <li key={`${risk.project}-${risk.label}`}>
             <RiskTag level={risk.level} />
-            <div><strong>{risk.label}</strong><p>{risk.signal}</p><span className="risk-meta">{risk.project} · 自第 {risk.sinceWeek} 周起</span></div>
+            <div><strong>{risk.label}</strong><p>{risk.signal}</p><span className="risk-meta">{risk.project} · {fmt(panels.risk.sinceNote, { week: risk.sinceWeek })}</span></div>
           </li>)}</ul>
+          {risks.length === 0 && <p className="proto-inline-note">{panels.risk.empty}</p>}
         </Panel>
 
-        <Panel eyebrow="CAPACITY / 共享产能" title="并行经营的真实约束" marks={['confirmed', 'sample']}>
+        <Panel eyebrow={panels.recruit.kicker} title={panels.recruit.title} marks={['confirmed']}
+          aside={<button className="button secondary" disabled={busy || scoutBlocked !== null || state.company.status !== 'running'} onClick={() => execute(() => scoutV4(state))}>{busy ? ui.coreBusy : buttons.scout}</button>}
+          note={panels.recruit.note}>
+          <p className="proto-footnote">{scoutBlocked ? `${ui.unavailablePrefix}${scoutBlocked}。` : panels.recruit.feeHint}</p>
+          {state.recruitment.pool.length === 0 ? <p className="proto-inline-note">{panels.recruit.empty}</p> : <ul className="candidate-list">{state.recruitment.pool.map((candidate) => {
+            const expired = candidate.expires_week !== null && company.week >= candidate.expires_week
+            const bestAbility = Object.entries(candidate.staff.abilities).sort((a, b) => b[1] - a[1])[0]
+            return <li key={candidate.staff.id}>
+              <div><strong>{candidate.staff.name}</strong><span>{pick(roleNames, candidate.staff.role)} · {panels.recruit.mainAbility} {bestAbility ? pick(abilityNames, bestAbility[0]) : ui.unknown} {bestAbility?.[1] ?? 0}</span><small>{fmt(panels.recruit.signNote, { amount: amount(candidate.staff.signing_fee) })}{candidate.expires_week === null ? '' : ` · ${fmt(panels.recruit.expiresNote, { week: candidate.expires_week })}`}</small></div>
+              <button className="button secondary" disabled={busy || expired || state.company.status !== 'running'} onClick={() => execute(() => hireCoreV4(state, candidate.staff.id))}>{buttons.hireCore}</button>
+              {expired && <span className="disabled-reason">{panels.recruit.expiredLabel}</span>}
+            </li>
+          })}</ul>}
+        </Panel>
+
+        <Panel eyebrow={panels.capacity.kicker} title={panels.capacity.title} marks={['confirmed']} note={panels.capacity.note}>
           <dl className="proto-stats proto-stats-tight">
-            <Stat label="在制作品 / 单集" value={`${projects.length} 部 · ${projects.reduce((sum, project) => sum + project.episodeCount, 0)} 集`} hint="不设固定项目槽位与数量上限" />
-            <Stat label="本周需要重新分配" value={`${switched.length} 人已切换`} hint="重新分配属于玩家决定，系统不静默挪人" />
-            <Stat label="已满产能供应商" value={`${suppliers.filter((item) => item.reserved >= item.weeklyCapacity).length} 家`} hint="星野线上本周产能已全部承诺给两个项目" />
-            <Stat label="外包在制任务" value={`${data.outsourcing.filter((task) => task.status !== 'delivered').length} 项`} hint="新增外包合同由玩家签署，系统不自动新增" />
+            <Stat label={panels.capacity.fields.projects} value={`${fmt(ui.units.works, { count: projects.length })} · ${fmt(panels.capacity.values.episodeSuffix, { count: projects.reduce((sum, project) => sum + project.episodeCount, 0) })}`} hint={panels.capacity.hints.projects} />
+            <Stat label={panels.capacity.fields.switches} value={fmt(panels.capacity.values.switched, { count: switched.length })} hint={panels.capacity.hints.switches} />
+            <Stat label={panels.capacity.fields.suppliers} value={fmt(panels.capacity.values.suppliers, { count: data.suppliers.length, active: data.outsourcing.filter((task) => task.status === 'active').length })} hint={panels.capacity.hints.suppliers} />
           </dl>
           <ul className="conflict-list">{projects.flatMap((project) => project.conflicts.map((text) => <li key={`${project.id}-${text}`}><span>{project.title}</span>{text}</li>))}</ul>
-          <p className="proto-footnote">首版不引入独立的管理负荷数值：并行成本由资金、人员归属、供应商产能和项目风险自然呈现，不做成一条被数值化的"管理条"。</p>
         </Panel>
       </div>
     </div>
 
-    <Panel eyebrow="OPPORTUNITY / 机会与关系" title="市场企划与长期合作" marks={['confirmed', 'sample']}
-      note="市场按周期刷新，不会因开工一部作品就清空全公司企划。">
+    <section className="proto-focus-target" data-company-focus="facilities" tabIndex={-1} aria-label={panels.facilities.title}>
+      <Panel eyebrow={panels.facilities.kicker} title={panels.facilities.title} marks={['confirmed']}
+        note={panels.facilities.note}>
+        <div className="facility-grid">{data.facilities.map((facility) => <button type="button" key={facility.id} className={`facility-card facility-${facility.status}${selection?.kind === 'facility' && selection.id === facility.id ? ' is-selected' : ''}`} onClick={() => onSelect({ kind: 'facility', id: facility.id })} aria-pressed={selection?.kind === 'facility' && selection.id === facility.id} aria-label={`${panels.facilities.viewAction} ${facility.name}`}>
+          <span className="facility-card-head"><strong>{facility.name}</strong><span>{facility.statusLabel}</span></span>
+          <span>{facility.detail}</span>
+          <small>{facility.lockedReason ?? panels.facilities.clickHint}</small>
+        </button>)}</div>
+        {selectedFacility && <div className="selection-detail" role="region" aria-label={`${selectedFacility.name} ${panels.facilities.detailKicker}`}>
+          <div className="selection-detail-head"><div><p className="eyebrow">{panels.facilities.detailKicker}</p><h3>{selectedFacility.name}</h3></div><span className={`chip facility-${selectedFacility.status}`}>{selectedFacility.statusLabel}</span></div>
+          <p>{selectedFacility.note}</p>
+          {selectedFacility.lockedReason && <p className="disabled-reason">{ui.unavailablePrefix}{selectedFacility.lockedReason}</p>}
+          {selectedFacility.actionLabel && <button className="button secondary" onClick={() => {
+            if (selectedFacility.kind === 'workspace') onNavigate('studio')
+            else if (selectedFacility.kind === 'meeting') onNavigate('meeting')
+            else if (selectedFacility.kind === 'reception') onNavigate('market')
+            else if (selectedFacility.kind === 'archive') onNavigate('market')
+          }}>{selectedFacility.actionLabel}</button>}
+        </div>}
+      </Panel>
+    </section>
+
+    <Panel eyebrow={panels.opportunity.kicker} title={panels.opportunity.title} marks={['confirmed']}
+      note={panels.opportunity.note}>
       <div className="proto-two-col">
         <ul className="offer-list">{marketOffers.map((offer) => <li key={offer.id}>
-          <div className="offer-head"><strong>{offer.title}</strong><span>{offerOriginNames[offer.origin]} · {scaleNames[offer.scale]} · 热度{heatNames[offer.heat]}</span></div>
+          <div className="offer-head"><strong>{offer.title}</strong><span>{pick(offerOriginNames, offer.origin)} · {pick(scaleNames, offer.scale)} · {panels.opportunity.heatPrefix}{pick(heatNames, offer.heat)}</span></div>
           <p>{offer.hook}</p>
-          <p className="offer-meta">预算 {yuan(offer.budget)} · {offer.durationWeeks} 周 · 声望门槛 {offer.minReputation}{offer.blockedBy ? ` · 受阻：${offer.blockedBy}` : ''}</p>
+          <p className="offer-meta">{panels.opportunity.fields.budget} {amount(offer.budget)} · {fmt(ui.units.week, { count: offer.durationWeeks })} · {panels.opportunity.fields.gate} {offer.minReputation}{offer.blockedBy ? ` · ${fmt(panels.opportunity.blockedNote, { reason: offer.blockedBy })}` : ''}</p>
         </li>)}</ul>
         <ul className="relation-list">{relationships.map((item) => <li key={item.id}>
-          <div className="relation-head"><strong>{item.name}</strong><span>{item.kind === 'studio' ? '制作伙伴' : channelNames[item.kind]} · 自第 {item.since} 周</span></div>
+          <div className="relation-head"><strong>{item.name}</strong><span>{item.kind === 'studio' ? panels.relationships.values.studio : pick(channelNames, item.kind)} · {fmt(panels.relationships.values.since, { week: item.since })}</span></div>
           <Bar value={item.strength} tone={item.strength >= 60 ? 'lead' : 'behind'} />
           <p>{item.note}</p>
         </li>)}</ul>
       </div>
-      <p className="proto-footnote">委员会随单部作品成立、结算后停止活动，但成员关系转入公司长期关系；上表为原型样本，不代表正式解锁条件。</p>
+      <p className="proto-footnote">{panels.opportunity.noteCommittee}</p>
     </Panel>
 
     <FinanceArchive data={data} />
 
-    <p className="proto-legend">图示：{(['confirmed', 'proposal', 'pending', 'sample'] as const).map((mark) => <span key={mark} className={`mark mark-${mark}`}>{markNames[mark]}</span>)}
-      <span className="legend-note">「待细化参数」指框架第 11 节列出的参数；第 12 节 D1–D6 均已由负责人确认，本页不把它们重列为待决事项。</span></p>
+    <p className="proto-legend">{notices.legend.title}：{(['confirmed', 'pending'] as const).map((mark) => <span key={mark} className={`mark mark-${mark}`}>{pick(markNames, mark)}</span>)}
+      <span className="legend-note">{notices.legend.note}</span></p>
   </div>
 }

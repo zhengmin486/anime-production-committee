@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   Stream, ABILITIES, PROFESSIONS, PROFESSION_ABILITY, DEFAULT_PARAMS,
+  STAFF_SURNAMES, STAFF_GIVEN_NAMES,
   hashText, draw, drawBelow, PURPOSE,
   generateCandidate, advancePity, scoutGuard, scout,
   expireCandidates, rotatePool, unpackOnHire,
@@ -68,6 +69,30 @@ test('候选形状符合 v4 Staff 契约（signing_fee+weekly_salary，无 proje
     assert.equal(staff.experience[ability], 0)
     assert.equal(staff.revealed_potential[ability], false)
   }
+})
+
+test('候选名使用姓氏与名字词库，同坐标复现且样本足够多样', () => {
+  const names = new Set()
+  for (const seed of [42, 7, 20261127]) {
+    for (const week of [0, 1, 2]) {
+      for (const index of [0, 1, 2, 3]) {
+        const { staff } = generateCandidate(seed, week, index)
+        assert.ok(STAFF_SURNAMES.includes(staff.name[0]), `${staff.name} 应使用词库姓氏`)
+        assert.ok(STAFF_GIVEN_NAMES.includes(staff.name.slice(1)), `${staff.name} 应使用词库名字`)
+        assert.doesNotMatch(staff.name, /_\d+_\d+$/)
+        names.add(staff.name)
+      }
+    }
+  }
+  assert.ok(names.size >= 20)
+  assert.equal(generateCandidate(42, 3, 0).staff.name, generateCandidate(42, 3, 0).staff.name)
+})
+
+test('候选名冲突时确定性避让', () => {
+  const base = generateCandidate(42, 3, 0).staff.name
+  const avoided = generateCandidate(42, 3, 0, { takenNames: new Set([base]) }).staff.name
+  assert.notEqual(avoided, base)
+  assert.equal(avoided, generateCandidate(42, 3, 0, { takenNames: new Set([base]) }).staff.name)
 })
 
 test('候选 id 由坐标决定：同周同 index 同 id，跨周不同', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { V4CompanyResult } from './gameV4'
-import { isV4Company, isV4GameState, isV4Staff, isV4WeekReport, type V4GameState, type V4Project, type V4Staff, type V4WeekReport, type V4WorkItem } from './gameV4State'
+import { V4_RECRUIT_PROFESSIONS } from './gameV4'
+import { V4_FACILITY_EXPANSION_MAX_LEVEL, facilityExpansionLevel, isV4Company, isV4GameState, isV4Staff, isV4WeekReport, type V4GameState, type V4PersistedWorkItem, type V4PoolCandidate, type V4Project, type V4Staff, type V4WeekReport } from './gameV4State'
 
 const scores = () => ({ planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 })
 const flags = () => ({ planning: false, direction: false, drawing: false, animation: false, management: false, postproduction: false })
@@ -25,6 +26,10 @@ const staff = (id = 'staff_01'): V4Staff => ({
   temporary_contract: null,
 })
 
+const candidate = (id: string, origin = 'regular', employment: V4Staff['employment'] = 'core', expiresWeek: number | null = null): V4PoolCandidate => ({
+  staff: { ...staff(id), role: '监督', employment }, expires_week: expiresWeek, origin,
+})
+
 const state = (): V4GameState => ({
   version: 4,
   seed: 3,
@@ -33,7 +38,8 @@ const state = (): V4GameState => ({
     reputation: 100, reputation_log: [],
   },
   staff: [staff()],
-  recruitment: { pool: [], pity: { since_sr: 0, since_ssr: 0 }, last_scout_week: null },
+  recruitment: { pool: [], free_pool: [], pity: { since_sr: 0, since_ssr: 0 }, last_scout_week: null },
+  temporary_candidates: [],
   works: [],
   suppliers: [],
   contracts: [],
@@ -87,7 +93,7 @@ const endedState = (): V4GameState => {
   return value
 }
 
-const workItem = (): V4WorkItem => ({
+const workItem = (): V4PersistedWorkItem => ({
   id: 'work_01.common.series_comp',
   key: 'series_comp',
   ability: 'planning',
@@ -96,6 +102,14 @@ const workItem = (): V4WorkItem => ({
   deliver_at: 1000,
   deps: [],
   is_gate: false,
+  outsourceable: false,
+  quality_weight_permille: 1000,
+  core_aesthetic: false,
+  in_house_points: 0,
+  in_house_ability_centi_sum: 0,
+  external_points: 0,
+  external_quality_milli_sum: 0,
+  external_min_quality: 0,
   quality: { story: 0, direction: 0, drawing: 0, animation: 0, art: 0, sound: 0 },
   contributors: [],
 })
@@ -118,6 +132,7 @@ const project = (): V4Project => ({
   extension: {},
   status: 'producing',
   supervisor_staff_id: null,
+  contributor_snapshots: [],
   ip_id: null,
   committee_id: null,
   tv_service: null,
@@ -147,6 +162,188 @@ describe('v4 GameState 关键不变式', () => {
     expect(isV4GameState(JSON.parse(JSON.stringify(state())))).toBe(true)
   })
 
+  it('接受委员会诉求来源与每部计数，拒绝残缺来源、非法渠道和超限计数', () => {
+    const value = withProject()
+    value.events.per_work.work_01 = { cooldowns: {}, major_seen: [], committee_demands: 1 }
+    value.events.pending.push({
+      event_id: 'committee_tv_promo_demand', name: '电视台要求追加宣传特别篇', work_id: 'work_01',
+      triggered_week: 4, expires_week: 5, cooldown_weeks: 3, once_per_project: false, viewed: false,
+      options: [{ id: 'refuse', label: '拒绝', kind: 'abandon', risk_hint: '成员失望', cost: 0, effects: [] }],
+      source_partner_id: 'partner_tv', source_partner_name: '东都电视台', source_channel: 'tv',
+    })
+    expect(isV4GameState(value)).toBe(true)
+    expect(isV4GameState(JSON.parse(JSON.stringify(value)))).toBe(true)
+
+    const missingSource = structuredClone(value)
+    delete missingSource.events.pending[0].source_partner_name
+    expect(isV4GameState(missingSource)).toBe(false)
+    const badChannel = structuredClone(value)
+    badChannel.events.pending[0].source_channel = 'bd_dvd' as 'tv'
+    expect(isV4GameState(badChannel)).toBe(false)
+    const tooMany = structuredClone(value)
+    tooMany.events.per_work.work_01.committee_demands = 3
+    expect(isV4GameState(tooMany)).toBe(false)
+  })
+
+  it('设施等级缺省为 Lv.0，只接受 0..6 整数且拒绝未知字段', () => {
+    const value = state()
+    expect(isV4Company(value.company)).toBe(true)
+    expect(facilityExpansionLevel(value.company)).toBe(0)
+    for (let level = 0; level <= V4_FACILITY_EXPANSION_MAX_LEVEL; level += 1) {
+      value.company.facility_expansion_level = level
+      expect(isV4Company(value.company)).toBe(true)
+      expect(isV4GameState(value)).toBe(true)
+    }
+    for (const level of [-1, 7, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '1']) {
+      Object.assign(value.company, { facility_expansion_level: level })
+      expect(isV4Company(value.company)).toBe(false)
+      expect(isV4GameState(value)).toBe(false)
+    }
+    Object.assign(value.company, { facility_expansion_level: 0, unknown_facility_field: true })
+    expect(isV4Company(value.company)).toBe(false)
+  })
+
+  it('Company 与声望日志要求完整字段、合法周和最终余额一致', () => {
+    const value = state()
+    value.company.week = 3
+    value.company.reputation = 110
+    value.company.reputation_log = [{ week: 3, reason: '交付奖励', delta: 10, after: 110 }]
+    expect(isV4Company(value.company)).toBe(true)
+    expect(isV4GameState(value)).toBe(true)
+
+    for (const key of ['id', 'name', 'founded_week', 'week', 'status', 'end_reason', 'reputation', 'reputation_log']) {
+      const invalid = structuredClone(value.company) as unknown as Record<string, unknown>
+      delete invalid[key]
+      expect(isV4Company(invalid)).toBe(false)
+    }
+
+    const invalidCompanies = [
+      { ...value.company, unknown_company_field: true },
+      { ...value.company, founded_week: 4 },
+      { ...value.company, reputation_log: [{ week: 4, reason: '交付奖励', delta: 10, after: 110 }] },
+      { ...value.company, reputation_log: [{ week: 3, reason: '交付奖励', delta: 10, after: 109 }] },
+      { ...value.company, reputation_log: [{ week: 3, reason: '', delta: 10, after: 110 }] },
+      { ...value.company, reputation_log: [{ week: 3, reason: '交付奖励', delta: 10, after: -1 }] },
+      { ...value.company, reputation_log: [{ week: 3, reason: '交付奖励', delta: 10, after: 110, extra: true }] },
+    ]
+    for (const invalid of invalidCompanies) expect(isV4Company(invalid)).toBe(false)
+  })
+
+  it('接受核心池与独立临时候选供给源，并要求根字段存在', () => {
+    const value = state()
+    value.recruitment.pool = [candidate('core_01'), candidate('scout_01', 'scout', 'core', 2)]
+    value.temporary_candidates = [candidate('temporary_01', 'temporary', 'temporary')]
+    expect(isV4GameState(value)).toBe(true)
+
+    delete (value as unknown as Record<string, unknown>).temporary_candidates
+    expect(isV4GameState(value)).toBe(false)
+
+    value.temporary_candidates = [
+      candidate('temporary_01', 'temporary', 'temporary'),
+      candidate('temporary_02', 'temporary', 'temporary'),
+    ]
+    expect(isV4GameState(value)).toBe(false)
+  })
+
+  it('拒绝核心池、自由池与临时候选之间任何混放', () => {
+    const invalidStates = [
+      (value: V4GameState) => { value.recruitment.pool.push(candidate('mixed_01', 'temporary', 'temporary')) },
+      (value: V4GameState) => { value.recruitment.pool.push(candidate('mixed_01', 'regular', 'temporary')) },
+      (value: V4GameState) => { value.recruitment.free_pool!.push(candidate('mixed_01', 'temporary', 'temporary')) },
+      (value: V4GameState) => { value.temporary_candidates.push(candidate('mixed_01')) },
+      (value: V4GameState) => { value.temporary_candidates.push(candidate('mixed_01', 'scout', 'temporary')) },
+    ]
+    for (const invalidate of invalidStates) {
+      const value = state()
+      invalidate(value)
+      expect(isV4GameState(value)).toBe(false)
+    }
+  })
+
+  it('临时候选必须无签约窗口、无归属且无合同', () => {
+    const invalidStates = [
+      (value: V4GameState) => { value.temporary_candidates[0].origin = 'regular' },
+      (value: V4GameState) => { value.temporary_candidates[0].staff.employment = 'core' },
+      (value: V4GameState) => { value.temporary_candidates[0].expires_week = 2 },
+      (value: V4GameState) => { value.temporary_candidates[0].staff.assignment_work_id = 'work_01' },
+      (value: V4GameState) => { value.temporary_candidates[0].staff.temporary_contract = { work_id: 'work_01', start_week: 0, end_week: 26 } },
+      (value: V4GameState) => { Object.assign(value.temporary_candidates[0], { extra: true }) },
+    ]
+    for (const invalidate of invalidStates) {
+      const value = state()
+      value.temporary_candidates = [candidate('temporary_01', 'temporary', 'temporary')]
+      invalidate(value)
+      expect(isV4GameState(value)).toBe(false)
+    }
+  })
+
+  it('全局人员 id 唯一性覆盖独立临时候选', () => {
+    const value = state()
+    value.temporary_candidates = [candidate('staff_01', 'temporary', 'temporary')]
+    expect(isV4GameState(value)).toBe(false)
+
+    value.temporary_candidates = [candidate('temporary_01', 'temporary', 'temporary')]
+    value.recruitment.pool.push(candidate('temporary_01'))
+    expect(isV4GameState(value)).toBe(false)
+
+    value.recruitment.pool = []
+    value.temporary_candidates.push(candidate('temporary_01', 'temporary', 'temporary'))
+    expect(isV4GameState(value)).toBe(false)
+  })
+
+  it('不同项目可同时有待处理事件，但同一项目最多一个', () => {
+    const value = withProject()
+    const option = {
+      id: 'accept', label: '接受', kind: 'accept', risk_hint: '无额外风险', cost: 0,
+      effects: [{ scope: 'instant', target: 'morale', stage: '', value: 6 }], vendor_request: null,
+    }
+    value.events.pending.push(
+      { event_id: 'animator_exhaustion', name: '疲劳', work_id: 'work_01', triggered_week: 4, expires_week: null, cooldown_weeks: 0, once_per_project: false, viewed: false, options: [option], timeout_option_id: '', escalated: false, escalation: null },
+      { event_id: 'station_visit', name: '探班', work_id: 'work_01', triggered_week: 4, expires_week: null, cooldown_weeks: 0, once_per_project: false, viewed: false, options: [option], timeout_option_id: '', escalated: false, escalation: null },
+    )
+    expect(isV4GameState(value)).toBe(false)
+
+    value.works.push(JSON.parse(JSON.stringify(project()).replaceAll('work_01', 'work_02')) as V4Project)
+    value.events.pending[1].work_id = 'work_02'
+    expect(isV4GameState(value)).toBe(true)
+  })
+
+  it('接受事件选项的应急外包请求、旧选项缺省与完整载荷校验', () => {
+    const value = withProject()
+    value.suppliers.push({ id: 'supplier_draw' })
+    value.events.pending.push({
+      event_id: 'vendor_emergency', name: '应急外包', work_id: 'work_01', triggered_week: 0,
+      expires_week: null, cooldown_weeks: 0, once_per_project: false, viewed: false,
+      options: [{
+        id: 'accept', label: '签约', kind: 'accept', risk_hint: '', cost: 0, effects: [],
+        vendor_request: { item_id: 'work_01.common.series_comp', supplier_id: 'supplier_draw', work_total: 10 },
+      }],
+      timeout_option_id: '', escalated: false, escalation: null,
+    })
+    expect(isV4GameState(value)).toBe(true)
+
+    value.events.pending[0].options[0].vendor_request!.work_total = 0
+    expect(isV4GameState(value)).toBe(false)
+
+    value.events.pending[0].options[0].vendor_request!.work_total = 10
+    delete (value.events.pending[0].options[0] as Partial<V4GameState['events']['pending'][number]['options'][number]>).vendor_request
+    expect(isV4GameState(value)).toBe(true)
+  })
+
+  it('接受缺少升级字段的旧 pending 快照', () => {
+    const value = withProject()
+    value.events.pending.push({
+      event_id: 'schedule_slip', name: '进度滑坡', work_id: 'work_01', triggered_week: 0,
+      expires_week: null, cooldown_weeks: 0, once_per_project: false, viewed: false,
+      options: [{ id: 'abandon', label: '放弃', kind: 'abandon', risk_hint: '', cost: 0, effects: [] }],
+      timeout_option_id: '', escalated: false, escalation: null,
+    })
+    delete (value.events.pending[0] as Partial<V4GameState['events']['pending'][number]>).timeout_option_id
+    delete (value.events.pending[0] as Partial<V4GameState['events']['pending'][number]>).escalated
+    delete (value.events.pending[0] as Partial<V4GameState['events']['pending'][number]>).escalation
+    expect(isV4GameState(value)).toBe(true)
+  })
+
   it('拒绝期初资金、流水与余额不一致的存档', () => {
     const value = state()
     value.finance.balance = 901
@@ -162,6 +359,7 @@ describe('v4 GameState 关键不变式', () => {
     event.events.pending.push({
       event_id: 'schedule_slip', name: '进度滑坡', work_id: 'missing', triggered_week: 0,
       expires_week: null, cooldown_weeks: 0, once_per_project: false, viewed: false, options: [],
+      timeout_option_id: '', escalated: false, escalation: null,
     })
     expect(isV4GameState(event)).toBe(false)
   })
@@ -172,8 +370,10 @@ describe('v4 GameState 关键不变式', () => {
     expect(isV4GameState(duplicateStaff)).toBe(false)
 
     const duplicateCandidate = state()
-    duplicateCandidate.recruitment.pool.push({ staff: staff('candidate_01'), expires_week: null, origin: 'regular' })
-    duplicateCandidate.recruitment.pool.push({ staff: staff('candidate_01'), expires_week: null, origin: 'regular' })
+    const candidate = staff('candidate_01')
+    candidate.role = '作画'
+    duplicateCandidate.recruitment.pool.push({ staff: candidate, expires_week: null, origin: 'regular' })
+    duplicateCandidate.recruitment.pool.push({ staff: candidate, expires_week: null, origin: 'regular' })
     expect(isV4GameState(duplicateCandidate)).toBe(false)
 
     const danglingLedger = state()
@@ -201,15 +401,37 @@ describe('v4 GameState 关键不变式', () => {
     expect(isV4GameState(salary)).toBe(false)
   })
 
+  it('招聘候选只接受八个职业标签', () => {
+    for (const role of V4_RECRUIT_PROFESSIONS) {
+      const value = state()
+      const candidate = staff('candidate_01')
+      candidate.role = role
+      value.recruitment.pool.push({ staff: candidate, expires_week: null, origin: 'regular' })
+      expect(isV4GameState(value), role).toBe(true)
+      value.recruitment.pool = []
+      value.recruitment.free_pool = [{ staff: candidate, expires_week: 2, origin: 'regular' }]
+      expect(isV4GameState(value), `free_pool:${role}`).toBe(true)
+    }
+    for (const role of ['director', 'animation_director', 'unknown', '']) {
+      const value = state()
+      const candidate = staff('candidate_01')
+      candidate.role = role
+      value.recruitment.pool.push({ staff: candidate, expires_week: null, origin: 'regular' })
+      expect(isV4GameState(value), role).toBe(false)
+    }
+  })
+
   it('拒绝带项目归属或临时合同的招聘候选', () => {
     const assigned = withProject()
     const assignedCandidate = staff('candidate_01')
+    assignedCandidate.role = '作画'
     assignedCandidate.assignment_work_id = 'work_01'
     assigned.recruitment.pool.push({ staff: assignedCandidate, expires_week: null, origin: 'regular' })
     expect(isV4GameState(assigned)).toBe(false)
 
     const contracted = withProject()
     const contractedCandidate = staff('candidate_01')
+    contractedCandidate.role = '作画'
     contractedCandidate.temporary_contract = { work_id: 'work_01', start_week: 0, end_week: 26 }
     contracted.recruitment.pool.push({ staff: contractedCandidate, expires_week: null, origin: 'regular' })
     expect(isV4GameState(contracted)).toBe(false)
@@ -251,6 +473,71 @@ describe('v4 GameState 关键不变式', () => {
     }
   })
 
+  it('接受公司关闭时临时员工向交付项目的合同交接', () => {
+    const value = temporaryState()
+    value.company.status = 'closing'
+    value.company.end_reason = 'voluntary'
+    value.works[0].status = 'delivering'
+    expect(isV4GameState(value)).toBe(true)
+
+    value.company.status = 'running'
+    expect(isV4GameState(value)).toBe(false)
+  })
+
+  it('拒绝缺失 contributor_snapshots 的项目存档', () => {
+    const value = withProject()
+    delete (value.works[0] as unknown as Record<string, unknown>).contributor_snapshots
+    expect(isV4GameState(value)).toBe(false)
+  })
+
+  it('contributor_snapshots 详情兼容旧三字段，并拒绝缺失键与越界能力', () => {
+    const legacy = withProject()
+    legacy.works[0].contributor_snapshots.push({ id: 'former_staff', name: '离岗员工', role: 'director' })
+    expect(isV4GameState(legacy)).toBe(true)
+
+    const value = withProject()
+    value.works[0].contributor_snapshots.push({
+      id: 'former_staff', name: '离岗员工', role: 'director', employment: 'temporary', is_supervisor: true,
+      abilities: { planning: 40, direction: 60, drawing: 50, animation: 30, management: 20, postproduction: 10 },
+    })
+    expect(isV4GameState(value)).toBe(true)
+    expect(isV4GameState(JSON.parse(JSON.stringify(value)))).toBe(true)
+
+    const partial = structuredClone(value)
+    delete partial.works[0].contributor_snapshots[0].is_supervisor
+    expect(isV4GameState(partial)).toBe(false)
+
+    const excessive = structuredClone(value)
+    excessive.works[0].contributor_snapshots[0].abilities!.direction = 101
+    expect(isV4GameState(excessive)).toBe(false)
+
+    const missingAbility = structuredClone(value)
+    delete (missingAbility.works[0].contributor_snapshots[0].abilities as unknown as Record<string, unknown>).direction
+    expect(isV4GameState(missingAbility)).toBe(false)
+
+    const unknown = structuredClone(value)
+    ;(unknown.works[0].contributor_snapshots[0] as unknown as Record<string, unknown>).extra = true
+    expect(isV4GameState(unknown)).toBe(false)
+  })
+
+  it('拒绝缺失任一 WorkItem 持久化必填字段的存档', () => {
+    const requiredFields = [
+      'outsourceable', 'quality_weight_permille', 'core_aesthetic', 'in_house_points',
+      'in_house_ability_centi_sum', 'external_points', 'external_quality_milli_sum', 'external_min_quality',
+    ] as const
+    for (const field of requiredFields) {
+      const value = withProject()
+      delete (value.works[0].common.items[0] as unknown as Record<string, unknown>)[field]
+      expect(isV4GameState(value), field).toBe(false)
+    }
+  })
+
+  it('拒绝缺失 recruitment.free_pool 的存档', () => {
+    const value = state()
+    delete (value.recruitment as unknown as Record<string, unknown>).free_pool
+    expect(isV4GameState(value)).toBe(false)
+  })
+
   it('contributors 可引用历史员工、不重复且未开工项不得有参与者', () => {
     const valid = withProject()
     const item = valid.works[0].common.items[0]
@@ -269,6 +556,21 @@ describe('v4 GameState 关键不变式', () => {
     const unstarted = structuredClone(valid)
     unstarted.works[0].common.items[0].work_done = 0
     expect(isV4GameState(unstarted)).toBe(false)
+  })
+
+  it('接受核心事件升级快照与空阶段效果', () => {
+    const value = withProject()
+    const option = {
+      id: 'accept', label: '按现状推进', kind: 'abandon', risk_hint: '质量缺口留到成片', cost: 0,
+      effects: [{ scope: 'instant', target: 'morale', stage: '', value: -3 }], vendor_request: null,
+    }
+    value.events.pending.push({
+      event_id: 'key_cut_rework', name: '关键镜头返修', work_id: 'work_01', triggered_week: 1,
+      expires_week: null, cooldown_weeks: 6, once_per_project: false, viewed: false, options: [option],
+      timeout_option_id: '', escalated: false,
+      escalation: { description: '返修升级', expires_weeks: 2, triggered_week: 2, options: [option], timeout_option_id: 'accept' },
+    })
+    expect(isV4GameState(value)).toBe(true)
   })
 
   it('质量维度接受 105 并拒绝 106', () => {

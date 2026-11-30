@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "committee_merchandise_design_demand",
+  "name": "衍生品成员要求主角商品化",
+  "category": "budget",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "committee_demand_merchandise",
+  "stages": [
+    "content_design",
+    "art_visual"
+  ],
+  "member_channel": "merchandise",
+  "priority": 50,
+  "cooldown_weeks": 3,
+  "once_per_project": false,
+  "trigger": {
+    "metric": "weeks_in_project",
+    "op": ">=",
+    "threshold": 4
+  },
+  "random_weight": 140,
+  "expires_weeks": 2,
+  "description": "衍生品成员希望尽快确定主角商品造型，但设定尚未稳定，提前开模意味着额外成本与返工风险。",
+  "foreshadow": "商品开发方希望主角服装与配色在本周定稿。",
+  "options": [
+    {
+      "id": "compromise",
+      "kind": "overtime",
+      "label": "妥协：提前定稿商品造型",
+      "cost": 100000,
+      "risk_hint": "现金支出与美术疲劳",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 2
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "art_visual",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "refuse",
+      "kind": "abandon",
+      "label": "拒绝：等待设定稳定",
+      "cost": 0,
+      "risk_hint": "成员撤资意向与团队士气下降",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "funds",
+          "value": -60000
+        },
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -2
+        }
+      ]
+    }
+  ],
+  "timeout_option_id": "refuse"
+}

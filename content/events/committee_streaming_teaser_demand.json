@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "committee_streaming_teaser_demand",
+  "name": "配信成员要求提前放出 teaser",
+  "category": "schedule",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "committee_demand_streaming",
+  "stages": [
+    "animation",
+    "photography_editing"
+  ],
+  "member_channel": "domestic_streaming",
+  "priority": 50,
+  "cooldown_weeks": 3,
+  "once_per_project": false,
+  "trigger": {
+    "metric": "weeks_in_project",
+    "op": ">=",
+    "threshold": 4
+  },
+  "random_weight": 140,
+  "expires_weeks": 2,
+  "description": "配信成员希望提前拿到 teaser 做平台预热，但当前镜头尚未完成剪辑与校验。",
+  "foreshadow": "平台运营提出把尚未完成的镜头用于先导宣传。",
+  "options": [
+    {
+      "id": "compromise",
+      "kind": "overtime",
+      "label": "妥协：赶制 teaser",
+      "cost": 80000,
+      "risk_hint": "现金支出，正片素材被占用",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "stage": "animation",
+          "value": 180
+        }
+      ]
+    },
+    {
+      "id": "refuse",
+      "kind": "abandon",
+      "label": "拒绝：不挪用正片素材",
+      "cost": 0,
+      "risk_hint": "额外返工与成员关系压力",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "funds",
+          "value": -30000
+        },
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -2
+        }
+      ]
+    }
+  ],
+  "timeout_option_id": "refuse"
+}

@@ -1,11 +1,6 @@
 import type { ReactNode } from 'react'
-import { markNames, riskNames } from './model'
+import { markNames, riskNames } from '../copy'
 import type { Mark, RiskLevel } from './model'
-
-export const money = (value: number) => Math.abs(value).toLocaleString('zh-CN')
-export const yuan = (value: number) => `${value < 0 ? '-' : ''}¥${money(value)}`
-export const signedYuan = (value: number) => `${value > 0 ? '+' : value < 0 ? '-' : '±'}¥${money(value)}`
-export const signedPoint = (value: number) => `${value > 0 ? '+' : value < 0 ? '-' : '±'}${Math.abs(value)}`
 
 export function Marks({ marks }: { marks: Mark[] }) {
   return <span className="proto-marks">{marks.map((mark) => <span key={mark} className={`mark mark-${mark}`}>{markNames[mark]}</span>)}</span>

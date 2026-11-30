@@ -105,7 +105,8 @@ void to_json(Json& j, const Company& value) {
              {"status", value.status},
              {"end_reason", value.end_reason ? Json(*value.end_reason) : Json(nullptr)},
              {"reputation", value.reputation},
-             {"reputation_log", log}};
+             {"reputation_log", log},
+             {"facility_expansion_level", value.facility_expansion_level}};
 }
 
 void from_json(const Json& j, Company& value) {
@@ -124,6 +125,7 @@ void from_json(const Json& j, Company& value) {
                                                          entry.value("delta", 0), entry.value("after", static_cast<std::int64_t>(0))});
         }
     }
+    value.facility_expansion_level = j.at("facility_expansion_level").get<int>();
 }
 
 // ---------------- Staff ----------------
@@ -192,21 +194,37 @@ void to_json(Json& j, const WorkItem& value) {
              {"deliver_at", value.deliver_at},
              {"deps", value.deps},
              {"is_gate", value.is_gate},
+             {"outsourceable", value.outsourceable},
+             {"quality_weight_permille", value.quality_weight_permille},
+             {"core_aesthetic", value.core_aesthetic},
+             {"in_house_points", value.in_house_points},
+             {"in_house_ability_centi_sum", value.in_house_ability_centi_sum},
+             {"external_points", value.external_points},
+             {"external_quality_milli_sum", value.external_quality_milli_sum},
+             {"external_min_quality", value.external_min_quality},
              {"quality", dims_to_json(value.quality.dims)},
              {"contributors", value.contributors}};
 }
 
 void from_json(const Json& j, WorkItem& value) {
-    value.id = j.value("id", std::string{});
-    value.key = j.value("key", std::string{});
-    value.ability = j.value("ability", std::string{});
-    value.work_total = j.value("work_total", 0);
-    value.work_done = j.value("work_done", 0);
-    value.deliver_at = j.value("deliver_at", 1000);
-    value.deps = strings_from_json(j.value("deps", Json::array()));
-    value.is_gate = j.value("is_gate", false);
-    value.quality.dims = dims_from_json(j.value("quality", Json::object()));
-    value.contributors = strings_from_json(j.value("contributors", Json::array()));
+    value.id = j.at("id").get<std::string>();
+    value.key = j.at("key").get<std::string>();
+    value.ability = j.at("ability").get<std::string>();
+    value.work_total = j.at("work_total").get<int>();
+    value.work_done = j.at("work_done").get<int>();
+    value.deliver_at = j.at("deliver_at").get<int>();
+    value.deps = strings_from_json(j.at("deps"));
+    value.is_gate = j.at("is_gate").get<bool>();
+    value.outsourceable = j.at("outsourceable").get<bool>();
+    value.quality_weight_permille = j.at("quality_weight_permille").get<int>();
+    value.core_aesthetic = j.at("core_aesthetic").get<bool>();
+    value.in_house_points = j.at("in_house_points").get<int>();
+    value.in_house_ability_centi_sum = j.at("in_house_ability_centi_sum").get<std::int64_t>();
+    value.external_points = j.at("external_points").get<int>();
+    value.external_quality_milli_sum = j.at("external_quality_milli_sum").get<std::int64_t>();
+    value.external_min_quality = j.at("external_min_quality").get<int>();
+    value.quality.dims = dims_from_json(j.at("quality"));
+    value.contributors = strings_from_json(j.at("contributors"));
 }
 
 // ---------------- Project ----------------
@@ -227,6 +245,15 @@ void to_json(Json& j, const Project& value) {
 
     Json target = nullptr;
     if (value.plan.target) target = Json{{"kind", value.plan.target->kind}, {"id", value.plan.target->id}};
+    Json contributor_snapshots = Json::array();
+    for (const auto& snapshot : value.contributor_snapshots) {
+        contributor_snapshots.push_back(Json{{"id", snapshot.id},
+                                            {"name", snapshot.name},
+                                            {"role", snapshot.role},
+                                            {"employment", snapshot.employment ? Json(*snapshot.employment) : Json(nullptr)},
+                                            {"abilities", snapshot.abilities ? Json(abilities_to_json(*snapshot.abilities)) : Json(nullptr)},
+                                            {"is_supervisor", snapshot.is_supervisor ? Json(*snapshot.is_supervisor) : Json(nullptr)}});
+    }
 
     j = Json{{"id", value.id},
              {"offer", value.offer},
@@ -238,6 +265,7 @@ void to_json(Json& j, const Project& value) {
              {"extension", value.extension},
              {"status", value.status},
              {"supervisor_staff_id", value.supervisor_staff_id ? Json(*value.supervisor_staff_id) : Json(nullptr)},
+             {"contributor_snapshots", contributor_snapshots},
              {"ip_id", value.ip_id ? Json(*value.ip_id) : Json(nullptr)},
              {"committee_id", value.committee_id ? Json(*value.committee_id) : Json(nullptr)},
              {"tv_service", value.tv_service},
@@ -265,6 +293,23 @@ void from_json(const Json& j, Project& value) {
         value.supervisor_staff_id = j.at("supervisor_staff_id").get<std::string>();
     } else {
         value.supervisor_staff_id.reset();
+    }
+    value.contributor_snapshots.clear();
+    for (const auto& snapshot : j.at("contributor_snapshots")) {
+        ContributorSnapshot parsed;
+        parsed.id = snapshot.at("id").get<std::string>();
+        parsed.name = snapshot.at("name").get<std::string>();
+        parsed.role = snapshot.at("role").get<std::string>();
+        if (snapshot.contains("employment") && snapshot.at("employment").is_string()) {
+            parsed.employment = snapshot.at("employment").get<std::string>();
+        }
+        if (snapshot.contains("abilities") && snapshot.at("abilities").is_object()) {
+            parsed.abilities = abilities_from_json(snapshot.at("abilities"));
+        }
+        if (snapshot.contains("is_supervisor") && snapshot.at("is_supervisor").is_boolean()) {
+            parsed.is_supervisor = snapshot.at("is_supervisor").get<bool>();
+        }
+        value.contributor_snapshots.push_back(std::move(parsed));
     }
     if (j.contains("ip_id") && j.at("ip_id").is_string()) value.ip_id = j.at("ip_id").get<std::string>();
     else value.ip_id.reset();
@@ -366,12 +411,19 @@ static Json options_to_json(const std::vector<EventOptionView>& options) {
                                    {"stage", effect.stage},
                                    {"value", effect.value}});
         }
+        Json vendor_request = Json(nullptr);
+        if (option.vendor_request.has_value()) {
+            vendor_request = Json{{"item_id", option.vendor_request->item_id},
+                                  {"supplier_id", option.vendor_request->supplier_id},
+                                  {"work_total", option.vendor_request->work_total}};
+        }
         out.push_back(Json{{"id", option.id},
                            {"label", option.label},
                            {"kind", option.kind},
                            {"risk_hint", option.risk_hint},
                            {"cost", option.cost},
-                           {"effects", effects}});
+                           {"effects", effects},
+                           {"vendor_request", vendor_request}});
     }
     return out;
 }
@@ -399,13 +451,18 @@ void to_json(Json& j, const EventState& value) {
                                {"options", options},
                                {"timeout_option_id", event.timeout_option_id},
                                {"escalated", event.escalated},
-                               {"escalation", escalation}});
+                               {"escalation", escalation},
+                               {"source_partner_id", event.source_partner_id ? Json(*event.source_partner_id) : Json(nullptr)},
+                               {"source_partner_name", event.source_partner_name ? Json(*event.source_partner_name) : Json(nullptr)},
+                               {"source_channel", event.source_channel ? Json(*event.source_channel) : Json(nullptr)}});
     }
     Json per_work = Json::object();
     for (const auto& [work_id, entry] : value.per_work) {
         Json cooldowns = Json::object();
         for (const auto& [event_id, until] : entry.cooldowns) cooldowns[event_id] = until;
-        per_work[work_id] = Json{{"cooldowns", cooldowns}, {"major_seen", entry.major_seen}};
+        per_work[work_id] = Json{{"cooldowns", cooldowns},
+                                 {"major_seen", entry.major_seen},
+                                 {"committee_demands", entry.committee_demands}};
     }
     j = Json{{"pending", pending},
              {"last_event_week", value.last_event_week ? Json(*value.last_event_week) : Json(nullptr)},
@@ -432,6 +489,15 @@ static std::vector<EventOptionView> options_from_json(const Json& raw) {
                     effect.value("stage", std::string{}),
                     effect.value("value", 0)});
             }
+        }
+        // #122：旧档缺 vendor_request 按 null（无外包请求）处理，不改变其他字段。
+        if (option.contains("vendor_request") && option.at("vendor_request").is_object()) {
+            const auto& raw_vendor = option.at("vendor_request");
+            VendorRequestView request;
+            request.item_id = raw_vendor.value("item_id", std::string{});
+            request.supplier_id = raw_vendor.value("supplier_id", std::string{});
+            request.work_total = raw_vendor.value("work_total", 0);
+            view.vendor_request = std::move(request);
         }
         out.push_back(std::move(view));
     }
@@ -468,6 +534,15 @@ void from_json(const Json& j, EventState& value) {
                 view.timeout_option_id = esc.value("timeout_option_id", std::string{});
                 event.escalation = std::move(view);
             }
+            if (raw.contains("source_partner_id") && raw.at("source_partner_id").is_string()) {
+                event.source_partner_id = raw.at("source_partner_id").get<std::string>();
+            }
+            if (raw.contains("source_partner_name") && raw.at("source_partner_name").is_string()) {
+                event.source_partner_name = raw.at("source_partner_name").get<std::string>();
+            }
+            if (raw.contains("source_channel") && raw.at("source_channel").is_string()) {
+                event.source_channel = raw.at("source_channel").get<std::string>();
+            }
             value.pending.push_back(std::move(event));
         }
     }
@@ -488,6 +563,7 @@ void from_json(const Json& j, EventState& value) {
                     if (id.is_string()) entry.major_seen.push_back(id.get<std::string>());
                 }
             }
+            entry.committee_demands = raw.value("committee_demands", 0);
             value.per_work[work_id] = std::move(entry);
         }
     }
@@ -501,7 +577,14 @@ void to_json(Json& j, const Recruitment& value) {
                             {"expires_week", candidate.expires_week ? Json(*candidate.expires_week) : Json(nullptr)},
                             {"origin", candidate.origin}});
     }
+    Json free_pool = Json::array();
+    for (const auto& candidate : value.free_pool) {
+        free_pool.push_back(Json{{"staff", candidate.staff},
+                                 {"expires_week", candidate.expires_week ? Json(*candidate.expires_week) : Json(nullptr)},
+                                 {"origin", candidate.origin}});
+    }
     j = Json{{"pool", pool},
+             {"free_pool", free_pool},
              {"pity", Json{{"since_sr", value.pity.since_sr}, {"since_ssr", value.pity.since_ssr}}},
              {"last_scout_week", value.last_scout_week ? Json(*value.last_scout_week) : Json(nullptr)}};
 }
@@ -520,6 +603,18 @@ void from_json(const Json& j, Recruitment& value) {
             value.pool.push_back(std::move(candidate));
         }
     }
+    if (j.contains("free_pool") && j.at("free_pool").is_array()) {
+        for (const auto& raw : j.at("free_pool")) {
+            if (!raw.is_object()) continue;
+            PoolCandidate candidate;
+            candidate.staff = raw.at("staff").get<Staff>();
+            candidate.origin = raw.value("origin", std::string{"regular"});
+            if (raw.contains("expires_week") && raw.at("expires_week").is_number_integer()) {
+                candidate.expires_week = raw.at("expires_week").get<int>();
+            }
+            value.free_pool.push_back(std::move(candidate));
+        }
+    }
     if (j.contains("pity") && j.at("pity").is_object()) {
         value.pity.since_sr = j.at("pity").value("since_sr", 0);
         value.pity.since_ssr = j.at("pity").value("since_ssr", 0);
@@ -535,11 +630,18 @@ void to_json(Json& j, const GameState& value) {
     for (const auto& member : value.staff) staff.push_back(member);
     Json works = Json::array();
     for (const auto& work : value.works) works.push_back(work);
+    Json temporary_candidates = Json::array();
+    for (const auto& candidate : value.temporary_candidates) {
+        temporary_candidates.push_back(Json{{"staff", candidate.staff},
+                                            {"expires_week", candidate.expires_week ? Json(*candidate.expires_week) : Json(nullptr)},
+                                            {"origin", candidate.origin}});
+    }
     j = Json{{"version", value.version},
              {"seed", value.seed},
              {"company", value.company},
              {"staff", staff},
              {"recruitment", value.recruitment},
+             {"temporary_candidates", temporary_candidates},
              {"works", works},
              {"suppliers", value.suppliers},
              {"contracts", value.contracts},
@@ -558,6 +660,16 @@ void from_json(const Json& j, GameState& value) {
     value.staff.clear();
     for (const auto& member : j.value("staff", Json::array())) value.staff.push_back(member.get<Staff>());
     value.recruitment = j.contains("recruitment") ? j.at("recruitment").get<Recruitment>() : Recruitment{};
+    value.temporary_candidates.clear();
+    for (const auto& raw : j.at("temporary_candidates")) {
+        PoolCandidate candidate;
+        candidate.staff = raw.at("staff").get<Staff>();
+        candidate.origin = raw.value("origin", std::string{"regular"});
+        if (raw.contains("expires_week") && raw.at("expires_week").is_number_integer()) {
+            candidate.expires_week = raw.at("expires_week").get<int>();
+        }
+        value.temporary_candidates.push_back(std::move(candidate));
+    }
     value.works.clear();
     for (const auto& work : j.value("works", Json::array())) value.works.push_back(work.get<Project>());
     value.suppliers = j.value("suppliers", Json::array());

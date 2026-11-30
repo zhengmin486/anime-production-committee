@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { callV4Core, initializeGameV4, type V4CoreMethod } from '../services/gameCoreV4'
 import { loadGameV4, saveGameV4, V4_RULES_VERSION } from '../services/saveGameV4'
 import { isV4WeekReport, type V4GameState, type V4WeekReport } from '../types/gameV4State'
+import { notices, studioText } from '../copy'
 
 type StateCommand = Exclude<V4CoreMethod, 'initialize_game' | 'hash_state'>
 
@@ -21,19 +22,19 @@ interface GameStoreV4 {
   clearMessage: () => void
 }
 
-const messageOf = (error: unknown) => error instanceof Error ? error.message : '操作失败，请重试。'
+const messageOf = (error: unknown) => error instanceof Error ? error.message : notices.service.commandFailed
 const isSeed = (value: number): boolean => Number.isSafeInteger(value) && value >= 0 && value <= 0xffffffff
 
 function startingSeed(explicit?: number): number {
   if (explicit !== undefined) {
-    if (!isSeed(explicit)) throw new Error('种子必须是 0–4294967295 的整数。')
+    if (!isSeed(explicit)) throw new Error(notices.service.seedInvalid)
     return explicit
   }
   const values = new URLSearchParams(window.location.search).getAll('seed')
   if (values.length > 0) {
     const value = values[0]
     if (values.length !== 1 || !/^\d+$/.test(value) || !isSeed(Number(value))) {
-      throw new Error('URL seed 无效，请使用 0–4294967295 的整数。')
+      throw new Error(notices.service.urlSeedInvalid)
     }
     return Number(value)
   }
@@ -72,9 +73,9 @@ export const useGameStoreV4 = create<GameStoreV4>((set, get) => {
             game: loaded.state,
             lastReport: null,
             rulesWarning: loaded.rulesVersion !== V4_RULES_VERSION,
-            notice: loaded.rulesVersion === V4_RULES_VERSION ? '已读取本地存档。' : '规则已更新，数值可能与存档时不同。',
+            notice: loaded.rulesVersion === V4_RULES_VERSION ? notices.save.loaded : notices.save.rulesUpdated,
           }
-        : { notice: '此浏览器还没有 v4 存档。' }
+        : { notice: notices.save.missing }
     }),
     save: (overwrite) => {
       const game = get().game
@@ -82,8 +83,8 @@ export const useGameStoreV4 = create<GameStoreV4>((set, get) => {
       return run(async () => {
         const outcome = await saveGameV4(game, overwrite === true)
         return outcome === 'saved'
-          ? { notice: '已保存到此浏览器。', saveConflict: false }
-          : { notice: '此浏览器已有存档，覆盖后旧存档不可恢复。', saveConflict: true }
+          ? { notice: notices.save.saved, saveConflict: false }
+          : { notice: notices.save.occupied, saveConflict: true }
       })
     },
     cancelOverwrite: () => {
@@ -95,12 +96,12 @@ export const useGameStoreV4 = create<GameStoreV4>((set, get) => {
       return run(async () => {
         const response = await callV4Core(method, { ...input, state: game })
         if (method === 'advance_week' && !isV4WeekReport(response.report)) {
-          throw new Error('周结算回执格式无效，当前经营数据未改变。')
+          throw new Error(notices.service.weekReceiptInvalid)
         }
         return {
           game: response.state,
           ...(method === 'advance_week' ? { lastReport: response.report as V4WeekReport } : {}),
-          notice: typeof response.message === 'string' ? response.message : null,
+          notice: typeof response.message === 'string' ? studioText(response.message) : null,
         }
       }).then(() => get().error === null)
     },

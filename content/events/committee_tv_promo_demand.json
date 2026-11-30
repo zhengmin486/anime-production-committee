@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "committee_tv_promo_demand",
+  "name": "电视台要求追加宣传特别篇",
+  "category": "schedule",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "committee_demand_tv",
+  "stages": [
+    "storyboard_key_animation",
+    "animation"
+  ],
+  "member_channel": "tv",
+  "priority": 50,
+  "cooldown_weeks": 3,
+  "once_per_project": false,
+  "trigger": {
+    "metric": "weeks_in_project",
+    "op": ">=",
+    "threshold": 4
+  },
+  "random_weight": 140,
+  "expires_weeks": 2,
+  "description": "电视台成员希望用一段额外宣传画面抢占播出档期，但这会挤占正片制作时间。",
+  "foreshadow": "播出统筹主动询问能否追加一支特别篇片段。",
+  "options": [
+    {
+      "id": "compromise",
+      "kind": "overtime",
+      "label": "妥协：追加宣传画面",
+      "cost": 120000,
+      "risk_hint": "现金支出与团队疲劳",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 3
+        },
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "stage": "storyboard_key_animation",
+          "value": 100
+        }
+      ]
+    },
+    {
+      "id": "refuse",
+      "kind": "abandon",
+      "label": "拒绝：守住正片排期",
+      "cost": 0,
+      "risk_hint": "成员失望，正片注意力下降",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -2
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "animation",
+          "value": -1
+        }
+      ]
+    }
+  ],
+  "timeout_option_id": "refuse"
+}
