@@ -1,152 +1,204 @@
-# 项目文档导航
+# 项目文档地图与维护规则
 
-本页用于区分资料性质、查找入口和阅读顺序。负责人已确认的当前玩法规则以 [DECISION_LOG.md](DECISION_LOG.md) 为准；当前领域架构以 [DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md) v1.4 为准，M0 契约以 [M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md) 为准。研究与审计报告提供证据和历史背景，不自动构成规则。
+> 整理基线：2026-12-01 main。本文是全仓库文档导航和资料分层说明，不是新的玩法或工程权威文件。文档修改时间、文件名版本号和目录位置都不能单独决定权威等级。
+>
+> 整理原则：保留现有文件路径，避免破坏历史链接；明确区分现行决定、目标设计、实现快照、草案和历史材料；不把文档存在、代码合并或单项测试结果误写成阶段验收完成。
 
-## 先判断自己要找什么
+## 1. 最短阅读路径
 
-| 目的 | 从这里开始 | 注意 |
+| 目标 | 首选文档 | 用途 |
 |---|---|---|
-| 了解项目当前代码和运行状态 | [PROGRESS](PROGRESS.md)、[ARCHITECTURE](ARCHITECTURE.md)、[API](API.md) | 代码现状不等于目标设计 |
-| 了解正式产品描述和旧规则 | [PRODUCT](PRODUCT.md)、[GAME_DESIGN](GAME_DESIGN.md)、[GAME_RULES](GAME_RULES.md)、[DATA_MODEL](DATA_MODEL.md) | 属于既有设计/实现记录，不是新研究的先验约束 |
-| 查找行业事实和论文来源 | [研究资料入口](research/README.md)、[行业研究摘录](INDUSTRY_RESEARCH.md)、[论文资料索引](research/papers/README.md) | 综合报告含作者解释和游戏启示；独立研究阶段优先回到原始来源 |
-| 查找既有竞品、开源项目研究 | [竞品研究](PLAYABILITY_COMPETITOR_RESEARCH_V0.1.md)、[开源项目借鉴](REFERENCE_PROJECT_REVIEW.md)、[源码深读](REFERENCE_SOURCE_REVIEW_ROUND2.md)、[开罗游戏研究档案](research/KAIROSOFT_NARROW_RESEARCH_ARCHIVE_2026-11-24.md) | 均为已有研究产物，不应替代新一轮独立观察 |
-| 查找旧系统审计 | 见下方「审计与历史研究」 | 用于第二阶段对照，不是新设计答案 |
-| 查找当前重构提案和任务拆分 | [领域架构](DOMAIN_ARCHITECTURE.md)、[核心工作包拆分](CORE_GAMEPLAY_WORKSTREAM_BREAKDOWN_2026-11-24.md) | 必须服从 DECISION_LOG.md 中已确认规则 |
-| 查找团队交接和内容样本 | [团队协作](TEAM_ASYNC_COLLABORATION.md)、[团队计划](TEAM_PLAN.md)、[交付物目录](TEAM_DELIVERABLES/) | 以具体交付物状态为准 |
+| 了解项目当前状态 | [当前进度](PROGRESS.md) | main 的实现、测试证据、未完成项与里程碑状态 |
+| 了解接下来做什么 | [开发路线 M0–M7](DEVELOPMENT_ROADMAP.md) | 阶段目标、依赖和出口标准；实时任务看 GitHub Issues/PR |
+| 了解正式玩法规则 | [核心决策登记册](DECISION_LOG.md) | 负责人明确确认的玩法规则与参数口径 |
+| 了解产品方向 | [游戏愿景](GAME_VISION.md) | 产品定位、设计支柱、复杂度边界和成功标准 |
+| 了解系统如何组织 | [领域架构 v1.4](DOMAIN_ARCHITECTURE.md) | 领域边界、数据所有权、接口依赖、周结算和存档 |
+| 了解状态和命令契约 | [M0 契约冻结](M0_CONTRACT_FREEZE.md) | V4 状态、命令、错误码、不变式、回执和存档约束 |
+| 查询 V4 字段 | [V4 数据字典](DATA_DICTIONARY_V4.md) | 字段定义、类型、可空性和所有权 |
+| 查询制作蓝图 | [制作蓝图规范](BLUEPRINT_SPEC.md) | 工作项、依赖、门槛和内容校验 |
+| 了解数值状态 | [数值参数总清单](NUMERICAL_PARAMETERS_CATALOG.md) | 参数盘点与标定索引，不是参数批准书 |
+| 了解第一局体验 | [开局体验与新手教程依据](PLAYER_OPENING_EXPERIENCE_AND_TUTORIAL_BASELINE_2026-11-30.md) | 开局构想、当前开局事实、教程结构和体验验收关注点 |
+| 修改正式决定 | [ADR 索引](decisions/INDEX.md) | 流程、治理和契约级决定的记录入口 |
 
-## 当前权威入口
+## 2. 权威关系：冲突时以什么为准
 
-- [2026-11-26 当前进度与决策落地状态](PROGRESS.md)：M0/M1 已完成、M2 实施与验收状态、M2.5 独立财务失败路径及集中裁决索引。
-- [2026-11-25 设计建议总清单](DESIGN_BACKLOG_2026-11-25.md)：已确认、待讨论、优化储备与工程缺口的分类追踪。
-- [数值参数总清单与标定查阅索引](NUMERICAL_PARAMETERS_CATALOG.md)：盘点全系统需要确定的数值、参数类型、当前状态，以及每类参数决策前应查阅的规则、架构、契约、实现和标定议题。
+| 内容类型 | 首要来源 | 边界 |
+|---|---|---|
+| 已确认玩法规则 | [DECISION_LOG.md](DECISION_LOG.md) | 普通研究、审计或架构建议不能重新打开已确认决定 |
+| 目标领域结构和状态所有权 | [DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md) | 不得越过玩法决策改变产品规则 |
+| 状态、命令、错误码、回执和存档契约 | [M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md) | 契约可持续修补，变更按工程变更治理执行 |
+| V4 字段解释 | [DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md) | 与 M0 契约冲突时应按契约修正字典 |
+| 制作蓝图内容契约 | [BLUEPRINT_SPEC.md](BLUEPRINT_SPEC.md) | 与实际蓝图、校验器和测试共同核对 |
+| 工程阶段目标和出口 | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | 当前完成状态看 PROGRESS；实时任务看 GitHub Issues/PR |
+| 当前代码行为 | main 源码、自动化测试和可复现验收 | 文档描述不能替代实际执行证据 |
+| 当前整体进度快照 | [PROGRESS.md](PROGRESS.md) | 有日期的状态快照，不自动取代最新代码和 Issue 状态 |
+| 流程与治理 | accepted ADR、[工程变更治理](ENGINEERING_CHANGE_GOVERNANCE.md) | 不得通过普通文档摘要改写已接受的流程决定 |
 
-- [架构评审记录（2026-11-24）](ARCHITECTURE_REVIEW_2026-11-24.md)：架构评审结论、整改状态与 M0 契约核验。
+### 2.1 文档状态标签
 
-- [M0 契约冻结](M0_CONTRACT_FREEZE.md)
-- [M0–M7 开发路线与里程碑](DEVELOPMENT_ROADMAP.md)
-- [M1 运行时切片与验收记录](M1_RUNTIME_SLICE.md)
-- [制作蓝图规范](BLUEPRINT_SPEC.md)
-- [权威决策登记册](DECISION_LOG.md)
-- [决定索引与 ADR 记录](decisions/INDEX.md)：流程、治理与契约级决定单独建档，`accepted` 后不就地改写。
-- [ADR-0004：Agent 默认决策权与局部阻塞](decisions/ADR-0004-agent-decision-authority-and-local-blocking.md)：未冻结细节的处理、模块自主权与局部阻塞。
-- [ADR-0005：文档权威与冲突处理](decisions/ADR-0005-document-conflict-resolution.md)：权威来源、过期副本、正式决策冲突及冲刺期闭环。
-- [游戏愿景与产品方向](GAME_VISION.md)：产品定位、核心体验、设计支柱、复杂度预算与成品成功标准；具体规则以决策登记册为准。
-- [研究与审计成果目录](RESEARCH_CATALOG.md)
-- [领域架构设计](DOMAIN_ARCHITECTURE.md)
-- [核心玩法重构框架](CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)
+- **现行权威**：在明确范围内直接约束后续设计和实现。
+- **当前工作基线**：指导当前实现、验收或体验设计，但不能覆盖上位规则。
+- **实现/验收快照**：记录特定日期、提交、环境和测试结果；只对该基线负责。
+- **草案/待验证**：候选方案或实验输入，不等同于负责人批准。
+- **历史/归档**：保存旧架构、旧运行时、研究和被覆盖方案；引用前核对其日期、分支、commit 和覆盖关系。
 
-## M3/M4 集成协作
+不要仅凭文件名中的 V1/V2/V3/V4、日期、baseline 或 canon 字样推断当前权威性；先读文首状态说明和对应正式决定。
 
-- [M3/M4 跨模块集成契约](M3_M4_INTEGRATION_CONTRACT.md)：阶段边界、数据所有权、跨模块交接与验收顺序；与上位规则冲突时以上位规则为准。
-- [M3 多项目集成 Fixture](M3_INTEGRATION_FIXTURES.md)：员工归属、工作项磨合、供应商产能、项目隔离与正常企划来源的手算场景。
-- [M4 商业结算对账 Fixture](M4_COMMERCE_RECONCILIATION_FIXTURES.md)：投资、制作费、制作成本、BD 与非 BD 净池分配的公司现金和 Archive 对账样例。
+## 3. 产品、玩法与玩家体验
 
-## 复盘与协作约定
-
-- [开放式增量开发与提前实现原则](OPEN_INCREMENTAL_DEVELOPMENT_POLICY.md)：明确首版范围是最低交付目标而非功能禁区，并规定未冻结细节的默认决策权、临时假设和局部阻塞。
-- [工程变更治理](ENGINEERING_CHANGE_GOVERNANCE.md)：区分内部修补、兼容扩展、契约修订与破坏性重构，明确何时需要升级裁决。
-- [2026-11 重构复盘与协作约定](REBUILD_RETROSPECTIVE_AND_WORKING_RULES_2026-11-25.md)：记录本次架构纠偏暴露的问题、分支迁移原则、智能体协作要求和 PR 合并检查。
-- [团队异步协作约定](TEAM_ASYNC_COLLABORATION.md)：团队执行摘要；Agent 决策权限与文档冲突分类以 ADR-0004/0005 为准。
-
-## 研究资料与外部证据
-
-- [研究资料总入口](research/README.md)：研究资料分类、两阶段研究机制和新研究成果存放规则。
-- [论文资料索引](research/papers/README.md)：论文书目信息、原文链接和许可状态。
-- [文献综述](research/papers/LITERATURE_REVIEW.md)：已有论文综合分析。
-- [论文精读笔记](research/papers/REVIEW_NOTES.md)：已有精读与游戏设计启示。
-- [日本动画产业研究](INDUSTRY_RESEARCH.md)：行业统计、商业结构、制作公司经营和产业机制的综合摘录。
-
-## 既有研究产物与系统审计
-
-以下文档记录已提交的研究、分析或审计。它们是历史证据和观点；引用时应区分事实、解释、建议和负责人决策：
-
-- [核心玩法架构研究](research/CORE_GAMEPLAY_ARCHITECTURE_RESEARCH.md)
-- [补充研究档案](research/SUPPLEMENTARY_RESEARCH_ARCHIVE_2026-11-24.md)
-- [开罗游戏专项研究档案](research/KAIROSOFT_NARROW_RESEARCH_ARCHIVE_2026-11-24.md)
-- [玩法与随机性研究提案](PLAYABILITY_RESEARCH_AND_RANDOMNESS.md)
-- [竞品可玩性研究](PLAYABILITY_COMPETITOR_RESEARCH_V0.1.md)
-- [作品与制作系统审计](WORKS_PRODUCTION_SYSTEM_AUDIT.md)
-- [员工与组织系统审计](STAFF_ORG_AUDIT.md)
-- [公司经营与成长系统审计](COMPANY_ECONOMY_GROWTH_AUDIT.md)
-- [制作委员会与商业系统审计](COMMITTEE_BUSINESS_AUDIT.md)
-- [参考项目研究](REFERENCE_PROJECT_REVIEW.md)
-- [参考项目源码深读](REFERENCE_SOURCE_REVIEW_ROUND2.md)
-
-审计文档可能引用特定分支、提交和旧规则。使用时必须核对其审计基线，不得把其中的历史状态直接描述为当前实现。
-
-## 历史研究与评审归档
-
-以下材料来自未合并研究/设计分支，现仅保留为历史证据与讨论记录；不具有规则、接口、人员分工或开发计划的权威性。使用前必须与当前决策登记册、架构契约和 GitHub Issue 状态核对。
-
-- [愿景深化复核与三方建议汇编](archive/reviews/VISION_DEEPENING_REVIEW_2026-11-24.md)
-- [独立游戏设计评审报告](archive/reviews/2026-11-24-independent-game-design-review.md)
-- [独立评审后续讨论记录](archive/reviews/2026-11-24-review-follow-up-decisions.md)
-- [全仓库设计重新审查报告](archive/reviews/FULL_DESIGN_REAUDIT_2026-11-25.md)
-- [员工与组织系统设计研究稿](archive/reviews/STAFF_ORG_SYSTEM_DESIGN_2026-11-24.md)
-- [模块依赖与并行开发矩阵（历史版本）](archive/reviews/MODULE_DEPENDENCY_MATRIX_2026-11-24.md)
-
-## 候选设计与计划
-
-这些文档包含设计判断、候选规则、架构建议或工作拆分。这些文件用于理解设计演进和历史审查；当前研究阶段已结束，后续以架构实现、模拟验证和试玩反馈为主：
-
-- [核心玩法重构框架](CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)
-- [核心玩法工作包拆分](CORE_GAMEPLAY_WORKSTREAM_BREAKDOWN_2026-11-24.md)
-- [领域边界与数据归属草案](DOMAIN_BOUNDARIES_AND_DATA_OWNERSHIP_DRAFT_2026-11-24.md)
-- [玩法痛点专项研究与验证计划](PLAYABILITY_FOCUSED_RESEARCH_AND_VALIDATION_2026-11-24.md)
-- [重构审查与合并登记](REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md)
-- [统一重构审查清单](UNIFIED_REBUILD_REVIEW_CHECKLIST_2026-11-24.md)
-- [集数规模、工作量与开局路线初稿（2026-11-26）](PRODUCTION_SCALE_AND_OPENING_ROUTES_DRAFT_2026-11-26.md)：独立设计初稿，记录短篇/10集/12集/14集以上规格、标准 TV 等效产量、4 人开局及单线/多线平衡方向；具体参数尚未冻结。
-- [经济系统核心数值基线与阶段边界（2026-11-26）](ECONOMY_NUMERICAL_BASELINE_AND_STAGE_GATES_2026-11-26.md)：标准 TV 货币尺度、57/62 周双方案、人日成本边界及 M2/M3/M7 阶段分工。
-
-以上文件的存在不代表其中所有提案均已生效；当前玩法以 DECISION_LOG.md、当前架构以 DOMAIN_ARCHITECTURE.md v1.4 为准，工作分工以 GitHub Issues 实时状态为准。
-
-## 产品、规则与工程文档
-
-| 类型 | 文档 |
+| 文档 | 职责与使用边界 |
 |---|---|
-| 产品与玩法 | [PRODUCT](PRODUCT.md)、[GAME_DESIGN](GAME_DESIGN.md)、[GAME_RULES](GAME_RULES.md) |
-| 数据与接口 | [DATA_MODEL](DATA_MODEL.md)、[API](API.md) |
-| 工程架构与进度 | [ARCHITECTURE](ARCHITECTURE.md)、[PROGRESS](PROGRESS.md) |
-| 迁移与历史差距 | [V1_GAP_REVIEW](V1_GAP_REVIEW.md)、[REFERENCE_TO_V3_GAP_REVIEW](REFERENCE_TO_V3_GAP_REVIEW.md) |
-| 经济实验 | [经济模拟报告 V0.2](ECONOMIC_SIMULATION_REPORT_V0.2.md)、[V0.3](ECONOMIC_SIMULATION_REPORT_V0.3.md)、[V0.4](ECONOMIC_SIMULATION_REPORT_V0.4.md)、[V0.5](ECONOMIC_SIMULATION_REPORT_V0.5.md)、[V0.6](ECONOMIC_SIMULATION_REPORT_V0.6.md)、[V1 平衡提案](V1_BALANCE_PROPOSAL.md) |
-| 事件系统 | [事件模块设计](EVENT_MODULE_DESIGN.md)、[事件内容指南](EVENT_CONTENT_GUIDE.md)、[终局 pending 结清（#120）](EVENT_TERMINAL_SETTLEMENT.md)、[限时升级与二次超时（#121）](EVENT_ESCALATION.md)、[应急外包编排准备（#122）](EVENT_VENDOR_ORCHESTRATION.md) |
-| 其他工程专项 | [核心校验器重构设计](CORE_VALIDATOR_REFACTOR_DESIGN.md)、[M2 集成检查表](M2_INTEGRATION_CHECKLIST.md)、[M2 集成审查](M2_INTEGRATION_REVIEW.md) |
-| 前端信息架构与原型 | [前端方向与信息架构（v2 候选）](FRONTEND_DIRECTION_DRAFT_2026-11-24.md)、[WP10 原型交付说明](FRONTEND_WP10_PROTOTYPE.md) |
+| [GAME_VISION.md](GAME_VISION.md) | 产品愿景、核心体验、设计支柱和复杂度预算 |
+| [PRODUCT.md](PRODUCT.md) | 产品定位、核心循环、系统范围和非目标边界 |
+| [GAME_DESIGN.md](GAME_DESIGN.md) | V1 目标玩法的整体说明；具体规则以 DECISION_LOG 为准 |
+| [GAME_RULES.md](GAME_RULES.md) | 混合档案：开头含目标玩法摘要，主体保留 V3 历史规则；不要把 V3 条目当作 V4 规则 |
+| [PLAYER_OPENING_EXPERIENCE_AND_TUTORIAL_BASELINE_2026-11-30.md](PLAYER_OPENING_EXPERIENCE_AND_TUTORIAL_BASELINE_2026-11-30.md) | 开局路线、当前初始化事实、新手教程建议和首局体验验收关注点；不新增玩法规则 |
+| [FRONTEND_DIRECTION_DRAFT_2026-11-24.md](FRONTEND_DIRECTION_DRAFT_2026-11-24.md) | V4 前端信息架构、场景职责和视觉方向；不定义玩法规则 |
+| [VISUAL_REVIEW_2026-11-28.md](VISUAL_REVIEW_2026-11-28.md) | 四场景视觉审查快照；未采用样板只作历史参考 |
 
-规则文档描述的是相应版本的规则口径；需要判断是否已实现时，必须进一步检查代码、测试和进度记录。
+## 4. 架构、契约、数据与工程
 
-## 团队、素材与内容资产
+### 4.1 当前主干依据
 
-- [团队协作约定](TEAM_ASYNC_COLLABORATION.md)
-- [团队计划](TEAM_PLAN.md)
-- [模块交付物](TEAM_DELIVERABLES/)
-- [素材目录](ASSET_CATALOG.md)
-- [素材提示词数据](asset_prompts.json)
-- [事件目录样例](event_catalog.example.json)
-- [事件测试夹具](event_test_fixtures.json)
-- [证据与素材目录](evidence/)
+- [核心决策登记册](DECISION_LOG.md)：玩法决策唯一权威登记册。
+- [领域架构](DOMAIN_ARCHITECTURE.md)：当前目标领域架构 v1.4。
+- [M0 契约冻结](M0_CONTRACT_FREEZE.md)：V4 状态、命令、错误码、不变式、回执和存档基线。
+- [V4 数据字典](DATA_DICTIONARY_V4.md)：字段级定义。
+- [制作蓝图规范](BLUEPRINT_SPEC.md)：蓝图结构、依赖与交付门槛。
+- [工程变更治理](ENGINEERING_CHANGE_GOVERNANCE.md)：缺陷修复、兼容扩展、契约修订和破坏性重构的分级。
+- [开放式增量开发原则](OPEN_INCREMENTAL_DEVELOPMENT_POLICY.md)：首版范围是最低交付目标，不是功能禁区。
 
-## 新资料的归档原则
+### 4.2 实现、集成和验收记录
 
-1. 原始来源、可核验事实、研究者解释、游戏设计建议应明确区分。
-2. 新一轮独立研究放入 `research/independent/`；与旧方案对照后的综合结论放入 `research/comparative/`。
-3. 不覆盖旧报告。需要修订时保留历史版本或明确记录修订关系。
-4. 设计提案、已确认规则、已实现行为分别标识，不用“写进文档”代替“已确认”或“已实现”。
-5. 不为整理而大规模移动现有文件；旧链接和历史引用优先保持稳定。
+| 文档 | 主要用途 | 状态提醒 |
+|---|---|---|
+| [M1_RUNTIME_SLICE.md](M1_RUNTIME_SLICE.md) | M1 V4 runtime 切片与验收记录 | 里程碑历史记录；旧公式和占位参数不能作为当前数值来源 |
+| [M2_M4_PROJECT_LOOP.md](M2_M4_PROJECT_LOOP.md) | 项目生命周期、M2 全链路和 M4 商业实现说明 | M2 已验收；M4 状态以 PROGRESS 和最新 Issue 为准 |
+| [M3_INTEGRATION_FIXTURES.md](M3_INTEGRATION_FIXTURES.md) | 多项目归属、供应商共享产能和项目隔离的手算 Fixture | Fixture 不是平衡基准 |
+| [M3_M4_INTEGRATION_CONTRACT.md](M3_M4_INTEGRATION_CONTRACT.md) | M3/M4 跨模块交接、集成顺序与验收边界 | 协作基线快照；需对照当前代码和 Issue |
+| [M4_COMMERCE_RECONCILIATION_FIXTURES.md](M4_COMMERCE_RECONCILIATION_FIXTURES.md) | 委员会投资、制作费、制作成本、BD 与非 BD 分账对账 | 人工构造样例，不是收益预测 |
+| [M6_FRONTEND_ACCEPTANCE_2026-11-28.md](M6_FRONTEND_ACCEPTANCE_2026-11-28.md) | 四场景接入、默认入口和浏览器验收 | 含 2026-12-01 主线更新；早期测试数字仍只对应原测试时点 |
+| [M2_INTEGRATION_CHECKLIST.md](M2_INTEGRATION_CHECKLIST.md)、[M2_INTEGRATION_REVIEW.md](M2_INTEGRATION_REVIEW.md) | 早期 M2 集成检查材料 | 基线为 2026-11-22/23，属于历史工作底稿，不作为现行集成清单 |
+| [FRONTEND_WP10_PROTOTYPE.md](FRONTEND_WP10_PROTOTYPE.md) | WP10 展示原型说明 | 历史原型入口，不代表默认 V4 Workbench |
 
-## 决定的写法与文档检查
+### 4.3 事件系统
 
-规则内容继续写进 [决定登记册](DECISION_LOG.md) 的 `DEC-*` 条目；组织方式、流程和契约级决定写进 [decisions/](decisions/INDEX.md) 的 `ADR-*` 文件：
+- [EVENT_MODULE_DESIGN.md](EVENT_MODULE_DESIGN.md)：事件模块设计和领域边界。
+- [EVENT_CONTENT_PIPELINE.md](EVENT_CONTENT_PIPELINE.md)：事件内容从编写到校验、入库的流程。
+- [EVENT_CONTENT_GUIDE.md](EVENT_CONTENT_GUIDE.md)：内容协作者填写指南；字段 schema 以当前代码和验证器为准。
+- [EVENT_ESCALATION.md](EVENT_ESCALATION.md)：事件限时升级专项记录。
+- [EVENT_TERMINAL_SETTLEMENT.md](EVENT_TERMINAL_SETTLEMENT.md)：终局 pending 事件结清专项记录。
+- [EVENT_VENDOR_ORCHESTRATION.md](EVENT_VENDOR_ORCHESTRATION.md)：事件应急外包与 Vendor 合同链专项记录。
 
-1. 复制 [ADR 模板](templates/ADR_TEMPLATE.md)，写明背景、决定、后果、被否决方案与来源，状态从 `proposed` 开始。
-2. 负责人确认后改为 `accepted`，正文冻结；后续变更新建 ADR，用 `supersedes` 指向旧文件。
-3. 研究文件与审查文件只写证据和建议，不声明规则已变更。
-4. 提交前运行 `npm run check:docs`，检查决定字段、ADR 编号、`canonical_for` 唯一性和本地链接；CI 会在改动 `docs/` 时自动执行。
+## 5. 数值、经济与 M7 验证
 
-这套流程的取舍见 [ADR-0001](decisions/ADR-0001-decision-record-process.md)。
+| 文档 | 定位与使用边界 |
+|---|---|
+| [NUMERICAL_PARAMETERS_CATALOG.md](NUMERICAL_PARAMETERS_CATALOG.md) | 全系统参数盘点和标定查阅索引；列出参数不等于参数已批准或已实现 |
+| [CORE_BOTTLENECK_PRODUCTION_MODEL_2026-11-26.md](CORE_BOTTLENECK_PRODUCTION_MODEL_2026-11-26.md) | 生产瓶颈与经济统一模型草案；即使带 canonical_for 元数据，status=draft 仍表示未冻结 |
+| [NUMERICAL_ANCHORS_BASELINE_2026-11-25.md](NUMERICAL_ANCHORS_BASELINE_2026-11-25.md) | 已有数值锚点汇总；不新增规则、不冻结待标定参数 |
+| [ECONOMY_NUMERICAL_BASELINE_AND_STAGE_GATES_2026-11-26.md](ECONOMY_NUMERICAL_BASELINE_AND_STAGE_GATES_2026-11-26.md) | 归一化货币、人日模型和阶段分工的早期参考草案 |
+| [TV_STANDARD_CAPACITY_ECONOMY_LINKAGE_2026-11-26.md](TV_STANDARD_CAPACITY_ECONOMY_LINKAGE_2026-11-26.md) | #63/#64 早期联合标定方向；文中 7,477 点是旧 placeholder，不是当前 TV 生产基准 |
+| [OPENING_4_STAFF_WAGE_OUTSOURCING_BOUNDARY_2026-11-26.md](OPENING_4_STAFF_WAGE_OUTSOURCING_BOUNDARY_2026-11-26.md) | 开局工资和外包价格边界建模题；待求解，不是冻结数值 |
+| [MONEY_SYSTEM_DRAFT_2026-11-26.md](MONEY_SYSTEM_DRAFT_2026-11-26.md)、[MONEY_SYSTEM_V1_1_DRAFT_2026-11-26.md](MONEY_SYSTEM_V1_1_DRAFT_2026-11-26.md) | 金钱体系候选方案；须与当前决策、Runtime 和 M7 模型核对 |
+| [V1_BALANCE_PROPOSAL.md](V1_BALANCE_PROPOSAL.md) | 早期平衡参考值，不代表当前参数或已经通过平衡测试 |
+| [ECONOMIC_SIMULATION_REPORT_V0.2.md](ECONOMIC_SIMULATION_REPORT_V0.2.md) 至 [V0.6](ECONOMIC_SIMULATION_REPORT_V0.6.md) | 旧模拟器分阶段实验记录；旧模型结果不代表当前多项目 V4 经营策略 |
 
-## 文档冲突与 Agent 决策
+M7 已于首版提交后恢复推进。验证前先确保 Runtime、TS Oracle、Fixture 和模拟器使用同一套公式、单位与周结算口径，再进行 520 周路径比较、策略支配性、随机性、操作负担和终局节奏验证。最新状态看 [PROGRESS.md](PROGRESS.md) 与 [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md)，不要直接沿用旧模拟报告结论。
 
-- 具体规则/契约/流程分别遵循 DECISION_LOG、DOMAIN_ARCHITECTURE、M0_CONTRACT_FREEZE 与 accepted ADR，不按文件更新时间简单排序。
-- 表述差异由执行者自行统一；明确过期副本按规范来源修正；两个现行正式决定实质冲突时才局部升级裁决。
-- 模块负责人负责本模块文档同步；总负责人只处理冻结规则、公共契约和跨模块实质冲突。执行细则见 [ADR-0004](decisions/ADR-0004-agent-decision-authority-and-local-blocking.md) 与 [ADR-0005](decisions/ADR-0005-document-conflict-resolution.md)。
+## 6. 研究、行业资料与系统审计
+
+### 6.1 研究入口
+
+- [研究资料总入口](research/README.md)：资料分类、研究流程和存放规则。
+- [研究成果目录](RESEARCH_CATALOG.md)：2026-11-24 研究/审计材料登记快照，不是实时任务列表。
+- [论文资料索引](research/papers/README.md)、[文献综述](research/papers/LITERATURE_REVIEW.md)、[论文精读笔记](research/papers/REVIEW_NOTES.md)。
+- [日本动画产业研究](INDUSTRY_RESEARCH.md)：现实产业资料和统计；其中的游戏启示属于研究建议，不自动成为参数。
+- [核心玩法架构研究](research/CORE_GAMEPLAY_ARCHITECTURE_RESEARCH.md)、[开罗游戏专项研究档案](research/KAIROSOFT_NARROW_RESEARCH_ARCHIVE_2026-11-24.md)、[补充研究档案](research/SUPPLEMENTARY_RESEARCH_ARCHIVE_2026-11-24.md)。
+- [可玩性研究与制作随机性提案](PLAYABILITY_RESEARCH_AND_RANDOMNESS.md)、[可玩性竞品研究](PLAYABILITY_COMPETITOR_RESEARCH_V0.1.md)、[玩法痛点专项研究计划](PLAYABILITY_FOCUSED_RESEARCH_AND_VALIDATION_2026-11-24.md)。
+- [开源项目借鉴调研](REFERENCE_PROJECT_REVIEW.md)、[开源项目源码深读](REFERENCE_SOURCE_REVIEW_ROUND2.md)、[参考项目与 V3 差距审查](REFERENCE_TO_V3_GAP_REVIEW.md)。
+
+### 6.2 历史系统审计
+
+以下审计保留各自的历史基线、证据和差异，不构成当前系统规则：
+
+- [作品与制作系统审计](WORKS_PRODUCTION_SYSTEM_AUDIT.md)。
+- [员工与组织系统审计](STAFF_ORG_AUDIT.md)。
+- [公司经营与成长系统审计](COMPANY_ECONOMY_GROWTH_AUDIT.md)。
+- [制作委员会与商业系统审计](COMMITTEE_BUSINESS_AUDIT.md)。
+- [架构评审材料](ARCHITECTURE_REVIEW_2026-11-24.md)。
+- [统一重构审查清单](UNIFIED_REBUILD_REVIEW_CHECKLIST_2026-11-24.md)。
+
+## 7. 决策、协作、团队交付和内容资产
+
+### 7.1 ADR 与治理
+
+- [ADR 索引](decisions/INDEX.md)。
+- [ADR-0001 决策记录流程](decisions/ADR-0001-decision-record-process.md)。
+- [ADR-0004 Agent 决策权与局部阻塞](decisions/ADR-0004-agent-decision-authority-and-local-blocking.md)。
+- [ADR-0005 文档权威与冲突处理](decisions/ADR-0005-document-conflict-resolution.md)。
+- [ADR、研究和审查模板](templates/)。
+
+### 7.2 团队与工程协作
+
+- [贡献指南](../CONTRIBUTING.md)：开发环境、分支、PR、测试和提交规范。
+- [团队异步协作约定](TEAM_ASYNC_COLLABORATION.md)：执行摘要；Agent 权限和文档冲突以 ADR-0004/0005 为准。
+- [开放式增量开发原则](OPEN_INCREMENTAL_DEVELOPMENT_POLICY.md)。
+- [工程变更治理](ENGINEERING_CHANGE_GOVERNANCE.md)。
+- [2026-11 重构复盘](REBUILD_RETROSPECTIVE_AND_WORKING_RULES_2026-11-25.md)：历史复盘；当前协作流程以 ADR 和现行政策为准。
+- [本轮分工记录](TEAM_PLAN.md)：V1 迁移时的分工快照；当前责任看 GitHub Issues/PR。
+- [模块交付物目录](TEAM_DELIVERABLES/)：协作产物与验收说明，不替代当前源码。
+
+### 7.3 素材与内容资产
+
+- [素材目录](ASSET_CATALOG.md) 与 [素材盘点快照](ASSET_INVENTORY_2026-11-24.md)。
+- [像素素材目录](../apps/web/public/assets/pixel/ASSET_CATALOG.md)。
+- [像素素材许可记录](../apps/web/public/assets/pixel/LICENSES/)；具体使用限制以素材包原始 License 文件为准。
+- [员工人物卡转化规范与宁世清样例](STAFF_CHARACTER_CARD_CONVERSION.md)：样例仍为候选内容，未因归档而自动进入运行时。
+- 事件目录、Fixture 和其他 JSON 内容以仓库中的 schema、验证脚本和测试为准。
+
+## 8. 历史文档与旧版本边界
+
+历史文档先保留，不为“整洁”而批量移动或删除。以下材料不再是新功能的默认开工依据：
+
+| 文档 | 历史定位 |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 旧 V2 工程架构；当前目标架构见 DOMAIN_ARCHITECTURE |
+| [DATA_MODEL.md](DATA_MODEL.md)、[API.md](API.md) | V3 历史数据与 API 契约；V4 以 M0 契约和 V4 数据字典为准 |
+| [CORE_GAMEPLAY_REBUILD_FRAMEWORK.md](CORE_GAMEPLAY_REBUILD_FRAMEWORK.md) | 2026-11-24 重构框架背景；后续规则和架构分别落在 DECISION_LOG / DOMAIN_ARCHITECTURE |
+| [CORE_GAMEPLAY_WORKSTREAM_BREAKDOWN_2026-11-24.md](CORE_GAMEPLAY_WORKSTREAM_BREAKDOWN_2026-11-24.md) | 早期 WP 拆分；当前依赖和任务状态以 Roadmap 与 Issues 为准 |
+| [DOMAIN_BOUNDARIES_AND_DATA_OWNERSHIP_DRAFT_2026-11-24.md](DOMAIN_BOUNDARIES_AND_DATA_OWNERSHIP_DRAFT_2026-11-24.md) | 已由 DOMAIN_ARCHITECTURE v1.3+ 取代的边界草案 |
+| [CORE_VALIDATOR_REFACTOR_DESIGN.md](CORE_VALIDATOR_REFACTOR_DESIGN.md) | 旧 V2/V3 校验器改造设计，不是 V4 校验器规范 |
+| [DESIGN_BACKLOG_2026-11-25.md](DESIGN_BACKLOG_2026-11-25.md) | 首轮建议归类与决策回填快照，不是当前任务队列 |
+| [PLAYABILITY_FOCUSED_RESEARCH_AND_VALIDATION_2026-11-24.md](PLAYABILITY_FOCUSED_RESEARCH_AND_VALIDATION_2026-11-24.md) | 已完成阶段的研究任务书，不是当前 M7 执行计划 |
+| [REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md](REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md) | 2026-11-24 仓库审查与迁移登记快照 |
+| [TEAM_PLAN.md](TEAM_PLAN.md) | 旧分工快照，不代表当前人员责任 |
+| [V1_GAP_REVIEW.md](V1_GAP_REVIEW.md) | 旧版本差距审查 |
+| [archive/reviews/](archive/reviews/) | 独立评审、全量复审和历史建议汇编 |
+| [research/](research/) | 研究、论文和证据档案，不自动升级为规则 |
+
+## 9. 仓库其他文档入口
+
+| 路径 | 内容 |
+|---|---|
+| [根目录 README](../README.md) | 项目介绍、当前状态和本地快速开始 |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | 环境、协作、分支、PR 和提交规范 |
+| [GitHub Issue 模板](../.github/ISSUE_TEMPLATE/) | Bug、功能请求和任务模板 |
+| [GitHub PR 模板](../.github/pull_request_template.md) | PR 自检与变更说明 |
+| [scripts/README.md](../scripts/README.md) | 构建、校验、审计、模拟和内容工具 |
+| [docs/evidence/](evidence/) | 日期化截图和验收证据；必须注明对应版本和场景 |
+| [apps/web/public/assets/](../apps/web/public/assets/) | 前端素材、素材包与许可文件 |
+
+## 10. 新增与修改文档的规则
+
+1. 玩法规则写入 DECISION_LOG；架构/契约更新到对应权威文件；流程和治理级变化采用 ADR；研究与审计只记录证据、分析和建议。
+2. 每份状态性文档写清状态、日期、分支/commit 基线和验证范围；草案不得使用会使读者误认为已冻结的措辞。
+3. 不重复抄写上位规则。必须摘要时标明“摘要/非权威”，并链接权威条目。
+4. 严格区分已决定、代码已接通、测试通过和里程碑验收完成。
+5. 不为目录整齐随意搬文件；移动前检查仓库内引用、Issue/PR 链接和外部共享链接。
+6. 不静默删除历史材料；被覆盖的规则或方案应注明替代来源和时间。
+7. 提交前运行 `npm run check:docs`；代码、契约或运行时行为有变化时，另运行对应 typecheck、测试、审计或浏览器验收。未运行的检查不得标成通过。
+
+---
+
+本索引只负责帮助读者找到正确资料。发生规则冲突时回到 DECISION_LOG；发生契约冲突时回到 M0 和 DOMAIN_ARCHITECTURE；发生实现状态冲突时回到当前 main 和可复现测试。

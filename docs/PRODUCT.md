@@ -1,6 +1,6 @@
 # 产品定位与玩法范围
 
-> 本文描述《动画制作委员会》的目标产品与已确认规则。核心决策登记见 [DECISION_LOG.md](DECISION_LOG.md)。设计确认不等于代码实现：当前运行代码与 V3 契约仍有旧单项目/五阶段边界，目标架构迁移状态见 [PROGRESS.md](PROGRESS.md)。
+> 本文描述《动画制作委员会》的目标产品定位、体验范围和非目标边界，不是具体机制或运行时实现的最高权威。玩法决策以 [DECISION_LOG.md](DECISION_LOG.md) 为准；目标领域结构见 [DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)；V4 状态与命令契约见 [M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)，字段级解释见 [DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md)。当前实现与阶段验收状态见 [PROGRESS.md](PROGRESS.md)。当前默认前端入口为 V4 Workbench，旧 V3 页面仅作为显式隔离入口保留。
 
 ## 产品定位
 
