@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { validateCard } from './lib/event-schema.mjs'
 import { generateCandidate, generateTemporary, refreshTemporary, scout as oracleScout, rotatePool, PURPOSE } from './lib/recruit-oracle.mjs'
-import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount } from './lib/market-oracle.mjs'
+import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount, generateProposal } from './lib/market-oracle.mjs'
 import { draw, hashText, Stream } from './lib/coordinate-random.mjs'
 import { finalQualityMilli } from './lib/quality-oracle.mjs'
 
@@ -3042,6 +3042,8 @@ test('M3 跨项目供应商竞争：周产能原子占用，终态后释放', ()
   state.company.week = 12
   state = addIdleSupervisor(state)
   state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_b', duration_weeks: 26 }).state
+  // #147：本场景手动管理供应商产能占用，关闭两项目的自动外购策略
+  for (const work of state.works) work.plan.outsourcing = 'none'
   state.suppliers[2].capacity_per_week = 20
   state.suppliers[2].speed = 100
   const itemA = findItem(state, 'work_01', 'ep01.inbetween')
@@ -6138,6 +6140,8 @@ function runTvEpisode(seed, config) {
 
   const started = startWork({ state, offer_id: offer.id, mode: 'contract' })
   state = started.state
+  // #147：该场景手动管理全部外包合同，显式关闭周结算自动外购策略
+  state.works[0].plan.outsourcing = 'none'
   const workId = started.work_id
   const initialHash = ok('hash_state', { state }).hash
   const earlyDelivery = call('deliver_work', { state, work_id: workId })
@@ -6546,4 +6550,263 @@ test('#142 主流程闭环：锁企划→招聘→开工→周推进→事件→
   assert.deepEqual(roundTrip.contracts, state.contracts)
   assert.deepEqual(roundTrip.finance.entries, state.finance.entries)
   assert.deepEqual(roundTrip.works, state.works)
+})
+
+// ==================== #145：原创草稿提供真实委员会候选 ====================
+
+const withReputation = (state, reputation) => {
+  const copy = JSON.parse(JSON.stringify(state))
+  copy.company.reputation = reputation
+  return copy
+}
+
+test('#145 原创草稿携带真实委员会候选（known 伙伴按渠道去重，同种子重放）', () => {
+  for (const seed of [42, 20261130]) {
+    const a = ok('create_custom_offer', {
+      state: withReputation(ok('initialize', { seed }).state, 150),
+      name: '候选测试A', source: 'manga', scale: 'tv', style: 'normal',
+    })
+    const b = ok('create_custom_offer', {
+      state: withReputation(ok('initialize', { seed }).state, 150),
+      name: '候选测试B', source: 'manga', scale: 'tv', style: 'normal',
+    })
+    // 初始伙伴全部 known 且渠道互异：候选 = 三个伙伴 id（顺序按 partners 遍历）
+    assert.deepEqual(a.state.market.custom_offer.committee_candidates,
+                     ['partner_tv', 'partner_stream', 'partner_pub'])
+    // 同种子重放：候选一致
+    assert.deepEqual(b.state.market.custom_offer.committee_candidates,
+                     a.state.market.custom_offer.committee_candidates)
+    assert.deepEqual(a.state.market.custom_offer.allowed_modes, ['committee'])
+  }
+})
+
+test('#145 非法候选拒绝且零变化；真实候选通过委员会模式原子立项', () => {
+  const state = ok('create_custom_offer', {
+    state: withReputation(ok('initialize', { seed: 42 }).state, 150),
+    name: '候选测试', source: 'manga', scale: 'tv', style: 'normal',
+  }).state
+  const hashBefore = ok('hash_state', { state }).hash
+
+  // 不存在的伙伴 → NOT_FOUND，状态哈希不变
+  const ghost = call('start_work', { state, offer_id: state.market.custom_offer.id, mode: 'committee',
+                                     percent: 10, committee_partner_ids: ['partner_tv', 'partner_ghost'] })
+  assert.ok(ghost.error)
+  assert.equal(ghost.error.code, 'NOT_FOUND')
+  assert.equal('state' in ghost, false)
+  assert.equal(ok('hash_state', { state }).hash, hashBefore)
+
+  // 不可合作状态（把 partner_pub 置 unavailable）→ MODE_NOT_ALLOWED，仍然零变化
+  const unavailable = JSON.parse(JSON.stringify(state))
+  unavailable.partners.find((p) => p.id === 'partner_pub').status = 'unavailable'
+  const blocked = call('start_work', { state: unavailable, offer_id: state.market.custom_offer.id, mode: 'committee',
+                                       percent: 10, committee_partner_ids: ['partner_pub'] })
+  assert.ok(blocked.error)
+  assert.equal(blocked.error.code, 'MODE_NOT_ALLOWED')
+
+  // 真实候选 → 原子立项：草稿槽清空、委员会成员与所选候选一致
+  const started = ok('start_work', { state, offer_id: state.market.custom_offer.id, mode: 'committee',
+                                     percent: 10, committee_partner_ids: ['partner_tv', 'partner_pub'] })
+  assert.ok(started.work_id)
+  assert.equal(started.state.market.custom_offer, null)
+  const committee = started.state.committees.find((c) => c.work_id === started.work_id)
+  assert.deepEqual(committee.members.map((m) => m.partner_id).sort(), ['partner_pub', 'partner_tv'])
+})
+
+// ==================== #146：外部提案生成与市场刷新 ====================
+
+test('#146 外部提案确定性生成，与 oracle 逐字段一致且占用不堆叠', () => {
+  const seed = 42
+  let state = ok('initialize', { seed }).state
+  let hit = null
+  for (let i = 0; i < 8 && !hit; i++) {
+    state = ok('advance_week', { state }).state
+    if (state.market.proposal) hit = JSON.parse(JSON.stringify(state.market.proposal))
+  }
+  assert.ok(hit, '8 周内应出现至少一次提案（seed 42 确定性）')
+  const currentWeek = state.company.week
+  assert.deepEqual(hit, generateProposal(seed, currentWeek, state.partners))
+
+  // 占用时刷新不重复堆叠：再推一周提案原样保留
+  state = ok('advance_week', { state }).state
+  assert.deepEqual(state.market.proposal, hit)
+
+  // 同种子重放：同路径得到同提案
+  let replay = ok('initialize', { seed }).state
+  for (let i = 0; i < currentWeek; i++) replay = ok('advance_week', { state: replay }).state
+  assert.deepEqual(replay.market.proposal, hit)
+})
+
+test('#146 提案采纳生成合法草稿并原子立项；拒绝清空槽位', () => {
+  const seed = 42
+  let state = ok('initialize', { seed }).state
+  state = ok('advance_week', { state }).state
+  state = ok('advance_week', { state }).state
+  assert.ok(state.market.proposal, '第 2 周应有提案（seed 42 确定性）')
+
+  // 采纳：草稿入自定槽、提案槽清空、draft_status=valid
+  const adopted = ok('adopt_proposal', { state })
+  assert.equal(adopted.state.market.proposal, null)
+  assert.equal(adopted.state.market.custom_offer.id, adopted.offer_id)
+  assert.equal(adopted.state.market.custom_offer.draft_status, 'valid')
+  assert.equal(adopted.state.market.custom_offer.origin, 'custom')
+
+  // 采纳的草稿用真实候选走委员会模式原子立项
+  const cands = adopted.state.market.custom_offer.committee_candidates
+  assert.ok(cands.length >= 1)
+  const started = ok('start_work', { state: adopted.state, offer_id: adopted.offer_id, mode: 'committee',
+                                     percent: 10, committee_partner_ids: cands.slice(0, 2) })
+  assert.ok(started.work_id)
+  assert.equal(started.state.market.custom_offer, null)
+
+  // 拒绝：提案槽清空，自定槽不受影响
+  let s2 = ok('initialize', { seed }).state
+  s2 = ok('advance_week', { state: s2 }).state
+  s2 = ok('advance_week', { state: s2 }).state
+  const rejected = ok('reject_proposal', { state: s2 })
+  assert.equal(rejected.state.market.proposal, null)
+  assert.equal(rejected.state.market.custom_offer, null)
+})
+
+// ==================== #147：WorkPlan 外包与加班进入真实周结算 ====================
+
+const buildStrategyState = (strategy, { overtime = false, balance } = {}) => {
+  let s = rich(ok('initialize', { seed: 20261130 }).state)
+  s = ok('dismiss_staff', { state: s, staff_id: 'staff_anim' }).state
+  s = ok('instantiate_work', { state: s, blueprint: tiny, work_id: 'work_plan', duration_weeks: 26 }).state
+  s = ok('assign_staff', { state: s, staff_id: 'staff_dir', work_id: 'work_plan' }).state
+  s = ok('set_work_plan', { state: s, work_id: 'work_plan',
+                            plan: { intensity: 'standard', focus: 'quality', outsourcing: strategy, overtime } }).state
+  // 夹具：上游 storyboard 置满，解锁可外包的 inbetween（tiny：work_total=100，deps storyboard）
+  const upstream = findItem(s, 'work_plan', 'ep01.storyboard')
+  upstream.work_done = upstream.work_total
+  if (balance !== undefined) {
+    // INV-16：调整余额必须同步调整期初资金（保持 期初 + 流水合计 == 余额）
+    const delta = balance - s.finance.balance
+    s.finance.opening_funds += delta
+    s.finance.balance = balance
+  }
+  return s
+}
+
+test('#147 加班开关影响产能、疲劳/士气与费用（周结算消费）', () => {
+  const normal = buildStrategyState('none')
+  const overtime = buildStrategyState('none', { overtime: true })
+  const rNormal = ok('advance_week', { state: normal }).report
+  const rOver = ok('advance_week', { state: overtime }).report
+
+  // 费用：加班补贴 = 本周制作费 × 500‰，未开加班为 0
+  assert.equal(rNormal.funds.costs.overtime, 0)
+  assert.equal(rOver.funds.costs.overtime, 60000 * 500 / 1000)
+  assert.equal(rOver.funds.costs.production, rNormal.funds.costs.production)
+
+  // 疲劳/士气：加班出活员工额外 +6 疲劳 / −4 士气
+  const dNormal = rNormal.staff.find((x) => x.staff_id === 'staff_dir')
+  const dOver = rOver.staff.find((x) => x.staff_id === 'staff_dir')
+  assert.equal(dNormal.overtime, false)
+  assert.equal(dOver.overtime, true)
+  assert.equal(dOver.fatigue, Math.min(100, dNormal.fatigue + 6))
+  assert.equal(dOver.morale, Math.max(0, dNormal.morale - 4))
+
+  // 产能：团队周产能 ×(1000+300)/1000，产出严格更多
+  assert.ok(dOver.produced > dNormal.produced,
+            `加班产出应更高: over=${dOver.produced} normal=${dNormal.produced}`)
+})
+
+test('#147 外包策略影响真实缺口、供应商容量与费用（gap_fill/aggressive）', () => {
+  // tiny 夹具：inbetween work_total=100，deps storyboard（已置满解锁）
+  // 剩余生产周 = 26 - (0+1) = 25 → required_pace = ceil(100/25) = 4；aggressive ×2 = 8
+  const rGap = ok('advance_week', { state: buildStrategyState('gap_fill') })
+  const rAgg = ok('advance_week', { state: buildStrategyState('aggressive') })
+
+  const sum = (report) => report.outsourcing_plan.reduce((total, c) => total + c.work_total, 0)
+  assert.equal(sum(rGap.report), 4)
+  assert.equal(sum(rAgg.report), 8)
+
+  // 两个策略都只从匹配专业的供应商处签约，合同进入状态并占用产能
+  for (const result of [rGap, rAgg]) {
+    assert.ok(result.state.contracts.length >= 1)
+    for (const contract of result.state.contracts) {
+      assert.equal(contract.status, 'active')
+      assert.equal(contract.work_id, 'work_plan')
+      const supplier = result.state.suppliers.find((s) => s.id === contract.supplier_id)
+      assert.ok(supplier.specialties.includes('animation'), '供应商专业必须匹配')
+      assert.equal(contract.fee_paid, contract.work_total * supplier.price_per_unit)
+    }
+    // 费用入账 outsourcing 流水
+    assert.ok(result.state.finance.entries.some((e) => e.category === 'outsourcing' && e.amount < 0))
+  }
+
+  // 合同下周真实交付（周报 outsourcing 回执）；延误按 reliability 掷签，数周内必然交付
+  let s2 = rGap.state
+  const autoIds = new Set(rGap.report.outsourcing_plan.map((c) => c.contract_id))
+  let delivered = false
+  for (let week = 0; week < 4 && !delivered; week++) {
+    while (s2.events.pending.length) {
+      const e = s2.events.pending[0]
+      s2 = ok('view_event', { state: s2, work_id: e.work_id, event_id: e.event_id }).state
+      const cur = s2.events.pending.find((x) => x.work_id === e.work_id && x.event_id === e.event_id)
+      s2 = ok('resolve_event', { state: s2, work_id: e.work_id, event_id: e.event_id, option_id: cur.options[0].id }).state
+    }
+    const next = ok('advance_week', { state: s2 })
+    s2 = next.state
+    delivered = next.report.outsourcing.some((o) => autoIds.has(o.contract_id) && o.result === 'normal' && o.points > 0)
+  }
+  assert.ok(delivered, '自动外包合同应在数周内真实交付')
+
+  // 同种子重放：相同路径两次推进哈希一致
+  const a = ok('advance_week', { state: buildStrategyState('gap_fill') }).state
+  const b = ok('advance_week', { state: buildStrategyState('gap_fill') }).state
+  assert.equal(ok('hash_state', { state: a }).hash, ok('hash_state', { state: b }).hash)
+})
+
+test('#147 现金不足时自动外包逐供应商降级跳过，整周仍原子提交', () => {
+  // 资金恰好覆盖刚性支出（工资+运营+制作费），不够支付 aggressive 的 8 点 × 3200 外包费
+  // staff_dir 238k + staff_ka 208k + staff_post 170k = 616k（staff_anim 已解雇）
+  const salary = 238000 + 208000 + 170000
+  const s = buildStrategyState('aggressive', { balance: salary + 30000 + 60000 + 5000 })
+  const result = ok('advance_week', { state: s })
+  assert.equal(result.report.outsourcing_plan.length, 0, '现金不足应跳过自动外包')
+  assert.equal(result.state.contracts.length, 0)
+  // 项目仍在制、状态合法、周正常推进
+  assert.equal(result.state.works[0].status, 'producing')
+  assert.equal(result.state.company.week, 1)
+})
+
+// ==================== #148：存档反序列化与核心不变量校验入口 ====================
+
+test('#148 validate_state：合法通过、损坏/旧版/非法拒绝、只读零副作用、往返哈希一致', () => {
+  const state = ok('initialize', { seed: 42 }).state
+
+  // 合法存档通过
+  assert.deepEqual(call('validate_state', { state }), { valid: true })
+
+  // 损坏输入：反序列化阶段即拒绝（字段类型非法）
+  const corruptType = JSON.parse(JSON.stringify(state))
+  corruptType.finance.balance = 'lots-of-money'
+  assert.equal(call('validate_state', { state: corruptType }).error.code, 'INVALID_INPUT')
+  const corruptShape = JSON.parse(JSON.stringify(state))
+  corruptShape.staff = 'not-an-array'
+  assert.equal(call('validate_state', { state: corruptShape }).error.code, 'INVALID_INPUT')
+
+  // 旧版存档拒绝（version != 4 → INV-01）
+  const legacy = JSON.parse(JSON.stringify(state))
+  legacy.version = 3
+  const legacyResult = call('validate_state', { state: legacy })
+  assert.equal(legacyResult.error.code, 'INVALID_STATE')
+  assert.ok(legacyResult.error.message.includes('INV-01'))
+
+  // 非法状态拒绝
+  const invalid = JSON.parse(JSON.stringify(state))
+  invalid.company.status = 'zombie'
+  const invalidResult = call('validate_state', { state: invalid })
+  assert.equal(invalidResult.error.code, 'INVALID_STATE')
+
+  // 只读入口：不返回状态、不改输入
+  const before = JSON.stringify(state)
+  call('validate_state', { state })
+  assert.equal(JSON.stringify(state), before)
+
+  // 合法往返：JSON 序列化往返后哈希一致
+  const roundTrip = JSON.parse(JSON.stringify(state))
+  assert.equal(ok('hash_state', { state }).hash, ok('hash_state', { state: roundTrip }).hash)
 })

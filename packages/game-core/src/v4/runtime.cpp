@@ -54,6 +54,15 @@ constexpr int kFatigueRestLoss = 4;
 constexpr int kExperienceThreshold = 20;
 constexpr int kQualityFactorMax = 1040;  // v0.5：质量均值 105 → 1040‰
 
+// #147：WorkPlan.overtime 周结算消费 [PLACEHOLDER]（数值待 #59 标定）：
+// 产能：团队周产能 ×(1000+kOvertimeBoostPermille)/1000；
+// 费用：本周该作品制作费的 kOvertimeCostPermille‰ 加收补贴；
+// 疲劳/士气：产出员工的额外疲劳/士气惩罚。
+constexpr int kOvertimeBoostPermille = 300;
+constexpr int kOvertimeCostPermille = 500;
+constexpr int kOvertimeFatigueGain = 6;
+constexpr int kOvertimeMoralePenalty = 4;
+
 // DEC-COMM-001/002、DEC-BD-001：六个常规商业窗口。
 // BD/DVD 公司所得固定为毛收入 50%；其余窗口按委员会成员渠道或外部代理开放。
 constexpr const char* kWindowBd = "bd_dvd";
@@ -920,12 +929,16 @@ constexpr int kDepositRegularPermille = 50;   // 非矩阵企划的既有普通�
 constexpr int kDepositIpPermille = 100;       // 非矩阵 IP 访问题材的既有定金
 constexpr int kDepositTvSmallPermille = 55;   // DEC-PROD-006：TV-小 5.5%
 constexpr int kFixtureExpiresWeek = 3;        // [PLACEHOLDER] fixture 目录到期周，待 #59 标定
+// #146：外部提案槽每周生成概率 [PLACEHOLDER]（待 #59/M7 标定）；purpose 见 purpose_proposal_gen。
+constexpr int kProposalChancePercent = 40;
 
 const char* const kOfferGenres[6] = {"action", "fantasy", "scifi", "daily", "idol", "sports"};
 // 非 TV 蓝图尚未注册；生成器暂只产出可立项的 TV 企划，规模词表仍保留给其他来源。
 const char* const kGeneratedOfferScales[1] = {"tv"};
 
 std::uint32_t purpose_offer_gen() { return kernel::hash_text("offer_gen"); }
+// #146：外部提案槽的抽取 purpose，与 scripts/lib/market-oracle.mjs 的 PURPOSE.proposal_gen 同名同值。
+std::uint32_t purpose_proposal_gen() { return kernel::hash_text("proposal_gen"); }
 
 int episode_count_of_scale(const std::string& scale) {
     if (scale == "short") return 1;
@@ -984,6 +997,72 @@ Json generate_offer(std::uint32_t seed, int week, int index, const std::string& 
                 {"deposit_paid", 0}};
 }
 
+// #146：外部提案生成（weekly_market_step 消费）。字段形状与 create_custom_offer 的原创草稿一致，
+// 采纳后可直接走 start_work 委员会模式；规模/预算沿用草稿基线，[PLACEHOLDER] 内容样本待 #59 标定。
+// 坐标：stream=market，purpose=hash('proposal_gen')，候选内子坐标 k（k=0..7）。
+Json generate_proposal(std::uint32_t seed, int week, const Json& partners) {
+    const auto sub = [&](int k) {
+        return kernel::draw(seed, week, kernel::Stream::market, purpose_proposal_gen(), static_cast<std::uint32_t>(k));
+    };
+    const std::string genre = kOfferGenres[sub(1) % 6];
+    const char* const kProposalScales[4] = {"ova", "short", "tv", "movie"};
+    const std::string scale = kProposalScales[sub(2) % 4];
+    const char* const kProposalSources[4] = {"manga", "light_novel", "game", "original"};
+    const std::string source = kProposalSources[sub(3) % 4];
+    const char* const kProposalStyles[3] = {"normal", "meme", "ai"};
+    const std::string style = kProposalStyles[sub(4) % 3];
+    const std::int64_t budget = draft_budget(scale);
+    const int weeks = draft_weeks(scale);
+    const auto potential = [budget](int permille) { return budget * permille / 1000; };
+    Json committee_candidates = Json::array();
+    std::set<std::string> proposal_channels;
+    for (const auto& partner : partners) {
+        if (!partner.is_object() || partner.value("status", std::string{}) != "known") continue;
+        if (!partner.contains("channels") || !partner.at("channels").is_array() || partner.at("channels").empty()) continue;
+        if (proposal_channels.insert(partner.at("channels").front().get<std::string>()).second) {
+            committee_candidates.push_back(partner.at("id"));
+        }
+    }
+    return Json{{"id", "proposal_" + hex32(purpose_proposal_gen()) + "_" + std::to_string(week)},
+                {"name", genre + "_proposal_" + std::to_string(week)},
+                {"source", source},
+                {"scale", scale},
+                {"style", style},
+                {"genre", "original"},
+                {"origin", "custom"},
+                {"draft_status", "pending"},
+                {"created_week", week},
+                {"contract_budget", budget},
+                {"duration_weeks", weeks},
+                {"target_quality", 70},
+                {"audience_base", 0},
+                {"commercial_potential", 0},
+                {"blueprint_id", "tv_standard"},
+                {"episode_count", 10},
+                {"workload_scale_permille", 1000},
+                {"deposit_basis", budget},
+                {"deposit_rate_permille", kDepositRegularPermille},
+                {"deposit_amount", (budget / 1000) * kDepositRegularPermille +
+                                   (budget % 1000) * kDepositRegularPermille / 1000},
+                {"expires_week", kMaxWeek},
+                {"locked_until", nullptr},
+                {"lock_used", false},
+                {"deposit_paid", 0},
+                {"channel_potentials", Json{{"domestic_streaming", potential(2000)},
+                                            {"overseas", potential(1200)},
+                                            {"merchandise", potential(1000)},
+                                            {"music", potential(500)},
+                                            {"tv", potential(500)},
+                                            {"bd_dvd", potential(400)}}},
+                {"channels_baseline", Json::array({"domestic_streaming"})},
+                {"allowed_modes", Json::array({"committee"})},
+                {"committee_candidates", committee_candidates},
+                {"min_reputation", 0},
+                {"required_works", Json::array()},
+                {"development_fee", 0},
+                {"rules_status", "placeholder"}};
+}
+
 // 定金档位由来源分类决定（玩家不可切换）；基数取生成时固定的 deposit_basis，
 // 后续预算调整不追溯。先除后乘，避免大基数在乘法阶段溢出；整数千分比向下取整。
 std::int64_t offer_deposit_amount(const Json& offer) {
@@ -1030,7 +1109,7 @@ bool offer_in_lock(const Json& offer, int week) {
 
 // 周结算市场步（开局边界）：先释放到期锁定（定金不退），再自然过期（锁定期内受保护），
 // 最后补满空槽——不是清空重抽，存活企划逐字段不变。
-Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int reputation) {
+Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int reputation, const Json& partners) {
     Json next = market;
     Json slots = Json::array();
     if (market.contains("slots") && market.at("slots").is_array()) {
@@ -1054,6 +1133,16 @@ Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int re
     }
     next["slots"] = std::move(slots);
     next["refresh_week"] = week;
+    // #146：外部提案槽——占用时保留既有提案（不重复堆叠）；空槽按坐标确定性抽取，
+    // 未命中时显式落 nullptr（"本周期无提案"）。采纳/拒绝命令复用既有语义。
+    if (!market.contains("proposal") || !market.at("proposal").is_object()) {
+        const std::uint32_t roll = kernel::draw(seed, week, kernel::Stream::market, purpose_proposal_gen(), 0);
+        if (static_cast<int>(roll % 100) < kProposalChancePercent) {
+            next["proposal"] = generate_proposal(seed, week, partners);
+        } else {
+            next["proposal"] = nullptr;
+        }
+    }
     return next;
 }
 
@@ -4563,7 +4652,12 @@ std::string hire_temporary(const std::string& input) {
 }
 
 Json sign_outsource_internal(GameState& state, const std::string& work_id, const std::string& item_id,
-                             const std::string& supplier_id, std::int64_t requested, const std::string& mode) {
+                             const std::string& supplier_id, std::int64_t requested, const std::string& mode,
+                             bool validate_after = true) {
+    // validate_after=false：周结算中途（阶段 5.5）使用。此时公司 week 尚未 +1，
+    // INV-11 等跨周 invariant 会把合法的中间态判红；跳过中途校验，
+    // 整周由 advance_week 的 post-validate 统一守护（失败整体回滚）。
+    // 注意：所有守卫错误都在改状态前返回，本开关不影响失败零变化语义。
     Project* work = find_work(state, work_id);
     if (work == nullptr) return error_body("NOT_FOUND", "项目不存在");
     if (work->status != "producing") return error_body("INVALID_PHASE", "项目必须处于 producing");
@@ -4677,8 +4771,10 @@ Json sign_outsource_internal(GameState& state, const std::string& work_id, const
         state.finance.balance -= fee_total;
     }
 
-    const auto errors = validate(state);
-    if (!errors.empty()) return error_body("INTERNAL_ERROR", "签约后状态非法: " + errors.front());
+    if (validate_after) {
+        const auto errors = validate(state);
+        if (!errors.empty()) return error_body("INTERNAL_ERROR", "签约后状态非法: " + errors.front());
+    }
     return Json{{"contract_id", contract_id},
                 {"work_id", work->id},
                 {"item_id", item->id},
@@ -4827,12 +4923,17 @@ std::string advance_week(const std::string& input) {
         }
         const int64_t operations_total = kernel::weekly_operations_cost();
         int64_t production_total = 0;
+        int64_t overtime_total = 0;
         for (const Project* work : ordered) {
             if (work->status != "producing") continue;
             if (assigned_count[work->id] == 0) continue;   // 没人做就不开工，也不计制作费
             production_total += kernel::weekly_production_cost(work->plan.intensity);
+            // #147：加班开关在周结算消费——加班费用随刚性支出一起预检，不足则整周失败。
+            if (work->plan.overtime) {
+                overtime_total += kernel::weekly_production_cost(work->plan.intensity) * kOvertimeCostPermille / 1000;
+            }
         }
-        const int64_t total_cost = salary_total + temporary_total + operations_total + production_total;
+        const int64_t total_cost = salary_total + temporary_total + operations_total + production_total + overtime_total;
         if (state.finance.balance < total_cost) {
             const int64_t gap = total_cost - state.finance.balance;
             // #120：破产是强制终局，不能因为还有 pending 就永久卡死。先按默认保守分支逐条结清，
@@ -4895,6 +4996,13 @@ std::string advance_week(const std::string& input) {
             const int64_t cost = kernel::weekly_production_cost(work->plan.intensity);
             spend("w" + std::to_string(week) + ".production." + work->id, work->id, "production", cost,
                   work->plan.intensity);
+            // #147：加班补贴随制作费入账，同 category=production 保证 INV-22 归因口径不变。
+            if (work->plan.overtime) {
+                const int64_t overtime_cost =
+                    kernel::weekly_production_cost(work->plan.intensity) * kOvertimeCostPermille / 1000;
+                spend("w" + std::to_string(week) + ".production." + work->id + ".overtime", work->id, "production",
+                      overtime_cost, "加班补贴 [PLACEHOLDER #147]");
+            }
         }
 
         // ---- 阶段 4：外包周交付先于社内生产；截止周仍未完成即失败并释放产能 ----
@@ -4919,6 +5027,7 @@ std::string advance_week(const std::string& input) {
 
         // ---- 阶段 5：项目生产推进与阶段切换 ----
         std::map<std::string, std::set<int>> experience_gains;
+        std::set<std::string> overtime_staff;   // #147：本周在加班项目上出活的员工
         for (Project* work : ordered) {
             if (work->status != "producing") continue;
 
@@ -4949,7 +5058,12 @@ std::string advance_week(const std::string& input) {
                 item_reports[item_id] = Json{{"item_id", item_id}, {"points", delta}, {"quality_gain", 0}};
             }
             if (!assigned.empty()) {
-                const int team_permille = kernel::team_capacity_permille(supervisor_switch);
+                int team_permille = kernel::team_capacity_permille(supervisor_switch);
+                // #147：加班开关提升团队周产能 [PLACEHOLDER 待 #59 标定]。
+                if (work->plan.overtime) {
+                    team_permille = team_permille * (1000 + kOvertimeBoostPermille) / 1000;
+                    for (const Staff* member : assigned) overtime_staff.insert(member->id);
+                }
                 const auto assignments = kernel::allocate(*work, assigned, team_permille);
 
                 for (const auto& assignment : assignments) {
@@ -5019,9 +5133,12 @@ std::string advance_week(const std::string& input) {
                 }
             }
             const int produced = produced_by_staff[member->id];
+            const bool overtime_assigned = overtime_staff.count(member->id) > 0;   // #147
             if (produced > 0) {
-                member->fatigue = clamp_int(member->fatigue + kFatigueWorkGain, 0, 100);
-                member->morale = clamp_int(member->morale - kMoraleWorkPenalty, 0, 100);
+                member->fatigue = clamp_int(member->fatigue + kFatigueWorkGain +
+                                                (overtime_assigned ? kOvertimeFatigueGain : 0), 0, 100);
+                member->morale = clamp_int(member->morale - kMoraleWorkPenalty -
+                                               (overtime_assigned ? kOvertimeMoralePenalty : 0), 0, 100);
             } else {
                 member->fatigue = clamp_int(member->fatigue - kFatigueRestLoss, 0, 100);
                 member->morale = clamp_int(member->morale + kMoraleRestGain, 0, 100);
@@ -5030,7 +5147,126 @@ std::string advance_week(const std::string& input) {
                 member->last_participation.reset();
             }
             staff_report.push_back(Json{{"staff_id", member->id}, {"produced", produced},
-                                        {"fatigue", member->fatigue}, {"morale", member->morale}});
+                                        {"fatigue", member->fatigue}, {"morale", member->morale},
+                                        {"overtime", overtime_assigned}});
+        }
+
+        // ---- 阶段 5.5：WorkPlan 外包策略（#147）——按工作项缺口确定性外购，合同下周开始交付 ----
+        // 消费 plan.outsourcing（none/gap_fill/aggressive）：每个可外包工作项的
+        // 周需求 pace = ceil(剩余量 / 剩余生产周)，aggressive ×2；
+        // 缺口 = pace − 本周已产出（社内+外包交付）− 已签合同周覆盖（weekly_cap）。
+        // 缺口 > 0 才外购：与既有手动外包合同协同，不重复堆叠（M3 外包周结算语义不变）。
+        // 供应商按 价格/单位 升序、id 兜底，逐个尝试 sign_outsource_internal；
+        // 现金不足或容量不足只跳过当前候选，不影响整周提交（已签约部分生效）。
+        Json outsourcing_plan = Json::array();
+        for (Project* work : ordered) {
+            if (work->status != "producing" || work->plan.outsourcing == "none") continue;
+            if (assigned_count[work->id] == 0) continue;
+            const int remaining_weeks = work->deadline_week - (week + 1);
+            if (remaining_weeks <= 0) continue;   // 本周已达截止：阶段 6 结算，不为已结项目外购
+
+            struct OutsourceNeed {
+                std::string item_id;
+                std::string ability;
+                std::int64_t remaining;
+                std::int64_t reserved;        // 同工作项 active 合同未交付量
+                std::int64_t committed;       // active 合同周覆盖（weekly_cap 合计）
+                std::int64_t produced;        // 本周已产出（社内+外包交付）
+                std::int64_t want;            // 本策略下计划外购量
+            };
+            std::vector<OutsourceNeed> needs;
+            walk_items(*work, [&](const WorkItem& item) {
+                const auto contract_episode = episode_id_of(*work, item.id);
+                if (!contract_episode || !item.outsourceable || item.is_gate) return;
+                if (!kernel::is_unlocked(*work, item)) return;
+                const std::int64_t remaining = static_cast<std::int64_t>(item.remaining());
+                if (remaining <= 0) return;
+                std::int64_t reserved = 0;
+                std::int64_t committed = 0;
+                for (const auto& contract : state.contracts) {
+                    if (!contract.is_object() || contract.value("status", std::string{}) != "active") continue;
+                    if (contract.value("work_id", std::string{}) == work->id &&
+                        contract.value("item_id", std::string{}) == item.id) {
+                        reserved += contract.at("work_total").get<std::int64_t>() -
+                                    contract.at("work_done").get<std::int64_t>();
+                        committed += contract.at("weekly_cap").get<std::int64_t>();
+                    }
+                }
+                const auto produced_it = week_start_progress.find(work->id);
+                const std::int64_t produced = produced_it == week_start_progress.end()
+                                                  ? 0
+                                                  : static_cast<std::int64_t>(item.work_done) -
+                                                        produced_it->second[item.id];
+                needs.push_back(OutsourceNeed{item.id, item.ability, remaining, reserved, committed,
+                                              produced < 0 ? 0 : produced, 0});
+            });
+            std::sort(needs.begin(), needs.end(), [](const OutsourceNeed& a, const OutsourceNeed& b) {
+                return a.item_id < b.item_id;
+            });
+            if (needs.empty()) continue;
+            const std::int64_t strategy_factor = work->plan.outsourcing == "aggressive" ? 2 : 1;
+            for (auto& need : needs) {
+                const std::int64_t pace = (need.remaining + remaining_weeks - 1) / remaining_weeks;
+                const std::int64_t gap = pace * strategy_factor - need.produced - need.committed;
+                need.want = gap > 0 ? gap : 0;
+                const std::int64_t room = need.remaining - need.reserved;
+                if (need.want > room) need.want = room;
+            }
+
+            // 供应商目录按 价格/单位 升序、id 兜底；容量占用按 active 合同 weekly_cap 汇总。
+            std::vector<const Json*> suppliers;
+            for (const auto& supplier : state.suppliers) {
+                if (supplier.is_object()) suppliers.push_back(&supplier);
+            }
+            std::sort(suppliers.begin(), suppliers.end(), [](const Json* a, const Json* b) {
+                const auto pa = a->at("price_per_unit").get<std::int64_t>();
+                const auto pb = b->at("price_per_unit").get<std::int64_t>();
+                if (pa != pb) return pa < pb;
+                return a->at("id").get<std::string>() < b->at("id").get<std::string>();
+            });
+            for (const auto& need : needs) {
+                if (need.want <= 0) continue;
+                for (const Json* supplier : suppliers) {
+                    if (state.company.week < supplier->at("unlocked_week").get<int>()) continue;
+                    bool specialty_ok = false;
+                    for (const auto& specialty : supplier->at("specialties")) {
+                        if (specialty.is_string() && specialty.get<std::string>() == need.ability) specialty_ok = true;
+                    }
+                    if (!specialty_ok) continue;
+                    std::int64_t used = 0;
+                    for (const auto& contract : state.contracts) {
+                        if (!contract.is_object() || contract.value("status", std::string{}) != "active") continue;
+                        if (contract.value("supplier_id", std::string{}) == supplier->at("id").get<std::string>()) {
+                            used += contract.at("weekly_cap").get<std::int64_t>();
+                        }
+                    }
+                    const std::int64_t available =
+                        supplier->at("capacity_per_week").get<std::int64_t>() - used;
+                    if (available <= 0) continue;
+                    const Json result = sign_outsource_internal(state, work->id, need.item_id,
+                                                                supplier->at("id").get<std::string>(),
+                                                                need.want, "normal", false);
+                    if (!result.contains("error")) {
+                        outsourcing_plan.push_back(Json{{"work_id", work->id},
+                                                        {"item_id", need.item_id},
+                                                        {"strategy", work->plan.outsourcing},
+                                                        {"supplier_id", supplier->at("id")},
+                                                        {"contract_id", result.at("contract_id")},
+                                                        {"work_total", need.want},
+                                                        {"weekly_cap", result.at("weekly_cap")},
+                                                        {"fee_total", result.at("fee_total")}});
+                        break;   // 本工作项已签出，换下一个
+                    }
+                    const std::string code = result.at("error").value("code", std::string{});
+                    if (code == "INTERNAL_ERROR") {
+                        // 签约后状态校验失败属于核心缺陷，不能静默换供应商继续（失败零变化原则）。
+                        return fail_stage(5, "INTERNAL_ERROR", "阶段 5.5 自动外包签约后状态非法: " +
+                                                                    result.at("error").value("message", std::string{}));
+                    }
+                    if (code == "INVALID_PHASE" || code == "DEPENDENCY_UNMET" || code == "NOT_FOUND") break;
+                    // INSUFFICIENT_FUNDS / CAPACITY_EXCEEDED / 剩余周数不足：尝试下一个供应商
+                }
+            }
         }
 
         // ---- 阶段 6：商业窗口、完成与交付收入 ----
@@ -5120,7 +5356,7 @@ std::string advance_week(const std::string& input) {
         state.recruitment.pool = rotate_pool(state.recruitment.pool, state.recruitment.free_pool,
                                              state.seed, next_week);
         refresh_temporary_slot(state, next_week);
-        state.market = weekly_market_step(state.market, state.seed, next_week, state.company.reputation);
+        state.market = weekly_market_step(state.market, state.seed, next_week, state.company.reputation, state.partners);
 
         // ---- 阶段 8：随机事件抽取与周数 +1 ----
         // 每个 producing 项目各自至多一条；已有待处理事件的项目不再追加。
@@ -5158,6 +5394,7 @@ std::string advance_week(const std::string& input) {
         Json report = Json{{"week", week},
                            {"works", works_report},
                            {"outsourcing", outsource_report},
+                           {"outsourcing_plan", outsourcing_plan},
                            {"staff", staff_report},
                            {"settlements", settlements},
                            {"events", events_report},
@@ -5166,7 +5403,8 @@ std::string advance_week(const std::string& input) {
                                           {"costs", Json{{"salary", salary_total},
                                                          {"temporary", temporary_total},
                                                          {"operations", operations_total},
-                                                         {"production", production_total}}}}}};
+                                                         {"production", production_total},
+                                                         {"overtime", overtime_total}}}}}};
         return encode(Json{{"state", state}, {"report", report}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));

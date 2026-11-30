@@ -958,6 +958,48 @@
       "overseas",
       "tv"
     ],
+    "state.market.proposal": [
+      "allowed_modes",
+      "audience_base",
+      "blueprint_id",
+      "channel_potentials",
+      "channels_baseline",
+      "commercial_potential",
+      "committee_candidates",
+      "contract_budget",
+      "created_week",
+      "deposit_amount",
+      "deposit_basis",
+      "deposit_paid",
+      "deposit_rate_permille",
+      "development_fee",
+      "draft_status",
+      "duration_weeks",
+      "episode_count",
+      "expires_week",
+      "genre",
+      "id",
+      "lock_used",
+      "locked_until",
+      "min_reputation",
+      "name",
+      "origin",
+      "required_works",
+      "rules_status",
+      "scale",
+      "source",
+      "style",
+      "target_quality",
+      "workload_scale_permille"
+    ],
+    "state.market.proposal.channel_potentials": [
+      "bd_dvd",
+      "domestic_streaming",
+      "merchandise",
+      "music",
+      "overseas",
+      "tv"
+    ],
     "state.partners[].history[]": [
       "delta",
       "reason",
@@ -1059,6 +1101,7 @@
       "events",
       "funds",
       "outsourcing",
+      "outsourcing_plan",
       "settlements",
       "staff",
       "week",
@@ -1081,6 +1124,7 @@
     ],
     "report.funds.costs": [
       "operations",
+      "overtime",
       "production",
       "salary",
       "temporary"
@@ -1099,6 +1143,7 @@
     "report.staff[]": [
       "fatigue",
       "morale",
+      "overtime",
       "produced",
       "staff_id"
     ],
