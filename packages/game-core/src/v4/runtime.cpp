@@ -3827,7 +3827,6 @@ bool advance_outsourcing(GameState& state, int week, Json& log, std::string& err
             error = "外包工作项分配溢出: " + item_id;
             return false;
         }
-        }
         // 外包交付同样要写质量：供应商 quality 作为样本，通道与社内同构。
         // 不写质量会让"72% 的活由协力完成"在作品分里完全消失，v0.5 的质量线就永远够不到。
         const std::string stage_key = stage_key_of(*owner, item_id);
