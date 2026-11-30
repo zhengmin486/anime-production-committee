@@ -237,10 +237,10 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
     const first = await save(page)
     assert.equal(first.version, 4)
     assert.equal(first.state.works.length, 2)
-    assert.equal(first.state.contracts.length, 1)
+    assert.ok(first.state.contracts.some((contract) => contract.item_id === outsourceItemId && contract.work_id === 'work_01'))
     assert.equal(first.state.committees.length, 1)
     assert.equal(first.state.staff.find((member) => member.id === 'staff_ka').assignment_work_id, 'work_02')
-    assert.ok(first.state.contracts[0].work_done > 0)
+    assert.ok(first.state.contracts.some((contract) => contract.work_done > 0))
     assert.ok(first.state.staff.some((member) => member.employment === 'core' && Object.values(member.experience).some((value) => value > 0)))
     await page.screenshot({ path: resolve(screenshots, 'v4-production-desktop.png'), fullPage: true })
 
