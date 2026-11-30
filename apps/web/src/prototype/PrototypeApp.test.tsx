@@ -326,7 +326,7 @@ describe('v4 四场景接入', () => {
     expect(within(drawer).getAllByText(/工资/).length).toBeGreaterThan(0)
     expect(within(drawer).getAllByText(/运营/).length).toBeGreaterThan(0)
     expect(within(drawer).getAllByText(/制作费/).length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: '查看公司现金' })).toHaveTextContent('¥183,124,000')
+    expect(screen.getByRole('button', { name: '查看公司现金' })).toHaveTextContent('¥182,954,000')
   })
 
   it('未查看事件阻塞推进，查看不处理状态，确认选项才移除事件', async () => {

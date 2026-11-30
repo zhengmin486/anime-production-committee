@@ -51,7 +51,7 @@ constexpr int kMoraleWorkPenalty = 2;
 constexpr int kMoraleRestGain = 1;
 constexpr int kFatigueWorkGain = 8;
 constexpr int kFatigueRestLoss = 4;
-constexpr int kExperienceThreshold = 20;
+constexpr int kFounderPotentialHeadroom = 15;
 constexpr int kQualityFactorMax = 1040;  // v0.5：质量均值 105 → 1040‰
 
 // #147：WorkPlan.overtime 周结算消费 [PLACEHOLDER]（数值待 #59 标定）：
@@ -169,6 +169,7 @@ bool is_profession(const std::string& role) {
 
 // 前向声明：validate() 在辅助函数定义之前使用。
 const Json* find_partner(const GameState& state, const std::string& partner_id);
+int reputation_tier(std::int64_t reputation);
 
 std::uint64_t fnv1a64(const std::string& text) {
     std::uint64_t hash = 1469598103934665603ULL;
@@ -326,6 +327,8 @@ bool instantiate(const Json& blueprint, const std::string& work_id, int opened_w
 
 // 必填字段检查：from_json 的默认值会把"缺字段的坏存档"读成"合法但错误的状态"，
 // 所以命令入口先确认结构，再交给反序列化。缺失一律 INVALID_INPUT，不落库、不静默修复。
+std::array<int, kAbilityCount> contributor_abilities_from_json(const Json& value);
+
 GameState decode_state(const Json& request) {
     if (!request.contains("state") || !request.at("state").is_object()) {
         throw Json::type_error::create(302, "state 必须是对象", nullptr);
@@ -384,6 +387,10 @@ GameState decode_state(const Json& request) {
     require(state.at("company"), "id", "company");
     require(state.at("company"), "week", "company");
     require(state.at("company"), "status", "company");
+    if (state.at("company").contains("facility_expansion_level") &&
+        !state.at("company").at("facility_expansion_level").is_number_integer()) {
+        throw Json::type_error::create(302, "company.facility_expansion_level 必须是整数", nullptr);
+    }
     require(state.at("finance"), "opening_funds", "finance");
     require(state.at("finance"), "balance", "finance");
     require(state.at("finance"), "entries", "finance");
@@ -523,6 +530,31 @@ GameState decode_state(const Json& request) {
         if (!work.at("supervisor_staff_id").is_null() && !work.at("supervisor_staff_id").is_string()) {
             throw Json::type_error::create(302, "works[].supervisor_staff_id 必须是字符串或 null", nullptr);
         }
+        require(work, "contributor_snapshots", "works[]");
+        if (!work.at("contributor_snapshots").is_array()) {
+            throw Json::type_error::create(302, "works[].contributor_snapshots 必须是数组", nullptr);
+        }
+        for (const auto& snapshot : work.at("contributor_snapshots")) {
+            for (const char* key : {"id", "name", "role"}) require(snapshot, key, "works[].contributor_snapshots[]");
+            const bool has_employment = snapshot.contains("employment");
+            const bool has_abilities = snapshot.contains("abilities");
+            const bool has_supervisor = snapshot.contains("is_supervisor");
+            if (has_employment != has_abilities || has_employment != has_supervisor) {
+                throw Json::type_error::create(302, "works[].contributor_snapshots[] 详情必须完整出现", nullptr);
+            }
+            for (const auto& field : snapshot.items()) {
+                const std::string& key = field.key();
+                if (key != "id" && key != "name" && key != "role" && key != "employment"
+                    && key != "abilities" && key != "is_supervisor") {
+                    throw Json::type_error::create(302, "works[].contributor_snapshots[] 含未知字段: " + key, nullptr);
+                }
+            }
+            if (has_employment && (!snapshot.at("employment").is_string() || !snapshot.at("abilities").is_object()
+                || !snapshot.at("is_supervisor").is_boolean())) {
+                throw Json::type_error::create(302, "works[].contributor_snapshots[] 详情类型无效", nullptr);
+            }
+            if (has_abilities) contributor_abilities_from_json(snapshot.at("abilities"));
+        }
         require(work, "common", "works[]");
         require(work, "episodes", "works[]");
         require(work.at("common"), "items", "works[].common");
@@ -606,6 +638,28 @@ bool designate_supervisor(GameState& state, Project& work) {
     return true;
 }
 
+Json staff_abilities_json(const std::array<int, kAbilityCount>& values) {
+    Json out = Json::object();
+    for (int i = 0; i < kAbilityCount; ++i) out[kAbilities[static_cast<std::size_t>(i)]] = values[static_cast<std::size_t>(i)];
+    return out;
+}
+
+std::array<int, kAbilityCount> contributor_abilities_from_json(const Json& value) {
+    std::array<int, kAbilityCount> abilities{};
+    for (int i = 0; i < kAbilityCount; ++i) {
+        const auto& key = kAbilities[static_cast<std::size_t>(i)];
+        if (!value.contains(key) || !value.at(key).is_number_integer()) {
+            throw Json::type_error::create(302, "works[].contributor_snapshots[].abilities 必须包含六个整数维度", nullptr);
+        }
+        abilities[static_cast<std::size_t>(i)] = value.at(key).get<int>();
+    }
+    return abilities;
+}
+
+ContributorSnapshot snapshot_staff(const Staff& member, bool is_supervisor) {
+    return ContributorSnapshot{member.id, member.name, member.role, member.employment, member.abilities, is_supervisor};
+}
+
 // 调离监督时的原子 Swap/Replace（§14.8）：当场找到替补才放行，否则关键岗位锁定。
 // 只在员工确实被指派在本项目上时才触发——挂岗但未被指派属兼任，不构成从本项目调离。
 bool replace_supervisor_post(GameState& state, const std::string& work_id, const std::string& leaving_staff_id) {
@@ -619,9 +673,14 @@ bool replace_supervisor_post(GameState& state, const std::string& work_id, const
         if (leaving == nullptr || !leaving->assignment_work_id || *leaving->assignment_work_id != work.id) continue;
         const Staff* pick = pick_supervisor(state, work.id, leaving_staff_id);
         if (pick == nullptr) return false;
-        work.supervisor_staff_id = pick->id;
         Staff* replacement = find_staff(state, pick->id);
         if (replacement == nullptr) return false;
+        const auto known = std::find_if(work.contributor_snapshots.begin(), work.contributor_snapshots.end(),
+                                        [&leaving_staff_id](const ContributorSnapshot& entry) { return entry.id == leaving_staff_id; });
+        if (known == work.contributor_snapshots.end()) {
+            work.contributor_snapshots.push_back(snapshot_staff(*leaving, true));
+        }
+        work.supervisor_staff_id = replacement->id;
         replacement->assignment_work_id = work.id;
     }
     return true;
@@ -635,9 +694,9 @@ constexpr std::int64_t kScoutFee = 50000;          // [PLACEHOLDER]
 constexpr int kScoutCount = 1;                     // [PLACEHOLDER]
 constexpr int kScoutWindowWeeks = 2;               // [PLACEHOLDER] 讨论范围 1–2 周
 constexpr int kPoolCap = 6;                        // [PLACEHOLDER] 常规池上限
-constexpr int kRotateCount = 2;
+constexpr int kRotateCount = 2;                     // [PLACEHOLDER] 每周部分轮换数
 constexpr int kReappearCooldownWeeks = 2;          // [PLACEHOLDER] 被换下后回自由池的冷却周数
-constexpr std::size_t kFreePoolCap = 8;            // [PLACEHOLDER] 自由池上限，超出丢最旧的                    // [PLACEHOLDER] 每周部分轮换数
+constexpr std::size_t kFreePoolCap = 8;            // [PLACEHOLDER] 自由池写回上限，超出丢最旧的
 constexpr int kSsrRate = 30;                       // [PLACEHOLDER] 千分比
 constexpr int kSrRate = 150;                       // [PLACEHOLDER] 千分比
 constexpr int kPitySr = 10;                        // [PLACEHOLDER] 未冻结
@@ -645,8 +704,6 @@ constexpr int kPitySsr = 50;                       // [PLACEHOLDER] 未冻结
 constexpr int kSigningFeePerAbility = 1000;        // [PLACEHOLDER]
 constexpr int kSalaryBase = 20000;                 // [PLACEHOLDER]
 constexpr int kSalaryPerPrimary = 300;             // [PLACEHOLDER]
-// 设施扩建尚未实现，当前采用 #63 已确认的开局正式编制。
-constexpr int kCoreStaffCapacityBase = 4;
 
 constexpr const char* kTalentArchetypes[8] = {"burst_drain", "steady_floor", "mentor_boost", "team_smooth",
                                               "fast_push", "deadline_calm", "slow_polish", "genre_specialist"};
@@ -870,8 +927,7 @@ Recruitment initial_recruitment(std::uint32_t seed) {
 }
 
 int core_staff_capacity(const GameState& state) {
-    (void)state;   // 设施等级与升级触发尚未实现，暂按开局编制 4 人执行。
-    return kCoreStaffCapacityBase;
+    return kernel::core_staff_capacity(state.company.facility_expansion_level);
 }
 
 int core_staff_count(const GameState& state) {
@@ -1188,6 +1244,19 @@ bool archive_add(std::int64_t& total, std::int64_t amount) {
     return true;
 }
 
+bool archive_subtract(std::int64_t& total, std::int64_t amount) {
+    if (amount < 0 || total < std::numeric_limits<std::int64_t>::min() + amount) return false;
+    total -= amount;
+    return true;
+}
+
+bool checked_add(std::int64_t& total, std::int64_t amount) {
+    if ((amount > 0 && total > std::numeric_limits<std::int64_t>::max() - amount)
+        || (amount < 0 && total < std::numeric_limits<std::int64_t>::min() - amount)) return false;
+    total += amount;
+    return true;
+}
+
 std::string archive_rating_of(int score) {
     if (score >= 85) return "S";
     if (score >= 75) return "A";
@@ -1398,7 +1467,8 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
         error("INV-22 archive.works[].finance_summary.bd_revenue 与根字段不一致: " + id);
         return false;
     }
-    if (!finance.at("profit").is_number_integer() || finance.at("bd_revenue").get<std::int64_t>() > finance.at("commercial_share").get<std::int64_t>()) {
+    if (!archive_integer(finance.at("profit"), std::numeric_limits<std::int64_t>::min())
+        || finance.at("bd_revenue").get<std::int64_t>() > finance.at("commercial_share").get<std::int64_t>()) {
         error("INV-22 archive.works[].finance_summary.profit/bd_revenue 非法: " + id);
         return false;
     }
@@ -1430,7 +1500,11 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
         return false;
     }
     auto company_total = commercial_share;
-    if (costs_sum != total_costs || finance.at("profit").get<std::int64_t>() != contract_received - contract_refund - investment_paid - total_costs
+    auto expected_profit = contract_received;
+    const bool profit_matches = archive_subtract(expected_profit, contract_refund)
+        && archive_subtract(expected_profit, investment_paid) && archive_subtract(expected_profit, total_costs)
+        && finance.at("profit").get<std::int64_t>() == expected_profit;
+    if (costs_sum != total_costs || !profit_matches
         || !archive_add(company_total, success_reward) || company_total != record.at("company_received").get<std::int64_t>()) {
         error("INV-22 archive.works[].finance_summary 对账失败: " + id);
         return false;
@@ -1615,8 +1689,18 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
     if (!team.is_array()) { error("INV-22 archive.works[].team 必须是数组"); return false; }
     std::set<std::string> team_ids;
     for (const auto& member : team) {
-        if (!archive_exact_fields(member, {"id", "name", "role"}) || !archive_text(member.at("id")) || !archive_text(member.at("name"))
-            || !archive_text(member.at("role"))
+        const bool has_employment = member.is_object() && member.contains("employment");
+        const bool has_abilities = member.is_object() && member.contains("abilities");
+        const bool has_supervisor = member.is_object() && member.contains("is_supervisor");
+        const bool unknown_field = member.is_object() && std::any_of(member.items().begin(), member.items().end(), [](const auto& field) {
+            const std::string& key = field.key();
+            return key != "id" && key != "name" && key != "role" && key != "employment"
+                && key != "abilities" && key != "is_supervisor";
+        });
+        if (!member.is_object() || member.size() < 3 || member.size() > 6 || unknown_field
+            || !member.contains("id") || !member.contains("name") || !member.contains("role")
+            || (has_employment != has_abilities || has_employment != has_supervisor)
+            || !archive_text(member.at("id")) || !archive_text(member.at("name")) || !archive_text(member.at("role"))
             || (!one_of_text(member.at("role").get<std::string>(),
                 {"director", "scriptwriter", "animation_director", "key_animator", "animator", "production_manager", "postproduction"})
                 && !is_profession(member.at("role").get<std::string>()))
@@ -1624,9 +1708,308 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
             error("INV-22 archive.works[].team[] 非法或重复: " + id);
             return false;
         }
+        if (has_employment) {
+            if (!archive_text(member.at("employment"))
+                || !one_of_text(member.at("employment").get<std::string>(), {"core", "temporary"})
+                || !archive_exact_fields(member.at("abilities"),
+                    {"planning", "direction", "drawing", "animation", "management", "postproduction"})
+                || !member.at("is_supervisor").is_boolean()) {
+                error("INV-22 archive.works[].team[] 详情非法: " + id);
+                return false;
+            }
+            for (const char* ability : {"planning", "direction", "drawing", "animation", "management", "postproduction"}) {
+                if (!archive_integer(member.at("abilities").at(ability), 0, 100)) {
+                    error("INV-22 archive.works[].team[].abilities 越界: " + id);
+                    return false;
+                }
+            }
+        }
     }
     return archive_text(record.at("rules_status")) && record.at("rules_status") == "placeholder";
 }
+
+namespace {
+
+constexpr int kCompanyQualityPoints = 20;
+constexpr int kCompanyFinancePoints = 20;
+constexpr int kCompanyInfluencePoints = 15;
+constexpr int kCompanyAbilityPoints = 10;
+constexpr int kCompanyMaturityPoints = 5;
+constexpr int kCompanyTeamPoints = kCompanyAbilityPoints + kCompanyMaturityPoints;
+constexpr int kCompanyMaxPoints = kCompanyQualityPoints + kCompanyFinancePoints + kCompanyInfluencePoints + kCompanyTeamPoints;
+constexpr int kCompanyExperiencePerMaturityPoint = 200;
+constexpr int kCompanyMasterpieceScore = 90;
+constexpr int kCompanyPortfolioScore = 75;
+constexpr int kCompanyCommercialOpeningMultiple = 5;
+constexpr int kCompanyProfitOpeningMultiple = 2;
+constexpr int kCompanyInfluenceAchievementTier = 5;
+constexpr int kCompanyProductivityThreshold = 5;
+constexpr const char* kCompanyEndingLevels[5] = {"D", "C", "B", "A", "S"};
+
+int company_ending_level(const std::string& rating) {
+    for (int index = 0; index < 5; ++index) if (rating == kCompanyEndingLevels[index]) return index;
+    return 0;
+}
+
+int company_scaled_ratio(std::int64_t value, std::int64_t divisor, int maximum) {
+    if (divisor <= 0) return value >= 0 ? maximum : 0;
+    if (value <= 0) return 0;
+    const std::int64_t whole = value / divisor;
+    if (whole >= maximum) return maximum;
+    const std::int64_t remainder = value % divisor;
+    std::int64_t accumulated = 0;
+    int fraction = 0;
+    for (int step = 0; step < maximum && remainder > 0; ++step) {
+        if (accumulated >= divisor - remainder) {
+            accumulated -= divisor - remainder;
+            ++fraction;
+        } else {
+            accumulated += remainder;
+        }
+    }
+    return std::min(maximum, static_cast<int>(whole * maximum + fraction));
+}
+
+struct CommercialTotals {
+    std::int64_t total_projects = 0;
+    std::int64_t completed_projects = 0;
+    std::int64_t unfinished_projects = 0;
+    std::int64_t gross_revenue = 0;
+    std::int64_t company_revenue = 0;
+    std::int64_t project_profit = 0;
+};
+
+bool accumulate_commercial_record(const Json& record, CommercialTotals& totals) {
+    if (!checked_add(totals.total_projects, 1)) return false;
+    if (record.at("end_reason") != "aborted" && !record.at("forced").get<bool>()) {
+        if (!checked_add(totals.completed_projects, 1)) return false;
+    } else if (!checked_add(totals.unfinished_projects, 1)) {
+        return false;
+    }
+    return archive_add(totals.gross_revenue, record.at("commercial_revenue").get<std::int64_t>())
+        && archive_add(totals.company_revenue, record.at("finance_summary").at("commercial_share").get<std::int64_t>())
+        && checked_add(totals.project_profit, record.at("finance_summary").at("profit").get<std::int64_t>());
+}
+
+bool build_commercial_records(const GameState& state, Json& result) {
+    if ((state.finance.balance > 0 && state.finance.opening_funds < std::numeric_limits<std::int64_t>::min() + state.finance.balance)
+        || (state.finance.balance < 0 && state.finance.opening_funds > std::numeric_limits<std::int64_t>::max() + state.finance.balance)) return false;
+    CommercialTotals totals;
+    Json records = Json::array();
+    for (const auto& record : state.archive.at("works")) {
+        if (!accumulate_commercial_record(record, totals)) return false;
+        const bool completed = record.at("end_reason") != "aborted" && !record.at("forced").get<bool>();
+        records.push_back(Json{{"work_id", record.at("id")}, {"name", record.at("name")}, {"mode", record.at("mode")},
+                               {"start_week", record.at("start_week")}, {"end_week", record.at("end_week")},
+                               {"end_reason", record.at("end_reason")}, {"forced", record.at("forced")}, {"completed", completed},
+                               {"gross_revenue", record.at("commercial_revenue")},
+                               {"company_revenue", record.at("finance_summary").at("commercial_share")},
+                               {"project_profit", record.at("finance_summary").at("profit")},
+                               {"cumulative_gross_revenue", totals.gross_revenue},
+                               {"cumulative_company_revenue", totals.company_revenue},
+                               {"cumulative_project_profit", totals.project_profit}});
+    }
+    result = Json{{"as_of_week", state.company.week}, {"records", std::move(records)},
+                  {"totals", Json{{"total_projects", totals.total_projects},
+                                   {"completed_projects", totals.completed_projects},
+                                   {"unfinished_projects", totals.unfinished_projects},
+                                   {"gross_revenue", totals.gross_revenue},
+                                   {"company_revenue", totals.company_revenue},
+                                   {"project_profit", totals.project_profit}}},
+                  {"net_cash_change", state.finance.balance - state.finance.opening_funds}};
+    return true;
+}
+
+std::string company_base_ending(int score) {
+    if (score >= 56) return "S";
+    if (score >= 48) return "A";
+    if (score >= 36) return "B";
+    if (score >= 24) return "C";
+    return "D";
+}
+
+bool build_company_result(const GameState& state, Json& result) {
+    if (state.company.status != "ended" || !state.company.end_reason
+        || !one_of_text(*state.company.end_reason, {"voluntary", "time_limit", "bankrupt"})) return false;
+    const std::string reason = *state.company.end_reason;
+    if (reason == "time_limit" && state.company.week != kMaxWeek) return false;
+    if ((state.finance.balance > 0 && state.finance.opening_funds < std::numeric_limits<std::int64_t>::min() + state.finance.balance)
+        || (state.finance.balance < 0 && state.finance.opening_funds > std::numeric_limits<std::int64_t>::max() + state.finance.balance)) return false;
+    const auto net_cash_change = state.finance.balance - state.finance.opening_funds;
+
+    std::map<std::string, const Json*> records;
+    std::map<std::string, std::vector<std::string>> member_work_ids;
+    std::int64_t quality_sum = 0;
+    CommercialTotals commercial;
+    int best_score = -1;
+    int best_finished_score = -1;
+    const Json* best_record = nullptr;
+    for (const auto& record : state.archive.at("works")) {
+        const std::string id = record.at("id").get<std::string>();
+        records.emplace(id, &record);
+        for (const auto& member : record.at("team")) member_work_ids[member.at("id").get<std::string>()].push_back(id);
+        const int score = record.at("quality_score").get<int>();
+        if (!archive_add(quality_sum, score) || !accumulate_commercial_record(record, commercial)) return false;
+        if (score > best_score) {
+            best_score = score;
+            best_record = &record;
+        }
+        if (record.at("end_reason") != "aborted" && !record.at("forced").get<bool>()) {
+            best_finished_score = std::max(best_finished_score, score);
+        }
+    }
+    const int total_projects = static_cast<int>(commercial.total_projects);
+    const int completed_projects = static_cast<int>(commercial.completed_projects);
+    const int unfinished_projects = static_cast<int>(commercial.unfinished_projects);
+    const int average_quality = total_projects == 0 ? 0 : static_cast<int>(quality_sum / total_projects);
+    const int quality_points = average_quality * kCompanyQualityPoints / 100;
+
+    int finance_points = 10;
+    if (net_cash_change > 0) {
+        finance_points += company_scaled_ratio(net_cash_change, state.finance.opening_funds, 10);
+    } else if (net_cash_change < 0) {
+        if (state.finance.opening_funds <= 0) {
+            finance_points = 0;
+        } else {
+            const std::uint64_t loss = static_cast<std::uint64_t>(-(net_cash_change + 1)) + 1;
+            if (loss > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
+                finance_points = 0;
+            } else {
+                finance_points = std::max(0, 10 - company_scaled_ratio(static_cast<std::int64_t>(loss), state.finance.opening_funds, 10));
+            }
+        }
+    }
+
+    const int reputation_band = reputation_tier(state.company.reputation);
+    const int influence_points = 5 + std::min(5, reputation_band) + std::min(5, (completed_projects + 3) / 4);
+
+    int core_staff_count = 0;
+    int temporary_staff_count = 0;
+    std::int64_t ability_sum = 0;
+    std::int64_t experience_sum = 0;
+    int revealed_dimensions = 0;
+    int maxed_dimensions = 0;
+    Json core_members = Json::array();
+    const auto ability_values = [](const std::array<int, kAbilityCount>& values) {
+        Json out = Json::object();
+        for (int index = 0; index < kAbilityCount; ++index) out[kAbilities[static_cast<std::size_t>(index)]] = values[static_cast<std::size_t>(index)];
+        return out;
+    };
+    for (const auto& member : state.staff) {
+        if (member.employment == "temporary") {
+            ++temporary_staff_count;
+            continue;
+        }
+        ++core_staff_count;
+        Json revealed = Json::object();
+        Json maxed = Json::array();
+        for (int index = 0; index < kAbilityCount; ++index) {
+            const auto slot = static_cast<std::size_t>(index);
+            if (!archive_add(ability_sum, member.abilities[slot]) || !archive_add(experience_sum, member.experience[slot])) return false;
+            revealed[kAbilities[slot]] = member.revealed_potential[slot];
+            if (member.revealed_potential[slot]) ++revealed_dimensions;
+            if (member.abilities[slot] >= member.potential[slot]) {
+                maxed.push_back(kAbilities[slot]);
+                ++maxed_dimensions;
+            }
+        }
+        const auto found_works = member_work_ids.find(member.id);
+        const std::vector<std::string> empty_works;
+        const auto& work_ids = found_works == member_work_ids.end() ? empty_works : found_works->second;
+        Json representative = nullptr;
+        int representative_score = -1;
+        for (const auto& work_id : work_ids) {
+            const auto record = records.find(work_id);
+            if (record == records.end()) continue;
+            const int score = record->second->at("quality_score").get<int>();
+            if (score > representative_score) {
+                representative_score = score;
+                representative = work_id;
+            }
+        }
+        core_members.push_back(Json{{"id", member.id}, {"name", member.name}, {"role", member.role},
+                                    {"abilities", ability_values(member.abilities)}, {"experience", ability_values(member.experience)},
+                                    {"revealed_potential", revealed}, {"maxed_dimensions", maxed},
+                                    {"representative_work_id", representative}, {"works", work_ids}});
+    }
+    const int average_ability = core_staff_count == 0 ? 0 : static_cast<int>(ability_sum / (core_staff_count * kAbilityCount));
+    const std::int64_t average_experience = core_staff_count == 0 ? 0 : experience_sum / core_staff_count;
+    const int maturity_points = core_staff_count == 0 ? 0
+        : static_cast<int>(std::min<std::int64_t>(kCompanyMaturityPoints,
+            (average_experience + kCompanyExperiencePerMaturityPoint - 1) / kCompanyExperiencePerMaturityPoint));
+    const int team_points = average_ability * kCompanyAbilityPoints / 100 + maturity_points;
+    const int overall_score = quality_points + finance_points + influence_points + team_points;
+
+    Json evaluations = Json::array();
+    const auto evaluate = [&evaluations](const char* code, const char* label, const char* polarity) {
+        evaluations.push_back(Json{{"code", code}, {"label", label}, {"polarity", polarity}});
+    };
+    int achievement_promotions = 0;
+    const auto promote = [&achievement_promotions](int levels) { achievement_promotions = std::min(5, achievement_promotions + levels); };
+    if (best_finished_score >= kCompanyMasterpieceScore) {
+        evaluate("masterpiece", "诞生 S 级代表作", "positive");
+        promote(2);
+    }
+    if (total_projects > 0 && average_quality >= kCompanyPortfolioScore) evaluate("quality_portfolio", "作品平均质量达到 A 档", "positive");
+    if (commercial.company_revenue > 0 && commercial.company_revenue / kCompanyCommercialOpeningMultiple >= state.finance.opening_funds) {
+        evaluate("commercial_success", "累计公司商业收入超过初始资金 5 倍", "positive");
+        promote(1);
+    }
+    if (commercial.project_profit > 0 && commercial.project_profit / kCompanyProfitOpeningMultiple >= state.finance.opening_funds) {
+        evaluate("sustainable_profit", "累计项目利润超过初始资金 2 倍", "positive");
+        promote(1);
+    }
+    if (reputation_band >= kCompanyInfluenceAchievementTier) {
+        evaluate("industry_influence", "声望达到 T5 及以上", "positive");
+        promote(1);
+    }
+    if (experience_sum > 0 || revealed_dimensions > 0 || maxed_dimensions > 0) evaluate("team_growth", "核心团队仍有成长积累", "positive");
+    if (completed_projects >= kCompanyProductivityThreshold) evaluate("productive_company", "正常完成至少 5 部作品", "positive");
+    if (state.company.end_reason == "bankrupt") evaluate("bankruptcy", "资金链断裂，公司破产清算", "negative");
+    if (net_cash_change < 0) evaluate("cash_burn", "公司现金净流出", "negative");
+    if (unfinished_projects > 0) evaluate("unfinished_works", "存在未正常完成的作品", "negative");
+    if (total_projects == 0) evaluate("no_deliveries", "没有形成作品归档", "negative");
+    if (commercial.project_profit < 0) evaluate("project_losses", "累计项目利润为负", "negative");
+
+    const std::string base_ending = reason == "bankrupt" ? "D" : company_base_ending(overall_score);
+    const std::string ending = reason == "bankrupt" ? "D"
+        : kCompanyEndingLevels[std::min(4, company_ending_level(base_ending) + achievement_promotions)];
+    Json best_work = nullptr;
+    if (best_record != nullptr) {
+        best_work = Json{{"id", best_record->at("id")}, {"name", best_record->at("name")},
+                         {"rating", best_record->at("rating")}, {"quality_score", best_score}, {"team", best_record->at("team")}};
+    }
+
+    Json highlights = Json::array();
+    Json negatives = Json::array();
+    if (best_record != nullptr) highlights.push_back("最佳作品：" + best_record->at("name").get<std::string>()
+                                                      + "（" + archive_rating_of(best_score) + "）");
+    if (total_projects > 0 && average_quality >= 75) highlights.push_back("作品平均质量达到 A 档");
+    if (reason == "bankrupt") negatives.push_back("资金链断裂，公司破产清算");
+    if (unfinished_projects > 0) negatives.push_back(std::to_string(unfinished_projects) + " 部作品未正常完成");
+
+    result = Json{{"reason", reason}, {"weeks", state.company.week}, {"final_funds", state.finance.balance},
+                  {"net_cash_change", net_cash_change}, {"total_projects", total_projects},
+                  {"best_work_id", best_record == nullptr ? Json(nullptr) : Json(best_record->at("id"))},
+                  {"rating", archive_rating_of(average_quality)},
+                  {"overall", Json{{"score", overall_score}, {"max_score", kCompanyMaxPoints},
+                                   {"quality", quality_points}, {"finance", finance_points}, {"influence", influence_points},
+                                   {"team", team_points}, {"base_ending", base_ending},
+                                   {"achievement_promotions", achievement_promotions}, {"ending", ending},
+                                   {"evaluation_model", Json{{"id", "m5_company_v1"}, {"status", "candidate"}}}}},
+                  {"commercial", Json{{"completed_projects", commercial.completed_projects}, {"unfinished_projects", commercial.unfinished_projects},
+                                      {"gross_revenue", commercial.gross_revenue}, {"company_revenue", commercial.company_revenue},
+                                      {"project_profit", commercial.project_profit}}},
+                  {"reputation", state.company.reputation},
+                  {"team", Json{{"core_staff_count", core_staff_count}, {"temporary_staff_count", temporary_staff_count},
+                                {"average_ability", average_ability}, {"current_experience", experience_sum},
+                                {"revealed_potential_dimensions", revealed_dimensions}, {"maxed_dimensions", maxed_dimensions},
+                                {"core_members", core_members}}},
+                  {"best_work", best_work}, {"evaluations", evaluations}, {"highlights", highlights}, {"negatives", negatives}};
+    return true;
+}
+
+}  // namespace
 
 void validate_archive(const GameState& state, const std::function<void(const std::string&, const char*)>& claim_id,
                       const std::function<void(const std::string&)>& error) {
@@ -1708,45 +2091,25 @@ void validate_archive(const GameState& state, const std::function<void(const std
 
     const Json& result = archive.at("company_result");
     if (result.is_null()) return;
-    if (!archive_exact_fields(result, {"reason", "weeks", "final_funds", "net_cash_change", "total_projects",
-                                       "best_work_id", "rating", "highlights", "negatives"})) {
+    if (state.company.status != "ended") {
+        error("INV-22 archive.company_result 只能存在于 ended 状态");
+        return;
+    }
+    if (!archive_exact_fields(result, {"reason", "weeks", "final_funds", "net_cash_change", "total_projects", "best_work_id", "rating",
+                                       "overall", "commercial", "reputation", "team", "best_work", "evaluations", "highlights", "negatives"})) {
         error("INV-22 archive.company_result 根字段缺失或含未知字段");
         return;
     }
-    if (state.company.status != "ended" || !archive_text(result.at("reason"))
-        || !one_of_text(result.at("reason").get<std::string>(), {"time_limit", "bankrupt", "voluntary"})
-        || result.at("reason").get<std::string>() != state.company.end_reason.value_or("")
-        || !archive_integer(result.at("weeks"), 0, kMaxWeek) || result.at("weeks").get<std::int64_t>() != state.company.week
-        || (result.at("reason") == "time_limit" && result.at("weeks").get<std::int64_t>() != kMaxWeek)
-        || !result.at("final_funds").is_number_integer()
-        || (result.at("reason") != "bankrupt" && result.at("final_funds").get<std::int64_t>() < 0)
-        || result.at("final_funds").get<std::int64_t>() != state.finance.balance
-        || !result.at("net_cash_change").is_number_integer()
-        || result.at("net_cash_change").get<std::int64_t>() != state.finance.balance - state.finance.opening_funds
-        || !archive_integer(result.at("total_projects"), 0) || result.at("total_projects").get<std::int64_t>() != static_cast<std::int64_t>(works.size())
-        || !(result.at("best_work_id").is_null() || archive_text(result.at("best_work_id")))
-        || !archive_text(result.at("rating")) || !archive_string_array(result.at("highlights"), false, "archive.company_result.highlights", error)
-        || !archive_string_array(result.at("negatives"), false, "archive.company_result.negatives", error)) {
-        error("INV-22 archive.company_result 与公司状态或字段类型不一致");
+    if (works.size() != archive.at("works").size()) {
+        error("INV-22 archive.company_result 无法从有效作品归档重算");
         return;
     }
-    std::int64_t quality_sum = 0;
-    int best_score = -1;
-    std::string best_id;
-    for (const auto& record : archive.at("works")) {
-        if (!record.is_object() || works.find(record.value("id", std::string{})) == works.end()) continue;
-        const int score = record.at("quality_score").get<int>();
-        quality_sum += score;
-        if (score > best_score) {
-            best_score = score;
-            best_id = record.at("id").get<std::string>();
-        }
+    Json expected;
+    if (!build_company_result(state, expected)) {
+        error("INV-22 archive.company_result 累计值溢出");
+        return;
     }
-    const int average = works.empty() ? 0 : static_cast<int>(quality_sum / static_cast<std::int64_t>(works.size()));
-    if (result.at("rating").get<std::string>() != archive_rating_of(average)
-        || (best_id.empty() ? !result.at("best_work_id").is_null() : result.at("best_work_id") != best_id)) {
-        error("INV-22 archive.company_result 评级或最佳作品与 Archive 不一致");
-    }
+    if (result != expected) error("INV-22 archive.company_result 必须与公司状态、Archive 和员工终局快照精确一致");
 }
 
 void validate_vendors(const GameState& state,
@@ -2183,6 +2546,27 @@ std::vector<std::string> validate(const GameState& state) {
     };
 
     if (state.version != kContractVersion) error("INV-01 version 必须为 4");
+    if (state.company.id.empty()) error("INV-21 company.id 不能为空");
+    if (state.company.name.empty()) error("INV-21 company.name 不能为空");
+    if (state.company.founded_week < 0 || state.company.founded_week > state.company.week) {
+        error("INV-21 company.founded_week 必须在 0..company.week");
+    }
+    if (state.company.reputation < 0) error("INV-21 company.reputation 必须非负");
+    for (const auto& entry : state.company.reputation_log) {
+        if (entry.week < 0 || entry.week > state.company.week) {
+            error("INV-21 company.reputation_log[].week 必须在 0..company.week");
+        }
+        if (entry.reason.empty()) error("INV-21 company.reputation_log[].reason 不能为空");
+        if (entry.after < 0) error("INV-21 company.reputation_log[].after 必须非负");
+    }
+    if (!state.company.reputation_log.empty()
+        && state.company.reputation_log.back().after != state.company.reputation) {
+        error("INV-21 company.reputation_log 最后余额必须等于 company.reputation");
+    }
+    if (state.company.facility_expansion_level < 0 ||
+        state.company.facility_expansion_level > kFacilityExpansionMaxLevel) {
+        error("INV-21 company.facility_expansion_level 必须在 0..6");
+    }
     if (state.company.week < 0 || state.company.week > kMaxWeek) error("INV-21 company.week 必须在 0..520");
     if (state.company.status == "running" && state.company.week >= kMaxWeek) {
         error("INV-21 running 状态下 week 必须小于 520");
@@ -2190,14 +2574,31 @@ std::vector<std::string> validate(const GameState& state) {
     if (state.company.status != "running" && state.company.status != "closing" && state.company.status != "ended") {
         error("INV-01 company.status 非法");
     }
+    if (state.company.end_reason && !one_of_text(*state.company.end_reason, {"voluntary", "time_limit", "bankrupt"})) {
+        error("INV-21 company.end_reason 非法");
+    }
+    if (state.company.end_reason == "time_limit" && state.company.week != kMaxWeek) {
+        error("INV-21 time_limit 终局必须发生在第 520 周");
+    }
+    if (state.company.status == "running" && state.company.end_reason) {
+        error("INV-21 running 状态不得填写 end_reason");
+    }
+    if (state.company.status != "running" && !state.company.end_reason) {
+        error("INV-21 closing/ended 状态必须填写 end_reason");
+    }
 
     std::set<std::string> staff_ids;
     for (const auto& member : state.staff) {
         claim_id(member.id, "staff");
         if (!staff_ids.insert(member.id).second) error("INV-02 staff.id 重复: " + member.id);
         for (int i = 0; i < kAbilityCount; ++i) {
-            const int value = member.abilities[static_cast<std::size_t>(i)];
+            const auto index = static_cast<std::size_t>(i);
+            const int value = member.abilities[index];
+            const int experience = member.experience[index];
+            const int potential = member.potential[index];
             if (value < 0 || value > 100) error("INV-01 staff 能力越界: " + member.id);
+            if (experience < 0) error("INV-01 staff 经验不能为负: " + member.id);
+            if (potential < value || potential > 100) error("INV-01 staff 潜力必须不低于当前能力且不超过 100: " + member.id);
         }
         if (member.fatigue < 0 || member.fatigue > 100) error("INV-01 staff.fatigue 越界: " + member.id);
         if (member.morale < 0 || member.morale > 100) error("INV-01 staff.morale 越界: " + member.id);
@@ -2277,6 +2678,8 @@ std::vector<std::string> validate(const GameState& state) {
             const int potential = member.potential[static_cast<std::size_t>(i)];
             if (ability < 0 || ability > 100) error("INV-01 候选能力越界: " + member.id);
             if (potential < 0 || potential > 100) error("INV-01 候选潜力越界: " + member.id);
+            if (potential < ability) error("INV-01 候选潜力必须不低于当前能力: " + member.id);
+            if (member.experience[static_cast<std::size_t>(i)] < 0) error("INV-01 候选经验不能为负: " + member.id);
         }
         if (member.signing_fee < 0) error("INV-01 候选 signing_fee 不能为负: " + member.id);
         if (member.weekly_salary <= 0) error("INV-01 候选 weekly_salary 必须为正: " + member.id);
@@ -2355,6 +2758,16 @@ std::vector<std::string> validate(const GameState& state) {
         for (const auto& snapshot : work.contributor_snapshots) {
             if (snapshot.id.empty() || snapshot.name.empty() || snapshot.role.empty()) {
                 error("INV-12 contributor_snapshots 字段不能为空: " + work.id);
+            }
+            if (snapshot.employment && *snapshot.employment != "core" && *snapshot.employment != "temporary") {
+                error("INV-12 contributor_snapshots employment 非法: " + work.id + "/" + snapshot.id);
+            }
+            if (snapshot.abilities) {
+                for (int ability : *snapshot.abilities) {
+                    if (ability < 0 || ability > 100) {
+                        error("INV-12 contributor_snapshots 能力越界: " + work.id + "/" + snapshot.id);
+                    }
+                }
             }
             if (!snapshot_ids.insert(snapshot.id).second) {
                 error("INV-12 contributor_snapshots id 重复: " + work.id + "/" + snapshot.id);
@@ -2717,12 +3130,20 @@ std::vector<std::string> validate(const GameState& state) {
 
     // 财务恒等式
     std::int64_t sum = 0;
+    bool ledger_valid = true;
     for (const auto& entry : state.finance.entries) {
         claim_id(entry.id, "ledger");
         if (entry.week < 0 || entry.week > kMaxWeek) error("INV-01 流水周数越界: " + entry.id);
-        sum += entry.amount;
+        if (!checked_add(sum, entry.amount)) {
+            error("INV-16 流水合计溢出: " + entry.id);
+            ledger_valid = false;
+        }
     }
-    if (state.finance.balance != state.finance.opening_funds + sum) error("INV-16 余额不等于期初加流水合计");
+    if (ledger_valid) {
+        std::int64_t expected_balance = state.finance.opening_funds;
+        if (!checked_add(expected_balance, sum)) error("INV-16 期初加流水合计溢出");
+        else if (state.finance.balance != expected_balance) error("INV-16 余额不等于期初加流水合计");
+    }
     if (!state.finance.loans.is_array() || !state.finance.loans.empty()) {
         error("INV-18 当前 finance.loans 必须为空数组");
     }
@@ -3117,12 +3538,11 @@ std::vector<std::int64_t> largest_remainder(const std::vector<std::int64_t>& wei
     std::vector<std::pair<std::int64_t, std::size_t>> remainders;
     std::int64_t assigned = 0;
     for (std::size_t i = 0; i < weights.size(); ++i) {
-        std::int64_t numerator = 0;
-        if (!checked_multiply(weights[i], total, numerator)) return {};
-        const auto share = numerator / weight_sum;
+        std::int64_t remainder = 0;
+        const auto share = mul_divmod(weights[i], total, weight_sum, &remainder);
         shares[i] = share;
         assigned += share;
-        remainders.emplace_back(numerator % weight_sum, i);
+        remainders.emplace_back(remainder, i);
     }
     std::sort(remainders.begin(), remainders.end(), [](const auto& a, const auto& b) {
         return a.first != b.first ? a.first > b.first : a.second < b.second;
@@ -3374,14 +3794,11 @@ bool advance_outsourcing(GameState& state, int week, Json& log, std::string& err
         if (item->remaining() <= 0) continue;
         struct Share {
             Json* contract;
-            std::int64_t weight;
-            std::int64_t desired;
-            std::int64_t amount;
-            std::int64_t remainder;
-            bool capped;
             int supplier_quality;
         };
         std::vector<Share> shares;
+        std::vector<std::int64_t> weights;
+        std::vector<std::int64_t> allocation_caps;
         std::int64_t total_weight = 0;
         std::int64_t total_desired = 0;
         for (Json* contract : contenders) {
@@ -3398,57 +3815,36 @@ bool advance_outsourcing(GameState& state, int week, Json& log, std::string& err
                     break;
                 }
             }
-            shares.push_back(Share{contract, remaining, desired, 0, 0, false, supplier_quality});
-            total_weight += remaining;
-            total_desired += desired;
+            if (!archive_add(total_weight, remaining) || !archive_add(total_desired, desired)) {
+                error = "外包工作项分配溢出: " + item_id;
+                return false;
+            }
+            shares.push_back(Share{contract, supplier_quality});
+            weights.push_back(remaining);
+            allocation_caps.push_back(desired);
         }
         if (shares.empty() || total_weight <= 0) continue;
-        std::int64_t room = total_desired >= item->remaining()
-                                ? item->remaining()
-                                : static_cast<std::int64_t>(total_desired);
-        while (room > 0) {
-            bool capped_any = false;
-            for (auto& share : shares) {
-                if (share.capped) continue;
-                share.amount =
-                    mul_divmod(static_cast<std::int64_t>(share.weight), room, total_weight, &share.remainder);
-                if (share.amount > share.desired) {
-                    share.amount = share.desired;
-                    share.capped = true;
-                    room -= share.amount;
-                    total_weight -= share.weight;
-                    capped_any = true;
-                }
-            }
-            if (!capped_any) break;
+        const std::int64_t room = std::min(total_desired, static_cast<std::int64_t>(item->remaining()));
+        const auto allocation = allocate_with_caps(weights, allocation_caps, room);
+        if (allocation.empty()) {
+            error = "外包工作项分配溢出: " + item_id;
+            return false;
         }
-        std::int64_t assigned = 0;
-        for (const auto& share : shares) assigned += share.amount;
-        std::vector<Share*> remainders;
-        for (auto& share : shares) if (!share.capped) remainders.push_back(&share);
-        std::sort(remainders.begin(), remainders.end(), [](const Share* a, const Share* b) {
-            if (a->remainder != b->remainder) return a->remainder > b->remainder;
-            return a->contract->at("id").get<std::string>() < b->contract->at("id").get<std::string>();
-        });
-        std::int64_t leftover = room - static_cast<std::int64_t>(assigned);
-        for (Share* share : remainders) {
-            if (leftover <= 0) break;
-            if (share->amount >= share->desired) continue;
-            ++share->amount;
-            --leftover;
         }
         // 外包交付同样要写质量：供应商 quality 作为样本，通道与社内同构。
         // 不写质量会让"72% 的活由协力完成"在作品分里完全消失，v0.5 的质量线就永远够不到。
         const std::string stage_key = stage_key_of(*owner, item_id);
         const auto caps = kernel::quality_caps(*owner, *item);
-        for (auto& share : shares) {
-            if (share.amount <= 0) continue;
-            share.contract->at("work_done") = share.contract->at("work_done").get<std::int64_t>() + share.amount;
-            item->work_done += static_cast<int>(share.amount);
+        for (std::size_t i = 0; i < shares.size(); ++i) {
+            auto& share = shares[i];
+            const std::int64_t amount = allocation[i];
+            if (amount <= 0) continue;
+            share.contract->at("work_done") = share.contract->at("work_done").get<std::int64_t>() + amount;
+            item->work_done += static_cast<int>(amount);
             const std::string contract_id = share.contract->at("id").get<std::string>();
-            outcomes[contract_id]["points"] = outcomes[contract_id]["points"].get<std::int64_t>() + share.amount;
+            outcomes[contract_id]["points"] = outcomes[contract_id]["points"].get<std::int64_t>() + amount;
             if (share.supplier_quality > 0) {
-                kernel::apply_outsourced_quality(*item, share.supplier_quality, static_cast<int>(share.amount),
+                kernel::apply_outsourced_quality(*item, share.supplier_quality, static_cast<int>(amount),
                                                  state.seed, week, stage_key,
                                                  share.contract->at("id").get<std::string>(), caps);
             }
@@ -3924,18 +4320,47 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     walk_items(work, [&contributors](const WorkItem& item) {
         for (const auto& id : item.contributors) contributors.insert(id);
     });
+    if (work.supervisor_staff_id) contributors.insert(*work.supervisor_staff_id);
+    std::set<std::string> team_ids = contributors;
+    for (const auto& snapshot : work.contributor_snapshots) team_ids.insert(snapshot.id);
     std::map<std::string, ContributorSnapshot> contributor_snapshots;
     for (const auto& snapshot : work.contributor_snapshots) contributor_snapshots[snapshot.id] = snapshot;
-    for (const auto& id : contributors) {
+    for (const auto& id : team_ids) {
         const Staff* member = find_staff(state, id);
         if (member != nullptr) {
-            team.push_back(Json{{"id", member->id}, {"name", member->name}, {"role", member->role}});
+            const auto prior_snapshot = contributor_snapshots.find(id);
+            const bool served_as_supervisor = (work.supervisor_staff_id && *work.supervisor_staff_id == member->id)
+                || (prior_snapshot != contributor_snapshots.end() && prior_snapshot->second.is_supervisor.value_or(false));
+            team.push_back(Json{{"id", member->id}, {"name", member->name}, {"role", member->role},
+                                {"employment", member->employment}, {"abilities", staff_abilities_json(member->abilities)},
+                                {"is_supervisor", served_as_supervisor}});
         } else {
             const auto snapshot = contributor_snapshots.find(id);
             if (snapshot != contributor_snapshots.end()) {
-                team.push_back(Json{{"id", snapshot->second.id}, {"name", snapshot->second.name},
-                                    {"role", snapshot->second.role}});
+                Json entry = Json{{"id", snapshot->second.id}, {"name", snapshot->second.name},
+                                  {"role", snapshot->second.role}};
+                if (snapshot->second.employment) entry["employment"] = *snapshot->second.employment;
+                if (snapshot->second.abilities) entry["abilities"] = staff_abilities_json(*snapshot->second.abilities);
+                if (snapshot->second.is_supervisor) entry["is_supervisor"] = *snapshot->second.is_supervisor;
+                team.push_back(std::move(entry));
             }
+        }
+    }
+    Json delivery_growth = Json::array();
+    if (!aborted && !forced) {
+        std::set<std::string> growth_contributors = contributors;
+        if (work.supervisor_staff_id) growth_contributors.insert(*work.supervisor_staff_id);
+        for (const auto& id : growth_contributors) {
+            Staff* member = find_staff(state, id);
+            if (member == nullptr || member->employment == "temporary") continue;
+            const auto revealed_before = member->revealed_potential;
+            if (!kernel::reveal_next_potential(*member)) continue;
+            Json revealed = Json::array();
+            for (int i = 0; i < kAbilityCount; ++i) {
+                const auto index = static_cast<std::size_t>(i);
+                if (!revealed_before[index] && member->revealed_potential[index]) revealed.push_back(kAbilities[index]);
+            }
+            delivery_growth.push_back(Json{{"staff_id", member->id}, {"potential_revealed", revealed}});
         }
     }
     Json dims = Json::object();
@@ -4070,7 +4495,8 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
                           {"penalty_waived", penalty_waived},
                           {"total_costs", total_costs},
                           {"net_received", company_revenue + contract_refund - fixed_prelaunch_cost_paid - penalty},
-                          {"channels", channel_report}};
+                          {"channels", channel_report},
+                          {"growth", {{"potential_revealed", delivery_growth}}}};
     if (m4_commercial) {
         outcome.report["commercial_allocations"] = commercial_allocations;
         outcome.report["fixed_prelaunch_cost"] = fixed_prelaunch_cost;
@@ -4217,6 +4643,7 @@ std::string initialize(const std::string& input) {
         state.company.week = 0;
         state.company.status = "running";
         state.company.reputation = 100;
+        state.company.facility_expansion_level = 0;
 
         auto make_staff = [](const std::string& id, const std::string& staff_name, const std::string& role,
                              std::array<int, kAbilityCount> abilities, std::int64_t weekly_salary) {
@@ -4226,7 +4653,10 @@ std::string initialize(const std::string& input) {
             member.role = role;
             member.employment = "core";
             member.abilities = abilities;
-            member.potential = abilities;
+            for (int i = 0; i < kAbilityCount; ++i) {
+                member.potential[static_cast<std::size_t>(i)] =
+                    std::min(100, abilities[static_cast<std::size_t>(i)] + kFounderPotentialHeadroom);
+            }
             member.talent_type = "specialist";
             member.weekly_salary = weekly_salary;
             // 创始名册不是通过 hire_core 进来的，没有签约费可记；
@@ -4832,13 +5262,16 @@ std::string dismiss_staff(const std::string& input) {
         if (member->employment != "core") return encode(error_body("INVALID_INPUT", "仅核心员工可解雇"));
         if (core_staff_count(state) <= 1) return encode(error_body("INVALID_PHASE", "解雇后至少保留 1 名核心员工"));
 
+        std::set<std::string> supervised_work_ids;
         for (const auto& work : state.works) {
+            if (work.supervisor_staff_id && *work.supervisor_staff_id == staff_id) supervised_work_ids.insert(work.id);
+        }
+        for (auto& work : state.works) {
             if (work.status != "producing" || !work.supervisor_staff_id || *work.supervisor_staff_id != staff_id) continue;
             if (!replace_supervisor_post(state, work.id, staff_id)) {
                 return encode(error_body("INVALID_PHASE", "监督关键岗位锁定：同项目与公司空闲名册中无合格替补"));
             }
         }
-        const ContributorSnapshot departing{member->id, member->name, member->role};
         for (auto& work : state.works) {
             bool contributed = false;
             walk_items(work, [&](const WorkItem& item) {
@@ -4849,7 +5282,9 @@ std::string dismiss_staff(const std::string& input) {
             if (!contributed) continue;
             const auto known = std::find_if(work.contributor_snapshots.begin(), work.contributor_snapshots.end(),
                                             [&staff_id](const ContributorSnapshot& entry) { return entry.id == staff_id; });
-            if (known == work.contributor_snapshots.end()) work.contributor_snapshots.push_back(departing);
+            if (known == work.contributor_snapshots.end()) {
+                work.contributor_snapshots.push_back(snapshot_staff(*member, supervised_work_ids.count(work.id) > 0));
+            }
         }
         auto& roster = state.staff;
         roster.erase(std::remove_if(roster.begin(), roster.end(),
@@ -4921,7 +5356,7 @@ std::string advance_week(const std::string& input) {
                 salary_total += member.weekly_salary;
             }
         }
-        const int64_t operations_total = kernel::weekly_operations_cost();
+        const int64_t operations_total = kernel::weekly_operations_cost(state.company.facility_expansion_level);
         int64_t production_total = 0;
         int64_t overtime_total = 0;
         for (const Project* work : ordered) {
@@ -5017,6 +5452,18 @@ std::string advance_week(const std::string& input) {
             return fail_stage(4, "INTERNAL_ERROR", outsource_error);
         }
         std::map<std::string, std::map<std::string, int>> outsourced_delta;
+        std::map<std::string, std::string> outsource_work_by_contract;
+        std::set<std::string> positive_outsourcing;
+        for (const auto& contract : state.contracts) {
+            if (contract.is_object()) {
+                outsource_work_by_contract[contract.at("id").get<std::string>()] = contract.at("work_id").get<std::string>();
+            }
+        }
+        for (const auto& outcome : outsource_report) {
+            if (outcome.at("points").get<std::int64_t>() <= 0) continue;
+            const auto owner = outsource_work_by_contract.find(outcome.at("contract_id").get<std::string>());
+            if (owner != outsource_work_by_contract.end()) positive_outsourcing.insert(owner->second);
+        }
         for (Project* work : ordered) {
             if (work->status != "producing") continue;
             walk_items(*work, [&](const WorkItem& item) {
@@ -5026,7 +5473,7 @@ std::string advance_week(const std::string& input) {
         }
 
         // ---- 阶段 5：项目生产推进与阶段切换 ----
-        std::map<std::string, std::set<int>> experience_gains;
+        std::map<std::string, std::array<int, kAbilityCount>> experience_gains;
         std::set<std::string> overtime_staff;   // #147：本周在加班项目上出活的员工
         for (Project* work : ordered) {
             if (work->status != "producing") continue;
@@ -5041,7 +5488,7 @@ std::string advance_week(const std::string& input) {
                 if (kernel::supervisor_switched(member, work->id, appointed)) supervisor_switch = true;
             }
             const auto& outsource_changes = outsourced_delta[work->id];
-            if (assigned.empty() && outsource_changes.empty()) continue;
+            if (assigned.empty() && outsource_changes.empty() && positive_outsourcing.count(work->id) == 0) continue;
 
             // 周初快照：磨合与回执都使用外包结算前的进度，避免把外包交付误判为社内交接。
             std::map<std::string, std::pair<int, bool>> before;   // item_id -> (work_done, 占位)
@@ -5052,11 +5499,13 @@ std::string advance_week(const std::string& input) {
             });
 
             std::map<std::string, Json> item_reports;
+            std::map<std::string, std::vector<std::pair<std::string, int>>> item_contributions;
             std::vector<std::string> order;
             for (const auto& [item_id, delta] : outsource_changes) {
                 order.push_back(item_id);
                 item_reports[item_id] = Json{{"item_id", item_id}, {"points", delta}, {"quality_gain", 0}};
             }
+            int internal_points = 0;
             if (!assigned.empty()) {
                 int team_permille = kernel::team_capacity_permille(supervisor_switch);
                 // #147：加班开关提升团队周产能 [PLACEHOLDER 待 #59 标定]。
@@ -5094,10 +5543,24 @@ std::string advance_week(const std::string& input) {
                     item_reports[item->id]["quality_gain"] = item_reports[item->id]["quality_gain"].get<int>() + result.quality_gain;
 
                     if (result.points > 0) {
+                        internal_points += result.points;
                         member->last_participation = Participation{work->id, item->id, week};
-                        if (result.points >= kExperienceThreshold) {
-                            experience_gains[member->id].insert(ability_index(item->ability));
-                        }
+                        item_contributions[item->id].push_back({member->id, result.points});
+                    }
+                }
+
+                for (auto& [item_id, contributions] : item_contributions) {
+                    std::sort(contributions.begin(), contributions.end(), [](const auto& a, const auto& b) {
+                        if (a.second != b.second) return a.second > b.second;
+                        return a.first < b.first;
+                    });
+                    WorkItem* item = find_item(*work, item_id);
+                    const int ability = item == nullptr ? -1 : ability_index(item->ability);
+                    if (ability < 0) continue;
+                    for (std::size_t rank = 0; rank < contributions.size(); ++rank) {
+                        const int gain = kernel::experience_for_participation(rank == 0);
+                        int& current = experience_gains[contributions[rank].first][static_cast<std::size_t>(ability)];
+                        current = std::max(current, gain);
                     }
                 }
             }
@@ -5107,6 +5570,18 @@ std::string advance_week(const std::string& input) {
             for (const auto& id : order) {
                 items.push_back(item_reports[id]);
                 total_points += item_reports[id]["points"].get<int>();
+            }
+            if ((internal_points > 0 || positive_outsourcing.count(work->id) > 0) && work->supervisor_staff_id) {
+                Staff* supervisor = find_staff(state, *work->supervisor_staff_id);
+                if (supervisor != nullptr && supervisor->employment != "temporary") {
+                    const int gain = kernel::experience_for_participation(true);
+                    for (const char* ability_name : {"direction", "management"}) {
+                        const int ability = ability_index(ability_name);
+                        if (ability < 0) continue;
+                        int& current = experience_gains[supervisor->id][static_cast<std::size_t>(ability)];
+                        current = std::max(current, gain);
+                    }
+                }
             }
             // 质量聚合：工作项 → 阶段 → 单集 → 作品，让"随机提升若干质量项"变成玩家看得见的数
             const auto aggregated = kernel::aggregate_work(*work);
@@ -5118,22 +5593,28 @@ std::string advance_week(const std::string& input) {
                                         {"quality", Json{{"dims", dims}, {"mean", aggregated.mean}}}});
         }
 
-        // ---- 阶段 5：人员经验、疲劳与红灯 ----
+        // ---- 阶段 6：人员经验、疲劳与红灯 ----
         Json staff_report = Json::array();
         std::vector<Staff*> ordered_members;
         for (auto& member : state.staff) ordered_members.push_back(&member);
         std::sort(ordered_members.begin(), ordered_members.end(),
                   [](const Staff* a, const Staff* b) { return a->id < b->id; });
         for (Staff* member : ordered_members) {
+            kernel::GrowthResult growth;
             if (member->employment != "temporary") {
-                for (const int ability : experience_gains[member->id]) {
-                    if (ability < 0) continue;
-                    member->experience[static_cast<std::size_t>(ability)] =
-                        std::min(100, member->experience[static_cast<std::size_t>(ability)] + 1);
-                }
+                growth = kernel::apply_growth(*member, experience_gains[member->id]);
+            }
+            Json experience_gain = Json::object();
+            Json ability_gain = Json::object();
+            Json potential_revealed = Json::array();
+            for (int i = 0; i < kAbilityCount; ++i) {
+                const auto index = static_cast<std::size_t>(i);
+                if (growth.experience_gain[index] > 0) experience_gain[kAbilities[index]] = growth.experience_gain[index];
+                if (growth.ability_gain[index] > 0) ability_gain[kAbilities[index]] = growth.ability_gain[index];
+                if (growth.potential_revealed[index]) potential_revealed.push_back(kAbilities[index]);
             }
             const int produced = produced_by_staff[member->id];
-            const bool overtime_assigned = overtime_staff.count(member->id) > 0;   // #147
+            const bool overtime_assigned = overtime_staff.count(member->id) > 0;
             if (produced > 0) {
                 member->fatigue = clamp_int(member->fatigue + kFatigueWorkGain +
                                                 (overtime_assigned ? kOvertimeFatigueGain : 0), 0, 100);
@@ -5148,7 +5629,10 @@ std::string advance_week(const std::string& input) {
             }
             staff_report.push_back(Json{{"staff_id", member->id}, {"produced", produced},
                                         {"fatigue", member->fatigue}, {"morale", member->morale},
-                                        {"overtime", overtime_assigned}});
+                                        {"overtime", overtime_assigned},
+                                        {"growth", {{"experience_gain", experience_gain},
+                                                    {"ability_gain", ability_gain},
+                                                    {"potential_revealed", potential_revealed}}}});
         }
 
         // ---- 阶段 5.5：WorkPlan 外包策略（#147）——按工作项缺口确定性外购，合同下周开始交付 ----
@@ -5267,6 +5751,7 @@ std::string advance_week(const std::string& input) {
                     // INSUFFICIENT_FUNDS / CAPACITY_EXCEEDED / 剩余周数不足：尝试下一个供应商
                 }
             }
+        }
         }
 
         // ---- 阶段 6：商业窗口、完成与交付收入 ----
@@ -5930,8 +6415,18 @@ std::string deliver_work(const std::string& input) {
                                           {"items", unmet}}}});
         }
 
-        const auto outcome = settle_project(state, *work, "completed", false);
+        auto outcome = settle_project(state, *work, "completed", false);
         if (!outcome.ok) return encode(error_body(outcome.code, outcome.message));
+        if (state.company.facility_expansion_level == 0) {
+            state.company.facility_expansion_level = 1;
+            outcome.report["facility_expansion"] = Json{{"granted", true},
+                                                         {"previous_level", 0},
+                                                         {"facility_expansion_level", 1},
+                                                         {"core_staff_capacity", core_staff_capacity(state)},
+                                                         {"cost", 0},
+                                                         {"weekly_maintenance", kernel::weekly_operations_cost(1)},
+                                                         {"ledger_entry_id", nullptr}};
+        }
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", "交付后状态非法: " + errors.front()));
         return encode(Json{{"state", state}, {"report", outcome.report}});
@@ -5980,6 +6475,47 @@ std::string abort_work(const std::string& input) {
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", "中止后状态非法: " + errors.front()));
         return encode(Json{{"state", state}, {"report", outcome.report}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
+std::string upgrade_facility_expansion(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        if (state.company.status != "running") return encode(error_body("COMPANY_ENDED", "公司已结束"));
+        const int previous_level = state.company.facility_expansion_level;
+        if (previous_level == 0) {
+            return encode(error_body("INVALID_PHASE", "完成首作后可免费获得 Lv.1，之后才能付费扩建"));
+        }
+        if (previous_level >= kFacilityExpansionMaxLevel) {
+            return encode(error_body("INVALID_PHASE", "设施扩建已达到最高等级"));
+        }
+        const int64_t cost = kernel::facility_expansion_upgrade_cost(previous_level);
+        if (state.finance.balance < cost) return encode(error_body("INSUFFICIENT_FUNDS", "现金不足：无法支付设施扩建费用"));
+        const int next_level = previous_level + 1;
+        const int week = state.company.week;
+        const std::string ledger_id = "w" + std::to_string(week) + ".operations.facility_expansion.lv" +
+                                      std::to_string(next_level);
+        state.company.facility_expansion_level = next_level;
+        state.finance.entries.push_back(LedgerEntry{ledger_id, week, std::nullopt, "operations", -cost,
+                                                     std::nullopt, "facility_expansion"});
+        state.finance.balance -= cost;
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", errors.front()));
+        return encode(Json{{"state", state},
+                           {"facility_expansion", Json{{"granted", false},
+                                                       {"previous_level", previous_level},
+                                                       {"facility_expansion_level", next_level},
+                                                       {"core_staff_capacity", core_staff_capacity(state)},
+                                                       {"cost", cost},
+                                                       {"weekly_maintenance", kernel::weekly_operations_cost(next_level)},
+                                                       {"ledger_entry_id", ledger_id}}}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
     } catch (...) {
@@ -6292,6 +6828,26 @@ std::string hash_state(const std::string& input) {
     }
 }
 
+std::string commercial_records(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        if (!request.is_object() || request.size() != 1) {
+            return encode(error_body("INVALID_INPUT", "commercial_records 只接受 state 参数"));
+        }
+        const GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        Json result;
+        if (!build_commercial_records(state, result)) {
+            return encode(error_body("INVALID_STATE", "商业记录累计值溢出"));
+        }
+        return encode(result);
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
 std::string validate_state(const std::string& input) {
     try {
         const Json request = Json::parse(input);
@@ -6405,48 +6961,10 @@ std::string finalize_company(const std::string& input) {
             return encode(error_body("INVALID_PHASE", "公司结局已生成"));
         }
 
-        const std::string reason = state.company.end_reason.value_or("voluntary");
-        std::int64_t quality_sum = 0;
-        int total_projects = 0;
-        int best_score = -1;
-        std::string best_work_id;
-        std::string best_work_name;
-        int unfinished = 0;
-        if (state.archive.contains("works") && state.archive.at("works").is_array()) {
-            for (const auto& record : state.archive.at("works")) {
-                const int score = record.value("quality_score", 0);
-                quality_sum += score;
-                ++total_projects;
-                if (score > best_score) {
-                    best_score = score;
-                    best_work_id = record.value("id", std::string{});
-                    best_work_name = record.value("name", std::string{});
-                }
-                if (record.value("end_reason", std::string{}) != "completed") ++unfinished;
-            }
+        Json result;
+        if (!build_company_result(state, result)) {
+            return encode(error_body("INVALID_STATE", "公司结局累计值溢出"));
         }
-        // [PLACEHOLDER] 公司评级复用作品分数线，待数值标定。
-        const int average = total_projects > 0 ? static_cast<int>(quality_sum / total_projects) : 0;
-        const std::string rating = rating_of(average);
-
-        Json highlights = Json::array();
-        Json negatives = Json::array();
-        if (!best_work_id.empty()) {
-            highlights.push_back("最佳作品：" + best_work_name + "（" + rating_of(best_score) + "）");
-        }
-        if (total_projects > 0 && average >= 75) highlights.push_back("作品平均质量达到 A 档");
-        if (reason == "bankrupt") negatives.push_back("资金链断裂，公司破产清算");
-        if (unfinished > 0) negatives.push_back(std::to_string(unfinished) + " 部作品未正常完成");
-
-        Json result = Json{{"reason", reason},
-                           {"weeks", state.company.week},
-                           {"final_funds", state.finance.balance},
-                           {"net_cash_change", state.finance.balance - state.finance.opening_funds},
-                           {"total_projects", total_projects},
-                           {"best_work_id", best_work_id.empty() ? Json(nullptr) : Json(best_work_id)},
-                           {"rating", rating},
-                           {"highlights", highlights},
-                           {"negatives", negatives}};
         state.archive["company_result"] = result;
 
         const auto errors = validate(state);

@@ -3,7 +3,7 @@ import { act, render, renderHook, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useV4Game } from './useV4Game'
-import { loadGameV4, saveGameV4 } from '../services/saveGameV4'
+import { loadGameV4, saveGameV4, V4SaveError } from '../services/saveGameV4'
 import { adaptReceipt, adaptV4State } from './v4Adapter'
 import { FinanceArchive } from './FinanceArchive'
 import { ReleaseStatus } from './MarketBusiness'
@@ -103,7 +103,7 @@ describe('useV4Game 状态边界', () => {
     const beforeState = result.current.state
     const beforeReceipts = result.current.receipts
     const invalid = structuredClone(initialState)
-    Object.assign(invalid.company, { status: 'corrupt' })
+    invalid.staff[0].last_participation = { work_id: 'fixture_work', item_id: 'fixture_item', week: 0 }
     expect(isV4State(invalid)).toBe(true)
     const record = { version: 4, savedAt: new Date().toISOString(), rules_version: 'v4', state: invalid }
     await new Promise<void>((resolve, reject) => {
@@ -125,7 +125,12 @@ describe('useV4Game 状态边界', () => {
     expect(result.current.state).toBe(beforeState)
     expect(result.current.receipts).toBe(beforeReceipts)
     expect(result.current.error).toContain('核心拒绝此存档，当前经营状态与存档均未改变。')
-    await expect(loadGameV4()).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
+    const rejection = await loadGameV4().catch((error: unknown) => error)
+    expect(rejection).toBeInstanceOf(V4SaveError)
+    expect((rejection as V4SaveError).code).toBe('SAVE_CORRUPT')
+    expect(String((rejection as V4SaveError).cause)).toContain(
+      `INV-11 last_participation.week 必须是上一周或 null: ${initialState.staff[0].id}`,
+    )
     expect(result.current.rulesWarning).toBe(false)
     expect(result.current.busy).toBe(false)
   })
@@ -186,7 +191,6 @@ describe('useV4Game 状态边界', () => {
       expect(await loadGameV4()).toEqual(before)
     }
   })
-
   it('破产周报的回滚状态不会被公司关闭状态覆盖', async () => {
     const { result } = renderHook(() => useV4Game())
     await waitFor(() => expect(result.current.state).not.toBeNull())

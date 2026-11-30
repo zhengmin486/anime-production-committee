@@ -39,3 +39,22 @@ it('加载 WASM 时要求 validate_state 导出', async () => {
   const api = await import('./gameV4')
   await expect(api.loadGameV4()).rejects.toMatchObject({ code: 'LOAD_FAILED' })
 })
+
+it('upgradeFacilityExpansionV4 使用真实 WASM 返回原子升级回执', async () => {
+  const api = await import('./gameV4')
+  const state = structuredClone(initialized.state)
+  state.company.facility_expansion_level = 1
+  state.finance.opening_funds = 1_000_000_000
+  state.finance.balance = 1_000_000_000
+  state.finance.entries = []
+  const response = await api.upgradeFacilityExpansionV4(state)
+  expect(response.facility_expansion).toMatchObject({
+    granted: false, previous_level: 1, facility_expansion_level: 2, core_staff_capacity: 12,
+    cost: 24_000_000, weekly_maintenance: 550_000,
+  })
+  expect(response.state.company.facility_expansion_level).toBe(2)
+  expect(response.state.finance.balance).toBe(976_000_000)
+  expect(response.state.finance.entries.at(-1)).toMatchObject({ category: 'operations', amount: -24_000_000, memo: 'facility_expansion' })
+  expect(state.company.facility_expansion_level).toBe(1)
+  expect(state.finance.balance).toBe(1_000_000_000)
+})

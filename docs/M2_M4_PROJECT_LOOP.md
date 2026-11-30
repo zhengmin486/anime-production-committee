@@ -88,7 +88,7 @@ BD 公司所得 = BD 毛收入 × 50%；另 50% 为综合成本，不进入池�
 
 `Archive.company_result` 由 `finalize_company` 写入一次：`reason`（voluntary / bankrupt / time_limit）、周数、期末现金、净现金变化、作品数、最佳作品、公司评级（暂复用作品分数线）与 highlights/negatives。
 
-> 文中的“存档 round-trip”指 GameState JSON 序列化与确定性哈希往返；浏览器 SaveRecord envelope、IndexedDB 保存/读取、版本与字段守卫由前端单元测试和真实浏览器用例覆盖。状态结构变化仍须同步两端契约，旧档不静默迁移。
+> 文中的“存档 round-trip”指 GameState JSON 序列化与确定性哈希往返；浏览器 SaveRecord envelope、IndexedDB 保存/读取、版本与字段守卫由前端单元测试和真实浏览器用例覆盖。旧档仅按已授权的 M0 §8.3 规则迁移临时候选到根数组，并允许缺少 `company.facility_expansion_level` 时按 Level B 默认 0；其他状态变化不得静默迁移。
 
 ## 6. 状态校验（新增）
 
