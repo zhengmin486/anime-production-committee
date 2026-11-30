@@ -313,9 +313,9 @@ def checks() -> list[Check]:
               f"A={ABILITIES[0]} 达 TV 级；B={ABILITIES[1]} 未达 TV 级"),
         Check(6, "B 档达短篇/OVA 级但未达 TV 级，C/D 不具备短篇/OVA 级资格",
               meets_short_ova_scope_tier(ABILITIES[SHORT_OVA_SCOPE_ABILITY_INDEX])
-              and not meets_tv_supervisor(ABILITIES[SHORT_OVA_SCOPE_ABILITY_INDEX])
-              and not meets_short_supervisor(ABILITIES[2])
-              and not meets_short_supervisor(ABILITIES[3]),
+              and not meets_tv_scope_tier(ABILITIES[SHORT_OVA_SCOPE_ABILITY_INDEX])
+              and not meets_short_ova_scope_tier(ABILITIES[2])
+              and not meets_short_ova_scope_tier(ABILITIES[3]),
               f"B={ABILITIES[1]} 达短篇/OVA 级；C/D={ABILITIES[2:]} 未达该门槛"),
         Check(7, "当周实际担任监督的人执行产能打 5 折（动态任命）",
               SUPERVISOR_EXECUTION_FACTOR == 0.5 and tv_weekly_capacity() < short_cap,
