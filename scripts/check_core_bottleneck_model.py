@@ -141,7 +141,7 @@ def core_work(episodes: int, per_episode: int = CORE_WORK_PER_EPISODE) -> int:
 
 
 def meets_tv_supervisor(ability: int) -> bool:
-    return ability == ABILITIES[TV_SCOPE_ABILITY_INDEX]
+    return ability >= ABILITIES[TV_SCOPE_ABILITY_INDEX]
 
 
 def meets_short_supervisor(ability: int) -> bool:
