@@ -240,7 +240,7 @@ test('四场景浏览器：原创草稿使用核心伙伴候选完成委员会�
     assert.equal(saved.state.market.custom_offer, null)
     assert.equal(saved.state.works.length, 1)
     assert.equal(saved.state.works[0].mode, 'committee')
-    assert.deepEqual(saved.state.committees[0].members, [{ partner_id: 'partner_tv', channel: 'tv' }])
+    assert.deepEqual(saved.state.committees[0].members, [{ partner_id: 'partner_tv', channel: 'tv', share_bps: 9000 }])
     await page.screenshot({ path: resolve(screenshots, 'v4-prototype-original-committee-desktop.png'), fullPage: true })
     assert.deepEqual(errors, [])
   } finally { await context.close() }

@@ -128,11 +128,12 @@ describe('v4 四场景接入', () => {
     expect(within(actionPanel()).getByRole('button', { name: /打开周经营/ })).toBeVisible()
   })
 
-  it('生产入口只在 ?view=prototype 时进入原型，默认仍是原界面', () => {
+  it('生产入口默认进入 v4，旧 v3 与四场景原型仅显式隔离', () => {
     expect(mainSource).toMatch(/view === 'prototype'/)
-    expect(mainSource).toMatch(/view === 'v4'/)
+    expect(mainSource).toMatch(/view === 'v3'/)
     expect(mainSource).toMatch(/lazy\(\(\) => import\('\.\/prototype\/PrototypeApp'\)\)/)
-    expect(mainSource).toContain('<App />')
+    expect(mainSource).toMatch(/lazy\(\(\) => import\('\.\/App'\)\)/)
+    expect(mainSource).toMatch(/:\s*<Suspense fallback=\{null\}><V4Workbench \/>/)
   })
 
   it('全部交互集中在左侧，切换场景不推进核心周次', async () => {
@@ -405,8 +406,9 @@ describe('v4 四场景接入', () => {
 
   it('生产入口保持隔离，源码不再把 Mock 当作运行状态', () => {
     expect(mainSource).toMatch(/view === 'prototype'/)
+    expect(mainSource).toMatch(/view === 'v3'/)
     expect(mainSource).toMatch(/lazy\(\(\) => import\('\.\/prototype\/PrototypeApp'\)\)/)
-    expect(mainSource).toContain('<App />')
+    expect(mainSource).toContain('<LegacyApp />')
     expect(appSource).toContain('useV4Game()')
     expect(appSource).not.toContain('prototypeData')
     expect(appSource).not.toMatch(/Mock fixture|纯静态/)
