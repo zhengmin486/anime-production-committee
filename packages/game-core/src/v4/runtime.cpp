@@ -5097,7 +5097,7 @@ std::string advance_week(const std::string& input) {
                     if (result.points > 0) {
                         internal_points += result.points;
                         member->last_participation = Participation{work->id, item->id, week};
-                        // 经验按职业档位折算前的承诺工时记账，与协力产能折扣无关。
+                        // 经验只与承诺工时有关：职业档位与接手磨合都不参与经验记账。
                         item_contributions[item->id].push_back({member->id, assignment.committed});
                     }
                 }

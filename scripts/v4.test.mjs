@@ -330,6 +330,20 @@ test('职业档位产能：主责 100%、协力 80%，未知工作项按能力�
   assert.equal(support, Math.floor(primary * 800 / 1000))
 })
 
+test('职业档位质量：对口主责进 in_house 桶，非对口进 external 桶', () => {
+  const run = (role) => {
+    let state = setupTiny()
+    state.staff.find((entry) => entry.id === 'staff_ka').role = role
+    state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_01' }).state
+    const advanced = ok('advance_week', { state })
+    return findItem(advanced.state, 'work_01', 'common.series_comp')
+  }
+  const primary = run('脚本')
+  const support = run('音乐')
+  assert.ok(primary.in_house_points > 0, '职业对口的正式员工应计入 in_house 桶')
+  assert.ok(support.external_points > primary.external_points, '非对口正式员工应计入 external 桶')
+})
+
 test('M5 升级扣除阈值、保留溢出并允许连续跨级', () => {
   let state = ok('initialize', { seed: 7 }).state
   state = ok('instantiate_work', { state, blueprint: singleItemBlueprint(1000), work_id: 'work_01', duration_weeks: 26 }).state

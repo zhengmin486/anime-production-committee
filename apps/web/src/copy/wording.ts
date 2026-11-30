@@ -1038,6 +1038,7 @@ export const bench = {
     staffSection: '人员归属',
     staffSectionHint: '专属占用',
     staffRow: '{role} · 疲劳 {fatigue} · {salary}/周',
+    staffFit: '主责 {primary} 项 · 协力 {support} 项',
     staffBlocked: '带组的人要先补位才能调走',
     staffAria: '{name} 归到哪部片',
     idleOption: '公司待命',

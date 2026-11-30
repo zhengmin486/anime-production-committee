@@ -76,5 +76,5 @@ const char* embedded_map() {
 `)
 
 const webTarget = 'apps/web/src/copy/professionMap.generated.json'
-writeFileSync(webTarget, `${JSON.stringify(payload, null, 2)}\n`)
+writeFileSync(webTarget, `${JSON.stringify(JSON.parse(payload), null, 2)}\n`)
 console.log(`职业映射已打包：${mappedKeys.length} 个工作项 -> ${cppTarget} / ${webTarget}`)
