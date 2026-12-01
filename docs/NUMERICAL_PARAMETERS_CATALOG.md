@@ -437,7 +437,7 @@
 
 **已确认：** 草稿创建与正式开工分两级准入；创建草稿不检查全部投资资金；正式开工时检查全部应付款。草稿开发费金额和扣费时点仍待标定。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[PRODUCT.md](PRODUCT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[PRODUCT.md](archive/legacy/PRODUCT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ---
 
@@ -592,7 +592,7 @@
 - 收入随机波动范围和分布。
 - 收入是否存在最低值、封顶或边际递减。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[委员会商业审计](COMMITTEE_BUSINESS_AUDIT.md)、[行业研究](INDUSTRY_RESEARCH.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)、[#65 IP](https://github.com/zhengmin486/anime-production-committee/issues/65)。
+**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[委员会商业审计](reviews/COMMITTEE_BUSINESS_AUDIT.md)、[行业研究](INDUSTRY_RESEARCH.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)、[#65 IP](https://github.com/zhengmin486/anime-production-committee/issues/65)。
 
 ### 15.3 渠道开放、代理与电视服务
 
@@ -604,7 +604,7 @@
 
 **已确认：** 有委员会对应成员时渠道手续费 0%；无对应成员时按公司声望或该类渠道历史成功合作次数取较高档位：声望≥100 或合作≥1 次为普通代理（45%），声望≥190 或合作≥3 次为优质代理（40%），声望≥350 或合作≥5 次为核心代理（35%）。两项条件均不满足时渠道关闭、收入为 0；合作次数按渠道类型独立累计。电视倍率 100/115/125/130 已冻结。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[委员会商业审计](COMMITTEE_BUSINESS_AUDIT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[委员会商业审计](reviews/COMMITTEE_BUSINESS_AUDIT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ### 15.4 委员会中期诉求
 
@@ -641,7 +641,7 @@
 
 **临时参考：** 普通项目约 50% 制作进度或进入播出期后出现；A 级以上可作为质量门槛起点；延期后固定授权款可能保留约 50%–70%；质量不达标时可能降至约 20%–30% 或归零。这些均不是冻结值。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[委员会商业审计](COMMITTEE_BUSINESS_AUDIT.md)、[事件模块设计](EVENT_MODULE_DESIGN.md)、[事件内容指南](EVENT_CONTENT_GUIDE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[委员会商业审计](reviews/COMMITTEE_BUSINESS_AUDIT.md)、[事件模块设计](EVENT_MODULE_DESIGN.md)、[事件内容指南](EVENT_CONTENT_GUIDE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ---
 
@@ -671,7 +671,7 @@
 
 **已确认边界：** 首版保留系列关联字段和前作商业基础继承关系；继承制作质量、评级不允许；不加入系列市场疲劳；独立衍生企划、商品化任务及授权开发不纳入首版。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[PRODUCT.md](PRODUCT.md)、[行业研究](INDUSTRY_RESEARCH.md)、[#65 IP](https://github.com/zhengmin486/anime-production-committee/issues/65)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[PRODUCT.md](archive/legacy/PRODUCT.md)、[行业研究](INDUSTRY_RESEARCH.md)、[#65 IP](https://github.com/zhengmin486/anime-production-committee/issues/65)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ---
 
@@ -688,7 +688,7 @@
 | 市场 | 企划来源、规模、题材、质量、预算的生成权重 | [DECISION_LOG](DECISION_LOG.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59) |
 | 事件 | 事件类别权重、每项目每周触发概率、冷却和触发窗口 | [DECISION_LOG](DECISION_LOG.md)、[事件模块设计](EVENT_MODULE_DESIGN.md)、[事件内容指南](EVENT_CONTENT_GUIDE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58) |
 | 委员会诉求 | 诉求触发概率、时间分布、类型权重 | [DECISION_LOG](DECISION_LOG.md)、[事件内容指南](EVENT_CONTENT_GUIDE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58) |
-| 商业收入 | 各窗口收入波动、热度变化、特殊商业机会概率 | [DECISION_LOG](DECISION_LOG.md)、[委员会商业审计](COMMITTEE_BUSINESS_AUDIT.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
+| 商业收入 | 各窗口收入波动、热度变化、特殊商业机会概率 | [DECISION_LOG](DECISION_LOG.md)、[委员会商业审计](reviews/COMMITTEE_BUSINESS_AUDIT.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
 | 供应商 | 可靠性、延期概率、交付失败概率 | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
 | 竞争公司 | 竞争行为、企划竞争概率、竞争项目规模和收入分布 | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DECISION_LOG](DECISION_LOG.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58) |
 | IP | IP 题材、受众、商业潜力、上门企划生成分布 | [行业研究](INDUSTRY_RESEARCH.md)、[#65 IP](https://github.com/zhengmin486/anime-production-committee/issues/65) |
@@ -779,7 +779,7 @@
 
 这些是 M2/M3 试玩观察指标，不应直接转化为强制弹窗、行动点或每周事件硬上限。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[PRODUCT.md](PRODUCT.md)、[DESIGN_BACKLOG](DESIGN_BACKLOG_2026-11-25.md)、[M0–M7 路线](DEVELOPMENT_ROADMAP.md)。
+**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[PRODUCT.md](archive/legacy/PRODUCT.md)、[DESIGN_BACKLOG](DESIGN_BACKLOG_2026-11-25.md)、[M0–M7 路线](DEVELOPMENT_ROADMAP.md)。
 
 ### 20.4 UI 展示数字
 
@@ -793,7 +793,7 @@
 
 已确认的展示约束包括：默认高亮最多 1–2 个核心瓶颈；普通可行动线索默认突出 2–3 条，但这只是视觉焦点数量，不是实际事项数量上限；工作明细按需展开。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[PRODUCT.md](PRODUCT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[前端方向文档 PR #93](https://github.com/zhengmin486/anime-production-committee/pull/93)。
+**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[PRODUCT.md](archive/legacy/PRODUCT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[前端方向文档 PR #93](https://github.com/zhengmin486/anime-production-committee/pull/93)。
 
 ---
 

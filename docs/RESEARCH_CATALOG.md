@@ -28,17 +28,17 @@
 - [员工能力与成长系统讨论归档（2026-12-02）](STAFF_GROWTH_DESIGN_DISCUSSION_2026-12-02.md)：员工长期价值、六维独立潜力、工作/事件成长来源、职业/能力/岗位分离，以及多维能力组合与可解释性约束；属于方向性讨论归档，不是冻结规则。
 - [员工长期价值、招聘循环与生产组织扩展讨论归档（2026-12-02）](STAFF_LONG_TERM_VALUE_AND_RECRUITMENT_DESIGN_DISCUSSION_2026-12-02.md)：记录老员工/新人/成熟专才的差异化价值、七维能力候选模型、1主+1辅工作项映射、监督综合 S、潜力突破、打磨期、提前撤回及薪资/外包方案；属于候选设计归档，不是冻结规则。
 
-- [委员会与商业审计](COMMITTEE_BUSINESS_AUDIT.md)：PR #28，委员会、投资、渠道与商业结算的历史规则/实现差异。
-- [公司经济与成长审计](COMPANY_ECONOMY_GROWTH_AUDIT.md)：PR #29，公司现金流、固定成本、成长、设施、破产与长期经营。
-- [员工与组织审计](STAFF_ORG_AUDIT.md)：PR #30，员工能力、潜力、成长、招聘、组织和外包。
-- [作品制作系统审计](WORKS_PRODUCTION_SYSTEM_AUDIT.md)：PR #31，旧作品企划、五阶段制作、工作量、质量、交付和代码约束。其五阶段描述是历史审计对象，不是当前六阶段规则。
+- [委员会与商业审计](reviews/COMMITTEE_BUSINESS_AUDIT.md)：PR #28，委员会、投资、渠道与商业结算的历史规则/实现差异。
+- [公司经济与成长审计](reviews/COMPANY_ECONOMY_GROWTH_AUDIT.md)：PR #29，公司现金流、固定成本、成长、设施、破产与长期经营。
+- [员工与组织审计](reviews/STAFF_ORG_AUDIT.md)：PR #30，员工能力、潜力、成长、招聘、组织和外包。
+- [作品制作系统审计](reviews/WORKS_PRODUCTION_SYSTEM_AUDIT.md)：PR #31，旧作品企划、五阶段制作、工作量、质量、交付和代码约束。其五阶段描述是历史审计对象，不是当前六阶段规则。
 
 ## 4. 模拟与实验
 
-- [经济模拟报告 V0.2](ECONOMIC_SIMULATION_REPORT_V0.2.md)
-- [经济模拟报告 V0.3](ECONOMIC_SIMULATION_REPORT_V0.3.md)
-- [经济模拟报告 V0.4](ECONOMIC_SIMULATION_REPORT_V0.4.md)
-- [经济模拟报告 V0.5](ECONOMIC_SIMULATION_REPORT_V0.5.md)
+- [经济模拟报告 V0.2](archive/reports/ECONOMIC_SIMULATION_REPORT_V0.2.md)
+- [经济模拟报告 V0.3](archive/reports/ECONOMIC_SIMULATION_REPORT_V0.3.md)
+- [经济模拟报告 V0.4](archive/reports/ECONOMIC_SIMULATION_REPORT_V0.4.md)
+- [经济模拟报告 V0.5](archive/reports/ECONOMIC_SIMULATION_REPORT_V0.5.md)
 - [经济模拟报告 V0.6](ECONOMIC_SIMULATION_REPORT_V0.6.md)
 - 员工排班模拟器 V0.1（原文件已不在本仓库，见 PR #20）：PR #20，旧单项目模型下的排班模拟器说明。
 - 员工排班模拟报告 V0.2（原文件已不在本仓库，见 PR #20）：PR #20，包含排班策略和产能实验结果。
@@ -53,7 +53,7 @@
 
 ## 5. 研究之外的设计与工程材料
 
-- [架构评审记录](ARCHITECTURE_REVIEW_2026-11-24.md)：架构评审发现、修正记录和 M0 契约核验记录。
+- [架构评审记录](reviews/ARCHITECTURE_REVIEW_2026-11-24.md)：架构评审发现、修正记录和 M0 契约核验记录。
 - [制作蓝图规范](BLUEPRINT_SPEC.md)：公共制作、单集六阶段、工作项依赖和最低交付门槛的可检查内容契约。
 - [M0 契约冻结](M0_CONTRACT_FREEZE.md)：v4 状态、命令、错误码、危机白名单与存档契约。
 - [常规 TV 制作蓝图样例](blueprints/tv_standard.blueprint.json)：供 schema 与依赖校验使用的结构样例，数值仍是占位量级。
@@ -61,8 +61,8 @@
 - [核心玩法重构框架](CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)：当前玩法基线。
 - [领域架构设计](DOMAIN_ARCHITECTURE.md)：当前架构设计 v1.4；遵循权威决策登记册。
 - [核心工作包拆分](CORE_GAMEPLAY_WORKSTREAM_BREAKDOWN_2026-11-24.md)：研究完成后的架构与实施工作拆分；早期 D1–D6 决策包已完成裁决，不能再次当作提问清单。
-- [统一重构审查清单](UNIFIED_REBUILD_REVIEW_CHECKLIST_2026-11-24.md)：历史问题和迁移检查。
-- [仓库审查与合并登记](REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md)：PR、分支和材料状态。
+- [统一重构审查清单](reviews/UNIFIED_REBUILD_REVIEW_CHECKLIST_2026-11-24.md)：历史问题和迁移检查。
+- [仓库审查与合并登记](reviews/REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md)：PR、分支和材料状态。
 
 ## 6. 证据使用规则
 

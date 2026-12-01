@@ -74,6 +74,6 @@ npm run build
 ## 当前实现与历史入口
 
 - 默认页面进入 V4 Workbench；`?view=v4` 显式进入 V4，`?view=v3` 进入隔离的旧 V3 页面，`?view=prototype` 进入 WP10 展示原型。
-- V3 的按天推进、单项目、五阶段以及旧数据/API 契约仅用于历史迁移和对照。不要将 [旧 DATA_MODEL](docs/DATA_MODEL.md)、[旧 API](docs/API.md) 或 [旧工程架构](docs/ARCHITECTURE.md) 当作当前 V4 契约。
+- V3 的按天推进、单项目、五阶段以及旧数据/API 契约仅用于历史迁移和对照。不要将 [旧 DATA_MODEL](../docs/archive/legacy/DATA_MODEL.md)、[旧 API](../docs/archive/legacy/API.md) 或 [旧工程架构](../docs/archive/legacy/ARCHITECTURE.md) 当作当前 V4 契约。
 - 当前规则看 DECISION_LOG，架构和状态/命令契约看 DOMAIN_ARCHITECTURE 与 M0，实际行为看 main 源码和测试，阶段状态看 PROGRESS。
 - 素材许可记录随素材保存。新增或再分发素材前，先核对 [素材目录](docs/ASSET_CATALOG.md) 和素材包原始许可，不要仅凭文件已存在于仓库就推定可公开再分发。

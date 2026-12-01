@@ -1,8 +1,8 @@
 # 工程架构与模块边界
 
-> 本文描述旧 V2 运行时与工程技术栈，不是新架构的目标领域模型。现行玩法决策见 [DECISION_LOG.md](DECISION_LOG.md)，目标领域架构见 [DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)；V3 数据/API 仍保留旧单项目、五阶段契约，供迁移核对。
+> 本文描述旧 V2 运行时与工程技术栈，不是新架构的目标领域模型。现行玩法决策见 [DECISION_LOG.md](../../DECISION_LOG.md)，目标领域架构见 [DOMAIN_ARCHITECTURE.md](../../DOMAIN_ARCHITECTURE.md)；V3 数据/API 仍保留旧单项目、五阶段契约，供迁移核对。
 
-本文描述最小纵向切片的分层与 v2 状态契约，不把后续系统规划或未运行的验收当作已完成。产品范围见 [PRODUCT.md](PRODUCT.md)，JSON 契约见 [API.md](API.md)，开发流程见 [CONTRIBUTING.md](../CONTRIBUTING.md)，环境与工具链命令见 [README](../README.md)。
+本文描述最小纵向切片的分层与 v2 状态契约，不把后续系统规划或未运行的验收当作已完成。产品范围见 [PRODUCT.md](PRODUCT.md)，JSON 契约见 [API.md](API.md)，开发流程见 [CONTRIBUTING.md](../../../CONTRIBUTING.md)，环境与工具链命令见 [README](../../../README.md)。
 
 ## 技术选型
 
@@ -75,7 +75,7 @@ anime-production-committee/
 
 ## 状态所有权与更新边界
 
-协议形状见 [DATA_MODEL.md](DATA_MODEL.md)，TypeScript 边界在 [types/game.ts](../apps/web/src/types/game.ts)。GameState v2 包含公司资金/声望/日历/种子、固定名册、报价、单一企划及三工序、待处理事件和终局原因；协议字段统一 snake_case。
+协议形状见 [DATA_MODEL.md](DATA_MODEL.md)，TypeScript 边界在 [types/game.ts](../../../apps/web/src/types/game.ts)。GameState v2 包含公司资金/声望/日历/种子、固定名册、报价、单一企划及三工序、待处理事件和终局原因；协议字段统一 snake_case。
 
 | 数据 | 所有者 | 更新方式 |
 | --- | --- | --- |

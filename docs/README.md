@@ -49,8 +49,8 @@
 | 文档 | 职责与使用边界 |
 |---|---|
 | [GAME_VISION.md](GAME_VISION.md) | 产品愿景、核心体验、设计支柱和复杂度预算 |
-| [PRODUCT.md](PRODUCT.md) | 产品定位、核心循环、系统范围和非目标边界 |
-| [GAME_DESIGN.md](GAME_DESIGN.md) | V1 目标玩法的整体说明；具体规则以 DECISION_LOG 为准 |
+| [PRODUCT.md](archive/legacy/PRODUCT.md) | 产品定位、核心循环、系统范围和非目标边界 |
+| [GAME_DESIGN.md](archive/legacy/GAME_DESIGN.md) | V1 目标玩法的整体说明；具体规则以 DECISION_LOG 为准 |
 | [GAME_RULES.md](GAME_RULES.md) | 混合档案：开头含目标玩法摘要，主体保留 V3 历史规则；不要把 V3 条目当作 V4 规则 |
 | [PLAYER_OPENING_EXPERIENCE_AND_TUTORIAL_BASELINE_2026-11-30.md](PLAYER_OPENING_EXPERIENCE_AND_TUTORIAL_BASELINE_2026-11-30.md) | 开局路线、当前初始化事实、新手教程建议和首局体验验收关注点；不新增玩法规则 |
 | [FRONTEND_DIRECTION_DRAFT_2026-11-24.md](FRONTEND_DIRECTION_DRAFT_2026-11-24.md) | V4 前端信息架构、场景职责和视觉方向；不定义玩法规则 |
@@ -78,7 +78,7 @@
 | [M3_M4_INTEGRATION_CONTRACT.md](M3_M4_INTEGRATION_CONTRACT.md) | M3/M4 跨模块交接、集成顺序与验收边界 | 协作基线快照；需对照当前代码和 Issue |
 | [M4_COMMERCE_RECONCILIATION_FIXTURES.md](M4_COMMERCE_RECONCILIATION_FIXTURES.md) | 委员会投资、制作费、制作成本、BD 与非 BD 分账对账 | 人工构造样例，不是收益预测 |
 | [M6_FRONTEND_ACCEPTANCE_2026-11-28.md](M6_FRONTEND_ACCEPTANCE_2026-11-28.md) | 四场景接入、默认入口和浏览器验收 | 含 2026-12-01 主线更新；早期测试数字仍只对应原测试时点 |
-| [M2_INTEGRATION_CHECKLIST.md](M2_INTEGRATION_CHECKLIST.md)、[M2_INTEGRATION_REVIEW.md](M2_INTEGRATION_REVIEW.md) | 早期 M2 集成检查材料 | 基线为 2026-11-22/23，属于历史工作底稿，不作为现行集成清单 |
+| [M2_INTEGRATION_CHECKLIST.md](M2_INTEGRATION_CHECKLIST.md)、[M2_INTEGRATION_REVIEW.md](reviews/M2_INTEGRATION_REVIEW.md) | 早期 M2 集成检查材料 | 基线为 2026-11-22/23，属于历史工作底稿，不作为现行集成清单 |
 | [FRONTEND_WP10_PROTOTYPE.md](FRONTEND_WP10_PROTOTYPE.md) | WP10 展示原型说明 | 历史原型入口，不代表默认 V4 Workbench |
 
 ### 4.3 事件系统
@@ -101,8 +101,8 @@
 | [TV_STANDARD_CAPACITY_ECONOMY_LINKAGE_2026-11-26.md](TV_STANDARD_CAPACITY_ECONOMY_LINKAGE_2026-11-26.md) | #63/#64 早期联合标定方向；文中 7,477 点是旧 placeholder，不是当前 TV 生产基准 |
 | [OPENING_4_STAFF_WAGE_OUTSOURCING_BOUNDARY_2026-11-26.md](OPENING_4_STAFF_WAGE_OUTSOURCING_BOUNDARY_2026-11-26.md) | 开局工资和外包价格边界建模题；待求解，不是冻结数值 |
 | [MONEY_SYSTEM_DRAFT_2026-11-26.md](MONEY_SYSTEM_DRAFT_2026-11-26.md)、[MONEY_SYSTEM_V1_1_DRAFT_2026-11-26.md](MONEY_SYSTEM_V1_1_DRAFT_2026-11-26.md) | 金钱体系候选方案；须与当前决策、Runtime 和 M7 模型核对 |
-| [V1_BALANCE_PROPOSAL.md](V1_BALANCE_PROPOSAL.md) | 早期平衡参考值，不代表当前参数或已经通过平衡测试 |
-| [ECONOMIC_SIMULATION_REPORT_V0.2.md](ECONOMIC_SIMULATION_REPORT_V0.2.md) 至 [V0.6](ECONOMIC_SIMULATION_REPORT_V0.6.md) | 旧模拟器分阶段实验记录；旧模型结果不代表当前多项目 V4 经营策略 |
+| [V1_BALANCE_PROPOSAL.md](archive/legacy/V1_BALANCE_PROPOSAL.md) | 早期平衡参考值，不代表当前参数或已经通过平衡测试 |
+| [ECONOMIC_SIMULATION_REPORT_V0.2.md](archive/reports/ECONOMIC_SIMULATION_REPORT_V0.2.md) 至 [V0.6](ECONOMIC_SIMULATION_REPORT_V0.6.md) | 旧模拟器分阶段实验记录；旧模型结果不代表当前多项目 V4 经营策略 |
 
 M7 已于首版提交后恢复推进。验证前先确保 Runtime、TS Oracle、Fixture 和模拟器使用同一套公式、单位与周结算口径，再进行 520 周路径比较、策略支配性、随机性、操作负担和终局节奏验证。最新状态看 [PROGRESS.md](PROGRESS.md) 与 [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md)，不要直接沿用旧模拟报告结论。
 
@@ -116,18 +116,18 @@ M7 已于首版提交后恢复推进。验证前先确保 Runtime、TS Oracle、
 - [日本动画产业研究](INDUSTRY_RESEARCH.md)：现实产业资料和统计；其中的游戏启示属于研究建议，不自动成为参数。
 - [核心玩法架构研究](research/CORE_GAMEPLAY_ARCHITECTURE_RESEARCH.md)、[开罗游戏专项研究档案](research/KAIROSOFT_NARROW_RESEARCH_ARCHIVE_2026-11-24.md)、[补充研究档案](research/SUPPLEMENTARY_RESEARCH_ARCHIVE_2026-11-24.md)。
 - [可玩性研究与制作随机性提案](PLAYABILITY_RESEARCH_AND_RANDOMNESS.md)、[可玩性竞品研究](PLAYABILITY_COMPETITOR_RESEARCH_V0.1.md)、[玩法痛点专项研究计划](PLAYABILITY_FOCUSED_RESEARCH_AND_VALIDATION_2026-11-24.md)。
-- [开源项目借鉴调研](REFERENCE_PROJECT_REVIEW.md)、[开源项目源码深读](REFERENCE_SOURCE_REVIEW_ROUND2.md)、[参考项目与 V3 差距审查](REFERENCE_TO_V3_GAP_REVIEW.md)。
+- [开源项目借鉴调研](REFERENCE_PROJECT_REVIEW.md)、[开源项目源码深读](REFERENCE_SOURCE_REVIEW_ROUND2.md)、[参考项目与 V3 差距审查](reviews/REFERENCE_TO_V3_GAP_REVIEW.md)。
 
 ### 6.2 历史系统审计
 
 以下审计保留各自的历史基线、证据和差异，不构成当前系统规则：
 
-- [作品与制作系统审计](WORKS_PRODUCTION_SYSTEM_AUDIT.md)。
-- [员工与组织系统审计](STAFF_ORG_AUDIT.md)。
-- [公司经营与成长系统审计](COMPANY_ECONOMY_GROWTH_AUDIT.md)。
-- [制作委员会与商业系统审计](COMMITTEE_BUSINESS_AUDIT.md)。
-- [架构评审材料](ARCHITECTURE_REVIEW_2026-11-24.md)。
-- [统一重构审查清单](UNIFIED_REBUILD_REVIEW_CHECKLIST_2026-11-24.md)。
+- [作品与制作系统审计](reviews/WORKS_PRODUCTION_SYSTEM_AUDIT.md)。
+- [员工与组织系统审计](reviews/STAFF_ORG_AUDIT.md)。
+- [公司经营与成长系统审计](reviews/COMPANY_ECONOMY_GROWTH_AUDIT.md)。
+- [制作委员会与商业系统审计](reviews/COMMITTEE_BUSINESS_AUDIT.md)。
+- [架构评审材料](reviews/ARCHITECTURE_REVIEW_2026-11-24.md)。
+- [统一重构审查清单](reviews/UNIFIED_REBUILD_REVIEW_CHECKLIST_2026-11-24.md)。
 
 ## 7. 决策、协作、团队交付和内容资产
 
@@ -163,17 +163,17 @@ M7 已于首版提交后恢复推进。验证前先确保 Runtime、TS Oracle、
 
 | 文档 | 历史定位 |
 |---|---|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | 旧 V2 工程架构；当前目标架构见 DOMAIN_ARCHITECTURE |
-| [DATA_MODEL.md](DATA_MODEL.md)、[API.md](API.md) | V3 历史数据与 API 契约；V4 以 M0 契约和 V4 数据字典为准 |
+| [ARCHITECTURE.md](archive/legacy/ARCHITECTURE.md) | 旧 V2 工程架构；当前目标架构见 DOMAIN_ARCHITECTURE |
+| [DATA_MODEL.md](archive/legacy/DATA_MODEL.md)、[API.md](archive/legacy/API.md) | V3 历史数据与 API 契约；V4 以 M0 契约和 V4 数据字典为准 |
 | [CORE_GAMEPLAY_REBUILD_FRAMEWORK.md](CORE_GAMEPLAY_REBUILD_FRAMEWORK.md) | 2026-11-24 重构框架背景；后续规则和架构分别落在 DECISION_LOG / DOMAIN_ARCHITECTURE |
 | [CORE_GAMEPLAY_WORKSTREAM_BREAKDOWN_2026-11-24.md](CORE_GAMEPLAY_WORKSTREAM_BREAKDOWN_2026-11-24.md) | 早期 WP 拆分；当前依赖和任务状态以 Roadmap 与 Issues 为准 |
 | [DOMAIN_BOUNDARIES_AND_DATA_OWNERSHIP_DRAFT_2026-11-24.md](DOMAIN_BOUNDARIES_AND_DATA_OWNERSHIP_DRAFT_2026-11-24.md) | 已由 DOMAIN_ARCHITECTURE v1.3+ 取代的边界草案 |
 | [CORE_VALIDATOR_REFACTOR_DESIGN.md](CORE_VALIDATOR_REFACTOR_DESIGN.md) | 旧 V2/V3 校验器改造设计，不是 V4 校验器规范 |
 | [DESIGN_BACKLOG_2026-11-25.md](DESIGN_BACKLOG_2026-11-25.md) | 首轮建议归类与决策回填快照，不是当前任务队列 |
 | [PLAYABILITY_FOCUSED_RESEARCH_AND_VALIDATION_2026-11-24.md](PLAYABILITY_FOCUSED_RESEARCH_AND_VALIDATION_2026-11-24.md) | 已完成阶段的研究任务书，不是当前 M7 执行计划 |
-| [REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md](REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md) | 2026-11-24 仓库审查与迁移登记快照 |
+| [REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md](reviews/REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md) | 2026-11-24 仓库审查与迁移登记快照 |
 | [TEAM_PLAN.md](TEAM_PLAN.md) | 旧分工快照，不代表当前人员责任 |
-| [V1_GAP_REVIEW.md](V1_GAP_REVIEW.md) | 旧版本差距审查 |
+| [V1_GAP_REVIEW.md](reviews/V1_GAP_REVIEW.md) | 旧版本差距审查 |
 | [archive/reviews/](archive/reviews/) | 独立评审、全量复审和历史建议汇编 |
 | [research/](research/) | 研究、论文和证据档案，不自动升级为规则 |
 

@@ -1,8 +1,8 @@
 # V3 历史接口契约档案（仅迁移核对）
 
-> **本文不是 V4 最终 API，也不是当前前端接口的参考规范。** 以下内容保留旧单项目/五阶段 V3 接口、请求字段和存档语义，仅用于理解历史迁移来源；不得据此新增或修改 V4 命令。V4 当前契约以 [M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md) 的命令/错误码与不变式、[DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md) 的字段和回执矩阵为准；前端 V4 类型/调用入口见 `apps/web/src/types/gameV4State.ts` 与 `apps/web/src/services/gameV4.ts`。玩法规则以 [DECISION_LOG.md](DECISION_LOG.md) 为准。
+> **本文不是 V4 最终 API，也不是当前前端接口的参考规范。** 以下内容保留旧单项目/五阶段 V3 接口、请求字段和存档语义，仅用于理解历史迁移来源；不得据此新增或修改 V4 命令。V4 当前契约以 [M0_CONTRACT_FREEZE.md](../../M0_CONTRACT_FREEZE.md) 的命令/错误码与不变式、[DATA_DICTIONARY_V4.md](../../DATA_DICTIONARY_V4.md) 的字段和回执矩阵为准；前端 V4 类型/调用入口见 `apps/web/src/types/gameV4State.ts` 与 `apps/web/src/services/gameV4.ts`。玩法规则以 [DECISION_LOG.md](../../DECISION_LOG.md) 为准。
 
-2026-11-21，议题 #2 的目标契约见 [gameV3.ts](../apps/web/src/types/gameV3.ts) 的 CoreRequests/CoreResponses 与 [DATA_MODEL](DATA_MODEL.md)，仅代表 V3 历史设计记录，不再代表当前目标协议。以下各节均按 V3 历史版本理解。
+2026-11-21，议题 #2 的目标契约见 [gameV3.ts](../../../apps/web/src/types/gameV3.ts) 的 CoreRequests/CoreResponses 与 [DATA_MODEL](DATA_MODEL.md)，仅代表 V3 历史设计记录，不再代表当前目标协议。以下各节均按 V3 历史版本理解。
 
 保持同步 JSON 字符串输入/输出、无核心全局会话、TS 持有完整状态、成功后整体替换的架构。以下请求中的 state 均为完整 v3 GameState，初始化除外；所有字段必填，仅标 `?` 的字段可省略。
 
@@ -95,7 +95,7 @@ M0 的校验器验证结构与状态关联，不执行产能、付款或阶段�
 
 存档信封、单槽占用与恢复后确定性运行的规则见 [DATA_MODEL V3.5](DATA_MODEL.md)；本节只记录 TypeScript 服务层入口与错误口径。
 
-入口位于 [saveGame.ts](../apps/web/src/services/saveGame.ts)：`saveGame(state, overwrite = false): Promise<'saved' | 'occupied'>`、`loadGame(): Promise<GameState | null>`、`decodeV3SaveRecord(record): GameState | null`。记录为 `{version: 3, savedAt, state}`，`state.version` 同为 3；IndexedDB 名称、DB schema 版本 1、仓库 `saves`、键 `current` 均不随记录版本变化。v2 读写入口已移除，页面与 store 只处理 v3。
+入口位于 [saveGame.ts](../../../apps/web/src/services/saveGame.ts)：`saveGame(state, overwrite = false): Promise<'saved' | 'occupied'>`、`loadGame(): Promise<GameState | null>`、`decodeV3SaveRecord(record): GameState | null`。记录为 `{version: 3, savedAt, state}`，`state.version` 同为 3；IndexedDB 名称、DB schema 版本 1、仓库 `saves`、键 `current` 均不随记录版本变化。v2 读写入口已移除，页面与 store 只处理 v3。
 
 `saveGame` 先用 `isGameState` 校验完整状态，再在同一个读写事务内读取单槽决定是否 `put`：槽位已占用且未带 `overwrite = true` 时中止事务返回 `occupied`，不产生部分写入；store 收到 `occupied` 后只提供确认入口，玩家确认才重试。`loadGame` 无存档返回 null；v1/v2 抛「v{n} 存档不兼容周制经营 v3，请新开游戏；旧存档未被覆盖。」；损坏或未知版本抛「存档损坏或版本不受支持，当前数据未改变。」两类都是 TypeScript `Error`，不冒充 C++ 错误码，保存与读取失败都不改动当前会话，也不覆盖或抹去存档记录。
 
@@ -105,13 +105,13 @@ M0 的校验器验证结构与状态关联，不执行产能、付款或阶段�
 
 ## V2 历史接口（仅供迁移核对）
 
-本文记录最小纵向切片的 v2 历史核心契约，是前后端语言边界的联调依据。完整状态与响应类型见 [DATA_MODEL.md](DATA_MODEL.md)，暂定规则与公式见 [GAME_RULES.md](GAME_RULES.md)。模块职责见 [ARCHITECTURE.md](ARCHITECTURE.md)，产品范围见 [PRODUCT.md](PRODUCT.md)，协议变更流程见 [CONTRIBUTING.md](../CONTRIBUTING.md)。v2 指状态 schema，不代表最终平衡版本或端到端验收已通过。
+本文记录最小纵向切片的 v2 历史核心契约，是前后端语言边界的联调依据。完整状态与响应类型见 [DATA_MODEL.md](DATA_MODEL.md)，暂定规则与公式见 [GAME_RULES.md](../../GAME_RULES.md)。模块职责见 [ARCHITECTURE.md](ARCHITECTURE.md)，产品范围见 [PRODUCT.md](PRODUCT.md)，协议变更流程见 [CONTRIBUTING.md](../../../CONTRIBUTING.md)。v2 指状态 schema，不代表最终平衡版本或端到端验收已通过。
 
 ## 传输方式
 
 Emscripten Embind 导出 ES Module 默认工厂 `createGameCore`。工厂异步加载独立 WASM 文件，返回接口对象；加载完成后，六个导出函数本身都是同步调用。TypeScript 服务使用 Promise 封装加载与错误处理；规则调用在浏览器本地执行，不是 HTTP API，不涉及指针生命周期操作或 JavaScript 规则兜底。浏览器仍通过 HTTP(S) 加载模块与 WASM 资源。
 
-C++ 声明位于 [game_core.hpp](../packages/game-core/include/game_core.hpp)，导出映射位于 [embind.cpp](../packages/game-core/bindings/embind.cpp)：
+C++ 声明位于 [game_core.hpp](../../../packages/game-core/include/game_core.hpp)，导出映射位于 [embind.cpp](../../../packages/game-core/bindings/embind.cpp)：
 
 ```cpp
 namespace apc {
@@ -143,7 +143,7 @@ std::string calculate_result(std::string input);
 
 ### 决策
 
-以下类型是协议说明，完整模型见 DATA_MODEL；前端实现以 [types/game.ts](../apps/web/src/types/game.ts) 为边界，不在 TypeScript 中重写规则。
+以下类型是协议说明，完整模型见 DATA_MODEL；前端实现以 [types/game.ts](../../../apps/web/src/types/game.ts) 为边界，不在 TypeScript 中重写规则。
 
 ```ts
 type Decision =
@@ -204,7 +204,7 @@ TypeScript 服务将这些错误转换为 GameCoreError（code、message 和可�
 
 ## 前端调用
 
-[gameCore.ts](../apps/web/src/services/gameCore.ts) 分三层负责：共享模块加载、JSON 传输与通用错误转换、各动作的业务响应校验。React 组件通过 [gameStore.ts](../apps/web/src/stores/gameStore.ts) 操作，不直接调用导出函数或修改规则数据。
+[gameCore.ts](../../../apps/web/src/services/gameCore.ts) 分三层负责：共享模块加载、JSON 传输与通用错误转换、各动作的业务响应校验。React 组件通过 [gameStore.ts](../../../apps/web/src/stores/gameStore.ts) 操作，不直接调用导出函数或修改规则数据。
 
 前端状态同步流程：
 
@@ -253,13 +253,13 @@ interface SaveRecord {
 
 只有一个手动存档槽，不自动保存或自动继续。只保存 `GameState`，不保存 `report` / `result`；结算结果仅会话内展示，重载后不恢复历史结算面板。已结算状态的企划已被清空，不能从该存档重建上一部作品的结果。
 
-[saveGame.ts](../apps/web/src/services/saveGame.ts) 的 `saveGame(state): Promise<void>` 在事务完成后才成功，`loadGame(): Promise<GameState | null>` 返回校验后的业务状态而非整个存档记录。没有存档时返回 null；损坏数据或不受支持的版本报错，不覆盖当前会话。v1 明确拒绝并提示新开游戏，无旧版迁移或静默转换。存档错误是 TypeScript `Error`，不属于 C++ 错误码。v2 的单槽写入不检查槽位是否已被占用；占用确认与 v3 记录版本规则见上面的 V3.5 一节。
+[saveGame.ts](../../../apps/web/src/services/saveGame.ts) 的 `saveGame(state): Promise<void>` 在事务完成后才成功，`loadGame(): Promise<GameState | null>` 返回校验后的业务状态而非整个存档记录。没有存档时返回 null；损坏数据或不受支持的版本报错，不覆盖当前会话。v1 明确拒绝并提示新开游戏，无旧版迁移或静默转换。存档错误是 TypeScript `Error`，不属于 C++ 错误码。v2 的单槽写入不检查槽位是否已被占用；占用确认与 v3 记录版本规则见上面的 V3.5 一节。
 
 ## 版本与变更约束
 
 当前为工程原型，不承诺长期协议兼容。未来增加字段或改变规则应同步更新 C++、TypeScript、测试与文档；涉及存档结构时需明确迁移策略，而不是默默读取为其他含义。
 
-v2 替代三字段工程夹具，不兼容 v1。固定目录、公式和 LCG 以 [game_core.cpp](../packages/game-core/src/game_core.cpp) 与 [game_rules.hpp](../packages/game-core/include/game_rules.hpp) 为准。当前参数不是最终平衡方案；扩充目录、改变结算经济口径或增加结果持久化时，需要团队评审并同步契约，不能只在前端补规则。
+v2 替代三字段工程夹具，不兼容 v1。固定目录、公式和 LCG 以 [game_core.cpp](../../../packages/game-core/src/game_core.cpp) 与 [game_rules.hpp](../../../packages/game-core/include/game_rules.hpp) 为准。当前参数不是最终平衡方案；扩充目录、改变结算经济口径或增加结果持久化时，需要团队评审并同步契约，不能只在前端补规则。
 
 协议变更按以下顺序完成：
 

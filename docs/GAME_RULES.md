@@ -270,7 +270,7 @@ create_custom_offer 决策受 K1/K2 阻塞，本轮不进入 Decision 联合类�
 
 ## V2 已实现参数（历史对照，不约束 v3）
 
-本文对应 [game_core.cpp](../packages/game-core/src/game_core.cpp) 和唯一参数入口 [game_rules.hpp](../packages/game-core/include/game_rules.hpp)。这些参数用于最小纵向切片，**不是最终数值平衡**；体验时长、策略差异和经济口径仍需团队复核。状态字段见 [DATA_MODEL.md](DATA_MODEL.md)，接口与错误见 [API.md](API.md)。
+本文对应 [game_core.cpp](../packages/game-core/src/game_core.cpp) 和唯一参数入口 [game_rules.hpp](../packages/game-core/include/game_rules.hpp)。这些参数用于最小纵向切片，**不是最终数值平衡**；体验时长、策略差异和经济口径仍需团队复核。状态字段见 [DATA_MODEL.md](archive/legacy/DATA_MODEL.md)，接口与错误见 [API.md](archive/legacy/API.md)。
 
 ## 确定性与责任边界
 

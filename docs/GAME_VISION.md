@@ -12,7 +12,7 @@
 - 本文：产品定位、核心体验、设计支柱、产品边界与成功标准。
 - [CORE_GAMEPLAY_REBUILD_FRAMEWORK.md](CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)：系统结构与玩法框架。
 - [DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)：领域边界、状态与工程架构。
-- [PRODUCT.md](PRODUCT.md)、[GAME_DESIGN.md](GAME_DESIGN.md)、[GAME_RULES.md](GAME_RULES.md)：系统范围、历史设计和规则说明；与当前决策冲突时按上述权威关系处理。
+- [PRODUCT.md](archive/legacy/PRODUCT.md)、[GAME_DESIGN.md](archive/legacy/GAME_DESIGN.md)、[GAME_RULES.md](GAME_RULES.md)：系统范围、历史设计和规则说明；与当前决策冲突时按上述权威关系处理。
 
 本文保留负责人已经确认、且不与当前规则冲突的产品设计约束。此前版本中与当前规则冲突的具体机制，统一以当前 DECISION_LOG.md 为准；不因为旧文档中曾经写过，就继续沿用旧口径。反过来，也不把负责人已确认但尚未进入决策登记册的产品级设计约束误标为“未经确认”。
 

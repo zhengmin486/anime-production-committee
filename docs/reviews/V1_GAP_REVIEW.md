@@ -1,6 +1,6 @@
 # V1.0 差距审查与迁移计划
 
-> 历史资料说明：本文记录旧版 V2/V3 契约、旧五阶段制作模型或当时的研究建议，不代表当前目标玩法。现行决策以 [DECISION_LOG.md](DECISION_LOG.md) 为准：项目级公共制作 + 单集六阶段、工作项依赖并行、核心员工每周严格单项目分配、多项目并行；资金规则当前按 DEC-FIN-002/003 直接破产处理，旧限时危机周机制仅为未来更新候选。本文中的旧阶段、资源分配和资金规则仅作为历史证据/旧实现迁移参考，不得直接作为新架构依据。
+> 历史资料说明：本文记录旧版 V2/V3 契约、旧五阶段制作模型或当时的研究建议，不代表当前目标玩法。现行决策以 [DECISION_LOG.md](../DECISION_LOG.md) 为准：项目级公共制作 + 单集六阶段、工作项依赖并行、核心员工每周严格单项目分配、多项目并行；资金规则当前按 DEC-FIN-002/003 直接破产处理，旧限时危机周机制仅为未来更新候选。本文中的旧阶段、资源分配和资金规则仅作为历史证据/旧实现迁移参考，不得直接作为新架构依据。
 
 
 状态：历史差距基线（2026-11-21，`main@7c2f65d`）。本文记录当时旧版切片与 V1.0 的差距；2026-11-22 后续规则裁定见本文第 10 节及最新 GAME_RULES / GAME_DESIGN / PROGRESS。
@@ -38,7 +38,7 @@
 | 评价与作品史 | 加权质量直接决定收入，无永久作品记录 | 制作评价与商业表现分离、作品与团队快照、续作、经营总结 | P1 |
 | 操作体验 | 每天可自由改排班，外包与加班每天重置 | 阶段配置后持续执行，周推进不要求重复安排，仅关键事件打断 | P1 |
 
-关键位置：[game_core.cpp:57](../packages/game-core/src/game_core.cpp#L57)（版本与状态校验）、[game_core.cpp:172](../packages/game-core/src/game_core.cpp#L172)（开工拨款）、[game_rules.hpp:40](../packages/game-core/include/game_rules.hpp#L40)（三阶段常量）。前端同样绑定旧模型：[types/game.ts](../apps/web/src/types/game.ts)、[StudioPage.tsx](../apps/web/src/pages/StudioPage.tsx)。
+关键位置：[game_core.cpp:57](../../packages/game-core/src/game_core.cpp#L57)（版本与状态校验）、[game_core.cpp:172](../../packages/game-core/src/game_core.cpp#L172)（开工拨款）、[game_rules.hpp:40](../../packages/game-core/include/game_rules.hpp#L40)（三阶段常量）。前端同样绑定旧模型：[types/game.ts](../../apps/web/src/types/game.ts)、[StudioPage.tsx](../../apps/web/src/pages/StudioPage.tsx)。
 
 事件效果其实已有 `effect` 字段，界面只显示选项标签，属于「有数据未显示」，不是协议缺字段。
 
@@ -57,7 +57,7 @@
 显示项目利润：122 万
 ```
 
-`start_project` 计入拨款，`calculate_result` 的 `profit = revenue - spent` 不含拨款，见 [game_core.cpp:330](../packages/game-core/src/game_core.cpp#L330)。这不是文案问题：当前也没有区分合同收入与投资商业分成。应当先按总案重定收支口径再改测试，不能只修前端利润数字。
+`start_project` 计入拨款，`calculate_result` 的 `profit = revenue - spent` 不含拨款，见 [game_core.cpp:330](../../packages/game-core/src/game_core.cpp#L330)。这不是文案问题：当前也没有区分合同收入与投资商业分成。应当先按总案重定收支口径再改测试，不能只修前端利润数字。
 
 **② 破产没有结束公司经营。** 破产结算后回到 `idle`，仍可接新项目并再次获得拨款。必须把「项目结束」和「公司结束」拆成两个状态。
 
@@ -85,7 +85,7 @@
 - 潜力由核心维护，界面只展示允许揭示的线索。
 - 版本内保证同种子重放；引入随机生成后不再要求与旧版轨迹一致。
 
-存档目前只保存完整 `GameState`，不保存临时 `report` / `result`，见 [saveGame.ts](../apps/web/src/services/saveGame.ts)。信封与状态都锁 v2、DB 版本却是 1，升级时必须明确迁移或拒绝策略，不能只改 TS 类型。
+存档目前只保存完整 `GameState`，不保存临时 `report` / `result`，见 [saveGame.ts](../../apps/web/src/services/saveGame.ts)。信封与状态都锁 v2、DB 版本却是 1，升级时必须明确迁移或拒绝策略，不能只改 TS 类型。
 
 ## 5. 接口影响
 
@@ -100,7 +100,7 @@
 | `resolve_event` | 保留「提交当前选项 ID」；效果受合作模式、阶段与实际状态约束 |
 | `calculate_result` | 区分项目结算与经营总结；项目结算不得自动解除公司终局 |
 
-改名和协议变化要同步 C++ 声明、[Embind 导出](../packages/game-core/bindings/embind.cpp)、TS 类型与校验、服务封装、存档和测试，不能只改一个入口。新增导出或错误码也要同步名单。
+改名和协议变化要同步 C++ 声明、[Embind 导出](../../packages/game-core/bindings/embind.cpp)、TS 类型与校验、服务封装、存档和测试，不能只改一个入口。新增导出或错误码也要同步名单。
 
 **旧档策略建议：**原型阶段直接拒绝 v2 并提示新开，不静默转换、不自动覆盖。是否投入迁移开发单独确认。
 
@@ -146,7 +146,7 @@
 
 ## 8. 原审查时的待确认规则
 
-以下为审查历史；用户随后要求按建议完成 M0，已采用的口径与剩余待定参数现在以 [GAME_RULES.md](GAME_RULES.md) 的 V3 部分为准，不将下表继续当成全部未决。
+以下为审查历史；用户随后要求按建议完成 M0，已采用的口径与剩余待定参数现在以 [GAME_RULES.md](../GAME_RULES.md) 的 V3 部分为准，不将下表继续当成全部未决。
 
 | 事项 | 推荐方案（未定案） |
 | --- | --- |
@@ -161,14 +161,14 @@
 
 ## 9. 需要同步的文档
 
-- [CONTRIBUTING.md](../CONTRIBUTING.md) 的认领池明确排除招聘、成长与新存档协议，按 V1.0 需要调整范围，不能直接沿用旧分工。
-- [GAME_DESIGN.md](GAME_DESIGN.md) 仍按「单局 = 一部企划」描述，需扩为周制经营循环。
-- 本文的里程碑落地后，[API.md](API.md)、[DATA_MODEL.md](DATA_MODEL.md)、[GAME_RULES.md](GAME_RULES.md) 要随契约同步，不允许文档领先于实现。
+- [CONTRIBUTING.md](../../CONTRIBUTING.md) 的认领池明确排除招聘、成长与新存档协议，按 V1.0 需要调整范围，不能直接沿用旧分工。
+- [GAME_DESIGN.md](../archive/legacy/GAME_DESIGN.md) 仍按「单局 = 一部企划」描述，需扩为周制经营循环。
+- 本文的里程碑落地后，[API.md](../archive/legacy/API.md)、[DATA_MODEL.md](../archive/legacy/DATA_MODEL.md)、[GAME_RULES.md](../GAME_RULES.md) 要随契约同步，不允许文档领先于实现。
 
 
 ## 10. 后续决策同步状态（2026-11-22）
 
-本文最初基于 2026-11-21 的 V1.0 差距审查。此后负责人已通过 #6、#7、#8、#11 的讨论进一步确认多项规则，相关内容已分别同步至 [GAME_RULES.md](GAME_RULES.md)、[GAME_DESIGN.md](GAME_DESIGN.md) 与 [PROGRESS.md](PROGRESS.md)。因此：
+本文最初基于 2026-11-21 的 V1.0 差距审查。此后负责人已通过 #6、#7、#8、#11 的讨论进一步确认多项规则，相关内容已分别同步至 [GAME_RULES.md](../GAME_RULES.md)、[GAME_DESIGN.md](../archive/legacy/GAME_DESIGN.md) 与 [PROGRESS.md](../PROGRESS.md)。因此：
 
 - 本文第 8 节的待确认表是审查时的历史记录，不再代表当前全部待决事项；已裁定内容以 GAME_RULES 的 V3.1–V3.9 及议题最新决定为准。
 - M0 财务、周结算、终局和阶段状态规则已冻结；企划来源/生命周期、原创开发费、商业渠道、作品档次和解锁条件已完成第二批契约扩展。

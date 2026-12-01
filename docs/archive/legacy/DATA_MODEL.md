@@ -1,10 +1,10 @@
 # V3 历史数据结构档案：V3 契约、M1 部分实现与 V2 历史模型
 
-> **仅供旧版本迁移与历史差异追溯，不是 V4 数据模型或实现参考。** 本文保留的 V3 字段（例如 `clues`、`traits`、`project_fee`）只说明旧契约形状，不得复制到 V4 状态、字段校验、存档或业务实现。V4 当前权威资料为 [M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)；V4 前端类型/服务见 `apps/web/src/types/gameV4State.ts`、`apps/web/src/services/gameV4.ts`。现行玩法决策以 [DECISION_LOG.md](DECISION_LOG.md) 为准。
+> **仅供旧版本迁移与历史差异追溯，不是 V4 数据模型或实现参考。** 本文保留的 V3 字段（例如 `clues`、`traits`、`project_fee`）只说明旧契约形状，不得复制到 V4 状态、字段校验、存档或业务实现。V4 当前权威资料为 [M0_CONTRACT_FREEZE.md](../../M0_CONTRACT_FREEZE.md)、[DATA_DICTIONARY_V4.md](../../DATA_DICTIONARY_V4.md)、[DOMAIN_ARCHITECTURE.md](../../DOMAIN_ARCHITECTURE.md)；V4 前端类型/服务见 `apps/web/src/types/gameV4State.ts`、`apps/web/src/services/gameV4.ts`。现行玩法决策以 [DECISION_LOG.md](../../DECISION_LOG.md) 为准。
 
 ## V3.1 M0 交付边界
 
-2026-11-21，针对议题 #2 冻结目标契约。用户已要求按差距审查建议完成 M0；下列时序与记账口径作为后续实现依据，数值平衡仍待定。可编译类型与边界校验在 [gameV3.ts](../apps/web/src/types/gameV3.ts)，静态跨端样本在 [fixtures.ts](../apps/web/src/test/fixtures.ts) 的 `v3*` 函数。它们不是规则模拟器，也不声称 C++ 已返回 v3。
+2026-11-21，针对议题 #2 冻结目标契约。用户已要求按差距审查建议完成 M0；下列时序与记账口径作为后续实现依据，数值平衡仍待定。可编译类型与边界校验在 [gameV3.ts](../../../apps/web/src/types/gameV3.ts)，静态跨端样本在 [fixtures.ts](../../../apps/web/src/test/fixtures.ts) 的 `v3*` 函数。它们不是规则模拟器，也不声称 C++ 已返回 v3。
 
 版本状态：V2 是旧版纵向切片；V3 是当前运行时/历史契约，包含单项目和五阶段结构。M1 已在 C++/WASM 实现部分 V3 周制、五阶段与公司终局行为。它不等于当前目标玩法；目标结构见 DOMAIN_ARCHITECTURE 与 DECISION_LOG。
 
@@ -60,7 +60,7 @@
 
 存档信封 `SaveRecord={version:3,savedAt:string,state:GameState}`，savedAt 为有效日期字符串。IndexedDB 名称、schema=1、saves/current 不变，记录版本不是数据库版本。
 
-[saveGame.ts](../apps/web/src/services/saveGame.ts) 导出 `decodeV3SaveRecord`、`loadGame(): Promise<GameState | null>` 与 `saveGame(state, overwrite = false): Promise<'saved' | 'occupied'>`；v2 读写入口已移除，页面与 store 只处理 v3。v1/v2 记录拒绝并提示「v2 存档不兼容周制经营 v3，请新开游戏；旧存档未被覆盖。」，损坏与未知版本报错，两类失败都不迁移、不删除、不覆盖，也不改动当前会话。history、成长、阶段配置、事件、关闭原因和 company_result 都在 state 中随核心返回的状态一起保存；report、result 面板与 UI 草稿不保存，因此恢复 `project_settled`/`company_ended` 后不重建上一部作品的结算展示。
+[saveGame.ts](../../../apps/web/src/services/saveGame.ts) 导出 `decodeV3SaveRecord`、`loadGame(): Promise<GameState | null>` 与 `saveGame(state, overwrite = false): Promise<'saved' | 'occupied'>`；v2 读写入口已移除，页面与 store 只处理 v3。v1/v2 记录拒绝并提示「v2 存档不兼容周制经营 v3，请新开游戏；旧存档未被覆盖。」，损坏与未知版本报错，两类失败都不迁移、不删除、不覆盖，也不改动当前会话。history、成长、阶段配置、事件、关闭原因和 company_result 都在 state 中随核心返回的状态一起保存；report、result 面板与 UI 草稿不保存，因此恢复 `project_settled`/`company_ended` 后不重建上一部作品的结算展示。
 
 单槽覆盖需要明确确认：`saveGame` 在同一个读写事务内先 `get('current')` 再决定是否 `put`，槽位已被占用且未带 `overwrite = true` 时中止事务返回 `occupied`，不存在「先查后写」竞态或部分写入。store 把冲突转成工作台确认入口（`saveConflict`、`确认覆盖本地存档` / `取消覆盖`），玩家确认后才以 `overwrite` 重试；busy 期间、玩家转向其他动作、返回首页或读取存档都会让这条确认失效。新游戏、推进和结算都不自动写档。v1/v2 记录即使内容不可读也继续占用单槽，未经确认不会被新游戏覆盖。
 
@@ -347,7 +347,7 @@ GameStore 的 `game` 初始为 null，新开必须等待真实 WASM 的 initiali
 
 ## 6. 数值来源与未完项
 
-唯一数值入口为 [game_rules.hpp](../packages/game-core/include/game_rules.hpp)，现有初值、4 人名册、方针、费用、外包、返工、3 事件、3 报价、结算权重和评级线均已提供暂定值；完整表与公式集中在 GAME_RULES，不再列为全部待定。
+唯一数值入口为 [game_rules.hpp](../../../packages/game-core/include/game_rules.hpp)，现有初值、4 人名册、方针、费用、外包、返工、3 事件、3 报价、结算权重和评级线均已提供暂定值；完整表与公式集中在 GAME_RULES，不再列为全部待定。
 
 尚需完成最终平衡、实测策略与时长、拨款/利润口径复核；招聘解雇、成长、复杂事件、市场和多企划并行不做。单槽本地存档没有旧版迁移，也没有历史结果持久化。
 

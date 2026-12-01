@@ -2,9 +2,9 @@
 
 # 领域架构评审材料（2026-11-24 · v1.2 评审，v1.3 修正）
 
-> 配套文档：[领域架构设计 v1.3](DOMAIN_ARCHITECTURE.md)
+> 配套文档：[领域架构设计 v1.3](../DOMAIN_ARCHITECTURE.md)
 > 分支：`architecture/domain-architecture-v2-20261124`（承接 `docs/decision-baseline-alignment-20261124`）
-> 权威产品决策：[DECISION_LOG.md](DECISION_LOG.md)
+> 权威产品决策：[DECISION_LOG.md](../DECISION_LOG.md)
 > 本轮范围：第 1–6 节为 v1.2 的设计说明与确认记录；第 7 节为并行评审发现的问题及处理结果。不改运行时代码，不合并 main
 
 ---
