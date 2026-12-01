@@ -71,7 +71,7 @@ superseded_by: []
 - [常规 TV 制作蓝图样例](../blueprints/tv_standard.blueprint.json)：供 schema 与依赖校验使用的结构样例，数值仍是占位量级。
 - [六类内容资产设计样例](../reference/CONTENT_ASSET_SAMPLE_DESIGNS_2026-12-02.md)：内容制作质量参考，不代表已通过 Schema、运行时、数量或试玩验收。
 
-- [核心玩法重构框架](../../archive/reviews/CORE_GAMEPLAY_REBUILD_FRAMEWORK_2026-11-24.md)：当前玩法基线。
+- [核心玩法重构框架](../archive/reviews/CORE_GAMEPLAY_REBUILD_FRAMEWORK_2026-11-24.md)：当前玩法基线。
 - [领域架构设计](../canon/DOMAIN_ARCHITECTURE.md)：当前架构设计 v1.4；遵循权威决策登记册。
 - [核心工作包拆分](../archive/reviews/CORE_GAMEPLAY_WORKSTREAM_BREAKDOWN_2026-11-24.md)：研究完成后的架构与实施工作拆分；早期 D1–D6 决策包已完成裁决，不能再次当作提问清单。
 - [统一重构审查清单](../reviews/UNIFIED_REBUILD_REVIEW_CHECKLIST_2026-11-24.md)：历史问题和迁移检查。

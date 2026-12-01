@@ -18,7 +18,7 @@ superseded_by: []
 - 代码位置：`apps/web/src/prototype/`，随 PR [#46](https://github.com/zhengmin486/anime-production-committee/pull/46) 合并进 `main`（合并提交 `e30c040`，内容提交 `63d9c11`，10 个文件 +1717/−2）。
 - 本文补齐 #39 交付物 1（信息架构与导航图）、交付物 3（关键组件清单与 mock data 结构说明）、交付物 4（需要接入的读模型/命令字段映射清单），并登记验收对照与实测证据。
 - 历史机制说明：本文原型中的 `cash_crisis` 回执、危机面板、危机截图及 `arrange_financing` 入口来自旧限时危机周方案，现仅作为历史原型样本保留，不得接入当前 v4 规则或照此实现当前 UI。限时危机周仅是未来更新候选，当前规则按 DEC-FIN-002/003 直接破产。
-- 权威关系：玩法规则以 [DECISION_LOG.md](../../decisions/DECISION_LOG.md) 为准；读模型、命令与错误码以 [M0_CONTRACT_FREEZE.md](../../canon/M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE.md](../../canon/DOMAIN_ARCHITECTURE.md) v1.4 为准；工作项与门槛口径以 [BLUEPRINT_SPEC.md](../../canon/BLUEPRINT_SPEC.md) 为准；已确认的重大玩法决策见 [CORE_GAMEPLAY_REBUILD_FRAMEWORK.md](../../CORE_GAMEPLAY_REBUILD_FRAMEWORK.md) §12。**本文不定义任何规则数值。**
+- 权威关系：玩法规则以 [DECISION_LOG.md](../../decisions/DECISION_LOG.md) 为准；读模型、命令与错误码以 [M0_CONTRACT_FREEZE.md](../../canon/M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE.md](../../canon/DOMAIN_ARCHITECTURE.md) v1.4 为准；工作项与门槛口径以 [BLUEPRINT_SPEC.md](../../canon/BLUEPRINT_SPEC.md) 为准；已确认的重大玩法决策见 [CORE_GAMEPLAY_REBUILD_FRAMEWORK.md](../../archive/reviews/CORE_GAMEPLAY_REBUILD_FRAMEWORK_2026-11-24.md) §12。**本文不定义任何规则数值。**
 
 ---
 
