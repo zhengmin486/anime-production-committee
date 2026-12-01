@@ -1,3 +1,14 @@
+---
+title: "可玩性竞品研究：第一轮桌面研究与实机观察提纲"
+kind: research
+status: reference
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 可玩性竞品研究：第一轮桌面研究与实机观察提纲
 
 状态：2026-11-24 · 第一轮研究记录。桌面资料已整理；实机游玩观察尚未完成。本文不构成正式规则。
