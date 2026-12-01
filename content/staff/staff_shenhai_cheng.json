@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "card_id": "staff_shenhai_cheng",
+  "status": "content_proposal_for_review",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_shenhai_cheng",
+    "name": "深海诚",
+    "role": "监督",
+    "employment": "core",
+    "abilities": {
+      "planning": 55,
+      "direction": 70,
+      "drawing": 70,
+      "animation": 55,
+      "management": 55,
+      "postproduction": 55
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "drawing": 0,
+      "animation": 0,
+      "management": 0,
+      "postproduction": 0
+    },
+    "potential": {
+      "planning": 85,
+      "direction": 100,
+      "drawing": 100,
+      "animation": 100,
+      "management": 85,
+      "postproduction": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "drawing": false,
+      "animation": false,
+      "management": false,
+      "postproduction": false
+    },
+    "talent_type": "slow_polish",
+    "signing_fee": 360000,
+    "weekly_salary": 41000,
+    "fatigue": 0,
+    "morale": 60,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null
+  },
+  "grade_sheet": {
+    "scale": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30",
+    "abilities": {
+      "planning": "D",
+      "direction": "C",
+      "drawing": "C",
+      "animation": "D",
+      "management": "D",
+      "postproduction": "D"
+    },
+    "potential": {
+      "planning": "B",
+      "direction": "A",
+      "drawing": "A",
+      "animation": "A",
+      "management": "B",
+      "postproduction": "A"
+    },
+    "signing_fee": "C",
+    "weekly_salary": "C",
+    "salary_rule": "20000 + 主能力 × 300",
+    "signing_fee_rule": "六项能力相加 × 1000"
+  },
+  "character_content": {
+    "age": 26,
+    "gender": "男",
+    "one_line": "名导都是足控。",
+    "bio": "曾包揽《辰音》脚本、分镜、作画与剪辑，亲手描绘日常里的相遇与错过。",
+    "personality": [
+      "细腻",
+      "腼腆"
+    ],
+    "quote": "樱花落下的速度是秒速5cm，我该用怎样的速度，才能与你相遇。",
+    "visual": "瘦小腼腆，语调轻缓；长期独自伏案画分镜，想不出点子就出门走很远的路。",
+    "representative_works": [
+      "辰音，监督，2000",
+      "韦一敏，监督，2004"
+    ],
+    "story_hook": "第一次交分镜时，所有人物都没画脸，天空却格外精致。别人问，人物呢？他说，“脸可以最后画。但天不对，他们就还没相遇。”"
+  },
+  "content_proposals": {
+    "work_style": "擅长演出与作画，能够把日常题材中细微的相遇、错过和身体动作转化为镜头语言；策划与长篇结构能力偏弱，需要脚本或制片提前补齐故事框架。",
+    "team_fit": "适合与擅长策划、脚本和制片调度的同事搭配；需要对方提前给出清晰的故事结构与受众目标，减少他独自伏案时同时处理多项任务。",
+    "talent_note": "slow_polish（慢工细作型）：准备时间充足时，会反复推敲天空、光线、人物微动作与镜头节奏，质量更稳定；连续疲劳时修正速度下降，需要团队控制并行任务数量。",
+    "potential_clues": [
+      "题材试错 → 受众定位：连续2部作品商业反馈低于阈值，触发“观众是谁”事件，解锁受众标签（青春/成人/大众），影响票房与口碑，此后企划必须标注受众。",
+      "题材沉淀，公司累计完成3部同题材作品，作品票房提高。",
+      "成功配方 → 稳定产出：单部票房达百亿且核心班底完整，解锁“稳定产出模式”，可沿用班底与题材连续立项；若连续低于预期，则强制触发“突破既往风格”转向事件。"
+    ]
+  },
+  "tuning": {
+    "status": "[PLACEHOLDER]",
+    "grade_mapping": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30；该映射为生成运行时数值的临时假设。",
+    "salary_basis": "[PLACEHOLDER] 主能力 direction=70，weekly_salary=20000+70×300=41000；原稿周薪档 C 保留在 grade_sheet。",
+    "signing_basis": "[PLACEHOLDER] 六维映射值为 55+70+70+55+55+55=360，signing_fee=360×1000=360000；原稿签约费档 C 保留在 grade_sheet。",
+    "ability_basis": "[PLACEHOLDER] 原稿能力档 D/C/C/D/D/D；映射后六维均在 30..100，潜力均不低于当前能力。",
+    "initial_state": "[PLACEHOLDER] fatigue=0、morale=60、departure_warning=false，未揭示潜力且无工作项归属。",
+    "locked_content": "人物 ID、姓名、职业、天赋、性格、能力与潜力档位、薪酬档位、虚构代表作、一句话、小传、人物钩子、代表台词、外形与成长线索均按本次填写保留。",
+    "notes": "代表作为《辰音》，小传写作《辰因》，名称不一致已按原文保留，待确认；成长线索包含受众标签、票房与稳定产出等机制提案，当前运行时尚未实现。"
+  }
+}
