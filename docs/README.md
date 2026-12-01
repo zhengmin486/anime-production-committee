@@ -201,4 +201,7 @@ M7 已于首版提交后恢复推进。验证前先确保 Runtime、TS Oracle、
 
 ---
 
+
+| 员工系统目标规则 | [员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) | 七维能力、监督资格、成长、招聘、团队组织、质量打磨和迁移原则 |
+
 本索引只负责帮助读者找到正确资料。发生规则冲突时回到 DECISION_LOG；发生契约冲突时回到 M0 和 DOMAIN_ARCHITECTURE；发生实现状态冲突时回到当前 main 和可复现测试。
