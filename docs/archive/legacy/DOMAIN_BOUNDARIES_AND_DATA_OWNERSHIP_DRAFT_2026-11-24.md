@@ -1,8 +1,19 @@
+---
+title: "《动画制作委员会》领域边界与数据所有权草案"
+kind: legacy
+status: archived
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 《动画制作委员会》领域边界与数据所有权草案
 
 > 日期：2026-11-24
-> 状态：历史 WP0 第一版草案；已由 [DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md) v1.3 取代，不作为当前权威架构
-> 上位规则：[DECISION_LOG.md](DECISION_LOG.md) 与 [DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)
+> 状态：历史 WP0 第一版草案；已由 [DOMAIN_ARCHITECTURE.md](../../canon/DOMAIN_ARCHITECTURE.md) v1.3 取代，不作为当前权威架构
+> 上位规则：[DECISION_LOG.md](../../decisions/DECISION_LOG.md) 与 [DOMAIN_ARCHITECTURE.md](../../canon/DOMAIN_ARCHITECTURE.md)
 > **财务规则更新**：本文关于限时危机周、危机期限与融资的描述均为已被覆盖的历史草案；当前按 DEC-FIN-002/003 执行刚性支出预检失败直接破产。
 > 依据：当时的核心框架、D1-D6 历史决策记录、仓库审查登记及现有 v3 代码结构；如与现行决策登记册或领域架构 v1.3 冲突，以后两者为准
 

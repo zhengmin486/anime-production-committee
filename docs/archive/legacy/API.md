@@ -1,6 +1,17 @@
+---
+title: "V3 历史接口契约档案（仅迁移核对）"
+kind: legacy
+status: archived
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # V3 历史接口契约档案（仅迁移核对）
 
-> **本文不是 V4 最终 API，也不是当前前端接口的参考规范。** 以下内容保留旧单项目/五阶段 V3 接口、请求字段和存档语义，仅用于理解历史迁移来源；不得据此新增或修改 V4 命令。V4 当前契约以 [M0_CONTRACT_FREEZE.md](../../M0_CONTRACT_FREEZE.md) 的命令/错误码与不变式、[DATA_DICTIONARY_V4.md](../../DATA_DICTIONARY_V4.md) 的字段和回执矩阵为准；前端 V4 类型/调用入口见 `apps/web/src/types/gameV4State.ts` 与 `apps/web/src/services/gameV4.ts`。玩法规则以 [DECISION_LOG.md](../../DECISION_LOG.md) 为准。
+> **本文不是 V4 最终 API，也不是当前前端接口的参考规范。** 以下内容保留旧单项目/五阶段 V3 接口、请求字段和存档语义，仅用于理解历史迁移来源；不得据此新增或修改 V4 命令。V4 当前契约以 [M0_CONTRACT_FREEZE.md](../../canon/M0_CONTRACT_FREEZE.md) 的命令/错误码与不变式、[DATA_DICTIONARY_V4.md](../../canon/DATA_DICTIONARY_V4.md) 的字段和回执矩阵为准；前端 V4 类型/调用入口见 `apps/web/src/types/gameV4State.ts` 与 `apps/web/src/services/gameV4.ts`。玩法规则以 [DECISION_LOG.md](../../decisions/DECISION_LOG.md) 为准。
 
 2026-11-21，议题 #2 的目标契约见 [gameV3.ts](../../../apps/web/src/types/gameV3.ts) 的 CoreRequests/CoreResponses 与 [DATA_MODEL](DATA_MODEL.md)，仅代表 V3 历史设计记录，不再代表当前目标协议。以下各节均按 V3 历史版本理解。
 
@@ -105,7 +116,7 @@ M0 的校验器验证结构与状态关联，不执行产能、付款或阶段�
 
 ## V2 历史接口（仅供迁移核对）
 
-本文记录最小纵向切片的 v2 历史核心契约，是前后端语言边界的联调依据。完整状态与响应类型见 [DATA_MODEL.md](DATA_MODEL.md)，暂定规则与公式见 [GAME_RULES.md](../../GAME_RULES.md)。模块职责见 [ARCHITECTURE.md](ARCHITECTURE.md)，产品范围见 [PRODUCT.md](PRODUCT.md)，协议变更流程见 [CONTRIBUTING.md](../../../CONTRIBUTING.md)。v2 指状态 schema，不代表最终平衡版本或端到端验收已通过。
+本文记录最小纵向切片的 v2 历史核心契约，是前后端语言边界的联调依据。完整状态与响应类型见 [DATA_MODEL.md](DATA_MODEL.md)，暂定规则与公式见 [GAME_RULES.md](../../canon/GAME_RULES.md)。模块职责见 [ARCHITECTURE.md](ARCHITECTURE.md)，产品范围见 [PRODUCT.md](PRODUCT.md)，协议变更流程见 [CONTRIBUTING.md](../../../CONTRIBUTING.md)。v2 指状态 schema，不代表最终平衡版本或端到端验收已通过。
 
 ## 传输方式
 

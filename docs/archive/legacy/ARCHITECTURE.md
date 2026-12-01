@@ -1,6 +1,17 @@
+---
+title: "工程架构与模块边界"
+kind: legacy
+status: archived
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 工程架构与模块边界
 
-> 本文描述旧 V2 运行时与工程技术栈，不是新架构的目标领域模型。现行玩法决策见 [DECISION_LOG.md](../../DECISION_LOG.md)，目标领域架构见 [DOMAIN_ARCHITECTURE.md](../../DOMAIN_ARCHITECTURE.md)；V3 数据/API 仍保留旧单项目、五阶段契约，供迁移核对。
+> 本文描述旧 V2 运行时与工程技术栈，不是新架构的目标领域模型。现行玩法决策见 [DECISION_LOG.md](../../decisions/DECISION_LOG.md)，目标领域架构见 [DOMAIN_ARCHITECTURE.md](../../canon/DOMAIN_ARCHITECTURE.md)；V3 数据/API 仍保留旧单项目、五阶段契约，供迁移核对。
 
 本文描述最小纵向切片的分层与 v2 状态契约，不把后续系统规划或未运行的验收当作已完成。产品范围见 [PRODUCT.md](PRODUCT.md)，JSON 契约见 [API.md](API.md)，开发流程见 [CONTRIBUTING.md](../../../CONTRIBUTING.md)，环境与工具链命令见 [README](../../../README.md)。
 
