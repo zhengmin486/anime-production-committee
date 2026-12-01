@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "card_id": "staff_shichuan_xiaofu",
+  "status": "content_proposal_for_review",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_shichuan_xiaofu",
+    "name": "石川小甫",
+    "role": "演出",
+    "employment": "core",
+    "abilities": {
+      "planning": 55,
+      "direction": 85,
+      "drawing": 70,
+      "animation": 55,
+      "management": 70,
+      "postproduction": 85
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "drawing": 0,
+      "animation": 0,
+      "management": 0,
+      "postproduction": 0
+    },
+    "potential": {
+      "planning": 70,
+      "direction": 100,
+      "drawing": 85,
+      "animation": 70,
+      "management": 85,
+      "postproduction": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "drawing": false,
+      "animation": false,
+      "management": false,
+      "postproduction": false
+    },
+    "talent_type": "steady_floor",
+    "signing_fee": 420000,
+    "weekly_salary": 45500,
+    "fatigue": 0,
+    "morale": 55,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null
+  },
+  "grade_sheet": {
+    "scale": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30",
+    "abilities": {
+      "planning": "D",
+      "direction": "B",
+      "drawing": "C",
+      "animation": "D",
+      "management": "C",
+      "postproduction": "B"
+    },
+    "potential": {
+      "planning": "C",
+      "direction": "A",
+      "drawing": "B",
+      "animation": "C",
+      "management": "B",
+      "postproduction": "A"
+    },
+    "signing_fee": "C",
+    "weekly_salary": "B",
+    "salary_rule": "最高能力的数值",
+    "signing_fee_rule": "六项能力相加"
+  },
+  "character_content": {
+    "age": 29,
+    "gender": "男",
+    "one_line": "让3D“消失”在手绘里的人",
+    "bio": "3DCG出身，后转演出。习惯把每一卡的镜头运动、空间纵深先3d里跑一遍，再交给作画。",
+    "personality": [
+      "流程",
+      "兜底"
+    ],
+    "quote": "“3D的工作，是让人忘记这是3D。”",
+    "visual": "短发，不太换衣服，常年一件深色夹克。桌上并排放着绘图板和一台一直开着3D视图的笔记本。检查原画时习惯把纸拿远一点看整体，不看细节线条。",
+    "representative_works": [
+      "咒战回环，演出，2016"
+    ],
+    "story_hook": "他交的演出每一卡都附着一张粗糙的3D截图，作监第一次收到时说“我不会看3D”，他把截图翻过来，背面画了一张平面透视图：“那就看这张。”"
+  },
+  "content_proposals": {
+    "strengths": "空间构成与镜头调度；用3D预演提前暴露构图/透视/运动路径问题；与摄影、CG部门对接；在工期紧张时守住交付底线。",
+    "weaknesses": "纯手绘的细腻演技修正；前期没有外部节奏时容易放慢；管理大规模团队；策划阶段的叙事构思。",
+    "team_fit": "适合与作画监督/原画师出身的演出或监督搭档。对方提供“演技要什么感觉”，他负责把感觉翻译成“相机怎么摆、空间怎么切、时间怎么分配”。他需要别人在前期给他明确的节点和外部节奏（他兜底能力强，但需要有人启动），需要作画侧愿意看他的3D截图或透视图；回报是截止周最稳的那道防线，以及复杂镜头段落的作画返工量下降。",
+    "talent_note": "steady_floor（稳定兜底型）：当项目进入截止周或出现工期波动时，他负责的集数/段落交付质量与时间最稳定；但在无人催促、时间宽裕的前期阶段，产出速度偏慢，需要外部节奏推动。",
+    "daily_behavior": "每拿到一集分镜，先建一个极其简陋的3D空间，摆几个方块代表人物走位，渲几张低清截图夹在演出笔记里。作画会议上放这些截图时语速变快，讲回手绘原画时语速放慢，偶尔说“这里我画不出来，但我知道它应该怎么转”。截止周前如果作画进度落后，他会主动把自己那几卡的3D预演重新调一遍，给出更简化的镜头方案，而不是催原画。",
+    "potential_clues": [
+      "累计承接3集以上“动作/机械/空间运动”标签的集数后，解锁“预演先行”：他负责的集数在作画开始前自动暴露1次构图隐患，返工耗时−1。",
+      "与同一名作画监督连续合作2部作品后，解锁“互译”：他的演出笔记不再需要额外解释，作画侧对他3D截图的接受度上升，该作画监督在他负责的集数中效率+1。",
+      "累计完成1部以“日常/演技”为主、非空间运动主导的作品后，解锁“落回地面”：他在纯文戏集中的演出评分不再受“非兴奋区”减益，且玩家可以选择让他只负责镜头与剪辑节奏，演技细节交由作画监督主导，牺牲部分演出控制权换取该集作画自由度+1。"
+    ]
+  },
+  "tuning": {
+    "status": "[PLACEHOLDER]",
+    "grade_mapping": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30；该映射为生成运行时数值的临时假设。",
+    "salary_basis": "[PLACEHOLDER] 原稿周薪档 B；当前运行时暂按主能力 direction=85 计算：20000+85×300=45500。A–F 档到薪酬的正式换算待确认。",
+    "signing_basis": "[PLACEHOLDER] 六维映射值为 55+85+70+55+70+85=420，signing_fee=420×1000=420000；原稿签约费档 C 保留在 grade_sheet。",
+    "ability_basis": "[PLACEHOLDER] 原稿能力档 D/B/C/D/C/B；映射后六维均在 30..100，潜力均不低于当前能力。",
+    "initial_state": "[PLACEHOLDER] fatigue=0、morale=55、departure_warning=false，未揭示潜力且无工作项归属。",
+    "locked_core": "“3DCG出身、以空间感和预演能力见长、纯手绘演技是短板”这一核心设定；性格“流程、兜底”不可替换；天赋固定为“稳定兜底型”。",
+    "notes": "A–F 到运行时数值的映射为临时占位假设；成长线索中的自动暴露隐患、效率与作画自由度调整属于尚未接入运行时的机制提案。"
+  }
+}

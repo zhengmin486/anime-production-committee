@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "card_id": "staff_zhongcun_shou",
+  "status": "content_proposal_for_review",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_zhongcun_shou",
+    "name": "中村收",
+    "role": "作画",
+    "employment": "core",
+    "abilities": {
+      "planning": 70,
+      "direction": 55,
+      "drawing": 55,
+      "animation": 85,
+      "management": 55,
+      "postproduction": 55
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "drawing": 0,
+      "animation": 0,
+      "management": 0,
+      "postproduction": 0
+    },
+    "potential": {
+      "planning": 85,
+      "direction": 100,
+      "drawing": 100,
+      "animation": 100,
+      "management": 85,
+      "postproduction": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "drawing": false,
+      "animation": false,
+      "management": false,
+      "postproduction": false
+    },
+    "talent_type": "slow_polish",
+    "signing_fee": 375000,
+    "weekly_salary": 36500,
+    "fatigue": 0,
+    "morale": 60,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null
+  },
+  "grade_sheet": {
+    "scale": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30",
+    "abilities": {
+      "planning": "C",
+      "direction": "D",
+      "drawing": "D",
+      "animation": "B",
+      "management": "D",
+      "postproduction": "D"
+    },
+    "potential": {
+      "planning": "B",
+      "direction": "A",
+      "drawing": "A",
+      "animation": "A",
+      "management": "B",
+      "postproduction": "A"
+    },
+    "signing_fee": "C",
+    "weekly_salary": "C",
+    "salary_rule": "20000 + 主能力 × 300",
+    "signing_fee_rule": "六项能力相加 × 1000"
+  },
+  "character_content": {
+    "age": 25,
+    "gender": "男",
+    "one_line": "有人问他交的一原能看清吗，制片人说：“不用看清。等他画完，你会重新学一遍什么叫‘动’。”",
+    "bio": "起初因朋友的恶作剧入行，画的慢，标志性的黑白闪却成为业界的一大奇谈。",
+    "personality": [
+      "孤僻",
+      "爆发"
+    ],
+    "quote": "我手速不快画不了太多卡，但是只画一原的草图的话能画很多。",
+    "visual": "衣着朴素，不修边幅。访谈中话很少，被问到作品列表时第一反应是“真亏你知道呢，我都完全不记得了”。",
+    "representative_works": [
+      "太空枪手，作画，2000",
+      "路人男主的养成方法，作画，2006"
+    ],
+    "story_hook": "不是高潮的镜头，画起来没有出力的实感。"
+  },
+  "content_proposals": {
+    "work_style": "擅长演出与作画，尤其善于用高密度动画、黑白闪和非常规构图制造冲击；脚本与长篇叙事能力偏弱，需要脚本或制片提前补齐故事框架。",
+    "team_fit": "适合与擅长脚本、企划和制片调度的同事搭配；需要对方提前明确叙事目的与修改优先级，避免把结构问题全部交给他独自处理。",
+    "talent_note": "slow_polish（慢工细作型）：准备时间充足时，会反复推敲动作节奏、构图与关键张，质量更稳定；连续疲劳时出图速度下降，需要团队提前锁定演出方向。",
+    "potential_clues": [
+      "制作的作品数量达到1",
+      "制作的作品数量达到2，制作速度加快",
+      "制作的作品数量达到3，作品质量提高"
+    ]
+  },
+  "tuning": {
+    "status": "[PLACEHOLDER]",
+    "grade_mapping": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30；该映射为生成运行时数值的临时假设。",
+    "salary_basis": "[PLACEHOLDER] 主能力 direction=55，weekly_salary=20000+55×300=36500；原稿周薪档 C 保留在 grade_sheet。",
+    "signing_basis": "[PLACEHOLDER] 六维映射值为 70+55+55+85+55+55=375，signing_fee=375×1000=375000；原稿签约费档 C 保留在 grade_sheet。",
+    "ability_basis": "[PLACEHOLDER] 原稿能力档 C/D/D/B/D/D；映射后六维均在 30..100，潜力均不低于当前能力。",
+    "initial_state": "[PLACEHOLDER] fatigue=0、morale=60、departure_warning=false，未揭示潜力且无工作项归属。",
+    "locked_content": "人物 ID、姓名、职业、天赋、性格、能力与潜力档位、薪酬档位、虚构代表作、一句话、小传、人物钩子、代表台词、外形与成长线索均按本次填写保留。",
+    "notes": "A–F 到运行时数值的映射为临时占位假设，正式档位换算确认后需重算。"
+  }
+}

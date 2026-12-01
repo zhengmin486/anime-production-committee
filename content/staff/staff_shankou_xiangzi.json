@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "card_id": "staff_shankou_xiangzi",
+  "status": "content_proposal_for_review",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_shankou_xiangzi",
+    "name": "山口翔子",
+    "role": "监督",
+    "employment": "core",
+    "abilities": {
+      "planning": 70,
+      "direction": 55,
+      "drawing": 55,
+      "animation": 55,
+      "management": 55,
+      "postproduction": 55
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "drawing": 0,
+      "animation": 0,
+      "management": 0,
+      "postproduction": 0
+    },
+    "potential": {
+      "planning": 85,
+      "direction": 100,
+      "drawing": 100,
+      "animation": 100,
+      "management": 85,
+      "postproduction": 70
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "drawing": false,
+      "animation": false,
+      "management": false,
+      "postproduction": false
+    },
+    "talent_type": "slow_polish",
+    "signing_fee": 345000,
+    "weekly_salary": 36500,
+    "fatigue": 0,
+    "morale": 60,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null
+  },
+  "grade_sheet": {
+    "scale": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30",
+    "abilities": {
+      "planning": "C",
+      "direction": "D",
+      "drawing": "D",
+      "animation": "D",
+      "management": "D",
+      "postproduction": "D"
+    },
+    "potential": {
+      "planning": "B",
+      "direction": "A",
+      "drawing": "A",
+      "animation": "A",
+      "management": "B",
+      "postproduction": "C"
+    },
+    "signing_fee": "C",
+    "weekly_salary": "C",
+    "salary_rule": "最高能力的数值",
+    "signing_fee_rule": "六项能力相加",
+    "talent_input": "爆慢工细作型",
+    "talent_resolved": "slow_polish"
+  },
+  "character_content": {
+    "age": 25,
+    "gender": "女",
+    "one_line": "腿也是心灵的窗口",
+    "bio": "大学油画专业毕业，擅长描绘少女细腻的日常。",
+    "personality": [
+      "细腻",
+      "慢热"
+    ],
+    "quote": "真想一直看着摄像机里的她们啊，连她们周围的空气我也不想放过。",
+    "visual": "低马尾、灰色针织衫。喜欢刻画身体微动作。",
+    "representative_works": [
+      "《重音少女》监督，2000",
+      "《音之声》监督，2004"
+    ],
+    "story_hook": "第一次担任监督时还以为要被辞退了，没读过原作就答应了。"
+  },
+  "content_proposals": {
+    "work_style": "当前擅长方向为演出与作画，尤其重视人物身体微动作、日常情绪和镜头中的空气感；管理能力偏弱，不适合同时处理过多外部冲突。",
+    "team_fit": "适合与擅长排期、资源协调和团队管理的制片人或演出助理搭配；需要对方提前明确优先级，减少临时加塞与多人意见同时涌入。",
+    "talent_note": "slow_polish（慢工细作型）：准备时间充足时，会反复检查人物微动作与镜头停留，质量更稳定；连续疲劳时修正速度下降，需要控制并行镜头数量。",
+    "potential_clues": [
+      "制作的日常类作品数量达到1",
+      "制作的日常类作品数量达到2",
+      "制作的日常类作品数量达到3"
+    ]
+  },
+  "tuning": {
+    "status": "[PLACEHOLDER]",
+    "grade_mapping": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30；该映射为生成运行时数值的临时假设。",
+    "salary_basis": "[PLACEHOLDER] 原稿周薪档 C；当前运行时暂按主能力 direction=55 计算：20000+55×300=36500。A–F 档到薪酬的正式换算待确认。",
+    "signing_basis": "[PLACEHOLDER] 原稿签约费档 C；六维映射值为 70+55+55+55+55+55=345，当前运行时暂按 ×1000 得到 345000。",
+    "ability_basis": "[PLACEHOLDER] 原稿能力档 C/D/D/D/D/D；映射后六维均在 30..100，潜力均不低于当前能力。",
+    "initial_state": "[PLACEHOLDER] fatigue=0、morale=60、departure_warning=false，未揭示潜力且无工作项归属。",
+    "locked_content": "人物 ID、姓名、职业、天赋、性格、能力与潜力档位、薪酬档位、虚构代表作、一句话、小传、人物钩子、代表台词、外形与成长线索均按本次填写保留。",
+    "notes": "“爆慢工细作型”按明显笔误处理为 slow_polish；原始输入保留在 grade_sheet.talent_input。运行时数值使用临时 A–F 映射，正式档位换算确认后需重算。"
+  }
+}
