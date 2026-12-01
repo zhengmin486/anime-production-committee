@@ -5,7 +5,7 @@
 
 > 基于 2026-11-22 main 实际源码核对。本文只定义 M2 接入前的核心兼容层改造，不实现 #6/#7/#11 模块行为，不修改玩法规则或数值。
 >
-> 核心文件基线：`packages/game-core/src/game_core.cpp`（blob SHA `ed6cfed93ee0c987632fcafdf680900ab3c97e57`）；目标契约：`docs/DATA_MODEL.md` V3.2–V3.7、`apps/web/src/types/gameV3.ts`。当前 native 测试：`packages/game-core/tests/game_core_test.cpp`。
+> 核心文件基线：`packages/game-core/src/game_core.cpp`（blob SHA `ed6cfed93ee0c987632fcafdf680900ab3c97e57`）；目标契约：`docs/archive/legacy/DATA_MODEL.md` V3.2–V3.7、`apps/web/src/types/gameV3.ts`。当前 native 测试：`packages/game-core/tests/game_core_test.cpp`。
 
 ## 1. 设计结论
 
