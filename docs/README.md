@@ -55,6 +55,7 @@
 | [PLAYER_OPENING_EXPERIENCE_AND_TUTORIAL_BASELINE_2026-11-30.md](PLAYER_OPENING_EXPERIENCE_AND_TUTORIAL_BASELINE_2026-11-30.md) | 开局路线、当前初始化事实、新手教程建议和首局体验验收关注点；不新增玩法规则 |
 | [FRONTEND_DIRECTION_DRAFT_2026-11-24.md](FRONTEND_DIRECTION_DRAFT_2026-11-24.md) | V4 前端信息架构、场景职责和视觉方向；不定义玩法规则 |
 | [VISUAL_REVIEW_2026-11-28.md](VISUAL_REVIEW_2026-11-28.md) | 四场景视觉审查快照；未采用样板只作历史参考 |
+| [员工系统现状审计与重构提纲（2026-12-01）](STAFF_SYSTEM_AUDIT_2026-12-01.md) | 基于 main 的员工字段/资格/成长/用工/存档审计；待裁决问题清单，不改规则、不设计初始员工 |
 
 ## 4. 架构、契约、数据与工程
 
