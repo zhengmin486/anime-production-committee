@@ -1,3 +1,14 @@
+---
+title: "员工系统现状审计与新系统设计提纲（#171 首轮）"
+kind: archive-review
+status: archived
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 > **历史审计归档说明（2026-12-02）：** 本文基于 2026-12-01 六维员工系统快照，仅保留审计证据与当时判断。其旧六维、旧监督双门槛及旧待裁决项已由 2026-12-02 DEC-STAFF-011 和员工系统正式设计基线覆盖；不得作为当前规则或待裁决清单。
 
 # 员工系统现状审计与新系统设计提纲（#171 首轮）

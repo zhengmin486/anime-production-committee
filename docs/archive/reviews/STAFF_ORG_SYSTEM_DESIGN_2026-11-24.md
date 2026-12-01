@@ -1,3 +1,14 @@
+---
+title: "《动画制作委员会》员工与组织系统设计：研究依据、机制方案与待裁决问题"
+kind: archive-review
+status: archived
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 > **历史归档说明（2026-11-25）**：本文从未合并分支迁入，仅用于保留研究/评审过程。本文中的规则判断、待裁决项、模块负责人、Issue 状态、接口和里程碑均以当时基线为准，不构成当前规则或当前任务安排。与当前 `DECISION_LOG.md`、`GAME_RULES.md`、`DOMAIN_ARCHITECTURE.md`、`M0_CONTRACT_FREEZE.md`、`DEVELOPMENT_ROADMAP.md` 或 GitHub 实际状态冲突时，以当前权威资料为准。不得直接整篇恢复或按文中建议执行。
 
 ---
@@ -378,11 +389,11 @@
 
 - **[D1]** `docs/reviews/STAFF_ORG_AUDIT.md`（分支 `audit/staff-org-audit`）：员工与组织系统历史决策审计，A/B/C/D/E 证据等级与冻结项清单。本文第 1.4 节、第 2 节全部以此为准。
 - **[D2]** `docs/research/CORE_GAMEPLAY_ARCHITECTURE_RESEARCH.md`（分支 `research/core-gameplay-architecture`，3528 行）：核心玩法研究。本文引用 §6–7（核心假设与"现阶段不做"）、§33–41（游戏发展国员工系统，§39 为对本项目推论）、§42–49（动画制作物语生产体系）、§86–98（MGT2 部门/多项目）、§102–114（双点医院组织瓶颈）、§117–128（足球经理人才经营）、§145–155（整合研究核心循环）。
-- **[D3]** `docs/INDUSTRY_RESEARCH.md`（同分支，1047 行）：日本动画产业情报摘录。本文引用 §4（供应链与人力，§4.1 多层结构、§4.2 人才短缺与连锁延期）、§14（规模分布 293/304 家、20 人以下 53.9%、元请与下请营收差）、§15（周期与延期）、§19（京都动画/P.A.WORKS/Project No.9 内制与培养）、§20（十家公司经营类型）。
+- **[D3]** `docs/research/INDUSTRY_RESEARCH.md`（同分支，1047 行）：日本动画产业情报摘录。本文引用 §4（供应链与人力，§4.1 多层结构、§4.2 人才短缺与连锁延期）、§14（规模分布 293/304 家、20 人以下 53.9%、元请与下请营收差）、§15（周期与延期）、§19（京都动画/P.A.WORKS/Project No.9 内制与培养）、§20（十家公司经营类型）。
 - **[D4]** `docs/research/papers/LITERATURE_REVIEW.md`（同分支）：十篇学术论文的精读与证据审查，本文 [A1]–[A10] 的出处与证据强度评级来自此文。
-- **[D5]** `docs/TEAM_DELIVERABLES/STAFF_MODULE.md`（`main`）：员工与外包模块交付说明，含已确认规则 12 条与招募扩展。
+- **[D5]** `docs/plans/TEAM_DELIVERABLES/STAFF_MODULE.md`（`main`）：员工与外包模块交付说明，含已确认规则 12 条与招募扩展。
 - **[D6]** `docs/archive/legacy/DATA_MODEL.md`（`main`，V3.3/V3.4）：员工字段集、岗位/专业/阶段枚举、关联不变量。
-- **[D7]** `docs/archive/legacy/GAME_DESIGN.md`、`docs/GAME_RULES.md`（`main`）：设计总览与冻结规则口径。
+- **[D7]** `docs/archive/legacy/GAME_DESIGN.md`、`docs/canon/GAME_RULES.md`（`main`）：设计总览与冻结规则口径。
 - **[D8]** `docs/STAFF_SCHEDULING_SIMULATION_REPORT_V0.2.md`、`docs/STAFF_TEMPLATE_CALIBRATION_V0.2.md`（分支 `sim/staff-scheduling-v0.1`）：排班模拟与模板标定实验，明确标注"实验模型，不是正式规则"。本文第 7.3 节"推荐配置是辅助非代劳"的定位依据来自此二者的结论 4 与范围限制。
 
 ### A. 学术论文（完整书目，经 [D4] 精读核验）

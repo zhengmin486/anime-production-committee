@@ -1,7 +1,18 @@
+---
+title: "员工能力与成长系统讨论归档（2026-12-02）"
+kind: archive-review
+status: archived
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 员工能力与成长系统讨论归档（2026-12-02）
 
 > 状态：设计讨论归档 / 方向性共识；不是完整员工系统契约，不代表所有细节已冻结。
-> **规则状态更新（2026-12-02）：** 本文仅保留早期讨论过程。其六维能力、待裁决清单和后续顺序已被 [员工系统正式设计基线](../../STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) 与 DEC-STAFF-011 覆盖；冲突时以新基线为准。本文不代表七维运行时已经实现。
+> **规则状态更新（2026-12-02）：** 本文仅保留早期讨论过程。其六维能力、待裁决清单和后续顺序已被 [员工系统正式设计基线](../../canon/STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) 与 DEC-STAFF-011 覆盖；冲突时以新基线为准。本文不代表七维运行时已经实现。
 
 > 关联议题：[#171 员工系统重构](https://github.com/zhengmin486/anime-production-committee/issues/171)。
 > 当前员工系统审计提案：[#175](https://github.com/zhengmin486/anime-production-committee/pull/175)；该 PR 尚需按负责人反馈修订。本文件不替代审计或契约。
