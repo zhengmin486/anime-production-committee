@@ -12,7 +12,7 @@ superseded_by: []
 # 存档与状态恢复交付说明
 
 - 模块负责人：@zm
-- 跟踪议题：[#1 里程碑总览](../../../issues/1)；本文覆盖 #5 前端 v3 接入与主流程 中的存档与状态恢复部分，与「公司声望」「财务记录」两个核心任务并行。
+- 跟踪议题：[#1 里程碑总览](https://github.com/zhengmin486/anime-production-committee/issues/1)；本文覆盖 #5 前端 v3 接入与主流程 中的存档与状态恢复部分，与「公司声望」「财务记录」两个核心任务并行。
 - 依据：`docs/archive/legacy/API.md`、`docs/archive/legacy/DATA_MODEL.md`、`docs/plans/TEAM_PLAN.md`、`docs/status/PROGRESS.md`。
 - 状态：存档链路检查完成；修复单槽静默覆盖一处实际缺陷，其余以补充测试为主。未改游戏规则、未改 C++ 核心状态结构、未新增存档版本。
 

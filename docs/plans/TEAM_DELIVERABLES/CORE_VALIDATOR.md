@@ -12,7 +12,7 @@ superseded_by: []
 # 核心状态校验器交付说明
 
 - 模块负责人：@zm
-- 跟踪议题：[#1 里程碑总览](../../../issues/1)；本文件覆盖的字段校验是 [#6 企划市场与委员会投资分账](../../../issues/6)、[#7 用工与外包](../../../issues/7)、[#8 成长、疲劳士气预警、履历与结局](../../../issues/8) 的前置。
+- 跟踪议题：[#1 里程碑总览](https://github.com/zhengmin486/anime-production-committee/issues/1)；本文件覆盖的字段校验是 [#6 企划市场与委员会投资分账](https://github.com/zhengmin486/anime-production-committee/issues/6)、[#7 用工与外包](https://github.com/zhengmin486/anime-production-committee/issues/7)、[#8 成长、疲劳士气预警、履历与结局](https://github.com/zhengmin486/anime-production-committee/issues/8) 的前置。
 - 依据：`docs/archive/legacy/API.md`、`docs/archive/legacy/DATA_MODEL.md`、`docs/canon/GAME_RULES.md`、`docs/status/PROGRESS.md`。
 - 状态：M2 核心校验层交付；契约字段可校验不代表对应行为已实现，未实现行为一律显式拒绝。
 
