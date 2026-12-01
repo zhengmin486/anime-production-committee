@@ -759,3 +759,24 @@ npm run test:v4 && npm run audit:v4
 | 端到端至交付/Archive | 满足 | §11.2；10/12 集、中止及终局 pending 均已覆盖 |
 | M2 与远期分层 | 满足 | §3.12/§11.1；市场竞争、经济平衡与人工试玩归 M3/M7 |
 | 裁决项含证据与边界 | 满足 | §8；D-03/P1-G2 已按 #53 裁决落地 |
+
+
+## 12. 员工七维目标规则覆盖（2026-12-02）
+
+> 权威依据：DECISION_LOG DEC-STAFF-011 与 M0 §14.17。以下内容覆盖本文早期六维能力字段、六维 Archive 快照和旧监督双门槛描述。运行时实现状态仍以当前 main 源码和测试为准。
+
+- Staff `abilities`、`potential`、`revealed_potential` 目标键为 `planning/direction/original_art/animation/photography/sound/coordination`。旧 `drawing/management/postproduction` 仅存在于迁移输入，不得出现在迁移后的新存档。
+- `S` 是七维排序梯队加权的派生值，不写入状态；用途为监督准入、项目级质量天花板与人才评级，不参与普通工作项计算。
+- WorkItem `ability` 保留为主能力，新增 `secondary_ability`（七维键或 null）；新增 `polish_work_done`、`polish_weeks` 记录正常完成后的打磨投入。
+- Staff 新增 `release_after_week` 表示本周结算后生效的撤回计划；设置后本周仍保留项目归属。
+- Archive.team 与 Project.contributor_snapshots 的 abilities 目标为七维；旧 v4 六维快照按 M0 §14.17 确定性迁移。历史质量不重算。
+- `WorkItem.quality` 仍为原六个作品质量展示维度；不得将其误认为员工能力字段。
+- 监督资格由职业通道和项目类型 × 规模 S 矩阵决定；旧 direction/management 70/70 是历史实现值，不是新目标规则。
+- 新规则尚未进入 Runtime/TS Oracle/蓝图内容前，数据字典中标记为“目标契约/待实现”；不得仅凭文档变更标记为“实现”。
+
+### 12.1 迁移与验收关注点
+
+- 覆盖名册、核心招聘池、临时候选、项目离岗快照、Archive 团队快照。
+- 旧 postproduction 同值迁移至 photography 与 sound，不推测历史差异。
+- 新蓝图逐项配置主辅能力；旧工作项按 key/阶段语义迁移，无法确定辅能力时置 null。
+- 验收必须覆盖旧 v4 迁移、七维新档 round-trip、Archive/团队快照、工作项主辅能力、S 资格矩阵、周末撤回、打磨状态、同 seed 回放和旧六维字段拒绝。
