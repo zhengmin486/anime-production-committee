@@ -1,9 +1,20 @@
+---
+title: "前端方向与信息架构（v2）"
+kind: plan
+status: draft
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 前端方向与信息架构（v2）
 
 > 状态：**前端方向基线候选 v2**。D1–D10 方向裁决已记录；本文只约束信息架构与前端边界，不改变玩法规则。具体读模型、命令和错误码以当前正式契约为准；2026-11-29 已按现行 M0/M2/M4 与 M6 接入状态对齐。
 > 日期：2026-11-24；契约对齐：2026-11-29
 > 适用范围：v4 前端的信息架构、场景划分、视觉语言、工程边界与 F0–F4 交付。
-> 权威关系：玩法规则以 [DECISION_LOG.md](DECISION_LOG.md) 为准；状态、命令、错误码与读模型以 [DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md) v1.4、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md) 为准；阶段依赖以 [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) 为准。
+> 权威关系：玩法规则以 [DECISION_LOG.md](../../decisions/DECISION_LOG.md) 为准；状态、命令、错误码与读模型以 [DOMAIN_ARCHITECTURE.md](../../canon/DOMAIN_ARCHITECTURE.md) v1.4、[M0_CONTRACT_FREEZE.md](../../canon/M0_CONTRACT_FREEZE.md) 为准；阶段依赖以 [DEVELOPMENT_ROADMAP.md](../DEVELOPMENT_ROADMAP.md) 为准。
 > 本文只定义"信息如何被看见、被操作"，不定义"规则是什么"。
 
 ---
@@ -529,7 +540,7 @@ apps/web/src/
 
 ## 11. 阶段与交付
 
-与 M0–M7 并行，不替代 [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md)。
+与 M0–M7 并行，不替代 [DEVELOPMENT_ROADMAP.md](../DEVELOPMENT_ROADMAP.md)。
 
 | 前端阶段 | 目标 | 交付物 | 当前状态 / 对应里程碑 |
 | --- | --- | --- | --- |
@@ -607,7 +618,7 @@ apps/web/src/
 
 ## 14. 资产最小清单
 
-按现有 [ASSET_CATALOG.md](ASSET_CATALOG.md) 的入库规范（PNG + `.audit.json` + 提示词记录），F1 只需要这些：
+按现有 [ASSET_CATALOG.md](../../ASSET_CATALOG.md) 的入库规范（PNG + `.audit.json` + 提示词记录），F1 只需要这些：
 
 | 优先级 | 资产 | 数量 | 现状 |
 | --- | --- | --- | --- |
@@ -644,4 +655,4 @@ apps/web/src/
 
 两处参考只用于讨论**信息组织与反馈手法**。公开截图版权属于原开发商/发行方，**不得**作为游戏素材、不得裁切后冒充自有资源；正式素材必须走自行制作或完成授权核查后入库。
 
-本文引用的规格均来自 [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md) v1.4、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) 与 [ASSET_CATALOG.md](ASSET_CATALOG.md)。
+本文引用的规格均来自 [DECISION_LOG.md](../../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE.md](../../canon/DOMAIN_ARCHITECTURE.md) v1.4、[M0_CONTRACT_FREEZE.md](../../canon/M0_CONTRACT_FREEZE.md)、[DEVELOPMENT_ROADMAP.md](../DEVELOPMENT_ROADMAP.md) 与 [ASSET_CATALOG.md](../../ASSET_CATALOG.md)。

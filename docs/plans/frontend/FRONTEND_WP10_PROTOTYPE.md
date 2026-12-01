@@ -1,13 +1,24 @@
+---
+title: "WP10 前端原型交付说明（公司总览 / 作品详情 / 每周经营）"
+kind: plan
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # WP10 前端原型交付说明（公司总览 / 作品详情 / 每周经营）
 
-> **历史原型说明（2026-12-01）**：本文记录的是通过 `?view=prototype` 访问的 WP10 展示原型，不描述默认前端入口或当前 V4 经营工作台。当前路由以 [`apps/web/src/main.tsx`](../apps/web/src/main.tsx) 为准：不带参数或 `?view=v4` 进入 `V4Workbench`，`?view=v3` 显式进入旧 `LegacyApp`，`?view=prototype` 才进入本文原型。
+> **历史原型说明（2026-12-01）**：本文记录的是通过 `?view=prototype` 访问的 WP10 展示原型，不描述默认前端入口或当前 V4 经营工作台。当前路由以 [`apps/web/src/main.tsx`](../../../apps/web/src/main.tsx) 为准：不带参数或 `?view=v4` 进入 `V4Workbench`，`?view=v3` 显式进入旧 `LegacyApp`，`?view=prototype` 才进入本文原型。
 
 - 日期：2026-11-24（2026-11-25 补齐事件确认、财务/Archive 与关闭中快照）
 - 范围：Issue [#39](https://github.com/zhengmin486/anime-production-committee/issues/39) 的「当前可立即做」优先项——三个核心界面的可点击静态原型。
 - 代码位置：`apps/web/src/prototype/`，随 PR [#46](https://github.com/zhengmin486/anime-production-committee/pull/46) 合并进 `main`（合并提交 `e30c040`，内容提交 `63d9c11`，10 个文件 +1717/−2）。
 - 本文补齐 #39 交付物 1（信息架构与导航图）、交付物 3（关键组件清单与 mock data 结构说明）、交付物 4（需要接入的读模型/命令字段映射清单），并登记验收对照与实测证据。
 - 历史机制说明：本文原型中的 `cash_crisis` 回执、危机面板、危机截图及 `arrange_financing` 入口来自旧限时危机周方案，现仅作为历史原型样本保留，不得接入当前 v4 规则或照此实现当前 UI。限时危机周仅是未来更新候选，当前规则按 DEC-FIN-002/003 直接破产。
-- 权威关系：玩法规则以 [DECISION_LOG.md](DECISION_LOG.md) 为准；读模型、命令与错误码以 [M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md) v1.4 为准；工作项与门槛口径以 [BLUEPRINT_SPEC.md](BLUEPRINT_SPEC.md) 为准；已确认的重大玩法决策见 [CORE_GAMEPLAY_REBUILD_FRAMEWORK.md](CORE_GAMEPLAY_REBUILD_FRAMEWORK.md) §12。**本文不定义任何规则数值。**
+- 权威关系：玩法规则以 [DECISION_LOG.md](../../decisions/DECISION_LOG.md) 为准；读模型、命令与错误码以 [M0_CONTRACT_FREEZE.md](../../canon/M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE.md](../../canon/DOMAIN_ARCHITECTURE.md) v1.4 为准；工作项与门槛口径以 [BLUEPRINT_SPEC.md](../../canon/BLUEPRINT_SPEC.md) 为准；已确认的重大玩法决策见 [CORE_GAMEPLAY_REBUILD_FRAMEWORK.md](../../CORE_GAMEPLAY_REBUILD_FRAMEWORK.md) §12。**本文不定义任何规则数值。**
 
 ---
 
@@ -20,7 +31,7 @@
 | 隔离 | 原型目录不引用 `types/gameV3.ts`、`gameStore`、`gameCore`、`indexedDB`，不发网络请求；`PrototypeApp.test.tsx` 有源码扫描断言，命中 `gameV3|gameCore|gameStore|useGameCore|indexedDB|fake-indexeddb|wasm|fetch(` 即失败 |
 | 确定性 | 原型内无 `Math.random`、无 `Date.now`、无种子参与；同一份 `prototypeData` 渲染结果恒定 |
 | 样式 | `prototype.css` 复用 `styles/index.css` 的 `--site-*` token，不新增颜色变量 |
-| 图标 | 复用 `lucide-react@0.468.0`（ISC，许可声明保留在 [ASSET_CATALOG.md](ASSET_CATALOG.md)），未新增依赖 |
+| 图标 | 复用 `lucide-react@0.468.0`（ISC，许可声明保留在 [ASSET_CATALOG.md](../../ASSET_CATALOG.md)），未新增依赖 |
 | 产物增量 | `build:web` 后 `PrototypeApp` 分块 JS 65.93 kB / gzip 21.82 kB，CSS 17.30 kB / gzip 3.58 kB |
 
 ## 2. 页面信息架构与导航图
@@ -92,7 +103,7 @@
 | `relationships` | 长期合作方关系 | 无读模型，见 §5 缺口 |
 | `history` | 已交付作品履历 | 无读模型，见 §5 缺口 |
 
-工作项口径（`docs/BLUEPRINT_SPEC.md`）：`work_unit=centi_staff_week` 是冻结枚举名，当前 v0.5 runtime 按 1 个工作点 = 1/70 人周（70 点/人周）换算；`deliver_at` 取 1–1000‰；`is_gate` 只允许出现在单集项上；《雾港II》的门槛项是 `delivery_master`（12 工作点、`deliver_at=1000`）。
+工作项口径（`docs/canon/BLUEPRINT_SPEC.md`）：`work_unit=centi_staff_week` 是冻结枚举名，当前 v0.5 runtime 按 1 个工作点 = 1/70 人周（70 点/人周）换算；`deliver_at` 取 1–1000‰；`is_gate` 只允许出现在单集项上；《雾港II》的门槛项是 `delivery_master`（12 工作点、`deliver_at=1000`）。
 
 界面上的工作项三态由 `model.ts` 判定并显示为「可开始 / 进行中，未达门槛 / 被依赖阻塞 / 已达标，可继续完善 / 已完成」。
 
@@ -145,16 +156,16 @@
 
 | 证据 | 视口 | 检查点 |
 | --- | --- | --- |
-| [`v2-1440-company.png`](evidence/wp10-prototype/v2-1440-company.png) | 1440×1000 | 公司总览、唯一现金池、派生完成度 |
-| [`v2-1440-work.png`](evidence/wp10-prototype/v2-1440-work.png) | 1440×1000 | 作品详情两层结构、12 集网格、第 6 集等待主动交付 |
-| [`v2-1440-week.png`](evidence/wp10-prototype/v2-1440-week.png) | 1440×1000 | 事件待处理态与玩家动作清单 |
-| [`v2-768-week-crisis.png`](evidence/wp10-prototype/v2-768-week-crisis.png) | 768×1000 | 已废止限时危机周的历史设计截图，仅供回溯，不作为当前 UI 依据 |
-| [`v2-375-work.png`](evidence/wp10-prototype/v2-375-work.png) | 375×1000 | 作品详情单列堆叠、六阶段条带 |
-| [`v2-375-company.png`](evidence/wp10-prototype/v2-375-company.png) | 375×1000 | 公司总览单列堆叠 |
-| [`v3-1440-finance.png`](evidence/wp10-prototype/v3-1440-finance.png) | 1440×1000 | 公司流水筛选、项目归因与 Archive |
-| [`v3-1440-event-resolved.png`](evidence/wp10-prototype/v3-1440-event-resolved.png) | 1440×1000 | 事件选项确认后的样本结果回显 |
-| [`v3-1440-closing.png`](evidence/wp10-prototype/v3-1440-closing.png) | 1440×1000 | 关闭中禁用推进、允许/禁止动作与结清预览 |
-| [`v3-375-finance.png`](evidence/wp10-prototype/v3-375-finance.png) | 375×1000 | 窄屏财务筛选、表格内部滚动与 Archive 单列布局 |
+| [`v2-1440-company.png`](../../evidence/wp10-prototype/v2-1440-company.png) | 1440×1000 | 公司总览、唯一现金池、派生完成度 |
+| [`v2-1440-work.png`](../../evidence/wp10-prototype/v2-1440-work.png) | 1440×1000 | 作品详情两层结构、12 集网格、第 6 集等待主动交付 |
+| [`v2-1440-week.png`](../../evidence/wp10-prototype/v2-1440-week.png) | 1440×1000 | 事件待处理态与玩家动作清单 |
+| [`v2-768-week-crisis.png`](../../evidence/wp10-prototype/v2-768-week-crisis.png) | 768×1000 | 已废止限时危机周的历史设计截图，仅供回溯，不作为当前 UI 依据 |
+| [`v2-375-work.png`](../../evidence/wp10-prototype/v2-375-work.png) | 375×1000 | 作品详情单列堆叠、六阶段条带 |
+| [`v2-375-company.png`](../../evidence/wp10-prototype/v2-375-company.png) | 375×1000 | 公司总览单列堆叠 |
+| [`v3-1440-finance.png`](../../evidence/wp10-prototype/v3-1440-finance.png) | 1440×1000 | 公司流水筛选、项目归因与 Archive |
+| [`v3-1440-event-resolved.png`](../../evidence/wp10-prototype/v3-1440-event-resolved.png) | 1440×1000 | 事件选项确认后的样本结果回显 |
+| [`v3-1440-closing.png`](../../evidence/wp10-prototype/v3-1440-closing.png) | 1440×1000 | 关闭中禁用推进、允许/禁止动作与结清预览 |
+| [`v3-375-finance.png`](../../evidence/wp10-prototype/v3-375-finance.png) | 375×1000 | 窄屏财务筛选、表格内部滚动与 Archive 单列布局 |
 
 命令结果（Node v22.23.5 便携版；Emscripten 4.0.23；Windows 10 19045 x64）：
 
