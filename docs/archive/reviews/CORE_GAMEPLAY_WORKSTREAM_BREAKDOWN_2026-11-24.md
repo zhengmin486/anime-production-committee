@@ -14,7 +14,7 @@ superseded_by: []
 > 日期：2026-11-24
 > 决策基线：[DECISION_LOG.md](../../decisions/DECISION_LOG.md)。本文件中旧 D1–D6 待决表已由负责人后续决定覆盖。
 > 状态：执行拆分稿；各工作包状态不代表相关规则已全部确认
-> 上位文档：[核心玩法重构框架](../../CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)
+> 上位文档：[核心玩法重构框架](CORE_GAMEPLAY_REBUILD_FRAMEWORK_2026-11-24.md)
 > 配套文档：[玩法痛点专项研究与验证计划](../../research/PLAYABILITY_FOCUSED_RESEARCH_AND_VALIDATION_2026-11-24.md)
 
 > **执行状态更新（2026-11-24，架构 v1.3 后）**

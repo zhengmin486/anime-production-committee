@@ -14,7 +14,7 @@ superseded_by: []
 > 状态：架构设计 v1.4（v1.3 之后确认项目内定向 DEC-PLAY-004，当前无待裁决事项）
 > 日期：2026-11-24
 > 分支：`architecture/domain-architecture-v2-20261124`（承接 `docs/decision-baseline-alignment-20261124`）
-> 上位文档：[核心玩法重构框架](../CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)；权威产品决策：[DECISION_LOG.md](../decisions/DECISION_LOG.md)。本文不得把已确认决策重新列为待裁决。
+> 上位文档：[核心玩法重构框架](../archive/reviews/CORE_GAMEPLAY_REBUILD_FRAMEWORK_2026-11-24.md)；权威产品决策：[DECISION_LOG.md](../decisions/DECISION_LOG.md)。本文不得把已确认决策重新列为待裁决。
 >
 > **本文的地位**：本文回答系统如何被组织——领域边界、状态所有权、模型形状、接口与依赖、结算机制、迁移路径。
 >

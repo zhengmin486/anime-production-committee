@@ -4,20 +4,20 @@
 
 《动画制作委员会》是一款以动画制作公司为经营对象的轻量模拟游戏。玩家从小型工作室起步，寻找企划、选择承制或制作委员会合作模式、组织员工与供应商、推进作品制作，并通过作品交付、商业表现、团队成长和公司声望进入长期经营循环。
 
-当前目标玩法采用 **520 周（10 年）周制经营**：公司可以并行制作多部作品；单部作品由项目级公共制作和单集六阶段组成；工作项按依赖和最低交付门槛推进。玩家通过人员分配、制作计划、外包签约、事件处理和“推进下一周”作出经营决策。正式规则以 [核心决策登记册](docs/DECISION_LOG.md) 为准。
+当前目标玩法采用 **520 周（10 年）周制经营**：公司可以并行制作多部作品；单部作品由项目级公共制作和单集六阶段组成；工作项按依赖和最低交付门槛推进。玩家通过人员分配、制作计划、外包签约、事件处理和“推进下一周”作出经营决策。正式规则以 [核心决策登记册](docs/decisions/DECISION_LOG.md) 为准。
 
-> **当前主线基线：2026-12-01。** M0、M1、M2、M2.5 已完成并验收；M3 已合入主线并形成出口证据，但 Issue #7/#52 仍待负责人正式验收；M4、M5 继续推进；M6 默认入口已切换到 V4 Workbench，但完整阶段验收未结束；M7 已恢复长期经营与数值平衡验证。详见 [当前进度](docs/PROGRESS.md)。
+> **当前主线基线：2026-12-01。** M0、M1、M2、M2.5 已完成并验收；M3 已合入主线并形成出口证据，但 Issue #7/#52 仍待负责人正式验收；M4、M5 继续推进；M6 默认入口已切换到 V4 Workbench，但完整阶段验收未结束；M7 已恢复长期经营与数值平衡验证。详见 [当前进度](docs/status/PROGRESS.md)。
 
 ## 文档入口
 
 首次了解项目，建议按以下顺序阅读：
 
 1. [项目文档地图](docs/README.md)：全仓库文档分类、权威关系、历史材料和维护规则。
-2. [游戏愿景](docs/GAME_VISION.md)：产品定位、设计支柱和复杂度边界。
-3. [核心决策登记册](docs/DECISION_LOG.md)：正式玩法规则。
-4. [领域架构](docs/DOMAIN_ARCHITECTURE.md)：目标领域结构和数据所有权。
-5. [M0 契约冻结](docs/M0_CONTRACT_FREEZE.md) 与 [V4 数据字典](docs/DATA_DICTIONARY_V4.md)：状态、命令和字段契约。
-6. [开发路线](docs/DEVELOPMENT_ROADMAP.md) 与 [当前进度](docs/PROGRESS.md)：阶段目标、实现和验收状态。
+2. [游戏愿景](docs/canon/GAME_VISION.md)：产品定位、设计支柱和复杂度边界。
+3. [核心决策登记册](docs/decisions/DECISION_LOG.md)：正式玩法规则。
+4. [领域架构](docs/canon/DOMAIN_ARCHITECTURE.md)：目标领域结构和数据所有权。
+5. [M0 契约冻结](docs/canon/M0_CONTRACT_FREEZE.md) 与 [V4 数据字典](docs/canon/DATA_DICTIONARY_V4.md)：状态、命令和字段契约。
+6. [开发路线](docs/plans/DEVELOPMENT_ROADMAP.md) 与 [当前进度](docs/status/PROGRESS.md)：阶段目标、实现和验收状态。
 
 ## 当前开发状态
 
@@ -76,4 +76,4 @@ npm run build
 - 默认页面进入 V4 Workbench；`?view=v4` 显式进入 V4，`?view=v3` 进入隔离的旧 V3 页面，`?view=prototype` 进入 WP10 展示原型。
 - V3 的按天推进、单项目、五阶段以及旧数据/API 契约仅用于历史迁移和对照。不要将 [旧 DATA_MODEL](docs/archive/legacy/DATA_MODEL.md)、[旧 API](docs/archive/legacy/API.md) 或 [旧工程架构](docs/archive/legacy/ARCHITECTURE.md) 当作当前 V4 契约。
 - 当前规则看 DECISION_LOG，架构和状态/命令契约看 DOMAIN_ARCHITECTURE 与 M0，实际行为看 main 源码和测试，阶段状态看 PROGRESS。
-- 素材许可记录随素材保存。新增或再分发素材前，先核对 [素材目录](docs/ASSET_CATALOG.md) 和素材包原始许可，不要仅凭文件已存在于仓库就推定可公开再分发。
+- 素材许可记录随素材保存。新增或再分发素材前，先核对 [素材目录](docs/reference/assets/ASSET_CATALOG.md) 和素材包原始许可，不要仅凭文件已存在于仓库就推定可公开再分发。

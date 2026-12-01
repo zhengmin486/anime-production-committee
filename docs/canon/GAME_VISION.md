@@ -21,7 +21,7 @@ superseded_by: []
 
 - [DECISION_LOG.md](../decisions/DECISION_LOG.md)：已确认的具体玩法规则与参数口径，是规则冲突时的最高权威。
 - 本文：产品定位、核心体验、设计支柱、产品边界与成功标准。
-- [CORE_GAMEPLAY_REBUILD_FRAMEWORK.md](../CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)：系统结构与玩法框架。
+- [CORE_GAMEPLAY_REBUILD_FRAMEWORK.md](../archive/reviews/CORE_GAMEPLAY_REBUILD_FRAMEWORK_2026-11-24.md)：系统结构与玩法框架。
 - [DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)：领域边界、状态与工程架构。
 - [PRODUCT.md](../archive/legacy/PRODUCT.md)、[GAME_DESIGN.md](../archive/legacy/GAME_DESIGN.md)、[GAME_RULES.md](GAME_RULES.md)：系统范围、历史设计和规则说明；与当前决策冲突时按上述权威关系处理。
 
