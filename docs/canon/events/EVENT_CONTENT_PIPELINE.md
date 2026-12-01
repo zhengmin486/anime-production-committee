@@ -1,7 +1,18 @@
+---
+title: "事件内容流水线（#50 / DISC-41）"
+kind: canon-events
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-events-event-content-pipeline
+supersedes: []
+superseded_by: []
+---
+
 # 事件内容流水线（#50 / DISC-41）
 
 > 状态：M2 实现。内容卡从 `content/events/*.json` 进入构建，运行时解析、校验并使用；C++ 里没有卡片字面量。
-> 契约依据：[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md) §3/§14.1、[DECISION_LOG.md](DECISION_LOG.md) 事件决策、[DESIGN_BACKLOG_2026-11-25.md](DESIGN_BACKLOG_2026-11-25.md) STATUS-47/48/51/52。
+> 契约依据：[M0_CONTRACT_FREEZE.md](../M0_CONTRACT_FREEZE.md) §3/§14.1、[DECISION_LOG.md](../../decisions/DECISION_LOG.md) 事件决策、[DESIGN_BACKLOG_2026-11-25.md](../../status/DESIGN_BACKLOG_2026-11-25.md) STATUS-47/48/51/52。
 
 ## 1. 目录与文件
 
@@ -115,7 +126,7 @@ npm run test:v4              # 构建 WASM 并跑契约测试（需 emsdk）
 
 ## 5. 运行时仲裁（M0 §14.1 / §14.12）
 
-> `events.pending[]` 与选项快照的实测字段清单、未冻结的 `episode_id/stage/item_id/escalation` 裁决项，见 [DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md) §3.8 与 §8 D-09。
+> `events.pending[]` 与选项快照的实测字段清单、未冻结的 `episode_id/stage/item_id/escalation` 裁决项，见 [DATA_DICTIONARY_V4.md](../DATA_DICTIONARY_V4.md) §3.8 与 §8 D-09。
 
 - `events.pending` 是数组；每个 `producing` 项目每周最多触发一个事件，不同项目可以在同一周各自触发。
 - 已有待处理事件的项目不会再次抽取；新事件不得覆盖、丢弃或合并旧事件。

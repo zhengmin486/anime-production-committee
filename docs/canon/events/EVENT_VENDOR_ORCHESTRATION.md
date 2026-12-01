@@ -1,3 +1,14 @@
+---
+title: "事件应急外包 → Vendor 正式合同链：编排设计准备（#122）"
+kind: canon-events
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-events-event-vendor-orchestration
+supersedes: []
+superseded_by: []
+---
+
 # 事件应急外包 → Vendor 正式合同链：编排设计准备（#122）
 
 > **状态：已实现（#122）。** Event 侧与公开 `sign_outsourcing` 共用 Vendor 内部签约函数，端到端用例已覆盖。

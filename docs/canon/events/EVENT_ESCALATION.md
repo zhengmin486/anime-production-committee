@@ -1,3 +1,14 @@
+---
+title: "限时事件一次升级与二次超时（#121 / DEC-EVENT-003）"
+kind: canon-events
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-events-event-escalation
+supersedes: []
+superseded_by: []
+---
+
 # 限时事件一次升级与二次超时（#121 / DEC-EVENT-003）
 
 > 规则来源：M0 §14.11、DECISION_LOG `DEC-EVENT-003`、#121 负责人裁决（2026-11-27）。

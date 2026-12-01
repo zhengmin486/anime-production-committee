@@ -1,3 +1,14 @@
+---
+title: "Event 终局 pending 的结清语义（#120）"
+kind: canon-events
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-events-event-terminal-settlement
+supersedes: []
+superseded_by: []
+---
+
 # Event 终局 pending 的结清语义（#120）
 
 - 负责：Event @pyxz0；契约与终局裁决：zm（[#53](https://github.com/zhengmin486/anime-production-committee/issues/53)）

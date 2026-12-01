@@ -1,10 +1,21 @@
+---
+title: "制作事件模块设计（M2 实现方案）"
+kind: canon-events
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-events-event-module-design
+supersedes: []
+superseded_by: []
+---
+
 # 制作事件模块设计（M2 实现方案）
 
 - 模块负责人：@pyxz0；内容协作者：@Muchbv（见 [#13](https://github.com/zhengmin486/anime-production-committee/issues/13)）
 - 跟踪议题：[#11](https://github.com/zhengmin486/anime-production-committee/issues/11)
 - 限时升级与二次超时的现行实现语义见 [EVENT_ESCALATION.md](EVENT_ESCALATION.md)（#121 / DEC-EVENT-003）
 - 终局语义：[Event 终局 pending 的结清语义（#120）](EVENT_TERMINAL_SETTLEMENT.md)——破产与第 520 周如何结清 pending、扣罚上限与对账口径
-- 依据：`docs/TEAM_DELIVERABLES/EVENT_MODULE.md` 的 15 条已确认规则、`docs/GAME_RULES.md` V3.2 第 7 步与第 8 节
+- 依据：`docs/plans/TEAM_DELIVERABLES/EVENT_MODULE.md` 的 15 条已确认规则、`docs/canon/GAME_RULES.md` V3.2 第 7 步与第 8 节
 - 状态：**期限与放弃机制已由 zm 确认，待按本文档实现与验收**。本文档不修改其他已冻结规则；标「契约扩展」的条目仍需批注后才能进核心。
 - v4 边界：本文的 `pending_event`/`deferred_event` 是现行 V3 实现方案，不构成 v4 目标结构。v4 统一使用 `events.pending[]` 多项目数组与 `resolve_event(work_id,event_id,option_id)`，处理一条只移除对应事件；目标契约见 M0 §14.1 与 DOMAIN_ARCHITECTURE §7.6。
 
@@ -212,7 +223,7 @@
 
 ## 9. 测试夹具矩阵（原生测试，等工具链）
 
-机器可读版本见 [`event_test_fixtures.json`](event_test_fixtures.json)：11 条用例覆盖下表 9 类场景，`node scripts/validate-event-fixtures.mjs` 会校验夹具与目录的交叉引用（事件 id、阶段、冷却 tag、禁用选项的金额关系）。夹具只描述状态切片与唯一正确结果，测试代码仍需在完整 GameState 上构造。
+机器可读版本见 [`event_test_fixtures.json`](../../fixtures/event_test_fixtures.json)：11 条用例覆盖下表 9 类场景，`node scripts/validate-event-fixtures.mjs` 会校验夹具与目录的交叉引用（事件 id、阶段、冷却 tag、禁用选项的金额关系）。夹具只描述状态切片与唯一正确结果，测试代码仍需在完整 GameState 上构造。
 
 | 验收项 | 用例 | 断言 |
 | --- | --- | --- |
@@ -241,7 +252,7 @@
 
 ## 11. 内容协作接口
 
-内容协作者按 `docs/EVENT_CONTENT_GUIDE.md` 填写，提交前跑：
+内容协作者按 `docs/canon/events/EVENT_CONTENT_GUIDE.md` 填写，提交前跑：
 
 ```bash
 node scripts/validate-event-catalog.mjs docs/event_catalog.example.json
