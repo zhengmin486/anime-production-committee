@@ -811,8 +811,8 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 临时员工不占核心编制，仍受公司弹性工位总人数上限约束。
 
 
-**历史六维字段名约束（仅用于 §14.18 迁移输入）**
-- 旧 v4 员工字段只允许使用历史枚举：planning、direction、drawing、animation、management、postproduction；新存档目标字段以 §14.18 七维枚举为准。
+**历史六维字段名约束（仅用于 §14.20 迁移输入）**
+- 旧 v4 员工字段只允许使用历史枚举：planning、direction、drawing、animation、management、postproduction；新存档目标字段以 §14.20 七维枚举为准。
 - script、art、post 等不是 Schema 字段，不得进入数据结构、接口、运行时或正式能力映射表。
 - 既有工作项能力映射中的别名必须逐项按负责人确认的正式映射修正；未取得正式映射前不得自行猜测替换，也不得改变既有数值结果。
 
