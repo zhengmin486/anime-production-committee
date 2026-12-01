@@ -1,11 +1,22 @@
+---
+title: "M3/M4 跨模块集成契约与 zm 工作范围"
+kind: plan
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # M3/M4 跨模块集成契约与 zm 工作范围
 
 > 状态：协作设计基线 / 待模块负责人对照实现
 > 日期：2026-11-26
 > 适用范围：M3 多项目经营、M4 产业关系
-> 上位规则：`docs/DECISION_LOG.md`
-> 上位架构：`docs/DOMAIN_ARCHITECTURE.md`
-> 阶段出口：`docs/DEVELOPMENT_ROADMAP.md`
+> 上位规则：`docs/decisions/DECISION_LOG.md`
+> 上位架构：`docs/canon/DOMAIN_ARCHITECTURE.md`
+> 阶段出口：`docs/plans/DEVELOPMENT_ROADMAP.md`
 > 关联议题：#1、#6、#7、#11、#52、#53
 >
 > 本文只收敛跨模块依赖、数据交接、集成顺序和验收边界，不替代上位规则，不重做 Staff/Vendor/Market/Partnership/Event 的模块内部设计。与上位文档冲突时以上位文档为准。

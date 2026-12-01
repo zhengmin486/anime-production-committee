@@ -1,3 +1,14 @@
+---
+title: "M4 商业结算手算 Fixture（集成对账用）"
+kind: plan
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # M4 商业结算手算 Fixture（集成对账用）
 
 > 状态：集成验证样例，不是数值平衡基准

@@ -1,10 +1,21 @@
+---
+title: "员工系统 V4 迁移清单（2026-12-02）"
+kind: plan
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: staff-system-v4-migration
+supersedes: []
+superseded_by: []
+---
+
 # 员工系统 V4 迁移清单（2026-12-02）
 
 > 状态：实施计划 / 迁移验收清单；不新增玩法规则，不代表代码已经实现。
-> 玩法权威：[DECISION_LOG.md](DECISION_LOG.md) DEC-STAFF-011。
-> 目标设计：[员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)。
-> 目标契约：[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md) §14.20。
-> 当前实现证据：[DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md)；该文件记录的六维员工字段仍是旧 V4 运行时现状。
+> 玩法权威：[DECISION_LOG.md](../decisions/DECISION_LOG.md) DEC-STAFF-011。
+> 目标设计：[员工系统正式设计基线](../canon/STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)。
+> 目标契约：[M0_CONTRACT_FREEZE.md](../canon/M0_CONTRACT_FREEZE.md) §14.20。
+> 当前实现证据：[DATA_DICTIONARY_V4.md](../canon/DATA_DICTIONARY_V4.md)；该文件记录的六维员工字段仍是旧 V4 运行时现状。
 
 ## 1. 当前状态判定
 

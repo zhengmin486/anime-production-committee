@@ -1,3 +1,14 @@
+---
+title: "M3 多项目经营跨模块手算 Fixture"
+kind: plan
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # M3 多项目经营跨模块手算 Fixture
 
 > 状态：集成验证样例，不是员工/供应商数值平衡基准
