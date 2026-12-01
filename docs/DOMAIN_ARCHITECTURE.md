@@ -5,7 +5,9 @@
 > 分支：`architecture/domain-architecture-v2-20261124`（承接 `docs/decision-baseline-alignment-20261124`）
 > 上位文档：[核心玩法重构框架](CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)；权威产品决策：[DECISION_LOG.md](DECISION_LOG.md)。本文不得把已确认决策重新列为待裁决。
 >
-> **本文的地位**：本文回答系统如何被组织——领域边界、状态所有权、模型形状、接口与依赖、结算机制、迁移路径。产品规则以 DECISION_LOG.md 为准；本文的模型和接口属于架构设计，可由架构智能体根据仓库材料进一步完善，但不得改变已确认的玩法边界。旧 `archive/legacy/ARCHITECTURE.md`、`archive/legacy/DATA_MODEL.md`、`archive/legacy/API.md` 与 `GAME_RULES.md` 中的 V2/V3 内容主要描述历史运行时或旧契约，不得误读为当前目标玩法。
+> **本文的地位**：本文回答系统如何被组织——领域边界、状态所有权、模型形状、接口与依赖、结算机制、迁移路径。
+>
+> **员工系统专项状态（2026-12-02）：** 本文原有 Staff 六维字段、旧监督资格阈值和旧单能力工作项模型属于旧 V4 架构快照；七维能力、主辅映射、S 监督准入、成长/潜力和撤回规则以 DEC-STAFF-011、[员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) 与 M0 §14.20 为准。本文尚未完成相应章节的结构迁移，不得据旧章节实现新员工系统。产品规则以 DECISION_LOG.md 为准；本文的模型和接口属于架构设计，可由架构智能体根据仓库材料进一步完善，但不得改变已确认的玩法边界。旧 `archive/legacy/ARCHITECTURE.md`、`archive/legacy/DATA_MODEL.md`、`archive/legacy/API.md` 与 `GAME_RULES.md` 中的 V2/V3 内容主要描述历史运行时或旧契约，不得误读为当前目标玩法。
 >
 > **持续演进约束**：本架构是可修补的目标基线，不是一次性冻结后禁止调整。缺陷和遗漏优先在现有边界内增量修复；涉及状态所有权、领域边界、跨模块契约或已确认玩法的变更，按[工程变更治理](ENGINEERING_CHANGE_GOVERNANCE.md)评估、审批并提供迁移与回归证据。
 >
