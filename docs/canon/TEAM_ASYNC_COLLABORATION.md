@@ -1,8 +1,19 @@
+---
+title: "团队异步协作约定"
+kind: canon
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-team-async-collaboration
+supersedes: []
+superseded_by: []
+---
+
 # 团队异步协作约定
 
 状态：2026-11-23 · 适用于当前非全职、按天异步沟通的开发团队。
 
-> 当前 Agent 默认决策权与文档冲突处理按 [ADR-0004](decisions/ADR-0004-agent-decision-authority-and-local-blocking.md) 和 [ADR-0005](decisions/ADR-0005-document-conflict-resolution.md) 执行；本文件提供操作摘要，不另设更高或不同的规则。
+> 当前 Agent 默认决策权与文档冲突处理按 [ADR-0004](../decisions/ADR-0004-agent-decision-authority-and-local-blocking.md) 和 [ADR-0005](../decisions/ADR-0005-document-conflict-resolution.md) 执行；本文件提供操作摘要，不另设更高或不同的规则。
 
 ## 目标
 

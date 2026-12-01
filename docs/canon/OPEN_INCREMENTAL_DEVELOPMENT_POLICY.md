@@ -1,3 +1,14 @@
+---
+title: "开放式增量开发与提前实现原则"
+kind: canon
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-open-incremental-development-policy
+supersedes: []
+superseded_by: []
+---
+
 # 开放式增量开发与提前实现原则
 
 > 状态：已确认（2026-11-26）

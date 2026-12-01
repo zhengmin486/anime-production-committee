@@ -1,3 +1,14 @@
+---
+title: "事件内容填写指南（给内容协作者）"
+kind: canon-events
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-events-event-content-guide
+supersedes: []
+superseded_by: []
+---
+
 # 事件内容填写指南（给内容协作者）
 
 - 系统实现与机制口径：@pyxz0，见 [事件模块设计](EVENT_MODULE_DESIGN.md)
@@ -15,7 +26,7 @@
 }
 ```
 
-格式模板见 [`docs/event_catalog.example.json`](event_catalog.example.json)，里面有 8 条完整示例（负面 5 / 正面 3 / 重大 2）。**照抄字段，不要发明字段。**
+格式模板见 [`docs/event_catalog.example.json`](../../fixtures/event_catalog.example.json)，里面有 8 条完整示例（负面 5 / 正面 3 / 重大 2）。**照抄字段，不要发明字段。**
 
 ## 每条事件的字段
 

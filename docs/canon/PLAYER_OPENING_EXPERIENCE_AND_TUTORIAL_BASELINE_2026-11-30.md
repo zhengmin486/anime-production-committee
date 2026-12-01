@@ -1,3 +1,14 @@
+---
+title: "玩家开局体验与新手教程依据（2026-11-30）"
+kind: canon
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-player-opening-experience-and-tutorial-baseline-2026-11-30
+supersedes: []
+superseded_by: []
+---
+
 # 玩家开局体验与新手教程依据（2026-11-30）
 
 > **状态：设计归档 / 新手教程输入稿**
@@ -324,11 +335,11 @@
 
 ## 9. 参考依据
 
-- [集数规模、工作量与开局路线初稿（2026-11-26）](PRODUCTION_SCALE_AND_OPENING_ROUTES_DRAFT_2026-11-26.md)：原始开局路线、4 人团队意图、稳健/挑战路线和长期产能目标。
-- [核心瓶颈生产与经济统一模型 v0.5（2026-11-27）](CORE_BOTTLENECK_PRODUCTION_MODEL_2026-11-26.md)：开局人员能力锚点、监督占用、10/12 集边界与外包关系。
-- [经济数值基线与阶段边界（2026-11-26）](ECONOMY_NUMERICAL_BASELINE_AND_STAGE_GATES_2026-11-26.md)：工作量、工资、制作费和 M7 验证边界。
+- [集数规模、工作量与开局路线初稿（2026-11-26）](../plans/economy/PRODUCTION_SCALE_AND_OPENING_ROUTES_DRAFT_2026-11-26.md)：原始开局路线、4 人团队意图、稳健/挑战路线和长期产能目标。
+- [核心瓶颈生产与经济统一模型 v0.5（2026-11-27）](../plans/economy/CORE_BOTTLENECK_PRODUCTION_MODEL_2026-11-26.md)：开局人员能力锚点、监督占用、10/12 集边界与外包关系。
+- [经济数值基线与阶段边界（2026-11-26）](../plans/economy/ECONOMY_NUMERICAL_BASELINE_AND_STAGE_GATES_2026-11-26.md)：工作量、工资、制作费和 M7 验证边界。
 - [v4 数据字典](DATA_DICTIONARY_V4.md)：当前实际初始化、员工、市场、供应商、Finance 和命令契约。
-- [DECISION_LOG](DECISION_LOG.md)：当前玩法规则权威，尤其员工资格、项目并行、公司成长和合作委员会规则。
+- [DECISION_LOG](../decisions/DECISION_LOG.md)：当前玩法规则权威，尤其员工资格、项目并行、公司成长和合作委员会规则。
 - [M0 契约冻结](M0_CONTRACT_FREEZE.md)：当前运行时状态、命令、失败原子性与周结算边界。
 
 ---
