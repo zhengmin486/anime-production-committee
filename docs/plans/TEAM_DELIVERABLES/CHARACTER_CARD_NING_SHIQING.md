@@ -1,3 +1,14 @@
+---
+title: "人物卡转化稿｜宁世清"
+kind: team-deliverable
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 人物卡转化稿｜宁世清
 
 - 来源：团队空间「共享资料库」→ [宁世清_定稿](https://www.workbuddy.cn/space/d/SZRSd6BfIXphkSYtNjwHf3)，提交人 @笑歌自若

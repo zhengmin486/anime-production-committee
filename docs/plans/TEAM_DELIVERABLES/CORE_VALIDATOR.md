@@ -1,8 +1,19 @@
+---
+title: "核心状态校验器交付说明"
+kind: team-deliverable
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 核心状态校验器交付说明
 
 - 模块负责人：@zm
-- 跟踪议题：[#1 里程碑总览](../../issues/1)；本文件覆盖的字段校验是 [#6 企划市场与委员会投资分账](../../issues/6)、[#7 用工与外包](../../issues/7)、[#8 成长、疲劳士气预警、履历与结局](../../issues/8) 的前置。
-- 依据：`docs/archive/legacy/API.md`、`docs/archive/legacy/DATA_MODEL.md`、`docs/GAME_RULES.md`、`docs/PROGRESS.md`。
+- 跟踪议题：[#1 里程碑总览](../../../issues/1)；本文件覆盖的字段校验是 [#6 企划市场与委员会投资分账](../../../issues/6)、[#7 用工与外包](../../../issues/7)、[#8 成长、疲劳士气预警、履历与结局](../../../issues/8) 的前置。
+- 依据：`docs/archive/legacy/API.md`、`docs/archive/legacy/DATA_MODEL.md`、`docs/canon/GAME_RULES.md`、`docs/status/PROGRESS.md`。
 - 状态：M2 核心校验层交付；契约字段可校验不代表对应行为已实现，未实现行为一律显式拒绝。
 
 ## 模块目标
@@ -36,7 +47,7 @@
 | `packages/game-core/tests/game_core_test.cpp` | 新增原生用例，覆盖边界值、引用重复、阶段不变量与溢出拒绝 |
 | `packages/game-core/tests/wasm.test.mjs` | 新增真实 WASM 侧用例，覆盖动态名册、动态报价快照到结算、可选字段兼容与原子拒绝 |
 | `scripts/browser.test.mjs` | 修正边界存档夹具：`deadline_week` 与 `offer.duration_weeks` 必须同时设置，否则存档本身不合法（属测试证据修正，不改核心行为） |
-| `docs/TEAM_DELIVERABLES/CORE_VALIDATOR.md` | 本文件 |
+| `docs/plans/TEAM_DELIVERABLES/CORE_VALIDATOR.md` | 本文件 |
 
 ## 实际执行的构建与测试结果
 

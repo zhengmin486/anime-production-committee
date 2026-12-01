@@ -1,9 +1,20 @@
+---
+title: "制作事件系统交付说明"
+kind: team-deliverable
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 制作事件系统交付说明
 
 - 系统负责人：@pyxz0
 - 内容协作者：@Muchbv（具体事件内容、文本与轻量剧情）
-- 跟踪议题：[#11 制作异常与应急处理机制](../../issues/11)；内容协作另见内容设计议题。
-- 依据：Issue #11 正文及 2026-11-22 已确认的事件系统规则补充评论、`docs/GAME_RULES.md`、`docs/archive/legacy/DATA_MODEL.md`。
+- 跟踪议题：[#11 制作异常与应急处理机制](../../../issues/11)；内容协作另见内容设计议题。
+- 依据：Issue #11 正文及 2026-11-22 已确认的事件系统规则补充评论、`docs/canon/GAME_RULES.md`、`docs/archive/legacy/DATA_MODEL.md`。
 - 状态：规则边界已确认；事件库、参数和实现仍待模块交付。
 
 ## 模块目标

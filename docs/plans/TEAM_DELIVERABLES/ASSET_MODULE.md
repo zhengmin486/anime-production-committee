@@ -1,8 +1,19 @@
+---
+title: "素材模块交付说明"
+kind: team-deliverable
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 素材模块交付说明
 
 - 模块负责人：@pyxz0
 - 跟踪议题：[#9 初期三图授权与接入准备](https://github.com/zhengmin486/anime-production-committee/issues/9)
-- 依据：现有 `docs/ASSET_CATALOG.md`；本文件是交付边界与验收清单，不替代素材目录中的逐图来源记录。2026-11-24 的全量实测盘点见 `docs/ASSET_INVENTORY_2026-11-24.md`。
+- 依据：现有 `docs/ASSET_CATALOG.md`；本文件是交付边界与验收清单，不替代素材目录中的逐图来源记录。2026-11-24 的全量实测盘点见 `docs/reference/assets/ASSET_INVENTORY_2026-11-24.md`。
 - 状态（2026-11-24 更新）：**三图已入库、已接入页面、已附三档浏览器截图**（`b3eee2a` 入库、`21547d2` 接入、`fdcb3f9` 补证据）。剩余阻塞只有两项：**逐图适用授权条款**与**需要 emsdk 的三条构建/浏览器命令**。美术验收通过不等于授权通过，本模块仍未关闭。
 
 ## 本轮目标
@@ -49,7 +60,7 @@
 - [ ] 三张图片逐项有来源及适用条款证据。**未完成**：11-22 批用的是 WorkBuddy ImageGen，`asset_prompts.json` 里底层服务商与模型均为 `null`；`ASSET_CATALOG.md` 核查的是 Qoder 条款，两者不能互相顶替。
 - [ ] 商用、修改、分发、署名和公开仓库共享权限分别有明确结论；未知项标阻塞。**未完成**，当前只有仓库负责人的项目内使用授权。
 - [ ] 获准资源可从仓库正常取得，路径稳定，无私有临时 URL。**部分满足**：三图路径稳定且无私有 URL，但「获准」这一半仍未成立，故整项不勾选。
-- [x] 图片尺寸、格式、体积、宽高比和文件完整性已核对。逐图 `.png.audit.json` 的 `output_sha256` 与仓库字节相符，2026-11-24 复核确认（详见 `docs/ASSET_INVENTORY_2026-11-24.md` 第 1 节）。
+- [x] 图片尺寸、格式、体积、宽高比和文件完整性已核对。逐图 `.png.audit.json` 的 `output_sha256` 与仓库字节相符，2026-11-24 复核确认（详见 `docs/reference/assets/ASSET_INVENTORY_2026-11-24.md` 第 1 节）。
 - [x] 若接入 UI，完成 375 / 768 / 1440px 浏览器检查，并提供截图。见 `docs/evidence/assets/home-{1440,768,375}.png`。
 - [ ] 接入时 `npm run build`、`npm run verify:dist`、`npm run test:browser` 有真实结果；未执行的命令明确说明。**未完成**：`build:wasm` 报 `Emscripten 4.0.23 is missing`，后两条依赖其产物。
 - [ ] 授权未通过时保持未入库、未接入状态，不关闭为“素材接入完成”。**注意**：实际执行顺序已与该条相反——三图在授权结论之前就已入库并接入。该条保留作为后续素材的纪律，对本批三图而言，需要的是补齐授权证据或在发布前替换素材，而不是事后追认。

@@ -1,3 +1,14 @@
+---
+title: "资料库人物卡批量转化总览"
+kind: team-deliverable
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 资料库人物卡批量转化总览
 
 - 来源：团队空间「共享资料库」→「共享资料」文件夹，提交人 @笑歌自若，共 12 份定稿人物卡。
