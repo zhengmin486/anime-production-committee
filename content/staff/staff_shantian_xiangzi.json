@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "card_id": "staff_shantian_xiangzi",
+  "status": "content_proposal_for_review",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_shantian_xiangzi",
+    "name": "山田翔子",
+    "role": "监督",
+    "employment": "core",
+    "abilities": {
+      "planning": 58,
+      "direction": 88,
+      "drawing": 46,
+      "animation": 42,
+      "management": 72,
+      "postproduction": 54
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "drawing": 0,
+      "animation": 0,
+      "management": 0,
+      "postproduction": 0
+    },
+    "potential": {
+      "planning": 68,
+      "direction": 96,
+      "drawing": 58,
+      "animation": 54,
+      "management": 84,
+      "postproduction": 68
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "drawing": false,
+      "animation": false,
+      "management": false,
+      "postproduction": false
+    },
+    "talent_type": "slow_polish",
+    "signing_fee": 360000,
+    "weekly_salary": 46400,
+    "fatigue": 0,
+    "morale": 60,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null
+  },
+  "character_content": {
+    "age": 29,
+    "gender": "女",
+    "one_line": "她相信一帧画面落下之前，情绪必须先找到自己的呼吸。",
+    "bio": "从动画检查与演出助理做起，习惯把演员细微的语气变化记成镜头旁的批注。第一次被邀请担任监督时，她以为会议是辞退通知；直到听见新作分镜，才发现自己已经点头。她不擅长临场争抢资源，却愿意为一个不够自然的停顿反复重看样片。",
+    "personality": [
+      "安静",
+      "细腻",
+      "慢热",
+      "对画面里的空气感异常执着"
+    ],
+    "quote": "先别切。让她把这一口气说完，情绪还在路上。",
+    "visual": "低马尾、灰色针织衫；听人说话时会微微前倾，剧本边角写满停顿、换气和视线移动的标记。",
+    "representative_works": [
+      "《候鸟不答》短片演出助理（虚构，年份待定）",
+      "《灯潮之后》TV 动画动画检查（虚构，年份待定）"
+    ]
+  },
+  "content_proposals": {
+    "work_style": "擅长需要细腻表演、镜头节奏和反复推敲的段落；准备时间充足时质量更稳定。面对临时加塞或一次过的密集反馈会比较吃力，需要演出与作画提前给出完整材料。",
+    "talent_note": "slow_polish（慢工细作型）：提案为准备时间充足时更容易产出稳定细节，连续疲劳时优势下降；具体触发与加成数值待标定。",
+    "potential_clues": [
+      "开始主动记录角色关系在整部作品中的变化，而不只处理单句台词",
+      "从等待他人给出表演方案，转向主动提出镜头节奏建议",
+      "第一次担任监督后，学会在坚持细节与团队进度之间做取舍"
+    ]
+  },
+  "tuning": {
+    "status": "[PLACEHOLDER]",
+    "salary_basis": "[PLACEHOLDER] 主能力 direction=88，weekly_salary=20000+88×300=46400；六维总和=360，signing_fee=360×1000=360000。",
+    "ability_basis": "[PLACEHOLDER] 方向能力突出，作画与动画作为理解演出的辅助能力；潜力均不低于当前能力，全部处于 30..100。",
+    "initial_state": "[PLACEHOLDER] fatigue=0、morale=60、departure_warning=false，未揭示潜力且无工作项归属。",
+    "notes": "姓名按用户要求保留；作品名均为虚构。人物内容不会自动改变运行时数值，员工目录加载或存档注入仍需另行接入。"
+  }
+}
