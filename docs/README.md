@@ -177,7 +177,7 @@ M7 已于首版提交后恢复推进。验证前先确保 Runtime、TS Oracle、
 | [REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md](reviews/REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md) | 2026-11-24 仓库审查与迁移登记快照 |
 | [TEAM_PLAN.md](TEAM_PLAN.md) | 旧分工快照，不代表当前人员责任 |
 | [V1_GAP_REVIEW.md](reviews/V1_GAP_REVIEW.md) | 旧版本差距审查 |
-| [archive/reviews/](archive/reviews/) | 独立评审、全量复审和历史建议汇编 |
+| [archive/reviews/](archive/reviews/) | 已归档独立评审、系统设计讨论和历史建议；不作为现行规则入口 |
 | [research/](research/) | 研究、论文和证据档案，不自动升级为规则 |
 
 ## 9. 仓库其他文档入口

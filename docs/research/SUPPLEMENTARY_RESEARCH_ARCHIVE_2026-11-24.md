@@ -46,7 +46,7 @@
 
 本轮审查对照了仓库中的主要文档：
 
-- `docs/GAME_DESIGN.md`
+- `docs/archive/legacy/GAME_DESIGN.md`
 - `docs/GAME_RULES.md`
 - `docs/EVENT_MODULE_DESIGN.md`
 - `docs/INDUSTRY_RESEARCH.md`

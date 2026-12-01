@@ -77,7 +77,7 @@
 
 - 规则以 C++ 核心为准，前端不复制计算公式；验收只认真实 WASM 和可以手算的账。
 - 契约字段存在不等于玩法已实现。核心行为落地前，新决策返回 `INVALID_INPUT`，文档和议题按这一边界表述。
-- 规则变化进 `GAME_RULES.md`，协议变化进 `API.md` / `DATA_MODEL.md`，实现状态进 `PROGRESS.md`。文档不得领先于实现。
+- 规则变化进 `GAME_RULES.md`，协议变化进 `archive/legacy/API.md` / `archive/legacy/DATA_MODEL.md`，实现状态进 `PROGRESS.md`。文档不得领先于实现。
 - 同一初始状态、种子和决策序列必须可复现；新增随机消耗点须同步随机协议并保持存档兼容纪律。
 
 ## 历史基线

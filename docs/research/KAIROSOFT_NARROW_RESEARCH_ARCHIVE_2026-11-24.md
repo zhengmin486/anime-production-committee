@@ -16,7 +16,7 @@
 
 研究要求先检查仓库在线 `main` 分支现行设计文档，至少包括：
 
-- `docs/GAME_DESIGN.md`
+- `docs/archive/legacy/GAME_DESIGN.md`
 - `docs/GAME_RULES.md`
 - `docs/EVENT_MODULE_DESIGN.md`
 - `docs/PROGRESS.md`
@@ -67,7 +67,7 @@
 
 ## 与现有仓库设计逐项对照
 
-参考仓库最新设计文档内容（如 docs/GAME_DESIGN.md、GAME_RULES.md、EVENT_MODULE_DESIGN.md、PROGRESS.md）以及前次归档研究【SUPPLEMENTARY_RESEARCH_ARCHIVE】。现行设计已涵盖**十年经营时长、分阶段制作流程、员工系统、市场与发行机制、随机事件系统、游戏胜利条件等**。对比开罗游戏可借鉴或需改造点如下：
+参考仓库最新设计文档内容（如 docs/archive/legacy/GAME_DESIGN.md、GAME_RULES.md、EVENT_MODULE_DESIGN.md、PROGRESS.md）以及前次归档研究【SUPPLEMENTARY_RESEARCH_ARCHIVE】。现行设计已涵盖**十年经营时长、分阶段制作流程、员工系统、市场与发行机制、随机事件系统、游戏胜利条件等**。对比开罗游戏可借鉴或需改造点如下：
 
 - **核心循环（项目周期）**：两款开罗游戏都采用“选题→开发→发布→反馈”这一循环。仓库已有“五阶段制作”流程，覆盖了开发周期。***结论：现有设计已覆盖。***
 - **题材和主题搭配**：开罗游戏通过主题与题材组合来影响作品受欢迎度（《动画制作物语》有明确列出的最佳组合【28†L23-L32】）。仓库设计中若已设有题材市场偏好或随机流行度，则可直接借鉴这种“搭配加成”思路；若尚未具体实现，**建议引入**类似机制，通过调查（如[28]）确定热门主题组合并给出加成。***结论：需改造（如未实现题材搭配奖励机制）。***
