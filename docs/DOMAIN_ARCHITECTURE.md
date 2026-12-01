@@ -1807,7 +1807,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version, state: GameState }
 
 ## 23. 员工系统七维目标架构（DEC-STAFF-011）
 
-> 本节覆盖本架构早期员工六维与旧监督资格描述；具体规则以 DECISION_LOG DEC-STAFF-011、M0 §14.18 和 [员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) 为准。
+> 本节覆盖本架构早期员工六维与旧监督资格描述；具体规则以 DECISION_LOG DEC-STAFF-011、M0 §14.20 和 [员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) 为准。
 
 ### 23.1 Staff 域模型
 
@@ -1830,5 +1830,5 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version, state: GameState }
 - Staff 域拥有员工七维能力、潜力、经验、职业、招聘和撤回状态。
 - Production/Project 域拥有 WorkItem 主辅能力、打磨进度、监督岗位和项目质量事实。
 - Archive 域拥有交付时七维员工快照与历史团队事实。
-- Runtime/TS Oracle/前端必须使用同一七维枚举与确定性迁移；旧 v4 的 postproduction 拆分按 M0 §14.18 同值初始化 photography/sound，不猜测历史专长。
-- 本节是目标架构，不代表实现完成；应按 M0 §14.18 的拆分顺序实施，避免无关重构。
+- Runtime/TS Oracle/前端必须使用同一七维枚举与确定性迁移；旧 v4 的 postproduction 拆分按 M0 §14.20 同值初始化 photography/sound，不猜测历史专长。
+- 本节是目标架构，不代表实现完成；应按 M0 §14.20 的拆分顺序实施，避免无关重构。
