@@ -811,8 +811,8 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 临时员工不占核心编制，仍受公司弹性工位总人数上限约束。
 
 
-**六维字段名约束**
-- 员工六维字段只允许使用冻结枚举：planning、direction、drawing、animation、management、postproduction。
+**历史六维字段名约束（仅用于 §14.18 迁移输入）**
+- 旧 v4 员工字段只允许使用历史枚举：planning、direction、drawing、animation、management、postproduction；新存档目标字段以 §14.18 七维枚举为准。
 - script、art、post 等不是 Schema 字段，不得进入数据结构、接口、运行时或正式能力映射表。
 - 既有工作项能力映射中的别名必须逐项按负责人确认的正式映射修正；未取得正式映射前不得自行猜测替换，也不得改变既有数值结果。
 
@@ -836,7 +836,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 以上是当前实现验收锚点。供应商目录与 `due_week` 推导已于 2026-11-27 由负责人拍板实现；`outsourcing_summary` 是 2026-11-27 明确授权的 Archive 扩展字段。招聘冷却随机方式仍不在此授权范围。
 
 
-#### 14.17 2026-12-02 员工系统七维目标契约（DEC-STAFF-011）
+#### 14.18 2026-12-02 员工系统七维目标契约（DEC-STAFF-011）
 
 本节是员工系统目标 Schema 与迁移契约，覆盖 §3 中旧六维能力键、旧单能力工作项字段语义、旧监督资格双门槛，以及 §14.16 中相冲突的六维工作项/监督计算规则。玩法权威见 [DECISION_LOG.md](DECISION_LOG.md) DEC-STAFF-011；完整定义见 [员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)。
 
