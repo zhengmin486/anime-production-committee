@@ -1,3 +1,14 @@
+---
+title: "开局 4 人制作线：标准员工周薪与标准外包单价边界问题"
+kind: plan
+status: draft
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 开局 4 人制作线：标准员工周薪与标准外包单价边界问题
 
 > **状态：待求解的经济模型问题 · 2026-11-26 归档**

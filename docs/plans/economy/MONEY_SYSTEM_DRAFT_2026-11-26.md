@@ -1,3 +1,14 @@
+---
+title: "动画工作室经营模拟框架 — 金钱体系初稿（v0.1）"
+kind: plan
+status: draft
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 动画工作室经营模拟框架 — 金钱体系初稿（v0.1）
 
 > **状态：Draft v0.1 · 待数值闭合与 520 周模拟**

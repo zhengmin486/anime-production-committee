@@ -1,8 +1,19 @@
+---
+title: "标准 TV 生产产能与经济联合标定基线（2026-11-26）"
+kind: plan
+status: draft
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 标准 TV 生产产能与经济联合标定基线（2026-11-26）
 
 > 状态：负责人已批准作为 #63 工期与 #64 经济的联合标定方向和验收约束；**不是最终数值冻结**。
 > 适用范围：首版常规 12 集 TV 蓝图、社内产能、外包产能、制作工期与直接成本联动。
-> 权威规则：玩法边界仍以 `docs/DECISION_LOG.md` 为准；本文件记录数值标定任务口径，不创设新的玩法规则。
+> 权威规则：玩法边界仍以 `docs/decisions/DECISION_LOG.md` 为准；本文件记录数值标定任务口径，不创设新的玩法规则。
 
 ## 1. 本次归档结论
 
@@ -106,8 +117,8 @@
 
 - [#63 工期领域首版关键参数标定](https://github.com/zhengmin486/anime-production-committee/issues/63)
 - [#64 经济领域首版关键参数标定](https://github.com/zhengmin486/anime-production-committee/issues/64)
-- [制作蓝图规范](BLUEPRINT_SPEC.md)
-- [TV 标准蓝图样例](blueprints/tv_standard.blueprint.json)
-- [数值参数总清单](NUMERICAL_PARAMETERS_CATALOG.md)
-- [数值锚点无冲突执行基线](NUMERICAL_ANCHORS_BASELINE_2026-11-25.md)
-- [正式决策日志](DECISION_LOG.md)
+- [制作蓝图规范](../../canon/BLUEPRINT_SPEC.md)
+- [TV 标准蓝图样例](../../blueprints/tv_standard.blueprint.json)
+- [数值参数总清单](../../canon/NUMERICAL_PARAMETERS_CATALOG.md)
+- [数值锚点无冲突执行基线](../../canon/NUMERICAL_ANCHORS_BASELINE_2026-11-25.md)
+- [正式决策日志](../../decisions/DECISION_LOG.md)
