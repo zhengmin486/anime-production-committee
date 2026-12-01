@@ -1,6 +1,17 @@
+---
+title: "产品定位与玩法范围"
+kind: legacy
+status: archived
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 产品定位与玩法范围
 
-> 本文描述《动画制作委员会》的目标产品定位、体验范围和非目标边界，不是具体机制或运行时实现的最高权威。玩法决策以 [DECISION_LOG.md](../../DECISION_LOG.md) 为准；目标领域结构见 [DOMAIN_ARCHITECTURE.md](../../DOMAIN_ARCHITECTURE.md)；V4 状态与命令契约见 [M0_CONTRACT_FREEZE.md](../../M0_CONTRACT_FREEZE.md)，字段级解释见 [DATA_DICTIONARY_V4.md](../../DATA_DICTIONARY_V4.md)。当前实现与阶段验收状态见 [PROGRESS.md](../../PROGRESS.md)。当前默认前端入口为 V4 Workbench，旧 V3 页面仅作为显式隔离入口保留。
+> 本文描述《动画制作委员会》的目标产品定位、体验范围和非目标边界，不是具体机制或运行时实现的最高权威。玩法决策以 [DECISION_LOG.md](../../decisions/DECISION_LOG.md) 为准；目标领域结构见 [DOMAIN_ARCHITECTURE.md](../../canon/DOMAIN_ARCHITECTURE.md)；V4 状态与命令契约见 [M0_CONTRACT_FREEZE.md](../../canon/M0_CONTRACT_FREEZE.md)，字段级解释见 [DATA_DICTIONARY_V4.md](../../canon/DATA_DICTIONARY_V4.md)。当前实现与阶段验收状态见 [PROGRESS.md](../../status/PROGRESS.md)。当前默认前端入口为 V4 Workbench，旧 V3 页面仅作为显式隔离入口保留。
 
 ## 产品定位
 
@@ -91,8 +102,8 @@
 ## 文档关系
 
 - [GAME_DESIGN.md](GAME_DESIGN.md)：整体经营循环与系统关系。
-- [GAME_RULES.md](../../GAME_RULES.md)：已确认规则、结算顺序和待定参数。
+- [GAME_RULES.md](../../canon/GAME_RULES.md)：已确认规则、结算顺序和待定参数。
 - [DATA_MODEL.md](DATA_MODEL.md)：状态结构与不变量。
 - [API.md](API.md)：动作、接口和状态转换。
-- [PROGRESS.md](../../PROGRESS.md)：当前实现与讨论进度。
+- [PROGRESS.md](../../status/PROGRESS.md)：当前实现与讨论进度。
 - [V1_GAP_REVIEW.md](../../reviews/V1_GAP_REVIEW.md)：旧版纵向切片到 V1.0 的差距基线。

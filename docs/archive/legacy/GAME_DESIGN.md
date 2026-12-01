@@ -1,6 +1,17 @@
+---
+title: "游戏设计总览（V1.0 目标）"
+kind: legacy
+status: archived
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 游戏设计总览（V1.0 目标）
 
-> 本文是整体玩法说明。现行产品决策以 [DECISION_LOG.md](../../DECISION_LOG.md) 为准，目标架构见 [DOMAIN_ARCHITECTURE.md](../../DOMAIN_ARCHITECTURE.md)。旧 V2/V3 的按天推进、单项目、五阶段和旧数据/API 契约仅作为历史运行时保留，不再作为新玩法设计依据。当前实现进度见 [PROGRESS.md](../../PROGRESS.md)。
+> 本文是整体玩法说明。现行产品决策以 [DECISION_LOG.md](../../decisions/DECISION_LOG.md) 为准，目标架构见 [DOMAIN_ARCHITECTURE.md](../../canon/DOMAIN_ARCHITECTURE.md)。旧 V2/V3 的按天推进、单项目、五阶段和旧数据/API 契约仅作为历史运行时保留，不再作为新玩法设计依据。当前实现进度见 [PROGRESS.md](../../status/PROGRESS.md)。
 
 ## 1. 产品核心
 
@@ -88,7 +99,7 @@
 - 工资、运营、制作、临时员工、外包、事件、延期、违约、前期开发和发行服务等成本按类别记录。制作经营亏损可能发生于承制和委员会项目，与委员会投资本金亏损分开核算；强制费用预检不足时整周回滚并直接触发破产终局，不进入限时危机周。限时危机周与自救机制仅保留为未来更新候选。
 - 已支付的投资、外包、事件或延期费用在项目结算时只汇总，不重复扣除。
 - 项目结算后更新公司资金；公司关闭后即使项目回款，也不能解除关闭状态。
-- 详细付款时点、破产预检和终局优先级见 [GAME_RULES.md](../../GAME_RULES.md)。
+- 详细付款时点、破产预检和终局优先级见 [GAME_RULES.md](../../canon/GAME_RULES.md)。
 
 ## 5. 项目级公共制作与单集六阶段制作
 
