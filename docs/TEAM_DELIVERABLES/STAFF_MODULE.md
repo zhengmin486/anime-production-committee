@@ -25,7 +25,7 @@
 ## 新规则实施入口
 
 - 七维能力、S、监督资格、潜力、成长、招聘、主责/协力、团队默契、质量打磨、自动流转和撤回：见 [员工系统正式设计基线](../STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)。
-- 七维字段迁移、WorkItem 主辅能力、打磨状态、周末撤回字段和存档迁移：见 [M0 §14.18](../M0_CONTRACT_FREEZE.md)。
+- 七维字段迁移、WorkItem 主辅能力、打磨状态、周末撤回字段和存档迁移：见 [M0 §14.20](../M0_CONTRACT_FREEZE.md)。
 - 具体数值：见 [NUMERICAL_PARAMETERS_CATALOG.md](../NUMERICAL_PARAMETERS_CATALOG.md) §23，交 M7 模拟器标定。
 
 ## 历史规则不得沿用
