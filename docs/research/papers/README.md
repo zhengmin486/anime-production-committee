@@ -1,10 +1,21 @@
+---
+title: "论文资料索引"
+kind: research
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: research-research-papers-readme
+supersedes: []
+superseded_by: []
+---
+
 # 论文资料索引
 
 本目录收录《动画制作委员会》项目使用的十项学术研究资料入口、许可状态和精读笔记。
 
 - [十篇论文文献综述](LITERATURE_REVIEW.md)
 - [十篇论文精读笔记](REVIEW_NOTES.md)
-- [产业研究主文档](../../INDUSTRY_RESEARCH.md)
+- [产业研究主文档](../INDUSTRY_RESEARCH.md)
 
 ## 原文获取与版权说明
 

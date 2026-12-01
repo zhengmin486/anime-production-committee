@@ -1,3 +1,14 @@
+---
+title: "独立研究成果"
+kind: research
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: research-research-independent-readme
+supersedes: []
+superseded_by: []
+---
+
 # 独立研究成果
 
 本目录归档第一阶段成果：研究者尚未读取项目旧设计、旧规则、历史决策和旧研究结论时形成的独立研究。本轮研究阶段已结束，不代表当前还需继续启动独立研究。

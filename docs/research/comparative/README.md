@@ -1,3 +1,14 @@
+---
+title: "对照审查成果"
+kind: research
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: research-research-comparative-readme
+supersedes: []
+superseded_by: []
+---
+
 # 对照审查成果
 
 本目录存放第二阶段成果：独立研究报告完成后，对照项目既有设计、历史研究、审计、规则、代码契约和决策记录形成的综合判断。

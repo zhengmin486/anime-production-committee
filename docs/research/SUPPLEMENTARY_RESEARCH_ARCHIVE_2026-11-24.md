@@ -1,3 +1,14 @@
+---
+title: "补充研究归档：经营模拟游戏与动画制作委员会"
+kind: research
+status: reference
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 补充研究归档：经营模拟游戏与动画制作委员会
 
 > 归档日期：2026-11-24  
@@ -47,10 +58,10 @@
 本轮审查对照了仓库中的主要文档：
 
 - `docs/archive/legacy/GAME_DESIGN.md`
-- `docs/GAME_RULES.md`
-- `docs/EVENT_MODULE_DESIGN.md`
-- `docs/INDUSTRY_RESEARCH.md`
-- `docs/PROGRESS.md`
+- `docs/canon/GAME_RULES.md`
+- `docs/canon/events/EVENT_MODULE_DESIGN.md`
+- `docs/research/INDUSTRY_RESEARCH.md`
+- `docs/status/PROGRESS.md`
 
 阶段性判断：
 
