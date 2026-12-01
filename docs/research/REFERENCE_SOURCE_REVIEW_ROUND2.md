@@ -1,3 +1,14 @@
+---
+title: "开源项目源码深读（第二轮）"
+kind: research
+status: reference
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 开源项目源码深读（第二轮）
 
 - 调研日期：2026-11-22

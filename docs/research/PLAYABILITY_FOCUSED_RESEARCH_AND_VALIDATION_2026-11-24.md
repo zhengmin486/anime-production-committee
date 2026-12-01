@@ -1,3 +1,14 @@
+---
+title: "《动画制作委员会》玩法痛点专项研究与验证计划"
+kind: research
+status: reference
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 《动画制作委员会》玩法痛点专项研究与验证计划
 
 > 日期：2026-11-24
@@ -9,7 +20,7 @@
 
 ## 1. 总体判断与研究边界
 
-> 归档说明：本文件记录研究阶段的研究范围和验证目标。研究工作已提交，后续智能体不得把本文件当作要求重新开展三项研究的任务单；当前规则以 [DECISION_LOG.md](DECISION_LOG.md) 为准。
+> 归档说明：本文件记录研究阶段的研究范围和验证目标。研究工作已提交，后续智能体不得把本文件当作要求重新开展三项研究的任务单；当前规则以 [DECISION_LOG.md](../decisions/DECISION_LOG.md) 为准。
 
 当前资料在以下方面已足以支撑本轮重构，不再把扩大范围作为优先事项：
 
