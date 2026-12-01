@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "card_id": "staff_zeye_hongzhi",
+  "status": "content_proposal_for_review",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_zeye_hongzhi",
+    "name": "泽野鸿志",
+    "role": "音乐",
+    "employment": "core",
+    "abilities": {
+      "planning": 55,
+      "direction": 55,
+      "drawing": 30,
+      "animation": 30,
+      "management": 70,
+      "postproduction": 100
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "drawing": 0,
+      "animation": 0,
+      "management": 0,
+      "postproduction": 0
+    },
+    "potential": {
+      "planning": 55,
+      "direction": 55,
+      "drawing": 30,
+      "animation": 30,
+      "management": 85,
+      "postproduction": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "drawing": false,
+      "animation": false,
+      "management": false,
+      "postproduction": true
+    },
+    "talent_type": "genre_specialist",
+    "signing_fee": 340000,
+    "weekly_salary": 50000,
+    "fatigue": 0,
+    "morale": 70,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null
+  },
+  "grade_sheet": {
+    "scale": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30",
+    "abilities": {
+      "planning": "D",
+      "direction": "D",
+      "drawing": "F",
+      "animation": "F",
+      "management": "C",
+      "postproduction": "A"
+    },
+    "potential": {
+      "planning": "D",
+      "direction": "D",
+      "drawing": "F",
+      "animation": "F",
+      "management": "B",
+      "postproduction": "A"
+    },
+    "revealed_potential": {
+      "planning": "否",
+      "direction": "否",
+      "drawing": "否",
+      "animation": "否",
+      "management": "否",
+      "postproduction": "是"
+    },
+    "signing_fee": "A",
+    "weekly_salary": "A",
+    "salary_rule": "20000 + 主能力 × 300",
+    "signing_fee_rule": "六项能力相加 × 1000"
+  },
+  "character_content": {
+    "age": 35,
+    "gender": "男",
+    "one_line": "用“脸滚键盘”给歌曲起名的作曲家。",
+    "bio": "自述从未经历过“灵感枯竭”，作曲对他更像是“料理”——按部就班得学，然后不断做出新的菜式。",
+    "personality": [
+      "灵动",
+      "急躁"
+    ],
+    "quote": "“我经常把作曲比作料理。最初不会做也没关系，把步骤一个个学会，谁都能做出咖喱来。音乐也是一样的，是积累。”",
+    "visual": "斑白头发、招牌笑脸。创作时如果中途觉得某个地方“有点在意”，不会停下来死磕，而是先一口气写到最后一音，",
+    "representative_works": [
+      "宿命枷锁，音乐，2001",
+      "撤退的矮人，音乐，206"
+    ],
+    "story_hook": "在一个连BGM都要被逐帧分析的时代，他能让观众先记住旋律、还能再回头破译标题。"
+  },
+  "content_proposals": {
+    "strengths": "战斗/史诗/灾难场景的配乐。能用摇滚、打击乐、管弦乐与人声的叠加，制造压倒性的情绪冲击，让画面获得远超其本身的重量。对“响度”与“冲击力”有近乎偏执的直觉，一首曲子的使命是在最关键的瞬间把观众钉在座位上。",
+    "weaknesses": "日常/治愈/轻喜剧的配乐。当项目不需要“燃”或“悲壮”时，他的风格优势无从施展，甚至可能因为存在感过强而压过画面。此外，他不擅长“从零搭建音乐之外的企划框架”，在监督/策划层面的判断力有限。",
+    "team_fit": "最适配荒木哲郎这类需要音乐替影像“加冕”的监督，以及有宏大战斗/世界观设定的项目。他需要人声创作者/歌手（如mpi承担英文词与演唱、小林未郁、Aimer、Gemie等）来补全他作品中“人声作为乐器”的那一层；也需要共同作曲家（如山本康太）在需要分担体量或补充非燃系段落时介入。他不需要别人告诉他“怎么写”，但需要别人告诉他“这部作品什么时候需要安静”。",
+    "talent_note": "genre_specialist（题材专长型）：在“战斗/史诗/灾难”类项目中，音乐震撼力与情绪煽动性极强，能产出定义作品气质的“神曲”；在纯日常/治愈/喜剧类项目中，产出平庸，甚至可能因风格过重而破坏氛围。",
+    "daily_behavior": "拿到画面或分镜后，会先判断“这里需要一首歌还是一段BGM”，然后据此决定是走纯器乐路线还是加入人声。他会在电脑前连续工作到完成一首曲子才停，中间不插入休息，理由是“気になったままでも一旦最後まで完成させちゃう”（在意的地方也先做完再说）。如果监督说“这里要安静”，他会真的交出一首极简的钢琴曲，但下一场战斗戏他又会回到管弦与人声的堆叠里。他对自己“不是超人”这件事有清醒认知，访谈里反复把作曲拉回“积累”和“手顺”，而不是“灵感”。",
+    "potential_clues": [
+      "从电视剧配乐到动画“神曲”：在完成一定数量的电视剧/真人影视配乐后，解锁“动画配乐”方向；当首次负责一部含高强度战斗场面的动画并达标时，解锁“燃系专长”标签，该标签下产出的音乐对作品“话题度”的加成显著提升。",
+      "从纯BGM到人声项目：累计参与一定数量作品后，解锁“人声曲目”制作选项；当项目中配置了适配的歌手角色（如mpi、Aimer型）时，可产出“神曲”级音乐，但其成功依赖歌手与曲目的匹配度，匹配失误则效果打折。",
+      "从“燃系专长”到“风格边界拓展”或“专精固化”：若主动承接并完成非战斗类项目（日常/治愈/悬疑）且未触发风格冲突事件，可小幅拓展天赋适用范围；若始终只承接战斗/史诗类项目，则后期潜力锁定为S，但天赋专精效果进一步增强，非战斗类项目的适配惩罚加深。"
+    ]
+  },
+  "tuning": {
+    "status": "[PLACEHOLDER]",
+    "grade_mapping": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30；该映射为生成运行时数值的临时假设。",
+    "salary_basis": "[PLACEHOLDER] 主能力 postproduction=100，weekly_salary=20000+100×300=50000；原稿周薪档 A 保留在 grade_sheet。",
+    "signing_basis": "[PLACEHOLDER] 六维映射值为 55+55+30+30+70+100=340，signing_fee=340×1000=340000；原稿签约费档 A 保留在 grade_sheet。",
+    "ability_basis": "[PLACEHOLDER] 原稿能力档 D/D/F/F/C/A；映射后六维均在 30..100，潜力均不低于当前能力。",
+    "initial_state": "[PLACEHOLDER] fatigue=0、morale=70、departure_warning=false，无工作项归属；仅 postproduction 潜力已揭示，其余潜力未揭示。",
+    "locked_content": "人物 ID、姓名、职业、天赋、性格、能力与潜力档位、潜力揭示状态、薪酬档位、虚构代表作、一句话、小传、人物钩子、代表台词、外形与成长线索均按本次填写保留。",
+    "notes": "代表作年份“206”按原文保留，待确认是否为 2006；团队适配段含现实人物/团体名，按填写保留，若项目要求全虚构需替换；成长线索中的标签、话题度与风格惩罚属于尚未接入运行时的机制提案。"
+  }
+}
