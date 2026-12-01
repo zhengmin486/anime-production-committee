@@ -77,11 +77,11 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | 对象 | 必填 | 可空 | 关键约束 |
 | --- | --- | --- | --- |
 | `Company` | id, name, founded_week, week, status, end_reason, reputation, reputation_log | facility_expansion_level（仅旧 v4 缺省 0）, facilities（可空数组，尚未实现） | week ∈ [0,520]；status=running ⇒ week<520；缺少其余必填键、含未知键或类型不符均拒绝；id/name 非空，founded_week ∈ [0,week]，reputation ≥ 0；reputation_log[] 每项固定为 `{week, reason, delta, after}`，week ∈ [0,company.week]、reason 非空、after 非负，非空日志的末项 after 必须等于 reputation；facility_expansion_level ∈ [0,6]，旧 v4 缺少时默认 0；core_staff_capacity 由设施扩建等级派生，仅统计核心员工名册，不含临时员工 |
-| `Staff` | id, name, role, employment, abilities, experience, potential, revealed_potential, talent_type, signing_fee, weekly_salary, fatigue, morale, departure_warning, assignment_work_id | last_participation, temporary_contract | core/temp 均使用一次性 signing_fee + weekly_salary>0；不再使用 project_fee；core 的 temporary_contract=null；temp 的 assignment_work_id = 合同项目；公司至少保留 1 名 core |
+| `Staff` | id, name, role, employment, abilities(7维), experience, potential(7维), revealed_potential(7维), talent_type, signing_fee, weekly_salary, fatigue, morale, departure_warning, assignment_work_id, release_after_week | last_participation, temporary_contract | core/temp 均使用一次性 signing_fee + weekly_salary>0；不再使用 project_fee；core 的 temporary_contract=null；temp 的 assignment_work_id = 合同项目；公司至少保留 1 名 core |
 | `Project` | id, offer, mode, investment, channels, opened_week, deadline_week, extension, status, supervisor_staff_id, common, episodes, plan | ip_id, committee_id, tv_service, delivery | committee 模式才可有 committee_id；episodes 长度 = offer.episode_count |
 | `CommonProduction` | id, items | — | items 非空 |
 | `EpisodeProduction` | id, index, stages | — | stages 恰 6 个，顺序固定；实现为 6 元素数组，每元素带 `key`（非 JSON 对象键），见数据字典 §3.4 |
-| `WorkItem` | id, key, ability, work_total, work_done, deliver_at, deps, is_gate, outsourceable, quality_weight_permille, core_aesthetic, in_house_points, in_house_ability_centi_sum, external_points, external_quality_milli_sum, external_min_quality, quality, contributors | — | 0 ≤ work_done ≤ work_total；deliver_at ∈ [1,1000]；outsourceable 为布尔值，公共制作与门槛项不得外包；quality_weight_permille ∈ [0,1000] 且满足 INV-30 |
+| `WorkItem` | id, key, ability(主能力), secondary_ability, work_total, work_done, deliver_at, deps, is_gate, outsourceable, quality_weight_permille, core_aesthetic, in_house_points, in_house_ability_centi_sum, external_points, external_quality_milli_sum, external_min_quality, quality, contributors, polish_work_done, polish_weeks | — | 0 ≤ work_done ≤ work_total；deliver_at ∈ [1,1000]；outsourceable 为布尔值，公共制作与门槛项不得外包；quality_weight_permille ∈ [0,1000] 且满足 INV-30 |
 | `WorkPlan` | intensity, focus, outsourcing, overtime, target | — | target 至多一个，引用本项目单集/阶段 |
 | `Supplier` | id, name, specialties, capacity_per_week, quality, speed, price_per_unit, reliability, unlocked_week | — | 目录只增不改 |
 | `OutsourceContract` | id, supplier_id, work_id, episode_id, item_id, ability, mode, work_total, work_done, weekly_cap, fee_total, fee_paid, signed_week, due_week, status | — | item 属于同一 work，且只能是 `outsourceable=true` 的 episode 非 gate 项；Σactive weekly_cap ≤ supplier 容量 |
@@ -94,7 +94,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | `EventState` | pending[], last_event_week, per_work | pending 数组可为空 | 每条待处理事件带 work_id/event_id/triggered_week/viewed；viewed 缺失即非法输入，不静默当未查看（§14.12）；pending 中每项目至多一条；不同项目可同周各有事件；last_event_week 不得充当全局单槽 |
 | `Archive` | works: WorkRecord[], series: Series[] | company_result | WorkRecord 只追加；系列按 IP 追加作品并单调推进 last_week |
 
-**Archive 当前冻结口径**：`WorkRecord` 有 32 个必填根字段；M4 新结算可再成组出现 `commercial_allocations/fixed_prelaunch_cost/fixed_prelaunch_cost_paid/fixed_prelaunch_cost_waived` 四个可选根字段，旧 Archive 保持 32 字段。根字段及嵌套 `quality/channel_breakdown/finance_summary/episodes/team` 形状以 `docs/v4-contract-shape.json` 与 `docs/DATA_DICTIONARY_V4.md` §3.9 为准。`team[]` 必填 `{id,name,role}`；新记录可同时携带 `{employment,abilities,is_supervisor}`，其中 `abilities` 为冻结六维能力、`is_supervisor` 表示曾任或当前监督，旧三字段记录合法且三个详情字段不得部分出现。已离岗贡献者沿用 `Project.contributor_snapshots` 中离岗时冻结的完整详情，旧快照缺详情时不补猜。系列来源链为 `OfferSnapshot.ip_id → Project.ip_id → WorkRecord.ip_id → Archive.series`；`completed/deadline/company_closed` 交付结算与 WorkRecord 同次原子写入系列，`aborted` 保留 WorkRecord 但不写系列。首次交付冻结系列标题，后续同 IP 交付只追加 `works` 并更新 `last_week`；不同 IP 不按标题合并。`finance_summary.profit = contract_received - contract_refund + commercial_share + success_reward - investment_paid - total_costs`，不重复扣除已计入 `costs.penalty` 的扣罚。
+**Archive 当前冻结口径**：`WorkRecord` 有 32 个必填根字段；M4 新结算可再成组出现 `commercial_allocations/fixed_prelaunch_cost/fixed_prelaunch_cost_paid/fixed_prelaunch_cost_waived` 四个可选根字段，旧 Archive 保持 32 字段。根字段及嵌套 `quality/channel_breakdown/finance_summary/episodes/team` 形状以 `docs/v4-contract-shape.json` 与 `docs/DATA_DICTIONARY_V4.md` §3.9 为准。`team[]` 必填 `{id,name,role}`；新记录可同时携带 `{employment,abilities,is_supervisor}`，其中 `abilities` 为七维能力、`is_supervisor` 表示曾任或当前监督，旧三字段记录合法且三个详情字段不得部分出现。已离岗贡献者沿用 `Project.contributor_snapshots` 中离岗时冻结的完整详情，旧快照缺详情时不补猜。系列来源链为 `OfferSnapshot.ip_id → Project.ip_id → WorkRecord.ip_id → Archive.series`；`completed/deadline/company_closed` 交付结算与 WorkRecord 同次原子写入系列，`aborted` 保留 WorkRecord 但不写系列。首次交付冻结系列标题，后续同 IP 交付只追加 `works` 并更新 `last_week`；不同 IP 不按标题合并。`finance_summary.profit = contract_received - contract_refund + commercial_share + success_reward - investment_paid - total_costs`，不重复扣除已计入 `costs.penalty` 的扣罚。
 
 ---
 
@@ -123,7 +123,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | INV-19 | 同一供应商 `Σ active 合同 weekly_cap ≤ capacity_per_week` | CAPACITY_EXCEEDED |
 | INV-20 | 合同 `item_id` 属于同一 `work_id`；累计交付不超过该项 `work_total` | INVALID_STATE |
 | INV-21 | `running ⇒ week < 520`；`week` 只由 `advance_week` 改变 | INVALID_PHASE |
-| INV-22 | Archive 根字段齐全；WorkRecord 32 必填字段（含 outsourcing_summary）+4 可选 M4 字段整组校验、逐伙伴分账/固定成本已付豁免/渠道费/质量/评级/财务对账合法且按结束周追加、id 唯一；team 与 contributor_snapshots 的详情字段须整体出现或整体缺失，能力必须为冻结六键且取值 0–100；aborted 记录 status=ABORTED、aborted_week=end_week、penalty_paid 与 finance_summary.penalty 一致，且不进入 Series；Series 的 ip_id 唯一，作品引用存在且 IP 一致、仅归属一个系列、按交付周追加，last_week 等于最后交付周；带 ip_id 的已交付作品必须归属系列；company_result 与公司状态及 Archive 统计一致 | INVALID_STATE |
+| INV-22 | Archive 根字段齐全；WorkRecord 32 必填字段（含 outsourcing_summary）+4 可选 M4 字段整组校验、逐伙伴分账/固定成本已付豁免/渠道费/质量/评级/财务对账合法且按结束周追加、id 唯一；team 与 contributor_snapshots 的详情字段须整体出现或整体缺失，能力必须为七键且取值 0–100；aborted 记录 status=ABORTED、aborted_week=end_week、penalty_paid 与 finance_summary.penalty 一致，且不进入 Series；Series 的 ip_id 唯一，作品引用存在且 IP 一致、仅归属一个系列、按交付周追加，last_week 等于最后交付周；带 ip_id 的已交付作品必须归属系列；company_result 与公司状态及 Archive 统计一致 | INVALID_STATE |
 | INV-23 | `events.pending[]` 可同时包含多个项目事件；每条带 `work_id/event_id/triggered_week/viewed`，pending 中每项目至多一条；同一项目每周最多触发一个；未查看事件阻塞推进，已查看未处理事件不阻塞；`last_event_week` 不得全局限流；事件不得覆盖/丢弃 | INVALID_STATE |
 | INV-24 | `market.slots ≤ 4`，初始生成 4；每周只补空槽且至少 2 个可立即承接；自定/提案槽与市场槽、历史 id 互斥；同一企划 id 终身唯一，不得删除后再生成绕过锁定历史 | INVALID_STATE |
 | INV-25 | `running` 时 `Finance.balance ≥ 0`；`bankrupt` 的 `closing/ended` 允许负余额以保留未豁免债务。刚性支出预检不足时回滚并直接破产，不记录负现金欠付，不得以 `solvency.state="crisis"` 绕过 | INVALID_STATE |
@@ -834,3 +834,50 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 外包候选标准价为 4,000/点，仅对应 #64 的 0.40 万元/点用途；DEC-MARKET-003 保底利润公式中的 0.46 万元/点是另一候选成本输入，不得合并成单一报价。
 - 开局四人 52 周有效核心产能以 #63 最新评论的 11,045.6–11,281.3 点为验收区间；旧模型 11,324.9 点仅保留为历史推导。
 - 以上是当前实现验收锚点。供应商目录与 `due_week` 推导已于 2026-11-27 由负责人拍板实现；`outsourcing_summary` 是 2026-11-27 明确授权的 Archive 扩展字段。招聘冷却随机方式仍不在此授权范围。
+
+
+#### 14.17 2026-12-02 员工系统七维目标契约（DEC-STAFF-011）
+
+本节是员工系统目标 Schema 与迁移契约，覆盖 §3 中旧六维能力键、旧单能力工作项字段语义、旧监督资格双门槛，以及 §14.16 中相冲突的六维工作项/监督计算规则。玩法权威见 [DECISION_LOG.md](DECISION_LOG.md) DEC-STAFF-011；完整定义见 [员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)。
+
+**七维能力字段**
+- `Staff.abilities`、`Staff.potential`、`Staff.revealed_potential` 均固定使用七键：`planning/direction/original_art/animation/photography/sound/coordination`。
+- 每个 abilities/potential 值为 0–100；每维 potential 不低于当前 ability；revealed_potential 对应七维布尔值。
+- 综合 S 为派生值，不写入 Staff 存档。作品质量对象仍保留既有六个质量维度，不与员工七维能力混用。
+- `role` 继续保存八职业之一；职业转换修改 role，不修改七维 abilities、experience、potential 或 revealed_potential。
+
+**WorkItem**
+- 保留既有 `ability` 字段，语义固定为主能力；新增必填 `secondary_ability: string|null`，只能是七维之一且不得与主能力相同。
+- 新增必填 `polish_work_done: int>=0` 与 `polish_weeks: int>=0`，记录工作项完成 100% 后的额外有效打磨投入与有效打磨周数；它们不改变 `work_done/work_total` 的 0–100% 正常完成语义。
+- 新蓝图工作项必须明确主辅能力；仅当工序确实没有合理辅助能力时 secondary_ability 才可为 null。外包合同的 ability 仍引用目标工作项主能力。
+
+**Staff 撤回计划**
+- 新增必填 `release_after_week: int|null`。仅核心员工可设置；非空时必须等于当前公司周，且员工仍归属当前 producing 项目。
+- 设置后员工仍参与本周计划、产能、成长与工资结算；周结算完成后才清除项目归属并在下一周开局进入公司空闲池。监督释放仍必须先原子替换合格监督。
+- 该字段只表达已确认的周末撤回计划，不允许在周内提前清空 assignment。
+
+**职业资格与监督**
+- 每个工作项职业适配只有主责、协力两档；无第三种不适配状态。工作项主责职业来自员工系统正式设计基线，其他职业可协力。
+- 监督资格按职业通道 + 项目类型/规模 S 矩阵；旧 direction/management 双门槛不再作为新规则。监督职业仍需满足项目 S 门槛；演出可不转职监督短篇/OVA；其他六职业达到转职 S 门槛后可转职监督。
+- S 矩阵具体阈值是 M7 参数，不在 Schema 中写死。资格在上任时校验；任职后不因属性/疲劳波动撤销。
+
+**质量与打磨**
+- 既有 WorkItem.quality、quality_weight_permille、core_aesthetic、in_house/external 贡献账本与全片 Q_final 聚合继续保留。
+- 新规则将监督 S 映射为项目级质量天花板；统筹影响协同稳态；专项打磨使用真实额外工作量，先修复至主责基准，再有限拔高。监督与打磨独立，最终 Q_final clamp 到 105。
+- 质量六维、作品质量权重和已结算历史质量不因七维员工迁移而重算。
+- 打磨具体算法、有效工作量与递减参数由 M7 标定。
+
+**旧 V4 存档迁移（同版本规则迁移）**
+- 继续保持 GameState version=4；加载旧 v4 时先执行确定性迁移，再按新七维 Schema 严格校验。v1/v2/v3 与未知版本仍按 §8 拒绝。
+- 旧能力映射：planning→planning；direction→direction；drawing→original_art；animation→animation；management→coordination；postproduction→photography 与 sound 同值复制。旧 postproduction 不能推导摄影/声音差异，复制是中性兼容值，之后两维独立成长。
+- potential/revealed_potential 使用同一映射；Recruitment.pool/free_pool、temporary_candidates、Project.contributor_snapshots、Archive.team 全部迁移。历史作品质量、贡献与评级不重算。
+- 旧 WorkItem.ability 映射为新主能力，并按工作项 key/阶段语义补 secondary_ability；无法可靠判断的历史项保留主能力映射、secondary_ability=null，不重算历史质量。
+- 旧 WorkItem 的 polish 字段初始化为 0；Staff.release_after_week 初始化为 null。
+- 迁移完成后新存档只写七维字段，不再写旧六维键；不增加平行别名字段。迁移必须确定性、幂等，并通过保存-读取-再保存、Archive 与 hash/replay 回归。
+
+**新增不变式（INV-31）**
+- Staff abilities/potential/revealed_potential 必须且只允许七个正式键；能力与潜力范围 0–100 且 potential≥ability；WorkItem.secondary_ability 为 null 或合法七维且不等于 ability；polish_work_done/polish_weeks 非负，work_done<work_total 时两者必须为 0；Staff.release_after_week 仅核心员工可用，非空时等于当前周且 assignment_work_id 非空。违反返回 INVALID_STATE。
+
+**实现边界**
+- 本节冻结目标规则和迁移目标，不代表 Runtime、TS 类型、Oracle、蓝图、Archive、前端或测试已经完成。实现应按七维能力 → 工作项主辅 → 监督资格/S → 成长潜力 → 招聘与组织 → 质量打磨/自动流转顺序拆分，避免一次性重构全部生产系统。
+- 既有 DEC-STAFF-010 的交付团队快照语义保留；其能力详情字段由六维改为七维，旧快照按本节迁移。
