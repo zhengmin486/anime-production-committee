@@ -1,3 +1,14 @@
+---
+title: "《动画制作委员会》设计建议总清单（2026-11-25）"
+kind: status
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 《动画制作委员会》设计建议总清单（2026-11-25）
 
 > 财务规则更新：限时资金危机周、危机状态面板、危机专用 UI 色彩和融资自救入口均为旧方案遗留，已由 DEC-FIN-002/003 覆盖。涉及危机周的 backlog 项仅保留为未来更新候选，不属于当前版本需求；不得据此实现或恢复危机命令、读模型与周推进路径。
@@ -87,7 +98,7 @@
 | OPT-18 | 事实字段与派生字段分层 | 明确哪些状态需要持久化，哪些可从事实字段推导；同步考虑存档版本兼容。 | 技术方向线 E-07 |
 | OPT-19 | 核心账目审计接入 CI | 将账目一致性、公司现金与项目账一致性等关键检查纳入持续集成；旧 V3 审计器需适配新状态结构后再作为权威检查。 | 委员会商业审计、M2 集成审查 |
 | OPT-20 | 多项目边界测试矩阵 | 覆盖人员重复分配、同周现金竞争、多个项目同时到期、单项目失败而其他项目继续、终局结算、固定种子重放和存档恢复。 | 公司经济审计、作品制作审计、统一重构审查 |
-| OPT-21 | 文档版本与状态卫生 | 统一区分已确认规则、候选提案、研究假设、已实现行为和实验参数；历史规则追加废止说明，不静默覆盖旧口径。 | **基线已建立**：见 [重构复盘与协作约定](REBUILD_RETROSPECTIVE_AND_WORKING_RULES_2026-11-25.md)；后续按该规范持续维护 |
+| OPT-21 | 文档版本与状态卫生 | 统一区分已确认规则、候选提案、研究假设、已实现行为和实验参数；历史规则追加废止说明，不静默覆盖旧口径。 | **基线已建立**：见 [重构复盘与协作约定](../reviews/REBUILD_RETROSPECTIVE_AND_WORKING_RULES_2026-11-25.md)；后续按该规范持续维护 |
 | OPT-22 | 素材来源与可复现管线 | 场景、头像等素材统一检查授权、生成脚本、远端可复现性和输出规格；无法确认来源的素材不进入正式资产。 | 美术指导线资产风险补充 |
 | OPT-23 | 文档导航与建议追踪 | 为研究建议保留来源、状态和最终裁决，避免智能体反复询问已决定事项。 | **阶段性完成**：已有文档导航、设计议题清单和重构复盘约定；后续随议题裁决持续更新 |
 
@@ -95,7 +106,7 @@
 
 # B. 尚未完成细化的玩法与产品事项
 
-本节只保留仍有明确待设计内容的议题。已经确认的方向不再作为开放问题；已决定首版暂缓的内容只记录未来重启条件。具体规则以 [DECISION_LOG.md](DECISION_LOG.md) 为准。
+本节只保留仍有明确待设计内容的议题。已经确认的方向不再作为开放问题；已决定首版暂缓的内容只记录未来重启条件。具体规则以 [DECISION_LOG.md](../decisions/DECISION_LOG.md) 为准。
 
 ## B1. 当前经营循环
 
@@ -202,7 +213,7 @@
 
 # D. 工程、集成与协作约束：进入开发与验收，不混入玩法讨论
 
-以下事项不是需要负责人重新决定的玩法问题，而是当前架构落地、跨模块集成和团队协作必须持续执行的检查。玩法规则以 DECISION_LOG 为准，协作流程详见 [重构复盘与协作约定](REBUILD_RETROSPECTIVE_AND_WORKING_RULES_2026-11-25.md)。
+以下事项不是需要负责人重新决定的玩法问题，而是当前架构落地、跨模块集成和团队协作必须持续执行的检查。玩法规则以 DECISION_LOG 为准，协作流程详见 [重构复盘与协作约定](../reviews/REBUILD_RETROSPECTIVE_AND_WORKING_RULES_2026-11-25.md)。
 
 1. **财务与结算一致性**：公司现金、项目账、制作成本、投资本金、BD 收入、非 BD 分账、成功奖励和应收必须只记账一次。
 2. **委员会完整路径**：企划允许模式、立项、周推进、交付、结算、渠道和成员快照必须形成完整闭环，不能只开放立项入口。
@@ -241,21 +252,21 @@
 
 ### 外部独立评审
 - `archive/external-game-design-review-2026-11-24` 分支：
-  - `docs/external-reviews/2026-11-24-independent-game-design-review.md`
-  - `docs/external-reviews/2026-11-24-review-follow-up-decisions.md`
+  - `docs/archive/reviews/2026-11-24-independent-game-design-review.md`
+  - `docs/archive/reviews/2026-11-24-review-follow-up-decisions.md`
 
 ### 智能体三条研究线与综合复核
 - `planning/vision-deepening-review-2026-11-24` 分支：
-  - `docs/VISION_DEEPENING_REVIEW_2026-11-24.md`
+  - `docs/archive/reviews/VISION_DEEPENING_REVIEW_2026-11-24.md`
 - 该汇编包含设计策略线、美术指导线、技术方向线的建议及其交叉复核；原汇编称设计策略线建议共 34 条，但本清单只收录综合报告中明确展开、能追溯的项目，不凭空补写未展开条目。
 
 ### 已合入 main 的研究与审计
 - `docs/research/CORE_GAMEPLAY_ARCHITECTURE_RESEARCH.md`
 - `docs/research/KAIROSOFT_NARROW_RESEARCH_ARCHIVE_2026-11-24.md`
 - `docs/research/SUPPLEMENTARY_RESEARCH_ARCHIVE_2026-11-24.md`
-- `docs/INDUSTRY_RESEARCH.md`
-- `docs/PLAYABILITY_RESEARCH_AND_RANDOMNESS.md`
-- `docs/PLAYABILITY_FOCUSED_RESEARCH_AND_VALIDATION_2026-11-24.md`
+- `docs/research/INDUSTRY_RESEARCH.md`
+- `docs/research/PLAYABILITY_RESEARCH_AND_RANDOMNESS.md`
+- `docs/research/PLAYABILITY_FOCUSED_RESEARCH_AND_VALIDATION_2026-11-24.md`
 - `docs/reviews/COMMITTEE_BUSINESS_AUDIT.md`
 - `docs/reviews/COMPANY_ECONOMY_GROWTH_AUDIT.md`
 - `docs/reviews/STAFF_ORG_AUDIT.md`
@@ -281,7 +292,7 @@
 
 ## 结论回填说明（2026-11-25）
 
-本轮已明确的委员会商业、公司经济、声望、员工退出、事件仲裁和存档规则已正式写入 [DECISION_LOG.md 第 11 节](DECISION_LOG.md)。后续引用本清单时必须遵守以下规则：
+本轮已明确的委员会商业、公司经济、声望、员工退出、事件仲裁和存档规则已正式写入 [DECISION_LOG.md 第 11 节](../decisions/DECISION_LOG.md)。后续引用本清单时必须遵守以下规则：
 
 - 标注为“已确认”的内容不得重新作为开放问题询问负责人。
 - 仅“已确认方向，参数待定”的数值进入 #54–#65 标定任务。
@@ -352,7 +363,7 @@
 - Q10 常规按工作项外包；整集打包仅覆盖第 2–5 阶段，按实际外包覆盖程度触发 B 级封顶；≥70% 仅为候选阈值，工作量口径与协同损耗待标定。
 - Q11 周内人员/计划调整只改计划态；周结算统一校验并原子提交；磨合按员工×工作项历史参与关系判定，监督与团队润滑合计最多减免 50%，预览双向产出与死线风险。
 
-完整规则见 [DECISION_LOG.md 第 16–17 节](DECISION_LOG.md)。设计裁决完成不代表运行时代码、读模型或 UI 已实现；相关工程任务须按正式契约逐项落实并验收。
+完整规则见 [DECISION_LOG.md 第 16–17 节](../decisions/DECISION_LOG.md)。设计裁决完成不代表运行时代码、读模型或 UI 已实现；相关工程任务须按正式契约逐项落实并验收。
 
 ### STATUS-71｜DISC-01 后续工程契约补齐
 
