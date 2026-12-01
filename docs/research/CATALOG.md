@@ -28,7 +28,7 @@ superseded_by: []
 - [日本动画产业研究](INDUSTRY_RESEARCH.md)：行业规模、制作公司经营、委员会、渠道、收入结构、外包、制作周期与公司案例；现实数据只用于机制方向和量级参照，不直接等于游戏参数。
 - [十篇论文文献综述](papers/LITERATURE_REVIEW.md)：学术文献的综合综述。
 - [十篇论文精读笔记](papers/REVIEW_NOTES.md)：逐篇精读与证据摘录。
-- [论文资料入口](research/papers/README.md)：论文清单、来源与版权说明。
+- [论文资料入口](papers/README.md)：论文清单、来源与版权说明。
 
 ## 3. 系统审计
 
@@ -71,7 +71,7 @@ superseded_by: []
 - [常规 TV 制作蓝图样例](../blueprints/tv_standard.blueprint.json)：供 schema 与依赖校验使用的结构样例，数值仍是占位量级。
 - [六类内容资产设计样例](../reference/CONTENT_ASSET_SAMPLE_DESIGNS_2026-12-02.md)：内容制作质量参考，不代表已通过 Schema、运行时、数量或试玩验收。
 
-- [核心玩法重构框架](CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)：当前玩法基线。
+- [核心玩法重构框架](../CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)：当前玩法基线。
 - [领域架构设计](../canon/DOMAIN_ARCHITECTURE.md)：当前架构设计 v1.4；遵循权威决策登记册。
 - [核心工作包拆分](../archive/reviews/CORE_GAMEPLAY_WORKSTREAM_BREAKDOWN_2026-11-24.md)：研究完成后的架构与实施工作拆分；早期 D1–D6 决策包已完成裁决，不能再次当作提问清单。
 - [统一重构审查清单](../reviews/UNIFIED_REBUILD_REVIEW_CHECKLIST_2026-11-24.md)：历史问题和迁移检查。
