@@ -1,9 +1,20 @@
+---
+title: "《动画制作委员会》领域架构设计"
+kind: canon
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-domain-architecture
+supersedes: []
+superseded_by: []
+---
+
 # 《动画制作委员会》领域架构设计
 
 > 状态：架构设计 v1.4（v1.3 之后确认项目内定向 DEC-PLAY-004，当前无待裁决事项）
 > 日期：2026-11-24
 > 分支：`architecture/domain-architecture-v2-20261124`（承接 `docs/decision-baseline-alignment-20261124`）
-> 上位文档：[核心玩法重构框架](CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)；权威产品决策：[DECISION_LOG.md](DECISION_LOG.md)。本文不得把已确认决策重新列为待裁决。
+> 上位文档：[核心玩法重构框架](../CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)；权威产品决策：[DECISION_LOG.md](../decisions/DECISION_LOG.md)。本文不得把已确认决策重新列为待裁决。
 >
 > **本文的地位**：本文回答系统如何被组织——领域边界、状态所有权、模型形状、接口与依赖、结算机制、迁移路径。
 >
@@ -66,7 +77,7 @@ v1.0 只给了骨架，并把"公共制作 + 单集 + 工作项"和"资金预检
 
 **当前没有待产品裁决的事项**。剩余参数标定包括单集数与每集工作项数量、磨合损失比例、质量聚合权重，以及新结算规则涉及的费用/阈值。旧危机周数与危机融资参数不再属于本玩法的标定项。
 
-制作蓝图已从"待设计"变为"有可检查样例"：[蓝图规范](BLUEPRINT_SPEC.md) + [`tv_standard` 样例](blueprints/tv_standard.blueprint.json) + `npm run validate:blueprint`。
+制作蓝图已从"待设计"变为"有可检查样例"：[蓝图规范](BLUEPRINT_SPEC.md) + [`tv_standard` 样例](../blueprints/tv_standard.blueprint.json) + `npm run validate:blueprint`。
 
 **M0 契约已冻结**：[M0 契约冻结（v4.0）](M0_CONTRACT_FREEZE.md) 把状态形状、29 条不变式、24 个现行命令、16 个错误码、存档拒绝策略固化为可检查条目，并附两类校验器的运行记录。旧危机白名单仅作历史记录；冻结后改契约需走变更说明。
 
@@ -709,7 +720,7 @@ start_work ⇒ 实例化：
 - 单集数：TV 12–13、短篇 1–4、OVA/剧场版 1（`[PLACEHOLDER]`，由平衡定值）。剧场版单集即"一部作品只有一个交付单元"，不需要特例代码。
 - 实例化时一次性写入全部工作项，不做懒加载：状态可校验、可复现。
 
-**蓝图必须先有可检查的样例，M0 才算完成**。规范见 [制作蓝图规范](BLUEPRINT_SPEC.md)，样例见 [`blueprints/tv_standard.blueprint.json`](blueprints/tv_standard.blueprint.json)，校验命令 `npm run validate:blueprint`。
+**蓝图必须先有可检查的样例，M0 才算完成**。规范见 [制作蓝图规范](BLUEPRINT_SPEC.md)，样例见 [`blueprints/tv_standard.blueprint.json`](../blueprints/tv_standard.blueprint.json)，校验命令 `npm run validate:blueprint`。
 
 样例（v0.5 `tv_standard`，10 集）的读数：
 
@@ -1596,7 +1607,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version, state: GameState }
 
 ## 18. 已确认产品决策（不再作为待裁决问题）
 
-本文件此前列出的 P1–P4 均已被负责人明确决定覆盖。完整决策原文与边界见 [DECISION_LOG.md](DECISION_LOG.md)。
+本文件此前列出的 P1–P4 均已被负责人明确决定覆盖。完整决策原文与边界见 [DECISION_LOG.md](../decisions/DECISION_LOG.md)。
 
 | 原编号 | 已确认结论 | 对架构的约束 |
 | --- | --- | --- |

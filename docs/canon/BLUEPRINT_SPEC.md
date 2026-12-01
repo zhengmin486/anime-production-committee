@@ -1,7 +1,18 @@
+---
+title: "制作蓝图规范（Blueprint Spec）"
+kind: canon
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-blueprint-spec
+supersedes: []
+superseded_by: []
+---
+
 # 制作蓝图规范（Blueprint Spec）
 
-> 状态：v0.5 内容契约与运行时样例；配套样例 [`blueprints/tv_standard.blueprint.json`](blueprints/tv_standard.blueprint.json)、[`blueprints/tv_medium.blueprint.json`](blueprints/tv_medium.blueprint.json)
-> 上位文档：[领域架构设计](DOMAIN_ARCHITECTURE.md) §7.3；权威玩法：[DECISION_LOG](DECISION_LOG.md) DEC-PROD-001/002/003/006
+> 状态：v0.5 内容契约与运行时样例；配套样例 [`blueprints/tv_standard.blueprint.json`](../blueprints/tv_standard.blueprint.json)、[`blueprints/tv_medium.blueprint.json`](../blueprints/tv_medium.blueprint.json)
+> 上位文档：[领域架构设计](DOMAIN_ARCHITECTURE.md) §7.3；权威玩法：[DECISION_LOG](../decisions/DECISION_LOG.md) DEC-PROD-001/002/003/006
 > 校验命令：`npm run validate:blueprint`
 > **员工字段迁移状态（2026-12-02）：** 本文 v0.5 样例中的单一 `ability` 字段是当前旧蓝图/运行时形状；新目标规则要求 `ability` 表示主能力，并新增 `secondary_ability` 表示辅助能力（见 DEC-STAFF-011、M0 §14.20）。蓝图 Schema、样例与校验器尚未完成迁移前，现有样例只作为旧运行时验收 fixture，不得把它当成七维主辅映射已实现的证明。
 >

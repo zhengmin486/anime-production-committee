@@ -1,8 +1,19 @@
+---
+title: "v4 数据字典（字段 / 命令 / 回执矩阵）"
+kind: canon
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-data-dictionary-v4
+supersedes: []
+superseded_by: []
+---
+
 # v4 数据字典（字段 / 命令 / 回执矩阵）
 
 > 状态：**当前主线可执行的契约审计基线**。M0、DECISION_LOG 与领域架构是规范权威；本文展开字段、实现状态和版本边界，不自行新增或改写规则。
 > #53 交付项对应：接口矩阵 = §3/§4/§5；字段所有权与读写权限表 = §10；冲突与缺口清单 = §7/§8/§11.1；端到端 fixture 与验证记录 = §9/§11.2；逐条验收自查 = §11.3。
-> 上位文档：[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)（规则与不变式权威）、[DECISION_LOG.md](DECISION_LOG.md)（玩法权威）、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md) §7（字段语义权威）。
+> 上位文档：[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)（规则与不变式权威）、[DECISION_LOG.md](../decisions/DECISION_LOG.md)（玩法权威）、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md) §7（字段语义权威）。
 > 证据基线：2026-11-30 M5 集成工作树，基于当时 main 并包含员工成长、公司结局、声望剖面、长期商业记录、设施扩建、系列谱系、交付团队快照、十二集 TV-medium、P1-G2、D-03 与 M4/M6 增量。既有实测结论来自真实 WASM、原生与本地 Edge 构建；本次 Company 与声望日志严格校验切片按用户要求未重新运行验证，不得记为通过。
 > **员工系统迁移状态（2026-12-02）：** 本文中员工六维字段、旧监督双门槛和单能力工作项字段，是当前 V4 运行时/旧存档的实测形状，不再是目标规则。目标规则以 DEC-STAFF-011、[员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) 和 [M0 §14.20](M0_CONTRACT_FREEZE.md#1420-2026-12-02-员工系统七维目标契约dec-staff-011) 为准。直到迁移 PR 合入并通过验收，本文的 `实现` 仍表示旧运行时现状，不能解释为七维目标已经实现。
 

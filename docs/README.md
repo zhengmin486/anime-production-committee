@@ -1,3 +1,14 @@
+---
+title: "项目文档地图与维护规则"
+kind: index
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: documentation-map
+supersedes: []
+superseded_by: []
+---
+
 # 项目文档地图与维护规则
 
 > 本文件是 `docs/` 唯一导航入口。目录按资料身份组织：规范、决定、研究、审查、状态、计划与历史材料分开存放。  
@@ -24,20 +35,20 @@
 
 | 目录 | 身份与用途 |
 |---|---|
-| [canon/](canon/) | 当前有效的产品规范、架构、契约、数据字典、规则解释和治理政策；玩法规则仍以 decisions 中的登记册为准 |
-| [decisions/](decisions/) | DECISION_LOG 与 accepted ADR；决定采用追加式记录 |
-| [research/](research/) | 竞品、行业、学术研究、资料目录和模拟报告；研究结论不是玩法决定 |
-| [reviews/](reviews/) | 有明确审查基线的系统审计、代码/体验审查和复盘结论；不能替代当前规则或代码 |
-| [status/](status/) | 进度快照和设计待办快照；实时状态以 main 和 GitHub Issues/PR 为准 |
-| [plans/](plans/) | 里程碑、集成契约、团队交付物、实施清单及尚在变化的方案草案 |
-| [reference/](reference/) | 内容参考、素材目录、外部资料转化稿和样例 |
-| [templates/](templates/) | ADR、研究和审查模板 |
-| [archive/legacy/](archive/legacy/) | 已被替代的 V1/V2/V3 产品、设计、架构、数据模型、API 和校验器材料 |
-| [archive/reviews/](archive/reviews/) | 过期审查、历史设计提案和被现行决定覆盖的讨论记录 |
-| [archive/reports/](archive/reports/) | 已被新模型替代的旧版本模拟/实验报告 |
-| [fixtures/](fixtures/) | 自动化测试输入、契约形状和固定样例 |
-| [blueprints/](blueprints/) | 可校验的项目制作蓝图实例 |
-| [evidence/](evidence/) | 日期化截图、操作录屏和验收证据，必须注明版本、场景和验证范围 |
+| [canon/](canon) | 当前有效的产品规范、架构、契约、数据字典、规则解释和治理政策；玩法规则仍以 decisions 中的登记册为准 |
+| [decisions/](decisions) | DECISION_LOG 与 accepted ADR；决定采用追加式记录 |
+| [research/](research) | 竞品、行业、学术研究、资料目录和模拟报告；研究结论不是玩法决定 |
+| [reviews/](reviews) | 有明确审查基线的系统审计、代码/体验审查和复盘结论；不能替代当前规则或代码 |
+| [status/](status) | 进度快照和设计待办快照；实时状态以 main 和 GitHub Issues/PR 为准 |
+| [plans/](plans) | 里程碑、集成契约、团队交付物、实施清单及尚在变化的方案草案 |
+| [reference/](reference) | 内容参考、素材目录、外部资料转化稿和样例 |
+| [templates/](templates) | ADR、研究和审查模板 |
+| [archive/legacy/](archive/legacy) | 已被替代的 V1/V2/V3 产品、设计、架构、数据模型、API 和校验器材料 |
+| [archive/reviews/](archive/reviews) | 过期审查、历史设计提案和被现行决定覆盖的讨论记录 |
+| [archive/reports/](archive/reports) | 已被新模型替代的旧版本模拟/实验报告 |
+| [fixtures/](fixtures) | 自动化测试输入、契约形状和固定样例 |
+| [blueprints/](blueprints) | 可校验的项目制作蓝图实例 |
+| [evidence/](evidence) | 日期化截图、操作录屏和验收证据，必须注明版本、场景和验证范围 |
 
 ## 3. 权威关系：冲突时以什么为准
 
@@ -77,17 +88,17 @@
 
 - [开发路线](plans/DEVELOPMENT_ROADMAP.md)：M0–M7 目标和出口。
 - [员工系统迁移计划](plans/STAFF_SYSTEM_V4_MIGRATION_CHECKLIST_2026-12-02.md)：员工七维迁移的实施工作包和验收矩阵。
-- [集成计划与交接契约](plans/)：项目循环、周结算、M3/M4 集成、前端验收等。
-- [团队交付物](plans/TEAM_DELIVERABLES/)：模块交接、自审和验收说明，不替代当前源码。
+- [集成计划与交接契约](plans)：项目循环、周结算、M3/M4 集成、前端验收等。
+- [团队交付物](plans/TEAM_DELIVERABLES)：模块交接、自审和验收说明，不替代当前源码。
 - [当前进度](status/PROGRESS.md)：已实现、待实现、测试和里程碑状态。
 - [设计待办快照](status/DESIGN_BACKLOG_2026-11-25.md)：历史建议归类快照，不是当前任务队列。
 
 ## 6. 旧版本与历史材料
 
 历史资料保留用于追溯，不是新功能的默认开工依据：
-- [旧架构、产品与 V3 契约](archive/legacy/)：V1/V2/V3 历史材料。
-- [历史审查与旧设计提案](archive/reviews/)：过期评审、历史提案和被覆盖的员工系统讨论。
-- [旧版本模拟报告](archive/reports/)：V0.2–V0.5；V0.6 已保留在 research。
+- [旧架构、产品与 V3 契约](archive/legacy)：V1/V2/V3 历史材料。
+- [历史审查与旧设计提案](archive/reviews)：过期评审、历史提案和被覆盖的员工系统讨论。
+- [旧版本模拟报告](archive/reports)：V0.2–V0.5；V0.6 已保留在 research。
 - 历史文件内容不得因归档而被视为当前规则。引用前必须确认其 superseding DEC/ADR 和当前 main 状态。
 
 ## 7. 文档新增、迁移与验收规则
