@@ -1,3 +1,14 @@
+---
+title: "模块依赖与并行开发矩阵"
+kind: archive-review
+status: archived
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 > **历史归档说明（2026-11-25）**：本文从未合并分支迁入，仅用于保留研究/评审过程。本文中的规则判断、待裁决项、模块负责人、Issue 状态、接口和里程碑均以当时基线为准，不构成当前规则或当前任务安排。与当前 `DECISION_LOG.md`、`GAME_RULES.md`、`DOMAIN_ARCHITECTURE.md`、`M0_CONTRACT_FREEZE.md`、`DEVELOPMENT_ROADMAP.md` 或 GitHub 实际状态冲突时，以当前权威资料为准。不得直接整篇恢复或按文中建议执行。
 
 ---

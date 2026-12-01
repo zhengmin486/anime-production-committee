@@ -1,15 +1,26 @@
+---
+title: "《动画制作委员会》核心框架拆解与分批开工计划"
+kind: archive-review
+status: archived
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 《动画制作委员会》核心框架拆解与分批开工计划
 
 > 日期：2026-11-24
-> 决策基线：[DECISION_LOG.md](DECISION_LOG.md)。本文件中旧 D1–D6 待决表已由负责人后续决定覆盖。
+> 决策基线：[DECISION_LOG.md](../../decisions/DECISION_LOG.md)。本文件中旧 D1–D6 待决表已由负责人后续决定覆盖。
 > 状态：执行拆分稿；各工作包状态不代表相关规则已全部确认
-> 上位文档：[核心玩法重构框架](CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)
-> 配套文档：[玩法痛点专项研究与验证计划](PLAYABILITY_FOCUSED_RESEARCH_AND_VALIDATION_2026-11-24.md)
+> 上位文档：[核心玩法重构框架](../../CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)
+> 配套文档：[玩法痛点专项研究与验证计划](../../research/PLAYABILITY_FOCUSED_RESEARCH_AND_VALIDATION_2026-11-24.md)
 
 > **执行状态更新（2026-11-24，架构 v1.3 后）**
 > 本文主体是架构 v1.2 之前的工作包讨论稿，部分 WP0–WP11 依赖关系和“决策包/待负责人决定”措辞已经过时。当前执行路线以 [GitHub 里程碑总览 #1](https://github.com/zhengmin486/anime-production-committee/issues/1)、[架构评审整改 #37](https://github.com/zhengmin486/anime-production-committee/issues/37)、[M0 契约冻结 #38](https://github.com/zhengmin486/anime-production-committee/issues/38) 为准。
 >
-> 当前架构基线是 [领域架构 v1.3](DOMAIN_ARCHITECTURE.md)，产品规则以 [DECISION_LOG.md](DECISION_LOG.md) 为最高权威。旧版 WP0–WP11 细节可作为工作素材参考，但不得据此重新开启已确认规则，也不得按旧五阶段、旧支援份额、旧限时资金危机方案或旧 V3 API 开工。限时危机周仅保留为未来更新候选，当前财务失败路径按 DEC-FIN-002/003 执行。
+> 当前架构基线是 [领域架构 v1.3](../../canon/DOMAIN_ARCHITECTURE.md)，产品规则以 [DECISION_LOG.md](../../decisions/DECISION_LOG.md) 为最高权威。旧版 WP0–WP11 细节可作为工作素材参考，但不得据此重新开启已确认规则，也不得按旧五阶段、旧支援份额、旧限时资金危机方案或旧 V3 API 开工。限时危机周仅保留为未来更新候选，当前财务失败路径按 DEC-FIN-002/003 执行。
 >
 > **当前可并行开工：** #13 内容与制作蓝图样例；#11 Event v4 领域设计；#6/#7 领域映射、fixture 和测试场景准备；#8 成长与 Archive 结构设计；#9 素材授权支线。正式运行时行为以 M0 #38 契约冻结为前置。
 
@@ -213,7 +224,7 @@
 
 ## 5. 已确认决策与设计权限
 
-本文件早期 D1–D6 决策包已被负责人后续明确决定覆盖。所有现行规则见 [DECISION_LOG.md](DECISION_LOG.md)，不得再以“待决定”形式询问。
+本文件早期 D1–D6 决策包已被负责人后续明确决定覆盖。所有现行规则见 [DECISION_LOG.md](../../decisions/DECISION_LOG.md)，不得再以“待决定”形式询问。
 
 | 原编号 | 当前状态 | 设计约束 |
 | --- | --- | --- |
@@ -267,6 +278,6 @@
 
 ## 8. 当前负责人裁决状态
 
-本文件早期建议在 2026-11-24 已被负责人后续明确决定覆盖。当前没有需要在架构智能体开工前再次拍板的 D1–D6 问题。现行口径见 [DECISION_LOG.md](DECISION_LOG.md)：核心员工严格单项目分配、已配置计划自动执行但不自动采购、多项目无固定数量上限、设施辅助成长、中等随机性，以及刚性支出预检失败直接破产。限时危机周仅保留为未来更新候选。
+本文件早期建议在 2026-11-24 已被负责人后续明确决定覆盖。当前没有需要在架构智能体开工前再次拍板的 D1–D6 问题。现行口径见 [DECISION_LOG.md](../../decisions/DECISION_LOG.md)：核心员工严格单项目分配、已配置计划自动执行但不自动采购、多项目无固定数量上限、设施辅助成长、中等随机性，以及刚性支出预检失败直接破产。限时危机周仅保留为未来更新候选。
 
 当前主线是架构智能体依据仓库与决策登记册完成专业领域设计。负责人只裁决真正改变核心循环、玩家控制权、经营负担或已确认规则的变更提案。
