@@ -1,8 +1,19 @@
+---
+title: "企划系统交付说明"
+kind: team-deliverable
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 企划系统交付说明
 
 - 模块负责人：@Sqks183
-- 跟踪议题：[#6 企划市场与委员会投资分账](../../issues/6)
-- 依据：`docs/archive/legacy/GAME_DESIGN.md`、`docs/GAME_RULES.md`、`docs/archive/legacy/DATA_MODEL.md`、`docs/archive/legacy/API.md`、Issue #6 正文及已确认评论。
+- 跟踪议题：[#6 企划市场与委员会投资分账](../../../issues/6)
+- 依据：`docs/archive/legacy/GAME_DESIGN.md`、`docs/canon/GAME_RULES.md`、`docs/archive/legacy/DATA_MODEL.md`、`docs/archive/legacy/API.md`、Issue #6 正文及已确认评论。
 - 状态：M2 模块交付；契约 K1–K4 已落地不代表核心行为已实现。
 
 ## 模块目标
@@ -33,7 +44,7 @@
 4. **委员会输入**：提供报价与委员会成员候选；渠道开放、分账、BD 保底 50%、`channel_breakdown` 精确对账和电视服务购买由核心规则层负责。
 5. **延期输入**：提供委员会路线延期所需参数/建议，遵守最多一次和承制不可延期，不自行另建压力或财务规则。
 6. **对账与验收材料**：至少提供 10% 与 100% 投资样例、承制样例、原创承制拒绝、超支、等待刷新等可手算记录。
-7. **规则文档**：提案和最终确认参数同步 `docs/GAME_RULES.md`；字段/接口变更由负责人统一维护契约文档。
+7. **规则文档**：提案和最终确认参数同步 `docs/canon/GAME_RULES.md`；字段/接口变更由负责人统一维护契约文档。
 
 ## 明确不做
 

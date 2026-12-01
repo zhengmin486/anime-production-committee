@@ -1,13 +1,24 @@
+---
+title: "存档与状态恢复交付说明"
+kind: team-deliverable
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 存档与状态恢复交付说明
 
 - 模块负责人：@zm
-- 跟踪议题：[#1 里程碑总览](../../issues/1)；本文覆盖 #5 前端 v3 接入与主流程 中的存档与状态恢复部分，与「公司声望」「财务记录」两个核心任务并行。
-- 依据：`docs/archive/legacy/API.md`、`docs/archive/legacy/DATA_MODEL.md`、`docs/TEAM_PLAN.md`、`docs/PROGRESS.md`。
+- 跟踪议题：[#1 里程碑总览](../../../issues/1)；本文覆盖 #5 前端 v3 接入与主流程 中的存档与状态恢复部分，与「公司声望」「财务记录」两个核心任务并行。
+- 依据：`docs/archive/legacy/API.md`、`docs/archive/legacy/DATA_MODEL.md`、`docs/plans/TEAM_PLAN.md`、`docs/status/PROGRESS.md`。
 - 状态：存档链路检查完成；修复单槽静默覆盖一处实际缺陷，其余以补充测试为主。未改游戏规则、未改 C++ 核心状态结构、未新增存档版本。
 
 ## v4 目标契约的存档边界（2026-11-25）
 
-现行 v3 运行时与下述 v4 目标不同，不能把前端透传当作已经支持。v4 存档必须按 [M0 §8](../M0_CONTRACT_FREEZE.md#8-存档与版本拒绝策略) 完整保存并恢复：
+现行 v3 运行时与下述 v4 目标不同，不能把前端透传当作已经支持。v4 存档必须按 [M0 §8](../../canon/M0_CONTRACT_FREEZE.md#8-存档与版本拒绝策略) 完整保存并恢复：
 
 - 多项目 `works[]`、公司唯一现金池与财务流水；
 - 员工 `signing_fee`、`weekly_salary`、`temporary_contract` 与 `assignment_work_id`，不再以 `project_fee` 表达临时员工报酬；
@@ -111,6 +122,6 @@ v4 继续拒绝 v1–v3 存档，不新增迁移或字段补全；读取不得�
 | `scripts/browser.test.mjs` | `readSave`/`clickSave`/`advanceWeeks` 拆分；新增「读取检查点存档后继续推进，与不中断运行的完整状态逐字段一致」「单槽覆盖需明确确认，未确认时旧存档原样保留」（8 → 10 用例） |
 | `docs/archive/legacy/API.md` | 新增「V3.5 存档入口与状态恢复」；v2 存档小节标注为历史 |
 | `docs/archive/legacy/DATA_MODEL.md` | V3.5 由 M0 目标表述改为现行实现，写明覆盖确认与恢复后确定性口径 |
-| `docs/TEAM_DELIVERABLES/SAVE_STATE_RESTORE.md` | 本文档 |
+| `docs/plans/TEAM_DELIVERABLES/SAVE_STATE_RESTORE.md` | 本文档 |
 
 未触碰：`packages/game-core/**`、`apps/web/src/types/gameV3.ts`、`apps/web/src/test/fixtures.ts`、存档版本号与数据库 schema。存档格式与校验属 @zm 单点合入（`TEAM_PLAN.md:40`）；其他模块若需要新字段入库，须随核心契约同一提交把字段、守卫与用例补齐，不靠前端透传当作已支持。

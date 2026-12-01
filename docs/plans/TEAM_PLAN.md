@@ -1,6 +1,17 @@
+---
+title: "本轮分工（V1.0 迁移）"
+kind: plan
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 本轮分工（V1.0 迁移）
 
-> 历史分工记录：本文记录旧版 V2/V3 模块分工与 M2 任务安排，不代表当前实施阶段。现行决策以 [DECISION_LOG.md](DECISION_LOG.md) 为准，目标架构以 [DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md) 为准。当前先由单一主架构智能体完成整体架构设计，再按稳定边界拆分开发任务。
+> 历史分工记录：本文记录旧版 V2/V3 模块分工与 M2 任务安排，不代表当前实施阶段。现行决策以 [DECISION_LOG.md](../decisions/DECISION_LOG.md) 为准，目标架构以 [DOMAIN_ARCHITECTURE.md](../canon/DOMAIN_ARCHITECTURE.md) 为准。当前先由单一主架构智能体完成整体架构设计，再按稳定边界拆分开发任务。
 
 
 状态：2026-11-23 · 基线沿用 V1.0 分工 · 对应议题 [#1](https://github.com/zhengmin486/anime-production-committee/issues/1)、#6、#7、#8、#9、#11 及 [#13 内容协作](https://github.com/zhengmin486/anime-production-committee/issues/13)。
@@ -9,7 +20,7 @@
 
 ## 协作方式
 
-团队采用非全职、按天异步沟通的协作方式。具体约定见 [《团队异步协作约定》](TEAM_ASYNC_COLLABORATION.md)：模块自治、契约先行、异步交接、阶段集成；不设置强制每日汇报或即时响应要求。
+团队采用非全职、按天异步沟通的协作方式。具体约定见 [《团队异步协作约定》](../canon/TEAM_ASYNC_COLLABORATION.md)：模块自治、契约先行、异步交接、阶段集成；不设置强制每日汇报或即时响应要求。
 
 ## 一句话现状
 

@@ -1,8 +1,19 @@
+---
+title: "员工与外包系统交付说明（历史模块说明 / 新规则入口）"
+kind: team-deliverable
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 员工与外包系统交付说明（历史模块说明 / 新规则入口）
 
-> **规则权威已迁移：** 员工系统当前目标规则以 [员工系统正式设计基线](../STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)、[DECISION_LOG.md](../DECISION_LOG.md) DEC-STAFF-011 和 [M0_CONTRACT_FREEZE.md](../M0_CONTRACT_FREEZE.md) §14.18 为准。
+> **规则权威已迁移：** 员工系统当前目标规则以 [员工系统正式设计基线](../../canon/STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)、[DECISION_LOG.md](../../decisions/DECISION_LOG.md) DEC-STAFF-011 和 [M0_CONTRACT_FREEZE.md](../../canon/M0_CONTRACT_FREEZE.md) §14.18 为准。
 > 本文保留旧模块职责和仍然有效的用工边界；其中六维能力、旧监督双门槛、旧主责/协力经验倍率等描述属于历史契约，不得作为新七维规则使用。
-> 运行时实现状态见 [PROGRESS.md](../PROGRESS.md) 与当前 main 源码/测试。
+> 运行时实现状态见 [PROGRESS.md](../../status/PROGRESS.md) 与当前 main 源码/测试。
 
 ## 模块职责
 
@@ -24,9 +35,9 @@
 
 ## 新规则实施入口
 
-- 七维能力、S、监督资格、潜力、成长、招聘、主责/协力、团队默契、质量打磨、自动流转和撤回：见 [员工系统正式设计基线](../STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)。
-- 七维字段迁移、WorkItem 主辅能力、打磨状态、周末撤回字段和存档迁移：见 [M0 §14.20](../M0_CONTRACT_FREEZE.md)。
-- 具体数值：见 [NUMERICAL_PARAMETERS_CATALOG.md](../NUMERICAL_PARAMETERS_CATALOG.md) §23，交 M7 模拟器标定。
+- 七维能力、S、监督资格、潜力、成长、招聘、主责/协力、团队默契、质量打磨、自动流转和撤回：见 [员工系统正式设计基线](../../canon/STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)。
+- 七维字段迁移、WorkItem 主辅能力、打磨状态、周末撤回字段和存档迁移：见 [M0 §14.20](../../canon/M0_CONTRACT_FREEZE.md)。
+- 具体数值：见 [NUMERICAL_PARAMETERS_CATALOG.md](../../canon/NUMERICAL_PARAMETERS_CATALOG.md) §23，交 M7 模拟器标定。
 
 ## 历史规则不得沿用
 

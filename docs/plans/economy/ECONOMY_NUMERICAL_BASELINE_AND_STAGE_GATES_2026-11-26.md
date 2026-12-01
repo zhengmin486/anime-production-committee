@@ -1,3 +1,14 @@
+---
+title: "经济系统核心数值基线与阶段边界（2026-11-26）"
+kind: plan
+status: draft
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 经济系统核心数值基线与阶段边界（2026-11-26）
 
 > **状态：经济模型参考基线 · Draft**
