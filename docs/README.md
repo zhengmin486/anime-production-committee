@@ -55,6 +55,7 @@
 | [PLAYER_OPENING_EXPERIENCE_AND_TUTORIAL_BASELINE_2026-11-30.md](PLAYER_OPENING_EXPERIENCE_AND_TUTORIAL_BASELINE_2026-11-30.md) | 开局路线、当前初始化事实、新手教程建议和首局体验验收关注点；不新增玩法规则 |
 | [FRONTEND_DIRECTION_DRAFT_2026-11-24.md](FRONTEND_DIRECTION_DRAFT_2026-11-24.md) | V4 前端信息架构、场景职责和视觉方向；不定义玩法规则 |
 | [VISUAL_REVIEW_2026-11-28.md](VISUAL_REVIEW_2026-11-28.md) | 四场景视觉审查快照；未采用样板只作历史参考 |
+| [跨系统反馈与经营决策可解释性审查（2026-12-01）](CROSS_SYSTEM_FEEDBACK_AUDIT_2026-12-01.md) | 基于 main 的周报字段消费链审查；P1/P2 缺口、直接修复与待裁决项，不改玩法规则 |
 
 ## 4. 架构、契约、数据与工程
 
