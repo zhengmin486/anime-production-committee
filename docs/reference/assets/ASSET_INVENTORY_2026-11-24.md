@@ -11,18 +11,18 @@ superseded_by: []
 
 # 素材盘点（2026-11-24）
 
-> **2026-11-25 增量说明：** 以下第 0–7 节保留 `main@4d62bb3` 的历史盘点快照，不代表当前 WP10 工作分支。当前新增 6 套许可明确的第三方素材库，共 1 871 个文件、1 417 张 PNG、2 185 225 字节（2.08 MiB）；来源、许可、固定镜像提交、排除项及逐文件 SHA-256 见 [`apps/web/public/assets/vendor/MANIFEST.json`](../../../apps/web/public/assets/vendor/MANIFEST.json)，接入说明见 [`ASSET_CATALOG.md`](../../ASSET_CATALOG.md) 的 2026-11-25 小节。因此下文“只有 3 张 PNG”“其余素材类目全空”等结论仅适用于该历史基线。
+> **2026-11-25 增量说明：** 以下第 0–7 节保留 `main@4d62bb3` 的历史盘点快照，不代表当前 WP10 工作分支。当前新增 6 套许可明确的第三方素材库，共 1 871 个文件、1 417 张 PNG、2 185 225 字节（2.08 MiB）；来源、许可、固定镜像提交、排除项及逐文件 SHA-256 见 [`apps/web/public/assets/vendor/MANIFEST.json`](../../../apps/web/public/assets/vendor/MANIFEST.json)，接入说明见 [`ASSET_CATALOG.md`](ASSET_CATALOG.md) 的 2026-11-25 小节。因此下文“只有 3 张 PNG”“其余素材类目全空”等结论仅适用于该历史基线。
 
 - 盘点日期：2026-11-24 · 基线 `main@4d62bb3`
 - 盘点范围：`main` 全部 git 追踪文件 + 全部远端分支 + `.gitignore` + `apps/web/src/**` 的全部引用点 + `docs/**` 的全部图片链接
 - 方法：文件枚举与 `sha256sum` 核对、逐张目视检查成品、`grep` 定位真实引用行号、脚本遍历文档图片链接判断可达性
-- 口径：本文只写**实测可核查**的事实。既有 `docs/ASSET_CATALOG.md` 与本文不一致的地方集中登记在第 7 节，不在这里重复叙述旧结论。
+- 口径：本文只写**实测可核查**的事实。既有 `docs/reference/assets/ASSET_CATALOG.md` 与本文不一致的地方集中登记在第 7 节，不在这里重复叙述旧结论。
 
 ## 0. 一页结论
 
 **仓库里真正可用的游戏素材只有 3 张 PNG 和 1 个 favicon.svg，合计约 2.07 MiB；其余素材类目全空。** 图标全部复用 `lucide-react`，背景与纸物质感几乎全部由 CSS 实现，没有字体文件。三张图已入库、已接入页面、逐张有审计 sidecar，但**授权只到「仓库负责人对本项目的使用授权」，不是商用许可**，且原图已删除、处理脚本未入库，素材不可复现。
 
-多项目重构（`docs/CORE_GAMEPLAY_REBUILD_FRAMEWORK.md`）之后，现有素材量与新玩法的差距是结构性的，而且不只是数量：**4 名在册员工一张头像都没有**——唯一入库的 `producer.png` 不对应任何契约角色；**12 个企划目录项在界面上完全没有配图**（整站只有 3 个 `<img>`）；`posters`、`items`、`effects`、`audio` 四个目录全空。详见第 5 节。
+多项目重构（`docs/archive/reviews/CORE_GAMEPLAY_REBUILD_FRAMEWORK_2026-11-24.md`）之后，现有素材量与新玩法的差距是结构性的，而且不只是数量：**4 名在册员工一张头像都没有**——唯一入库的 `producer.png` 不对应任何契约角色；**12 个企划目录项在界面上完全没有配图**（整站只有 3 个 `<img>`）；`posters`、`items`、`effects`、`audio` 四个目录全空。详见第 5 节。
 
 另一个必须记录的结论是**台账本身不可信**：既有素材记录与仓库实际存在 8 处不符（过期哈希、9 个死链接、错误的像素尺寸、与代码脱节的图标表等），本次已逐项改正并登记在第 7 节。
 
@@ -64,7 +64,7 @@ git 追踪的图形文件共 **7 个**：3 张游戏素材 + 1 个 favicon + 3 �
 
 ## 2. 图标
 
-- **唯一来源：`lucide-react@0.468.0`**（ISC 许可，原文保留在 `docs/ASSET_CATALOG.md`「功能图标继续复用 Lucide」一节末尾）。许可要求：所有副本保留版权声明与许可声明。
+- **唯一来源：`lucide-react@0.468.0`**（ISC 许可，原文保留在 `docs/reference/assets/ASSET_CATALOG.md`「功能图标继续复用 Lucide」一节末尾）。许可要求：所有副本保留版权声明与许可声明。
 - 实测 **13 个去重图标、14 处 JSX 用法、分布在 4 个文件**：
 
 | 文件 | 图标 |
@@ -75,7 +75,7 @@ git 追踪的图形文件共 **7 个**：3 张游戏素材 + 1 个 favicon + 3 �
 | `apps/web/src/pages/StudioPage.tsx:2` | `ArrowLeft`、`ArrowRight`、`Coins`、`Save`、`FolderOpen`、`FileText`、`Flag` |
 
 - 全部图标带 `aria-hidden="true"`，尺寸 15–22px，颜色由 `currentColor` 继承。**仓库没有自绘图标 SVG、没有图标 sprite、没有图标字体。**
-- `docs/ASSET_CATALOG.md` 修改前的图标表列出 9 个「已验证」导出，其中 **7 个从未出现在代码里**（`CalendarDays`、`Users`、`ChartNoAxesCombined`、`Sparkles`、`Zap`、`TrendingUp`、`Trophy`）；代码实际使用的 13 个中有 **11 个未被该表记录**。差异登记见第 7 节 D6。
+- `docs/reference/assets/ASSET_CATALOG.md` 修改前的图标表列出 9 个「已验证」导出，其中 **7 个从未出现在代码里**（`CalendarDays`、`Users`、`ChartNoAxesCombined`、`Sparkles`、`Zap`、`TrendingUp`、`Trophy`）；代码实际使用的 13 个中有 **11 个未被该表记录**。差异登记见第 7 节 D6。
 
 ## 3. 背景与视觉
 
@@ -151,7 +151,7 @@ git 追踪的图形文件共 **7 个**：3 张游戏素材 + 1 个 favicon + 3 �
 - 处理链只用 Python 标准库（zlib 解码 + 滤波还原 + 裁切 + 双线性缩放 + 24 位不透明 RGB 重编码）。**该脚本没有提交进仓库**：`scripts/` 下无任何素材处理或素材校验脚本，`verify:dist` 也不检查素材。
 - **原图已删除**（`source_retained: false`，2026-11-22 为省本地空间删除），改裁切只能凭提示词重新生成 → 素材不可复现、不可重裁。
 - 授权口径原文：**"Project-internal authorization granted by the repository owner, not a general commercial licence claim."** 即仓库负责人授权项目内使用，**不等于可商用、可修改、可分发、免署名**。
-- `docs/ASSET_CATALOG.md`「来源、版权与正式入库边界」一节记录 2026-11-20 查过 Qoder 服务条款（§3.2 Outputs 含图像、§5.1.1 有权利转让但受回授条款约束、§8.2 需遵守第三方附加条款），结论是**完整适用条款仍待核查**；11-22 这批用的是另一个工具（WorkBuddy），其条款**没有对应的核查记录**。
+- `docs/reference/assets/ASSET_CATALOG.md`「来源、版权与正式入库边界」一节记录 2026-11-20 查过 Qoder 服务条款（§3.2 Outputs 含图像、§5.1.1 有权利转让但受回授条款约束、§8.2 需遵守第三方附加条款），结论是**完整适用条款仍待核查**；11-22 这批用的是另一个工具（WorkBuddy），其条款**没有对应的核查记录**。
 - 跟踪议题 [#9 初期三图授权与接入准备](https://github.com/zhengmin486/anime-production-committee/issues/9) 仍为 **open**，负责人 pyxz0 于 2026-11-23 明确「不关闭为三图接入完成」，阻塞在 `npm run build` / `verify:dist` / `test:browser` 需要 emsdk 环境。
 
 ## 7. 与既有记录的差异登记

@@ -618,7 +618,7 @@ apps/web/src/
 
 ## 14. 资产最小清单
 
-按现有 [ASSET_CATALOG.md](../../ASSET_CATALOG.md) 的入库规范（PNG + `.audit.json` + 提示词记录），F1 只需要这些：
+按现有 [ASSET_CATALOG.md](../../reference/assets/ASSET_CATALOG.md) 的入库规范（PNG + `.audit.json` + 提示词记录），F1 只需要这些：
 
 | 优先级 | 资产 | 数量 | 现状 |
 | --- | --- | --- | --- |
@@ -655,4 +655,4 @@ apps/web/src/
 
 两处参考只用于讨论**信息组织与反馈手法**。公开截图版权属于原开发商/发行方，**不得**作为游戏素材、不得裁切后冒充自有资源；正式素材必须走自行制作或完成授权核查后入库。
 
-本文引用的规格均来自 [DECISION_LOG.md](../../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE.md](../../canon/DOMAIN_ARCHITECTURE.md) v1.4、[M0_CONTRACT_FREEZE.md](../../canon/M0_CONTRACT_FREEZE.md)、[DEVELOPMENT_ROADMAP.md](../DEVELOPMENT_ROADMAP.md) 与 [ASSET_CATALOG.md](../../ASSET_CATALOG.md)。
+本文引用的规格均来自 [DECISION_LOG.md](../../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE.md](../../canon/DOMAIN_ARCHITECTURE.md) v1.4、[M0_CONTRACT_FREEZE.md](../../canon/M0_CONTRACT_FREEZE.md)、[DEVELOPMENT_ROADMAP.md](../DEVELOPMENT_ROADMAP.md) 与 [ASSET_CATALOG.md](../../reference/assets/ASSET_CATALOG.md)。

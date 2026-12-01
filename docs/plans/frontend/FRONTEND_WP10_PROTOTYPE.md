@@ -31,7 +31,7 @@ superseded_by: []
 | 隔离 | 原型目录不引用 `types/gameV3.ts`、`gameStore`、`gameCore`、`indexedDB`，不发网络请求；`PrototypeApp.test.tsx` 有源码扫描断言，命中 `gameV3|gameCore|gameStore|useGameCore|indexedDB|fake-indexeddb|wasm|fetch(` 即失败 |
 | 确定性 | 原型内无 `Math.random`、无 `Date.now`、无种子参与；同一份 `prototypeData` 渲染结果恒定 |
 | 样式 | `prototype.css` 复用 `styles/index.css` 的 `--site-*` token，不新增颜色变量 |
-| 图标 | 复用 `lucide-react@0.468.0`（ISC，许可声明保留在 [ASSET_CATALOG.md](../../ASSET_CATALOG.md)），未新增依赖 |
+| 图标 | 复用 `lucide-react@0.468.0`（ISC，许可声明保留在 [ASSET_CATALOG.md](../../reference/assets/ASSET_CATALOG.md)），未新增依赖 |
 | 产物增量 | `build:web` 后 `PrototypeApp` 分块 JS 65.93 kB / gzip 21.82 kB，CSS 17.30 kB / gzip 3.58 kB |
 
 ## 2. 页面信息架构与导航图

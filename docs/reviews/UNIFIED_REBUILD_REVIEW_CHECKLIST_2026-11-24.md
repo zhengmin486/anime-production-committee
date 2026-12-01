@@ -346,7 +346,7 @@ superseded_by: []
 ## 14. 关联文档
 
 - [仓库改动审查与合并登记](REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md)
-- [核心玩法重构框架](../CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)
+- [核心玩法重构框架](../archive/reviews/CORE_GAMEPLAY_REBUILD_FRAMEWORK_2026-11-24.md)
 - [核心玩法架构研究](../research/CORE_GAMEPLAY_ARCHITECTURE_RESEARCH.md)
 - [可玩性与随机性研究](../research/PLAYABILITY_RESEARCH_AND_RANDOMNESS.md)
 - [委员会与商业审计](COMMITTEE_BUSINESS_AUDIT.md)
