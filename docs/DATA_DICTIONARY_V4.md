@@ -114,7 +114,7 @@ GameState {
 | 字段 | 类型 | 可空/默认 | 状态 | 备注 |
 | --- | --- | --- | --- | --- |
 | `id name role employment fatigue morale departure_warning assignment_work_id` | — | 必填 | `实现` | 与 M0 §3 一致 |
-| `abilities` `experience` `potential` `revealed_potential` | **对象**（非数组） | 必填 | `实现` | 固定 6 键：`planning/direction/drawing/animation/management/postproduction`；C++ 是 `std::array`，JSON 是对象；能力/潜力为 0..100，经验为非负 int32 |
+| `abilities` `experience` `potential` `revealed_potential` | **对象**（非数组） | 必填 | `实现` | 当前 main 运行时仍为历史 6 键：`planning/direction/drawing/animation/management/postproduction`；C++ 是 `std::array`，JSON 是对象；能力/潜力为 0..100，经验为非负 int32。目标 7 键与确定性迁移见 M0 §14.20，尚未实现 |
 | `talent_type` `weekly_salary` `signing_fee` | string / int | 必填 | `实现` | `signing_fee` 默认 0；V4 不再使用 project_fee，历史 v3 字段按 `historical_fields` 隔离 |
 | `project_fee` | int | — | `historical_fields` | 仅 v3 历史字段；M0 §3/§14.6 已由 `signing_fee + weekly_salary` 取代，V4 Schema 禁止出现 |
 | `assignment_work_id` | string\|null | 是 | `实现` | INV-09/10；核心员工单项目归属，临时员工归属必须与合同项目一致；临时员工职业必须是八招聘职业之一，周薪按 `(20,000+主能力×300)×120%`、签约费 = 两周薪资硬校验（挡坏存档注入低价临时工） |
@@ -260,7 +260,7 @@ GameState {
 - `Σcosts = total_costs`；允许类目为 salary/production/temporary/outsourcing/events/extension/distribution/penalty/development，不要求全部出现。`costs.distribution` 汇总该作品电视服务与 M4 前置成本两类流水；全状态校验另按 `.prelaunch` 流水核对固定成本实付，不把整个 distribution 类目等同于固定成本。
 - `profit = contract_received - contract_refund + commercial_share + success_reward - investment_paid - total_costs`。penalty 已计入 costs 时不再重复扣除。C++ 以有符号 int64 安全逐次减法对账，拒绝中间下溢或回绕；TypeScript 以 BigInt 计算中间值，但只接受 JS 安全整数载荷。
 
-`episodes[]` 当前固定为 `{id, quality}`；`team[]` 必填 `{id,name,role}`，并可带完整的 `{employment,abilities,is_supervisor}` 详情，角色枚举与项目岗位快照一致，接受旧七岗位代码以及 DEC-STAFF-006 的八职业身份（作画/演出/脚本/摄影/监督/音乐/声优/美术），id 不重复。`employment` 仅 `core/temporary`，`abilities` 固定为 planning/direction/drawing/animation/management/postproduction 六键且取值 0–100；`is_supervisor` 表示“曾任或当前担任该项目监督”，因此允许多名历史成员为 true。旧三字段 `team[]` 保持合法，三个详情字段必须同时出现或同时缺失；旧档缺详情时 UI 显示“旧档未记录”，不得反推能力或监督身份。完整键树见 `docs/v4-contract-shape.json`，TypeScript 守卫见 `apps/web/src/types/gameV4.ts`，不得用 v3 WorkRecord 代替。
+`episodes[]` 当前固定为 `{id, quality}`；`team[]` 必填 `{id,name,role}`，并可带完整的 `{employment,abilities,is_supervisor}` 详情，角色枚举与项目岗位快照一致，接受旧七岗位代码以及 DEC-STAFF-006 的八职业身份（作画/演出/脚本/摄影/监督/音乐/声优/美术），id 不重复。`employment` 仅 `core/temporary`，`abilities` 当前 main 运行时仍为 planning/direction/drawing/animation/management/postproduction 六键且取值 0–100；目标七键迁移见 M0 §14.20，尚未实现；`is_supervisor` 表示“曾任或当前担任该项目监督”，因此允许多名历史成员为 true。旧三字段 `team[]` 保持合法，三个详情字段必须同时出现或同时缺失；旧档缺详情时 UI 显示“旧档未记录”，不得反推能力或监督身份。完整键树见 `docs/v4-contract-shape.json`，TypeScript 守卫见 `apps/web/src/types/gameV4.ts`，不得用 v3 WorkRecord 代替。
 
 #### 3.9.2 系列写入时机与来源
 
@@ -759,3 +759,24 @@ npm run test:v4 && npm run audit:v4
 | 端到端至交付/Archive | 满足 | §11.2；10/12 集、中止及终局 pending 均已覆盖 |
 | M2 与远期分层 | 满足 | §3.12/§11.1；市场竞争、经济平衡与人工试玩归 M3/M7 |
 | 裁决项含证据与边界 | 满足 | §8；D-03/P1-G2 已按 #53 裁决落地 |
+
+
+## 12. 员工七维目标规则覆盖（2026-12-02）
+
+> 权威依据：DECISION_LOG DEC-STAFF-011 与 M0 §14.20。以下内容覆盖本文早期六维能力字段、六维 Archive 快照和旧监督双门槛描述。运行时实现状态仍以当前 main 源码和测试为准。
+
+- Staff `abilities`、`potential`、`revealed_potential` 目标键为 `planning/direction/original_art/animation/photography/sound/coordination`。旧 `drawing/management/postproduction` 仅存在于迁移输入，不得出现在迁移后的新存档。
+- `S` 是七维排序梯队加权的派生值，不写入状态；用途为监督准入、项目级质量天花板与人才评级，不参与普通工作项计算。
+- WorkItem `ability` 保留为主能力，新增 `secondary_ability`（七维键或 null）；新增 `polish_work_done`、`polish_weeks` 记录正常完成后的打磨投入。
+- Staff 新增 `release_after_week` 表示本周结算后生效的撤回计划；设置后本周仍保留项目归属。
+- Archive.team 与 Project.contributor_snapshots 的 abilities 目标为七维；旧 v4 六维快照按 M0 §14.20 确定性迁移。历史质量不重算。
+- `WorkItem.quality` 仍为原六个作品质量展示维度；不得将其误认为员工能力字段。
+- 监督资格由职业通道和项目类型 × 规模 S 矩阵决定；旧 direction/management 70/70 是历史实现值，不是新目标规则。
+- 新规则尚未进入 Runtime/TS Oracle/蓝图内容前，数据字典中标记为“目标契约/待实现”；不得仅凭文档变更标记为“实现”。
+
+### 12.1 迁移与验收关注点
+
+- 覆盖名册、核心招聘池、临时候选、项目离岗快照、Archive 团队快照。
+- 旧 postproduction 同值迁移至 photography 与 sound，不推测历史差异。
+- 新蓝图逐项配置主辅能力；旧工作项按 key/阶段语义迁移，无法确定辅能力时置 null。
+- 验收必须覆盖旧 v4 迁移、七维新档 round-trip、Archive/团队快照、工作项主辅能力、S 资格矩阵、周末撤回、打磨状态、同 seed 回放和旧六维字段拒绝。
