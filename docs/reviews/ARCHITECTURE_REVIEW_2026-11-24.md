@@ -1,10 +1,21 @@
+---
+title: "领域架构评审材料（2026-11-24 · v1.2 评审，v1.3 修正）"
+kind: review
+status: reviewed
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 > **历史评审记录说明（2026-11-25 更新）**：本文形成于 2026-11-24，文中的 `solvency=crisis`、贷款、危机周结算、负现金欠付、融资白名单及对应参数均为当时的旧方案，已被 DEC-FIN-002/003 覆盖。本文仅保留当时的架构评审过程，不得用作当前首版实现依据。当前开发必须执行刚性支出预检不足时整周回滚并直接破产；限时危机周仅为未来更新候选。
 
 # 领域架构评审材料（2026-11-24 · v1.2 评审，v1.3 修正）
 
-> 配套文档：[领域架构设计 v1.3](../DOMAIN_ARCHITECTURE.md)
+> 配套文档：[领域架构设计 v1.3](../canon/DOMAIN_ARCHITECTURE.md)
 > 分支：`architecture/domain-architecture-v2-20261124`（承接 `docs/decision-baseline-alignment-20261124`）
-> 权威产品决策：[DECISION_LOG.md](../DECISION_LOG.md)
+> 权威产品决策：[DECISION_LOG.md](../decisions/DECISION_LOG.md)
 > 本轮范围：第 1–6 节为 v1.2 的设计说明与确认记录；第 7 节为并行评审发现的问题及处理结果。不改运行时代码，不合并 main
 
 ---
@@ -151,7 +162,7 @@ UI → API → Application（编排/结算/读模型）
 
 三个前置：
 
-1. **蓝图先于契约**：`docs/BLUEPRINT_SPEC.md` + `blueprints/tv_standard.blueprint.json` + `npm run validate:blueprint` 已就位；M0 的退出标准里必须有"样例实例化成功 + 校验通过"，不接受"字段齐全"作为完成。
+1. **蓝图先于契约**：`docs/canon/BLUEPRINT_SPEC.md` + `blueprints/tv_standard.blueprint.json` + `npm run validate:blueprint` 已就位；M0 的退出标准里必须有"样例实例化成功 + 校验通过"，不接受"字段齐全"作为完成。
 2. **契约冻结后不回头改形状**：工作项字段一旦在实现中漂移，174 个实例会一起返工。
 3. **危机参数（期限/额度/利率）先给占位值跑通流程，再交给模拟。** 不要因为参数没定就不写状态机。
 
@@ -165,11 +176,11 @@ UI → API → Application（编排/结算/读模型）
 
 **交付**
 
-- `docs/DOMAIN_ARCHITECTURE.md` v1.3：磨合判定改到工作项粒度；项目内定向从"裁定"降为"待裁决 P5"；蓝图样例与校验列为 M0 前置；同步所有权矩阵、快照、测试、体积估算、迁移里程碑。
-- `docs/BLUEPRINT_SPEC.md`：蓝图结构、依赖/门槛语义、校验规则、样例读数、M0 验收项。
+- `docs/canon/DOMAIN_ARCHITECTURE.md` v1.3：磨合判定改到工作项粒度；项目内定向从"裁定"降为"待裁决 P5"；蓝图样例与校验列为 M0 前置；同步所有权矩阵、快照、测试、体积估算、迁移里程碑。
+- `docs/canon/BLUEPRINT_SPEC.md`：蓝图结构、依赖/门槛语义、校验规则、样例读数、M0 验收项。
 - `docs/blueprints/tv_standard.blueprint.json`：12 集样例（14 项/集 + 6 项公共制作 = 174 项）。
 - `scripts/validate-blueprint.mjs` + `npm run validate:blueprint`：结构与图校验，已用五类破坏用例验证会报错。
-- `docs/DECISION_LOG.md`：DEC-PLAY-003 / DEC-PROD-004 / DEC-FIN-003。
+- `docs/decisions/DECISION_LOG.md`：DEC-PLAY-003 / DEC-PROD-004 / DEC-FIN-003。
 - `docs/CORE_GAMEPLAY_REBUILD_FRAMEWORK.md`：§9.2 危机口径同步。
 - 本文件：结论、变更清单、待裁决 P5、实施条件。
 

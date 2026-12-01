@@ -1,3 +1,14 @@
+---
+title: "2026-11 重构复盘与协作约定"
+kind: review
+status: reviewed
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 2026-11 重构复盘与协作约定
 
 > 日期：2026-11-25  
@@ -163,7 +174,7 @@ CI 通过是必要条件，不是充分条件。涉及核心玩法或跨领域�
 
 只有涉及既定决策变更、核心玩法或主框架调整、跨模块契约/状态所有权/不变式变更、已确认数值基准变更或重大风险时，才提交负责人裁决。阶段出口标准仍独立有效，提前实现后续功能不自动代表里程碑完成。
 
-详细规则见 [开放式增量开发与提前实现原则](OPEN_INCREMENTAL_DEVELOPMENT_POLICY.md)。
+详细规则见 [开放式增量开发与提前实现原则](../canon/OPEN_INCREMENTAL_DEVELOPMENT_POLICY.md)。
 
 ## 4. 每个任务启动前的简短检查表
 

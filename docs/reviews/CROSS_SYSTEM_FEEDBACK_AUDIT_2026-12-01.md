@@ -1,3 +1,14 @@
+---
+title: "跨系统反馈与经营决策可解释性审查（2026-12-01）"
+kind: review
+status: reviewed
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 > **审查快照说明（2026-12-02）：** 本文记录旧 main 基线下的跨系统反馈审查，不是玩法规则或当前实现状态权威。具体修复进度须以关联 Issue #170、当前 main 和可复现测试为准。
 
 # 跨系统反馈与经营决策可解释性审查（2026-12-01）

@@ -1,3 +1,14 @@
+---
+title: "《动画制作委员会》制作委员会与商业系统 · 历史决策审计"
+kind: review
+status: reviewed
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 《动画制作委员会》制作委员会与商业系统 · 历史决策审计
 
 > 审计日期：2026-11-24
@@ -25,7 +36,7 @@
 
 | # | 待核验规则 | 结论 | 等级 | 依据 |
 |---|---|---|---|---|
-| 1 | 普通企划可选承制或委员会 | 已确认 | A | `docs/GAME_RULES.md:511-512`（V3.10/V3.12）、`docs/archive/legacy/DATA_MODEL.md:116`、`docs/archive/legacy/API.md:277`；Issue #6 正文 + PR #14 |
+| 1 | 普通企划可选承制或委员会 | 已确认 | A | `docs/canon/GAME_RULES.md:511-512`（V3.10/V3.12）、`docs/archive/legacy/DATA_MODEL.md:116`、`docs/archive/legacy/API.md:277`；Issue #6 正文 + PR #14 |
 | 2 | 原创企划只能委员会 | 已确认，且有一次"放松—收回"往返 | A | #6 评论 2026-11-22 08:05 负责人「委员会由玩家决定」→ 同日 08:11 **更正**为「原创必须参与委员会投资，不能选择承制」；落文档 `DATA_MODEL.md:30`、`GAME_RULES.md:567-568`；代码校验 `game_core.cpp:215` |
 | 3 | 开工后模式锁定、不可切换 | 已确认 | A | `GAME_RULES.md:511`；`DATA_MODEL.md:31`「开工后锁定」；成员与渠道同批固定见 `GAME_RULES.md:523/:569` |
 | 4 | 总投资 = 合同制作预算 × 2 | 已确认（V3.12 新定，此前是反比） | A | `GAME_RULES.md:572-580`；`DATA_MODEL.md:31`；`commit 80b3b10`→`7a4e148` |
@@ -59,9 +70,9 @@
 | 两种模式不设绝对优劣；委员会不保证比承制赚钱 | A | `GAME_RULES.md:505` |
 | 声望不改变已确定的股东与投资比例；委员会压力与声望是两套独立数值 | A | #6 评论 2026-11-22 09:54；`DATA_MODEL.md:51` |
 | 网络播放版权与海外发行归发行商（publisher）渠道，不单设渠道 | A | `GAME_RULES.md:185` |
-| 首版不做广告/品牌赞助收入；首版不模拟优先回收与复杂权利链 | A/C | `GAME_RULES.md:187`「第一版不做广告与品牌赞助」；`docs/INDUSTRY_RESEARCH.md:94`「首版无需模拟…各类优先回收和复杂权利链」 |
+| 首版不做广告/品牌赞助收入；首版不模拟优先回收与复杂权利链 | A/C | `GAME_RULES.md:187`「第一版不做广告与品牌赞助」；`docs/research/INDUSTRY_RESEARCH.md:94`「首版无需模拟…各类优先回收和复杂权利链」 |
 | 企划模块只提供报价与成员候选；渠道开放、分账、BD 保底、breakdown、电视服务归属**核心规则层** | A | #6 评论 2026-11-22 11:33/11:36；`TEAM_DELIVERABLES/PLANNING_MODULE.md:33` |
-| `game_core.cpp`/`game_rules.hpp`/`gameV3.ts`/核心测试/存档由负责人单点合入 | A | Issue #1 评论 2026-11-22 11:33；`docs/TEAM_ASYNC_COLLABORATION.md:63/:66`（§5：共享文件串行集成、zm 最终合入） |
+| `game_core.cpp`/`game_rules.hpp`/`gameV3.ts`/核心测试/存档由负责人单点合入 | A | Issue #1 评论 2026-11-22 11:33；`docs/canon/TEAM_ASYNC_COLLABORATION.md:63/:66`（§5：共享文件串行集成、zm 最终合入） |
 
 ---
 
@@ -72,7 +83,7 @@
 | 合同预算 = 总投资 × 20%（总投资先定、预算反推），`contract_share_permille = 200` | M0 冻结（#2 评论 11-21）沿用 → `80b3b10` V3.12 改为 `total = budget × 2`；代码 `9ea8e5e` 删除反推函数与字段 | A | 旧手算样例仍留在 `GAME_RULES.md:49-67`（V3.4 区），引用时未换算 |
 | 制作预算 = 总投资 50% | V3.12（存在仅数小时） | A | 无 |
 | `commercial_share_received = floor(commercial_revenue × pct / 100)`（单渠道公式） | `8497d9f` K3 宣布取代 → `f1974a5`/`80b3b10` 定渠道框架；`DATA_MODEL.md:109` 明文"被该框架取代" | A | **未推送的 `46a0b47` 仍在用这个已废公式结算**（`game_core.cpp:1195`） |
-| 成员带 `share_percent` + `channels[]`、Σ成员持股 + 玩家比例 = 100 | `b5fab40`/`e9b068b`/`07d429a`（文档）+ PR #14（代码） | A | `docs/CORE_VALIDATOR_REFACTOR_DESIGN.md:71` **仍要求"share_percent 1–100、channels 非空且不含 bd"** |
+| 成员带 `share_percent` + `channels[]`、Σ成员持股 + 玩家比例 = 100 | `b5fab40`/`e9b068b`/`07d429a`（文档）+ PR #14（代码） | A | `docs/archive/legacy/CORE_VALIDATOR_REFACTOR_DESIGN.md:71` **仍要求"share_percent 1–100、channels 非空且不含 bd"** |
 | 「所有企划都能在承制模式下额外引入委员会渠道」 | `80b3b10`：只有委员会模式可拉成员（`DATA_MODEL.md:122`） | D | 原肯定句已被 `07d429a` **就地删除**，现存文档找不到，只能靠 git 复原 |
 | BD「公司至少获 50%」 | V3.11/V3.12 改为固定 50% 且成本比例必须 > 0 | A | 09:16 评论仍留存于议题记录 |
 | 承制 BD 归委托方、公司商业分成恒 0 | `8497d9f` K3 裁定（#6 评论 11-22 10:07）→ V3.11 §2（11-23）改为承制与委员会统一 50% | A | `DATA_MODEL.md:51`、`gameV3.ts:542`、`game_core.cpp:480` **三层仍是 11-22 口径** |
