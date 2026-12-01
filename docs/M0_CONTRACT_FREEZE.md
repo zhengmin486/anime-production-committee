@@ -871,7 +871,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 继续保持 GameState version=4；加载旧 v4 时先执行确定性迁移，再按新七维 Schema 严格校验。v1/v2/v3 与未知版本仍按 §8 拒绝。
 - 旧能力映射：planning→planning；direction→direction；drawing→original_art；animation→animation；management→coordination；postproduction→photography 与 sound 同值复制。旧 postproduction 不能推导摄影/声音差异，复制是中性兼容值，之后两维独立成长。
 - potential/revealed_potential 使用同一映射；Recruitment.pool/free_pool、temporary_candidates、Project.contributor_snapshots、Archive.team 全部迁移。历史作品质量、贡献与评级不重算。
-- 旧 WorkItem.ability 映射为新主能力，并按工作项 key/阶段语义补 secondary_ability；无法可靠判断的历史项保留主能力映射、secondary_ability=null，不重算历史质量。
+- 旧 WorkItem.ability 映射：planning→企划、direction→演出、drawing→原画、animation→动画、management→统筹；postproduction 按工作项 key/阶段拆分，画面合成/特效/剪辑映射摄影，配音/音乐/音响映射声音，无法拆分的混合旧项以摄影为主、声音为辅。再按语义补 secondary_ability；无法可靠判断的历史项保留主能力映射、secondary_ability=null，不重算历史质量。
 - 旧 WorkItem 的 polish 字段初始化为 0；Staff.release_after_week 初始化为 null。
 - 迁移完成后新存档只写七维字段，不再写旧六维键；不增加平行别名字段。迁移必须确定性、幂等，并通过保存-读取-再保存、Archive 与 hash/replay 回归。
 
