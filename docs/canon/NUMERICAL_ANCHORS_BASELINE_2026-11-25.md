@@ -1,6 +1,17 @@
+---
+title: "四层数值锚点：无冲突执行基线"
+kind: canon
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-numerical-anchors-baseline-2026-11-25
+supersedes: []
+superseded_by: []
+---
+
 # 四层数值锚点：无冲突执行基线
 
-> **现行口径注（2026-12-01）**：工作点换算为 **1 人周 = 70 点**；作品集数边界已按现行 DECISION_LOG 同步。其余数值仍是 2026-11-25 快照，仅作追溯参考；现行规则以 [DECISION_LOG](DECISION_LOG.md) 为准。
+> **现行口径注（2026-12-01）**：工作点换算为 **1 人周 = 70 点**；作品集数边界已按现行 DECISION_LOG 同步。其余数值仍是 2026-11-25 快照，仅作追溯参考；现行规则以 [DECISION_LOG](../decisions/DECISION_LOG.md) 为准。
 
 > 状态：仅汇总已由正式决策确认、且与 2026-11-25 四层数值锚点提案无冲突的规则边界。  
 > 生效方式：本文件不创设新玩法、不冻结新的平衡参数；与 DECISION_LOG.md 不一致时，以 DECISION_LOG.md 为准。  

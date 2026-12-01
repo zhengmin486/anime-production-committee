@@ -1,8 +1,19 @@
+---
+title: "M0 契约冻结（v4.0）"
+kind: canon
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-m0-contract-freeze
+supersedes: []
+superseded_by: []
+---
+
 # M0 契约冻结（v4.0）
 
 > 状态：**已建立并合入 main 的 v4 契约基线（2026-11-24）**。本文冻结的是当前可依赖的基线，不代表后续禁止修补或演进；契约变更按 §13 与[工程变更治理](ENGINEERING_CHANGE_GOVERNANCE.md)执行。
 > 上位文档：[领域架构设计 v1.4](DOMAIN_ARCHITECTURE.md)、[制作蓝图规范](BLUEPRINT_SPEC.md)
-> 权威玩法：[DECISION_LOG.md](DECISION_LOG.md)
+> 权威玩法：[DECISION_LOG.md](../decisions/DECISION_LOG.md)
 > 冻结基线提交：`9bee444`（本文所在提交为其子提交）
 > 运行方式：`npm run validate:blueprint`、`npm run validate:handover`
 
@@ -94,7 +105,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | `EventState` | pending[], last_event_week, per_work | pending 数组可为空 | 每条待处理事件带 work_id/event_id/triggered_week/viewed；viewed 缺失即非法输入，不静默当未查看（§14.12）；pending 中每项目至多一条；不同项目可同周各有事件；last_event_week 不得充当全局单槽 |
 | `Archive` | works: WorkRecord[], series: Series[] | company_result | WorkRecord 只追加；系列按 IP 追加作品并单调推进 last_week |
 
-**Archive 当前冻结口径**：`WorkRecord` 有 32 个必填根字段；M4 新结算可再成组出现 `commercial_allocations/fixed_prelaunch_cost/fixed_prelaunch_cost_paid/fixed_prelaunch_cost_waived` 四个可选根字段，旧 Archive 保持 32 字段。根字段及嵌套 `quality/channel_breakdown/finance_summary/episodes/team` 形状以 `docs/v4-contract-shape.json` 与 `docs/DATA_DICTIONARY_V4.md` §3.9 为准。`team[]` 必填 `{id,name,role}`；新记录可同时携带 `{employment,abilities,is_supervisor}`，其中 `abilities` 为七维能力、`is_supervisor` 表示曾任或当前监督，旧三字段记录合法且三个详情字段不得部分出现。已离岗贡献者沿用 `Project.contributor_snapshots` 中离岗时冻结的完整详情，旧快照缺详情时不补猜。系列来源链为 `OfferSnapshot.ip_id → Project.ip_id → WorkRecord.ip_id → Archive.series`；`completed/deadline/company_closed` 交付结算与 WorkRecord 同次原子写入系列，`aborted` 保留 WorkRecord 但不写系列。首次交付冻结系列标题，后续同 IP 交付只追加 `works` 并更新 `last_week`；不同 IP 不按标题合并。`finance_summary.profit = contract_received - contract_refund + commercial_share + success_reward - investment_paid - total_costs`，不重复扣除已计入 `costs.penalty` 的扣罚。
+**Archive 当前冻结口径**：`WorkRecord` 有 32 个必填根字段；M4 新结算可再成组出现 `commercial_allocations/fixed_prelaunch_cost/fixed_prelaunch_cost_paid/fixed_prelaunch_cost_waived` 四个可选根字段，旧 Archive 保持 32 字段。根字段及嵌套 `quality/channel_breakdown/finance_summary/episodes/team` 形状以 `docs/v4-contract-shape.json` 与 `docs/canon/DATA_DICTIONARY_V4.md` §3.9 为准。`team[]` 必填 `{id,name,role}`；新记录可同时携带 `{employment,abilities,is_supervisor}`，其中 `abilities` 为七维能力、`is_supervisor` 表示曾任或当前监督，旧三字段记录合法且三个详情字段不得部分出现。已离岗贡献者沿用 `Project.contributor_snapshots` 中离岗时冻结的完整详情，旧快照缺详情时不补猜。系列来源链为 `OfferSnapshot.ip_id → Project.ip_id → WorkRecord.ip_id → Archive.series`；`completed/deadline/company_closed` 交付结算与 WorkRecord 同次原子写入系列，`aborted` 保留 WorkRecord 但不写系列。首次交付冻结系列标题，后续同 IP 交付只追加 `works` 并更新 `last_week`；不同 IP 不按标题合并。`finance_summary.profit = contract_received - contract_refund + commercial_share + success_reward - investment_paid - total_costs`，不重复扣除已计入 `costs.penalty` 的扣罚。
 
 ---
 
@@ -304,7 +315,7 @@ PASS  HO-12  监督人员切换项目但当周无产出，不产生团队级损�
 
 ## 10. 蓝图契约
 
-- 规范：[BLUEPRINT_SPEC.md](BLUEPRINT_SPEC.md)；样例：[blueprints/tv_standard.blueprint.json](blueprints/tv_standard.blueprint.json)、[blueprints/tv_medium.blueprint.json](blueprints/tv_medium.blueprint.json)。
+- 规范：[BLUEPRINT_SPEC.md](BLUEPRINT_SPEC.md)；样例：[blueprints/tv_standard.blueprint.json](../blueprints/tv_standard.blueprint.json)、[blueprints/tv_medium.blueprint.json](../blueprints/tv_medium.blueprint.json)。
 - 校验：`npm run validate:blueprint`，逐份检查结构、六阶段覆盖、门槛存在性、依赖可解析、无环、可达性、量级。
 
 ```text
@@ -360,7 +371,7 @@ npm run validate:handover
 
 | 交付 | 状态 | 证据 |
 | --- | --- | --- |
-| 制作蓝图规范 | ✅ | `docs/BLUEPRINT_SPEC.md` |
+| 制作蓝图规范 | ✅ | `docs/canon/BLUEPRINT_SPEC.md` |
 | 蓝图样例（10 集 / 125 项；12 集 / 149 项） | ✅ | `docs/blueprints/tv_standard.blueprint.json`、`docs/blueprints/tv_medium.blueprint.json` |
 | 蓝图校验器 + 运行记录 | ✅ | `scripts/validate-blueprint.mjs`、§10 |
 | 工作项级磨合用例 + 运行记录 | ✅ | `docs/fixtures/handover_cases.json`、§9 |
@@ -371,7 +382,7 @@ npm run validate:handover
 | 存档版本拒绝策略 | ✅ | §8 |
 | 实现代码 | ⛔ 不在 M0 范围 | M1 起 |
 
-**M0 冻结后，M1 可以开始**：M1 的目标是“能跑一周”，实现 v4 状态骨架、校验、核心规则内核、坐标式随机与最小周结算。状态结构从第一天采用多项目形状（`works[]`）；M1 只用单项目纵向切片验证一周，不得实现成单项目架构。单项目从立项到交付的完整链路属于 M2。阶段出口标准见 [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md)。M1 不得为了实现便利擅自改动 §4 的 29 条不变式与 §5 的 24 个命令语义；如发现缺陷、遗漏或必须调整的契约，仍可按 §13 的变更分级与审批流程修补，不得绕过流程直接改变。
+**M0 冻结后，M1 可以开始**：M1 的目标是“能跑一周”，实现 v4 状态骨架、校验、核心规则内核、坐标式随机与最小周结算。状态结构从第一天采用多项目形状（`works[]`）；M1 只用单项目纵向切片验证一周，不得实现成单项目架构。单项目从立项到交付的完整链路属于 M2。阶段出口标准见 [DEVELOPMENT_ROADMAP.md](../plans/DEVELOPMENT_ROADMAP.md)。M1 不得为了实现便利擅自改动 §4 的 29 条不变式与 §5 的 24 个命令语义；如发现缺陷、遗漏或必须调整的契约，仍可按 §13 的变更分级与审批流程修补，不得绕过流程直接改变。
 
 ---
 
@@ -433,7 +444,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 
 ## 14. 2026-11-25 规则补充修订（不改变 v4 根版本）
 
-本节是对冻结基线的正式增补。玩法权威来源为 [DECISION_LOG.md](DECISION_LOG.md)；本节将其已确认语义落实到 v4 工程契约。若本节与旧表格冲突，以本节修订后的语义为准。
+本节是对冻结基线的正式增补。玩法权威来源为 [DECISION_LOG.md](../decisions/DECISION_LOG.md)；本节将其已确认语义落实到 v4 工程契约。若本节与旧表格冲突，以本节修订后的语义为准。
 
 ### 14.1 事件状态与仲裁（覆盖旧 INV-23）
 
@@ -562,7 +573,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 命令 17（`advance_week`）的推进守卫只统计 `viewed=false` 的条目，`INVALID_PHASE` 消息给出未查看条数；已查看未处理事件原样保留在 `events.pending[]` 并可随周推进继续存在。
 - `events.pending[]` 每条必须带 `work_id/event_id/triggered_week/viewed`（INV-23）。`viewed` 缺失按非法输入拒绝，不静默当作未查看，避免旧形状存档被默认值放行推进。
 - 同一事件选项的 `cost` 与 `funds` 效果在同周产生多条流水时，账本条目 id 必须互不相同（INV-02）；事件强制支出以当前余额封顶，不得让现金转负。
-- 本条登记已实现语义：内容卡 `expires_weeks` 允许 0..8；非 0 卡必须为负面事件并带 `abandon`，运行时以该冻结快照作为默认消极/保守分支。触发周计入期限，`expires_week = triggered_week + expires_weeks - 1`；仅已查看事件在阶段 7 到期处理，自动支出按当前现金封顶，只移除目标 `(work_id,event_id)`。§14.11 的升级规则已由 DEC-EVENT-003 冻结：首次超时执行轻罚并升级一次，沿用原事件身份替换 pending，标记已升级，升级后期限固定2周；二次超时自动执行升级事件预设的强制处理/硬罚并移除 pending，不采用双倍处罚。内容字段与 PendingEvent 快照已按 #13/#53/#49 对齐并落地：`timeout_option_id` / `escalated` / `escalation` 三字段随 pending 持久化，旧存档缺字段按「无升级」处理；合法升级配置在加载期放行，非法配置整卡拒绝。运行时语义与对账见 `docs/EVENT_ESCALATION.md`。
+- 本条登记已实现语义：内容卡 `expires_weeks` 允许 0..8；非 0 卡必须为负面事件并带 `abandon`，运行时以该冻结快照作为默认消极/保守分支。触发周计入期限，`expires_week = triggered_week + expires_weeks - 1`；仅已查看事件在阶段 7 到期处理，自动支出按当前现金封顶，只移除目标 `(work_id,event_id)`。§14.11 的升级规则已由 DEC-EVENT-003 冻结：首次超时执行轻罚并升级一次，沿用原事件身份替换 pending，标记已升级，升级后期限固定2周；二次超时自动执行升级事件预设的强制处理/硬罚并移除 pending，不采用双倍处罚。内容字段与 PendingEvent 快照已按 #13/#53/#49 对齐并落地：`timeout_option_id` / `escalated` / `escalation` 三字段随 pending 持久化，旧存档缺字段按「无升级」处理；合法升级配置在加载期放行，非法配置整卡拒绝。运行时语义与对账见 `docs/canon/events/EVENT_ESCALATION.md`。
 
 ### 14.13 Q3 招聘池与 Q4 定金锁定的字段契约（2026-11-25，依 #53 裁决）
 
@@ -838,7 +849,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 
 #### 14.20 2026-12-02 员工系统七维目标契约（DEC-STAFF-011）
 
-本节是员工系统目标 Schema 与迁移契约，覆盖 §3 中旧六维能力键、旧单能力工作项字段语义、旧监督资格双门槛，以及 §14.16 中相冲突的六维工作项/监督计算规则。玩法权威见 [DECISION_LOG.md](DECISION_LOG.md) DEC-STAFF-011；完整定义见 [员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)。
+本节是员工系统目标 Schema 与迁移契约，覆盖 §3 中旧六维能力键、旧单能力工作项字段语义、旧监督资格双门槛，以及 §14.16 中相冲突的六维工作项/监督计算规则。玩法权威见 [DECISION_LOG.md](../decisions/DECISION_LOG.md) DEC-STAFF-011；完整定义见 [员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)。
 
 **七维能力字段**
 - `Staff.abilities`、`Staff.potential`、`Staff.revealed_potential` 均固定使用七键：`planning/direction/original_art/animation/photography/sound/coordination`。

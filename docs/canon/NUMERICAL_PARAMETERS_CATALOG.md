@@ -1,9 +1,20 @@
+---
+title: "数值参数总清单与标定查阅索引"
+kind: canon
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-numerical-parameters-catalog
+supersedes: []
+superseded_by: []
+---
+
 # 数值参数总清单与标定查阅索引
 
 > 状态：数值工作盘点清单，不是新的玩法决策或数值定稿。  
 > 建立日期：2026-11-25  
 > 适用范围：首版 v4 全部需要填写、计算、配置、抽样或验证的数值。  
-> 维护原则：玩法规则以 [DECISION_LOG.md](DECISION_LOG.md) 为准；本文件只盘点数值对象、类型、状态和决策前应查阅的文件。不得因为本文件列出某个数值，就推断该机制已实现或该数值已获批准。
+> 维护原则：玩法规则以 [DECISION_LOG.md](../decisions/DECISION_LOG.md) 为准；本文件只盘点数值对象、类型、状态和决策前应查阅的文件。不得因为本文件列出某个数值，就推断该机制已实现或该数值已获批准。
 > **员工系统专项状态（2026-12-02）：** 本清单中原有六维能力、旧监督阈值、旧成长倍率和旧单能力映射均为历史参数/旧运行时输入，不是七维系统的现行参数。员工系统新规则见 DEC-STAFF-011 与 [员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)；具体权重、阈值、曲线仍按该基线列明的 M7 待标定项处理。
 
 > 四层数值锚点中与现行决策无冲突的已确认规则汇总见 [NUMERICAL_ANCHORS_BASELINE_2026-11-25.md](NUMERICAL_ANCHORS_BASELINE_2026-11-25.md)。该文件不新增规则或冻结待标定参数。
@@ -22,10 +33,10 @@
 
 ### 决定数字前的查阅原则
 
-1. **先查正式规则**：[DECISION_LOG.md](DECISION_LOG.md)。确认该数字是已冻结常量、待标定参数，还是已经被后续决策覆盖。
+1. **先查正式规则**：[DECISION_LOG.md](../decisions/DECISION_LOG.md)。确认该数字是已冻结常量、待标定参数，还是已经被后续决策覆盖。
 2. **再查规则如何进入系统**：[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)。确认公式的输入、输出、单位、字段所有权、命令时序、不变式和财务归属。
-3. **再查样例与当前实现**：[BLUEPRINT_SPEC.md](BLUEPRINT_SPEC.md)、[blueprints/tv_standard.blueprint.json](blueprints/tv_standard.blueprint.json)、[M1_RUNTIME_SLICE.md](M1_RUNTIME_SLICE.md) 及对应 v4 源码、测试。区分目标规则与临时占位值。
-4. **最后查研究和模拟证据**：[DESIGN_BACKLOG_2026-11-25.md](DESIGN_BACKLOG_2026-11-25.md)、相关系统审计、行业研究和实验报告。它们用于提供候选范围和证据，不得覆盖正式决策。
+3. **再查样例与当前实现**：[BLUEPRINT_SPEC.md](BLUEPRINT_SPEC.md)、[blueprints/tv_standard.blueprint.json](../blueprints/tv_standard.blueprint.json)、[M1_RUNTIME_SLICE.md](../plans/M1_RUNTIME_SLICE.md) 及对应 v4 源码、测试。区分目标规则与临时占位值。
+4. **最后查研究和模拟证据**：[DESIGN_BACKLOG_2026-11-25.md](../status/DESIGN_BACKLOG_2026-11-25.md)、相关系统审计、行业研究和实验报告。它们用于提供候选范围和证据，不得覆盖正式决策。
 5. 发现资料冲突时，以 DECISION_LOG 的现行决策为准；若确实需要改变已确认数字或规则，按 [ENGINEERING_CHANGE_GOVERNANCE.md](ENGINEERING_CHANGE_GOVERNANCE.md) 和 DECISION_LOG 的决策变更流程处理。
 
 ### 数值类型说明
@@ -47,22 +58,22 @@
 
 | 数值项 | 需要确定的内容 | 状态 | 决定前应查阅 |
 |---|---|---|---|
-| 公司经营总周期 | 总周数、年度换算 | **已确认**：520 周、10 年 | [DECISION_LOG](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) |
-| 单周时间步 | 周结算的推进单位 | **已确认**：每次推进 1 周 | [DECISION_LOG](DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md) |
-| 项目制作周期 | 各规模、题材、目标质量的制作周数 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[蓝图规范](BLUEPRINT_SPEC.md)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
-| 合同期限 | 不同企划的合同死线、交付日期 | **待标定 / 内容实例值** | [DECISION_LOG](DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
-| 不同作品规模的集数 | TV、短篇、OVA、剧场版等集数范围 | **已确认**：TV-小/中/大为 10/12/16 集；短篇小/中/大为 4/6/8 集；OVA 小/中/大为 1/2/3 集；剧场版独立建模、不折算集数 | [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](blueprints/tv_standard.blueprint.json)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
-| 公共制作工作项数量 | 不同蓝图的公共制作项数量和拆分粒度 | **待细化 / 临时样例** | [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](blueprints/tv_standard.blueprint.json)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) |
-| 单集工作项数量 | 六阶段下各工作项数量及拆分粒度 | **待细化 / 临时样例** | [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](blueprints/tv_standard.blueprint.json) |
-| 核心员工编制上限 | 设施扩建等级允许的核心员工人数 | **部分确认**：开局 4 人；首部作品后暂定免费升至 8 人，后续 8→12→16→20→24→30；只统计核心员工、不含临时工。升级费用、维护费与精确触发时点待标定 | [DECISION_LOG](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#63 产能](https://github.com/zhengmin486/anime-production-committee/issues/63) |
-| 同时经营项目数 | 是否存在项目槽位硬上限 | **已确认**：不设置固定项目数上限 | [DECISION_LOG](DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md) |
-| 市场企划槽位 | 固定槽位与最低可承接数 | **已确认**：固定 4 槽、初始生成 4 个、至少 2 个可立即承接 | [DECISION_LOG](DECISION_LOG.md) DEC-MARKET-001、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59) |
-| 市场每周刷新数量 | 空槽补位与旧企划保留 | **规则已确认**：每周只补空槽至 4，存活/锁定企划保留；供给权重与个体参数待 M7 标定 | [DECISION_LOG](DECISION_LOG.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59) |
-| 招聘候选展示槽 | 展示槽数与系统边界 | **已确认**：固定 4 个候选人展示槽，与企划市场独立；具体轮换/补位与冷却重现参数待实现和 M7 标定 | [DECISION_LOG](DECISION_LOG.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#118](https://github.com/zhengmin486/anime-production-committee/pull/118) |
-| 招聘候选池容量 | 普通候选池人数、每周轮换人数 | **待标定**；不得与四个展示槽混为企划槽 | [DECISION_LOG](DECISION_LOG.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59) |
-| 外派机会容量 | 每次市场刷新出现的外派机会数 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59) |
+| 公司经营总周期 | 总周数、年度换算 | **已确认**：520 周、10 年 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) |
+| 单周时间步 | 周结算的推进单位 | **已确认**：每次推进 1 周 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md) |
+| 项目制作周期 | 各规模、题材、目标质量的制作周数 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[蓝图规范](BLUEPRINT_SPEC.md)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
+| 合同期限 | 不同企划的合同死线、交付日期 | **待标定 / 内容实例值** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
+| 不同作品规模的集数 | TV、短篇、OVA、剧场版等集数范围 | **已确认**：TV-小/中/大为 10/12/16 集；短篇小/中/大为 4/6/8 集；OVA 小/中/大为 1/2/3 集；剧场版独立建模、不折算集数 | [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](../blueprints/tv_standard.blueprint.json)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
+| 公共制作工作项数量 | 不同蓝图的公共制作项数量和拆分粒度 | **待细化 / 临时样例** | [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](../blueprints/tv_standard.blueprint.json)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) |
+| 单集工作项数量 | 六阶段下各工作项数量及拆分粒度 | **待细化 / 临时样例** | [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](../blueprints/tv_standard.blueprint.json) |
+| 核心员工编制上限 | 设施扩建等级允许的核心员工人数 | **部分确认**：开局 4 人；首部作品后暂定免费升至 8 人，后续 8→12→16→20→24→30；只统计核心员工、不含临时工。升级费用、维护费与精确触发时点待标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#63 产能](https://github.com/zhengmin486/anime-production-committee/issues/63) |
+| 同时经营项目数 | 是否存在项目槽位硬上限 | **已确认**：不设置固定项目数上限 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md) |
+| 市场企划槽位 | 固定槽位与最低可承接数 | **已确认**：固定 4 槽、初始生成 4 个、至少 2 个可立即承接 | [DECISION_LOG](../decisions/DECISION_LOG.md) DEC-MARKET-001、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59) |
+| 市场每周刷新数量 | 空槽补位与旧企划保留 | **规则已确认**：每周只补空槽至 4，存活/锁定企划保留；供给权重与个体参数待 M7 标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59) |
+| 招聘候选展示槽 | 展示槽数与系统边界 | **已确认**：固定 4 个候选人展示槽，与企划市场独立；具体轮换/补位与冷却重现参数待实现和 M7 标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#118](https://github.com/zhengmin486/anime-production-committee/pull/118) |
+| 招聘候选池容量 | 普通候选池人数、每周轮换人数 | **待标定**；不得与四个展示槽混为企划槽 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59) |
+| 外派机会容量 | 每次市场刷新出现的外派机会数 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59) |
 | 供应商目录规模 | 初始供应商数量、解锁数量与分布 | **待标定 / 内容实例值** | [M0 契约](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
-| 事件内容容量 | 事件卡数量、每类事件样本数量 | **内容工作，不等同于触发概率** | [事件模块设计](EVENT_MODULE_DESIGN.md)、[事件内容指南](EVENT_CONTENT_GUIDE.md) |
+| 事件内容容量 | 事件卡数量、每类事件样本数量 | **内容工作，不等同于触发概率** | [事件模块设计](events/EVENT_MODULE_DESIGN.md)、[事件内容指南](events/EVENT_CONTENT_GUIDE.md) |
 
 ---
 
@@ -72,16 +83,16 @@
 
 | 数值项 | 需要确定的内容 | 状态 | 决定前应查阅 |
 |---|---|---|---|
-| 六项专业能力范围 | planning、direction、drawing、animation、management、postproduction 的数值范围 | **已确认**：0–100 | [DECISION_LOG](DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
-| 八种基础职业 | 作画、演出、脚本、摄影、监督、音乐、声优、美术 | **已确认**：8 类 | [DECISION_LOG](DECISION_LOG.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
-| 职业—能力映射 | 每种职业的主能力、副能力以及能力分布 | **待细化 / 待标定** | [DECISION_LOG](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
-| 职业—工作项映射 | 每种工作项允许哪些主责职业和协力职业 | **待细化** | [DECISION_LOG](DECISION_LOG.md)、[蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](blueprints/tv_standard.blueprint.json)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
-| 初始能力分布 | 不同职业员工的能力起点、范围、偏科程度 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
-| 副能力分布 | 多面手、专才和复合能力员工的比例及能力差异 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
-| 潜力上限分布 | 各能力独立 potential_cap 的生成范围与职业差异 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 潜力展示档位 | 综合潜力档位/区间如何映射到各能力潜力 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 候选人的初始薪资 | 能力、职业、潜力、特性和雇佣形态对应的报酬 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
-| 合作方关系值范围 | relationship 的取值范围 | **已确认**：0–100 | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DECISION_LOG](DECISION_LOG.md) |
+| 六项专业能力范围 | planning、direction、drawing、animation、management、postproduction 的数值范围 | **已确认**：0–100 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
+| 八种基础职业 | 作画、演出、脚本、摄影、监督、音乐、声优、美术 | **已确认**：8 类 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
+| 职业—能力映射 | 每种职业的主能力、副能力以及能力分布 | **待细化 / 待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
+| 职业—工作项映射 | 每种工作项允许哪些主责职业和协力职业 | **待细化** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](../blueprints/tv_standard.blueprint.json)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
+| 初始能力分布 | 不同职业员工的能力起点、范围、偏科程度 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
+| 副能力分布 | 多面手、专才和复合能力员工的比例及能力差异 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
+| 潜力上限分布 | 各能力独立 potential_cap 的生成范围与职业差异 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 潜力展示档位 | 综合潜力档位/区间如何映射到各能力潜力 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 候选人的初始薪资 | 能力、职业、潜力、特性和雇佣形态对应的报酬 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
+| 合作方关系值范围 | relationship 的取值范围 | **已确认**：0–100 | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DECISION_LOG](../decisions/DECISION_LOG.md) |
 
 ### 3.2 职业适配和监督资格
 
@@ -105,7 +116,7 @@
 - 代理能力并列时的候选排序属于确定性工程规则，按稳定员工 ID 顺序，不做随机抽取。
 - 监督缺位停工时该项目本周制作进度为零，属于规则边界，不是可调平衡参数。
 
-**参考文件：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55)。
+**参考文件：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55)。
 
 ---
 
@@ -113,20 +124,20 @@
 
 | 数值项 | 需要确定的内容 | 状态 | 决定前应查阅 |
 |---|---|---|---|
-| 主责经验系数 | 有效主责产出对应的经验倍率 | **已确认**：100% | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 协力经验系数 | 有效协力产出对应的经验倍率 | **已确认**：60% | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 外派经验系数 | 外派实际参与工作带来的对应能力经验 | **临时参考**：常规产出的 50% | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 基础经验增量 | 每点有效产出或每周工作如何转化为经验 | **首版候选接入**：每个有正产出的活跃制作周主责 1.0 EXP、协力 0.6 EXP；内部以 0.1 EXP 整数存储；仍待 M7 标定 | [DECISION_LOG](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 能力升级阈值 | 不同能力值升 1 点分别需要多少经验 | **首版候选接入**：能力 <30 为 1.0 EXP；30–59 为 1.0→1.6；60–74 为 3.5→6.5；75–89 为 10→20；90–99 为 25→45（整数插值，单位 EXP） | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 分段成长曲线 | 新手、骨干、大师阶段的经验成本函数 | **已确认分段方向**：低于 40、40–69、70 及以上；首版按 #54 的 520 周候选成本接入，边界取 30/60/75/90，仍待 M7 标定 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 经验溢出处理 | 一周跨越多个升级阈值时的经验扣除和剩余经验 | **规则已确认**；整数和舍入细节待细化 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 潜力揭示节奏 | 完整交付作品数、接近潜力上限时的揭示条件 | **方向已确认**：完整交付 1–2 部作品可逐步揭示；当前假设为周结算 `potential - ability ≤ 5` 时揭示，非中止/非强制完整交付每名实际核心贡献者（含监督）再揭示一维，按能力数组顺序取首个未揭示维度；跨作品计数尚未实现 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 带新加速 | 带新加速型特性对新人的经验倍率 | **临时参考**：135% | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
-| 监督专项经验 | 实际履职带来的 direction、management 经验 | **规则已确认**：项目实际正产出且监督为核心员工时获得；当前按主责 1.0 EXP/周接入，空挂不成长，倍率待标定 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 成长触顶后的处理 | 单项能力触顶是否停止累计经验、其他能力是否继续成长 | **规则已确认**；实现细节核验 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 老搭档磨合减免 | 共同成功交付 A 级以上作品的关键主创带来的减免值 | **待标定**；受普通磨合总减免上限约束 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#57 加班/状态](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 代表作履历背书 | A/S 级委员会作品署名对谈判或伙伴匹配的权重 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60) |
-| 后天领悟特性数量 | 员工里程碑后可领悟的特性上限 | **已确认**：至多 2 个 | [DECISION_LOG](DECISION_LOG.md)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
+| 主责经验系数 | 有效主责产出对应的经验倍率 | **已确认**：100% | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 协力经验系数 | 有效协力产出对应的经验倍率 | **已确认**：60% | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 外派经验系数 | 外派实际参与工作带来的对应能力经验 | **临时参考**：常规产出的 50% | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 基础经验增量 | 每点有效产出或每周工作如何转化为经验 | **首版候选接入**：每个有正产出的活跃制作周主责 1.0 EXP、协力 0.6 EXP；内部以 0.1 EXP 整数存储；仍待 M7 标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 能力升级阈值 | 不同能力值升 1 点分别需要多少经验 | **首版候选接入**：能力 <30 为 1.0 EXP；30–59 为 1.0→1.6；60–74 为 3.5→6.5；75–89 为 10→20；90–99 为 25→45（整数插值，单位 EXP） | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 分段成长曲线 | 新手、骨干、大师阶段的经验成本函数 | **已确认分段方向**：低于 40、40–69、70 及以上；首版按 #54 的 520 周候选成本接入，边界取 30/60/75/90，仍待 M7 标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 经验溢出处理 | 一周跨越多个升级阈值时的经验扣除和剩余经验 | **规则已确认**；整数和舍入细节待细化 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 潜力揭示节奏 | 完整交付作品数、接近潜力上限时的揭示条件 | **方向已确认**：完整交付 1–2 部作品可逐步揭示；当前假设为周结算 `potential - ability ≤ 5` 时揭示，非中止/非强制完整交付每名实际核心贡献者（含监督）再揭示一维，按能力数组顺序取首个未揭示维度；跨作品计数尚未实现 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 带新加速 | 带新加速型特性对新人的经验倍率 | **临时参考**：135% | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
+| 监督专项经验 | 实际履职带来的 direction、management 经验 | **规则已确认**：项目实际正产出且监督为核心员工时获得；当前按主责 1.0 EXP/周接入，空挂不成长，倍率待标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 成长触顶后的处理 | 单项能力触顶是否停止累计经验、其他能力是否继续成长 | **规则已确认**；实现细节核验 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 老搭档磨合减免 | 共同成功交付 A 级以上作品的关键主创带来的减免值 | **待标定**；受普通磨合总减免上限约束 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#57 加班/状态](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 代表作履历背书 | A/S 级委员会作品署名对谈判或伙伴匹配的权重 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60) |
+| 后天领悟特性数量 | 员工里程碑后可领悟的特性上限 | **已确认**：至多 2 个 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
 
 ---
 
@@ -136,28 +147,28 @@
 |---|---|---|---|
 | 疲劳取值范围 | 疲劳状态的上下限 | **已确认**：0–100 | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M0 契约](M0_CONTRACT_FREEZE.md) |
 | 士气取值范围 | 士气状态的上下限 | **已确认**：0–100 | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M0 契约](M0_CONTRACT_FREEZE.md) |
-| 正常工作疲劳增长 | 有产出一周增加多少疲劳 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[M1 临时公式](M1_RUNTIME_SLICE.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 无产出疲劳恢复 | 待命、休息一周降低多少疲劳 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[M1 临时公式](M1_RUNTIME_SLICE.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 外派疲劳倍率 | 外派工作比普通工作增加多少疲劳 | **临时参考**：1.15 倍 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 加班疲劳增量 | 不同加班强度对疲劳的额外影响 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 疲劳对产能的影响 | 疲劳值到产能倍率的映射 | **待标定** | [M1 临时公式](M1_RUNTIME_SLICE.md)、[v4 内核](../packages/game-core/src/v4/kernel.cpp)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 士气变化 | 工作、待命、休息对士气的增减 | **待标定** | [M1 临时公式](M1_RUNTIME_SLICE.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 士气对产能的影响 | 士气值到产能倍率的映射 | **待标定** | [M1 临时公式](M1_RUNTIME_SLICE.md)、[v4 内核](../packages/game-core/src/v4/kernel.cpp) |
-| 黄灯阈值 | 疲劳或士气何时进入轻提醒 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[事件/提醒规则](DECISION_LOG.md) |
-| 红灯阈值 | 进入强制休养状态的条件 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 红灯休养期 | 强制休养持续几周 | **临时参考**：1–2 周；须核对现行规则 | [DESIGN_BACKLOG](DESIGN_BACKLOG_2026-11-25.md)、[DECISION_LOG](DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 限时事件有效期 | 事件从触发周起可响应的周数 | **待标定**；触发当周计入，阶段 7 末到期 | [DECISION_LOG](DECISION_LOG.md)、事件模块设计 |
-| 关键事件升级门槛 | 哪些事件可配置一次超时升级 | **待标定/内容配置**；最多一次 | [DECISION_LOG](DECISION_LOG.md)、事件内容指南 |
-| 超时默认分支效果 | 普通事件首次超时自动执行的保守/消极分支效果 | **逐事件配置**；不得统一假设同一惩罚 | [DECISION_LOG](DECISION_LOG.md)、事件内容指南 |
-| 升级事件违约惩罚 | 升级后再次超时触发的硬性违约效果 | **逐事件配置/待标定** | [DECISION_LOG](DECISION_LOG.md)、事件内容指南 |
-| 普通员工磨合损失 | 接手他人已开工工作项时，一次性扣除的产出比例 | **待标定** | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M1 临时公式](M1_RUNTIME_SLICE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
-| 监督换项目损失 | 监督人员切换项目时的团队级产能损失 | **待标定** | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M1 临时公式](M1_RUNTIME_SLICE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
+| 正常工作疲劳增长 | 有产出一周增加多少疲劳 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 无产出疲劳恢复 | 待命、休息一周降低多少疲劳 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 外派疲劳倍率 | 外派工作比普通工作增加多少疲劳 | **临时参考**：1.15 倍 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 加班疲劳增量 | 不同加班强度对疲劳的额外影响 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 疲劳对产能的影响 | 疲劳值到产能倍率的映射 | **待标定** | [M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 士气变化 | 工作、待命、休息对士气的增减 | **待标定** | [M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 士气对产能的影响 | 士气值到产能倍率的映射 | **待标定** | [M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp) |
+| 黄灯阈值 | 疲劳或士气何时进入轻提醒 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[事件/提醒规则](../decisions/DECISION_LOG.md) |
+| 红灯阈值 | 进入强制休养状态的条件 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 红灯休养期 | 强制休养持续几周 | **临时参考**：1–2 周；须核对现行规则 | [DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 限时事件有效期 | 事件从触发周起可响应的周数 | **待标定**；触发当周计入，阶段 7 末到期 | [DECISION_LOG](../decisions/DECISION_LOG.md)、事件模块设计 |
+| 关键事件升级门槛 | 哪些事件可配置一次超时升级 | **待标定/内容配置**；最多一次 | [DECISION_LOG](../decisions/DECISION_LOG.md)、事件内容指南 |
+| 超时默认分支效果 | 普通事件首次超时自动执行的保守/消极分支效果 | **逐事件配置**；不得统一假设同一惩罚 | [DECISION_LOG](../decisions/DECISION_LOG.md)、事件内容指南 |
+| 升级事件违约惩罚 | 升级后再次超时触发的硬性违约效果 | **逐事件配置/待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、事件内容指南 |
+| 普通员工磨合损失 | 接手他人已开工工作项时，一次性扣除的产出比例 | **待标定** | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
+| 监督换项目损失 | 监督人员切换项目时的团队级产能损失 | **待标定** | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
 | management 磨合减免 | management 能力如何缩放普通人员磨合损失 | **待标定** | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
-| 团队润滑特性减免 | 团队润滑型特性带来的磨合减免 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
-| 磨合总减免上限 | management、团队特性、老搭档减免的合计上限 | **已确认**：普通人员磨合合计最多减免 50% | [DECISION_LOG](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) |
-| 外派收入 | 外派一周为公司带来多少现金 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
-| 外派经验 | 外派工作对应的能力经验增量 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 外派持续时间 | 每个外派机会的合同周数 | **临时参考**：约 1–2 周 | [DESIGN_BACKLOG](DESIGN_BACKLOG_2026-11-25.md)、[DECISION_LOG](DECISION_LOG.md) |
+| 团队润滑特性减免 | 团队润滑型特性带来的磨合减免 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
+| 磨合总减免上限 | management、团队特性、老搭档减免的合计上限 | **已确认**：普通人员磨合合计最多减免 50% | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) |
+| 外派收入 | 外派一周为公司带来多少现金 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
+| 外派经验 | 外派工作对应的能力经验增量 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 外派持续时间 | 每个外派机会的合同周数 | **临时参考**：约 1–2 周 | [DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[DECISION_LOG](../decisions/DECISION_LOG.md) |
 
 **M5 当前成长口径（ASSUMPTION，2026-11-28）**：
 
@@ -193,7 +204,7 @@
 
 **已确认边界：** 立项时只检查监督、脚本主责、作画主责三人；锁定单一主相性，不叠加多个相性。资料库设施与主创相性正交。特性效果不得越过自身作用对象，擅自变成全局加成。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[事件模块设计](EVENT_MODULE_DESIGN.md)、[事件内容指南](EVENT_CONTENT_GUIDE.md)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[事件模块设计](events/EVENT_MODULE_DESIGN.md)、[事件内容指南](events/EVENT_CONTENT_GUIDE.md)。
 
 ---
 
@@ -217,7 +228,7 @@
 - 公共制作工作量在项目总工作量中的占比。
 - 不同蓝图的总工作量、阶段工作量和依赖图可达性。
 
-**决定前应查阅：** [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](blueprints/tv_standard.blueprint.json)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M1 运行切片](M1_RUNTIME_SLICE.md)、[v4 内核声明](../packages/game-core/include/apc/v4/kernel.hpp)、[v4 内核实现](../packages/game-core/src/v4/kernel.cpp)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55)。
+**决定前应查阅：** [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](../blueprints/tv_standard.blueprint.json)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、[v4 内核声明](../../packages/game-core/include/apc/v4/kernel.hpp)、[v4 内核实现](../../packages/game-core/src/v4/kernel.cpp)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55)。
 
 ### 7.2 质量样本、聚合与作品评价
 
@@ -239,7 +250,7 @@
 - 强制交付完成度对最终评价的修正。
 - 质量下限、质量封顶、质量上限及异常值处理。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)、[M1 运行切片](M1_RUNTIME_SLICE.md)、[v4 内核实现](../packages/game-core/src/v4/kernel.cpp)、[v4 内核测试](../scripts/v4.test.mjs)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)、[M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、[v4 内核实现](../../packages/game-core/src/v4/kernel.cpp)、[v4 内核测试](../../scripts/v4.test.mjs)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63)。
 
 ### 7.3 交付、延期和打磨
 
@@ -256,7 +267,7 @@
 - 打磨带来的质量收益区间。
 - 各工作项达到 100% 后是否仍允许继续投入（遵循工作项完成边界）。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](blueprints/tv_standard.blueprint.json)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](../blueprints/tv_standard.blueprint.json)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ---
 
@@ -264,16 +275,16 @@
 
 | 数值项 | 需要确定的内容 | 状态 | 决定前应查阅 |
 |---|---|---|---|
-| 加班产出增益 | 加班后增加多少工作量 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 加班费用 | 加班补贴、按人/周/项目/工作量计费的口径 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
-| 加班疲劳 | 加班强度对应的疲劳增量 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 连续加班惩罚 | 连续加班时额外疲劳、效率或风险幅度 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 加班质量风险 | 疲劳如何影响质量波动或失误风险 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58) |
-| low 投入系数 | 低强度的产能、制作费和疲劳变化 | **临时参考**：M1 0.8 | [M1 运行切片](M1_RUNTIME_SLICE.md)、[v4 内核实现](../packages/game-core/src/v4/kernel.cpp)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
-| standard 投入系数 | 标准强度的产能和成本基准 | **临时参考**：M1 1.0 | [M1 运行切片](M1_RUNTIME_SLICE.md)、[v4 内核实现](../packages/game-core/src/v4/kernel.cpp) |
-| high 投入系数 | 高强度的产能、制作费和疲劳变化 | **临时参考**：M1 1.3 | [M1 运行切片](M1_RUNTIME_SLICE.md)、[v4 内核实现](../packages/game-core/src/v4/kernel.cpp)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 方针取向数值效果 | quality、schedule、cost 是否只有排序作用，是否存在其他数值 | **待验证**；不得凭空叠加隐藏加成 | [DECISION_LOG](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) |
-| 项目内定向系数 | 定向目标是否额外改变产能 | **已确认**：不增加额外系数、不增加费用 | [DECISION_LOG](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) |
+| 加班产出增益 | 加班后增加多少工作量 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 加班费用 | 加班补贴、按人/周/项目/工作量计费的口径 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
+| 加班疲劳 | 加班强度对应的疲劳增量 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 连续加班惩罚 | 连续加班时额外疲劳、效率或风险幅度 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 加班质量风险 | 疲劳如何影响质量波动或失误风险 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58) |
+| low 投入系数 | 低强度的产能、制作费和疲劳变化 | **临时参考**：M1 0.8 | [M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、[v4 内核实现](../../packages/game-core/src/v4/kernel.cpp)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
+| standard 投入系数 | 标准强度的产能和成本基准 | **临时参考**：M1 1.0 | [M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、[v4 内核实现](../../packages/game-core/src/v4/kernel.cpp) |
+| high 投入系数 | 高强度的产能、制作费和疲劳变化 | **临时参考**：M1 1.3 | [M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、[v4 内核实现](../../packages/game-core/src/v4/kernel.cpp)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 方针取向数值效果 | quality、schedule、cost 是否只有排序作用，是否存在其他数值 | **待验证**；不得凭空叠加隐藏加成 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) |
+| 项目内定向系数 | 定向目标是否额外改变产能 | **已确认**：不增加额外系数、不增加费用 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) |
 
 ---
 
@@ -294,7 +305,7 @@
 
 **已确认**：核心员工签约即入职，当周即可分配；签约费立即入账，首周周薪从签约后的下一次周结算起计提。临时员工绑定项目，签约费和周薪均归属合同项目。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ### 9.2 项目直接制作成本
 
@@ -312,7 +323,7 @@
 
 **已确认成本分类**：项目直接制作成本包括核心员工分摊周薪、临时员工签约费及周薪、供应商外包费用、加班溢价；电视服务等项目级商业/档期费用另列；闲置员工工资、公司固定租金和维护费属于公司级成本。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ### 9.3 公司固定成本
 
@@ -328,7 +339,7 @@
 - 固定费用按现行八阶段正常周结算口径计提；当前版本不存在危机周计提规则。
 - 公司规模改变时的费用变化。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M1 运行切片](M1_RUNTIME_SLICE.md)、[#61 公司](https://github.com/zhengmin486/anime-production-committee/issues/61)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、[#61 公司](https://github.com/zhengmin486/anime-production-committee/issues/61)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ### 9.4 经济模型目标指标
 
@@ -336,11 +347,11 @@
 
 | 指标 | 当前目标/讨论范围 | 状态与查阅 |
 |---|---:|---|
-| 标准顺利承制项目直接制作成本 / 制作费 | 65%–75% | **目标区间**；[DECISION_LOG](DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
-| 承制项目制作毛利率 | 25%–35% | **目标区间**；[DECISION_LOG](DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
-| 扣除公司固定开支后项目净现金增长 | 15%–25% | **目标区间**；[DECISION_LOG](DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
-| 表现不佳委员会项目投资本金损失 | 30%–60% | **风险目标范围**；[DECISION_LOG](DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
-| A+/S 级委员会项目目标净收益 | 同规模承制路线净回报的 4–8 倍 | **头部目标，不是保证值**；[DECISION_LOG](DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
+| 标准顺利承制项目直接制作成本 / 制作费 | 65%–75% | **目标区间**；[DECISION_LOG](../decisions/DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
+| 承制项目制作毛利率 | 25%–35% | **目标区间**；[DECISION_LOG](../decisions/DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
+| 扣除公司固定开支后项目净现金增长 | 15%–25% | **目标区间**；[DECISION_LOG](../decisions/DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
+| 表现不佳委员会项目投资本金损失 | 30%–60% | **风险目标范围**；[DECISION_LOG](../decisions/DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
+| A+/S 级委员会项目目标净收益 | 同规模承制路线净回报的 4–8 倍 | **头部目标，不是保证值**；[DECISION_LOG](../decisions/DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
 
 ---
 
@@ -367,7 +378,7 @@
 
 **本节状态：未来候选而非已确认规则。** 危机期限、负现金语义、融资、自救动作与危机周固定成本计提均未纳入当前版本；任何恢复方案必须重新提交规则变更并通过原子性与经济平衡审查。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) 的 Finance/危机章节、[M0 契约](M0_CONTRACT_FREEZE.md)、[#61 公司](https://github.com/zhengmin486/anime-production-committee/issues/61)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) 的 Finance/危机章节、[M0 契约](M0_CONTRACT_FREEZE.md)、[#61 公司](https://github.com/zhengmin486/anime-production-committee/issues/61)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ---
 
@@ -393,7 +404,7 @@
 
 **已确认边界：** 企划市场固定 4 槽、初始生成 4 个，每周只补空槽且至少 2 个可立即承接；未过期企划保留，锁定企划继续占原槽。普通企划有效期等细节应以最新正式决策与 Market 契约为准，不直接照搬历史提案。招聘市场的四个候选人展示槽与企划市场独立。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DESIGN_BACKLOG](DESIGN_BACKLOG_2026-11-25.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)。
 
 ### 11.2 招聘池与 Scout
 
@@ -414,7 +425,7 @@
 
 **已确认边界：** 常规招聘池每周部分轮换；Scout 为付费即时服务，首版每周最多一次，候选人有 1–2 周限时签约窗口；员工提案不成为免费人才生成渠道。具体池容量、概率和费用待标定。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)。
 
 ### 11.3 企划定金锁定
 
@@ -425,7 +436,7 @@
 
 **已冻结：** 普通企划定金 5%、IP 上门企划 10%；DEC-PROD-006 的 TV-小另按 5.5% 分档。计算基数为企划生成时固定的基础立项费用，不随后续预算调整变化。`deposit_rate_permille` 与 `deposit_amount` 是生成时冻结的快照，适用于按矩阵分档的定金，不以统一 5% 覆盖 TV-小。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[DESIGN_BACKLOG](DESIGN_BACKLOG_2026-11-25.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)。
 
 ### 11.4 自主原创企划
 
@@ -438,7 +449,7 @@
 
 **已确认：** 草稿创建与正式开工分两级准入；创建草稿不检查全部投资资金；正式开工时检查全部应付款。草稿开发费金额和扣费时点仍待标定。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[PRODUCT.md](archive/legacy/PRODUCT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[PRODUCT.md](../archive/legacy/PRODUCT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ---
 
@@ -467,7 +478,7 @@
 
 **当前校准基准（非最终平衡值）：** C +550、B +2,400、A +9,000、S +26,000（标准 TV）；正向履约修正 100%/70%/30%；轻扣/重扣/顶格重罚 -1,500/-12,000/-35,000 及四段式倍率。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DESIGN_BACKLOG](DESIGN_BACKLOG_2026-11-25.md)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#61 公司](https://github.com/zhengmin486/anime-production-committee/issues/61)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#61 公司](https://github.com/zhengmin486/anime-production-committee/issues/61)。
 
 ---
 
@@ -475,7 +486,7 @@
 
 | 设施 | 需要标定的数值 | 决定前应查阅 |
 |---|---|---|
-| 休息与保健角 | 建设成本、周维护费、疲劳恢复量、高强度工作耐受加成、触发条件和上限 | [DECISION_LOG](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#62 设施](https://github.com/zhengmin486/anime-production-committee/issues/62) |
+| 休息与保健角 | 建设成本、周维护费、疲劳恢复量、高强度工作耐受加成、触发条件和上限 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#62 设施](https://github.com/zhengmin486/anime-production-committee/issues/62) |
 | 作画工作室扩建 | 建设成本、周维护费、行政/工位摊销降低量、社内作画协同收益和规模适用范围 | 同上 |
 | 创作资料库 | 建设成本、维护费、趋势情报刷新周期、命中概率、质量下限兜底幅度、效率辅助幅度 | 同上、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59) |
 | 社内摄影与合成室 | 建设成本、维护费、每周社内产能、外包替代收益、适用工作项 | 同上、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
@@ -496,7 +507,7 @@
 
 **已确认边界：** 首版六项设施；同类每家公司最多一座；初始设施槽 2 个，办公场地扩容后可扩至 4/6 槽，不设置声望硬门槛；建设期间占槽，升级不额外占槽；设施不垄断基础玩法资格、不形成全员通用百分比加成；建设和升级均为可选长期投资。建设期曾以 2 周作为暂定值，须在设施标定中核定。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DESIGN_BACKLOG](DESIGN_BACKLOG_2026-11-25.md)、[#62 设施](https://github.com/zhengmin486/anime-production-committee/issues/62)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[#62 设施](https://github.com/zhengmin486/anime-production-committee/issues/62)。
 
 ---
 
@@ -548,7 +559,7 @@
 
 **临时参数：** ≥70% 作为 `[M7_TEMP]` 首版候选阈值使用；不是最终冻结值，交由 M7 统一校准。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ---
 
@@ -567,7 +578,7 @@
 | 电视台成员强力播出倍率 | 125% | **已确认** |
 | 购买优质/黄金档倍率 | 130% | **已确认** |
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)。
 
 ### 15.2 六个商业窗口的收入模型
 
@@ -593,7 +604,7 @@
 - 收入随机波动范围和分布。
 - 收入是否存在最低值、封顶或边际递减。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[委员会商业审计](reviews/COMMITTEE_BUSINESS_AUDIT.md)、[行业研究](INDUSTRY_RESEARCH.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)、[#65 IP](https://github.com/zhengmin486/anime-production-committee/issues/65)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[委员会商业审计](../reviews/COMMITTEE_BUSINESS_AUDIT.md)、[行业研究](../research/INDUSTRY_RESEARCH.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)、[#65 IP](https://github.com/zhengmin486/anime-production-committee/issues/65)。
 
 ### 15.3 渠道开放、代理与电视服务
 
@@ -605,7 +616,7 @@
 
 **已确认：** 有委员会对应成员时渠道手续费 0%；无对应成员时按公司声望或该类渠道历史成功合作次数取较高档位：声望≥100 或合作≥1 次为普通代理（45%），声望≥190 或合作≥3 次为优质代理（40%），声望≥350 或合作≥5 次为核心代理（35%）。两项条件均不满足时渠道关闭、收入为 0；合作次数按渠道类型独立累计。电视倍率 100/115/125/130 已冻结。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[委员会商业审计](reviews/COMMITTEE_BUSINESS_AUDIT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[委员会商业审计](../reviews/COMMITTEE_BUSINESS_AUDIT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ### 15.4 委员会中期诉求
 
@@ -620,7 +631,7 @@
 
 **已确认边界：** 仅委员会项目触发，复用项目事件系统；每部委员会作品最多触发 1–2 次；不设置委员会成员投票或独立复杂政治系统。次数具体选择、时间和概率待标定。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[事件模块设计](EVENT_MODULE_DESIGN.md)、[事件内容指南](EVENT_CONTENT_GUIDE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[事件模块设计](events/EVENT_MODULE_DESIGN.md)、[事件内容指南](events/EVENT_CONTENT_GUIDE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ---
 
@@ -642,7 +653,7 @@
 
 **临时参考：** 普通项目约 50% 制作进度或进入播出期后出现；A 级以上可作为质量门槛起点；延期后固定授权款可能保留约 50%–70%；质量不达标时可能降至约 20%–30% 或归零。这些均不是冻结值。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[委员会商业审计](reviews/COMMITTEE_BUSINESS_AUDIT.md)、[事件模块设计](EVENT_MODULE_DESIGN.md)、[事件内容指南](EVENT_CONTENT_GUIDE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[委员会商业审计](../reviews/COMMITTEE_BUSINESS_AUDIT.md)、[事件模块设计](events/EVENT_MODULE_DESIGN.md)、[事件内容指南](events/EVENT_CONTENT_GUIDE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ---
 
@@ -672,7 +683,7 @@
 
 **已确认边界：** 首版保留系列关联字段和前作商业基础继承关系；继承制作质量、评级不允许；不加入系列市场疲劳；独立衍生企划、商品化任务及授权开发不纳入首版。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[PRODUCT.md](archive/legacy/PRODUCT.md)、[行业研究](INDUSTRY_RESEARCH.md)、[#65 IP](https://github.com/zhengmin486/anime-production-committee/issues/65)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[PRODUCT.md](../archive/legacy/PRODUCT.md)、[行业研究](../research/INDUSTRY_RESEARCH.md)、[#65 IP](https://github.com/zhengmin486/anime-production-committee/issues/65)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ---
 
@@ -682,17 +693,17 @@
 
 | 系统 | 需要确定的随机参数 | 决定前应查阅 |
 |---|---|---|
-| 制作工作量 | 每周产出波动、工作量修正范围、随机上下限 | [M1 运行切片](M1_RUNTIME_SLICE.md)、[v4 内核](../packages/game-core/src/v4/kernel.cpp)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
-| 质量 | 随机质量偏移、维度抽取权重、极端结果概率 | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[v4 内核](../packages/game-core/src/v4/kernel.cpp)、[v4 测试](../scripts/v4.test.mjs)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58) |
-| 员工 | 能力、潜力、职业、特性的生成分布 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
-| 招聘 | 高潜力出现率、稀有候选人概率、保底阈值 | [DECISION_LOG](DECISION_LOG.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59) |
-| 市场 | 企划来源、规模、题材、质量、预算的生成权重 | [DECISION_LOG](DECISION_LOG.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59) |
-| 事件 | 事件类别权重、每项目每周触发概率、冷却和触发窗口 | [DECISION_LOG](DECISION_LOG.md)、[事件模块设计](EVENT_MODULE_DESIGN.md)、[事件内容指南](EVENT_CONTENT_GUIDE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58) |
-| 委员会诉求 | 诉求触发概率、时间分布、类型权重 | [DECISION_LOG](DECISION_LOG.md)、[事件内容指南](EVENT_CONTENT_GUIDE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58) |
-| 商业收入 | 各窗口收入波动、热度变化、特殊商业机会概率 | [DECISION_LOG](DECISION_LOG.md)、[委员会商业审计](reviews/COMMITTEE_BUSINESS_AUDIT.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
+| 制作工作量 | 每周产出波动、工作量修正范围、随机上下限 | [M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
+| 质量 | 随机质量偏移、维度抽取权重、极端结果概率 | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp)、[v4 测试](../../scripts/v4.test.mjs)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58) |
+| 员工 | 能力、潜力、职业、特性的生成分布 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
+| 招聘 | 高潜力出现率、稀有候选人概率、保底阈值 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59) |
+| 市场 | 企划来源、规模、题材、质量、预算的生成权重 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59) |
+| 事件 | 事件类别权重、每项目每周触发概率、冷却和触发窗口 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[事件模块设计](events/EVENT_MODULE_DESIGN.md)、[事件内容指南](events/EVENT_CONTENT_GUIDE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58) |
+| 委员会诉求 | 诉求触发概率、时间分布、类型权重 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[事件内容指南](events/EVENT_CONTENT_GUIDE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58) |
+| 商业收入 | 各窗口收入波动、热度变化、特殊商业机会概率 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[委员会商业审计](../reviews/COMMITTEE_BUSINESS_AUDIT.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
 | 供应商 | 可靠性、延期概率、交付失败概率 | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
-| 竞争公司 | 竞争行为、企划竞争概率、竞争项目规模和收入分布 | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DECISION_LOG](DECISION_LOG.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58) |
-| IP | IP 题材、受众、商业潜力、上门企划生成分布 | [行业研究](INDUSTRY_RESEARCH.md)、[#65 IP](https://github.com/zhengmin486/anime-production-committee/issues/65) |
+| 竞争公司 | 竞争行为、企划竞争概率、竞争项目规模和收入分布 | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DECISION_LOG](../decisions/DECISION_LOG.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58) |
+| IP | IP 题材、受众、商业潜力、上门企划生成分布 | [行业研究](../research/INDUSTRY_RESEARCH.md)、[#65 IP](https://github.com/zhengmin486/anime-production-committee/issues/65) |
 
 随机模型还需要明确：
 
@@ -706,7 +717,7 @@
 
 **已确认边界：** 中等随机性；玩家决策影响期望和风险区间；随机结果在周结算揭晓；固定 seed 可复现；不同用途、项目随机流隔离。不得通过数值标定公开未来精确随机结果或破坏回放确定性。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M1 运行切片](M1_RUNTIME_SLICE.md)、[v4 内核](../packages/game-core/src/v4/kernel.cpp)、[v4 测试](../scripts/v4.test.mjs)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp)、[v4 测试](../../scripts/v4.test.mjs)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)。
 
 ---
 
@@ -730,7 +741,7 @@
 
 **内容作者负责表达事件内容、选项与具体效果提案；数值边界和跨模块规则由对应模块与数值标定确认。** 不得在 JSON 卡片中自创未登记效果类型、跨领域状态写入或概率规则。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[事件模块设计](EVENT_MODULE_DESIGN.md)、[事件内容指南](EVENT_CONTENT_GUIDE.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[事件模块设计](events/EVENT_MODULE_DESIGN.md)、[事件内容指南](events/EVENT_CONTENT_GUIDE.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#58 随机性](https://github.com/zhengmin486/anime-production-committee/issues/58)。
 
 ---
 
@@ -754,7 +765,7 @@
 - 计划态预览的随机不确定性区间。
 - 现金安全余量和未来固定费用预测窗口。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#61 公司](https://github.com/zhengmin486/anime-production-committee/issues/61)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#61 公司](https://github.com/zhengmin486/anime-production-committee/issues/61)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63)。
 
 ### 20.2 现金和经营判断锚点
 
@@ -766,7 +777,7 @@
 
 **临时参考：** 现金储备仅覆盖约 4–6 周固定支出时，应呈现等待、外派或调整节奏的判断依据。这是提醒锚点，不是禁止接单的硬门槛。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DESIGN_BACKLOG](DESIGN_BACKLOG_2026-11-25.md)、[#61 公司](https://github.com/zhengmin486/anime-production-committee/issues/61)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[#61 公司](https://github.com/zhengmin486/anime-production-committee/issues/61)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ### 20.3 经营机会密度与试玩指标
 
@@ -780,7 +791,7 @@
 
 这些是 M2/M3 试玩观察指标，不应直接转化为强制弹窗、行动点或每周事件硬上限。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[PRODUCT.md](archive/legacy/PRODUCT.md)、[DESIGN_BACKLOG](DESIGN_BACKLOG_2026-11-25.md)、[M0–M7 路线](DEVELOPMENT_ROADMAP.md)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[PRODUCT.md](../archive/legacy/PRODUCT.md)、[DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[M0–M7 路线](../plans/DEVELOPMENT_ROADMAP.md)。
 
 ### 20.4 UI 展示数字
 
@@ -794,7 +805,7 @@
 
 已确认的展示约束包括：默认高亮最多 1–2 个核心瓶颈；普通可行动线索默认突出 2–3 条，但这只是视觉焦点数量，不是实际事项数量上限；工作明细按需展开。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[PRODUCT.md](archive/legacy/PRODUCT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[前端方向文档 PR #93](https://github.com/zhengmin486/anime-production-committee/pull/93)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[PRODUCT.md](../archive/legacy/PRODUCT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[前端方向文档 PR #93](https://github.com/zhengmin486/anime-production-committee/pull/93)。
 
 ---
 
@@ -837,7 +848,7 @@
 
 终局输入完整性属于工程约束而非数值候选：`reason/weeks/final_funds/net_cash_change/reputation` 必须与当前 Company、Finance 一致且 `company.reputation` 非负，团队聚合和每名核心成员快照必须与当前 Staff、Archive 重算一致；`time_limit` 必须为第 520 周，running 不得携带终局原因，closing/ended 必须携带终局原因，非空 `company_result` 只能存在于 ended 状态。Archive 利润对账与 Finance 流水求和均禁止有符号整数中间溢出/回绕，前端安全整数边界不得反推替代真实 `opening_funds`。
 
-**决定前应查阅：** [DECISION_LOG.md](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md)、[设计建议总清单](DESIGN_BACKLOG_2026-11-25.md)。
+**决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DEVELOPMENT_ROADMAP.md](../plans/DEVELOPMENT_ROADMAP.md)、[设计建议总清单](../status/DESIGN_BACKLOG_2026-11-25.md)。
 
 ---
 
@@ -847,21 +858,21 @@
 
 | 参数 | M1 当前临时值 | 使用位置/核查文件 |
 |---|---:|---|
-| 工序有效能力倍率 | 30≤S≤60：650 + ⌊(S−30)×350/30⌋；S>60：1000 + ⌊(S−60)×300/40⌋ | [DECISION_LOG](DECISION_LOG.md) DEC-STAFF-008、[v4 内核](../packages/game-core/src/v4/kernel.cpp) |
+| 工序有效能力倍率 | 30≤S≤60：650 + ⌊(S−30)×350/30⌋；S>60：1000 + ⌊(S−60)×300/40⌋ | [DECISION_LOG](../decisions/DECISION_LOG.md) DEC-STAFF-008、[v4 内核](../../packages/game-core/src/v4/kernel.cpp) |
 | 工序有效能力 S_eff | ⌊(85×S_primary + 3×Σ其他5维)/100⌋ | 同上 |
-| 工作点换算 | 1 人周 = 70 工作点 | [v4 内核声明](../packages/game-core/include/apc/v4/kernel.hpp) |
-| M1 旧版产能系数（已停用） | 能力 500+5×、士气 600+4×、疲劳 1000−4×、适配 1000/800 | [M1 运行切片](M1_RUNTIME_SLICE.md)（历史记录）；v0.5 起不参与产能计算 |
-| M1 旧版不匹配适配系数 | 800/1000 | [M1 运行切片](M1_RUNTIME_SLICE.md)、[v4 内核](../packages/game-core/src/v4/kernel.cpp)；须与正式主责 100%、协力 60% 规则分开核验 |
-| 质量样本适配偏移 | ±4 | [M1 运行切片](M1_RUNTIME_SLICE.md)、[v4 内核](../packages/game-core/src/v4/kernel.cpp) |
+| 工作点换算 | 1 人周 = 70 工作点 | [v4 内核声明](../../packages/game-core/include/apc/v4/kernel.hpp) |
+| M1 旧版产能系数（已停用） | 能力 500+5×、士气 600+4×、疲劳 1000−4×、适配 1000/800 | [M1 运行切片](../plans/M1_RUNTIME_SLICE.md)（历史记录）；v0.5 起不参与产能计算 |
+| M1 旧版不匹配适配系数 | 800/1000 | [M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp)；须与正式主责 100%、协力 60% 规则分开核验 |
+| 质量样本适配偏移 | ±4 | [M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp) |
 | 质量随机偏移 | -5 至 +5 | 同上 |
 | 质量样本靠拢比例 | 30% | 同上 |
 | 质量传递系数 | 600‰ + 40 | 同上 |
 | 质量维度抽样示例 | 700/300 | 同上 |
-| 普通磨合损失 | 当前 M1 公式/实现中存在 25% 扣减 | [v4 内核](../packages/game-core/src/v4/kernel.cpp)；架构文档和旧 M1 叙述中出现过其他值，必须以正式规则和最新实现审计为准 |
-| 监督切换损失 | 当前 M1 实现 10% | [v4 内核](../packages/game-core/src/v4/kernel.cpp) |
-| 疲劳变化 | 有产出 +8、无产出 -4 | [M1 运行切片](M1_RUNTIME_SLICE.md)、[v4 内核](../packages/game-core/src/v4/kernel.cpp) |
+| 普通磨合损失 | 当前 M1 公式/实现中存在 25% 扣减 | [v4 内核](../../packages/game-core/src/v4/kernel.cpp)；架构文档和旧 M1 叙述中出现过其他值，必须以正式规则和最新实现审计为准 |
+| 监督切换损失 | 当前 M1 实现 10% | [v4 内核](../../packages/game-core/src/v4/kernel.cpp) |
+| 疲劳变化 | 有产出 +8、无产出 -4 | [M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp) |
 | 士气变化 | 有产出 -2、无产出 +1 | 同上 |
-| 周运营成本 | 30,000 | [M1 运行切片](M1_RUNTIME_SLICE.md)、v4 费用实现 |
+| 周运营成本 | 30,000 | [M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、v4 费用实现 |
 | 周制作费 | 60,000 × 强度系数 | 同上 |
 | 投入强度系数 | low 0.8 / standard 1.0 / high 1.3 | 同上 |
 
@@ -871,7 +882,7 @@
 - M1 运行切片明确声明这些值属于占位参数。数值标定后，必须同步配置、公式说明、针对性测试和模拟基线。
 - v4 当前模型/代码仍可能保留部分旧字段或未完成的领域切片。决定参数时应先确认字段和命令契约是否已按 M0 最新修订落地，不能只看代码中存在的旧数值。
 
-查阅：[M1_RUNTIME_SLICE.md](M1_RUNTIME_SLICE.md)、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[v4 kernel.hpp](../packages/game-core/include/apc/v4/kernel.hpp)、[v4 kernel.cpp](../packages/game-core/src/v4/kernel.cpp)、[v4 model.hpp](../packages/game-core/include/apc/v4/model.hpp)、[v4 model.cpp](../packages/game-core/src/v4/model.cpp)、[v4 测试](../scripts/v4.test.mjs)。
+查阅：[M1_RUNTIME_SLICE.md](../plans/M1_RUNTIME_SLICE.md)、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[v4 kernel.hpp](../../packages/game-core/include/apc/v4/kernel.hpp)、[v4 kernel.cpp](../../packages/game-core/src/v4/kernel.cpp)、[v4 model.hpp](../../packages/game-core/include/apc/v4/model.hpp)、[v4 model.cpp](../../packages/game-core/src/v4/model.cpp)、[v4 测试](../../scripts/v4.test.mjs)。
 
 ---
 
@@ -925,13 +936,13 @@
 
 ## 25. 文档权威与历史资料边界
 
-- [DECISION_LOG.md](DECISION_LOG.md)：现行玩法规则和已确认数值的唯一权威入口。
+- [DECISION_LOG.md](../decisions/DECISION_LOG.md)：现行玩法规则和已确认数值的唯一权威入口。
 - [DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)：公式职责、领域边界、字段归属和跨模块计算路径。
 - [M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)：状态字段、命令、错误、不变式和契约。
-- [M1_RUNTIME_SLICE.md](M1_RUNTIME_SLICE.md)：当前 M1 可运行的临时参数与公式说明；其中标有 PLACEHOLDER 的数字不是平衡定稿。
-- [BLUEPRINT_SPEC.md](BLUEPRINT_SPEC.md) 和 [blueprints/tv_standard.blueprint.json](blueprints/tv_standard.blueprint.json)：工作项结构、工作量样例和最低交付门槛样例；当前样例值不是平衡定稿。
-- [DESIGN_BACKLOG_2026-11-25.md](DESIGN_BACKLOG_2026-11-25.md)：历史候选值、讨论区间与待标定记录；须重新核对 DECISION_LOG，不可直接视作现行规则。
-- [PROGRESS.md](PROGRESS.md)：当前阶段、实现状态和待集成缺口。
+- [M1_RUNTIME_SLICE.md](../plans/M1_RUNTIME_SLICE.md)：当前 M1 可运行的临时参数与公式说明；其中标有 PLACEHOLDER 的数字不是平衡定稿。
+- [BLUEPRINT_SPEC.md](BLUEPRINT_SPEC.md) 和 [blueprints/tv_standard.blueprint.json](../blueprints/tv_standard.blueprint.json)：工作项结构、工作量样例和最低交付门槛样例；当前样例值不是平衡定稿。
+- [DESIGN_BACKLOG_2026-11-25.md](../status/DESIGN_BACKLOG_2026-11-25.md)：历史候选值、讨论区间与待标定记录；须重新核对 DECISION_LOG，不可直接视作现行规则。
+- [PROGRESS.md](../status/PROGRESS.md)：当前阶段、实现状态和待集成缺口。
 - [ENGINEERING_CHANGE_GOVERNANCE.md](ENGINEERING_CHANGE_GOVERNANCE.md)：已验收阶段的持续修补和变更分级规则。
 
 本清单本身不冻结任何新参数。新增或删除参数、改变类型、调整责任归属时，应同步本文件和对应标定议题；最终数值只有在正式决策或标定结果被负责人确认、且工程与测试完成相应同步后，才能标记为已确定。

@@ -1,6 +1,17 @@
+---
+title: "游戏规则：V3 历史运行规则与现行目标玩法决策"
+kind: canon
+status: mixed
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 游戏规则：V3 历史运行规则与现行目标玩法决策
 
-> 当前目标玩法决策以 [DECISION_LOG.md](DECISION_LOG.md) 为准。本文后续 V3 章节保留旧契约、历史参数和既有实现的规则依据；其中“五阶段、单项目、资金不足立即破产”等口径不再代表当前目标玩法。V3 代码与契约仍需在新架构实施时迁移，不能直接将本文历史条目当成新架构的规则。
+> 当前目标玩法决策以 [DECISION_LOG.md](../decisions/DECISION_LOG.md) 为准。本文后续 V3 章节保留旧契约、历史参数和既有实现的规则依据；其中“五阶段、单项目、资金不足立即破产”等口径不再代表当前目标玩法。V3 代码与契约仍需在新架构实施时迁移，不能直接将本文历史条目当成新架构的规则。
 
 ## 目标玩法决策（2026-11-24）
 
@@ -13,7 +24,7 @@
 - 刚性支出预检不足时，整周原子回滚并直接触发破产终局；不进入危机周，不允许负现金欠付，也不提供危机融资自救窗口。
 - 周结算采用中等随机性，具体参数由模拟验证。
 
-完整决策边界与其他确认事项见 [DECISION_LOG.md](DECISION_LOG.md)。
+完整决策边界与其他确认事项见 [DECISION_LOG.md](../decisions/DECISION_LOG.md)。
 
 ### 2026-11-25 已确认规则补充
 
@@ -34,7 +45,7 @@
 
 ## V3 历史契约与实现口径
 
-本节记录 V3 运行时曾冻结的规则口径，**不代表当前目标玩法**。V3 部分行为已实现，具体迁移状态见 [PROGRESS.md](PROGRESS.md)。
+本节记录 V3 运行时曾冻结的规则口径，**不代表当前目标玩法**。V3 部分行为已实现，具体迁移状态见 [PROGRESS.md](../status/PROGRESS.md)。
 
 ## V3.2 周结算与冲突优先级（历史运行规则；财务口径已由现行 DEC-FIN-002/003 覆盖）
 
@@ -270,7 +281,7 @@ create_custom_offer 决策受 K1/K2 阻塞，本轮不进入 Decision 联合类�
 
 ## V2 已实现参数（历史对照，不约束 v3）
 
-本文对应 [game_core.cpp](../packages/game-core/src/game_core.cpp) 和唯一参数入口 [game_rules.hpp](../packages/game-core/include/game_rules.hpp)。这些参数用于最小纵向切片，**不是最终数值平衡**；体验时长、策略差异和经济口径仍需团队复核。状态字段见 [DATA_MODEL.md](archive/legacy/DATA_MODEL.md)，接口与错误见 [API.md](archive/legacy/API.md)。
+本文对应 [game_core.cpp](../../packages/game-core/src/game_core.cpp) 和唯一参数入口 [game_rules.hpp](../../packages/game-core/include/game_rules.hpp)。这些参数用于最小纵向切片，**不是最终数值平衡**；体验时长、策略差异和经济口径仍需团队复核。状态字段见 [DATA_MODEL.md](../archive/legacy/DATA_MODEL.md)，接口与错误见 [API.md](../archive/legacy/API.md)。
 
 ## 确定性与责任边界
 

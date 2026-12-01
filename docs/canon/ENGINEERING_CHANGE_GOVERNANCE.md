@@ -1,3 +1,14 @@
+---
+title: "工程变更治理：持续修补与重构边界"
+kind: canon
+status: active
+owner: project
+updated: 2026-12-02
+canonical_for: doc-canon-engineering-change-governance
+supersedes: []
+superseded_by: []
+---
+
 # 工程变更治理：持续修补与重构边界
 
 > 状态：已确认（2026-11-25）
@@ -78,9 +89,9 @@ B–D 级变更，以及可能影响已确认玩法的修复，必须说明：
 
 ## 7. 与其他文档的关系
 
-- [开发路线与里程碑](DEVELOPMENT_ROADMAP.md)：定义阶段能力和出口标准。
+- [开发路线与里程碑](../plans/DEVELOPMENT_ROADMAP.md)：定义阶段能力和出口标准。
 - [M0 契约冻结](M0_CONTRACT_FREEZE.md)：定义 v4 基线与契约修订流程。
 - [领域架构设计](DOMAIN_ARCHITECTURE.md)：定义领域边界、状态所有权和依赖方向。
-- [贡献指南](../CONTRIBUTING.md)：定义分支、PR、评审和验证流程。
+- [贡献指南](../../CONTRIBUTING.md)：定义分支、PR、评审和验证流程。
 
 本文件不取代上述文档，也不自行改变任何玩法规则、字段、命令或阶段出口标准。
