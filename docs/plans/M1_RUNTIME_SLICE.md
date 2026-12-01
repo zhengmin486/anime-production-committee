@@ -1,8 +1,19 @@
+---
+title: "M1 运行时切片：能跑一周"
+kind: plan
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # M1 运行时切片：能跑一周
 
 > 状态：**M1 已完成并通过出口验收（2026-11-26）**。本文件记录 M1 v4 运行时切片及后续补丁；交付、事件、Archive、完整存档 round-trip 与破产终局按后续阶段实现。2026-11-25 按 PR #42 复审修正质量模型、不变式、维度权重与公共制作传递，见 §11
-> **v0.5 口径变更（2026-11-27）**：产能改按 DEC-STAFF-008（1 人周 = 70 点、S_eff 单一因子、士气/疲劳不再参与产能），质量聚合改为按工作项 `quality_weight_permille` 加权并并入公共层。下文 §4 的产能公式、100 点换算与"阶段均权 → 单集均权"属于历史记录，不得当作现行口径引用；现行数值见 [NUMERICAL_PARAMETERS_CATALOG](NUMERICAL_PARAMETERS_CATALOG.md) 与 `packages/game-core/src/v4/kernel.cpp`。
-> 契约依据：[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)
+> **v0.5 口径变更（2026-11-27）**：产能改按 DEC-STAFF-008（1 人周 = 70 点、S_eff 单一因子、士气/疲劳不再参与产能），质量聚合改为按工作项 `quality_weight_permille` 加权并并入公共层。下文 §4 的产能公式、100 点换算与"阶段均权 → 单集均权"属于历史记录，不得当作现行口径引用；现行数值见 [NUMERICAL_PARAMETERS_CATALOG](../canon/NUMERICAL_PARAMETERS_CATALOG.md) 与 `packages/game-core/src/v4/kernel.cpp`。
+> 契约依据：[M0_CONTRACT_FREEZE.md](../canon/M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE.md](../canon/DOMAIN_ARCHITECTURE.md)
 > 路线依据：[DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) 的 M1 条
 > 分支：`feat/v4-m1-runtime`
 
@@ -160,7 +171,7 @@ npm run test:v4      # 构建 v4 模块 + 跑 25 条契约测试
 | 接入点 | 位置 | 约定 |
 | --- | --- | --- |
 | 抽取时机 | `runtime.cpp::advance_week`，人员结算之后、`state.company.week = week + 1` 之前 | 读取本周已提交结果，不碰账；未满足触发条件时不生成事件；一旦事件触发成立，必须完整写入 `events.pending[]`，不得因全局数量限制丢弃；事件生成/写入异常按事件步骤错误处理，不得静默吞掉已成立事件 |
-| 周回执 | `report` 汇总本周所有项目触发的事件摘要/标识，不使用单一 `event_id` 或 `dropped_*` 丢弃字段 | 与 `funds`/`works`/`staff` 平级；无事件时为空集合；同周多项目触发时必须完整列出；`report` 完整键树已登记于 [DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md) §5.1 |
+| 周回执 | `report` 汇总本周所有项目触发的事件摘要/标识，不使用单一 `event_id` 或 `dropped_*` 丢弃字段 | 与 `funds`/`works`/`staff` 平级；无事件时为空集合；同周多项目触发时必须完整列出；`report` 完整键树已登记于 [DATA_DICTIONARY_V4.md](../canon/DATA_DICTIONARY_V4.md) §5.1 |
 | 命令 | `resolve_event(work_id, event_id, option_id)` 单独文件 `event.hpp/.cpp`，`runtime.cpp` 只加一行分发 | 与"事件在结算完成后抽取"配合：事件阻塞的是下一次 `advance_week`；处理只移除目标事件 |
 
 两条确定性要求（写在这里，防止 M2 踩坑）：
@@ -228,7 +239,7 @@ M1 集成阶段本机曾使用 MSVC 19.51 的临时 JSON CLI 对当时测试正�
 复审要求以最新 `main` 为最终集成基线，保留 #45 的 stacked 工作，不把旧架构分支的历史差异带进合并。建议按下面顺序执行：
 
 1. **不改** #42 现有 base，也不把 `main` 合进旧架构分支。
-2. 复核通过后，从最新 `main` 建 `feat/v4-m1-integration`，只 cherry-pick M1 的三个提交（`105329e`、`85946c9`、`323b06c`）与本轮修正提交。这些提交只碰 `packages/game-core` 的 v4 文件、`scripts/build-v4.mjs`、`scripts/v4.test.mjs`、`docs/M1_RUNTIME_SLICE.md` 和 `package.json` 的两条脚本；`package.json` 需要手工合并一次。
+2. 复核通过后，从最新 `main` 建 `feat/v4-m1-integration`，只 cherry-pick M1 的三个提交（`105329e`、`85946c9`、`323b06c`）与本轮修正提交。这些提交只碰 `packages/game-core` 的 v4 文件、`scripts/build-v4.mjs`、`scripts/v4.test.mjs`、`docs/plans/M1_RUNTIME_SLICE.md` 和 `package.json` 的两条脚本；`package.json` 需要手工合并一次。
 3. 用新分支开正式 PR（base = `main`），#42 关闭或标记 superseded。
 4. #45 以新 head 为 base 重放；它只加 `event.hpp/.cpp` 与三处钩子，差异范围保持纯事件域。
 5. 集成前在有 emsdk 的环境跑 `npm run test:v4`，把输出贴到 PR；本轮的 MSVC 结果只作为本机可复现证据。

@@ -1,7 +1,18 @@
+---
+title: "M2 项目全链路 + M4 商业结算（实现说明）"
+kind: plan
+status: snapshot
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # M2 项目全链路 + M4 商业结算（实现说明）
 
 > 状态：**M2 已完成并验收，Issue #53 已于 2026-11-28 关闭；M4 尚未完成里程碑验收。** M2 主链路（立项 → 制作 → 正常/到期/中止结算 → 公司关闭 → Archive → 财务）与 M4 商业结算核心（委员会、投资、六窗口、分成、伙伴关系）已落地；M4-A 的 Partner/Committee 强契约、INV-13 生命周期与顺序无关哈希已接入。INV-27 监督岗位按 D-03 70/70 双门槛实施，§14.7 八阶段周结算与 INV-29 到期默认分支已接入。事件升级、公司级事件校验与 P1-G2 领域 owner helper 已收口；融资、M3 市场竞争内容仍是后续缺口。
-> 契约依据：[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md) 命令 2/10/15/16/20/21/22、§7；[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md) §7.3.6/§9.3/§10.1/§10.3/§10.6；[DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) M2/M4。
+> 契约依据：[M0_CONTRACT_FREEZE.md](../canon/M0_CONTRACT_FREEZE.md) 命令 2/10/15/16/20/21/22、§7；[DOMAIN_ARCHITECTURE.md](../canon/DOMAIN_ARCHITECTURE.md) §7.3.6/§9.3/§10.1/§10.3/§10.6；[DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) M2/M4。
 
 ## 1. 已实现命令
 
@@ -133,7 +144,7 @@ BD 公司所得 = BD 毛收入 × 50%；另 50% 为综合成本，不进入池�
 24. P1-G2：四类事件效果经 Staff/Project owner helper，非法效果整次回滚并保留 pending，多项目隔离且同 seed 重放一致。
 25. M2 十二集出口：真实招聘与签约命令补足产能，固定 seed 完成 12/12 gate、68 份外包合同、Archive/Finance、存档往返与重放。
 
-本机 `.tools/emsdk` 可执行真实 WASM 构建；完整回归命令与最新结果记录在 [PROGRESS.md](PROGRESS.md)，`npm run audit:v4` 与 `npm run check:docs` 必须同批通过。
+本机 `.tools/emsdk` 可执行真实 WASM 构建；完整回归命令与最新结果记录在 [PROGRESS.md](../status/PROGRESS.md)，`npm run audit:v4` 与 `npm run check:docs` 必须同批通过。
 
 ## 8. 里程碑判定（如实）
 
