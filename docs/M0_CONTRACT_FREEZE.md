@@ -873,7 +873,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - potential/revealed_potential 使用同一映射；Recruitment.pool/free_pool、temporary_candidates、Project.contributor_snapshots、Archive.team 全部迁移。历史作品质量、贡献与评级不重算。
 - 旧 WorkItem.ability 映射：planning→企划、direction→演出、drawing→原画、animation→动画、management→统筹；postproduction 按工作项 key/阶段拆分，画面合成/特效/剪辑映射摄影，配音/音乐/音响映射声音，无法拆分的混合旧项以摄影为主、声音为辅。再按语义补 secondary_ability；无法可靠判断的历史项保留主能力映射、secondary_ability=null，不重算历史质量。
 - 旧 WorkItem 的 polish 字段初始化为 0；Staff.release_after_week 初始化为 null。
-- 迁移完成后新存档只写七维字段，不再写旧六维键；不增加平行别名字段。迁移必须确定性、幂等，并通过保存-读取-再保存、Archive 与 hash/replay 回归。
+- 迁移完成后新存档只写七维字段，不再写旧六维键；不增加平行别名字段。迁移必须确定性、幂等，并通过保存-读取-再保存、Archive 与 hash/replay 回归；加载并迁移后更新 SaveRecord.rules_version，以便回放与诊断识别新规则版本。
 
 **新增不变式（INV-31）**
 - Staff abilities/potential/revealed_potential 必须且只允许七个正式键；能力与潜力范围 0–100 且 potential≥ability；WorkItem.secondary_ability 为 null 或合法七维且不等于 ability；polish_work_done/polish_weeks 非负，work_done<work_total 时两者必须为 0；Staff.release_after_week 仅核心员工可用，非空时等于当前周且 assignment_work_id 非空。违反返回 INVALID_STATE。
