@@ -2,7 +2,7 @@
 
 - 模块负责人：@Sqks183
 - 跟踪议题：[#6 企划市场与委员会投资分账](../../issues/6)
-- 依据：`docs/GAME_DESIGN.md`、`docs/GAME_RULES.md`、`docs/DATA_MODEL.md`、`docs/API.md`、Issue #6 正文及已确认评论。
+- 依据：`docs/archive/legacy/GAME_DESIGN.md`、`docs/GAME_RULES.md`、`docs/archive/legacy/DATA_MODEL.md`、`docs/archive/legacy/API.md`、Issue #6 正文及已确认评论。
 - 状态：M2 模块交付；契约 K1–K4 已落地不代表核心行为已实现。
 
 ## 模块目标

@@ -1,6 +1,6 @@
 # 项目文档地图与维护规则
 
-> 整理基线：2026-12-01 main。本文是全仓库文档导航和资料分层说明，不是新的玩法或工程权威文件。文档修改时间、文件名版本号和目录位置都不能单独决定权威等级。
+> 整理基线：2026-12-02；第一阶段迁移稿见 Draft PR #187，尚未合入 main。本文是全仓库文档导航和资料分层说明，不是新的玩法或工程权威文件。文档修改时间、文件名版本号和目录位置都不能单独决定权威等级。
 >
 > 整理原则：保留现有文件路径，避免破坏历史链接；明确区分现行决定、目标设计、实现快照、草案和历史材料；不把文档存在、代码合并或单项测试结果误写成阶段验收完成。
 
@@ -32,6 +32,7 @@
 | 工程阶段目标和出口 | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | 当前完成状态看 PROGRESS；实时任务看 GitHub Issues/PR |
 | 当前代码行为 | main 源码、自动化测试和可复现验收 | 文档描述不能替代实际执行证据 |
 | 当前整体进度快照 | [PROGRESS.md](PROGRESS.md) | 有日期的状态快照，不自动取代最新代码和 Issue 状态 |
+| 员工系统目标规则 | [员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) | DEC-STAFF-011 的目标规则权威入口；实现状态仍以 main、迁移清单和测试为准 |
 | 流程与治理 | accepted ADR、[工程变更治理](ENGINEERING_CHANGE_GOVERNANCE.md) | 不得通过普通文档摘要改写已接受的流程决定 |
 
 ### 2.1 文档状态标签
@@ -155,6 +156,8 @@ M7 已于首版提交后恢复推进。验证前先确保 Runtime、TS Oracle、
 - [像素素材目录](../apps/web/public/assets/pixel/ASSET_CATALOG.md)。
 - [像素素材许可记录](../apps/web/public/assets/pixel/LICENSES/)；具体使用限制以素材包原始 License 文件为准。
 - [员工人物卡转化规范与宁世清样例](STAFF_CHARACTER_CARD_CONVERSION.md)：样例仍为候选内容，未因归档而自动进入运行时。
+- [六类内容资产设计样例](CONTENT_ASSET_SAMPLE_DESIGNS_2026-12-02.md)：人物卡、简历、事件、企划及通用模板的质量参考；不代表达到最低数量或通过运行时验收。
+- [日本动画创作者历史资料目录](reference/japanese_animation_creators_catalog.md)：80 位创作者的历史素材底稿；复用前须核对内容授权、变形规则和当前员工 Schema。
 - 事件目录、Fixture 和其他 JSON 内容以仓库中的 schema、验证脚本和测试为准。
 
 ## 8. 历史文档与旧版本边界
@@ -200,8 +203,4 @@ M7 已于首版提交后恢复推进。验证前先确保 Runtime、TS Oracle、
 7. 提交前运行 `npm run check:docs`；代码、契约或运行时行为有变化时，另运行对应 typecheck、测试、审计或浏览器验收。未运行的检查不得标成通过。
 
 ---
-
-
-- **员工系统目标规则**：[员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) — 七维能力、监督资格、成长、招聘、团队组织、质量打磨和迁移原则。
-
 本索引只负责帮助读者找到正确资料。发生规则冲突时回到 DECISION_LOG；发生契约冲突时回到 M0 和 DOMAIN_ARCHITECTURE；发生实现状态冲突时回到当前 main 和可复现测试。

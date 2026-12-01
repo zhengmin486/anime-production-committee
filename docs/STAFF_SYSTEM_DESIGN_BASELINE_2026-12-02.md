@@ -2,7 +2,7 @@
 
 > **状态：负责人已确认的目标玩法规则；本文件与 DECISION_LOG.md、M0 契约修订共同生效。**
 > **实现状态：目标规则已冻结，七维 Schema、运行时公式、内容与 UI 迁移尚未完成；不得把设计生效写成代码已实现。**
-> 关联议题：[#171 员工系统重构](https://github.com/zhengmin486/anime-production-committee/issues/171)；前序讨论：[成长讨论](STAFF_GROWTH_DESIGN_DISCUSSION_2026-12-02.md)、[长期价值与招聘讨论](STAFF_LONG_TERM_VALUE_AND_RECRUITMENT_DESIGN_DISCUSSION_2026-12-02.md)。
+> 关联议题：[#171 员工系统重构](https://github.com/zhengmin486/anime-production-committee/issues/171)；前序讨论：[成长讨论归档](archive/reviews/STAFF_GROWTH_DESIGN_DISCUSSION_2026-12-02.md)、[长期价值与招聘讨论归档](archive/reviews/STAFF_LONG_TERM_VALUE_AND_RECRUITMENT_DESIGN_DISCUSSION_2026-12-02.md)。
 > 现实制作依据：东映动画[制作工程与职种说明](https://recruit.toei-anim.co.jp/recruit_grad/production/)、JAniCA[制作工作流资料](https://www.bunka.go.jp/seisaku/bunkashingikai/kondankaito/media_art/pdf/2_doc04-1.pdf)、日本中小企业厅[动画制作业界结构与交易](https://www.chusho.meti.go.jp/keiei/torihiki/2013/130426animehonnbun.pdf)、万代南梦宫影像制作[制作进行工作说明](https://www.bnfw.co.jp/recruit/jobs/making/)。
 
 ## 1. 设计目标与适用范围

@@ -2,7 +2,7 @@
 
 - 模块负责人：@zm
 - 跟踪议题：[#1 里程碑总览](../../issues/1)；本文覆盖 #5 前端 v3 接入与主流程 中的存档与状态恢复部分，与「公司声望」「财务记录」两个核心任务并行。
-- 依据：`docs/API.md`、`docs/DATA_MODEL.md`、`docs/TEAM_PLAN.md`、`docs/PROGRESS.md`。
+- 依据：`docs/archive/legacy/API.md`、`docs/archive/legacy/DATA_MODEL.md`、`docs/TEAM_PLAN.md`、`docs/PROGRESS.md`。
 - 状态：存档链路检查完成；修复单槽静默覆盖一处实际缺陷，其余以补充测试为主。未改游戏规则、未改 C++ 核心状态结构、未新增存档版本。
 
 ## v4 目标契约的存档边界（2026-11-25）
@@ -29,7 +29,7 @@ v4 继续拒绝 v1–v3 存档，不新增迁移或字段补全；读取不得�
 | 读入口 | `loadGame(): Promise<GameState \| null>`、`decodeV3SaveRecord(record): GameState \| null` |
 | 恢复语义 | store 整体替换 `game`，不 merge、不重算、不补齐字段 |
 
-`src` 里已无 v2 读写入口（`grep version: 2` 只出现在测试夹具中，用于验证拒绝路径）。`docs/API.md` 与 `docs/DATA_MODEL.md` 的 v2 段落是迁移对照，本文不据其判断现行行为。
+`src` 里已无 v2 读写入口（`grep version: 2` 只出现在测试夹具中，用于验证拒绝路径）。`docs/archive/legacy/API.md` 与 `docs/archive/legacy/DATA_MODEL.md` 的 v2 段落是迁移对照，本文不据其判断现行行为。
 
 ## 八项检查重点逐条结果
 
@@ -86,7 +86,7 @@ v4 继续拒绝 v1–v3 存档，不新增迁移或字段补全；读取不得�
 2. **`event_pending` 存档可恢复，但工作台没有事件解决入口**。store/UI 尚未接 `resolve_event`，且核心在事件选项效果目录接入前对 `resolve_event` 显式拒绝（`CORE_VALIDATOR.md` 未完成项第 7 条，归 #11）。恢复事件存档后当前只能结束经营——属已知阻塞，不是存档缺陷。
 3. **结算与经营总结面板是会话反馈**。恢复 `project_ready` 可继续结算，但恢复 `project_settled` / `company_ended` 存档后不重建上一部作品的结果展示（`report`/`result` 按契约不入库）。履历数据本身在 `state.history` 中完整恢复。若 #8「长期履历与结局闭环」要求结果可回放，需要单独决定是否持久化 `result`，不在本次范围内擅自动作。
 4. **存档不具备防篡改能力**（契约既有口径）：手写 `funds` 一类记录由核心在带状态调用时拒绝，前端识别不了。本文档只保证「拒绝时状态、资金、种子与原存档都不被改动」。
-5. `docs/API.md` 的底层调试示例仍是 v2 接口写法（`advance_day`、`project_id`），位于「V2 历史接口」区块内，留待 #5 收尾统一清理，本次未动。
+5. `docs/archive/legacy/API.md` 的底层调试示例仍是 v2 接口写法（`advance_day`、`project_id`），位于「V2 历史接口」区块内，留待 #5 收尾统一清理，本次未动。
 
 ## 验收标准
 
@@ -109,8 +109,8 @@ v4 继续拒绝 v1–v3 存档，不新增迁移或字段补全；读取不得�
 | `apps/web/src/stores/gameStore.test.ts` | 新增覆盖：载入状态即所存状态、占用不写入、取消覆盖不动游戏状态、确认提示在 busy/其他动作/返回首页时失效（该档现 52 条） |
 | `apps/web/src/App.test.tsx` | 新增覆盖：界面确认覆盖链路、取消覆盖不写入且不改动工作台（该档现 16 条） |
 | `scripts/browser.test.mjs` | `readSave`/`clickSave`/`advanceWeeks` 拆分；新增「读取检查点存档后继续推进，与不中断运行的完整状态逐字段一致」「单槽覆盖需明确确认，未确认时旧存档原样保留」（8 → 10 用例） |
-| `docs/API.md` | 新增「V3.5 存档入口与状态恢复」；v2 存档小节标注为历史 |
-| `docs/DATA_MODEL.md` | V3.5 由 M0 目标表述改为现行实现，写明覆盖确认与恢复后确定性口径 |
+| `docs/archive/legacy/API.md` | 新增「V3.5 存档入口与状态恢复」；v2 存档小节标注为历史 |
+| `docs/archive/legacy/DATA_MODEL.md` | V3.5 由 M0 目标表述改为现行实现，写明覆盖确认与恢复后确定性口径 |
 | `docs/TEAM_DELIVERABLES/SAVE_STATE_RESTORE.md` | 本文档 |
 
 未触碰：`packages/game-core/**`、`apps/web/src/types/gameV3.ts`、`apps/web/src/test/fixtures.ts`、存档版本号与数据库 schema。存档格式与校验属 @zm 单点合入（`TEAM_PLAN.md:40`）；其他模块若需要新字段入库，须随核心契约同一提交把字段、守卫与用例补齐，不靠前端透传当作已支持。

@@ -5,7 +5,7 @@
 > 分支：`architecture/domain-architecture-v2-20261124`（承接 `docs/decision-baseline-alignment-20261124`）
 > 上位文档：[核心玩法重构框架](CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)；权威产品决策：[DECISION_LOG.md](DECISION_LOG.md)。本文不得把已确认决策重新列为待裁决。
 >
-> **本文的地位**：本文回答系统如何被组织——领域边界、状态所有权、模型形状、接口与依赖、结算机制、迁移路径。产品规则以 DECISION_LOG.md 为准；本文的模型和接口属于架构设计，可由架构智能体根据仓库材料进一步完善，但不得改变已确认的玩法边界。旧 `ARCHITECTURE.md`、`DATA_MODEL.md`、`API.md` 与 `GAME_RULES.md` 中的 V2/V3 内容主要描述历史运行时或旧契约，不得误读为当前目标玩法。
+> **本文的地位**：本文回答系统如何被组织——领域边界、状态所有权、模型形状、接口与依赖、结算机制、迁移路径。产品规则以 DECISION_LOG.md 为准；本文的模型和接口属于架构设计，可由架构智能体根据仓库材料进一步完善，但不得改变已确认的玩法边界。旧 `archive/legacy/ARCHITECTURE.md`、`archive/legacy/DATA_MODEL.md`、`archive/legacy/API.md` 与 `GAME_RULES.md` 中的 V2/V3 内容主要描述历史运行时或旧契约，不得误读为当前目标玩法。
 >
 > **持续演进约束**：本架构是可修补的目标基线，不是一次性冻结后禁止调整。缺陷和遗漏优先在现有边界内增量修复；涉及状态所有权、领域边界、跨模块契约或已确认玩法的变更，按[工程变更治理](ENGINEERING_CHANGE_GOVERNANCE.md)评估、审批并提供迁移与回归证据。
 >
@@ -1661,9 +1661,9 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version, state: GameState }
 1. `DECISION_LOG.md` —— 已确认产品规则的最高权威；任何文档和实现不得覆盖。
 2. `CORE_GAMEPLAY_REBUILD_FRAMEWORK.md` —— 除决策登记册外的当前玩法基线；与已确认决策冲突时以决策登记册为准。
 3. **本文** —— 当前目标系统结构（领域、模型、接口、结算、迁移）；不得擅自改变玩法规则或玩家控制边界。
-4. `GAME_RULES.md` / `GAME_DESIGN.md` —— 旧 V1/V3 规则与设计记录，仅作历史迁移参考；不得当作当前目标规则权威。
-5. `DATA_MODEL.md` / `API.md` —— 旧 V3 运行时契约；迁移完成后由 v4 契约替代。
-6. `ARCHITECTURE.md` —— 现状工程分层与技术约束；仍有效的技术栈、构建和验证边界继续适用，旧单项目结构由 v4 取代。
+4. `GAME_RULES.md` / `archive/legacy/GAME_DESIGN.md` —— 旧 V1/V3 规则与设计记录，仅作历史迁移参考；不得当作当前目标规则权威。
+5. `archive/legacy/DATA_MODEL.md` / `archive/legacy/API.md` —— 旧 V3 运行时契约；迁移完成后由 v4 契约替代。
+6. `archive/legacy/ARCHITECTURE.md` —— 现状工程分层与技术约束；仍有效的技术栈、构建和验证边界继续适用，旧单项目结构由 v4 取代。
 7. 审计与研究文档 —— 事实与论证来源，不自动构成规则。
 
 ### 19.2 冲突登记（必须显式处理，不得静默）

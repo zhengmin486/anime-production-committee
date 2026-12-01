@@ -39,7 +39,7 @@
 - `CORE_GAMEPLAY_ARCHITECTURE_RESEARCH.md`、`SUPPLEMENTARY_RESEARCH_ARCHIVE_2026-11-24.md`、`KAIROSOFT_NARROW_RESEARCH_ARCHIVE_2026-11-24.md`。
 - `papers/LITERATURE_REVIEW.md`、`papers/REVIEW_NOTES.md` 中的综合结论和游戏启示。
 - `docs/INDUSTRY_RESEARCH.md` 中已经整理好的游戏启示和设计推论；确需使用其中数据时，回到其原始来源核验。
-- `docs/CORE_GAMEPLAY_REBUILD_FRAMEWORK.md`、`docs/GAME_DESIGN.md`、`docs/GAME_RULES.md`、`docs/PRODUCT.md`、`docs/DATA_MODEL.md`、`docs/API.md`、系统审计、历史决策和工作包文件。
+- `docs/CORE_GAMEPLAY_REBUILD_FRAMEWORK.md`、`docs/archive/legacy/GAME_DESIGN.md`、`docs/GAME_RULES.md`、`docs/archive/legacy/PRODUCT.md`、`docs/archive/legacy/DATA_MODEL.md`、`docs/archive/legacy/API.md`、系统审计、历史决策和工作包文件。
 - 任何此前对话摘要、旧提示词中的具体方案或模型结论。
 
 如果研究任务确实需要了解产品最基本的题材背景，只提供“玩家经营一家动画制作公司，目标是设计一款轻量经营模拟游戏”这一层级的信息；不要提供旧系统结构和规则。

@@ -2,7 +2,7 @@
 
 - 模块负责人：@zm
 - 跟踪议题：[#1 里程碑总览](../../issues/1)；本文件覆盖的字段校验是 [#6 企划市场与委员会投资分账](../../issues/6)、[#7 用工与外包](../../issues/7)、[#8 成长、疲劳士气预警、履历与结局](../../issues/8) 的前置。
-- 依据：`docs/API.md`、`docs/DATA_MODEL.md`、`docs/GAME_RULES.md`、`docs/PROGRESS.md`。
+- 依据：`docs/archive/legacy/API.md`、`docs/archive/legacy/DATA_MODEL.md`、`docs/GAME_RULES.md`、`docs/PROGRESS.md`。
 - 状态：M2 核心校验层交付；契约字段可校验不代表对应行为已实现，未实现行为一律显式拒绝。
 
 ## 模块目标
@@ -66,7 +66,7 @@
 6. 承制路线延期（`:921`）：延期只服务委员会模式，未接入。
 7. 事件选项效果（`:1109`）：`event_pending` 状态可校验，选项效果目录未接入，归 #11。
 
-另需同步的文档项：`docs/API.md` 开头仍写「M0 提供类型、边界校验……规则实现属于 #3/#4/#6/#7/#8」，且未列 `validate_state` 与新增可选字段；本文档先记录事实，API.md 的契约定稿表述随 #6 接入时一并更新。
+另需同步的文档项：`docs/archive/legacy/API.md` 开头仍写「M0 提供类型、边界校验……规则实现属于 #3/#4/#6/#7/#8」，且未列 `validate_state` 与新增可选字段；本文档先记录事实，API.md 的契约定稿表述随 #6 接入时一并更新。
 
 ## 验收标准
 
