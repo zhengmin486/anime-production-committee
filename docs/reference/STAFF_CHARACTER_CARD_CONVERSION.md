@@ -1,3 +1,14 @@
+---
+title: "员工人物卡转化规范与样例：宁世清"
+kind: reference
+status: reference
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 员工人物卡转化规范与样例：宁世清
 
 > 状态：内容生产流程归档；宁世清数据仍为候选提案，未标定、未接入运行时、未进入招聘池。

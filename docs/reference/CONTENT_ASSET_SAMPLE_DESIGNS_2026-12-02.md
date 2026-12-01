@@ -1,3 +1,14 @@
+---
+title: "六类内容资产设计样例（2026-12-02）"
+kind: reference
+status: reference
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 六类内容资产设计样例（2026-12-02）
 
 > 状态：内容设计提案 / 归档参考  

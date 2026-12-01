@@ -1,3 +1,14 @@
+---
+title: "开发初期游戏美术素材"
+kind: reference
+status: reference
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 开发初期游戏美术素材
 
 更新日期：2026-11-25（本文保留 2026-11-20 与 2026-11-22 两批历史记录，仅修正与仓库实际不符的条目）。
@@ -6,7 +17,7 @@
 
 ## 2026-11-25 第三方像素素材库
 
-按用户给出的 8 个素材页核对许可后，将 **6 套可随仓库分发的素材库**放入 [`apps/web/public/assets/vendor/`](../apps/web/public/assets/vendor/)，共 1 871 个文件、1 417 张 PNG、2 185 225 字节（2.08 MiB）。原文件均未修改；许可文件、源站、镜像提交和逐文件 SHA-256 见 [`vendor/MANIFEST.json`](../apps/web/public/assets/vendor/MANIFEST.json)。
+按用户给出的 8 个素材页核对许可后，将 **6 套可随仓库分发的素材库**放入 [`apps/web/public/assets/vendor/`](../../../apps/web/public/assets/vendor)，共 1 871 个文件、1 417 张 PNG、2 185 225 字节（2.08 MiB）。原文件均未修改；许可文件、源站、镜像提交和逐文件 SHA-256 见 [`vendor/MANIFEST.json`](../../../apps/web/public/assets/vendor/MANIFEST.json)。
 
 | 素材库 | 目录 | 作者 | 许可 | 获取方式 |
 | --- | --- | --- | --- | --- |
@@ -23,7 +34,7 @@
 - `pixel-office/COFFEE.png`：办公室四张桌面的咖啡杯，保持桌面承载关系。
 - `pixel-adventure/Items/Boxes/Box1/Idle.png`：工作室后墙资料箱，按地板基点定位并保留遮挡排序。
 
-接入位置为 [`apps/web/src/prototype/PixelScenes.tsx`](../apps/web/src/prototype/PixelScenes.tsx)。没有把正面办公桌、俯视地板或平台跳跃人物强行放进等距房间；完整素材库仍可通过 `/assets/vendor/` 直接引用。
+接入位置为 [`apps/web/src/prototype/PixelScenes.tsx`](../../../apps/web/src/prototype/PixelScenes.tsx)。没有把正面办公桌、俯视地板或平台跳跃人物强行放进等距房间；完整素材库仍可通过 `/assets/vendor/` 直接引用。
 
 **未入库的 2 套：**
 
@@ -51,9 +62,9 @@
 
 | 素材 | 文件 | 用途 | 尺寸 / 格式 | 状态 |
 | --- | --- | --- | --- | --- |
-| 办公室背景 | [studio_office.png](../apps/web/public/assets/backgrounds/studio_office.png) | 公司主场景，前景区留白可叠 UI 与人物 | 1280×720 / PNG | 已入库，视觉通过 |
-| 制作人头像 | [producer.png](../apps/web/public/assets/characters/producer.png) | 员工 / 企划卡片的人物基准 | 512×512 / PNG | 已入库，视觉通过 |
-| 制作示意 | [colored_frame.png](../apps/web/public/assets/production/colored_frame.png) | 虚构作品《浮岛天气信使》的单帧画面 | 960×540 / PNG | 已入库，视觉通过 |
+| 办公室背景 | [studio_office.png](../../../apps/web/public/assets/backgrounds/studio_office.png) | 公司主场景，前景区留白可叠 UI 与人物 | 1280×720 / PNG | 已入库，视觉通过 |
+| 制作人头像 | [producer.png](../../../apps/web/public/assets/characters/producer.png) | 员工 / 企划卡片的人物基准 | 512×512 / PNG | 已入库，视觉通过 |
+| 制作示意 | [colored_frame.png](../../../apps/web/public/assets/production/colored_frame.png) | 虚构作品《浮岛天气信使》的单帧画面 | 960×540 / PNG | 已入库，视觉通过 |
 
 - 三张均由 WorkBuddy ImageGen 生成；背景与制作示意生成尺寸 1536×1024，头像 1024×1024。
 - 生成器在右下角打了「AI生成 / WORKBUDDY」标记，统一用**顶部对齐裁切**把标记所在的底部条带裁掉，没有修图、补绘或局部重生成。
@@ -204,9 +215,9 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 | 视口 | 结果 | 证据 |
 | --- | --- | --- |
-| 1440×900 | 无横向溢出，图片未变形 | [`evidence/assets/home-1440.png`](evidence/assets/home-1440.png) |
-| 768×1024 | 无横向溢出（`scrollWidth <= innerWidth`） | [`evidence/assets/home-768.png`](evidence/assets/home-768.png) |
-| 375×812 | 单列堆叠正常，图片完整 | [`evidence/assets/home-375.png`](evidence/assets/home-375.png) |
+| 1440×900 | 无横向溢出，图片未变形 | [`evidence/assets/home-1440.png`](../../evidence/assets/home-1440.png) |
+| 768×1024 | 无横向溢出（`scrollWidth <= innerWidth`） | [`evidence/assets/home-768.png`](../../evidence/assets/home-768.png) |
+| 375×812 | 单列堆叠正常，图片完整 | [`evidence/assets/home-375.png`](../../evidence/assets/home-375.png) |
 
 命令结果：
 
