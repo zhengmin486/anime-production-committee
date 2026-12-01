@@ -2,9 +2,9 @@
 title: 审查主题
 kind: review
 status: draft
-owner: TBD
-updated: YYYY-MM-DD
-canonical_for: review-TBD
+owner: project
+updated: 2026-12-02
+canonical_for: null
 supersedes: []
 superseded_by: []
 ---

@@ -1,10 +1,10 @@
 ---
 title: "《动画制作委员会》核心决策登记册"
-kind: plan
-status: snapshot
+kind: decision-log
+status: active
 owner: project
 updated: 2026-12-02
-canonical_for: null
+canonical_for: decision-log
 supersedes: []
 superseded_by: []
 ---
