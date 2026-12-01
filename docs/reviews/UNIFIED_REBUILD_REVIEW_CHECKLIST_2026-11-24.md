@@ -1,8 +1,19 @@
+---
+title: "2026-11-24 统一重构审查清单"
+kind: review
+status: reviewed
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 2026-11-24 统一重构审查清单
 
 > 状态：重构审查工作底稿（供领域模型与系统契约设计使用）
 > 范围：2026-11-24 已归档的核心玩法研究、可玩性与随机性研究、四份历史审计、员工排班与制作随机性实验、财务一致性检查，以及事件 M2-a/M2-b 分支审查。
-> 使用原则：本清单负责汇总结论、冲突、可复用设计和架构审查项，不直接替代正式游戏规则。负责人已确认的产品决策以 [DECISION_LOG.md](../DECISION_LOG.md) 为准；本清单中与登记册冲突的旧待决项均已被覆盖，不得重新询问。
+> 使用原则：本清单负责汇总结论、冲突、可复用设计和架构审查项，不直接替代正式游戏规则。负责人已确认的产品决策以 [DECISION_LOG.md](../decisions/DECISION_LOG.md) 为准；本清单中与登记册冲突的旧待决项均已被覆盖，不得重新询问。
 >
 > **财务决策更新（2026-11-25）**：本文 D6 和资金危机期间的讨论是当时的历史审查结论，已被 DEC-FIN-002/003 覆盖。当前刚性支出预检不足时整周原子回滚并直接破产，不进入限时危机周；危机周仅为未来更新候选。
 
@@ -239,7 +250,7 @@
 
 ## 9. 已确认的核心体验决策（不得重新列为待决）
 
-本节原有 D1–D6 待决清单已被负责人后续明确决定覆盖。现行口径统一见 [DECISION_LOG.md](../DECISION_LOG.md)。
+本节原有 D1–D6 待决清单已被负责人后续明确决定覆盖。现行口径统一见 [DECISION_LOG.md](../decisions/DECISION_LOG.md)。
 
 | 编号 | 已确认内容 | 后续可细化但不得反向改变的边界 |
 | --- | --- | --- |
@@ -337,7 +348,7 @@
 - [仓库改动审查与合并登记](REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md)
 - [核心玩法重构框架](../CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)
 - [核心玩法架构研究](../research/CORE_GAMEPLAY_ARCHITECTURE_RESEARCH.md)
-- [可玩性与随机性研究](../PLAYABILITY_RESEARCH_AND_RANDOMNESS.md)
+- [可玩性与随机性研究](../research/PLAYABILITY_RESEARCH_AND_RANDOMNESS.md)
 - [委员会与商业审计](COMMITTEE_BUSINESS_AUDIT.md)
 - [公司经济与成长审计](COMPANY_ECONOMY_GROWTH_AUDIT.md)
 - [员工与组织审计](STAFF_ORG_AUDIT.md)

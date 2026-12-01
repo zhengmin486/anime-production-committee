@@ -1,6 +1,17 @@
+---
+title: "V1.0 差距审查与迁移计划"
+kind: review
+status: reviewed
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # V1.0 差距审查与迁移计划
 
-> 历史资料说明：本文记录旧版 V2/V3 契约、旧五阶段制作模型或当时的研究建议，不代表当前目标玩法。现行决策以 [DECISION_LOG.md](../DECISION_LOG.md) 为准：项目级公共制作 + 单集六阶段、工作项依赖并行、核心员工每周严格单项目分配、多项目并行；资金规则当前按 DEC-FIN-002/003 直接破产处理，旧限时危机周机制仅为未来更新候选。本文中的旧阶段、资源分配和资金规则仅作为历史证据/旧实现迁移参考，不得直接作为新架构依据。
+> 历史资料说明：本文记录旧版 V2/V3 契约、旧五阶段制作模型或当时的研究建议，不代表当前目标玩法。现行决策以 [DECISION_LOG.md](../decisions/DECISION_LOG.md) 为准：项目级公共制作 + 单集六阶段、工作项依赖并行、核心员工每周严格单项目分配、多项目并行；资金规则当前按 DEC-FIN-002/003 直接破产处理，旧限时危机周机制仅为未来更新候选。本文中的旧阶段、资源分配和资金规则仅作为历史证据/旧实现迁移参考，不得直接作为新架构依据。
 
 
 状态：历史差距基线（2026-11-21，`main@7c2f65d`）。本文记录当时旧版切片与 V1.0 的差距；2026-11-22 后续规则裁定见本文第 10 节及最新 GAME_RULES / GAME_DESIGN / PROGRESS。
@@ -146,7 +157,7 @@
 
 ## 8. 原审查时的待确认规则
 
-以下为审查历史；用户随后要求按建议完成 M0，已采用的口径与剩余待定参数现在以 [GAME_RULES.md](../GAME_RULES.md) 的 V3 部分为准，不将下表继续当成全部未决。
+以下为审查历史；用户随后要求按建议完成 M0，已采用的口径与剩余待定参数现在以 [GAME_RULES.md](../canon/GAME_RULES.md) 的 V3 部分为准，不将下表继续当成全部未决。
 
 | 事项 | 推荐方案（未定案） |
 | --- | --- |
@@ -163,12 +174,12 @@
 
 - [CONTRIBUTING.md](../../CONTRIBUTING.md) 的认领池明确排除招聘、成长与新存档协议，按 V1.0 需要调整范围，不能直接沿用旧分工。
 - [GAME_DESIGN.md](../archive/legacy/GAME_DESIGN.md) 仍按「单局 = 一部企划」描述，需扩为周制经营循环。
-- 本文的里程碑落地后，[API.md](../archive/legacy/API.md)、[DATA_MODEL.md](../archive/legacy/DATA_MODEL.md)、[GAME_RULES.md](../GAME_RULES.md) 要随契约同步，不允许文档领先于实现。
+- 本文的里程碑落地后，[API.md](../archive/legacy/API.md)、[DATA_MODEL.md](../archive/legacy/DATA_MODEL.md)、[GAME_RULES.md](../canon/GAME_RULES.md) 要随契约同步，不允许文档领先于实现。
 
 
 ## 10. 后续决策同步状态（2026-11-22）
 
-本文最初基于 2026-11-21 的 V1.0 差距审查。此后负责人已通过 #6、#7、#8、#11 的讨论进一步确认多项规则，相关内容已分别同步至 [GAME_RULES.md](../GAME_RULES.md)、[GAME_DESIGN.md](../archive/legacy/GAME_DESIGN.md) 与 [PROGRESS.md](../PROGRESS.md)。因此：
+本文最初基于 2026-11-21 的 V1.0 差距审查。此后负责人已通过 #6、#7、#8、#11 的讨论进一步确认多项规则，相关内容已分别同步至 [GAME_RULES.md](../canon/GAME_RULES.md)、[GAME_DESIGN.md](../archive/legacy/GAME_DESIGN.md) 与 [PROGRESS.md](../status/PROGRESS.md)。因此：
 
 - 本文第 8 节的待确认表是审查时的历史记录，不再代表当前全部待决事项；已裁定内容以 GAME_RULES 的 V3.1–V3.9 及议题最新决定为准。
 - M0 财务、周结算、终局和阶段状态规则已冻结；企划来源/生命周期、原创开发费、商业渠道、作品档次和解锁条件已完成第二批契约扩展。

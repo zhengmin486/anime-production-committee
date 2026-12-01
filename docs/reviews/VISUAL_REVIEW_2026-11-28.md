@@ -1,3 +1,14 @@
+---
+title: "四场景视觉审查与办公室样板（2026-11-28）"
+kind: review
+status: reviewed
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 四场景视觉审查与办公室样板（2026-11-28）
 
 ## 范围与结论

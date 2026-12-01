@@ -1,3 +1,14 @@
+---
+title: "2026-11-24 仓库改动审查与合并登记"
+kind: review
+status: reviewed
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 2026-11-24 仓库改动审查与合并登记
 
 > 审查范围：截至 2026-11-24（北京时间）可见的 main、开放 PR、独立研究/审计/实验分支。
@@ -14,7 +25,7 @@
 ### 2.1 研究材料
 
 - `docs/research/CORE_GAMEPLAY_ARCHITECTURE_RESEARCH.md`：已由 PR #25 归档到 main 的多轮游戏研究与整合推论。主要价值是提供设计启发和证据边界，不是正式规则。
-- `docs/PLAYABILITY_RESEARCH_AND_RANDOMNESS.md`、`docs/PLAYABILITY_COMPETITOR_RESEARCH_V0.1.md`：制作随机性和竞品可玩性研究。应保留为研究材料，后续由新模型重新验证。
+- `docs/research/PLAYABILITY_RESEARCH_AND_RANDOMNESS.md`、`docs/research/PLAYABILITY_COMPETITOR_RESEARCH_V0.1.md`：制作随机性和竞品可玩性研究。应保留为研究材料，后续由新模型重新验证。
 - `docs/CORE_GAMEPLAY_REBUILD_FRAMEWORK.md`：当前重构设计基线。明确作品为核心目标、公司成长为长期动力、产业关系为实现作品目标的手段；提出公司/项目双层结构、项目级周计划、共享资源、多项目同周结算和阶段性重构顺序。
 
 ### 2.2 历史审计材料
