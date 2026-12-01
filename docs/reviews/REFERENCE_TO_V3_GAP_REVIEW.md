@@ -65,7 +65,7 @@
 
 ### 3. 文档中的目标契约，不等于当前代码能力
 
-下列内容在 `gameV3.ts` / `DATA_MODEL.md` / `API.md` 已有形状或规则，但 M1 核心尚未实现：
+下列内容在 `gameV3.ts` / `docs/archive/legacy/DATA_MODEL.md` / `docs/archive/legacy/API.md` 已有形状或规则，但 M1 核心尚未实现：
 
 - scout / targeted_scout、scout_pity；
 - create_custom_offer、adopt_proposal、reject_proposal、discard_custom_offer；

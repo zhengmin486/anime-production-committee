@@ -22,18 +22,18 @@
 
 | 结论 | 等级 | 证据 |
 |---|---|---|
-| 员工有六项专业能力：企划/演出/作画/动画/管理/后期（契约名 planning/direction/drawing/animation/management/postproduction） | A | DATA_MODEL.md:29,44；GAME_DESIGN.md:110；STAFF_MODULE.md:15 |
-| **能力与潜力明确分离**：当前能力可见；潜力隐藏（≥当前能力），仅通过 revealed_potential 布尔与 clues 线索逐步揭示；天赋 talent_type 可能与强项不同、不保证潜力兑现 | A | GAME_DESIGN.md:110；STAFF_MODULE.md:21；DATA_MODEL.md:29,44；game_core.cpp:337-342 |
-| 岗位、专业能力、制作阶段三者独立，不能把阶段当职业（"制作进行≠导演"）。岗位7种/专业6种/阶段5种 | A | DATA_MODEL.md:44；GAME_DESIGN.md:109-110；Issue#7 正文第2点 |
-| 经验来自实际参与相关专业工作；跨专业成长慢于本专业、有个人上限；临时员工不培养；空耗时间不发经验 | A | GAME_DESIGN.md:111；STAFF_MODULE.md:22；GAME_RULES.md:15；DATA_MODEL.md:44 |
-| 疲劳/士气影响效率，严重时影响质量；**只做离职预警，不做随机离职** | A | GAME_DESIGN.md:112；GAME_RULES.md:6(V3已冻结段)；STAFF_MODULE.md:23-24 |
-| 员工属性字段集已冻结（id/name/role/employment/abilities/experience/potential/revealed_potential/talent_type/clues/traits/weekly_salary/project_fee/fatigue/morale/departure_warning） | A | DATA_MODEL.md:29；game_core.cpp `check_staff_fields`:332-351 |
-| 雇佣类型两种：core（周薪/长期/可成长）与 temporary（project_fee/项目结束释放/不进核心名册/不参与离职/不培养） | A | Issue#7 正文第3点；GAME_RULES.md:91,95；DATA_MODEL.md:29,44 |
-| 外包供应商仅六属性（专业方向/可承接工作量/质量/速度/报价/可靠性），不建内部员工、工资、成长、疲劳 | A | STAFF_MODULE.md:25；GAME_DESIGN.md:114；Issue#7 正文第5点 |
-| 供应商池开局少量、声望/项目经历解锁、解锁后长期保留；主动/应急复用同一套数据 | A | STAFF_MODULE.md:26-27；GAME_DESIGN.md:114 |
+| 员工有六项专业能力：企划/演出/作画/动画/管理/后期（契约名 planning/direction/drawing/animation/management/postproduction） | A | docs/archive/legacy/DATA_MODEL.md:29,44；docs/archive/legacy/GAME_DESIGN.md:110；STAFF_MODULE.md:15 |
+| **能力与潜力明确分离**：当前能力可见；潜力隐藏（≥当前能力），仅通过 revealed_potential 布尔与 clues 线索逐步揭示；天赋 talent_type 可能与强项不同、不保证潜力兑现 | A | docs/archive/legacy/GAME_DESIGN.md:110；STAFF_MODULE.md:21；docs/archive/legacy/DATA_MODEL.md:29,44；game_core.cpp:337-342 |
+| 岗位、专业能力、制作阶段三者独立，不能把阶段当职业（"制作进行≠导演"）。岗位7种/专业6种/阶段5种 | A | docs/archive/legacy/DATA_MODEL.md:44；docs/archive/legacy/GAME_DESIGN.md:109-110；Issue#7 正文第2点 |
+| 经验来自实际参与相关专业工作；跨专业成长慢于本专业、有个人上限；临时员工不培养；空耗时间不发经验 | A | docs/archive/legacy/GAME_DESIGN.md:111；STAFF_MODULE.md:22；GAME_RULES.md:15；docs/archive/legacy/DATA_MODEL.md:44 |
+| 疲劳/士气影响效率，严重时影响质量；**只做离职预警，不做随机离职** | A | docs/archive/legacy/GAME_DESIGN.md:112；GAME_RULES.md:6(V3已冻结段)；STAFF_MODULE.md:23-24 |
+| 员工属性字段集已冻结（id/name/role/employment/abilities/experience/potential/revealed_potential/talent_type/clues/traits/weekly_salary/project_fee/fatigue/morale/departure_warning） | A | docs/archive/legacy/DATA_MODEL.md:29；game_core.cpp `check_staff_fields`:332-351 |
+| 雇佣类型两种：core（周薪/长期/可成长）与 temporary（project_fee/项目结束释放/不进核心名册/不参与离职/不培养） | A | Issue#7 正文第3点；GAME_RULES.md:91,95；docs/archive/legacy/DATA_MODEL.md:29,44 |
+| 外包供应商仅六属性（专业方向/可承接工作量/质量/速度/报价/可靠性），不建内部员工、工资、成长、疲劳 | A | STAFF_MODULE.md:25；docs/archive/legacy/GAME_DESIGN.md:114；Issue#7 正文第5点 |
+| 供应商池开局少量、声望/项目经历解锁、解锁后长期保留；主动/应急复用同一套数据 | A | STAFF_MODULE.md:26-27；docs/archive/legacy/GAME_DESIGN.md:114 |
 | 可靠性**完全公开**（废止隐藏方案）；应急外包下周生效+速度×1.5、失败退50%、不保证成功 | A | Issue#7 comment `7064608830`（负责人撤回隐藏机制）、`7064550214` Q1-Q3 |
-| 抽卡招募契约已冻结：scout/targeted_scout 决策、共享 scout_pity 保底、二选一参数、仅 idle/project_settled 窗口、稀有度由能力和推导（不新增 rarity 字段） | A | Issue#7 comment `7077296499`(owner 批准)、`7077610886`；DATA_MODEL.md:78；commit `02e4cde` |
-| 公司同一时间只推进一个项目；阶段串行不并行 | A | GAME_DESIGN.md:20；GAME_RULES.md:507；DATA_MODEL.md:48；PRODUCT.md:12 |
+| 抽卡招募契约已冻结：scout/targeted_scout 决策、共享 scout_pity 保底、二选一参数、仅 idle/project_settled 窗口、稀有度由能力和推导（不新增 rarity 字段） | A | Issue#7 comment `7077296499`(owner 批准)、`7077610886`；docs/archive/legacy/DATA_MODEL.md:78；commit `02e4cde` |
+| 公司同一时间只推进一个项目；阶段串行不并行 | A | docs/archive/legacy/GAME_DESIGN.md:20；GAME_RULES.md:507；docs/archive/legacy/DATA_MODEL.md:48；docs/archive/legacy/PRODUCT.md:12 |
 
 ---
 
@@ -68,7 +68,7 @@
 
 1. **契约先行 ≠ 行为已实现**【A】。文档自认："契约字段已存在不代表招聘、外包等行为已实现"（STAFF_MODULE.md:7）。代码中 `hire_core`/`hire_temporary`/`outsource` 均直接 `invalid()`，`scout` 亦未实现（game_core.cpp:941-955）；PROGRESS.md:59 标"M2 开发中、行为待实现"。
 2. **经验只记录、无成长公式**【A,B】。game_core.cpp:1089 仅计算 experience 的 delta；经验→能力提升的公式未找到，归 #8（M3，PROGRESS.md:61）。所以"成长"目前是设计意图而非可运行行为。
-3. **"核心员工可跨项目成长"（STAFF_MODULE.md:18）与"至多一个项目"（DATA_MODEL.md:48）矛盾**【A】——前者是继承的讨论假设，后者是冻结契约。
+3. **"核心员工可跨项目成长"（STAFF_MODULE.md:18）与"至多一个项目"（docs/archive/legacy/DATA_MODEL.md:48）矛盾**【A】——前者是继承的讨论假设，后者是冻结契约。
 4. **"固定核心团队+临时招募"的定性存疑**（见第 6、7 节重点查证）。
 5. **文档版本分层**：GAME_RULES.md 中 V2 历史公式与 V3 现行规则并存（文档开头明确"V2 不能混入 V3"），审计时若误引 V2 会得出错误结论【A】。
 
@@ -79,18 +79,18 @@
 **依赖**（员工是连接"作品制作"与"公司经营"的关键资源，与用户最新方向第5点一致）：
 
 - **财务/周结算（#3）**【A】：工资进 salary、临时进 temporary、外包进 outsourcing 八类账；疲劳士气挂周结算第4步（GAME_RULES.md:9-24）。
-- **阶段配置/产能（#4）**【A】：configuration 引用 staff_id；能力×权重→阶段工作量；边际递减与校准依赖 #4 参数（DATA_MODEL.md:32；Issue#7 草案）。
-- **履历/结局（#8，M3）**【A】：team 快照、成长、离职预警输入、结局评价（GAME_DESIGN.md:160,167）。
-- **声望**【A】：影响招募候选人质量分布，但不直接影响能力/疲劳/士气/效率（GAME_DESIGN.md:153-155）。
-- **事件（#11）**【A】：personnel 类事件、应急外包复用供应商（EVENT_MODULE_DESIGN.md；GAME_DESIGN.md:124）。
+- **阶段配置/产能（#4）**【A】：configuration 引用 staff_id；能力×权重→阶段工作量；边际递减与校准依赖 #4 参数（docs/archive/legacy/DATA_MODEL.md:32；Issue#7 草案）。
+- **履历/结局（#8，M3）**【A】：team 快照、成长、离职预警输入、结局评价（docs/archive/legacy/GAME_DESIGN.md:160,167）。
+- **声望**【A】：影响招募候选人质量分布，但不直接影响能力/疲劳/士气/效率（docs/archive/legacy/GAME_DESIGN.md:153-155）。
+- **事件（#11）**【A】：personnel 类事件、应急外包复用供应商（EVENT_MODULE_DESIGN.md；docs/archive/legacy/GAME_DESIGN.md:124）。
 
 **冲突**（多项目并行引入后）：
 
-- **人员分配**【A 推 E】：现有 `company.staff` + `project.temporary_staff` 二元结构绑定单项目（DATA_MODEL.md:26,31），多项目下核心员工如何在多个 project 间分配、临时是否可复用，无任何规则。
+- **人员分配**【A 推 E】：现有 `company.staff` + `project.temporary_staff` 二元结构绑定单项目（docs/archive/legacy/DATA_MODEL.md:26,31），多项目下核心员工如何在多个 project 间分配、临时是否可复用，无任何规则。
 - **疲劳/士气归属**【A】：周结算针对"当前项目"，多项目共享员工时疲劳是全局还是按项目计，未定义（GAME_RULES.md:9-15）。
 - **管理能力**【E】：六能力中的 management 只是阶段权重系数（企划300‰、后期150‰），没有独立"管理容量/管理跨度"概念；实验分支有"多能力与管理 scheduling v0.3"（commit `1fe60de`）但未引入管理约束。
 - **产能竞争**【A】：调度报告结论4明示当前贪心算法"没考虑跨阶段培养、临时费用、未来人力储备"；经济模拟 V0.6 明确"没有临时员工/复杂招聘决策"（ECONOMIC_SIMULATION_REPORT_V0.6.md:80）。
-- **事件归属**【A】：事件"依附当前项目、不设跨项目永久效果"（GAME_DESIGN.md:118,121），多项目下事件归属冲突。
+- **事件归属**【A】：事件"依附当前项目、不设跨项目永久效果"（docs/archive/legacy/GAME_DESIGN.md:118,121），多项目下事件归属冲突。
 - **结算顺序与破产判定**【A】：V3.2 固定顺序是单项目假设，多项目需重定费用预检/结算/破产优先级。
 - **协作层**【A】：game_core.cpp/game_rules.hpp 多模块共改，须串行集成（TEAM_ASYNC_COLLABORATION.md:63-66）——多项目改造会加剧共享文件冲突。
 
@@ -100,7 +100,7 @@
 
 以下均因新增方向（多项目、长期能力、员工连接两系统）与 V1.0 冻结规则冲突而必须重议：
 
-1. **是否支持多项目并行**——V1.0 明令不做（GAME_DESIGN.md:20,171；GAME_RULES.md:507），最新研究方向要求支持；研究文档 §7 也列为未定【A】。这是所有员工规则的**前置决策**。
+1. **是否支持多项目并行**——V1.0 明令不做（docs/archive/legacy/GAME_DESIGN.md:20,171；GAME_RULES.md:507），最新研究方向要求支持；研究文档 §7 也列为未定【A】。这是所有员工规则的**前置决策**。
 2. **"固定核心团队＋临时招募"是否保留**——见第 7 节查证结论【A/C】。
 3. 多项目下核心员工分配规则、疲劳共享口径、是否需要"管理容量"资源【E】。
 4. 六能力模型与岗位/专业/阶段三分是否保留——研究文档把"是否使用员工技能树、职业体系或团队属性"重新列为未定【D】。

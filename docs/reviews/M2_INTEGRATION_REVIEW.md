@@ -4,7 +4,7 @@
 
 > 审查日期：2026-11-23  
 > 基线：`main` @ `4044a7085afcfb62a875c079bb426044149f1b5c`  
-> 范围：依据当前 `GAME_RULES.md`、`DATA_MODEL.md`、`API.md`、`PROGRESS.md` 进行的规则与契约交界审查。本文是集成设计审查，不是对全部 C++/WASM 行为的源码审计，也不代表下列功能已经实现或测试通过。
+> 范围：依据当前 `GAME_RULES.md`、`docs/archive/legacy/DATA_MODEL.md`、`docs/archive/legacy/API.md`、`PROGRESS.md` 进行的规则与契约交界审查。本文是集成设计审查，不是对全部 C++/WASM 行为的源码审计，也不代表下列功能已经实现或测试通过。
 
 ## 1. 审查结论
 

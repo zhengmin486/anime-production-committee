@@ -6,7 +6,7 @@
 
 > 文档性质：设计研究与机制提案，不是已冻结规则，也不修改任何现有契约、代码或共享文件。
 > 研究日期：2026-11-24
-> 与仓库的关系：承接 `docs/STAFF_ORG_AUDIT.md`（历史决策审计）与 `docs/research/CORE_GAMEPLAY_ARCHITECTURE_RESEARCH.md`（核心玩法研究）。审计回答"过去定了什么"，本文回答"员工与组织系统应该怎样设计"。
+> 与仓库的关系：承接 `docs/reviews/STAFF_ORG_AUDIT.md`（历史决策审计）与 `docs/research/CORE_GAMEPLAY_ARCHITECTURE_RESEARCH.md`（核心玩法研究）。审计回答"过去定了什么"，本文回答"员工与组织系统应该怎样设计"。
 > 阅读约定：文中每条设计结论标注等级——
 > - 【基线】有充分依据、与已冻结规则不冲突，可据此推进不冲突的开发；
 > - 【澄清】现有规则存在歧义，本文给出推荐口径，需写入规则文档；
@@ -74,7 +74,7 @@
 
 ### 1.4 仓库存量研究的直接结论
 
-【依据】`STAFF_ORG_AUDIT.md` [D1] 用 A/B/C/D/E 证据等级厘清了边界，本文完全接受其结论：
+【依据】`docs/reviews/STAFF_ORG_AUDIT.md` [D1] 用 A/B/C/D/E 证据等级厘清了边界，本文完全接受其结论：
 
 - **已冻结（A 级）**：六能力；潜力与当前能力分离；岗位/专业/阶段三者独立；经验来自实际工作；疲劳士气影响效率、严重时影响质量；**只做离职预警，不做随机离职**；员工字段集冻结；core/temporary 两类雇佣；外包供应商六属性；供应商池解锁后长期保留；抽卡招募契约冻结；同一时间只推进一个项目。
 - **未定案（A/D 级）**：具体员工数量与开局名册；全部数值参数；"固定核心团队+项目临时招募"只是 V1.0 的工作流假设，owner 从未独立拍板，且已被最新研究整体降级为"审计对象"；培训/导师/设施/职业体系/多项目并行均被列为"现阶段不做、待原型验证"。
@@ -376,13 +376,13 @@
 
 ### D. 仓库内研究文档（一手依据）
 
-- **[D1]** `docs/STAFF_ORG_AUDIT.md`（分支 `audit/staff-org-audit`）：员工与组织系统历史决策审计，A/B/C/D/E 证据等级与冻结项清单。本文第 1.4 节、第 2 节全部以此为准。
+- **[D1]** `docs/reviews/STAFF_ORG_AUDIT.md`（分支 `audit/staff-org-audit`）：员工与组织系统历史决策审计，A/B/C/D/E 证据等级与冻结项清单。本文第 1.4 节、第 2 节全部以此为准。
 - **[D2]** `docs/research/CORE_GAMEPLAY_ARCHITECTURE_RESEARCH.md`（分支 `research/core-gameplay-architecture`，3528 行）：核心玩法研究。本文引用 §6–7（核心假设与"现阶段不做"）、§33–41（游戏发展国员工系统，§39 为对本项目推论）、§42–49（动画制作物语生产体系）、§86–98（MGT2 部门/多项目）、§102–114（双点医院组织瓶颈）、§117–128（足球经理人才经营）、§145–155（整合研究核心循环）。
 - **[D3]** `docs/INDUSTRY_RESEARCH.md`（同分支，1047 行）：日本动画产业情报摘录。本文引用 §4（供应链与人力，§4.1 多层结构、§4.2 人才短缺与连锁延期）、§14（规模分布 293/304 家、20 人以下 53.9%、元请与下请营收差）、§15（周期与延期）、§19（京都动画/P.A.WORKS/Project No.9 内制与培养）、§20（十家公司经营类型）。
 - **[D4]** `docs/research/papers/LITERATURE_REVIEW.md`（同分支）：十篇学术论文的精读与证据审查，本文 [A1]–[A10] 的出处与证据强度评级来自此文。
 - **[D5]** `docs/TEAM_DELIVERABLES/STAFF_MODULE.md`（`main`）：员工与外包模块交付说明，含已确认规则 12 条与招募扩展。
-- **[D6]** `docs/DATA_MODEL.md`（`main`，V3.3/V3.4）：员工字段集、岗位/专业/阶段枚举、关联不变量。
-- **[D7]** `docs/GAME_DESIGN.md`、`docs/GAME_RULES.md`（`main`）：设计总览与冻结规则口径。
+- **[D6]** `docs/archive/legacy/DATA_MODEL.md`（`main`，V3.3/V3.4）：员工字段集、岗位/专业/阶段枚举、关联不变量。
+- **[D7]** `docs/archive/legacy/GAME_DESIGN.md`、`docs/GAME_RULES.md`（`main`）：设计总览与冻结规则口径。
 - **[D8]** `docs/STAFF_SCHEDULING_SIMULATION_REPORT_V0.2.md`、`docs/STAFF_TEMPLATE_CALIBRATION_V0.2.md`（分支 `sim/staff-scheduling-v0.1`）：排班模拟与模板标定实验，明确标注"实验模型，不是正式规则"。本文第 7.3 节"推荐配置是辅助非代劳"的定位依据来自此二者的结论 4 与范围限制。
 
 ### A. 学术论文（完整书目，经 [D4] 精读核验）

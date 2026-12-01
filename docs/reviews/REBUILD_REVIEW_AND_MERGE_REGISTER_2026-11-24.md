@@ -19,10 +19,10 @@
 
 ### 2.2 历史审计材料
 
-- `docs/COMMITTEE_BUSINESS_AUDIT.md`：委员会、投资、渠道与商业结算的历史规则和实现差异。
-- `docs/COMPANY_ECONOMY_GROWTH_AUDIT.md`：公司资金、固定成本、成长、设施和破产边界。
-- `docs/STAFF_ORG_AUDIT.md`：员工能力、潜力、成长、招聘、组织和外包。
-- `docs/WORKS_PRODUCTION_SYSTEM_AUDIT.md`：作品阶段、工作量、质量、交付及单项目代码约束。
+- `docs/reviews/COMMITTEE_BUSINESS_AUDIT.md`：委员会、投资、渠道与商业结算的历史规则和实现差异。
+- `docs/reviews/COMPANY_ECONOMY_GROWTH_AUDIT.md`：公司资金、固定成本、成长、设施和破产边界。
+- `docs/reviews/STAFF_ORG_AUDIT.md`：员工能力、潜力、成长、招聘、组织和外包。
+- `docs/reviews/WORKS_PRODUCTION_SYSTEM_AUDIT.md`：作品阶段、工作量、质量、交付及单项目代码约束。
 
 四份审计应作为迁移时的历史证据。审计报告中的“旧规则”不代表新架构必须照搬；仓库未检索到的历史对话决定也不能仅凭代码缺失而否定。
 

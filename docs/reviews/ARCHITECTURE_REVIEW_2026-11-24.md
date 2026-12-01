@@ -176,7 +176,7 @@ UI → API → Application（编排/结算/读模型）
 **未做**
 
 - 未改运行时代码、类型、测试、存档。
-- 未改 `GAME_RULES.md` / `DATA_MODEL.md` 的历史段落（冲突以 C1–C13 登记，待 v4 契约任务统一处置）。
+- 未改 `GAME_RULES.md` / `docs/archive/legacy/DATA_MODEL.md` 的历史段落（冲突以 C1–C13 登记，待 v4 契约任务统一处置）。
 - 未定平衡数值与内容（工作项拓扑、危机参数、磨合比例均为 `[PLACEHOLDER]`）。
 - 未合并 main，未覆盖其他分支。
 

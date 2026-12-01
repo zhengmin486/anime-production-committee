@@ -15,7 +15,7 @@
 - **D** = 间接推断：由字段形状、公式、diff 或研究稿推出，文档未明说
 - **E** = 无仓库证据：仅本次任务输入的口头方向或研究假设
 
-> 同级审计文档 `docs/COMPANY_ECONOMY_GROWTH_AUDIT.md`（分支 `audit/company-economy-history-20261124`）与 `docs/STAFF_ORG_AUDIT.md`（分支 `audit/staff-org-audit`）各自定义了不同的 A–E 含义。跨文档阅读时以各文档自身的等级定义为准，不要互相换算。
+> 同级审计文档 `docs/reviews/COMPANY_ECONOMY_GROWTH_AUDIT.md`（分支 `audit/company-economy-history-20261124`）与 `docs/reviews/STAFF_ORG_AUDIT.md`（分支 `audit/staff-org-audit`）各自定义了不同的 A–E 含义。跨文档阅读时以各文档自身的等级定义为准，不要互相换算。
 
 > **一句话结论**：委员会与商业系统的**规则口径已经收敛**（11 条历史规则全部可在文档中找到明确依据，且多数有平台决定记录），但**可执行行为几乎为零**——main 上 12 个企划的 `allowed_modes` 硬编码为 `["contract"]`，开工、推进、结算三道闸门全部拒绝委员会，唯一实现了委员会资金流的 `46a0b47` 既未推送、又使用已被废止的单渠道公式；更关键的是"委员会"在数据模型里只是 `Project` 的几个字段，没有成立/结束语义，也没有任何留档承载"作品完结后关系延续"。
 
@@ -25,7 +25,7 @@
 
 | # | 待核验规则 | 结论 | 等级 | 依据 |
 |---|---|---|---|---|
-| 1 | 普通企划可选承制或委员会 | 已确认 | A | `docs/GAME_RULES.md:511-512`（V3.10/V3.12）、`docs/DATA_MODEL.md:116`、`docs/API.md:277`；Issue #6 正文 + PR #14 |
+| 1 | 普通企划可选承制或委员会 | 已确认 | A | `docs/GAME_RULES.md:511-512`（V3.10/V3.12）、`docs/archive/legacy/DATA_MODEL.md:116`、`docs/archive/legacy/API.md:277`；Issue #6 正文 + PR #14 |
 | 2 | 原创企划只能委员会 | 已确认，且有一次"放松—收回"往返 | A | #6 评论 2026-11-22 08:05 负责人「委员会由玩家决定」→ 同日 08:11 **更正**为「原创必须参与委员会投资，不能选择承制」；落文档 `DATA_MODEL.md:30`、`GAME_RULES.md:567-568`；代码校验 `game_core.cpp:215` |
 | 3 | 开工后模式锁定、不可切换 | 已确认 | A | `GAME_RULES.md:511`；`DATA_MODEL.md:31`「开工后锁定」；成员与渠道同批固定见 `GAME_RULES.md:523/:569` |
 | 4 | 总投资 = 合同制作预算 × 2 | 已确认（V3.12 新定，此前是反比） | A | `GAME_RULES.md:572-580`；`DATA_MODEL.md:31`；`commit 80b3b10`→`7a4e148` |
@@ -43,7 +43,7 @@
 
 | 决定 | 等级 | 证据与当前状态 |
 |---|---|---|
-| 玩家经营的是动画制作公司；委员会是依附于单部作品的合作安排，不是长期经营主体 | A | `docs/PRODUCT.md:7-9`、`GAME_DESIGN.md:171`；委员会在数据模型里只表现为 `Project` 的字段（`DATA_MODEL.md:102`），无独立实体 |
+| 玩家经营的是动画制作公司；委员会是依附于单部作品的合作安排，不是长期经营主体 | A | `docs/archive/legacy/PRODUCT.md:7-9`、`GAME_DESIGN.md:171`；委员会在数据模型里只表现为 `Project` 的字段（`DATA_MODEL.md:102`），无独立实体 |
 | 委员会成员结构为 `{id, name, channel}`，一个成员对应一个渠道，加入即开放该渠道，**不记录成员投资比例** | A | `DATA_MODEL.md:101`、`:364-366`；校验 `game_core.cpp:89-96`（含 `share_percent`/`channels` 拒绝黑名单） |
 | BD 是所有企划的基础渠道，不挂成员；其他渠道限 publisher/toy/music/tv_broadcast | A | `DATA_MODEL.md:101/:107`、`API.md:52`；`game_core.cpp:96-99`（枚举）、`:543`（breakdown 恒含 bd） |
 | 公司投资额 = `floor(total_investment × investment_percent / 100)`，其他投资方共同补足剩余规模、不记录细分 | A | `GAME_RULES.md:578`；`DATA_MODEL.md:31` |
@@ -94,7 +94,7 @@
 6. **热度四档的系数与更新周期、热度状态存放在哪**：11-22 10:48 只锁边界；`PLANNING_MODULE.md` 第 10 条列为跨系统契约缺口，"未经确认不得自行新增字段"。**A**
 7. **公司声望的商业收入系数映射**：`GAME_RULES.md:485-493` 明确待定，且「以上参数不得由实现者自行补造」（`:493`）。**A**
 8. **前作影响五档（−1..3）的权重与时间权重**：框架已确认、数值待定；`experience_gain` 归 #8。**A/C**
-9. **`success_reward_received` 触发线与金额**：`docs/V1_BALANCE_PROPOSAL.md:182-183` 提案（商业表现 65 分 / 合同预算 10%），未进正式规则表。**C**
+9. **`success_reward_received` 触发线与金额**：`docs/archive/legacy/V1_BALANCE_PROPOSAL.md:182-183` 提案（商业表现 65 分 / 合同预算 10%），未进正式规则表。**C**
 10. **委员会延期周数/费用/压力增量**（+4 周、5%、+20）：#6 11-21 草案，仍标 `TODO(待定)`；核心行为被拒（`game_core.cpp:949-951`）。**B**
 11. **`buy_tv_service` 的成本量级与"宣传提升"如何量化**：契约有 `tv_service={purchased_week,cost}` 槽与 `distribution` 成本类，效果无数。**B**
 12. **事件 `event_pending` 与"处理期限"的三种口径冲突**：PR #19 描述第 2 条列 A/B/C 三解并倾向 C，待负责人裁定。**A**（问题本身有据）

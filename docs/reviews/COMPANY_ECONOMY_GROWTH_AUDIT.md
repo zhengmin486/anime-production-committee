@@ -23,7 +23,7 @@
 
 | 决定 | 证据与当前状态 |
 |---|---|
-| 玩家经营动画制作公司；公司是长期主体，委员会是单部作品的项目级合作安排。 | **A**：用户最新方向。仓库正式定位也一致，见 [PRODUCT.md:7-9](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/PRODUCT.md#L7-L9)。但“委员会是临时组织”的精确表述尚未写入仓库。 |
+| 玩家经营动画制作公司；公司是长期主体，委员会是单部作品的项目级合作安排。 | **A**：用户最新方向。仓库正式定位也一致，见 [PRODUCT.md:7-9](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/archive/legacy/PRODUCT.md#L7-L9)。但“委员会是临时组织”的精确表述尚未写入仓库。 |
 | 公司可以同时经营多部作品；多项目竞争资金、人员、产能和管理资源。 | **A**：用户最新方向。仓库当前实现和旧文档仍相反，见第 4、5 节。 |
 | 十年 520 周、以周为基本步长仍然适用。 | **A/B**：当前核心实现 [`game_rules.hpp:12`](https://github.com/zhengmin486/anime-production-committee/blob/main/packages/game-core/include/game_rules.hpp#L12)、[`game_core.cpp:979-1130`](https://github.com/zhengmin486/anime-production-committee/blob/main/packages/game-core/src/game_core.cpp#L979-L1130)；正式规则见 [GAME_RULES.md:7-23](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/GAME_RULES.md#L7-L23)。新方向没有废止周制或十年周期。 |
 | 空闲周仍支付核心员工工资和运营成本；项目结束不等于公司结束。 | **A**：已实现，见 [`game_core.cpp:245-248`](https://github.com/zhengmin486/anime-production-committee/blob/main/packages/game-core/src/game_core.cpp#L245-L248)、[`game_core.cpp:984-1015`](https://github.com/zhengmin486/anime-production-committee/blob/main/packages/game-core/src/game_core.cpp#L984-L1015)。 |
@@ -46,13 +46,13 @@
 | v2 按日推进、前中后三工序、固定三个报价。 | 已被 V1.0/V3 的周推进、五阶段、四企划取代。 | **D**：[GAME_RULES.md:239-318](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/GAME_RULES.md#L239-L318)；变更提交 `94be77a`、`998be6e`、`6adf22b`。 |
 | 初始声望为 0。 | 已改为 100。 | **D/A**：[GAME_RULES.md:257](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/GAME_RULES.md#L257) 与 [`game_rules.hpp:30-31`](https://github.com/zhengmin486/anime-production-committee/blob/main/packages/game-core/include/game_rules.hpp#L30-L31)。 |
 | 员工技能固定、不成长，没有招聘。 | 成长与招聘成为 V3/M2/M3 目标，但尚未完整实现。 | **D/B**：[GAME_RULES.md:291](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/GAME_RULES.md#L291)、[PROGRESS.md:59-61](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/PROGRESS.md#L59-L61)。 |
-| 项目利润只算 `revenue - spent`，不包含开工拨款。 | 已明确为错误口径；公司现金变化必须包含合同收入、投资、分成和全部成本。 | **D/B**：[V1_GAP_REVIEW.md:44-59](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/V1_GAP_REVIEW.md#L44-L59)、[GAME_RULES.md:38-47](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/GAME_RULES.md#L38-L47)。 |
-| 破产项目结算后回到 `idle`，还能继续接单。 | 已拆分为项目交付与公司终局；破产不可逆。 | **D/A**：[V1_GAP_REVIEW.md:59](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/V1_GAP_REVIEW.md#L59)、[GAME_RULES.md:68-73](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/GAME_RULES.md#L68-L73)。 |
+| 项目利润只算 `revenue - spent`，不包含开工拨款。 | 已明确为错误口径；公司现金变化必须包含合同收入、投资、分成和全部成本。 | **D/B**：[V1_GAP_REVIEW.md:44-59](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/reviews/V1_GAP_REVIEW.md#L44-L59)、[GAME_RULES.md:38-47](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/GAME_RULES.md#L38-L47)。 |
+| 破产项目结算后回到 `idle`，还能继续接单。 | 已拆分为项目交付与公司终局；破产不可逆。 | **D/A**：[V1_GAP_REVIEW.md:59](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/reviews/V1_GAP_REVIEW.md#L59)、[GAME_RULES.md:68-73](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/GAME_RULES.md#L68-L73)。 |
 | 制作预算按总投资 20% 或 50% 反推。 | 已统一为 `contract_budget = 制作预算`，委员会 `total_investment = contract_budget × 2`。 | **D/B**：[GAME_RULES.md:561-580](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/GAME_RULES.md#L561-L580)。 |
 | 单渠道 `floor(revenue × percent / 100)` 的分账方式。 | 已被 BD、非 BD 渠道及 `channel_breakdown` 对账框架取代。 | **D/B**：[GAME_RULES.md:129-140](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/GAME_RULES.md#L129-L140)。 |
 | 临时员工“周薪 ×1.3”。 | 已撤回，改为一次性项目费。 | **D/B**：Issue #7 评论 `7064608830`。 |
 | “不做动态市场”的笼统表述。 | 已改为轻量四档市场热度；合同收益不受热度影响。 | **D/B**：[GAME_RULES.md:160-168](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/GAME_RULES.md#L160-L168)。 |
-| 公司一次只能推进一个项目。 | **已被用户最新方向明确推翻。** | **D/A**：旧规则见 [PRODUCT.md:27](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/PRODUCT.md#L27)、[GAME_DESIGN.md:171](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/GAME_DESIGN.md#L171)、[GAME_RULES.md:507](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/GAME_RULES.md#L507)。 |
+| 公司一次只能推进一个项目。 | **已被用户最新方向明确推翻。** | **D/A**：旧规则见 [PRODUCT.md:27](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/archive/legacy/PRODUCT.md#L27)、[GAME_DESIGN.md:171](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/archive/legacy/GAME_DESIGN.md#L171)、[GAME_RULES.md:507](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/GAME_RULES.md#L507)。 |
 
 ---
 

@@ -140,7 +140,7 @@
 | --- | --- | --- |
 | 核心规则 | `packages/game-core` 实现、参数、绑定、原生与 WASM 测试 | 周结算、制作、经济、员工、事件、经营终局 |
 | 前端 | `pages`、`components`、`styles`、stores、services 及对应测试 | 新流程界面、交互、状态接入、存档升级 |
-| 契约与集成 | types、测试夹具、`docs/API.md`、`docs/DATA_MODEL.md`、`scripts/browser.test.mjs` | 协议冻结、跨端一致性、集成验收、任务池同步 |
+| 契约与集成 | types、测试夹具、`docs/archive/legacy/API.md`、`docs/archive/legacy/DATA_MODEL.md`、`scripts/browser.test.mjs` | 协议冻结、跨端一致性、集成验收、任务池同步 |
 
 不要按「员工 / 制作 / 事件」把多人同时塞进同一个核心文件；先冻结契约，共享类型与核心参数由指定负责人统一合入。
 

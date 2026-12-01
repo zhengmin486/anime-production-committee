@@ -427,7 +427,7 @@ PR #44 候选愿景 §10 / DEC-PLAY-007 将首版可交互概念上限定为 12 
 - [main 核心玩法重构框架](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)
 - [main 开发路线](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/DEVELOPMENT_ROADMAP.md)
 - [main 研究与审计成果目录](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/RESEARCH_CATALOG.md)
-- [main 员工与组织审计](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/STAFF_ORG_AUDIT.md)
+- [main 员工与组织审计](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/reviews/STAFF_ORG_AUDIT.md)
 - [main TV 标准蓝图](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/blueprints/tv_standard.blueprint.json)
 - [PR #42 M1 运行时说明](https://github.com/zhengmin486/anime-production-committee/blob/feat/v4-m1-runtime/docs/M1_RUNTIME_SLICE.md)
 - [M0 契约冻结](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/M0_CONTRACT_FREEZE.md)
