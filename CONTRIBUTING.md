@@ -14,7 +14,7 @@
 4. [领域架构](docs/DOMAIN_ARCHITECTURE.md) 与 [M0 契约](docs/M0_CONTRACT_FREEZE.md)：领域所有权、状态、命令和回执。
 5. 与任务直接相关的模块文档、Fixture、源码和测试。
 
-注意：`docs/archive/legacy/ARCHITECTURE.md` 是旧 V2 工程架构；`docs/archive/legacy/DATA_MODEL.md` 与 `docs/archive/legacy/API.md` 是 V3 历史契约。不要把它们当作当前 V4 结构或接口的依据。当前字段解释见 `docs/DATA_DICTIONARY_V4.md`，制作结构见 `docs/BLUEPRINT_SPEC.md`。具体实现状态以当前 main 源码和测试为准。
+注意：`docs/archive/legacy/ARCHITECTURE.md` 是旧 V2 工程架构；`docs/archive/legacy/DATA_MODEL.md` 与 `docs/archive/legacy/API.md` 是 V3 历史契约。不要把它们当作当前 V4 结构或接口的依据。当前字段解释见 `docs/canon/DATA_DICTIONARY_V4.md`，制作结构见 `docs/canon/BLUEPRINT_SPEC.md`。具体实现状态以当前 main 源码和测试为准。
 
 ## Issue 与任务范围
 
