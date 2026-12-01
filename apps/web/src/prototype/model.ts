@@ -1,5 +1,5 @@
 /* WP10 静态原型：只描述界面要承载的信息，不代表已确认的规则与数值。
-   依据 docs/CORE_GAMEPLAY_REBUILD_FRAMEWORK.md 第 5/11/12 节、docs/DECISION_LOG.md 与 docs/blueprints/tv_standard.blueprint.json。 */
+   依据 docs/archive/reviews/CORE_GAMEPLAY_REBUILD_FRAMEWORK_2026-11-24.md 第 5/11/12 节、docs/decisions/DECISION_LOG.md 与 docs/blueprints/tv_standard.blueprint.json。 */
 
 export type EpisodeStage = 'content_design' | 'storyboard_key_animation' | 'animation' | 'art_visual' | 'photography_editing' | 'sound_delivery'
 export type Role = 'director' | 'scriptwriter' | 'animation_director' | 'key_animator' | 'animator' | 'production_manager' | 'postproduction'
@@ -104,7 +104,7 @@ export interface OutsourceTask {
   status: 'active' | 'delivered' | 'at_risk'
 }
 
-/* 工作项是唯一的生产原子（DEC-PROD-003）。口径与 docs/BLUEPRINT_SPEC.md 一致：
+/* 工作项是唯一的生产原子（DEC-PROD-003）。口径与 docs/canon/BLUEPRINT_SPEC.md 一致：
    当前 v0.5 runtime 为 70 工作点/人周；deliverAt 是占 workTotal 的千分比门槛；
    delivered ⇔ workDone × 1000 ≥ deliverAt × workTotal。 */
 export type WorkState = 'blocked' | 'ready' | 'active' | 'delivered' | 'completed'

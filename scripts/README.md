@@ -2,7 +2,7 @@
 
 > **重要边界：** 本目录的 `economic_simulator.py` 与 `run_sensitivity.py` 是独立 Python 蒙特卡洛实验工具，不是 V4 runtime，也不是当前 M7 经营模拟的最终验证器。它们保留 V0.2–V0.6 阶段建立的旧单项目/五阶段假设和实验参数。结果只能用于理解早期模型与研究演进，不能据此宣称当前 V4 经济平衡、路线可行或策略优劣已得到验证。
 >
-> 当前规则见 `docs/DECISION_LOG.md`；当前统一生产/经济模型、模拟计划与 M7 状态见 `docs/DEVELOPMENT_ROADMAP.md`、`docs/PROGRESS.md` 以及最新 #63/#64 实现和验证材料。要将该模拟器重新用于 M7，必须先完成 Runtime、TS Oracle、Fixture 和模拟器的公式/单位/周结算一致性核对，并替换其旧模型假设。
+> 当前规则见 `docs/decisions/DECISION_LOG.md`；当前统一生产/经济模型、模拟计划与 M7 状态见 `docs/plans/DEVELOPMENT_ROADMAP.md`、`docs/status/PROGRESS.md` 以及最新 #63/#64 实现和验证材料。要将该模拟器重新用于 M7，必须先完成 Runtime、TS Oracle、Fixture 和模拟器的公式/单位/周结算一致性核对，并替换其旧模型假设。
 
 ## 运行
 
