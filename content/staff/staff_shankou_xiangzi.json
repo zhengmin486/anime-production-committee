@@ -53,10 +53,7 @@
     "assignment_work_id": null,
     "last_participation": null,
     "temporary_contract": null,
-    "dispatch_ability": "",
-    "dispatch_until_week": 0,
-    "release_after_week": null,
-    "rest_until_week": 0
+    "release_after_week": null
   },
   "grade_sheet": {
     "scale": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30",

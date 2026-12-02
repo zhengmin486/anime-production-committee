@@ -12,6 +12,11 @@ import { GENRES, SCALES, generateOfferFromMatrix } from './lib/market-oracle.mjs
 const errors = []
 const fail = (scope, msg) => errors.push(`[${scope}] ${msg}`)
 const LEGACY_KEYS = ['drawing', 'management', 'postproduction']
+const V4_STAFF_KEYS = [
+  'id', 'name', 'role', 'employment', 'abilities', 'experience', 'potential', 'revealed_potential',
+  'talent_type', 'weekly_salary', 'signing_fee', 'fatigue', 'morale', 'release_after_week',
+  'departure_warning', 'assignment_work_id', 'last_participation', 'temporary_contract',
+]
 
 // 1. 人物卡校验 (>= 12 张合法八职业卡 + 一致性与无旧六维残留)
 const staffFiles = readdirSync('content/staff').filter((f) => f.endsWith('.json')).sort()
@@ -25,9 +30,10 @@ for (const file of staffFiles) {
   if (staffIds.has(s.id)) fail(path, `重复 id: ${s.id}`)
   staffIds.add(s.id)
 
-  for (const field of ['dispatch_ability', 'dispatch_until_week', 'release_after_week', 'rest_until_week']) {
-    if (!(field in s)) fail(path, `缺少 V4 字段: ${field}`)
-  }
+  const missingStaffKeys = V4_STAFF_KEYS.filter((field) => !(field in s))
+  const unknownStaffKeys = Object.keys(s).filter((field) => !V4_STAFF_KEYS.includes(field))
+  if (missingStaffKeys.length > 0) fail(path, `缺少 V4 Staff 字段: ${missingStaffKeys.join(', ')}`)
+  if (unknownStaffKeys.length > 0) fail(path, `包含当前 V4 Staff Schema 未定义字段: ${unknownStaffKeys.join(', ')}`)
   const abKeys = Object.keys(s.abilities ?? {})
   if (abKeys.length !== 7 || !ABILITIES.every((k) => abKeys.includes(k))) {
     fail(path, `abilities 必须为七维: ${ABILITIES.join(',')}`)
