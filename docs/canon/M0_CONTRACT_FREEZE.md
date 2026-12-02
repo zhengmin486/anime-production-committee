@@ -315,9 +315,8 @@ PASS  HO-12  监督人员切换项目但当周无产出，不产生团队级损�
 
 ## 10. 蓝图契约
 
-- 规范：[BLUEPRINT_SPEC.md](BLUEPRINT_SPEC.md)；样例：[blueprints/tv_standard.blueprint.json](../blueprints/tv_standard.blueprint.json)、[blueprints/tv_medium.blueprint.json](../blueprints/tv_medium.blueprint.json)。
-- 校验：`npm run validate:blueprint`，逐份检查结构、六阶段覆盖、门槛存在性、依赖可解析、无环、可达性、量级。
-
+- 规范：[BLUEPRINT_SPEC.md](BLUEPRINT_SPEC.md)；样例：[blueprints/tv_standard.blueprint.json](../blueprints/tv_standard.blueprint.json)、[blueprints/tv_medium.blueprint.json](../blueprints/tv_medium.blueprint.json)；2026-12-01 起另有按 DEC-PROD-006 派生的 OVA/短篇蓝图（`ova_small/medium/large`、`short_small/medium/large`），见 BLUEPRINT_SPEC §5.1。
+- 校验：`npm run validate:blueprint`，逐份检查 `docs/blueprints` 下全部蓝图的结构、六阶段覆盖、门槛存在性、依赖可解析、无环、可达性、量级与 DEC-PROD-006 总量。
 ```text
 蓝图: tv_standard (常规 TV 季番（10 集）)
 规模: tv / 10 集

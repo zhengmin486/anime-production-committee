@@ -41,7 +41,7 @@ superseded_by: []
 
 ## 3. 蓝图目录
 
-`docs/blueprints/*.blueprint.json` 在构建期先跑 `validate-blueprint.mjs`，再打包成 `blueprint_catalog_generated.cpp`；运行时 `blueprint::find(id)` 取模板。当前目录包含 `tv_standard`（10 集 / 125 项 / 25,800 点）与 `tv_medium`（12 集 / 149 项 / 30,000 点）。`start_work` 按 `workload_scale_permille` 缩放 `work_total`，不改 `deliver_at`；实例化不消耗随机。
+`docs/blueprints/*.blueprint.json` 在构建期先跑 `validate-blueprint.mjs`，再打包成 `blueprint_catalog_generated.cpp`；运行时 `blueprint::find(id)` 取模板。当前目录包含 8 份蓝图：`tv_standard`（10 集 / 125 项 / 25,800 点）、`tv_medium`（12 集 / 149 项 / 30,000 点），以及按 DEC-PROD-006 派生的 `ova_small/medium/large`（2,700 / 5,000 / 7,300 点）与 `short_small/medium/large`（9,200 / 13,200 / 17,200 点）。`start_work` 按 `workload_scale_permille` 缩放 `work_total`，不改 `deliver_at`；实例化不消耗随机。
 
 ## 4. 交付结算公式（收入潜力与部分经济系数仍为 `[PLACEHOLDER]`）
 

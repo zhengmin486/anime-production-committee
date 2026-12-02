@@ -11,9 +11,8 @@ superseded_by: []
 
 # 制作蓝图规范（Blueprint Spec）
 
-> 状态：v0.5 内容契约与运行时样例；配套样例 [`blueprints/tv_standard.blueprint.json`](../blueprints/tv_standard.blueprint.json)、[`blueprints/tv_medium.blueprint.json`](../blueprints/tv_medium.blueprint.json)
-> 上位文档：[领域架构设计](DOMAIN_ARCHITECTURE.md) §7.3；权威玩法：[DECISION_LOG](../decisions/DECISION_LOG.md) DEC-PROD-001/002/003/006
-> 校验命令：`npm run validate:blueprint`
+> 状态：v0.5 内容契约与运行时样例；配套样例 [`blueprints/tv_standard.blueprint.json`](../blueprints/tv_standard.blueprint.json)、[`blueprints/tv_medium.blueprint.json`](../blueprints/tv_medium.blueprint.json)，以及按 DEC-PROD-006 矩阵派生的 OVA/短篇蓝图（`ova_small/medium/large`、`short_small/medium/large`）。
+> 上位文档：[领域架构设计](DOMAIN_ARCHITECTURE.md) §7.3；权威玩法：[DECISION_LOG](../decisions/DECISION_LOG.md) DEC-PROD-001/002/003/006> 校验命令：`npm run validate:blueprint`
 > **员工字段迁移状态（2026-12-02）：** 本文 v0.5 样例中的单一 `ability` 字段是当前旧蓝图/运行时形状；新目标规则要求 `ability` 表示主能力，并新增 `secondary_ability` 表示辅助能力（见 DEC-STAFF-011、M0 §14.20）。蓝图 Schema、样例与校验器尚未完成迁移前，现有样例只作为旧运行时验收 fixture，不得把它当成七维主辅映射已实现的证明。
 >
 > 公共制作 + 单集 + 跨容器依赖 + 交付门槛是制作结构的核心。蓝图必须能被实例化、依赖无环、门槛可达、粒度可读；字段清单本身不能替代这些可检查证据。
@@ -52,7 +51,7 @@ superseded_by: []
 | `schema_version` | 必须为 `1` | 结构变更时升版，不与存档版本混用 |
 | `id` | 小写 snake_case，全局唯一 | 企划通过 `blueprint_id` 引用 |
 | `scale` | `ova` / `short` / `tv` / `movie` | 与企划规模一致；不一致直接拒绝 |
-| `episode_count` | 正整数；`tv_standard` 必须为 10、`tv_medium` 必须为 12 | 其他模板的常见集数范围只给警告，最终以对应企划矩阵为准 |
+| `episode_count` | 正整数；已有蓝图须与 DEC-PROD-006 矩阵一致：`tv_standard` 10、`tv_medium` 12、OVA 1/2/3、短篇 4/6/8 | 其他模板的常见集数范围只给警告，最终以对应企划矩阵为准 |
 | `work_unit` | 固定 `centi_staff_week` | 冻结枚举名；当前 v0.5 runtime 按 **1 人周 = 70 工作点** 换算，不按枚举名字面作 1/100 换算 |
 | `common[]` | 非空 | 项目级公共制作，无阶段，全部不可外包 |
 | `episode[]` | 非空，六阶段全覆盖 | 单集模板，实例化时复制 N 份 |
@@ -105,7 +104,7 @@ unlocked(item)   ⇔  ∀ dep ∈ deps: delivered(dep)
 
 ## 4. 校验器检查什么
 
-`npm run validate:blueprint` 校验 `tv_standard` 与 `tv_medium` 两份蓝图；构建蓝图目录时也会逐份调用同一校验器。
+`npm run validate:blueprint` 校验 `docs/blueprints` 下全部蓝图（当前 8 份）；构建蓝图目录时也会逐份调用同一校验器。
 
 | 类别 | 检查 | 级别 |
 | --- | --- | --- |
@@ -114,6 +113,7 @@ unlocked(item)   ⇔  ∀ dep ∈ deps: delivered(dep)
 | 外包 | `outsourceable` 必填且为布尔；公共项与 gate 不可外包 | 错误 |
 | v0.5 TV-小 `tv_standard` | 10 集、公共 4,800、单集 2,100、核心 580、可外包 1,520 | 错误 |
 | v0.5 TV-中 `tv_medium` | 12 集，工作量与核心/可外包拆分同上 | 错误 |
+| DEC-PROD-006 OVA/短篇蓝图 | 集数与公共/单集/不可外包总量逐行匹配矩阵（OVA 公共 600/800/1,000；短篇公共 2,000/2,400/2,800；短篇单集 1,800、核心 480） | 错误 |
 | 阶段 | 六阶段必须全部有工作项 | 错误 |
 | 门槛 | 至少一个 `is_gate`；门槛项 `deliver_at≠1000` 给警告 | 错误 / 警告 |
 | 依赖 | key 可解析、不自指、不重复、公共项不得依赖单集项 | 错误 |
@@ -143,6 +143,21 @@ unlocked(item)   ⇔  ∀ dep ∈ deps: delivered(dep)
 
 `tv_medium` 使用相同工序与单集拆分，实例化为 **149 个工作项 / 30,000 点**，其中不可外包 11,760、可外包 18,240；公共层与单集层仍分别按 200‰/800‰ 归一，不因集数放大单集权重。其市场基线为制作费 200,000,000、定金 20,000,000、52 周、Q_min 68。
 
+### 5.1 OVA / 短篇派生蓝图（DEC-PROD-006）
+
+| 蓝图 | 集数 | 公共制作 | 单集 | 单集不可外包 | 实例化总量 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `ova_small` | 1 | 600 | 2,100 | 580 | 2,700 |
+| `ova_medium` | 2 | 800 | 2,100 | 580 | 5,000 |
+| `ova_large` | 3 | 1,000 | 2,100 | 580 | 7,300 |
+| `short_small` | 4 | 2,000 | 1,800 | 480 | 9,200 |
+| `short_medium` | 6 | 2,400 | 1,800 | 480 | 13,200 |
+| `short_large` | 8 | 2,800 | 1,800 | 480 | 17,200 |
+
+- 六份蓝图由 `scripts/derive-scale-blueprints.mjs` 从 `tv_standard` 派生：公共层按现有五项质量权重比例分配矩阵给定的公共总量；OVA 单集复用 TV 单集模板；短篇单集保留键、阶段、依赖与质量权重，把 1,800 点按原组内比例拆成 480 不可外包 / 1,320 可外包。取整使用最大余数法，同输入结果恒定。
+- **工作项级拆分是 ASSUMPTION**：DEC-PROD-006 只冻结集数与总量，矩阵未规定单工序明细。派生结果用于开局市场（DEC-MARKET-005）落地，不代表 #63/M7 已完成短篇/OVA 的工序标定；矩阵数值调整后重跑脚本即可。
+- 矩阵 OVA-中原表公共制作 2,800 与总工作量 5,000、不可外包 1,960 无法同时成立（2,800+2×2,100=7,000），已按算术一致性在 DECISION_LOG 修正为 800；本表与蓝图同步该口径。
+
 ---
 
 ## 6. 必须用这套结构证明什么
@@ -163,8 +178,8 @@ unlocked(item)   ⇔  ∀ dep ∈ deps: delivered(dep)
 
 ## 7. 待定与边界
 
-- 不同规模是否共用同一份阶段模板：当前 `movie`/`ova` 复用 episode 模板、`episode_count=1`，暂不为剧场版单独设计公共制作结构。
+- 不同规模是否共用同一份阶段模板：OVA 复用 TV 单集模板，短篇复用同一工序链但按矩阵总量缩放；剧场版仍未单独设计公共制作结构。
 - 是否需要“未开工单集”的懒实例化：当前全量实例化，`tv_standard` 为 125 项、`tv_medium` 为 149 项。
-- 非 TV 蓝图的具体阶段工作量拆分尚未冻结，不得从 TV 模板自行推算后宣称已确认。
+- 非 TV 蓝图的工作项级拆分尚未冻结：当前 OVA/短篇数值是矩阵总量约束下的派生候选（ASSUMPTION），不得把派生结果当作已确认的工序平衡。
 - 工作项命名与数量是内容工作，需与企划样本对齐。
 - 蓝图不承载美术/文案资源，只承载生产结构。

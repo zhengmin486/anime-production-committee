@@ -316,7 +316,7 @@
             "committee"
           ],
           "audience_base": 520,
-          "blueprint_id": "tv_standard",
+          "blueprint_id": "ova_large",
           "channel_potentials": {
             "bd_dvd": 400000,
             "domestic_streaming": 2000000,
@@ -333,13 +333,13 @@
             "partner_stream",
             "partner_pub"
           ],
-          "contract_budget": 170000000,
-          "deposit_amount": 9350000,
-          "deposit_basis": 170000000,
+          "contract_budget": 84000000,
+          "deposit_amount": 4200000,
+          "deposit_basis": 84000000,
           "deposit_paid": 0,
-          "deposit_rate_permille": 55,
-          "duration_weeks": 52,
-          "episode_count": 10,
+          "deposit_rate_permille": 50,
+          "duration_weeks": 30,
+          "episode_count": 3,
           "expires_week": 3,
           "genre": "drama",
           "id": "offer_02",
@@ -350,10 +350,10 @@
           "offer_source_type": "market",
           "origin": "publisher",
           "required_works": [],
-          "scale": "tv",
+          "scale": "ova",
           "source": "publisher",
           "style": "standard",
-          "target_quality": 65,
+          "target_quality": 68,
           "workload_scale_permille": 1000
         },
         {
@@ -361,7 +361,7 @@
             "committee"
           ],
           "audience_base": 700,
-          "blueprint_id": "tv_standard",
+          "blueprint_id": "ova_small",
           "channel_potentials": {
             "bd_dvd": 600000,
             "domestic_streaming": 2200000,
@@ -380,13 +380,13 @@
             "partner_tv",
             "partner_pub"
           ],
-          "contract_budget": 170000000,
-          "deposit_amount": 9350000,
-          "deposit_basis": 170000000,
+          "contract_budget": 28000000,
+          "deposit_amount": 1400000,
+          "deposit_basis": 28000000,
           "deposit_paid": 0,
-          "deposit_rate_permille": 55,
-          "duration_weeks": 52,
-          "episode_count": 10,
+          "deposit_rate_permille": 50,
+          "duration_weeks": 14,
+          "episode_count": 1,
           "expires_week": 3,
           "genre": "family",
           "id": "offer_03",
@@ -397,10 +397,10 @@
           "offer_source_type": "market",
           "origin": "publisher",
           "required_works": [],
-          "scale": "tv",
+          "scale": "ova",
           "source": "studio",
           "style": "standard",
-          "target_quality": 65,
+          "target_quality": 55,
           "workload_scale_permille": 1000
         },
         {
@@ -409,7 +409,7 @@
             "committee"
           ],
           "audience_base": 420,
-          "blueprint_id": "tv_standard",
+          "blueprint_id": "short_small",
           "channel_potentials": {
             "bd_dvd": 500000,
             "domestic_streaming": 1400000,
@@ -425,13 +425,13 @@
           "committee_candidates": [
             "partner_stream"
           ],
-          "contract_budget": 170000000,
-          "deposit_amount": 9350000,
-          "deposit_basis": 170000000,
+          "contract_budget": 83000000,
+          "deposit_amount": 4980000,
+          "deposit_basis": 83000000,
           "deposit_paid": 0,
-          "deposit_rate_permille": 55,
-          "duration_weeks": 52,
-          "episode_count": 10,
+          "deposit_rate_permille": 60,
+          "duration_weeks": 46,
+          "episode_count": 4,
           "expires_week": 3,
           "genre": "romance",
           "id": "offer_04",
@@ -442,10 +442,10 @@
           "offer_source_type": "market",
           "origin": "publisher",
           "required_works": [],
-          "scale": "tv",
+          "scale": "short",
           "source": "publisher",
           "style": "standard",
-          "target_quality": 65,
+          "target_quality": 58,
           "workload_scale_permille": 1000
         }
       ]
@@ -1375,7 +1375,7 @@
       "previous_level",
       "weekly_maintenance"
     ],
-        "report": [
+    "report": [
       "events",
       "funds",
       "outsourcing",
@@ -1912,17 +1912,17 @@
       "since_sr",
       "since_ssr"
     ],
-        "state.recruitment.free_pool[]": [
+    "state.recruitment.free_pool[]": [
       "expires_week",
       "origin",
       "staff"
     ],
-"state.recruitment.pool[]": [
+    "state.recruitment.pool[]": [
       "expires_week",
       "origin",
       "staff"
     ],
-        "state.recruitment.free_pool[].staff": [
+    "state.recruitment.free_pool[].staff": [
       "abilities",
       "assignment_work_id",
       "departure_warning",
@@ -1941,7 +1941,7 @@
       "temporary_contract",
       "weekly_salary"
     ],
-"state.recruitment.pool[].staff": [
+    "state.recruitment.pool[].staff": [
       "abilities",
       "assignment_work_id",
       "departure_warning",
@@ -1960,7 +1960,7 @@
       "temporary_contract",
       "weekly_salary"
     ],
-        "state.recruitment.free_pool[].staff.abilities": [
+    "state.recruitment.free_pool[].staff.abilities": [
       "animation",
       "direction",
       "drawing",
@@ -1968,7 +1968,7 @@
       "planning",
       "postproduction"
     ],
-"state.recruitment.pool[].staff.abilities": [
+    "state.recruitment.pool[].staff.abilities": [
       "animation",
       "direction",
       "drawing",
@@ -1976,7 +1976,7 @@
       "planning",
       "postproduction"
     ],
-        "state.recruitment.free_pool[].staff.experience": [
+    "state.recruitment.free_pool[].staff.experience": [
       "animation",
       "direction",
       "drawing",
@@ -1984,7 +1984,7 @@
       "planning",
       "postproduction"
     ],
-"state.recruitment.pool[].staff.experience": [
+    "state.recruitment.pool[].staff.experience": [
       "animation",
       "direction",
       "drawing",
@@ -1992,7 +1992,7 @@
       "planning",
       "postproduction"
     ],
-        "state.recruitment.free_pool[].staff.potential": [
+    "state.recruitment.free_pool[].staff.potential": [
       "animation",
       "direction",
       "drawing",
@@ -2000,7 +2000,7 @@
       "planning",
       "postproduction"
     ],
-"state.recruitment.pool[].staff.potential": [
+    "state.recruitment.pool[].staff.potential": [
       "animation",
       "direction",
       "drawing",
@@ -2008,7 +2008,7 @@
       "planning",
       "postproduction"
     ],
-        "state.recruitment.free_pool[].staff.revealed_potential": [
+    "state.recruitment.free_pool[].staff.revealed_potential": [
       "animation",
       "direction",
       "drawing",
@@ -2016,7 +2016,7 @@
       "planning",
       "postproduction"
     ],
-"state.recruitment.pool[].staff.revealed_potential": [
+    "state.recruitment.pool[].staff.revealed_potential": [
       "animation",
       "direction",
       "drawing",
@@ -2357,9 +2357,33 @@
   "facility_expansion_contract": {
     "implemented": true,
     "max_level": 6,
-    "core_staff_capacities": [4, 8, 12, 16, 20, 24, 30],
-    "upgrade_costs_current_to_next": [0, 24000000, 48000000, 85000000, 135000000, 210000000, 0],
-    "weekly_maintenance": [200000, 350000, 550000, 850000, 1250000, 1750000, 2450000],
+    "core_staff_capacities": [
+      4,
+      8,
+      12,
+      16,
+      20,
+      24,
+      30
+    ],
+    "upgrade_costs_current_to_next": [
+      0,
+      24000000,
+      48000000,
+      85000000,
+      135000000,
+      210000000,
+      0
+    ],
+    "weekly_maintenance": [
+      200000,
+      350000,
+      550000,
+      850000,
+      1250000,
+      1750000,
+      2450000
+    ],
     "cumulative_paid_investment_lv1_to_lv6": 502000000,
     "paid_upgrade_ledger_category": "operations",
     "paid_upgrade_ledger_memo": "facility_expansion",
@@ -2431,10 +2455,25 @@
     "committee_refund": 0,
     "reputation_base": -35000,
     "reputation_tiers": [
-      { "min": 0, "max": 599, "percent": 10 },
-      { "min": 600, "max": 9999, "percent": 70 },
-      { "min": 10000, "max": 59999, "percent": 140 },
-      { "min": 60000, "percent": 220 }
+      {
+        "min": 0,
+        "max": 599,
+        "percent": 10
+      },
+      {
+        "min": 600,
+        "max": 9999,
+        "percent": 70
+      },
+      {
+        "min": 10000,
+        "max": 59999,
+        "percent": 140
+      },
+      {
+        "min": 60000,
+        "percent": 220
+      }
     ],
     "scale_permille": {
       "short": 350,

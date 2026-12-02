@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "id": "short_large",
+  "name": "短篇动画（8 集）",
+  "scale": "short",
+  "episode_count": 8,
+  "work_unit": "centi_staff_week",
+  "notes": "短篇-大：DEC-PROD-006 矩阵值（公共 2800 点；单集 1800 点，其中不可外包 480 点）。工作项级拆分为派生候选：公共层按 tv_standard 质量权重比例分配，单集层按 tv_standard 组内比例分配；矩阵调整后由 scripts/derive-scale-blueprints.mjs 重跑。",
+  "common": [
+    {
+      "key": "series_composition",
+      "name": "企划与系列构成",
+      "ability": "planning",
+      "work_total": 882,
+      "deliver_at": 850,
+      "deps": [],
+      "outsourceable": false,
+      "quality_weight_permille": 63,
+      "core_aesthetic": true
+    },
+    {
+      "key": "character_design",
+      "name": "角色设定",
+      "ability": "drawing",
+      "work_total": 588,
+      "deliver_at": 900,
+      "deps": [],
+      "outsourceable": false,
+      "quality_weight_permille": 42,
+      "core_aesthetic": true
+    },
+    {
+      "key": "art_setting",
+      "name": "世界观美术与色彩设定",
+      "ability": "drawing",
+      "work_total": 294,
+      "deliver_at": 850,
+      "deps": [
+        "common:character_design"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 21,
+      "core_aesthetic": true
+    },
+    {
+      "key": "op_ed",
+      "name": "OP/ED 分镜演出",
+      "ability": "postproduction",
+      "work_total": 518,
+      "deliver_at": 800,
+      "deps": [],
+      "outsourceable": false,
+      "quality_weight_permille": 37,
+      "core_aesthetic": false
+    },
+    {
+      "key": "music",
+      "name": "主题曲与主音效库",
+      "ability": "postproduction",
+      "work_total": 518,
+      "deliver_at": 800,
+      "deps": [],
+      "outsourceable": false,
+      "quality_weight_permille": 37,
+      "core_aesthetic": false
+    }
+  ],
+  "episode": [
+    {
+      "key": "script",
+      "stage": "content_design",
+      "name": "单集脚本",
+      "ability": "planning",
+      "work_total": 83,
+      "deliver_at": 900,
+      "deps": [
+        "common:series_composition"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 100,
+      "core_aesthetic": true
+    },
+    {
+      "key": "episode_direction_plan",
+      "stage": "content_design",
+      "name": "分镜与演出构想",
+      "ability": "direction",
+      "work_total": 83,
+      "deliver_at": 850,
+      "deps": [
+        "script"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 100,
+      "core_aesthetic": true
+    },
+    {
+      "key": "layout",
+      "stage": "storyboard_key_animation",
+      "name": "构图与 Layout",
+      "ability": "drawing",
+      "work_total": 215,
+      "deliver_at": 850,
+      "deps": [
+        "episode_direction_plan",
+        "common:character_design"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 119,
+      "core_aesthetic": true
+    },
+    {
+      "key": "key_animation",
+      "stage": "storyboard_key_animation",
+      "name": "一原外包",
+      "ability": "drawing",
+      "work_total": 191,
+      "deliver_at": 900,
+      "deps": [
+        "layout"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 101,
+      "core_aesthetic": true
+    },
+    {
+      "key": "inbetween",
+      "stage": "animation",
+      "name": "二原与中割动画外包",
+      "ability": "animation",
+      "work_total": 564,
+      "deliver_at": 900,
+      "deps": [
+        "key_animation"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 100,
+      "core_aesthetic": false
+    },
+    {
+      "key": "background",
+      "stage": "art_visual",
+      "name": "背景美术外包",
+      "ability": "drawing",
+      "work_total": 261,
+      "deliver_at": 850,
+      "deps": [
+        "layout",
+        "common:art_setting"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 130,
+      "core_aesthetic": true
+    },
+    {
+      "key": "coloring",
+      "stage": "art_visual",
+      "name": "上色与色彩指定外包",
+      "ability": "drawing",
+      "work_total": 200,
+      "deliver_at": 900,
+      "deps": [
+        "inbetween",
+        "background"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 50,
+      "core_aesthetic": false
+    },
+    {
+      "key": "composite",
+      "stage": "photography_editing",
+      "name": "摄影合成",
+      "ability": "postproduction",
+      "work_total": 66,
+      "deliver_at": 900,
+      "deps": [
+        "coloring"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 34,
+      "core_aesthetic": false
+    },
+    {
+      "key": "sound_mix",
+      "stage": "photography_editing",
+      "name": "音控与试片",
+      "ability": "postproduction",
+      "work_total": 17,
+      "deliver_at": 900,
+      "deps": [
+        "composite"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 8,
+      "core_aesthetic": false
+    },
+    {
+      "key": "editing",
+      "stage": "sound_delivery",
+      "name": "剪辑协力",
+      "ability": "direction",
+      "work_total": 17,
+      "deliver_at": 900,
+      "deps": [
+        "composite"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 8,
+      "core_aesthetic": false
+    },
+    {
+      "key": "sound_control",
+      "stage": "sound_delivery",
+      "name": "音响调整协力",
+      "ability": "postproduction",
+      "work_total": 87,
+      "deliver_at": 900,
+      "deps": [
+        "editing",
+        "sound_mix",
+        "common:music"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 42,
+      "core_aesthetic": false
+    },
+    {
+      "key": "delivery_master",
+      "stage": "sound_delivery",
+      "name": "完成母版",
+      "ability": "postproduction",
+      "work_total": 16,
+      "deliver_at": 1000,
+      "deps": [
+        "sound_control",
+        "sound_mix",
+        "common:op_ed"
+      ],
+      "is_gate": true,
+      "outsourceable": false,
+      "quality_weight_permille": 8,
+      "core_aesthetic": false
+    }
+  ]
+}

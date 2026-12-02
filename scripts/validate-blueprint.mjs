@@ -15,7 +15,19 @@ const STAGES = [
 ]
 const ABILITIES = ['planning', 'direction', 'drawing', 'animation', 'management', 'postproduction']
 const SCALES = ['ova', 'short', 'tv', 'movie']
-const EPISODE_RANGE = { ova: [1, 1], short: [1, 3], tv: [1, 13], movie: [1, 1] }
+// DEC-PROD-006 现行规格：OVA 1/2/3 集，短篇 4/6/8 集，TV 10/12/16 集；剧场版独立建模。
+const EPISODE_RANGE = { ova: [1, 3], short: [4, 8], tv: [10, 16], movie: [1, 1] }
+// 已冻结总量的蓝图：DEC-PROD-006 矩阵行（集数 / 公共 / 单集 / 不可外包）。
+const SCALE_MATRIX = {
+  ova_small: { episodes: 1, common: 600, episode: 2100, core: 580 },
+  ova_medium: { episodes: 2, common: 800, episode: 2100, core: 580 },
+  ova_large: { episodes: 3, common: 1000, episode: 2100, core: 580 },
+  short_small: { episodes: 4, common: 2000, episode: 1800, core: 480 },
+  short_medium: { episodes: 6, common: 2400, episode: 1800, core: 480 },
+  short_large: { episodes: 8, common: 2800, episode: 1800, core: 480 },
+  tv_standard: { episodes: 10, common: 4800, episode: 2100, core: 580 },
+  tv_medium: { episodes: 12, common: 4800, episode: 2100, core: 580 },
+}
 const KEY = /^[a-z][a-z0-9_]{1,39}$/
 const COMMON_PREFIX = 'common:'
 const POINTS_PER_STAFF_WEEK = 70
@@ -116,19 +128,21 @@ if (commonWeight + episodeWeight !== 1000) {
   fail('root', `公共层(${commonWeight}‰) + 单集(${episodeWeight}‰) 必须等于 1000‰`)
 }
 
-if (doc.id === 'tv_standard' || doc.id === 'tv_medium') {
+if (SCALE_MATRIX[doc.id]) {
+  const rule = SCALE_MATRIX[doc.id]
   const commonTotal = doc.common.reduce((sum, item) => sum + item.work_total, 0)
   const episodeTotal = doc.episode.reduce((sum, item) => sum + item.work_total, 0)
   const coreTotal = doc.episode.filter((item) => !item.outsourceable).reduce((sum, item) => sum + item.work_total, 0)
   const outsourceTotal = doc.episode.filter((item) => item.outsourceable).reduce((sum, item) => sum + item.work_total, 0)
-  const expectedEpisodes = doc.id === 'tv_standard' ? 10 : 12
-  if (doc.episode_count !== expectedEpisodes) fail('root.episode_count', `v0.5 ${doc.id} 必须为 ${expectedEpisodes} 集`)
-  if (commonTotal !== 4800) fail('common', `v0.5 公共制作必须为 4800 点，当前 ${commonTotal}`)
-  if (episodeTotal !== 2100) fail('episode', `v0.5 单集必须为 2100 点，当前 ${episodeTotal}`)
-  if (coreTotal !== 580) fail('episode', `v0.5 单集不可外包必须为 580 点，当前 ${coreTotal}`)
-  if (outsourceTotal !== 1520) fail('episode', `v0.5 单集可外包必须为 1520 点，当前 ${outsourceTotal}`)
-  if (commonWeight !== 200) fail('common', `v0.5 公共层质量权重必须为 200‰，当前 ${commonWeight}‰`)
-  if (episodeWeight !== 800) fail('episode', `v0.5 单集质量权重必须为 800‰，当前 ${episodeWeight}‰`)
+  if (doc.episode_count !== rule.episodes) fail('root.episode_count', `DEC-PROD-006 ${doc.id} 必须为 ${rule.episodes} 集`)
+  if (commonTotal !== rule.common) fail('common', `DEC-PROD-006 公共制作必须为 ${rule.common} 点，当前 ${commonTotal}`)
+  if (episodeTotal !== rule.episode) fail('episode', `DEC-PROD-006 单集必须为 ${rule.episode} 点，当前 ${episodeTotal}`)
+  if (coreTotal !== rule.core) fail('episode', `DEC-PROD-006 单集不可外包必须为 ${rule.core} 点，当前 ${coreTotal}`)
+  if (outsourceTotal !== rule.episode - rule.core) {
+    fail('episode', `DEC-PROD-006 单集可外包必须为 ${rule.episode - rule.core} 点，当前 ${outsourceTotal}`)
+  }
+  if (commonWeight !== 200) fail('common', `DEC-STAFF-008 公共层质量权重必须为 200‰，当前 ${commonWeight}‰`)
+  if (episodeWeight !== 800) fail('episode', `DEC-STAFF-008 单集质量权重必须为 800‰，当前 ${episodeWeight}‰`)
 }
 
 // ---------- 阶段覆盖 ----------

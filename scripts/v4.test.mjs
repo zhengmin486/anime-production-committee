@@ -2137,8 +2137,9 @@ test('M2 立项：委员会模式成立委员会、支付投资份额、成员�
   assert.equal(withTv.paid, 300000)   // 60 万 × 50%
   assert.equal(withTv.state.finance.balance, before - 300000)
   assert.equal(withTv.state.works.find((w) => w.id === second.work_id).tv_service.multiplier, 1300)
+  const secondDeadline = second.state.works.find((w) => w.id === second.work_id).deadline_week
   const extended = ok('request_extension', { state: withTv.state, work_id: second.work_id })
-  assert.equal(extended.state.works.find((w) => w.id === second.work_id).deadline_week, 56)
+  assert.equal(extended.state.works.find((w) => w.id === second.work_id).deadline_week, secondDeadline + 4)
   assert.equal(extended.state.finance.balance, before - 550000)
   const twice = call('request_extension', { state: extended.state, work_id: second.work_id })
   assert.equal(twice.error.code, 'INVALID_PHASE')
@@ -2156,13 +2157,14 @@ test('D-07：延期原子同步本项目临时合同 end_week，失败不改写�
     committee_partner_ids: ['partner_stream', 'partner_pub']
   })
   state = started.state
+  const secondDeadline = state.works.find((work) => work.id === started.work_id).deadline_week
   const addTemporary = (sourceId, id, workId) => {
     const member = structuredClone(state.staff.find((entry) => entry.id === sourceId))
     member.id = id
     member.name = id
     forceTemporary(member)
     member.assignment_work_id = workId
-    member.temporary_contract = { work_id: workId, start_week: 0, end_week: 52 }
+    member.temporary_contract = { work_id: workId, start_week: 0, end_week: workId === started.work_id ? secondDeadline : 52 }
     state.staff.push(member)
   }
   addTemporary('staff_ka', 'temp_ka_02', started.work_id)
@@ -2182,9 +2184,9 @@ test('D-07：延期原子同步本项目临时合同 end_week，失败不改写�
   assert.equal(ok('hash_state', { state: poor }).hash, before)
 
   const extended = ok('request_extension', { state, work_id: started.work_id })
-  assert.equal(extended.state.works.find((work) => work.id === started.work_id).deadline_week, 56)
-  assert.equal(extended.state.staff.find((member) => member.id === 'temp_ka_02').temporary_contract.end_week, 56)
-  assert.equal(extended.state.staff.find((member) => member.id === 'temp_post_02').temporary_contract.end_week, 56)
+  assert.equal(extended.state.works.find((work) => work.id === started.work_id).deadline_week, secondDeadline + 4)
+  assert.equal(extended.state.staff.find((member) => member.id === 'temp_ka_02').temporary_contract.end_week, secondDeadline + 4)
+  assert.equal(extended.state.staff.find((member) => member.id === 'temp_post_02').temporary_contract.end_week, secondDeadline + 4)
   assert.equal(extended.state.staff.find((member) => member.id === 'temp_anim_01').temporary_contract.end_week, 52)
 })
 
@@ -2575,7 +2577,7 @@ test('DEC-PROJECT-001：中止解绑临时员工、释放外包产能并保留�
   let state = ok('initialize', { seed: 7 }).state
   state = startWork({ state, offer_id: 'offer_02', mode: 'contract' }).state
   const temporary = forceTemporary(state.staff.find((member) => member.id === 'staff_ka'))
-  temporary.temporary_contract = { work_id: 'work_01', start_week: 0, end_week: 52 }
+  temporary.temporary_contract = { work_id: 'work_01', start_week: 0, end_week: state.works[0].deadline_week }
   temporary.assignment_work_id = 'work_01'
   state = assign(state, 'staff_ka')
   const item = allItems(state, 'work_01').find((entry) =>
@@ -4594,6 +4596,8 @@ test('M2 到期强制交付：未达门槛在结算周自动交付，按完成�
   for (const item of gatesOf(state, 'work_01')) item.work_done = Math.floor(item.work_total * 4 / 10)
 
   const balanceBefore = state.finance.balance
+  const budget = state.works[0].offer.contract_budget
+  const qMin = state.works[0].offer.target_quality
   const result = ok('advance_week', { state })
 
   assert.equal(result.state.company.week, 52)
@@ -4603,9 +4607,9 @@ test('M2 到期强制交付：未达门槛在结算周自动交付，按完成�
   assert.equal(settlement.forced, true)
   assert.ok(settlement.gate_completion_permille > 0 && settlement.gate_completion_permille < 1000)
   // 扣罚 = 强制交付扣罚 + 质量违约扣罚（两类独立叠加，DEC-QUALITY-001 只规定各自上限）
-  const forcedPenalty = Math.floor(Math.floor(170000000 * (1000 - settlement.gate_completion_permille) / 1000) * 300 / 1000)
-  const qualityPenalty = Math.floor(170000000 * Math.min(300, (settlement.q_min - settlement.quality_score) * 20) / 1000)
-  assert.equal(settlement.q_min, 65)
+  const forcedPenalty = Math.floor(Math.floor(budget * (1000 - settlement.gate_completion_permille) / 1000) * 300 / 1000)
+  const qualityPenalty = Math.floor(budget * Math.min(300, (settlement.q_min - settlement.quality_score) * 20) / 1000)
+  assert.equal(settlement.q_min, qMin)
   assert.equal(settlement.quality_penalty, qualityPenalty)
   assert.ok(qualityPenalty > 0, '质量未达 Q_min 应产生扣罚')
   assert.equal(settlement.penalty, forcedPenalty + qualityPenalty)
@@ -6461,9 +6465,22 @@ const withOffers = (state, offers) => {
   return copy
 }
 
-test('initialize 市场：4 个 fixture 槽带齐生命周期字段', () => {
+test('initialize 市场：开局四槽为 1 短篇 + 2 OVA + 1 TV-小并带齐生命周期字段', () => {
   const state = ok('initialize', { seed: 42 }).state
   assert.equal(state.market.slots.length, 4)
+  // DEC-MARKET-005：类型构成固定，规格档位是 [M7_TEMP] 固定基线。
+  assert.deepEqual(
+    state.market.slots.map((offer) => [offer.id, offer.scale, offer.blueprint_id, offer.episode_count,
+                                       offer.contract_budget, offer.duration_weeks, offer.target_quality,
+                                       offer.deposit_rate_permille]),
+    [
+      ['offer_01', 'tv', 'tv_standard', 10, 170000000, 52, 65, 55],
+      ['offer_02', 'ova', 'ova_large', 3, 84000000, 30, 68, 50],
+      ['offer_03', 'ova', 'ova_small', 1, 28000000, 14, 55, 50],
+      ['offer_04', 'short', 'short_small', 4, 83000000, 46, 58, 60],
+    ]
+  )
+  assert.deepEqual(state.market.slots.map((offer) => offer.scale).sort(), ['ova', 'ova', 'short', 'tv'])
   for (const offer of state.market.slots) {
     assert.equal(offer.expires_week, 3)
     assert.equal(offer.locked_until, null)
@@ -6471,12 +6488,54 @@ test('initialize 市场：4 个 fixture 槽带齐生命周期字段', () => {
     assert.equal(offer.deposit_paid, 0)
     assert.equal(offer.offer_source_type, 'market')
     assert.equal(offer.deposit_basis, offer.contract_budget)
-    assert.equal(offer.contract_budget, 170000000)
-    assert.equal(offer.duration_weeks, 52)
-    assert.equal(offer.episode_count, 10)
-    assert.equal(offer.target_quality, 65)
-    assert.equal(offer.deposit_rate_permille, 55)
-    assert.equal(offer.deposit_amount, 9350000)
+    assert.equal(offer.deposit_amount,
+      (offer.contract_budget / 1000) * offer.deposit_rate_permille +
+      (offer.contract_budget % 1000) * offer.deposit_rate_permille / 1000)
+  }
+})
+
+test('DEC-PROD-006：开局非 TV 企划按矩阵经济与蓝图立项', () => {
+  for (const [offerId, expected, payload] of [
+    ['offer_02', { scale: 'ova', episodes: 3, budget: 84000000, weeks: 30, qMin: 68 }, { mode: 'contract' }],
+    ['offer_03', { scale: 'ova', episodes: 1, budget: 28000000, weeks: 14, qMin: 55 },
+      { mode: 'committee', percent: 10, committee_partner_ids: ['partner_tv'] }],
+    ['offer_04', { scale: 'short', episodes: 4, budget: 83000000, weeks: 46, qMin: 58 }, { mode: 'contract' }],
+  ]) {
+    const state = funded(ok('initialize', { seed: 7 }).state)
+    const offer = state.market.slots.find((entry) => entry.id === offerId)
+    assert.equal(offer.scale, expected.scale)
+    assert.equal(offer.episode_count, expected.episodes)
+    assert.equal(offer.contract_budget, expected.budget)
+    assert.equal(offer.duration_weeks, expected.weeks)
+    assert.equal(offer.target_quality, expected.qMin)
+    const started = startWork({ state, offer_id: offerId, ...payload })
+    assert.equal(started.state.works[0].deadline_week, expected.weeks)
+    assert.equal(started.state.works[0].offer.blueprint_id, offer.blueprint_id)
+    assert.equal(started.state.works[0].episodes.length, expected.episodes)
+    assert.deepEqual(ok('validate_state', { state: started.state }), { valid: true })
+  }
+})
+
+test('DEC-PROD-006：全部规格蓝图可实例化且总量与矩阵一致', () => {
+  const matrix = {
+    ova_small: { episodes: 1, total: 2700 },
+    ova_medium: { episodes: 2, total: 5000 },
+    ova_large: { episodes: 3, total: 7300 },
+    short_small: { episodes: 4, total: 9200 },
+    short_medium: { episodes: 6, total: 13200 },
+    short_large: { episodes: 8, total: 17200 },
+    tv_standard: { episodes: 10, total: 25800 },
+    tv_medium: { episodes: 12, total: 30000 },
+  }
+  for (const [id, expected] of Object.entries(matrix)) {
+    const blueprint = JSON.parse(readFileSync(`docs/blueprints/${id}.blueprint.json`, 'utf8'))
+    const created = ok('instantiate_work', {
+      state: ok('initialize', { seed: 7 }).state, blueprint, work_id: 'work_bp', duration_weeks: 52
+    })
+    const work = created.state.works[0]
+    assert.equal(work.episodes.length, expected.episodes, `${id} 单集数`)
+    assert.equal(allItems(created.state, 'work_bp').reduce((sum, item) => sum + item.work_total, 0),
+                 expected.total, `${id} 总工作量`)
   }
 })
 
