@@ -18,7 +18,7 @@ namespace apc::v4::event {
 
 struct EffectSpec {
     std::string scope;    // instant / stage / project
-    std::string target;   // quality / work_done / fatigue / morale / funds
+    std::string target;   // quality / work_done / fatigue / morale / funds / relationship
     std::string stage;    // scope=stage 时的阶段；空表示当前阶段
     int value = 0;
 };
@@ -64,6 +64,9 @@ struct EventSpec {
     int priority = 0;
     int cooldown_weeks = 0;
     bool once_per_project = false;
+    bool committee_only = false;
+    std::string source_channel;
+    bool probability_trigger = false;
     std::string metric;      // stage_quality / weeks_to_deadline / max_fatigue / funds / weeks_in_project / min_morale
     std::string op;          // < / <= / > / >=
     int threshold = 0;

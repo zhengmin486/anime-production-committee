@@ -3080,6 +3080,44 @@ std::vector<std::string> validate(const GameState& state) {
         const Project* owner = find_work(state, event.work_id);
         if (owner == nullptr) error("INV-23 事件归属项目不存在: " + event.work_id);
         else if (owner->status != "producing") error("INV-23 事件归属项目不在 producing: " + event.work_id);
+        const bool has_source = !event.source_partner_id.empty() || !event.source_channel.empty();
+        const bool has_relationship_effect = std::any_of(event.options.begin(), event.options.end(),
+            [](const EventOptionView& option) {
+                return std::any_of(option.effects.begin(), option.effects.end(), [](const EffectView& effect) {
+                    return effect.target == "relationship";
+                });
+            });
+        if (has_relationship_effect && !has_source) {
+            error("INV-23 委员会诉求关系效果缺少来源: " + event.event_id);
+        }
+        if (has_source) {
+            bool valid_source = owner != nullptr && owner->mode == "committee" && owner->committee_id.has_value()
+                && !event.source_partner_id.empty() && !event.source_channel.empty();
+            bool committee_found = false;
+            if (valid_source) {
+                for (const auto& committee : state.committees) {
+                    if (!committee.is_object() || committee.value("id", std::string{}) != *owner->committee_id
+                        || committee.value("status", std::string{}) != "active"
+                        || committee.value("work_id", std::string{}) != event.work_id
+                        || !committee.contains("members") || !committee.at("members").is_array()) continue;
+                    committee_found = true;
+                    valid_source = std::any_of(committee.at("members").begin(), committee.at("members").end(),
+                        [&](const Json& member) {
+                            return member.is_object()
+                                && member.value("partner_id", std::string{}) == event.source_partner_id
+                                && member.value("channel", std::string{}) == event.source_channel;
+                        });
+                    break;
+                }
+            }
+            valid_source = valid_source && committee_found;
+            if (valid_source) {
+                valid_source = std::any_of(state.partners.begin(), state.partners.end(), [&](const Json& partner) {
+                    return partner.is_object() && partner.value("id", std::string{}) == event.source_partner_id;
+                });
+            }
+            if (!valid_source) error("INV-23 委员会诉求来源不属于项目成员: " + event.event_id);
+        }
         if (event.triggered_week < 0 || event.triggered_week > state.company.week) {
             error("INV-23 triggered_week 越界: " + event.event_id);
         }
@@ -4527,7 +4565,7 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
 }
 
 bool apply_event_effects(GameState& state, Project& work, const std::vector<EffectView>& effects, int week,
-                         const std::string& event_id);
+                         const std::string& event_id, const std::string& source_partner_id);
 
 bool apply_event_option(GameState& state, const PendingEvent& pending, const EventOptionView& option, int week,
                         bool automatic) {
@@ -4541,7 +4579,7 @@ bool apply_event_option(GameState& state, const PendingEvent& pending, const Eve
             week, pending.work_id, "events", -cost, std::nullopt, pending.event_id});
         state.finance.balance -= cost;
     }
-    if (!apply_event_effects(state, *work, option.effects, week, pending.event_id)) return false;
+    if (!apply_event_effects(state, *work, option.effects, week, pending.event_id, pending.source_partner_id)) return false;
     auto& entry = state.events.per_work[pending.work_id];
     if (pending.cooldown_weeks > 0) entry.cooldowns[pending.event_id] = week + pending.cooldown_weeks;
     if (pending.once_per_project &&
@@ -6648,7 +6686,7 @@ namespace {
 
 // Event 只编排目标与事务；Staff/Project 效果分别通过领域 owner helper 提交。
 bool apply_event_effects(GameState& state, Project& work, const std::vector<EffectView>& effects, int week,
-                         const std::string& event_id) {
+                         const std::string& event_id, const std::string& source_partner_id) {
     std::vector<Staff*> targets;
     for (auto& member : state.staff) {
         if (member.assignment_work_id && *member.assignment_work_id == work.id) targets.push_back(&member);
@@ -6671,6 +6709,15 @@ bool apply_event_effects(GameState& state, Project& work, const std::vector<Effe
             for (Staff* member : targets) {
                 if (!kernel::apply_staff_effect(*member, effect.target, effect.value)) return false;
             }
+            continue;
+        }
+        if (effect.target == "relationship") {
+            if (source_partner_id.empty()) return false;
+            auto partner = std::find_if(state.partners.begin(), state.partners.end(), [&](const Json& entry) {
+                return entry.is_object() && entry.value("id", std::string{}) == source_partner_id;
+            });
+            if (partner == state.partners.end()) return false;
+            (*partner)["relationship"] = std::clamp(partner->value("relationship", 50) + effect.value, 0, 100);
             continue;
         }
         if (effect.target == "funds" && effect.value < 0) {

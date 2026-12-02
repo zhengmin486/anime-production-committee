@@ -1525,13 +1525,14 @@ function setAnimationQuality(state, workId, value) {
   return state
 }
 
-test('事件内容：运行时不硬编码，内嵌目录 7 张卡且校验通过', () => {
+test('事件内容：运行时不硬编码，内嵌目录 8 张卡且校验通过', () => {
   const info = ok('event_catalog_info', {})
   assert.equal(info.ok, true)
-  assert.equal(info.count, 7)
+  assert.equal(info.count, 8)
   assert.deepEqual(info.issues, [])
   assert.deepEqual(info.ids, [
     'animator_exhaustion',
+    'committee_channel_request',
     'director_illness',
     'key_cut_rework',
     'schedule_slip',
@@ -1642,6 +1643,62 @@ test('事件内容：非法卡被拒绝并定位到卡片与字段', () => {
   const empty = ok('validate_event_catalog', { source: 'empty', catalog: { schema_version: 1, cards: [] } })
   assert.equal(empty.ok, false)
   assert.equal(empty.issues[0].field, 'cards')
+})
+
+test('委员会诉求：关系效果限定委员会卡与真实成员，结算只改来源伙伴', () => {
+  const committeeCard = JSON.parse(readFileSync(new URL('../content/events/committee_channel_request.json', import.meta.url), 'utf8'))
+  assert.deepEqual(validateCard(committeeCard, 'committee_channel_request.json'), [])
+
+  const offline = structuredClone(committeeCard)
+  offline.committee_only = false
+  assert.ok(validateCard(offline, 'fixture.json').some((issue) => issue.field === 'source_channel'))
+  const noChannel = structuredClone(committeeCard)
+  delete noChannel.source_channel
+  assert.ok(validateCard(noChannel, 'fixture.json').some((issue) => issue.field === 'source_channel'))
+  const strayRelationship = structuredClone(offline)
+  strayRelationship.options[0].effects = [{ scope: 'instant', target: 'relationship', value: 4 }]
+  assert.ok(validateCard(strayRelationship, 'fixture.json').some((issue) => issue.field === 'options[0].effects[0].target'))
+
+  let state = funded(ok('initialize', { seed: 7 }).state)
+  state = startWork({
+    state, offer_id: 'offer_01', mode: 'committee', percent: 50,
+    committee_partner_ids: ['partner_tv', 'partner_stream']
+  }).state
+  const pending = {
+    event_id: committeeCard.id,
+    name: committeeCard.name,
+    description: '电视台希望追加一集',
+    work_id: 'work_01',
+    source_partner_id: 'partner_tv',
+    source_channel: 'tv',
+    triggered_week: 0,
+    expires_week: 2,
+    cooldown_weeks: 0,
+    once_per_project: true,
+    viewed: true,
+    options: committeeCard.options,
+    timeout_option_id: committeeCard.timeout_option_id,
+    escalated: false,
+    escalation: null
+  }
+  state.events.pending.push(pending)
+  assert.deepEqual(ok('validate_state', { state }), { valid: true })
+  const before = state.partners.find((partner) => partner.id === 'partner_tv').relationship
+  const resolved = ok('resolve_event', {
+    state, event_id: committeeCard.id, option_id: 'compromise', work_id: 'work_01'
+  }).state
+  assert.equal(resolved.events.pending.length, 0)
+  assert.equal(resolved.partners.find((partner) => partner.id === 'partner_tv').relationship, Math.min(100, before + 4))
+  assert.equal(resolved.partners.find((partner) => partner.id === 'partner_stream').relationship,
+    state.partners.find((partner) => partner.id === 'partner_stream').relationship)
+
+  const outsider = structuredClone(state)
+  outsider.events.pending[0].source_partner_id = 'partner_pub'
+  assert.equal(call('validate_state', { state: outsider }).error?.code, 'INVALID_STATE')
+  const noSource = structuredClone(state)
+  delete noSource.events.pending[0].source_partner_id
+  delete noSource.events.pending[0].source_channel
+  assert.equal(call('validate_state', { state: noSource }).error?.code, 'INVALID_STATE')
 })
 
 function twoProjectsNearDeadline() {

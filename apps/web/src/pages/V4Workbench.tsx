@@ -203,10 +203,13 @@ export default function V4Workbench() {
         <div className="v4-subheading"><h3 id="event-title">待处理事件</h3><span>{game.events.pending.length} 项</span></div>
         {game.events.pending.length === 0 ? <p className="v4-empty">本周没有待决事件。</p> : game.events.pending.map((event) => {
           const unaffordable = event.options.length > 0 && event.options.every((option) => option.cost > game.finance.balance)
+          const sourcePartner = event.source_partner_id ? game.partners.find((partner) => partner.id === event.source_partner_id) : undefined
           return <article className="v4-event" key={`${event.work_id}.${event.event_id}`}>
             <div>
               <span className="v4-tag">{game.works.find((work) => work.id === event.work_id)?.offer.name}</span>
               <h4>{event.name}</h4>
+              {sourcePartner && <p className="v4-fineprint">诉求来源：{text(sourcePartner.name)} · {windowLabel[event.source_channel as V4PartnershipChannel] ?? text(event.source_channel)}</p>}
+              {event.description && <p>{event.description}</p>}
               <p>触发于 W{event.triggered_week}{event.expires_week !== null ? ` · W${event.expires_week} 前处理` : ''} · {event.viewed ? '已查看' : '未查看'}</p>
               {!event.viewed && <button className="v4-button" disabled={busy || game.company.status !== 'running'} onClick={() => store.command('view_event', { work_id: event.work_id, event_id: event.event_id })}>查看事件</button>}
               {event.viewed && unaffordable && <p className="v4-fineprint">当前现金不足以支付任何选项；可继续推进，但未处理事件仍会保留。</p>}
