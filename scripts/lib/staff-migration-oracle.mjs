@@ -54,18 +54,34 @@ const hasSeven = (obj) => isObject(obj) && ABILITIES.every((key) => Object.proto
 /** 迁移 abilities / potential / revealed_potential；七键输入原样返回（幂等）。 */
 function migrateAbilityMap(source, kind) {
   if (!isObject(source)) return null
-  if (hasSeven(source)) return Object.fromEntries(ABILITIES.map((key) => [key, source[key]]))
-
   const inputKeys = Object.keys(source)
-  const unknown = inputKeys.filter((key) => !OLD_ABILITIES.includes(key))
-  if (unknown.length > 0) throw new Error(`旧${kind}含未知能力键: ${unknown.join(',')}`)
+  const isSevenShape = ABILITIES.every((key) => inputKeys.includes(key)) && inputKeys.length === ABILITIES.length
+  const isLegacyShape = OLD_ABILITIES.every((key) => inputKeys.includes(key)) && inputKeys.length === OLD_ABILITIES.length
+  if (!isSevenShape && !isLegacyShape) {
+    const unknown = inputKeys.filter((key) => !OLD_ABILITIES.includes(key) && !ABILITIES.includes(key))
+    const missing = (isSevenShape ? ABILITIES : OLD_ABILITIES).filter((key) => !inputKeys.includes(key))
+    throw new Error(`${kind} 能力键集合非法: ${[...unknown, ...missing].join(',') || inputKeys.join(',')}`)
+  }
+  if (isSevenShape) {
+    for (const key of ABILITIES) {
+      const entry = source[key]
+      const valid = kind === 'revealed_potential'
+        ? typeof entry === 'boolean'
+        : Number.isInteger(entry) && entry >= 0
+      if (!valid) throw new Error(`${kind}.${key} 类型或数值非法`)
+    }
+    return Object.fromEntries(ABILITIES.map((key) => [key, source[key]]))
+  }
 
   const converted = {}
   for (const key of OLD_ABILITIES) {
-    if (!Object.prototype.hasOwnProperty.call(source, key)) continue
-    for (const target of ABILITY_MAP[key]) {
-      converted[target] = kind === 'revealed_potential' ? Boolean(source[key]) : source[key]
-    }
+    if (!Object.prototype.hasOwnProperty.call(source, key)) throw new Error(`旧${kind}缺能力键: ${key}`)
+    const entry = source[key]
+    const valid = kind === 'revealed_potential'
+      ? typeof entry === 'boolean'
+      : Number.isInteger(entry) && entry >= 0
+    if (!valid) throw new Error(`旧${kind}.${key} 类型或数值非法`)
+    for (const target of ABILITY_MAP[key]) converted[target] = entry
   }
   const missing = ABILITIES.filter((key) => !Object.prototype.hasOwnProperty.call(converted, key))
   if (missing.length > 0) throw new Error(`旧${kind}缺能力键: ${missing.join(',')}`)
@@ -197,6 +213,22 @@ export function validateSevenDimensionState(state) {
     if (!isObject(staff)) return
     checkAbilityMap(staff.abilities, `${where}.abilities`)
     checkAbilityMap(staff.potential, `${where}.potential`)
+    const experience = staff.experience
+    if (!isObject(experience)) {
+      errors.push(`${where}.experience: 必须为七维非负整数`)
+    } else {
+      const keys = Object.keys(experience)
+      const extra = keys.filter((key) => !ABILITIES.includes(key))
+      const missing = ABILITIES.filter((key) => !keys.includes(key))
+      if (extra.length) errors.push(`${where}.experience: 非法能力键 ${extra.join(',')}`)
+      if (missing.length) errors.push(`${where}.experience: 缺能力键 ${missing.join(',')}`)
+      for (const key of ABILITIES) {
+        if (Object.prototype.hasOwnProperty.call(experience, key)
+          && (!Number.isInteger(experience[key]) || experience[key] < 0 || experience[key] > 2_147_483_647)) {
+          errors.push(`${where}.experience.${key}: 必须为 0–2147483647 整数`)
+        }
+      }
+    }
     if (isObject(staff.abilities) && isObject(staff.potential)) {
       for (const key of ABILITIES) {
         if (Number.isInteger(staff.abilities[key]) && Number.isInteger(staff.potential[key]) && staff.potential[key] < staff.abilities[key]) {
