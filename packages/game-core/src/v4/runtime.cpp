@@ -3300,11 +3300,11 @@ struct SupplierSpec {
 };
 
 constexpr SupplierSpec kSupplierCatalog[] = {
-    {"supplier_genga", "东云作画", "drawing", 600, 30, 72, 90, 4200, 0},
-    {"supplier_genga_sub", "三河作画", "drawing", 500, 25, 62, 80, 3600, 0},
+    {"supplier_genga", "东云作画", "original_art", 600, 30, 72, 90, 4200, 0},
+    {"supplier_genga_sub", "三河作画", "original_art", 500, 25, 62, 80, 3600, 0},
     {"supplier_douga", "白鲸中割", "animation", 700, 35, 58, 75, 3200, 0},
-    {"supplier_sound", "音匠 Studio", "postproduction", 300, 40, 75, 92, 4600, 0},
-    {"supplier_edit", "剪辑工房", "direction", 200, 50, 68, 85, 3800, 8},
+    {"supplier_sound", "音匠 Studio", "sound", 300, 40, 75, 92, 4600, 0},
+    {"supplier_edit", "剪辑工房", "photography", 200, 50, 68, 85, 3800, 8},
     {"supplier_douga_hi", "御影动画", "animation", 450, 30, 70, 88, 4000, 16},
 };
 
