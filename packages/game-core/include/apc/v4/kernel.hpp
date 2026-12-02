@@ -33,6 +33,8 @@ std::uint32_t hash_text(const std::string& text);
 // ---- 产能 ----
 // 工序有效能力 S_eff 对应的周产能倍率，单位千分比。
 int capacity_permille(const Staff& staff, const std::string& ability);
+// DEC-STAFF-011：带辅能力时按 80/20 的有效能力走产能曲线，否则按 85/15。
+int capacity_permille(const Staff& staff, const std::string& ability, const std::string& secondary);
 // 产能换算为工作点：1 人周 = 70 点。
 int points_from_capacity(int capacity_permille_value);
 // 员工主专业（由岗位推导，未知岗位按最高能力兜底）
@@ -52,6 +54,8 @@ bool is_supervisor_role(const std::string& role);
 
 // ---- 员工成长 ----
 int experience_for_participation(bool primary);
+// 主责带有效协力或监督履职时额外结算 coordination：按主责经验的一定倍率。
+int experience_for_secondary();
 struct GrowthResult {
     std::array<int, kAbilityCount> experience_gain{};
     std::array<int, kAbilityCount> ability_gain{};
@@ -166,7 +170,11 @@ int supervisor_ability_centi(const Staff& staff);
 
 // 工序有效能力 S_eff（百分之一分精度，DEC-STAFF-008）：
 // floor((85*S_primary + 3*Σ其他五维)/100)，不做中间截断。
+// 工序有效能力（DEC-STAFF-011）：
+//   有辅能力：floor((80*主 + 20*辅)/100)
+//   无辅能力：floor((85*主 + 15*其余六维均值)/100)
 int effective_ability_centi(const Staff& staff, const std::string& ability);
+int effective_ability_centi(const Staff& staff, const std::string& primary, const std::string& secondary);
 
 // 工作项最终质量 Q_item（千分之一分），按 DEC-STAFF-008 的四段修型：
 // Q_base（贡献加权）→ Q_sup（监督修型）→ Q_cap（主责上限）→ Q_ext_cap（协力木桶）取最小。

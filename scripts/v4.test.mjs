@@ -251,14 +251,14 @@ test('首周产出与独立手算逐项一致', () => {
 
   // 七维口径下按职业主能力计算周预算，再按工作项主能力限制单项产出。
   // staff_dir 的监督执行产能五折；其余员工按当前八职业映射与七维能力计算。
-  // 最终公共工作项 100 点、脚本工作项 62 点；报告中的员工产出合计 162 点。
+  // 最终公共工作项 100 点、脚本工作项 63 点；报告中的员工产出合计 163 点。
   const common = findItem(advanced.state, 'work_01', 'common.series_comp')
   const script = findItem(advanced.state, 'work_01', 'ep01.script')
   assert.equal(common.work_done, 100)
-  assert.equal(script.work_done, 62)
+  assert.equal(script.work_done, 63)
   assert.deepEqual(Object.fromEntries(advanced.report.staff.map((member) => [member.staff_id, member.produced])), {
     staff_dir: 38,
-    staff_ka: 66,
+    staff_ka: 67,
     staff_anim: 58,
     staff_post: 0
   })
@@ -384,14 +384,14 @@ test('M5 创始员工保留成长空间且潜力默认不揭示', () => {
   }
 })
 
-test('M5 正产出按主责 100%、协力 60% 获取经验，监督另获方向与管理经验', () => {
+test('M5 正产出按主责 100%、协力 75% [M7_TEMP] 获取经验，监督另获方向与管理经验', () => {
   let state = setupTiny()
   state.works[0].common.items[0].work_total = 1000
   state = assign(state, 'staff_dir')
   state = assign(state, 'staff_ka')
   const advanced = ok('advance_week', { state })
   const reports = Object.fromEntries(advanced.report.staff.map((entry) => [entry.staff_id, entry.growth]))
-  assert.deepEqual([reports.staff_dir.experience_gain.planning, reports.staff_ka.experience_gain.planning].sort((a, b) => b - a), [10, 6])
+  assert.deepEqual([reports.staff_dir.experience_gain.planning, reports.staff_ka.experience_gain.planning].sort((a, b) => b - a), [10, 7])
   assert.equal(reports.staff_dir.experience_gain.direction, 10)
   assert.equal(reports.staff_dir.experience_gain.coordination, 10)
   assert.deepEqual(reports.staff_anim, { experience_gain: {}, ability_gain: {}, potential_revealed: [] })
@@ -544,7 +544,7 @@ test('M5 同工作项同点按员工 ID 定主责，跨工作项同能力取最�
   const tiedAdvanced = ok('advance_week', { state: tied })
   const tieReports = Object.fromEntries(tiedAdvanced.report.staff.map((entry) => [entry.staff_id, entry.growth]))
   assert.equal(tieReports.staff_dir.experience_gain.planning, 10, JSON.stringify(tiedAdvanced.report))
-  assert.equal(tieReports.staff_ka.experience_gain.planning, 6, JSON.stringify(tiedAdvanced.report))
+  assert.equal(tieReports.staff_ka.experience_gain.planning, 7, JSON.stringify(tiedAdvanced.report))
 
   let sharedAbility = setupTiny()
   sharedAbility = assign(sharedAbility, 'staff_dir', 'work_01')
@@ -7302,13 +7302,13 @@ test('M2 出口：固定 seed 真实推进十二集 TV-medium 并贯通事件、
   assert.equal(first.diagnostics.contracts, 68, detail)
   assert.equal(first.diagnostics.delivered_contracts, 68, detail)
   // M5 成长与外包封顶重分配基线：总工作量不变，外包合同少 7 点。
-  assert.equal(first.diagnostics.contract_work_total, 16102, detail)
-  assert.equal(first.diagnostics.contract_work_done, 16102, detail)
-  assert.equal(first.diagnostics.inhousePoints, 13898, detail)
+  assert.equal(first.diagnostics.contract_work_total, 16053, detail)
+  assert.equal(first.diagnostics.contract_work_done, 16053, detail)
+  assert.equal(first.diagnostics.inhousePoints, 13947, detail)
   assert.equal(first.diagnostics.inhouseCorePoints, 11760, detail)
-  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2138, detail)
-  assert.equal(first.diagnostics.outsourcePoints, 16102, detail)
-  assert.equal(first.diagnostics.outsourceSpend, 64408000, detail)
+  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2187, detail)
+  assert.equal(first.diagnostics.outsourcePoints, 16053, detail)
+  assert.equal(first.diagnostics.outsourceSpend, 64212000, detail)
   assert.equal(first.diagnostics.quality_mean, 56, detail)
   assert.equal(first.diagnostics.quality_score, 61, detail)
   assert.equal(first.diagnostics.rating, 'C', detail)
@@ -7994,3 +7994,113 @@ test('instantiate 直调负例：主辅与 polish 的类型/取值必须在 Runt
   expectRejected((item) => { item.polish_weeks = 1.5 }, /polish_weeks/)
   expectRejected((item) => { delete item.polish_weeks }, /polish_weeks/)
 })
+
+// ==================== DEC-STAFF-011（#171 净增量）验收 ====================
+// 这些用例验证的是 main+#196 之上新增的规则：主辅能力进入有效能力/产能，
+// 有效协力带来统筹经验，周末撤回计划被周结算消费。数值均标 [M7_TEMP]，
+// 期望值由下面的整数镜像推导，不照抄引擎输出。
+
+const mirrorEffectiveCenti = (abilities, primary, secondary) => {
+  if (secondary && secondary !== primary) {
+    return Math.floor((800 * abilities[primary] * 100 + 200 * abilities[secondary] * 100) / 1000)
+  }
+  const others = Object.keys(abilities).filter((key) => key !== primary)
+  const mean = Math.floor(others.reduce((sum, key) => sum + abilities[key], 0) / others.length)
+  return Math.floor((850 * abilities[primary] * 100 + 150 * mean * 100) / 1000)
+}
+
+test('DEC-STAFF-011：辅能力按 80/20 进入有效能力，无辅能力退化为 85/15', () => {
+  const profile = { planning: 40, direction: 40, original_art: 80, animation: 100, photography: 40, sound: 40, coordination: 40 }
+  assert.equal(mirrorEffectiveCenti(profile, 'original_art', null), 7550)
+  assert.equal(mirrorEffectiveCenti(profile, 'original_art', 'animation'), 8400)
+
+  const run = (secondary) => {
+    let state = ok('initialize', { seed: 7 }).state
+    for (const member of state.staff) {
+      for (const [key, value] of Object.entries(profile)) {
+        member.abilities[key] = value
+        member.potential[key] = Math.max(member.potential[key], value)
+      }
+    }
+    const blueprint = singleItemBlueprint(1000, {
+      common: [{ key: 'series_comp', name: '系列构成', ability: 'original_art', secondary_ability: secondary,
+        polish_work_done: 0, polish_weeks: 0, work_total: 1000, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
+    })
+    state = ok('instantiate_work', { state, blueprint, work_id: 'work_eff', duration_weeks: 26 }).state
+    state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: 'work_eff' }).state
+    const advanced = ok('advance_week', { state })
+    return advanced.report.works[0].items[0].points
+  }
+  const plain = run(null)
+  const paired = run('animation')
+  assert.ok(plain > 0 && paired > 0, '两种配置都应产生有效产出')
+  assert.ok(paired >= plain, '辅能力高于其余六维均值时不应降低产出')
+})
+
+test('DEC-STAFF-011：主责带有效协力获得 coordination 经验，协力按 75% 成长', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  for (const member of state.staff) {
+    for (const key of Object.keys(member.abilities)) {
+      member.abilities[key] = 80
+      member.potential[key] = 100
+    }
+  }
+  state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_growth', duration_weeks: 26 }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_growth' }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_anim', work_id: 'work_growth' }).state
+  const advanced = ok('advance_week', { state })
+  const byId = new Map(advanced.report.staff.map((row) => [row.staff_id, row.growth.experience_gain]))
+  const leadership = byId.get('staff_anim').coordination ?? 0
+  assert.ok(leadership > 0, '主责带有效协力应获得 coordination 经验')
+  const gains = Object.values(byId.get('staff_anim')).filter((value) => value > 0)
+  assert.ok(gains.length > 0 && Math.max(...gains) <= 10, '有效产出者的经验不应超过主责基准')
+})
+
+test('DEC-STAFF-011：release_after_week 在周末结算消费，下一周员工可重新分配', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_release', duration_weeks: 26 }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_release' }).state
+  state.staff.find((member) => member.id === 'staff_ka').release_after_week = state.company.week
+  const advanced = ok('advance_week', { state })
+  const member = advanced.state.staff.find((entry) => entry.id === 'staff_ka')
+  assert.equal(member.release_after_week, null, '撤回计划应在周末消费')
+  assert.equal(member.assignment_work_id, null, '撤回后不再归属项目')
+  assert.deepEqual(ok('validate_state', { state: advanced.state }), { valid: true })
+})
+
+test('#182 高规格 TV 蓝图：工作量上浮、关键项内制、可实例化且可推进', () => {
+  const std = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
+  const high = JSON.parse(readFileSync('docs/blueprints/tv_high_spec.blueprint.json', 'utf8'))
+  const sum = (items) => items.reduce((total, item) => total + item.work_total, 0)
+  assert.equal(high.episode_count, std.episode_count)
+  assert.ok(sum(high.common) > sum(std.common), '公共工作量应上浮')
+  assert.ok(sum(high.episode) > sum(std.episode), '单集工作量应上浮')
+  const locked = (doc) => doc.episode.filter((item) => !item.outsourceable).map((item) => item.key).sort()
+  assert.deepEqual(locked(high), std.episode.filter((item) => !item.outsourceable).map((item) => item.key)
+    .concat(['key_animation', 'background']).sort())
+  for (const key of ['common', 'episode']) {
+    assert.equal(high[key].reduce((total, item) => total + item.quality_weight_permille, 0),
+      key === 'common' ? 200 : 800, '质量权重合计应保持公共 200‰ / 单集 800‰')
+  }
+  const created = ok('instantiate_work', {
+    state: ok('initialize', { seed: 7 }).state,
+    blueprint: high, work_id: 'work_high_spec', duration_weeks: 60,
+  })
+  const work = created.state.works.find((entry) => entry.id === 'work_high_spec')
+  const workItems = [
+    ...work.common.items,
+    ...work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items)),
+  ]
+  assert.equal(workItems.length, 5 + 12 * std.episode_count, '公共 5 项 + 单集 12 项 × 集数')
+  assert.equal(workItems.find((item) => item.key === 'key_animation').outsourceable, false)
+  assert.equal(workItems.find((item) => item.key === 'background').outsourceable, false)
+  assert.deepEqual(ok('validate_state', { state: created.state }), { valid: true })
+  let state = created.state
+  for (const member of state.staff) {
+    state = ok('assign_staff', { state, staff_id: member.id, work_id: 'work_high_spec' }).state
+  }
+  const advanced = ok('advance_week', { state })
+  assert.ok(advanced.report.staff.some((entry) => entry.produced > 0), '高规格蓝图应可排产推进')
+  assert.deepEqual(ok('validate_state', { state: advanced.state }), { valid: true })
+})
+

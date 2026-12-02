@@ -12,7 +12,15 @@ namespace {
 constexpr int kPointsPerStaffWeek = 70;        // 1 人周 = 70 工作点
 constexpr int kWeeklyExperience = 10;        // 1.0 EXP，内部以 0.1 EXP 为整数单位
 constexpr int kPrimaryExperiencePermille = 1000;
-constexpr int kAssistExperiencePermille = 600;
+// [M7_TEMP] DEC-STAFF-011 基线 §7.2：协力经验候选区间 70–80%，取 75%。
+constexpr int kAssistExperiencePermille = 750;
+// [M7_TEMP] 主责带有效协力/监督履职的 coordination 额外经验，按主责经验的比例。
+constexpr int kSecondaryExperiencePermille = 280;
+// DEC-STAFF-011：有辅能力时 80/20，无辅能力时 85/15（其余六维均值）。
+constexpr int kPrimaryWithSecondaryPermille = 800;
+constexpr int kSecondaryWeightPermille = 200;
+constexpr int kPrimaryWithoutSecondaryPermille = 850;
+constexpr int kOtherMeanPermille = 150;
 constexpr int kPotentialRevealGap = 5;
 constexpr int kHandoverLoss = 250;           // 接手磨合：该员工在该项产出扣 25%
 constexpr int kSupervisorSwitchLoss = 100;   // 监督换项目：团队级扣 10%
@@ -133,20 +141,40 @@ std::string staff_specialty(const Staff& staff) {
 // 工序有效能力 → 产能倍率。DEC-STAFF-008 的公式域是 S_eff ∈ [30,100]，
 // 但当前招聘生成会产出低能力候选（非主能力 5–45），S_eff 可以低于 30；
 // 这里的线性外推是临时行为，尚未按"越界属于非法状态"收口（缺口登记在 #55）。
+namespace {
+int normalized_ability_index(const std::string& ability) {
+    return ability_index(ability == "drawing" ? "original_art"
+        : ability == "management" ? "coordination"
+        : ability == "postproduction" ? "photography" : ability);
+}
+}  // namespace
+
 int capacity_permille(const Staff& staff, const std::string& ability) {
     const int primary = ability_value(staff, ability);
     int other_sum = 0;
     int other_count = 0;
-    const int primary_index = ability_index(ability == "drawing" ? "original_art"
-        : ability == "management" ? "coordination"
-        : ability == "postproduction" ? "photography" : ability);
+    const int primary_index = normalized_ability_index(ability);
     for (int i = 0; i < kAbilityCount; ++i) {
         if (i == primary_index) continue;
         other_sum += staff.abilities[static_cast<std::size_t>(i)];
         ++other_count;
     }
     const int other_mean = other_count == 0 ? 0 : other_sum / other_count;
-    const int effective = (85 * primary + 15 * other_mean) / 100;
+    const int effective = (kPrimaryWithoutSecondaryPermille * primary + kOtherMeanPermille * other_mean) / 1000;
+    if (effective <= 60) return 650 + (effective - 30) * 350 / 30;
+    return 1000 + (effective - 60) * 300 / 40;
+}
+
+int capacity_permille(const Staff& staff, const std::string& ability, const std::string& secondary) {
+    const int secondary_index = normalized_ability_index(secondary);
+    const int primary_index = normalized_ability_index(ability);
+    if (secondary_index < 0 || secondary_index == primary_index) {
+        return capacity_permille(staff, ability);
+    }
+    const int primary = ability_value(staff, ability);
+    const int secondary_value = ability_value(staff, secondary);
+    const int effective = (kPrimaryWithSecondaryPermille * primary +
+                           kSecondaryWeightPermille * secondary_value) / 1000;
     if (effective <= 60) return 650 + (effective - 30) * 350 / 30;
     return 1000 + (effective - 60) * 300 / 40;
 }
@@ -157,6 +185,10 @@ int points_from_capacity(int capacity_permille_value) {
 
 int experience_for_participation(bool primary) {
     return kWeeklyExperience * (primary ? kPrimaryExperiencePermille : kAssistExperiencePermille) / 1000;
+}
+
+int experience_for_secondary() {
+    return kWeeklyExperience * kSecondaryExperiencePermille / 1000;
 }
 
 namespace {
@@ -334,7 +366,12 @@ std::vector<ItemAssignment> allocate(const Project& work, const std::vector<cons
             if (budget <= 0) break;
             const int available = remaining[candidate.item_id];
             if (available <= 0) continue;
-            const int weekly_cap = points_from_capacity(capacity_permille(*member, candidate.ability));
+            // 周上限按工作项主辅能力计算，与 apply_production 的有效能力口径一致。
+            const WorkItem* candidate_item = find_item(work, candidate.item_id);
+            const int weekly_cap = points_from_capacity(
+                candidate_item && candidate_item->secondary_ability
+                    ? capacity_permille(*member, candidate.ability, *candidate_item->secondary_ability)
+                    : capacity_permille(*member, candidate.ability));
             const int take = std::min({budget, available, weekly_cap});
             if (take <= 0) continue;
             assignments.push_back(ItemAssignment{work.id, candidate.item_id, candidate.episode_id, candidate.stage_key,
@@ -499,7 +536,10 @@ ProductionResult apply_production(WorkItem& item, const Staff& staff, int points
     // 贡献账本：Q_base 需要"谁做的、什么水准、做了多少点"。
     // DEC-QUALITY-002：Q_inhouse 只统计正式核心员工；临时员工与外部供应商统一计入
     // Q_base 与协力计算，所以临时员工的点数进 "external" 桶（协力分母与木桶下限一起算）。
-    const int ability_centi = effective_ability_centi(staff, item.ability);
+    // DEC-STAFF-011：工作项显式声明辅能力时按 80/20 计算有效能力，否则退化为 85/15。
+    const int ability_centi = item.secondary_ability
+        ? effective_ability_centi(staff, item.ability, *item.secondary_ability)
+        : effective_ability_centi(staff, item.ability);
     if (staff.employment == "temporary") {
         item.external_points += gain;
         item.external_quality_milli_sum += static_cast<std::int64_t>(gain) * ability_centi * 10;
@@ -686,9 +726,7 @@ int supervisor_ability_centi(const Staff& staff) {
 }
 
 int effective_ability_centi(const Staff& staff, const std::string& ability) {
-    const int primary_index = ability_index(ability == "drawing" ? "original_art"
-        : ability == "management" ? "coordination"
-        : ability == "postproduction" ? "photography" : ability);
+    const int primary_index = normalized_ability_index(ability);
     if (primary_index < 0) return 0;
     const int primary = staff.abilities[static_cast<std::size_t>(primary_index)] * 100;
     int other_sum = 0;
@@ -699,7 +737,20 @@ int effective_ability_centi(const Staff& staff, const std::string& ability) {
         ++other_count;
     }
     const int other_mean = other_count == 0 ? 0 : other_sum / other_count;
-    return (850 * primary + 150 * other_mean * 100) / 1000;
+    return (kPrimaryWithoutSecondaryPermille * primary + kOtherMeanPermille * other_mean * 100) / 1000;
+}
+
+int effective_ability_centi(const Staff& staff, const std::string& primary_ability,
+                            const std::string& secondary_ability) {
+    const int primary_index = normalized_ability_index(primary_ability);
+    if (primary_index < 0) return 0;
+    const int primary = staff.abilities[static_cast<std::size_t>(primary_index)] * 100;
+    const int secondary_index = normalized_ability_index(secondary_ability);
+    if (secondary_index >= 0 && secondary_index != primary_index) {
+        const int secondary = staff.abilities[static_cast<std::size_t>(secondary_index)] * 100;
+        return (kPrimaryWithSecondaryPermille * primary + kSecondaryWeightPermille * secondary) / 1000;
+    }
+    return effective_ability_centi(staff, primary_ability);
 }
 
 int item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli) {
