@@ -99,8 +99,19 @@ function migrateSevenDimensionStaffState(value: unknown): unknown {
 
   const migrateStaff = (staff: unknown) => {
     if (!isRecord(staff)) return staff
+    const legacyRoles: Record<string, string> = {
+      director: '监督',
+      animation_director: '监督',
+      production_manager: '监督',
+      scriptwriter: '脚本',
+      key_animator: '作画',
+      animator: '作画',
+      postproduction: '摄影',
+    }
+    const role = typeof staff.role === 'string' ? (legacyRoles[staff.role] ?? staff.role) : staff.role
     return {
       ...staff,
+      role,
       abilities: migrateAbilityRecord(staff.abilities),
       experience: migrateAbilityRecord(staff.experience),
       potential: migrateAbilityRecord(staff.potential),
