@@ -1,6 +1,7 @@
 #include "apc/v4/kernel.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <limits>
 #include <map>
 
@@ -18,8 +19,10 @@ constexpr int kSupervisorSwitchLoss = 100;   // 监督换项目：团队级扣 1
 constexpr int kQualityApproach = 300;        // 质量评级向本周样本靠拢 30%
 constexpr int kCarryOverPermille = 600;      // 质量传递上限：依赖质量的 60%
 constexpr int kCarryOverOffset = 40;         // 质量传递上限：+40
-constexpr int kSupervisorDirectionThreshold = 70;  // [M7_TEMP] D-03 转任监督门槛
-constexpr int kSupervisorManagementThreshold = 70; // [M7_TEMP] D-03 转任监督门槛
+constexpr int kSTop3Permille = 600;
+constexpr int kSMiddlePermille = 240;
+constexpr int kSTailPermille = 160;
+constexpr int kSupervisorTransferS = 60; // [M7_TEMP] DEC-STAFF-011 候选值
 
 int clamp(int value, int low, int high) { return std::max(low, std::min(high, value)); }
 
@@ -563,31 +566,86 @@ std::array<int, kDimensionCount> quality_caps(const Project& work, const WorkIte
     return caps;
 }
 
-bool is_supervisor(const std::string& role) {
+bool is_supervisor_role(const std::string& role) {
     return role == "director" || role == "animation_director" || role == "production_manager" ||
            role == "监督";
 }
 
+bool is_supervisor(const std::string& role) { return is_supervisor_role(role); }
+
+int composite_s_centi(const Staff& staff) {
+    std::array<int, kAbilityCount> sorted = staff.abilities;
+    std::sort(sorted.begin(), sorted.end(), std::greater<int>());
+    const auto tier_sum = [&sorted](int begin, int end) {
+        int sum = 0;
+        for (int i = begin; i < end; ++i) sum += sorted[static_cast<std::size_t>(i)];
+        return sum;
+    };
+    const std::int64_t top3 = static_cast<std::int64_t>(tier_sum(0, 3)) * kSTop3Permille / 3;
+    const std::int64_t middle = static_cast<std::int64_t>(tier_sum(3, 5)) * kSMiddlePermille / 2;
+    const std::int64_t tail = static_cast<std::int64_t>(tier_sum(5, 7)) * kSTailPermille / 2;
+    const std::int64_t total = (top3 + middle + tail) * 100 / 1000;
+    return static_cast<int>(std::clamp<std::int64_t>(total, 0, 10000));
+}
+
+int composite_s(const Staff& staff) { return composite_s_centi(staff) / 100; }
+
+ProjectType project_type_from_scale(const std::string& scale) {
+    if (scale == "short") return ProjectType::short_film;
+    if (scale == "ova") return ProjectType::ova;
+    if (scale == "movie") return ProjectType::movie;
+    return ProjectType::tv;
+}
+
+int project_size_bucket(int workload_scale_permille) {
+    if (workload_scale_permille < 900) return 0;
+    if (workload_scale_permille <= 1100) return 1;
+    return 2;
+}
+
+int supervisor_threshold_centi(ProjectType type, int size) {
+    // [M7_TEMP] 候选矩阵；规则形状冻结，具体数值在 M7 标定。
+    static constexpr int matrix[4][3] = {
+        {25, 40, 50},  // short
+        {0, 45, 55},   // ova
+        {45, 55, 65},  // tv
+        {50, 62, 72},  // movie
+    };
+    const int row = std::clamp(static_cast<int>(type), 0, 3);
+    const int column = std::clamp(size, 0, 2);
+    return matrix[row][column] * 100;
+}
+
+int supervisor_transfer_threshold_centi() { return kSupervisorTransferS * 100; }
+
+bool has_supervisor_channel(const Staff& staff) {
+    if (is_supervisor_role(staff.role)) return true;
+    if (staff.role == "演出") return true; // 短篇/OVA 的特别通道，项目限制由矩阵入口处理。
+    return composite_s_centi(staff) >= supervisor_transfer_threshold_centi();
+}
+
+bool can_supervise_project(const Staff& staff, ProjectType type, int size) {
+    if (!has_supervisor_channel(staff)) return false;
+    if (!is_supervisor_role(staff.role) && staff.role == "演出" &&
+        type != ProjectType::short_film && type != ProjectType::ova) return false;
+    return composite_s_centi(staff) >= supervisor_threshold_centi(type, size);
+}
+
 bool can_supervise(const Staff& staff, bool appointed) {
-    if (is_supervisor(staff.role)) return true;
-    const bool transfer_role = staff.role == "演出" || staff.role == "作画" || staff.role == "脚本" ||
-                               staff.role == "key_animator" || staff.role == "scriptwriter";
-    if (!transfer_role) return false;
-    if (appointed) return true;
-    return ability_value(staff, "direction") >= kSupervisorDirectionThreshold &&
-           ability_value(staff, "management") >= kSupervisorManagementThreshold;
+    (void)appointed;
+    return has_supervisor_channel(staff);
 }
 
 bool hands_over_item(int prior_work_done, int work_total, bool prior_contributed, const Staff& staff,
                      bool appointed) {
-    if (can_supervise(staff, appointed)) return false; // 监督人员走团队级判定
+    if (is_supervisor_role(staff.role) || appointed) return false; // 监督人员走团队级判定
     if (prior_work_done <= 0) return false;         // 本周开始前未开工：不算接手
     if (prior_work_done >= work_total) return false; // 已完成：分配不到
     return !prior_contributed;
 }
 
 bool supervisor_switched(const Staff& staff, const std::string& work_id, bool appointed) {
-    if (!can_supervise(staff, appointed)) return false;
+    if (!is_supervisor_role(staff.role) && !appointed) return false;
     // 从未参与过任何项目不算"切换"；只有确实从别的项目转过来才产生团队级磨合。
     if (!staff.last_participation) return false;
     return staff.last_participation->work_id != work_id;
