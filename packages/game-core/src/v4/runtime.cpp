@@ -323,7 +323,7 @@ bool instantiate(const Json& blueprint, const std::string& work_id, int opened_w
                 return false;
             }
             item.id = work_id + "." + prefix + item.key;
-            item.ability = raw.value("ability", std::string{});
+            item.ability = migrate_blueprint_ability(item.key, raw.value("ability", std::string{}));
             item.work_total = raw.value("work_total", 0);
             item.deliver_at = raw.value("deliver_at", 1000);
             item.is_gate = raw.value("is_gate", false);
