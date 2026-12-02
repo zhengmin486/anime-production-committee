@@ -1,0 +1,170 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+
+const factory = (await import('../build/v4/v4.mjs')).default
+const core = await factory()
+const call = (name, payload) => JSON.parse(core[name](JSON.stringify(payload)))
+
+const {
+  M7_COMMAND_WHITELIST, M7_ROUTE_REQUIRED_COMMANDS, M7_ROUTE_EXTRA_COMMANDS, M7_READ_ONLY_COMMANDS, M7_STOP_LINE,
+  M7_ROUTES, M7_METRICS, M7_METRIC_IDS, M7_EXTRA_OBSERVATIONS,
+  scenarioRuns, findVariant, assertStrategyCommand, runScenario, evaluateExpectations
+} = await import('./lib/m7-scenarios.mjs')
+
+function stubKernel() {
+  const stubState = (week) => ({
+    company: { week, status: 'running', reputation: 0 },
+    finance: { opening_funds: 0, balance: 0 },
+    works: [], events: { pending: [] }, staff: [], recruitment: { pool: [] }, temporary_candidates: [],
+    suppliers: [], contracts: [], market: { slots: [] },
+    archive: { works: [], series: [], company_result: null }
+  })
+  return (name, payload) => {
+    if (name === 'initialize') return { state: stubState(0) }
+    if (name === 'hash_state') return { hash: `stub-${payload.state.company.week}` }
+    if (name === 'validate_state') return { valid: true }
+    if (name === 'advance_week') return {
+      state: { ...payload.state, company: { ...payload.state.company, week: payload.state.company.week + 1 } },
+      report: { funds: { costs: { salary: 1000 } } }
+    }
+    return { state: payload.state }
+  }
+}
+
+test('M7 场景登记：三条路线、固定 seed、里程碑与命令白名单齐备', () => {
+  assert.deepEqual(M7_ROUTES.map((route) => route.id), ['quality_single', 'multi_project', 'steady_normal'])
+  assert.deepEqual(
+    M7_ROUTES.find((route) => route.id === 'multi_project').variants.map((variant) => variant.id),
+    ['asset_light_dual', 'in_house_triple'],
+    '#8 §6.1 要求轻资产双开与全社内三开分开跑')
+  for (const route of M7_ROUTES) {
+    assert.ok(route.seeds.length >= 3, `${route.id} 需要至少 3 个固定 seed`)
+    assert.equal(new Set(route.seeds).size, route.seeds.length, `${route.id} 的 seed 必须互不相同`)
+    assert.ok(route.seeds.every((seed) => Number.isInteger(seed) && seed > 0), `${route.id} 的 seed 必须是固定正整数`)
+    assert.ok(route.variants.length >= 1)
+    for (const variant of route.variants) {
+      assert.ok(variant.concurrency >= 1 && variant.concurrency <= 3, `${route.id}/${variant.id} 并发度越界`)
+      assert.ok(variant.mode_preference.length >= 1 && variant.mode_preference.length <= 2)
+      assert.ok(variant.mode_preference.every((mode) => ['contract', 'committee'].includes(mode)),
+        `${route.id}/${variant.id} 接单模式只能是 contract/committee`)
+      assert.equal(new Set(variant.mode_preference).size, variant.mode_preference.length)
+      assert.ok(Number.isInteger(variant.staffing.cash_reserve_weeks) && variant.staffing.cash_reserve_weeks > 0)
+      assert.ok(Object.keys(variant.expectations).length > 0, `${route.id}/${variant.id} 必须登记运行前断言`)
+      for (const [id, range] of Object.entries(variant.expectations)) {
+        assert.ok(M7_METRIC_IDS.includes(id), `${route.id}/${variant.id} 断言 ${id} 不在指标口径内`)
+        assert.equal(range.status, 'M7_TEMP', `${id} 的预期区间必须标记为待 M7 标定`)
+        assert.ok(range.basis && range.basis.length > 4, `${id} 必须登记依据`)
+        if ('equals' in range) continue
+        assert.ok(typeof range.min === 'number' && typeof range.max === 'number' && range.min <= range.max,
+          `${id} 需要已登记的含端点区间`)
+      }
+    }
+  }
+
+  assert.deepEqual([...M7_COMMAND_WHITELIST], ['initialize', 'assign_staff', 'hire_core', 'hire_temporary',
+    'sign_outsourcing', 'advance_week', 'resolve_event'], '#8 §6.1 白名单逐字登记')
+  assert.deepEqual([...M7_STOP_LINE.milestone_weeks], [52, 104, 208, 312, 416, 520])
+  assert.equal(M7_STOP_LINE.full_run_weeks, 520)
+  assert.equal(M7_STOP_LINE.save_restore_week, 260)
+  assert.ok(M7_STOP_LINE.save_restore_week < M7_STOP_LINE.full_run_weeks)
+  assert.ok(M7_STOP_LINE.prep_run_weeks <= M7_STOP_LINE.prep_run_max_weeks, '预演必须有界')
+  assert.ok(M7_STOP_LINE.prep_run_max_weeks < M7_STOP_LINE.full_run_weeks, '预演不得触及 520 周')
+
+  for (const metric of M7_METRICS) assert.ok(metric.id && metric.label && typeof metric.read === 'function')
+  for (const observation of M7_EXTRA_OBSERVATIONS) assert.ok(observation)
+
+  const runs = scenarioRuns()
+  assert.equal(runs.length, 12, '三条路线 × 固定 seed 的正式运行清单')
+  assert.ok(runs.every((run) => run.weeks === M7_STOP_LINE.full_run_weeks))
+  assert.equal(new Set(runs.map((run) => `${run.route_id}/${run.variant_id}/${run.seed}`)).size, runs.length)
+})
+
+test('M7 停止线：未显式放行时拒绝 520 周执行，放行后只走登记命令', () => {
+  assert.throws(() => runScenario({
+    call: stubKernel(), route_id: 'steady_normal', variant_id: 'steady', seed: 20261241,
+    weeks: M7_STOP_LINE.full_run_weeks, save_restore_week: M7_STOP_LINE.save_restore_week
+  }), /M7_STOP_LINE/)
+
+  const full = runScenario({
+    call: stubKernel(), route_id: 'steady_normal', variant_id: 'steady', seed: 20261241,
+    weeks: M7_STOP_LINE.full_run_weeks, save_restore_week: M7_STOP_LINE.save_restore_week,
+    environment: { [M7_STOP_LINE.opt_in_env]: M7_STOP_LINE.opt_in_value }
+  })
+  assert.equal(full.state.company.week, 520)
+  assert.deepEqual(full.snapshots.map((entry) => entry.kind), [
+    'week_000', 'milestone_week_52', 'milestone_week_104', 'milestone_week_208', 'save_restore_week_260',
+    'milestone_week_312', 'milestone_week_416', 'milestone_week_520', 'terminal'
+  ], '里程碑快照必须覆盖 §7.1 的六个节点加第 260 周分叉')
+  assert.equal(full.save_restore.replay.equal, true)
+  assert.equal(full.save_restore.replay.week, 260)
+})
+
+test('M7 命令守卫：注资与收尾捷径不得成为路线策略', () => {
+  for (const name of [...M7_COMMAND_WHITELIST, ...M7_ROUTE_REQUIRED_COMMANDS]) {
+    assert.equal(assertStrategyCommand(name), name)
+  }
+  for (const name of ['grant_funds', 'finalize_delivery', 'finalize_company', 'abort_work', 'request_polish',
+    'reroute_staff', 'set_company_funds', 'hash_state']) {
+    assert.throws(() => assertStrategyCommand(name), /M7_WHITELIST/, `${name} 不应被当作路线策略命令`)
+  }
+  for (const name of M7_READ_ONLY_COMMANDS) assert.ok(!M7_COMMAND_WHITELIST.includes(name))
+  assert.throws(() => runScenario({
+    call: () => { throw new Error('unreachable') }, route_id: 'quality_single', variant_id: 'single',
+    seed: 12345, weeks: 1
+  }), /固定 seed 清单内/)
+})
+
+test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () => {
+  const runs = []
+  for (const route of M7_ROUTES) {
+    for (const variant of route.variants) {
+      runs.push(...route.seeds.map((seed) => ({ route_id: route.id, variant_id: variant.id, seed })))
+    }
+  }
+  assert.equal(runs.length, 12)
+  const table = []
+  for (const run of runs) {
+    const prep = runScenario({ call, ...run, weeks: M7_STOP_LINE.prep_run_weeks,
+      save_restore_week: M7_STOP_LINE.prep_save_restore_week })
+    const label = `${run.route_id}/${run.variant_id}/seed=${run.seed}`
+    assert.ok(prep.state_valid, `${label} 预演终局状态非法: ${JSON.stringify(prep.state_error)}`)
+    assert.ok(prep.commands.every((name) => [...M7_COMMAND_WHITELIST, ...M7_ROUTE_REQUIRED_COMMANDS,
+      ...M7_READ_ONLY_COMMANDS].includes(name)), `${label} 出现未登记命令 ${prep.commands}`)
+    assert.ok(prep.metrics.opening_funds === 14000000, `${label} 必须使用 Runtime 期初资金，不得注资`)
+    assert.ok(prep.metrics.min_cash > 0, `${label} 预演期内不得出现负现金`)
+    assert.ok(prep.metrics.weeks_advanced === M7_STOP_LINE.prep_run_weeks, `${label} 预演必须跑满有界周数`)
+    assert.ok(prep.save_restore.replay !== null && prep.save_restore.replay.equal,
+      `${label} 保存/恢复分叉与连续运行不一致`)
+    assert.deepEqual(Object.keys(prep.metrics).sort(), [...M7_METRICS].map((metric) => metric.id).sort())
+    for (const observation of M7_EXTRA_OBSERVATIONS) assert.ok(observation in prep.observations)
+
+    // 每个路线的首个固定 seed 做一次同 seed 重放，验证预演可复现（全量重放留给正式 M7）
+    if (findVariant(run.route_id, run.variant_id).route.seeds[0] === run.seed) {
+      const replay = runScenario({ call, ...run, weeks: M7_STOP_LINE.prep_run_weeks,
+        save_restore_week: M7_STOP_LINE.prep_save_restore_week })
+      assert.equal(replay.state.company.week, prep.state.company.week)
+      assert.equal(JSON.stringify(replay.snapshots), JSON.stringify(prep.snapshots), `${label} 同 seed 预演不可复现`)
+    }
+    table.push({ route: label, ...prep.metrics, ...prep.observations,
+      status: prep.state.company.status, snapshots: prep.snapshots.length, commands: prep.commands.length })
+  }
+  console.log(JSON.stringify(table.map((row) => ({ route: row.route, starts: row.started_projects,
+    rejections: row.start_rejections, cash_gate_skips: row.offer_skipped_by_cash_gate,
+    cash: row.final_cash, coverage: Number(row.cash_coverage_weeks_min.toFixed(2)),
+    outsource: row.outsource_contracts, core_staff_peak: row.salaried_staff_peak, status: row.status })), null, 2))
+  assert.ok(table.every((row) => row.started_projects >= 1), '每条路线都应能仅凭登记命令开工')
+})
+
+test('M7 预登记断言：判定器只读登记区间，缺指标时不猜测', () => {
+  const { variant } = findVariant('quality_single', 'single')
+  const metrics = Object.fromEntries(M7_METRICS.map((metric) => [metric.id, 0]))
+  const results = evaluateExpectations({ variant, metrics })
+  assert.equal(results.length, Object.keys(variant.expectations).length)
+  assert.ok(results.every((entry) => ['pass', 'fail'].includes(entry.verdict)))
+  const missing = evaluateExpectations({ variant, metrics: { ...metrics, avg_quality: undefined } })
+  assert.ok(missing.some((entry) => entry.verdict === 'not_numeric'))
+  const ok = evaluateExpectations({ variant, metrics: { ...metrics,
+    started_projects: 2, delivered_projects: 1, low_quality_deliveries: 0, avg_quality: 72,
+    cash_coverage_weeks_min: 20, closed_by_insolvency: false, series_inherited_works: 1 } })
+  assert.ok(ok.every((entry) => entry.verdict === 'pass'))
+})
