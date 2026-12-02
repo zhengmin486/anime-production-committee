@@ -94,6 +94,10 @@ for (const tpl of resumeTemplates) {
   for (const seed of [1001, 4096]) {
     const cand = generateCandidateFromTemplate(seed, 1, 0, tpl)
     if (Object.keys(cand.staff.abilities).length !== 7) fail(tpl.template_id, '生成结果非七维')
+    const missingGeneratedKeys = V4_STAFF_KEYS.filter((field) => !(field in cand.staff))
+    const unknownGeneratedKeys = Object.keys(cand.staff).filter((field) => !V4_STAFF_KEYS.includes(field))
+    if (missingGeneratedKeys.length > 0) fail(tpl.template_id, `生成 Staff 缺少 V4 字段: ${missingGeneratedKeys.join(', ')}`)
+    if (unknownGeneratedKeys.length > 0) fail(tpl.template_id, `生成 Staff 包含未知字段: ${unknownGeneratedKeys.join(', ')}`)
   }
 }
 if (resumeProfs.size !== 8) fail('resume_templates', '未覆盖全部 8 个职业')
