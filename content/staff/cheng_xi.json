@@ -84,8 +84,8 @@
       "animation": "弱——不懂动画制作流程。",
       "original_art": "弱——无作画经验。",
       "coordination": "弱——个人型工作，不带人。",
-      "photography": "弱——只懂录音基本要求。",
-      "sound": "弱——只懂录音基本要求。"
+      "photography": "弱——没有摄影、调色或视觉合成实操经历；录音棚工作只涉及配音录制配合，不承担画面后期。",
+      "sound": "中——配音表演与台词表达有稳定经验，能完成角色录制并配合导演调整；录音设备与声音后期仍以基础协作为主。"
     },
     "talent_type_source": "ordinary 普通",
     "talent_type_mapping": "不映射。保留内容提案原始值；V4 当前天赋枚举不含该值，需系统负责人决定是否新增枚举，不得为通过校验强行替换。",
@@ -120,7 +120,7 @@
     "potential_basis": "潜力只表示成长方向合理，遵循成长系统定义：是成长上限/输入，不是入职即兑现的第二套能力；当前能力不变，revealed_potential 全部保持 false。",
     "salary_status": "M7_TEMP: 已按临时标定公式填入正整数周薪与签约费，contract_injection_ready=true（最终数值待 M7 模拟标定）。",
     "initial_state": "经验 0、疲劳 0、士气 60、潜力未揭示、无项目归属；作为招聘候选/新入职初始快照。",
-    "composite_s": 42.0,
+    "composite_s": 42,
     "talent_type_mapped_from": "ordinary"
   }
 }
