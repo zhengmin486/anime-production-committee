@@ -267,7 +267,72 @@ export function releaseExpiredLocks(slots, week) {
   return slots.filter((o) => !(o.locked_until != null && week >= o.locked_until))
 }
 
-// ---- 每周自然补充（不是清空重抽）----
+// ---- issue #6 A（R1）：市场竞争（机会挤压）----
+// 竞品不进结算、不改预算/工期/工作量，只把同赛道企划的即时承接门槛 min_reputation 抬高，
+// 并受 DEC-MARKET-001「至少两槽可立即承接」下限保护。概率与幅度全部 [M7_TEMP]，
+// 逐位镜像 runtime.cpp 的 competitor_roster()/apply_competition()。
+// 坐标：stream=market，purpose=hash('offer_gen')，index = market_cap*16 + seat*4 + field，
+// 落在企划槽位索引域（0..market_cap*16-1）之外，因此不新增 purpose，也不会与企划坐标相撞。
+
+export const COMPETITOR_PARAMS = Object.freeze({
+  reputation_ceiling: 120,          // 随机企划门槛上界（与 generateOffer 的 reputationCap 同源）
+  seats: 2,                         // 每轮最多 2 家竞品
+  seat_chance_percent: 65,          // 单个席位本季出场概率
+  pressure_base_permille: 200,      // 挤压强度基线
+  pressure_step_permille: 100,      // 强度步长 → 200/300/400/500‰
+  pressure_variants: 4,
+  squeeze_divisor: 100,             // ‰ → 声望点（2..5 点/轮）
+})
+
+export const COMPETITOR_NAMES = Object.freeze([
+  '夜航星工作室', '白栎动画工房', '南十字映像社', '赤松工作室', '石阶动画', '潮騒企画',
+])
+
+export function competitorRoster(seed, week, params = DEFAULT_PARAMS) {
+  const cap = params.market_cap ?? COMPETITOR_PARAMS.market_cap
+  const sub = (seat, field) => draw(seed, week, Stream.market, PURPOSE.offer_gen, cap * 16 + seat * 4 + field)
+  const roster = []
+  for (let seat = 0; seat < (params.competitor_seats ?? COMPETITOR_PARAMS.seats); seat++) {
+    if (sub(seat, 0) % 100 >= (params.competitor_seat_chance_percent ?? COMPETITOR_PARAMS.seat_chance_percent)) continue
+    roster.push({
+      id: `competitor_${PURPOSE.offer_gen.toString(16)}_${week}_${seat}`,
+      name: COMPETITOR_NAMES[sub(seat, 3) % COMPETITOR_NAMES.length],
+      focus_genre: GENRES[sub(seat, 1) % GENRES.length],
+      pressure_permille: (params.competitor_pressure_base_permille ?? COMPETITOR_PARAMS.pressure_base_permille) +
+        (sub(seat, 2) % (params.competitor_pressure_variants ?? COMPETITOR_PARAMS.pressure_variants)) *
+        (params.competitor_pressure_step_permille ?? COMPETITOR_PARAMS.pressure_step_permille),
+    })
+  }
+  return roster
+}
+
+// 返回 { slots, competitors, last_competition_round }：只抬门槛，不改其它字段；
+// 本轮无竞品时名册与轮次游标沿用上一轮（不清空），与 runtime 一致。
+export function applyCompetition(slots, market, roster, week, reputation, params = DEFAULT_PARAMS) {
+  const ceiling = params.reputation_ceiling ?? COMPETITOR_PARAMS.reputation_ceiling
+  const divisor = params.squeeze_divisor ?? COMPETITOR_PARAMS.squeeze_divisor
+  const minAcceptable = params.min_acceptable ?? 2
+  const isInLock = (offer) => offer.locked_until != null && week < offer.locked_until
+  let acceptable = slots.filter((offer) => (offer.min_reputation ?? 0) <= reputation).length
+  const squeezed = slots.map((offer) => {
+    if (isInLock(offer)) return offer
+    const base = offer.min_reputation ?? 0
+    if (base >= ceiling) return offer
+    const pressure = roster
+      .filter((rival) => rival.focus_genre === offer.genre)
+      .reduce((max, rival) => Math.max(max, rival.pressure_permille), 0)
+    if (pressure <= 0) return offer
+    const bumped = Math.min(ceiling, base + Math.ceil(pressure / divisor))
+    if (bumped <= base) return offer
+    if (base <= reputation && bumped > reputation && acceptable - 1 < minAcceptable) return offer
+    if (base <= reputation) acceptable--
+    return { ...offer, min_reputation: bumped }
+  })
+  if (roster.length === 0) {
+    return { slots: squeezed, competitors: market?.competitors ?? [], last_competition_round: market?.last_competition_round ?? 0 }
+  }
+  return { slots: squeezed, competitors: roster, last_competition_round: week }
+}
 
 export function topUpMarket(slots, seed, week, opts = {}) {
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
@@ -288,7 +353,15 @@ export function topUpMarket(slots, seed, week, opts = {}) {
     }))
     if (cap <= reputation) acceptable++
   }
-  return { slots: [...alive, ...added], added_ids: added.map((o) => o.id) }
+  const pooled = [...alive, ...added]
+  const roster = competitorRoster(seed, week, params)
+  const competition = applyCompetition(pooled, opts.competition ?? {}, roster, week, reputation, params)
+  return {
+    slots: competition.slots,
+    added_ids: added.map((o) => o.id),
+    competitors: competition.competitors,
+    last_competition_round: competition.last_competition_round,
+  }
 }
 
 // 周结算市场步：先释放到期锁定，再自然过期，最后补充。

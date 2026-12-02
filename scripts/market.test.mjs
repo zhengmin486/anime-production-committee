@@ -7,7 +7,10 @@ import {
   topUpMarket, weeklyMarketStep, lockOffer, depositBase, depositAmount, startWorkCash,
   isIdReuse, heatLevel, openingCells, blueprintMetrics, capacityCentiPerWeek, capacityLimitCenti,
   minProfitableBudget, WEEKS_DELTA_BOUND, SCALE_MIN_PERMILLE, SCALE_MAX_PERMILLE, BUDGET_ROUND_YEN,
+  competitorRoster, applyCompetition, COMPETITOR_PARAMS, COMPETITOR_NAMES, PURPOSE,
 } from './lib/market-oracle.mjs'
+
+const PURPOSE_HEX = PURPOSE.offer_gen.toString(16)
 
 // ---- 企划生成 ----
 
@@ -273,4 +276,72 @@ test('热度坐标恒等、取值合法、随周/题材变化', () => {
   const levels = new Set()
   for (let w = 0; w < 40; w++) levels.add(heatLevel(42, w, 'action'))
   assert.ok(levels.size >= 2, '热度应随周变化')
+})
+// ---- issue #6 A（R1）：市场竞争只做机会挤压 ----
+
+test('竞品名册坐标恒定、取值合法、席位可空可满', () => {
+  const a = competitorRoster(42, 7)
+  assert.deepEqual(a, competitorRoster(42, 7), '同 (seed, week) 必须逐字段重放一致')
+  assert.ok(a.length <= COMPETITOR_PARAMS.seats)
+  for (const rival of a) {
+    assert.ok(GENRES.includes(rival.focus_genre), rival.focus_genre)
+    assert.ok(COMPETITOR_NAMES.includes(rival.name), rival.name)
+    assert.ok([200, 300, 400, 500].includes(rival.pressure_permille), String(rival.pressure_permille))
+    assert.match(rival.id, new RegExp(`^competitor_${PURPOSE_HEX}_7_\\d$`))
+  }
+  const sizes = new Set()
+  for (let week = 1; week <= 60; week++) sizes.add(competitorRoster(42, week).length)
+  assert.ok(sizes.has(0) && sizes.has(COMPETITOR_PARAMS.seats), `席位出场分布应覆盖空/满：${[...sizes]}`)
+  assert.ok(new Set(a.map((rival) => rival.id)).size === a.length, '竞品 id 不得重复')
+})
+
+test('挤压只抬门槛：除 min_reputation 外逐字段不变，且封顶不越过上界', () => {
+  for (let week = 1; week <= 40; week++) {
+    const { slots } = topUpMarket([], 42, week, { reputation: 100 })
+    const roster = competitorRoster(42, week)
+    const { slots: squeezed } = applyCompetition(slots, {}, roster, week, 100)
+    assert.equal(squeezed.length, slots.length)
+    squeezed.forEach((offer, index) => {
+      const before = slots[index]
+      assert.ok(offer.min_reputation >= before.min_reputation, `week ${week} ${offer.id} 门槛不得下降`)
+      assert.ok(offer.min_reputation <= COMPETITOR_PARAMS.reputation_ceiling, `week ${week} 门槛越界`)
+      assert.deepEqual({ ...offer, min_reputation: before.min_reputation }, before,
+        `week ${week} ${offer.id} 只能改 min_reputation`)
+    })
+  }
+})
+
+test('挤压后仍守住 DEC-MARKET-001：至少两个企划可立即承接', () => {
+  let touched = 0
+  let slots = []
+  for (let week = 1; week <= 120; week++) {
+    const step = weeklyMarketStep(slots, 42, week, { reputation: 100 })
+    slots = step.slots
+    const acceptable = slots.filter((offer) => (offer.min_reputation ?? 0) <= 100).length
+    assert.ok(acceptable >= DEFAULT_PARAMS.min_acceptable, `week ${week} 可承接数 ${acceptable} < 2`)
+    touched += slots.filter((offer) => (offer.min_reputation ?? 0) > 0).length
+  }
+  assert.ok(touched > 0, '120 周内应至少发生一次门槛抬升')
+})
+
+test('锁定期内的企划不受竞品挤压', () => {
+  const base = generateOffer(42, 7, 0)
+  const roster = competitorRoster(42, 8)
+  assert.ok(roster.length > 0, '需要一个有竞品的轮次')
+  const locked = { ...base, locked_until: 10, lock_used: true, deposit_paid: 100000,
+    genre: roster[0].focus_genre, min_reputation: 0 }
+  const out = applyCompetition([locked, { ...base, genre: roster[0].focus_genre, min_reputation: 0 }],
+    {}, roster, 8, 100)
+  assert.equal(out.slots[0].min_reputation, 0, '锁定企划门槛不动')
+  assert.ok(out.slots[1].min_reputation > 0, '同赛道未锁定企划应被抬门槛')
+  assert.equal(out.last_competition_round, 8)
+  assert.deepEqual(out.competitors, roster)
+})
+
+test('本轮无竞品时名册与轮次游标沿用上一轮，不清空', () => {
+  const slots = [generateOffer(9, 3, 0)]
+  const kept = applyCompetition(slots, { competitors: [{ id: 'x' }], last_competition_round: 2 }, [], 3, 100)
+  assert.deepEqual(kept.competitors, [{ id: 'x' }])
+  assert.equal(kept.last_competition_round, 2)
+  assert.equal(kept.slots[0].min_reputation, slots[0].min_reputation, '无竞品不得改动门槛')
 })

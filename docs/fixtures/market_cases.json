@@ -222,6 +222,27 @@
       "op": "market_stage_coverage",
       "input": { "week": 5, "seeds": 40, "grownCoreSlots": 12 },
       "expect": { "opening_scales": ["ova", "short"], "grown_scales": ["ova", "short", "tv"] }
+    },
+    {
+      "id": "MC-25",
+      "desc": "issue #6 A（R1）竞争挤压：坐标 (42,7) 竞品为 scifi 500‰ / daily 200‰，同赛道未锁定企划门槛 +5/+2，异赛道与锁定期不动，封顶 120",
+      "op": "competition",
+      "input": {"seed": 42, "week": 7, "reputation": 100, "slots": [{"id": "o1", "genre": "scifi", "min_reputation": 0, "locked_until": null}, {"id": "o2", "genre": "daily", "min_reputation": 10, "locked_until": null}, {"id": "o3", "genre": "action", "min_reputation": 0, "locked_until": null}, {"id": "o4", "genre": "scifi", "min_reputation": 0, "locked_until": 9}, {"id": "o5", "genre": "daily", "min_reputation": 118, "locked_until": null}]},
+      "expect": {"seats": 2, "focus_genres": ["scifi", "daily"], "pressures": [500, 200], "min_reputations": [5, 12, 0, 0, 120], "acceptable": 4, "competitors_kept": true, "last_competition_round": 7}
+    },
+    {
+      "id": "MC-26",
+      "desc": "issue #6 A（R1）DEC-MARKET-001 下限守卫：挤压会把可承接企划压出范围时跳过，已达不到的高门槛企划继续被压",
+      "op": "competition",
+      "input": {"seed": 42, "week": 7, "reputation": 100, "slots": [{"id": "f1", "genre": "scifi", "min_reputation": 98, "locked_until": null}, {"id": "f2", "genre": "daily", "min_reputation": 100, "locked_until": null}, {"id": "f3", "genre": "scifi", "min_reputation": 115, "locked_until": null}, {"id": "f4", "genre": "action", "min_reputation": 118, "locked_until": null}]},
+      "expect": {"min_reputations": [98, 100, 120, 118], "acceptable": 2, "last_competition_round": 7}
+    },
+    {
+      "id": "MC-27",
+      "desc": "issue #6 A（R1）空轮次：坐标 (42,3) 无竞品出场，门槛不动，名册与轮次游标沿用上一轮",
+      "op": "competition",
+      "input": {"seed": 42, "week": 3, "reputation": 100, "market": {"competitors": [{"id": "prev"}], "last_competition_round": 2}, "slots": [{"id": "g1", "genre": "scifi", "min_reputation": 0, "locked_until": null}]},
+      "expect": {"seats": 0, "focus_genres": [], "pressures": [], "min_reputations": [0], "acceptable": 1, "competitors_kept": true, "last_competition_round": 2}
     }
   ]
 }

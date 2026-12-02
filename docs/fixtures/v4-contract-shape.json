@@ -505,6 +505,42 @@
         "relationship": 50,
         "status": "known",
         "type": "publisher"
+      },
+      {
+        "channels": [
+          "music"
+        ],
+        "history": [],
+        "id": "partner_music",
+        "name": "潮音音乐",
+        "prestige": 58,
+        "relationship": 40,
+        "status": "unavailable",
+        "type": "music"
+      },
+      {
+        "channels": [
+          "merchandise"
+        ],
+        "history": [],
+        "id": "partner_merch",
+        "name": "星轨玩具",
+        "prestige": 62,
+        "relationship": 40,
+        "status": "unavailable",
+        "type": "toy"
+      },
+      {
+        "channels": [
+          "overseas"
+        ],
+        "history": [],
+        "id": "partner_overseas",
+        "name": "环球配信",
+        "prestige": 70,
+        "relationship": 40,
+        "status": "unavailable",
+        "type": "streaming"
       }
     ],
     "state.suppliers": [
@@ -1074,6 +1110,12 @@
       "delta",
       "reason",
       "week"
+    ],
+    "state.market.competitors[]": [
+      "focus_genre",
+      "id",
+      "name",
+      "pressure_permille"
     ],
     "state.market.custom_offer": [
       "allowed_modes",

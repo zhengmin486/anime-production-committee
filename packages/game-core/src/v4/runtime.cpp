@@ -19,6 +19,12 @@
 #include "apc/v4/event.hpp"
 #include "apc/v4/kernel.hpp"
 
+// 伙伴名册由 scripts/build-partner-catalog.mjs 从 content/partners/*.json 生成，
+// 定义在 partner_catalog_generated.cpp，故此处按外部符号声明（不能放进匿名命名空间）。
+namespace apc::v4::partner {
+const char* embedded_partners();
+}  // namespace apc::v4::partner
+
 namespace apc::v4 {
 namespace {
 
@@ -1090,6 +1096,19 @@ constexpr int kDepositIpPermille = 100;      // 非矩阵 IP 访问题材的既�
 constexpr int kFixtureExpiresWeek = 3;       // [PLACEHOLDER] fixture 目录到期周，待 #59 标定
 // #146：外部提案槽每周生成概率 [PLACEHOLDER]（待 #59/M7 标定）；purpose 见 purpose_proposal_gen。
 constexpr int kProposalChancePercent = 40;
+// issue #6 A（R1）：竞品席位与挤压强度。全部 [M7_TEMP]，只影响"能否立即承接"，不动预算。
+constexpr int kMarketReputationCeiling = 120;        // 随机企划门槛上界（DEC-MARKET-001 同源）
+constexpr int kCompetitorSeats = 2;                  // 每轮最多 2 家竞品
+constexpr int kCompetitorSeatChancePercent = 65;     // 单个席位本季出场的概率
+constexpr int kCompetitorPressureBasePermille = 200;  // 挤压强度基线（‰）
+constexpr int kCompetitorPressureStepPermille = 100;  // 强度步长 → 200/300/400/500‰
+constexpr int kCompetitorPressureVariants = 4;
+constexpr int kReputationSqueezeDivisor = 100;        // ‰ → 声望点（2..5 点/轮）
+constexpr int kCompetitorNameCount = 6;
+
+const char* const kCompetitorNames[kCompetitorNameCount] = {
+    "夜航星工作室", "白栎动画工房", "南十字映像社", "赤松工作室", "石阶动画", "潮騒企画",
+};
 
 const char* const kOfferGenres[6] = {"action", "fantasy", "scifi", "daily", "idol", "sports"};
 
@@ -1444,6 +1463,61 @@ bool offer_in_lock(const Json& offer, int week) {
            week < offer.at("locked_until").get<int>();
 }
 
+// issue #6 A（R1）：市场竞争只做"机会挤压"——竞品不进结算、不改预算/工期/工作量，
+// 只抬高同赛道企划的即时承接门槛（min_reputation），并受 DEC-MARKET-001 下限保护。
+// 坐标复用已冻结的 (stream=market, purpose=offer_gen)，但落在槽位索引域之外
+// （index ≥ kMarketCap*16），既不与任何企划坐标冲突，也不新增 purpose/流。
+// 席位概率与挤压幅度 [M7_TEMP]；规则未冻结，草案决策包见 PR/PROGRESS（拟号 DEC-MARKET-006）。
+Json competitor_roster(std::uint32_t seed, int week) {
+    const auto sub = [&](int seat, int field) {
+        return kernel::draw(seed, week, kernel::Stream::market, purpose_offer_gen(),
+                            static_cast<std::uint32_t>(kMarketCap * 16 + seat * 4 + field));
+    };
+    Json roster = Json::array();
+    for (int seat = 0; seat < kCompetitorSeats; ++seat) {
+        if (static_cast<int>(sub(seat, 0) % 100) >= kCompetitorSeatChancePercent) continue;
+        roster.push_back(Json{
+            {"id", "competitor_" + hex32(purpose_offer_gen()) + "_" + std::to_string(week) + "_" + std::to_string(seat)},
+            {"name", kCompetitorNames[sub(seat, 3) % kCompetitorNameCount]},
+            {"focus_genre", kOfferGenres[sub(seat, 1) % 6]},
+            {"pressure_permille", kCompetitorPressureBasePermille +
+             static_cast<int>(sub(seat, 2) % kCompetitorPressureVariants) * kCompetitorPressureStepPermille}});
+    }
+    return roster;
+}
+
+// 逐槽挤压：只有未锁定、与竞品同赛道、门槛未到上界的企划受影响。
+// 把"已可承接"压成"暂不可承接"前先查 DEC-MARKET-001 下限，守不住就跳过这次挤压；
+// 只消费已抽取坐标、不重抽，保证同 (seed, week) 恒定产出与槽位数不变。
+void apply_competition(Json& slots, Json& next, const Json& roster, int week, int reputation) {
+    int acceptable = 0;
+    for (const auto& offer : slots) {
+        if (offer.is_object() && offer.value("min_reputation", 0) <= reputation) ++acceptable;
+    }
+    for (auto& offer : slots) {
+        if (!offer.is_object()) continue;
+        if (offer_in_lock(offer, week)) continue;  // 已付定金锁定的交易不受竞品挤压 [ASSUMPTION]
+        const int base = offer.value("min_reputation", 0);
+        if (base >= kMarketReputationCeiling) continue;
+        int pressure = 0;
+        for (const auto& rival : roster) {
+            if (rival.value("focus_genre", std::string{}) == offer.value("genre", std::string{})) {
+                pressure = std::max(pressure, rival.value("pressure_permille", 0));
+            }
+        }
+        if (pressure <= 0) continue;
+        const int bumped = std::min(kMarketReputationCeiling,
+                                    base + (pressure + kReputationSqueezeDivisor - 1) / kReputationSqueezeDivisor);
+        if (bumped <= base) continue;
+        if (base <= reputation && bumped > reputation && acceptable - 1 < kMinimumAcceptableOffers) continue;
+        offer["min_reputation"] = bumped;
+        if (base <= reputation) --acceptable;
+    }
+    if (roster.empty()) return;  // 本轮无竞品：名册与轮次游标保持上一轮，前端据此显示"上次竞争"
+    next["competitors"] = roster;
+    next["last_competition_round"] = week;
+}
+
 // 周结算市场步（开局边界）：先释放到期锁定（定金不退），再自然过期（锁定期内受保护），
 // 最后补满空槽——不是清空重抽，存活企划逐字段不变。
 // core_slots 决定 DEC-MARKET-003 的产能可达上界，故补位结果随公司阶段变化。
@@ -1466,10 +1540,13 @@ Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int re
     }
     const int free = std::max(0, kMarketCap - static_cast<int>(slots.size()));
     for (int i = 0; i < free; ++i) {
-        const int cap = acceptable < kMinimumAcceptableOffers ? reputation : 120;
+        const int cap = acceptable < kMinimumAcceptableOffers ? reputation : kMarketReputationCeiling;
         slots.push_back(generate_offer(seed, week, i, capacity_centiper_week(core_slots), cap));
         if (cap <= reputation) ++acceptable;
     }
+    // issue #6 A（R1）：补位完成后注入竞争（同赛道门槛上浮），由 apply_competition 内部
+    // 复核 DEC-MARKET-001 的"至少两槽可立即承接"下限；竞品名册与轮次游标只在本轮有竞品时更新。
+    apply_competition(slots, next, competitor_roster(seed, week), week, reputation);
     next["slots"] = std::move(slots);
     next["refresh_week"] = week;
     // #146：外部提案槽——占用时保留既有提案（不重复堆叠）；空槽按坐标确定性抽取，
@@ -3603,17 +3680,60 @@ std::string state_hash(const GameState& state) {
 
 namespace {
 
-// M2 固定 fixture：企划槽与合作伙伴。M3 的市场刷新/竞争会替换这里的来源，
-// 但字段形状与 start_work 的消费方式保持不变。
-Json make_partner(const char* id, const char* name, const char* type, const char* channel, int prestige) {
-    return Json{{"id", id},
-                {"name", name},
-                {"type", type},
-                {"channels", Json::array({channel})},
-                {"prestige", prestige},
-                {"relationship", 50},
-                {"history", Json::array()},
-                {"status", "known"}};
+// 伙伴名册来自 content/partners/*.json（构建期打包、运行期解析），与事件/蓝图目录同一模式，
+// 名册增删不需要改 C++。state.Partner 只落 M0 §实体表的八个权威字段，
+// catalog_order / unlock / note 属内容编排信息，不进 state、不参与存档校验。
+const Json& partner_catalog() {
+    static const Json kCatalog = [] {
+        try {
+            return Json::parse(apc::v4::partner::embedded_partners());
+        } catch (const Json::exception&) {
+            return Json::object();
+        }
+    }();
+    return kCatalog;
+}
+
+// [M7_TEMP] 解锁门槛按公司声望评估：M0 规定事件里的 relationship 变化只作用于该项目
+// 有效委员会成员，未解锁伙伴拿不到关系事件来源，门槛不能建立在 relationship 上。
+int partner_unlock_reputation(const std::string& partner_id) {
+    const auto& root = partner_catalog();
+    if (!root.is_object() || !root.contains("partners") || !root.at("partners").is_array()) return 0;
+    for (const auto& doc : root.at("partners")) {
+        if (doc.is_object() && doc.value("id", std::string{}) == partner_id) {
+            if (!doc.contains("unlock") || !doc.at("unlock").is_object()) return 0;
+            return doc.at("unlock").value("min_company_reputation", 0);
+        }
+    }
+    return 0;
+}
+
+Json initial_partners() {
+    Json partners = Json::array();
+    const auto& root = partner_catalog();
+    if (!root.is_object() || !root.contains("partners") || !root.at("partners").is_array()) return partners;
+    for (const auto& doc : root.at("partners")) {
+        if (!doc.is_object()) continue;
+        partners.push_back(Json{{"id", doc.value("id", std::string{})},
+                                {"name", doc.value("name", std::string{})},
+                                {"type", doc.value("type", std::string{})},
+                                {"channels", doc.contains("channels") ? doc.at("channels") : Json::array()},
+                                {"prestige", doc.value("prestige", 0)},
+                                {"relationship", doc.value("relationship", 0)},
+                                {"history", Json::array()},
+                                {"status", doc.value("status", std::string{"unavailable"})}});
+    }
+    return partners;
+}
+
+// 周结算先评估名册解锁：公司声望达到门槛的伙伴由 unavailable 转为 known，
+// 之后才能被 start_work 纳入委员会（守卫与错误码沿用既有 MODE_NOT_ALLOWED）。本批不做流失。
+void unlock_partners(GameState& state) {
+    for (auto& partner : state.partners) {
+        if (!partner.is_object() || partner.value("status", std::string{}) != "unavailable") continue;
+        const int threshold = partner_unlock_reputation(partner.value("id", std::string{}));
+        if (threshold > 0 && state.company.reputation >= threshold) partner["status"] = "known";
+    }
 }
 
 // ---- 基础供应商目录（M3 前置的最小可玩目录）----
@@ -5036,9 +5156,7 @@ std::string initialize(const std::string& input) {
         state.staff.push_back(make_staff("staff_post", "周摄影", "摄影", {40, 45, 50, 50, 70, 70, 45}, 170000));
 
         state.suppliers = initial_suppliers();
-        state.partners = Json::array({make_partner("partner_tv", "东都电视台", "tv", "tv", 65),
-                                      make_partner("partner_stream", "海流配信", "streaming", "domestic_streaming", 55),
-                                      make_partner("partner_pub", "白鹭出版", "publisher", "publishing", 45)});
+        state.partners = initial_partners();
         state.finance.opening_funds = 14000000;
         state.finance.balance = 14000000;
         state.market = initial_market();
@@ -6226,10 +6344,12 @@ std::string advance_week(const std::string& input) {
         // ---- 阶段 7：下一周开场状态步（先于阶段 8 事件抽取）----
         const int next_week = week + 1;
         // 招聘池进入新周先清理到期 scout 窗口，再部分轮换常规池。
+        // 伙伴名册先按公司声望评估解锁，再进市场步，使同一周的新渠道资格当周可见。
         // 市场释放到期锁定 → 自然过期 → 自然补充；破产路径已在阶段 2 提前返回。
         state.recruitment.pool = rotate_pool(state.recruitment.pool, state.recruitment.free_pool,
                                              state.seed, next_week);
         refresh_temporary_slot(state, next_week);
+        unlock_partners(state);
         state.market = weekly_market_step(state.market, state.seed, next_week, state.company.reputation,
                                          state.partners, core_staff_capacity(state));
 

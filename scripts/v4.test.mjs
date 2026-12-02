@@ -8,6 +8,8 @@ import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount, generate
   SCALE_MIN_PERMILLE, SCALE_MAX_PERMILLE, WEEKS_DELTA_BOUND } from './lib/market-oracle.mjs'
 import { draw, hashText, Stream } from './lib/coordinate-random.mjs'
 import { finalQualityMilli } from './lib/quality-oracle.mjs'
+import { PARTNER_FIELDS, PARTNER_TYPES, PARTNER_CHANNELS, initialPartners, unlockPartners,
+  partnerUnlockReputation } from './lib/partner-oracle.mjs'
 
 // v4 M1 契约测试：直接加载 emcc 构建的模块，全部通过 JSON 字符串接口调用。
 // 依赖 build/v4/v4.mjs（npm run build:v4 生成）。
@@ -8241,3 +8243,115 @@ test('#182 高规格 TV 蓝图：工作量上浮、关键项内制、可实例�
   assert.deepEqual(ok('validate_state', { state: advanced.state }), { valid: true })
 })
 
+
+// ==================== #6：伙伴目录化与门槛解锁（B/R1） ====================
+
+test('issue #6 B：伙伴名册来自 content/partners，与 oracle 逐字段一致且不泄漏目录字段', () => {
+  const state = ok('initialize', { seed: 7 }).state
+  assert.deepEqual(state.partners, initialPartners())
+  assert.deepEqual(state.partners.map((partner) => partner.id),
+    ['partner_tv', 'partner_stream', 'partner_pub', 'partner_music', 'partner_merch', 'partner_overseas'])
+  for (const partner of state.partners) {
+    assert.deepEqual(Object.keys(partner).sort(), [...PARTNER_FIELDS].sort(), 'M0:99 的 8 个权威字段不得增减')
+    for (const leaked of ['unlock', 'catalog_order', 'note', 'schema_version']) {
+      assert.equal(leaked in partner, false, `目录元数据 ${leaked} 不应进入 state.partners`)
+    }
+    assert.ok(PARTNER_TYPES.includes(partner.type), partner.id)
+    assert.equal(partner.channels.length, 1, '本批目录每家单渠道（M0:99 渠道唯一）')
+    assert.ok(PARTNER_CHANNELS.includes(partner.channels[0]), partner.id)
+    assert.deepEqual(partner.history, [])
+  }
+  assert.deepEqual(state.partners.map((partner) => partner.status),
+    ['known', 'known', 'known', 'unavailable', 'unavailable', 'unavailable'])
+  const thresholds = state.partners.filter((p) => p.status === 'unavailable').map((p) => partnerUnlockReputation(p.id))
+  assert.deepEqual(thresholds, [105, 115, 130], '[M7_TEMP] 门槛梯队')
+  assert.ok(thresholds.every((value) => value > state.company.reputation), '初始声望不得直接满足门槛')
+  assert.deepEqual(ok('validate_state', { state }), { valid: true })
+})
+
+test('issue #6 B：unavailable 伙伴不可进委员会，失败零变化', () => {
+  const state = funded(ok('initialize', { seed: 7 }).state)
+  const offer = state.market.slots.find((entry) => entry.allowed_modes.includes('committee'))
+  assert.ok(offer, '种子 7 的初始市场应有委员会企划')
+  assert.equal(state.partners.find((p) => p.id === 'partner_music').status, 'unavailable')
+
+  const hashBefore = ok('hash_state', { state }).hash
+  const blocked = call('start_work', {
+    state, offer_id: offer.id, mode: 'committee', percent: 10,
+    committee_partner_ids: ['partner_tv', 'partner_music']
+  })
+  assert.ok(blocked.error)
+  assert.equal(blocked.error.code, 'MODE_NOT_ALLOWED')
+  assert.equal('state' in blocked, false)
+  assert.equal(ok('hash_state', { state }).hash, hashBefore)
+})
+
+test('issue #6 B：门槛在周结算时生效，解锁后候选与委员会成员随之可用', () => {
+  // 声望 120 已越过 music(105)/merch(115) 门槛，但结算前名册不动：解锁是周结算事件，不是实时重算。
+  const seeded = withReputation(funded(ok('initialize', { seed: 7 }).state), 120)
+  const drafted = ok('create_custom_offer',
+    { state: seeded, name: '结算前草稿', source: 'manga', scale: 'tv', style: 'normal' }).state
+  assert.deepEqual(drafted.market.custom_offer.committee_candidates,
+    ['partner_tv', 'partner_stream', 'partner_pub'], '未结算不得提前扩充候选')
+
+  const before = structuredClone(seeded.partners)
+  const stepped = ok('advance_week', { state: seeded }).state
+  assert.deepEqual(stepped.partners, unlockPartners(before, stepped.company.reputation))
+  assert.deepEqual(stepped.partners.map((p) => p.status),
+    ['known', 'known', 'known', 'known', 'known', 'unavailable'], 'partner_overseas 门槛 130 仍未达')
+
+  const reopened = ok('create_custom_offer',
+    { state: stepped, name: '解锁后草稿', source: 'manga', scale: 'tv', style: 'normal' }).state
+  const draft = reopened.market.custom_offer
+  assert.deepEqual(draft.committee_candidates,
+    ['partner_tv', 'partner_stream', 'partner_pub', 'partner_music', 'partner_merch'])
+  const started = startWork({
+    state: reopened, offer_id: draft.id, mode: 'committee', percent: 10,
+    committee_partner_ids: ['partner_tv', 'partner_merch']
+  })
+  const committee = started.state.committees.find((entry) => entry.work_id === started.work_id)
+  assert.deepEqual(committee.members.map((m) => m.partner_id), ['partner_merch', 'partner_tv'])
+  assert.deepEqual(committee.members.map((m) => m.channel), ['merchandise', 'tv'])
+
+  const late = started.state
+  late.company.reputation = partnerUnlockReputation('partner_overseas')
+  const opened = ok('advance_week', { state: late }).state
+  assert.deepEqual(opened.partners, unlockPartners(late.partners, opened.company.reputation))
+  assert.deepEqual(opened.partners.map((p) => p.status),
+    ['known', 'known', 'known', 'known', 'known', 'known'])
+  assert.deepEqual(ok('validate_state', { state: opened }), { valid: true })
+})
+
+test('issue #6 A：周结算注入竞品挤压，门槛与名册和 oracle 逐字段一致', () => {
+  const seed = 42
+  let state = ok('initialize', { seed }).state
+  let slots = structuredClone(state.market.slots)
+  let meta = { competitors: state.market.competitors, last_competition_round: state.market.last_competition_round }
+  let squeezedWeeks = 0
+  let comparedWeeks = 0
+  for (let week = 1; week <= 16; week++) {
+    const reputation = state.company.reputation
+    const advanced = ok('advance_week', { state }).state
+    // 破产提前返回时阶段 7 未执行，市场根本没有周步骤可比，直接收尾（既有语义，见 M2_M4 §阶段 2）
+    if (advanced.company.status !== 'running') break
+    const expected = weeklyMarketStep(slots, seed, week, { reputation, competition: meta })
+    assert.deepEqual(advanced.market.slots, expected.slots, `week ${week} 市场槽应与 oracle 一致`)
+    assert.deepEqual(advanced.market.competitors, expected.competitors, `week ${week} 竞品名册应与 oracle 一致`)
+    assert.equal(advanced.market.last_competition_round, expected.last_competition_round,
+      `week ${week} 竞争轮次游标应与 oracle 一致`)
+    if (advanced.market.competitors.length > 0) squeezedWeeks++
+    // DEC-MARKET-001：挤压之后仍至少两个企划可立即承接
+    assert.ok(advanced.market.slots.filter((offer) => (offer.min_reputation ?? 0) <= reputation).length >= 2,
+      `week ${week} 可承接槽位不足`)
+    comparedWeeks++
+    state = advanced
+    slots = structuredClone(advanced.market.slots)
+    meta = advanced.market
+  }
+  assert.ok(comparedWeeks >= 12, `可比周次过少（${comparedWeeks}），市场一致性未被有效覆盖`)
+  assert.ok(squeezedWeeks >= 8, `${comparedWeeks} 周内应有多轮竞品出场，实际 ${squeezedWeeks}`)
+  const raised = state.market.slots.some((offer) => (offer.min_reputation ?? 0) > 0)
+  const tracked = state.market.last_competition_round > 0
+  assert.ok(raised || tracked, '竞品轮次应在门槛或名册上留下痕迹')
+  assert.deepEqual(ok('validate_state', { state }), { valid: true })
+})
