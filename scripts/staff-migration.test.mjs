@@ -161,6 +161,7 @@ test('仓库全部员工人物卡均可无损迁移为七维结构', async () =>
   assert.ok(files.length > 0, 'content/staff 中应存在人物卡')
   for (const file of files) {
     const card = JSON.parse(await readFile(new URL(file, directory), 'utf8'))
+    const original = structuredClone(card)
     const migrated = migrateGameState({ version: 4, staff: [card.staff] }).staff[0]
     assert.deepEqual(Object.keys(migrated.abilities), ABILITIES, `${file}: abilities`)
     assert.deepEqual(Object.keys(migrated.experience), ABILITIES, `${file}: experience`)
@@ -168,7 +169,6 @@ test('仓库全部员工人物卡均可无损迁移为七维结构', async () =>
     assert.deepEqual(Object.keys(migrated.revealed_potential), ABILITIES, `${file}: revealed_potential`)
     assert.equal(migrated.release_after_week, null, `${file}: release_after_week`)
     assert.equal(card.staff.name, migrated.name, `${file}: preserve staff name`)
-    assert.deepEqual(card.character_content, JSON.parse(await readFile(new URL(file, directory), 'utf8')).character_content,
-      `${file}: preserve character content`)
+    assert.deepEqual(card, original, `${file}: migration must not mutate source card`)
   }
 })
