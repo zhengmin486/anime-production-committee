@@ -332,6 +332,18 @@ void from_json(const Json& j, WorkItem& value) {
     value.id = j.at("id").get<std::string>();
     value.key = j.at("key").get<std::string>();
     value.ability = j.at("ability").get<std::string>();
+    // 旧六维 WorkItem 在读取时按既有工序语义确定性迁移；Staff 能力映射不能机械套用。
+    if (value.ability == "drawing") value.ability = "original_art";
+    else if (value.ability == "management") value.ability = "coordination";
+    else if (value.ability == "postproduction") {
+        if (value.key == "op_ed") value.ability = "direction";
+        else if (value.key == "music" || value.key == "dubbing" || value.key == "sound_mix"
+                 || value.key == "sound_control" || value.key == "sound_delivery") value.ability = "sound";
+        else if (value.key == "delivery_master") value.ability = "coordination";
+        else value.ability = "photography";
+    } else if (value.key == "editing" && value.ability == "direction") {
+        value.ability = "photography";
+    }
     value.work_total = j.at("work_total").get<int>();
     value.work_done = j.at("work_done").get<int>();
     value.deliver_at = j.at("deliver_at").get<int>();
