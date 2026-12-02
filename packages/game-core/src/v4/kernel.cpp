@@ -360,10 +360,11 @@ std::array<int, kDimensionCount> dimension_weights(const std::string& stage_key,
         default:
             if (ability == "planning") set("story", 1000);
             else if (ability == "direction") set("direction", 1000);
-            else if (ability == "drawing") set("drawing", 1000);
+            else if (ability == "original_art" || ability == "drawing") set("drawing", 1000);
             else if (ability == "animation") set("animation", 1000);
-            else if (ability == "management") set("direction", 1000);
-            else if (ability == "postproduction") set("sound", 1000);
+            else if (ability == "coordination" || ability == "management") set("direction", 1000);
+            else if (ability == "photography" || ability == "postproduction") set("art", 1000);
+            else if (ability == "sound") set("sound", 1000);
             break;
     }
     return weights;
