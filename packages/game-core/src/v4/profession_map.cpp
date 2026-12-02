@@ -37,10 +37,10 @@ bool is_primary(const std::string& item_key, const std::string& role, const std:
         }
     }
     // 测试夹具或旧蓝图可能使用未在正式映射表中的工作项 key；
-    // 按该工作项驱动能力的天然对口职业兜底，避免整批被误判为协力。
+    // 按该工作项主能力（七维）的天然对口职业兜底，避免整批被误判为协力。
     static const std::map<std::string, std::string> by_ability{
-        {"planning", "脚本"}, {"direction", "演出"}, {"drawing", "作画"},
-        {"animation", "作画"}, {"management", "监督"}, {"postproduction", "摄影"},
+        {"planning", "脚本"}, {"direction", "演出"}, {"original_art", "作画"}, {"animation", "作画"},
+        {"photography", "摄影"}, {"sound", "音乐"}, {"coordination", "监督"},
     };
     const auto hit = by_ability.find(ability);
     return hit != by_ability.end() && hit->second == normalized;

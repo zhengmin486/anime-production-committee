@@ -31,9 +31,9 @@ const tinyBlueprint = {
     { key: 'script', stage: 'content_design', name: '脚本', ability: 'planning', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 140 },
     { key: 'storyboard', stage: 'storyboard_key_animation', name: '分镜', ability: 'direction', work_total: 100, deliver_at: 1000, deps: ['script'], quality_weight_permille: 140 },
     { key: 'inbetween', stage: 'animation', name: '动画', ability: 'animation', work_total: 100, deliver_at: 1000, deps: ['storyboard'], outsourceable: true, quality_weight_permille: 140 },
-    { key: 'background', stage: 'art_visual', name: '背景', ability: 'drawing', work_total: 100, deliver_at: 1000, deps: ['storyboard'], quality_weight_permille: 140 },
-    { key: 'composite', stage: 'photography_editing', name: '摄影', ability: 'postproduction', work_total: 100, deliver_at: 1000, deps: ['inbetween', 'background'], quality_weight_permille: 140 },
-    { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'postproduction', work_total: 100, deliver_at: 1000, is_gate: true, deps: ['composite'], quality_weight_permille: 100 }
+    { key: 'background', stage: 'art_visual', name: '背景', ability: 'original_art', work_total: 100, deliver_at: 1000, deps: ['storyboard'], quality_weight_permille: 140 },
+    { key: 'composite', stage: 'photography_editing', name: '摄影', ability: 'photography', work_total: 100, deliver_at: 1000, deps: ['inbetween', 'background'], quality_weight_permille: 140 },
+    { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'sound', work_total: 100, deliver_at: 1000, is_gate: true, deps: ['composite'], quality_weight_permille: 100 }
   ]
 }
 const init = unwrap('initialize_game', { seed: 20261126 })
@@ -431,10 +431,9 @@ collect(hireReceipt.state, 'state', observed)
 const dismissReceipt = unwrap('dismiss_staff', { state: hireReceipt.state, staff_id: hireReceipt.staff_id })
 collect(dismissReceipt.state, 'state', observed)
 const temporaryStart = unwrap('start_work', { state: fundedInitialize(), offer_id: 'offer_01', mode: 'contract' })
-// 直接用池里真实存在的临时用工卡：薪资/签约费由公式生成，validate 会校验，
+// 直接用独立临时供给源里的真实用工卡（state.temporary_candidates）：薪资/签约费由公式生成，validate 会校验，
 // 手工改造一个池候选（旧做法）现在会因为报价不合公式被判红。
-const temporaryCandidate = temporaryStart.state.recruitment.pool
-  .find((candidate) => candidate.origin === 'temporary').staff
+const temporaryCandidate = temporaryStart.state.temporary_candidates[0].staff
 const temporaryReceipt = unwrap('hire_temporary', {
   state: temporaryStart.state, work_id: temporaryStart.work_id, candidate_id: temporaryCandidate.id
 })

@@ -1,4 +1,5 @@
 #include "apc/v4/runtime.hpp"
+#include "apc/v4/talent_effects.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -18,6 +19,7 @@
 #include "apc/v4/blueprint.hpp"
 #include "apc/v4/event.hpp"
 #include "apc/v4/kernel.hpp"
+#include "apc/v4/profession_map.hpp"
 
 namespace apc::v4 {
 namespace {
@@ -51,6 +53,10 @@ constexpr int kMoraleWorkPenalty = 2;
 constexpr int kMoraleRestGain = 1;
 constexpr int kFatigueWorkGain = 8;
 constexpr int kFatigueRestLoss = 4;
+// DEC-STAFF-011：红灯强制休养两周，休养期恢复更快、士气回升。
+constexpr int kForcedRestWeeks = 2;
+constexpr int kForcedRestFatigueRecovery = 12;
+constexpr int kForcedRestMoraleGain = 3;
 constexpr int kFounderPotentialHeadroom = 15;
 constexpr int kQualityFactorMax = 1040;  // v0.5：质量均值 105 → 1040‰
 
@@ -211,6 +217,10 @@ bool instantiate(const Json& blueprint, const std::string& work_id, int opened_w
         }
         item.id = work_id + ".common." + item.key;
         item.ability = raw.value("ability", std::string{});
+        // M0 §14.20：新蓝图必须显式给出辅能力；null 表示该工序确实没有合理辅能力。
+        item.secondary_ability = raw.value("secondary_ability", Json(nullptr)).is_string()
+                                     ? raw.at("secondary_ability").get<std::string>()
+                                     : std::string{};
         item.work_total = raw.value("work_total", 0);
         item.deliver_at = raw.value("deliver_at", 1000);
         item.outsourceable = raw.value("outsourceable", false);
@@ -249,6 +259,9 @@ bool instantiate(const Json& blueprint, const std::string& work_id, int opened_w
             }
             item.id = work_id + "." + prefix + item.key;
             item.ability = raw.value("ability", std::string{});
+            item.secondary_ability = raw.value("secondary_ability", Json(nullptr)).is_string()
+                                         ? raw.at("secondary_ability").get<std::string>()
+                                         : std::string{};
             item.work_total = raw.value("work_total", 0);
             item.deliver_at = raw.value("deliver_at", 1000);
             item.is_gate = raw.value("is_gate", false);
@@ -379,6 +392,12 @@ GameState decode_state(const Json& request) {
         require(member, "morale", where);
         require(member, "departure_warning", where);
         require(member, "assignment_work_id", where);
+        // M0 §14.20：撤回计划必须显式出现（null 表示没有计划），否则缺键会被读成"不撤回"，
+        // 等于静默取消玩家已下达的撤回指令。
+        require(member, "release_after_week", where);
+        if (!member.at("release_after_week").is_null() && !member.at("release_after_week").is_number_integer()) {
+            throw Json::type_error::create(302, where + ".release_after_week 必须是整数或 null", nullptr);
+        }
     };
     for (const auto& member : state.at("staff")) require_staff(member, "staff[]");
     // 招聘聚合（§14.13.1）：与 staff 名册分离，但字段同样必填——缺键会被
@@ -427,7 +446,11 @@ GameState decode_state(const Json& request) {
         }
     }
     const auto require_item = [&require](const Json& item) {
-        for (const char* key : {"id", "key", "ability", "work_total", "work_done", "deliver_at", "deps",
+        // secondary_ability / polish_* 是 DEC-STAFF-011 新增字段：旧档缺键时由 WorkItem::from_json
+        // 按工作项 key 的基线补辅能力、打磨计数取 0。所以只校验"出现时的类型"，不强制出现，
+        // 否则 #171 之前的 v4 存档在引擎侧永远打不开。
+        for (const char* key : {"id", "key", "ability", "work_total", "work_done",
+                                "deliver_at", "deps",
                                 "is_gate", "outsourceable", "quality_weight_permille", "core_aesthetic",
                                 "in_house_points", "in_house_ability_centi_sum", "external_points",
                                 "external_quality_milli_sum", "external_min_quality", "quality", "contributors"}) {
@@ -436,7 +459,18 @@ GameState decode_state(const Json& request) {
         for (const char* key : {"id", "key", "ability"}) {
             if (!item.at(key).is_string()) throw Json::type_error::create(302, "item." + std::string(key) + " 必须是字符串", nullptr);
         }
-        for (const char* key : {"work_total", "work_done", "deliver_at", "quality_weight_permille", "in_house_points",
+        // M0 §14.20：辅能力是"七维之一"或 null，不接受空字符串双写。
+        if (item.contains("secondary_ability") &&
+            !item.at("secondary_ability").is_null() && !item.at("secondary_ability").is_string()) {
+            throw Json::type_error::create(302, "item.secondary_ability 必须是字符串或 null", nullptr);
+        }
+        for (const char* key : {"polish_work_done", "polish_weeks"}) {
+            if (item.contains(key) && !item.at(key).is_number_integer()) {
+                throw Json::type_error::create(302, "item." + std::string(key) + " 必须是整数", nullptr);
+            }
+        }
+        for (const char* key : {"work_total", "work_done", "deliver_at",
+                                "quality_weight_permille", "in_house_points",
                                 "in_house_ability_centi_sum", "external_points", "external_quality_milli_sum",
                                 "external_min_quality"}) {
             if (!item.at(key).is_number_integer()) throw Json::type_error::create(302, "item." + std::string(key) + " 必须是整数", nullptr);
@@ -513,14 +547,28 @@ GameState decode_state(const Json& request) {
     return state.get<GameState>();
 }
 
-// INV-27：监督资格只在任职/分配时判断；天然监督职业豁免，演出/作画/脚本按 D-03 双门槛转任。
-bool supervisor_qualified(const Staff& member) { return kernel::can_supervise(member); }
+// INV-27：监督资格只在任职/分配时判断。DEC-STAFF-011 起改为
+// "职业通道 + 项目类型×规模 S 门槛"，旧 direction/management 双门槛退役。
+// 项目类型取企划快照的 scale，规模取 workload_scale_permille 的档位。
+struct SupervisorGate {
+    kernel::ProjectType type = kernel::ProjectType::tv;
+    int size = 1;
+};
 
-int ability_total(const Staff& member) {
-    int sum = 0;
-    for (const int value : member.abilities) sum += value;
-    return sum;
+SupervisorGate supervisor_gate(const Project& work) {
+    SupervisorGate gate;
+    if (!work.offer.is_object()) return gate;
+    gate.type = kernel::project_type_from_scale(work.offer.value("scale", std::string{"tv"}));
+    gate.size = kernel::project_size_bucket(work.offer.value("workload_scale_permille", 1000));
+    return gate;
 }
+
+bool supervisor_qualified(const Staff& member, const Project& work) {
+    const auto gate = supervisor_gate(work);
+    return kernel::can_supervise_project(member, gate.type, gate.size);
+}
+
+int ability_total(const Staff& member) { return kernel::composite_s_centi(member); }
 
 bool supervises_another_project(const GameState& state, const std::string& staff_id, const std::string& work_id) {
     for (const auto& other : state.works) {
@@ -531,11 +579,11 @@ bool supervises_another_project(const GameState& state, const std::string& staff
 }
 
 // §14.8 替补池：只取"同项目员工"与"公司空闲员工"，禁止从其他项目强行抽调。
-// 同项目优先，其次空闲；并列按能力总分降序、员工 id 升序（确定性）。
-// 已在别处挂监督岗的合格员工排在最后；合法状态中其归属属于其他项目，不会进入候选。
-bool supervisor_candidate_eligible(const Staff& member, const std::string& work_id) {
-    if (!supervisor_qualified(member)) return false;
-    if (member.assignment_work_id && *member.assignment_work_id != work_id) return false;
+// 同项目优先，其次空闲；并列按综合 S 降序、员工 id 升序（确定性）。
+bool supervisor_candidate_eligible(const Staff& member, const Project& work) {
+    if (member.employment == "temporary") return false;
+    if (!supervisor_qualified(member, work)) return false;
+    if (member.assignment_work_id && *member.assignment_work_id != work.id) return false;
     return true;
 }
 
@@ -545,12 +593,13 @@ int supervisor_candidate_rank(const GameState& state, const Staff& member, const
     return rank;
 }
 
-const Staff* pick_supervisor(const GameState& state, const std::string& work_id, const std::string& exclude_id) {
+const Staff* pick_supervisor(const GameState& state, const Project& project, const std::string& exclude_id) {
+    const std::string& work_id = project.id;
     const Staff* best = nullptr;
     int best_rank = 0;
     int best_score = 0;
     for (const auto& member : state.staff) {
-        if (member.id == exclude_id || !supervisor_candidate_eligible(member, work_id)) continue;
+        if (member.id == exclude_id || !supervisor_candidate_eligible(member, project)) continue;
         const int rank = supervisor_candidate_rank(state, member, work_id);
         const int score = ability_total(member);
         if (best == nullptr || rank < best_rank ||
@@ -565,7 +614,7 @@ const Staff* pick_supervisor(const GameState& state, const std::string& work_id,
 
 // 开工即定岗：start_work 产出的在制项目必须已带合格监督，否则整条命令回滚。
 bool designate_supervisor(GameState& state, Project& work) {
-    const Staff* pick = pick_supervisor(state, work.id, "");
+    const Staff* pick = pick_supervisor(state, work, "");
     if (pick == nullptr) return false;
     Staff* holder = find_staff(state, pick->id);
     if (holder == nullptr) return false;
@@ -581,15 +630,26 @@ Json staff_abilities_json(const std::array<int, kAbilityCount>& values) {
 }
 
 std::array<int, kAbilityCount> contributor_abilities_from_json(const Json& value) {
-    std::array<int, kAbilityCount> abilities{};
-    for (int i = 0; i < kAbilityCount; ++i) {
-        const auto& key = kAbilities[static_cast<std::size_t>(i)];
-        if (!value.contains(key) || !value.at(key).is_number_integer()) {
-            throw Json::type_error::create(302, "works[].contributor_snapshots[].abilities 必须包含六个整数维度", nullptr);
-        }
-        abilities[static_cast<std::size_t>(i)] = value.at(key).get<int>();
+    // 旧 v4 快照存的是六维键；ability_values_from_json 按 §14.20 的映射兼容读取。
+    if (!value.is_object()) {
+        throw Json::type_error::create(302, "works[].contributor_snapshots[].abilities 必须是对象", nullptr);
     }
-    return abilities;
+    static const std::map<std::string, std::string> legacy_key{
+        {"original_art", "drawing"}, {"coordination", "management"},
+        {"photography", "postproduction"}, {"sound", "postproduction"},
+    };
+    for (const char* ability : kAbilities) {
+        bool present = value.contains(ability) && value.at(ability).is_number_integer();
+        if (!present) {
+            const auto legacy = legacy_key.find(ability);
+            present = legacy != legacy_key.end() && value.contains(legacy->second) &&
+                      value.at(legacy->second).is_number_integer();
+        }
+        if (!present) {
+            throw Json::type_error::create(302, "works[].contributor_snapshots[].abilities 缺少七维能力", nullptr);
+        }
+    }
+    return ability_values_from_json(value);
 }
 
 ContributorSnapshot snapshot_staff(const Staff& member, bool is_supervisor) {
@@ -607,7 +667,7 @@ bool replace_supervisor_post(GameState& state, const std::string& work_id, const
             if (member.id == leaving_staff_id) leaving = &member;
         }
         if (leaving == nullptr || !leaving->assignment_work_id || *leaving->assignment_work_id != work.id) continue;
-        const Staff* pick = pick_supervisor(state, work.id, leaving_staff_id);
+        const Staff* pick = pick_supervisor(state, work, leaving_staff_id);
         if (pick == nullptr) return false;
         Staff* replacement = find_staff(state, pick->id);
         if (replacement == nullptr) return false;
@@ -640,6 +700,22 @@ constexpr int kPitySsr = 50;                       // [PLACEHOLDER] 未冻结
 constexpr int kSigningFeePerAbility = 1000;        // [PLACEHOLDER]
 constexpr int kSalaryBase = 20000;                 // [PLACEHOLDER]
 constexpr int kSalaryPerPrimary = 300;             // [PLACEHOLDER]
+
+// Q2 抽象外派候选参数（DEC-Q2-001，待 M7 标定；只改常量不动契约）：
+// 现金按周薪 ×1000‰；经验按常规主责参与 ×500‰；疲劳按常规工作增量 ×1150‰。
+constexpr int kDispatchIncomePermille = 1000;
+constexpr int kDispatchExpPermille = 500;
+constexpr int kDispatchFatiguePermille = 1150;
+
+// Q10 整集打包候选参数（DEC-Q10-001，待 M7 标定；只改常量不动契约）：
+// 整包单价为逐项 normal 的 1200‰；供应商产能门槛 40；覆盖率阈值 700‰；
+// 多供应商协同损耗每多一家 −2 分、最多 −6 分。
+constexpr int kPackagePricePermille = 1200;
+constexpr std::int64_t kPackageMinCapacity = 40;
+constexpr int kPackageCoverageThresholdPermille = 700;
+constexpr int kPackageSynergyPenaltyPerExtraSupplier = 2;
+constexpr int kPackageSynergyPenaltyMax = 6;
+constexpr int kGradeCapBScore = 74;
 
 constexpr const char* kTalentArchetypes[8] = {"burst_drain", "steady_floor", "mentor_boost", "team_smooth",
                                               "fast_push", "deadline_calm", "slow_polish", "genre_specialist"};
@@ -1436,7 +1512,17 @@ bool archive_work_record(const Json& record, std::int64_t company_week,
     if (!episodes.is_array() || episodes.empty()) { error("INV-22 archive.works[].episodes 必须是非空数组"); return false; }
     std::set<std::string> episode_ids;
     for (const auto& episode : episodes) {
-        if (!archive_exact_fields(episode, {"id", "quality"}) || !archive_text(episode.at("id"))
+        // DEC-Q10-001：单集记录允许可选覆盖率与封顶字段；旧档缺键按无封顶处理。
+        const bool shape_ok = episode.is_object() && episode.contains("id") && episode.contains("quality")
+            && std::all_of(episode.items().begin(), episode.items().end(), [](const auto& field) {
+                   return field.key() == "id" || field.key() == "quality"
+                       || field.key() == "external_coverage_permille" || field.key() == "grade_cap";
+               });
+        const bool cap_ok = (!episode.contains("external_coverage_permille")
+                             || archive_integer(episode.at("external_coverage_permille"), 0, 1000))
+            && (!episode.contains("grade_cap") || episode.at("grade_cap").is_null()
+                || (episode.at("grade_cap").is_string() && episode.at("grade_cap").get<std::string>() == "B"));
+        if (!shape_ok || !cap_ok || !archive_text(episode.at("id"))
             || !episode_ids.insert(episode.at("id").get<std::string>()).second
             || !archive_quality(episode.at("quality"), path + ".episodes[].quality", error)) {
             error("INV-22 archive.works[].episodes[] 非法或重复: " + id);
@@ -1470,12 +1556,13 @@ bool archive_work_record(const Json& record, std::int64_t company_week,
             if (!archive_text(member.at("employment"))
                 || !one_of_text(member.at("employment").get<std::string>(), {"core", "temporary"})
                 || !archive_exact_fields(member.at("abilities"),
-                    {"planning", "direction", "drawing", "animation", "management", "postproduction"})
+                    {"planning", "direction", "original_art", "animation", "photography", "sound", "coordination"})
                 || !member.at("is_supervisor").is_boolean()) {
                 error("INV-22 archive.works[].team[] 详情非法: " + id);
                 return false;
             }
-            for (const char* ability : {"planning", "direction", "drawing", "animation", "management", "postproduction"}) {
+            for (const char* ability : {"planning", "direction", "original_art", "animation", "photography",
+                                        "sound", "coordination"}) {
                 if (!archive_integer(member.at("abilities").at(ability), 0, 100)) {
                     error("INV-22 archive.works[].team[].abilities 越界: " + id);
                     return false;
@@ -2219,6 +2306,47 @@ void validate_partnerships(const GameState& state,
     }
 }
 
+// #182 高规格企划的「题材/卖点质量画像」：企划侧对成片六维质量的加权敏感度。
+// 只在 offer 显式带 quality_profile 时生效，缺省完全不改变既有结算（普通企划零影响）。
+// 边界：它只替换商业回报里 quality_factor 的输入，不改 Q_final、Q_min 验收线、评级与
+// Archive 质量账本——那些仍按六维均值口径，避免同一份成片出现两套质量分。
+constexpr const char* kQualityProfileKeys[] = {"story", "direction", "drawing", "animation", "art", "sound"};
+
+bool quality_profile_of(const Json& holder, std::array<int, kDimensionCount>& weights) {
+    if (!holder.is_object() || !holder.contains("quality_profile")) return false;
+    const Json& profile = holder.at("quality_profile");
+    if (profile.is_null() || !profile.is_object()) return false;
+    for (int i = 0; i < kDimensionCount; ++i) {
+        const auto& key = kQualityProfileKeys[static_cast<std::size_t>(i)];
+        if (!profile.contains(key) || !profile.at(key).is_number_integer()) return false;
+        const int value = profile.at(key).get<int>();
+        if (value < 0 || value > 1000) return false;
+        weights[static_cast<std::size_t>(i)] = value;
+    }
+    return true;
+}
+
+Json profile_weights_json(const std::array<int, kDimensionCount>& weights) {
+    Json out = Json::object();
+    for (int i = 0; i < kDimensionCount; ++i) {
+        out[kQualityProfileKeys[static_cast<std::size_t>(i)]] = weights[static_cast<std::size_t>(i)];
+    }
+    return out;
+}
+
+int profile_quality_score(const Json& offer, const Project& work, int fallback) {
+    std::array<int, kDimensionCount> weights{};
+    if (!quality_profile_of(offer, weights)) return fallback;
+    const auto aggregated = kernel::aggregate_work(work);
+    std::int64_t total = 0;
+    for (int i = 0; i < kDimensionCount; ++i) {
+        total += static_cast<std::int64_t>(aggregated.dims[static_cast<std::size_t>(i)]) *
+                 weights[static_cast<std::size_t>(i)];
+    }
+    return clamp_int(static_cast<int>((total + 500) / 1000), 0, 105);
+}
+
+
 // ---------------- 校验 ----------------
 std::vector<std::string> validate(const GameState& state) {
     std::vector<std::string> errors;
@@ -2277,6 +2405,16 @@ std::vector<std::string> validate(const GameState& state) {
         error("INV-21 closing/ended 状态必须填写 end_reason");
     }
 
+    // DEC-STAFF-011：在任监督的岗位由 INV-27 锁定，撤回计划会让"监督必须有归属"这条不变量
+    // 在下一周直接判红，所以要求先换岗（dismiss_staff 的原子替换路径）再撤回。
+    const auto serving_as_supervisor = [&state](const std::string& staff_id) {
+        for (const auto& work : state.works) {
+            if (work.status == "producing" && work.supervisor_staff_id &&
+                *work.supervisor_staff_id == staff_id) return true;
+        }
+        return false;
+    };
+
     std::set<std::string> staff_ids;
     for (const auto& member : state.staff) {
         claim_id(member.id, "staff");
@@ -2292,6 +2430,20 @@ std::vector<std::string> validate(const GameState& state) {
         }
         if (member.fatigue < 0 || member.fatigue > 100) error("INV-01 staff.fatigue 越界: " + member.id);
         if (member.morale < 0 || member.morale > 100) error("INV-01 staff.morale 越界: " + member.id);
+        // 休养只允许落在未来两周内；超过说明状态没有被结算清理或存档被篡改。
+        if (member.rest_until_week < 0 || member.rest_until_week > state.company.week + 2) {
+            error("INV-01 staff.rest_until_week 越界: " + member.id);
+        }
+        // Q2 三态互斥：外派周标记必须是 0（未外派）或落在当前周/上一周（结算前的合法态）。
+        // 外派标记有值时不得同时保留本社项目归属，工种必须是合法六维。
+        if (member.dispatch_until_week < 0 || member.dispatch_until_week > state.company.week + 2) {
+            error("INV-01 staff.dispatch_until_week 越界: " + member.id);
+        }
+        if (member.dispatch_until_week > 0) {
+            if (member.assignment_work_id) error("INV-01 外派员工不得同时归属本社项目: " + member.id);
+            if (ability_index(member.dispatch_ability) < 0) error("INV-01 staff.dispatch_ability 必须是合法工种: " + member.id);
+            if (member.employment == "temporary") error("INV-01 临时员工不得外派: " + member.id);
+        }
         if (member.signing_fee < 0) error("INV-01 staff.signing_fee 不能为负: " + member.id);
         if (member.weekly_salary <= 0) error("INV-01 staff.weekly_salary 必须为正: " + member.id);
         if (member.employment != "core" && member.employment != "temporary") {
@@ -2319,7 +2471,23 @@ std::vector<std::string> validate(const GameState& state) {
             if (!member.temporary_contract.is_null()) {
                 error("INV-10 核心员工不得带临时合同: " + member.id);
             }
+            // INV-01（DEC-STAFF-011 新字段合法性）：撤回计划只在核心员工、且本周仍有项目归属时成立；
+            // 它表达"周末撤回"，不允许在周内提前清空 assignment。
+            if (member.release_after_week) {
+                if (*member.release_after_week != state.company.week) {
+                    error("INV-01 release_after_week 必须等于当前周: " + member.id);
+                }
+                if (!member.assignment_work_id) {
+                    error("INV-01 撤回计划要求员工仍归属项目: " + member.id);
+                }
+                if (serving_as_supervisor(member.id)) {
+                    error("INV-01 在任监督不得带撤回计划，请先换岗: " + member.id);
+                }
+            }
         } else {
+            if (member.release_after_week) {
+                error("INV-01 临时员工不支持撤回计划: " + member.id);
+            }
             const auto& contract = member.temporary_contract;
             const bool shape = contract.is_object() && contract.size() == 3 &&
                                contract.contains("work_id") && contract.at("work_id").is_string() &&
@@ -2472,6 +2640,21 @@ std::vector<std::string> validate(const GameState& state) {
             claim_id(item.id, "item");
             if (!item_ids.insert(item.id).second) error("INV-02 工作项 id 重复: " + item.id);
             if (ability_index(item.ability) < 0) error("INV-01 工作项 ability 非法: " + item.id);
+            // INV-01（DEC-STAFF-011 新字段合法性）：辅能力是"七维之一"或空，且不得与主能力相同。
+            if (!item.secondary_ability.empty()) {
+                if (ability_index(item.secondary_ability) < 0) {
+                    error("INV-01 工作项 secondary_ability 非法: " + item.id);
+                }
+                if (item.secondary_ability == item.ability) {
+                    error("INV-01 工作项辅能力不得等于主能力: " + item.id);
+                }
+            }
+            if (item.polish_work_done < 0 || item.polish_weeks < 0) {
+                error("INV-01 打磨投入不能为负: " + item.id);
+            }
+            if (item.work_done < item.work_total && (item.polish_work_done != 0 || item.polish_weeks != 0)) {
+                error("INV-01 未完成的工作项不得有打磨投入: " + item.id);
+            }
             if (item.work_total <= 0) error("INV-03 work_total 必须为正: " + item.id);
             if (item.work_done < 0 || item.work_done > item.work_total) error("INV-03 work_done 越界: " + item.id);
             if (item.deliver_at < 1 || item.deliver_at > 1000) error("INV-03 deliver_at 越界: " + item.id);
@@ -2582,6 +2765,27 @@ std::vector<std::string> validate(const GameState& state) {
         if (work.deadline_week <= work.opened_week) error("INV-01 deadline_week 必须晚于 opened_week: " + work.id);
         // 内部 instantiate_work 夹具没有 offer/channels；真实立项（start_work）必须有渠道。
         if (!work.offer.is_null() && work.channels.empty()) error("INV-01 project.channels 不能为空: " + work.id);
+        // #182：高规格企划字段只在出现时校验；缺省（普通企划）完全等价于旧行为。
+        if (work.offer.is_object()) {
+            if (work.offer.contains("spec_level")) {
+                const Json& level = work.offer.at("spec_level");
+                if (!level.is_string() || !one_of_text(level.get<std::string>(), {"standard", "high"})) {
+                    error("INV-01 project.offer.spec_level 必须是 standard 或 high: " + work.id);
+                }
+            }
+            if (work.offer.contains("quality_profile") && !work.offer.at("quality_profile").is_null()) {
+                std::array<int, kDimensionCount> profile_weights{};
+                if (!quality_profile_of(work.offer, profile_weights)) {
+                    error("INV-01 project.offer.quality_profile 必须含六维整数权重 0–1000: " + work.id);
+                } else {
+                    int profile_sum = 0;
+                    for (int i = 0; i < kDimensionCount; ++i) profile_sum += profile_weights[static_cast<std::size_t>(i)];
+                    if (profile_sum != 1000) {
+                        error("INV-01 project.offer.quality_profile 六维权重必须合计 1000: " + work.id);
+                    }
+                }
+            }
+        }
         const int percent = work.investment.value("percent", 0);
         if (work.mode == "contract") {
             if (work.committee_id) error("INV-01 承制项目不能有 committee_id: " + work.id);
@@ -2647,8 +2851,10 @@ std::vector<std::string> validate(const GameState& state) {
         // INV-27：监督岗位与普通归属是同一份单项目分配；只挂名不分配不满足契约。
         if (!holder->assignment_work_id || *holder->assignment_work_id != work.id) {
             error("INV-27 监督未分配到该项目: " + work.id + "/" + supervisor_id);
-        } else if (!kernel::can_supervise(*holder, true)) {
-            error("INV-27 监督职业不具备任职资格: " + work.id + "/" + supervisor_id);
+        } else if (!kernel::has_supervisor_channel(*holder)) {
+            // 校验器只查职业通道：S 门槛只在任职/分配时校验，在任期间不因能力波动撤销
+            // （DEC-STAFF-011）。把 S 也塞进校验会让降能力的合法状态被误判为坏档。
+            error("INV-27 监督职业不具备该项目通道: " + work.id + "/" + supervisor_id);
         }
     }
 
@@ -2999,10 +3205,10 @@ struct SupplierSpec {
 };
 
 constexpr SupplierSpec kSupplierCatalog[] = {
-    {"supplier_genga", "东云作画", "drawing", 600, 30, 72, 90, 4200, 0},
-    {"supplier_genga_sub", "三河作画", "drawing", 500, 25, 62, 80, 3600, 0},
+    {"supplier_genga", "东云作画", "original_art", 600, 30, 72, 90, 4200, 0},
+    {"supplier_genga_sub", "三河作画", "original_art", 500, 25, 62, 80, 3600, 0},
     {"supplier_douga", "白鲸中割", "animation", 700, 35, 58, 75, 3200, 0},
-    {"supplier_sound", "音匠 Studio", "postproduction", 300, 40, 75, 92, 4600, 0},
+    {"supplier_sound", "音匠 Studio", "sound", 300, 40, 75, 92, 4600, 0},
     {"supplier_edit", "剪辑工房", "direction", 200, 50, 68, 85, 3800, 8},
     {"supplier_douga_hi", "御影动画", "animation", 450, 30, 70, 88, 4000, 16},
 };
@@ -3620,7 +3826,47 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     const int q_final = kernel::final_quality_milli(work, supervisor) / 1000;
     const int raw_score = q_final;
     const int correction = forced ? std::min(kForcedScorePenaltyMax, (1000 - gcp) / 100) : 0;
-    const int score = clamp_int(raw_score - correction, 0, 105);
+
+    // DEC-Q10-001：按单集第 2–5 阶段的实际有效外部交付点数计算覆盖率，施加质量封顶。
+    struct EpisodeCoverage {
+        int permille = 0;
+        bool capped = false;
+        int supplier_count = 0;
+    };
+    std::map<std::string, EpisodeCoverage> episode_coverage;
+    int harshest_cap_score = 105;
+    for (const auto& episode : work.episodes) {
+        std::int64_t eligible_total = 0;
+        std::int64_t external_points = 0;
+        for (const auto& stage : episode.stages) {
+            const int order = stage_index(stage.key);
+            if (order < 1 || order >= static_cast<int>(kStageCount) - 1) continue;
+            for (const auto& item : stage.items) {
+                if (!item.outsourceable || item.is_gate) continue;
+                eligible_total += item.work_total;
+                external_points += item.external_points;
+            }
+        }
+        std::set<std::string> suppliers;
+        for (const auto& contract : state.contracts) {
+            if (!contract.is_object() || contract.value("work_id", std::string{}) != work_id) continue;
+            if (contract.value("episode_id", std::string{}) != episode.id) continue;
+            if (contract.at("work_done").get<std::int64_t>() <= 0) continue;
+            suppliers.insert(contract.value("supplier_id", std::string{}));
+        }
+        const int coverage = eligible_total > 0
+            ? static_cast<int>(std::min<std::int64_t>(1000, external_points * 1000 / eligible_total)) : 0;
+        const bool all_external = eligible_total > 0 && external_points >= eligible_total;
+        const bool capped = all_external || coverage >= kPackageCoverageThresholdPermille;
+        int cap_score = kGradeCapBScore;
+        if (capped && suppliers.size() > 1) {
+            cap_score -= std::min(kPackageSynergyPenaltyMax,
+                                  static_cast<int>(suppliers.size() - 1) * kPackageSynergyPenaltyPerExtraSupplier);
+        }
+        if (capped) harshest_cap_score = std::min(harshest_cap_score, cap_score);
+        episode_coverage[episode.id] = EpisodeCoverage{coverage, capped, static_cast<int>(suppliers.size())};
+    }
+    const int score = std::min(clamp_int(raw_score - correction, 0, 105), harshest_cap_score);
     const std::string rating = rating_of(score);
 
     // instantiate_work 是内部夹具入口；没有企划快照时也生成完整的冻结履历载荷。
@@ -3629,7 +3875,8 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     const Json& offer = work.offer.is_object() && !work.offer.empty() ? work.offer : fixture_offer;
     const std::int64_t budget = offer.value("contract_budget", static_cast<std::int64_t>(0));
     const std::string genre = offer.value("genre", std::string{});
-    const int qf = quality_factor(raw_score);
+    // #182：高规格企划可按题材/卖点画像加权评价成片质量；普通企划没有画像，等价于 raw_score。
+    const int qf = quality_factor(profile_quality_score(offer, work, raw_score));
     const int hf = heat_factor(state.market, genre);
     const int rf = reputation_factor(state.company.reputation);
 
@@ -3892,7 +4139,13 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
         const auto ep = kernel::aggregate_episode(episode);
         Json dims = Json::object();
         for (int i = 0; i < kDimensionCount; ++i) dims[kDimensions[static_cast<std::size_t>(i)]] = ep.dims[static_cast<std::size_t>(i)];
-        episode_records.push_back(Json{{"id", episode.id}, {"quality", Json{{"dims", dims}, {"mean", ep.mean}}}});
+        Json ep_record = Json{{"id", episode.id}, {"quality", Json{{"dims", dims}, {"mean", ep.mean}}}};
+        const auto coverage_it = episode_coverage.find(episode.id);
+        if (coverage_it != episode_coverage.end()) {
+            ep_record["external_coverage_permille"] = coverage_it->second.permille;
+            ep_record["grade_cap"] = coverage_it->second.capped ? Json("B") : Json(nullptr);
+        }
+        episode_records.push_back(std::move(ep_record));
     }
     Json team = Json::array();
     std::set<std::string> contributors;
@@ -4240,10 +4493,13 @@ std::string initialize(const std::string& input) {
             member.morale = 80;
             return member;
         };
-        state.staff.push_back(make_staff("staff_dir", "林监督", "director", {60, 80, 45, 40, 70, 40}, 238000));
-        state.staff.push_back(make_staff("staff_ka", "陈原画", "key_animator", {45, 55, 85, 60, 40, 45}, 208000));
-        state.staff.push_back(make_staff("staff_anim", "许动画", "animator", {40, 45, 60, 75, 40, 50}, 170000));
-        state.staff.push_back(make_staff("staff_post", "周摄影", "postproduction", {40, 45, 50, 50, 45, 70}, 170000));
+        // 开局四人按七维（企划/演出/原画/动画/摄影/声音/统筹）给能力。
+        // 旧六维的 management 并入统筹、postproduction 拆成摄影与声音；
+        // 数值沿用原卡，只做维度改名，人物内容仍由 #13 在新规则落地后重做。
+        state.staff.push_back(make_staff("staff_dir", "林监督", "director", {60, 80, 45, 40, 40, 40, 70}, 238000));
+        state.staff.push_back(make_staff("staff_ka", "陈原画", "key_animator", {45, 55, 85, 60, 40, 45, 40}, 208000));
+        state.staff.push_back(make_staff("staff_anim", "许动画", "animator", {40, 45, 60, 75, 40, 50, 40}, 170000));
+        state.staff.push_back(make_staff("staff_post", "周摄影", "postproduction", {40, 45, 50, 50, 45, 70, 45}, 170000));
 
         state.suppliers = initial_suppliers();
         state.partners = Json::array({make_partner("partner_tv", "东都电视台", "tv", "tv", 65),
@@ -4420,6 +4676,11 @@ std::string assign_staff(const std::string& input) {
             return encode(error_body("INVALID_INPUT", "work_id 必须是字符串或 null"));
         }
 
+        // 红灯强制休养：休养周内不可分配（取消归属仍允许，避免卡住名册）。
+        if (destination && member->rest_until_week > 0 && member->rest_until_week >= state.company.week) {
+            return encode(error_body("INVALID_PHASE", "员工处于红灯强制休养期，休养结束前不能分配"));
+        }
+
         if (member->employment == "temporary" && member->temporary_contract.is_object() &&
             destination.value_or("") != member->temporary_contract.at("work_id").get<std::string>()) {
             return encode(error_body("INVALID_PHASE", "临时员工只能分配到合同项目，不可跨项目调动或取消归属"));
@@ -4434,16 +4695,69 @@ std::string assign_staff(const std::string& input) {
 
         if (destination) {
             member->assignment_work_id = destination;
-            // 调入项目若监督空缺，合格员工到位即补位（§5 命令 4 的 Swap/Replace 入口）。
+            // DEC-Q2-001 三态互斥：调回本社项目即结束外派。
+            member->dispatch_until_week = 0;
+            member->dispatch_ability.clear();
+            // 调入项目若监督空缺，且该员工满足本项目的职业通道与 S 门槛，到位即补位
+            // （§5 命令 4 的 Swap/Replace 入口）。
             Project* target = find_work(state, *destination);
             if (target != nullptr && (!target->supervisor_staff_id || target->supervisor_staff_id->empty()) &&
-                supervisor_qualified(*member)) {
+                supervisor_qualified(*member, *target)) {
                 target->supervisor_staff_id = member->id;
             }
         } else {
             member->assignment_work_id.reset();
+            // 显式取消归属也清除外派，回到待命态，避免名册卡死。
+            member->dispatch_until_week = 0;
+            member->dispatch_ability.clear();
         }
 
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
+        return encode(Json{{"state", state}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
+// DEC-Q2-001：抽象外派 assign_dispatch(staff_id, ability) -> {state}。
+// 占用整周归属，与 assign_staff 共享三态互斥；不引入竞争公司对象匹配。
+std::string assign_dispatch(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        if (!request.contains("staff_id") || !request.at("staff_id").is_string()) {
+            return encode(error_body("INVALID_INPUT", "staff_id 必须是字符串"));
+        }
+        if (!request.contains("ability") || !request.at("ability").is_string()) {
+            return encode(error_body("INVALID_INPUT", "ability 必须是字符串"));
+        }
+        const std::string staff_id = request.at("staff_id").get<std::string>();
+        const std::string ability = request.at("ability").get<std::string>();
+        if (ability_index(ability) < 0) {
+            return encode(error_body("INVALID_INPUT", "ability 必须是合法工种"));
+        }
+        Staff* member = find_staff(state, staff_id);
+        if (member == nullptr) return encode(error_body("NOT_FOUND", "员工不存在"));
+        // 红灯强制休养期禁止外派（DEC-STAFF-011 / Q2 硬守卫）。
+        if (member->rest_until_week > 0 && member->rest_until_week >= state.company.week) {
+            return encode(error_body("INVALID_PHASE", "员工处于红灯强制休养期，不能外派"));
+        }
+        if (member->employment == "temporary") {
+            return encode(error_body("INVALID_PHASE", "临时员工受合同约束，不能外派"));
+        }
+        // 外派监督必须先就地补位，避免 INV-27；无合格替补则本次外派作废。
+        const std::string origin = member->assignment_work_id.value_or("");
+        if (!origin.empty() && !replace_supervisor_post(state, origin, staff_id)) {
+            return encode(error_body("INVALID_PHASE", "监督关键岗位锁定：同项目与公司空闲名册中无合格替补"));
+        }
+        member->assignment_work_id.reset();
+        member->dispatch_until_week = state.company.week + 1;
+        member->dispatch_ability = ability;
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
         return encode(Json{{"state", state}});
@@ -4659,7 +4973,8 @@ std::string hire_temporary(const std::string& input) {
 }
 
 Json sign_outsource_internal(GameState& state, const std::string& work_id, const std::string& item_id,
-                             const std::string& supplier_id, std::int64_t requested, const std::string& mode) {
+                             const std::string& supplier_id, std::int64_t requested, const std::string& mode,
+                             int premium_permille = 1000, const std::set<std::string>* batch_item_ids = nullptr) {
     Project* work = find_work(state, work_id);
     if (work == nullptr) return error_body("NOT_FOUND", "项目不存在");
     if (work->status != "producing") return error_body("INVALID_PHASE", "项目必须处于 producing");
@@ -4673,8 +4988,19 @@ Json sign_outsource_internal(GameState& state, const std::string& work_id, const
     if (requested <= 0 || requested > item->remaining()) {
         return error_body("INVALID_INPUT", "work_total 必须在 1..剩余工作量之间");
     }
-    if (!kernel::is_unlocked(*work, *item)) {
-        return error_body("DEPENDENCY_UNMET", "上游工作项尚未达到交付门槛");
+    if (batch_item_ids == nullptr) {
+        if (!kernel::is_unlocked(*work, *item)) {
+            return error_body("DEPENDENCY_UNMET", "上游工作项尚未达到交付门槛");
+        }
+    } else {
+        // DEC-Q10-001：整包内依赖视为同批并行推进；批次外依赖仍须已交付。
+        for (const auto& dep_id : item->deps) {
+            if (batch_item_ids->count(dep_id) > 0) continue;
+            const WorkItem* dep = find_item(*work, dep_id);
+            if (dep == nullptr || !dep->delivered()) {
+                return error_body("DEPENDENCY_UNMET", "上游工作项尚未达到交付门槛");
+            }
+        }
     }
     const Json* supplier = find_supplier(state, supplier_id);
     if (supplier == nullptr) return error_body("NOT_FOUND", "供应商不存在");
@@ -4720,6 +5046,7 @@ Json sign_outsource_internal(GameState& state, const std::string& work_id, const
     if (!checked_multiply_divide(capacity, supplier->at("speed").get<std::int64_t>(), 100, base_cap) ||
         !checked_multiply_divide(std::max<std::int64_t>(1, base_cap), speed_mult, 100, mode_cap) ||
         !checked_multiply_divide(requested, supplier->at("price_per_unit").get<std::int64_t>(), 1, fee_total) ||
+        !checked_multiply_divide(fee_total, premium_permille, 1000, fee_total) ||
         !checked_multiply_divide(fee_total, price_mult, 100, fee_total)) {
         return error_body("INVALID_INPUT", "外包报价或产能计算溢出");
     }
@@ -4808,6 +5135,89 @@ std::string sign_outsourcing(const std::string& input) {
         if (result.contains("error")) return encode(result);
         result["state"] = state;
         return encode(result);
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
+// DEC-Q10-001：整集协力打包。第 2–5 阶段可外包项一次性原子签约，
+// 批次内依赖放行、批次外依赖必须已交付；失败零副作用。
+std::string package_episode(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        if (state.company.status != "running") return encode(error_body("COMPANY_ENDED", "公司已结束"));
+        for (const char* key : {"work_id", "episode_id", "supplier_id"}) {
+            if (!request.contains(key) || !request.at(key).is_string() || request.at(key).get<std::string>().empty()) {
+                return encode(error_body("INVALID_INPUT", std::string(key) + " 必须是非空字符串"));
+            }
+        }
+        const std::string work_id = request.at("work_id").get<std::string>();
+        const std::string episode_id = request.at("episode_id").get<std::string>();
+        const std::string supplier_id = request.at("supplier_id").get<std::string>();
+
+        Project* work = find_work(state, work_id);
+        if (work == nullptr) return encode(error_body("NOT_FOUND", "项目不存在"));
+        if (work->status != "producing") return encode(error_body("INVALID_PHASE", "项目必须处于 producing"));
+        const Episode* episode = nullptr;
+        for (const auto& candidate : work->episodes) {
+            if (candidate.id == episode_id) { episode = &candidate; break; }
+        }
+        if (episode == nullptr) return encode(error_body("NOT_FOUND", "单集不存在"));
+
+        std::vector<std::string> targets;
+        for (const auto& stage : episode->stages) {
+            const int order = stage_index(stage.key);
+            if (order < 1 || order >= static_cast<int>(kStageCount) - 1) continue;  // 第 2–5 阶段
+            for (const auto& item : stage.items) {
+                if (item.outsourceable && !item.is_gate && !item.complete()) targets.push_back(item.id);
+            }
+        }
+        if (targets.empty()) return encode(error_body("INVALID_INPUT", "该集打包范围内没有可外包工作项"));
+        const std::set<std::string> batch_items(targets.begin(), targets.end());
+
+        const Json* supplier = find_supplier(state, supplier_id);
+        if (supplier == nullptr) return encode(error_body("NOT_FOUND", "供应商不存在"));
+        if (state.company.week < supplier->at("unlocked_week").get<int>()) {
+            return encode(error_body("NOT_FOUND", "供应商尚未解锁"));
+        }
+        std::set<std::string> specialties;
+        for (const auto& entry : supplier->at("specialties")) {
+            if (entry.is_string()) specialties.insert(entry.get<std::string>());
+        }
+        for (const auto& item_id : targets) {
+            const WorkItem* item = find_item(*work, item_id);
+            if (item == nullptr || specialties.count(item->ability) == 0) {
+                return encode(error_body("INVALID_INPUT", "供应商专业不能覆盖该集全部工种"));
+            }
+        }
+        if (supplier->at("capacity_per_week").get<std::int64_t>() < kPackageMinCapacity) {
+            return encode(error_body("INVALID_INPUT", "供应商产能不足以承接整集打包"));
+        }
+
+        // 在副本上签约；任一项失败直接返回错误，state 原对象从未被写入。
+        GameState draft = state;
+        Json contracts = Json::array();
+        std::int64_t fee_total = 0;
+        for (const auto& item_id : targets) {
+            Project* draft_work = find_work(draft, work_id);
+            WorkItem* item = find_item(*draft_work, item_id);
+            const std::int64_t requested = item->remaining();
+            if (requested <= 0) return encode(error_body("INVALID_INPUT", "工作项已在这批签约中完成"));
+            Json contract = sign_outsource_internal(draft, work_id, item_id, supplier_id, requested, "normal",
+                                                    kPackagePricePermille, &batch_items);
+            if (contract.contains("error")) return encode(contract);
+            if (!archive_add(fee_total, contract.at("fee_total").get<std::int64_t>())) {
+                return encode(error_body("INVALID_INPUT", "整集打包总价溢出"));
+            }
+            contracts.push_back(std::move(contract));
+        }
+        return encode(Json{{"state", draft}, {"contracts", contracts}, {"episode_id", episode_id},
+                           {"item_count", static_cast<int>(targets.size())}, {"fee_total", fee_total}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
     } catch (...) {
@@ -4934,6 +5344,15 @@ std::string advance_week(const std::string& input) {
             production_total += kernel::weekly_production_cost(work->plan.intensity);
         }
         const int64_t total_cost = salary_total + temporary_total + operations_total + production_total;
+        // DEC-Q2-001：外派收入是进项，不参与刚性支出预检；但在这里提前验算溢出，
+        // 保证阶段 3/5 真正入账时不会再失败，从而维持整周事务原子性。
+        for (const Staff* member : ordered_staff) {
+            if (member->dispatch_until_week != week + 1 || member->employment == "temporary") continue;
+            std::int64_t dispatch_income = 0;
+            if (!checked_multiply_divide(member->weekly_salary, kDispatchIncomePermille, 1000, dispatch_income)) {
+                return encode(error_body("INVALID_STATE", "外派收入计算溢出: " + member->id));
+            }
+        }
         if (state.finance.balance < total_cost) {
             const int64_t gap = total_cost - state.finance.balance;
             // #120：破产是强制终局，不能因为还有 pending 就永久卡死。先按默认保守分支逐条结清，
@@ -5039,6 +5458,8 @@ std::string advance_week(const std::string& input) {
             bool supervisor_switch = false;
             for (const auto& member : state.staff) {
                 if (!member.assignment_work_id || *member.assignment_work_id != work->id) continue;
+                // 红灯强制休养：休养周内不参与任何生产，薪资照付。
+                if (member.rest_until_week > 0 && member.rest_until_week >= week) continue;
                 assigned.push_back(&member);
                 const bool appointed = work->supervisor_staff_id &&
                                        *work->supervisor_staff_id == member.id;
@@ -5046,6 +5467,16 @@ std::string advance_week(const std::string& input) {
             }
             const auto& outsource_changes = outsourced_delta[work->id];
             if (assigned.empty() && outsource_changes.empty() && positive_outsourcing.count(work->id) == 0) continue;
+
+            // DEC-STAFF-010：八特性质量上下文与团队磨合减免。
+            // 减免取本项目在任监督的特性——监督不动手也能润滑团队；没有监督时不减免。
+            const Staff* supervisor = work->supervisor_staff_id ? find_staff(state, *work->supervisor_staff_id)
+                                                               : nullptr;
+            const std::string genre = work->offer.is_object() ? work->offer.value("genre", std::string{}) : std::string{};
+            const talent_effects::Context talent_ctx{week, work->deadline_week, genre};
+            const int handover_relief = supervisor != nullptr
+                                            ? talent_effects::handover_relief_permille(supervisor->talent_type)
+                                            : 0;
 
             // 周初快照：磨合与回执都使用外包结算前的进度，避免把外包交付误判为社内交接。
             std::map<std::string, std::pair<int, bool>> before;   // item_id -> (work_done, 占位)
@@ -5085,7 +5516,8 @@ std::string advance_week(const std::string& input) {
                                                                    prior_contributed, *member, appointed);
                     const auto caps = kernel::quality_caps(*work, *item);
                     const auto result = kernel::apply_production(*item, *member, assignment.points, hands_over, state.seed,
-                                                                 week, assignment.stage_key, caps);
+                                                                 week, assignment.stage_key, caps, talent_ctx,
+                                                                 handover_relief);
                     produced_by_staff[member->id] += result.points;
                     if (item_reports.find(item->id) == item_reports.end()) {
                         order.push_back(item->id);
@@ -5103,17 +5535,49 @@ std::string advance_week(const std::string& input) {
                 }
 
                 for (auto& [item_id, contributions] : item_contributions) {
+                    // 排序只为确定性：同一工作项内的结算顺序不能取决于名册数组顺序。
                     std::sort(contributions.begin(), contributions.end(), [](const auto& a, const auto& b) {
                         if (a.second != b.second) return a.second > b.second;
                         return a.first < b.first;
                     });
                     WorkItem* item = find_item(*work, item_id);
-                    const int ability = item == nullptr ? -1 : ability_index(item->ability);
-                    if (ability < 0) continue;
-                    for (std::size_t rank = 0; rank < contributions.size(); ++rank) {
-                        const int gain = kernel::experience_for_participation(rank == 0);
-                        int& current = experience_gains[contributions[rank].first][static_cast<std::size_t>(ability)];
-                        current = std::max(current, gain);
+                    if (item == nullptr) continue;
+                    const int primary_ability = ability_index(item->ability);
+                    const int secondary_ability = ability_index(item->secondary_ability);
+                    bool has_effective_support = false;
+                    for (const auto& [staff_id, committed] : contributions) {
+                        (void)committed;
+                        const Staff* contributor = find_staff(state, staff_id);
+                        // DEC-STAFF-011：主责/协力按职业资格区分，不再按承诺工时排名。
+                        // 主责拿完整基准，协力拿较低基准；同一工作项的辅能力另记一份经验。
+                        const bool leads = contributor != nullptr &&
+                                           profession_map::is_primary(item->key, contributor->role, item->ability);
+                        if (!leads) has_effective_support = true;
+                        const int gain = kernel::experience_for_participation(leads);
+                        if (primary_ability >= 0) {
+                            int& current = experience_gains[staff_id][static_cast<std::size_t>(primary_ability)];
+                            current = std::max(current, gain);
+                        }
+                        if (secondary_ability >= 0 && secondary_ability != primary_ability) {
+                            int& current = experience_gains[staff_id][static_cast<std::size_t>(secondary_ability)];
+                            current = std::max(current, kernel::experience_for_secondary(gain));
+                        }
+                    }
+                    // §7.2：主责带有效协力并产生推进时，额外获得统筹经验（与老带新互相独立）。
+                    if (has_effective_support) {
+                        const int coordination = ability_index("coordination");
+                        if (coordination >= 0) {
+                            for (const auto& [staff_id, committed] : contributions) {
+                                (void)committed;
+                                const Staff* contributor = find_staff(state, staff_id);
+                                if (contributor == nullptr ||
+                                    !profession_map::is_primary(item->key, contributor->role, item->ability)) {
+                                    continue;
+                                }
+                                int& current = experience_gains[staff_id][static_cast<std::size_t>(coordination)];
+                                current = std::max(current, kernel::experience_for_participation(true));
+                            }
+                        }
                     }
                 }
             }
@@ -5127,11 +5591,11 @@ std::string advance_week(const std::string& input) {
             if ((internal_points > 0 || positive_outsourcing.count(work->id) > 0) && work->supervisor_staff_id) {
                 Staff* supervisor = find_staff(state, *work->supervisor_staff_id);
                 if (supervisor != nullptr && supervisor->employment != "temporary") {
+                    // 监督实际履职的成长落在统筹（七维的组织协调能力），不再按 direction/management 双记。
                     const int gain = kernel::experience_for_participation(true);
-                    for (const char* ability_name : {"direction", "management"}) {
-                        const int ability = ability_index(ability_name);
-                        if (ability < 0) continue;
-                        int& current = experience_gains[supervisor->id][static_cast<std::size_t>(ability)];
+                    const int coordination = ability_index("coordination");
+                    if (coordination >= 0) {
+                        int& current = experience_gains[supervisor->id][static_cast<std::size_t>(coordination)];
                         current = std::max(current, gain);
                     }
                 }
@@ -5152,7 +5616,35 @@ std::string advance_week(const std::string& input) {
         for (auto& member : state.staff) ordered_members.push_back(&member);
         std::sort(ordered_members.begin(), ordered_members.end(),
                   [](const Staff* a, const Staff* b) { return a->id < b->id; });
+        // INV-27：制作中的项目必须有在岗监督。监督休养时保留其监督岗位与归属，
+        // 但结算跳过其产出；非监督员工休养则清空归属，避免留下"假装在岗"的记录。
+        const auto holds_supervisor_post = [&state](const std::string& staff_id) {
+            for (const auto& work : state.works) {
+                if (work.status == "producing" && work.supervisor_staff_id &&
+                    *work.supervisor_staff_id == staff_id) return true;
+            }
+            return false;
+        };
         for (Staff* member : ordered_members) {
+            // DEC-Q2-001：外派当周在结转阶段统一结算——正数现金流水、单一工种经验、放大疲劳。
+            // 收入溢出已在阶段 2 预检，这里不再失败，保持整周事务原子性。
+            const bool dispatching = member->dispatch_until_week == week + 1;
+            if (dispatching && member->employment != "temporary") {
+                const int ability = ability_index(member->dispatch_ability);
+                if (ability >= 0) {
+                    const int gain = kernel::experience_for_participation(true) * kDispatchExpPermille / 1000;
+                    int& current = experience_gains[member->id][static_cast<std::size_t>(ability)];
+                    current = std::max(current, gain);
+                }
+                std::int64_t income = 0;
+                checked_multiply_divide(member->weekly_salary, kDispatchIncomePermille, 1000, income);
+                if (income > 0) {
+                    const std::string entry_id = "w" + std::to_string(week) + ".dispatch." + member->id;
+                    state.finance.entries.push_back(LedgerEntry{entry_id, week, std::nullopt,
+                                                                 "dispatch_income", income, std::nullopt, member->id});
+                    state.finance.balance += income;
+                }
+            }
             kernel::GrowthResult growth;
             if (member->employment != "temporary") {
                 growth = kernel::apply_growth(*member, experience_gains[member->id]);
@@ -5167,8 +5659,28 @@ std::string advance_week(const std::string& input) {
                 if (growth.potential_revealed[index]) potential_revealed.push_back(kAbilities[index]);
             }
             const int produced = produced_by_staff[member->id];
-            if (produced > 0) {
-                member->fatigue = clamp_int(member->fatigue + kFatigueWorkGain, 0, 100);
+            const bool resting = member->rest_until_week > 0 && member->rest_until_week >= week;
+            if (resting) {
+                // 红灯休养：本周无产出、薪资照付，疲劳恢复更快、士气回升。
+                if (!holds_supervisor_post(member->id)) member->assignment_work_id.reset();
+                member->fatigue = clamp_int(member->fatigue - kForcedRestFatigueRecovery, 0, 100);
+                member->morale = clamp_int(member->morale + kForcedRestMoraleGain, 0, 100);
+                member->last_participation.reset();
+                if (week >= member->rest_until_week) member->rest_until_week = 0;
+            } else if (dispatching) {
+                // 外派：疲劳按 1150‰ 放大（Q2 的 1.15× 起点），士气同有产出周。
+                const int extra_fatigue = talent_effects::fatigue_delta(member->talent_type);
+                const int base_gain = (kFatigueWorkGain + extra_fatigue) * kDispatchFatiguePermille / 1000;
+                member->fatigue = clamp_int(member->fatigue + base_gain, 0, 100);
+                member->morale = clamp_int(member->morale - kMoraleWorkPenalty, 0, 100);
+                member->last_participation.reset();
+                // 周末清除外派标记，次周自动回归待命、无冷却期。
+                member->dispatch_until_week = 0;
+                member->dispatch_ability.clear();
+            } else if (produced > 0) {
+                // DEC-STAFF-010：拼命三郎式特性用额外疲劳换产能；只在实际产出时计入。
+                const int extra_fatigue = talent_effects::fatigue_delta(member->talent_type);
+                member->fatigue = clamp_int(member->fatigue + kFatigueWorkGain + extra_fatigue, 0, 100);
                 member->morale = clamp_int(member->morale - kMoraleWorkPenalty, 0, 100);
             } else {
                 member->fatigue = clamp_int(member->fatigue - kFatigueRestLoss, 0, 100);
@@ -5176,6 +5688,23 @@ std::string advance_week(const std::string& input) {
                 // INV-11：参与记录只允许是"上周"或 null。本周没产出就清空，
                 // 不能留着两周前的记录让校验器与磨合判定各说一套。
                 member->last_participation.reset();
+            }
+            // 红灯判定：本周工作与薪资照算，休养从下一周开局生效。
+            // 陈旧值（已过休养周但未清理）先归零，避免状态卡死。
+            if (!resting && member->rest_until_week > 0 && member->rest_until_week < week) {
+                member->rest_until_week = 0;
+            }
+            // DEC-STAFF-011：release_after_week 表达"本周结束后撤回"。走到这里本周的产出、
+            // 经验与工位占用都已结算完，所以清空归属并消费掉这个计划——否则它会在下周变成
+            // 一个必然过期的值，让整份存档在入口被 INV-01 判红。
+            if (member->release_after_week && *member->release_after_week == week &&
+                !holds_supervisor_post(member->id)) {
+                member->assignment_work_id.reset();
+                member->release_after_week.reset();
+            }
+            if (!resting && member->rest_until_week == 0 && member->fatigue >= kernel::kFatigueRed) {
+                member->rest_until_week = week + kForcedRestWeeks;
+                if (!holds_supervisor_post(member->id)) member->assignment_work_id.reset();
             }
             staff_report.push_back(Json{{"staff_id", member->id}, {"produced", produced},
                                         {"fatigue", member->fatigue}, {"morale", member->morale},
@@ -5361,11 +5890,46 @@ std::string create_custom_offer(const std::string& input) {
         if (state.company.reputation < kDraftMinReputation) {
             return encode(error_body("INVALID_INPUT", "声望不足，无法创建原创草稿"));
         }
+        // #182：高规格是同一项目类型×规模下的企划方案差异，只在企划侧加杠杆，
+        // 不新增类型、规模、员工等级或监督门槛。缺省 standard，旧调用方行为不变。
+        std::string spec_level = "standard";
+        if (request.contains("spec_level")) {
+            if (!request.at("spec_level").is_string()) {
+                return encode(error_body("INVALID_INPUT", "spec_level 必须是字符串"));
+            }
+            spec_level = request.at("spec_level").get<std::string>();
+            if (!one_of_text(spec_level, {"standard", "high"})) {
+                return encode(error_body("INVALID_INPUT", "spec_level 必须是 standard 或 high"));
+            }
+        }
+        const bool high_spec = spec_level == "high";
+        std::array<int, kDimensionCount> profile_weights{};
+        bool has_profile = false;
+        if (request.contains("quality_profile") && !request.at("quality_profile").is_null()) {
+            if (!quality_profile_of(request, profile_weights)) {
+                return encode(error_body("INVALID_INPUT", "quality_profile 必须含六维整数权重 0–1000"));
+            }
+            int profile_sum = 0;
+            for (int i = 0; i < kDimensionCount; ++i) profile_sum += profile_weights[static_cast<std::size_t>(i)];
+            if (profile_sum != 1000) {
+                return encode(error_body("INVALID_INPUT", "quality_profile 六维权重必须合计 1000"));
+            }
+            has_profile = true;
+        }
         const std::string draft_id = next_id(state, "custom_", static_cast<int>(state.archive.value("works", Json::array()).size()));
         const auto& scale_spec = offer_scale_spec(scale);
-        const std::int64_t budget = draft_budget(scale);
-        const int weeks = draft_weeks(scale);
-        const auto potential = [budget](int permille) { return budget * permille / 1000; };
+        const std::string blueprint_id = high_spec ? scale + "_high_spec" : std::string(scale_spec.blueprint_id);
+        if (blueprint::find(blueprint_id) == nullptr) {
+            return encode(error_body("NOT_FOUND", "蓝图不存在: " + blueprint_id));
+        }
+        // 预算、工期与 Q_min 同属企划方案差异；商业回报用渠道潜力表达乘数，作用顺序不变。
+        const std::int64_t budget = high_spec ? draft_budget(scale) * 1500 / 1000 : draft_budget(scale);
+        const int weeks = high_spec ? draft_weeks(scale) + 8 : draft_weeks(scale);
+        const int target_quality = high_spec ? 78 : 70;
+        const std::int64_t commercial_multiplier = high_spec ? 1350 : 1000;
+        const auto potential = [budget, commercial_multiplier](int permille) {
+            return budget * permille / 1000 * commercial_multiplier / 1000;
+        };
         Json committee_candidates = Json::array();
         std::set<std::string> committee_channels;
         for (const auto& partner : state.partners) {
@@ -5387,10 +5951,12 @@ std::string create_custom_offer(const std::string& input) {
                                             {"created_week", state.company.week},
                                             {"contract_budget", budget},
                                             {"duration_weeks", weeks},
-                                            {"target_quality", 70},
+                                            {"target_quality", target_quality},
+                                            {"spec_level", spec_level},
+                                            {"quality_profile", has_profile ? Json(profile_weights_json(profile_weights)) : Json(nullptr)},
                                             {"audience_base", 0},
                                             {"commercial_potential", 0},
-                                            {"blueprint_id", scale_spec.blueprint_id},
+                                            {"blueprint_id", blueprint_id},
                                             {"episode_count", scale_spec.episode_count},
                                             {"workload_scale_permille", 1000},
                                             {"deposit_basis", budget},
@@ -6402,6 +6968,243 @@ std::string finalize_company(const std::string& input) {
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", "结局生成后状态非法: " + errors.front()));
         return encode(Json{{"state", state}, {"result", result}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
+// ---- Q11 计划态只读预览（DEC-UI-002）----
+// 输入 {state}，输出派生读模型；不写存档、不扣款、不推进、不产生磨合或经验变化。
+// 所有数字都来自当前最新计划态的纯函数推导，随机波动与未触发事件一律不提前展示。
+std::string preview_week(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+
+        const int week = state.company.week;
+        std::map<std::string, int> assigned_count;
+        for (const auto& member : state.staff) {
+            if (member.assignment_work_id) ++assigned_count[*member.assignment_work_id];
+        }
+        std::int64_t salary_total = 0;
+        std::int64_t temporary_total = 0;
+        for (const auto& member : state.staff) {
+            if (member.employment == "temporary") temporary_total += member.weekly_salary;
+            else salary_total += member.weekly_salary;
+        }
+        const std::int64_t operations_total = kernel::weekly_operations_cost(state.company.facility_expansion_level);
+        std::int64_t production_total = 0;
+        // DEC-Q2-001：外派收入是确定的周结算进项，预览给出合计；它是增益不是刚性支出。
+        std::int64_t dispatch_income_total = 0;
+        for (const auto& member : state.staff) {
+            if (member.dispatch_until_week != week + 1 || member.employment == "temporary") continue;
+            std::int64_t income = 0;
+            if (checked_multiply_divide(member.weekly_salary, kDispatchIncomePermille, 1000, income)) {
+                dispatch_income_total += income;
+            }
+        }
+
+        std::vector<const Project*> ordered;
+        for (const auto& work : state.works) ordered.push_back(&work);
+        std::sort(ordered.begin(), ordered.end(), [](const Project* a, const Project* b) { return a->id < b->id; });
+        for (const Project* work : ordered) {
+            if (work->status != "producing" || assigned_count[work->id] == 0) continue;
+            production_total += kernel::weekly_production_cost(work->plan.intensity);
+        }
+        const std::int64_t rigid_total = salary_total + temporary_total + operations_total + production_total;
+        const std::int64_t gap = rigid_total > state.finance.balance ? rigid_total - state.finance.balance : 0;
+        Json finance = Json{{"salary_total", salary_total},
+                            {"temporary_total", temporary_total},
+                            {"operations_total", operations_total},
+                            {"production_total", production_total},
+                            {"dispatch_income_total", dispatch_income_total},
+                            {"rigid_total", rigid_total},
+                            {"balance_after", state.finance.balance - rigid_total + dispatch_income_total},
+                            {"affordable", state.finance.balance >= rigid_total},
+                            {"gap", gap}};
+
+        Json issues = Json::array();
+        for (const Project* work : ordered) {
+            if (work->status != "producing") continue;
+            if (!work->supervisor_staff_id) {
+                issues.push_back(Json{{"work_id", work->id}, {"code", "SUPERVISOR_MISSING"},
+                                      {"message", "制作中的项目缺少监督"}});
+                continue;
+            }
+            const Staff* supervisor = find_staff(state, *work->supervisor_staff_id);
+            if (supervisor == nullptr || !kernel::has_supervisor_channel(*supervisor)) {
+                issues.push_back(Json{{"work_id", work->id}, {"code", "SUPERVISOR_NOT_QUALIFIED"},
+                                      {"message", "监督不具备该项目职业通道"}});
+            }
+        }
+        Json qualification = Json{{"ok", issues.empty()}, {"issues", std::move(issues)}};
+
+        std::map<std::string, Json> staff_rows;
+        std::map<std::string, std::string> staff_talents;
+        for (const auto& member : state.staff) {
+            staff_talents[member.id] = member.talent_type;
+            staff_rows[member.id] = Json{{"staff_id", member.id},
+                                         {"assignment_work_id", member.assignment_work_id ? Json(*member.assignment_work_id) : Json(nullptr)},
+                                         {"fatigue_now", member.fatigue},
+                                         {"morale_now", member.morale},
+                                         {"rest_until_week", member.rest_until_week},
+                                         {"resting", member.rest_until_week > 0 && member.rest_until_week >= week},
+                                         {"dispatch_ability", member.dispatch_ability},
+                                         {"dispatching", member.dispatch_until_week == week + 1},
+                                         {"dispatch_income_low", 0}, {"dispatch_income_high", 0},
+                                         {"dispatch_exp_low", 0}, {"dispatch_exp_high", 0},
+                                         {"primary_items", 0}, {"support_items", 0}, {"handover_items", 0},
+                                         {"committed_points", 0},
+                                         {"effective_points_low", 0}, {"effective_points_high", 0},
+                                         {"not_modeled", Json::array()}};
+        }
+        std::map<std::string, int> produced_by_staff;
+        Json project_rows = Json::array();
+
+        for (const Project* work : ordered) {
+            if (work->status != "producing") continue;
+            std::vector<const Staff*> assigned;
+            bool supervisor_switch = false;
+            for (const auto& member : state.staff) {
+                if (!member.assignment_work_id || *member.assignment_work_id != work->id) continue;
+                if (member.rest_until_week > 0 && member.rest_until_week >= week) continue;
+                assigned.push_back(&member);
+                const bool appointed = work->supervisor_staff_id && *work->supervisor_staff_id == member.id;
+                if (kernel::supervisor_switched(member, work->id, appointed)) supervisor_switch = true;
+            }
+            // 与周结算同口径：磨合减免取在任监督的团队特性。
+            const Staff* preview_supervisor = work->supervisor_staff_id ? find_staff(state, *work->supervisor_staff_id)
+                                                                       : nullptr;
+            const int handover_relief = preview_supervisor != nullptr
+                                            ? talent_effects::handover_relief_permille(preview_supervisor->talent_type)
+                                            : 0;
+            int remaining_points = 0;
+            walk_items(*work, [&](const WorkItem& item) { remaining_points += item.remaining(); });
+
+            const auto baseline = kernel::allocate(*work, assigned, 1000);
+            int base_points = 0;
+            for (const auto& entry : baseline) base_points += entry.committed;
+
+            const int team_permille = kernel::team_capacity_permille(supervisor_switch);
+            const auto assignments = kernel::allocate(*work, assigned, team_permille);
+            int effective_high = 0;
+            int effective_low = 0;
+            int handover_loss = 0;
+            int in_house_points = 0;
+            int external_points = 0;
+            for (const auto& entry : assignments) {
+                const Staff* member = find_staff(state, entry.staff_id);
+                const WorkItem* item = find_item(*work, entry.item_id);
+                if (member == nullptr || item == nullptr) continue;
+                const bool appointed = work->supervisor_staff_id && *work->supervisor_staff_id == member->id;
+                const bool prior_contributed = std::find(item->contributors.begin(), item->contributors.end(),
+                                                          member->id) != item->contributors.end();
+                const bool hands_over = kernel::hands_over_item(item->work_done, item->work_total,
+                                                                prior_contributed, *member, appointed);
+                const int delivered = std::min(entry.points, item->remaining());
+                const int loss_permille = kernel::kHandoverLossPermille * (1000 - std::min(handover_relief, 500)) / 1000;
+                const int effective = hands_over ? delivered * (1000 - loss_permille) / 1000 : delivered;
+                effective_high += delivered;
+                effective_low += effective;
+                handover_loss += delivered - effective;
+                produced_by_staff[member->id] += effective;
+
+                Json& row = staff_rows[member->id];
+                row["committed_points"] = row["committed_points"].get<int>() + entry.committed;
+                row["effective_points_low"] = row["effective_points_low"].get<int>() + effective;
+                row["effective_points_high"] = row["effective_points_high"].get<int>() + delivered;
+                if (profession_map::is_primary(item->key, member->role, item->ability)) {
+                    row["primary_items"] = row["primary_items"].get<int>() + 1;
+                } else {
+                    row["support_items"] = row["support_items"].get<int>() + 1;
+                }
+                if (hands_over) row["handover_items"] = row["handover_items"].get<int>() + 1;
+
+                if (member->employment == "temporary" ||
+                    !profession_map::is_primary(item->key, member->role, item->ability)) {
+                    external_points += effective;
+                } else {
+                    in_house_points += effective;
+                }
+            }
+            const int total_quality_points = in_house_points + external_points;
+            const int external_ratio = total_quality_points > 0 ? external_points * 1000 / total_quality_points : 0;
+            const int weeks_best = effective_high > 0 ? (remaining_points + effective_high - 1) / effective_high : 0;
+            const int weeks_worst = effective_low > 0 ? (remaining_points + effective_low - 1) / effective_low : 0;
+            project_rows.push_back(Json{{"work_id", work->id},
+                                        {"deadline_week", work->deadline_week},
+                                        {"remaining_points", remaining_points},
+                                        {"base_weekly_points", base_points},
+                                        {"effective_weekly_points_low", effective_low},
+                                        {"effective_weekly_points_high", effective_high},
+                                        {"weeks_needed_best", weeks_best},
+                                        {"weeks_needed_worst", weeks_worst},
+                                        {"eta_week_best", weeks_best > 0 ? Json(week + weeks_best) : Json(nullptr)},
+                                        {"eta_week_worst", weeks_worst > 0 ? Json(week + weeks_worst) : Json(nullptr)},
+                                        {"deadline_margin_weeks", weeks_worst > 0
+                                                                     ? Json(work->deadline_week - week - weeks_worst)
+                                                                     : Json(nullptr)},
+                                        {"handover_loss_points", handover_loss},
+                                        {"quality_hint", Json{{"in_house_points", in_house_points},
+                                                              {"external_points", external_points},
+                                                              {"external_ratio_permille", external_ratio}}}});
+        }
+
+        Json staff_json = Json::array();
+        for (const auto& [id, row] : staff_rows) {
+            Json result = row;
+            const int produced = produced_by_staff[id];
+            const bool resting = row["resting"].get<bool>();
+            const bool dispatching = row["dispatching"].get<bool>();
+            const int extra_fatigue = !resting && produced > 0 ? talent_effects::fatigue_delta(staff_talents[id]) : 0;
+            const int fatigue_delta = resting ? -kForcedRestFatigueRecovery
+                                              : dispatching ? (kFatigueWorkGain + extra_fatigue) * kDispatchFatiguePermille / 1000
+                                              : produced > 0 ? kFatigueWorkGain + extra_fatigue : -kFatigueRestLoss;
+            const int morale_delta = resting ? kForcedRestMoraleGain
+                                             : (produced > 0 || dispatching) ? -kMoraleWorkPenalty : kMoraleRestGain;
+            if (dispatching) {
+                const Staff* member = find_staff(state, id);
+                if (member != nullptr && member->employment != "temporary") {
+                    std::int64_t income = 0;
+                    if (checked_multiply_divide(member->weekly_salary, kDispatchIncomePermille, 1000, income)) {
+                        result["dispatch_income_low"] = income;
+                        result["dispatch_income_high"] = income;
+                    }
+                    const int gain = kernel::experience_for_participation(true) * kDispatchExpPermille / 1000;
+                    result["dispatch_exp_low"] = gain;
+                    result["dispatch_exp_high"] = gain;
+                }
+            }
+            result["fatigue_delta_min"] = fatigue_delta;
+            result["fatigue_delta_max"] = fatigue_delta;
+            result["fatigue_after_min"] = clamp_int(row["fatigue_now"].get<int>() + fatigue_delta, 0, 100);
+            result["fatigue_after_max"] = result["fatigue_after_min"];
+            result["morale_delta_min"] = morale_delta;
+            result["morale_delta_max"] = morale_delta;
+            // 本周若越过红灯，预览提前告知下周起强制休养（不改变当前周产出）。
+            result["rest_triggered"] = !resting && row["rest_until_week"].get<int>() == 0
+                                       && result["fatigue_after_min"].get<int>() >= kernel::kFatigueRed;
+            staff_json.push_back(std::move(result));
+        }
+
+        Json not_modeled = Json::array();
+        not_modeled.push_back(Json{{"key", "overtime_fatigue"},
+                                   {"label", "加班疲劳尚未进入周结算，预览不计入加班开关"}});
+        not_modeled.push_back(Json{{"key", "random_fluctuation"},
+                                   {"label", "随机波动与未触发事件不提前展示；区间只表达已知确定性折扣"}});
+
+        Json preview = Json{{"schema_version", "v4-week-preview-1"},
+                            {"week", week},
+                            {"finance", std::move(finance)},
+                            {"qualification", std::move(qualification)},
+                            {"projects", std::move(project_rows)},
+                            {"staff", std::move(staff_json)},
+                            {"not_modeled", std::move(not_modeled)}};
+        return encode(Json{{"preview", std::move(preview)}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
     } catch (...) {

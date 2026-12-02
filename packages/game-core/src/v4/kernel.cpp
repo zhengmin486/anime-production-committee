@@ -12,15 +12,29 @@ namespace {
 constexpr int kPointsPerStaffWeek = 70;        // 1 人周 = 70 工作点
 constexpr int kWeeklyExperience = 10;        // 1.0 EXP，内部以 0.1 EXP 为整数单位
 constexpr int kPrimaryExperiencePermille = 1000;
-constexpr int kAssistExperiencePermille = 600;
+// DEC-STAFF-011：协力经验倍率。旧 100%/60% 是按贡献排名给旧六维的临时实现，
+// 新规则改按职业资格区分主责/协力；75% 取设计基线 70–80% 的中间候选 [M7_TEMP]。
+constexpr int kAssistExperiencePermille = 750;
+// 辅能力经验占主能力经验的比例（设计基线 §7.1 的 25–30% 中间候选）[M7_TEMP]。
+constexpr int kSecondaryExperiencePermille = 280;
 constexpr int kPotentialRevealGap = 5;
-constexpr int kHandoverLoss = 250;           // 接手磨合：该员工在该项产出扣 25%
 constexpr int kSupervisorSwitchLoss = 100;   // 监督换项目：团队级扣 10%
+// DEC-STAFF-012：监督统筹占用本周 30% 可用执行产能，剩余 700‰ 可参与本项目工作项。
+constexpr int kSupervisorExecutionRetentionPermille = 700;
 constexpr int kQualityApproach = 300;        // 质量评级向本周样本靠拢 30%
 constexpr int kCarryOverPermille = 600;      // 质量传递上限：依赖质量的 60%
 constexpr int kCarryOverOffset = 40;         // 质量传递上限：+40
-constexpr int kSupervisorDirectionThreshold = 70;  // [M7_TEMP] D-03 转任监督门槛
-constexpr int kSupervisorManagementThreshold = 70; // [M7_TEMP] D-03 转任监督门槛
+// S_eff 主辅权重（DEC-STAFF-011）[M7_TEMP]：有辅能力时主 80% / 辅 20%；
+// 无辅能力时主 85% / 其余维度均值 15%，保持"专业为主、通识为辅"的方向不变。
+constexpr int kPrimaryWeightPermille = 800;
+constexpr int kSecondaryWeightPermille = 200;
+constexpr int kNoSecondaryPrimaryPermille = 850;
+// 综合 S 的梯队结构（DEC-STAFF-011）：Top3 60%、第 4–5 维 24%、最弱 2 维 16%。
+constexpr int kSTop3Permille = 600;
+constexpr int kSMiddlePermille = 240;
+constexpr int kSTailPermille = 160;
+// 转职监督 S 门槛 [M7_TEMP]，设计基线给定候选 60。
+constexpr int kSupervisorTransferS = 60;
 
 int clamp(int value, int low, int high) { return std::max(low, std::min(high, value)); }
 
@@ -95,21 +109,21 @@ std::string staff_specialty(const Staff& staff) {
         {"director", "direction"},
         {"scriptwriter", "planning"},
         {"animation_director", "direction"},
-        {"key_animator", "drawing"},
-        {"animator", "animation"},
-        {"production_manager", "management"},
-        {"postproduction", "postproduction"},
-        // DEC-STAFF-006 八职业（招聘候选的身份标签）。主能力映射与
-        // scripts/lib/recruit-oracle.mjs 的 PROFESSION_ABILITY 提案一致，
-        // 最终映射表由员工/制作模块细化（DISC-11）。
-        {"作画", "drawing"},
+        {"key_animator", "original_art"},
+        {"animator", "original_art"},
+        {"production_manager", "coordination"},
+        {"postproduction", "photography"},
+        // DEC-STAFF-006 八职业（招聘候选的身份标签），能力键按 DEC-STAFF-011 七维。
+        {"作画", "original_art"},
         {"演出", "direction"},
         {"脚本", "planning"},
-        {"摄影", "postproduction"},
+        {"摄影", "photography"},
         {"监督", "direction"},
-        {"音乐", "postproduction"},
-        {"声优", "postproduction"},
-        {"美术", "drawing"},
+        {"音乐", "sound"},
+        {"声优", "sound"},
+        {"美术", "original_art"},
+        // 历史员工卡里仍可能出现"后期"这个非八职业标签，保留为摄影主专业。
+        {"后期", "photography"},
     };
     const auto hit = by_role.find(staff.role);
     if (hit != by_role.end()) return hit->second;
@@ -125,16 +139,38 @@ std::string staff_specialty(const Staff& staff) {
     return kAbilities[static_cast<std::size_t>(best_index)];
 }
 
-// 工序有效能力 → 产能倍率。DEC-STAFF-008 的公式域是 S_eff ∈ [30,100]，
-// 但当前招聘生成会产出低能力候选（非主能力 5–45），S_eff 可以低于 30；
-// 这里的线性外推是临时行为，尚未按"越界属于非法状态"收口（缺口登记在 #55）。
-int capacity_permille(const Staff& staff, const std::string& ability) {
-    const int primary = ability_value(staff, ability);
-    int other_sum = 0;
-    for (int i = 0; i < kAbilityCount; ++i) {
-        if (kAbilities[static_cast<std::size_t>(i)] != ability) other_sum += staff.abilities[static_cast<std::size_t>(i)];
+namespace {
+
+// 主辅组合的有效能力：有辅能力时 80/20；无辅能力时 85/15（15% 为其余维度均值，
+// 不含主能力本身，避免把主能力重复计两次）。
+int effective_ability_centi_impl(const Staff& staff, const std::string& primary, const std::string& secondary) {
+    const int primary_index = ability_index(primary);
+    if (primary_index < 0) return 0;
+    const int primary_value = staff.abilities[static_cast<std::size_t>(primary_index)] * 100;
+    const int secondary_index = ability_index(secondary);
+    if (secondary_index >= 0 && secondary_index != primary_index) {
+        const int secondary_value = staff.abilities[static_cast<std::size_t>(secondary_index)] * 100;
+        return (kPrimaryWeightPermille * primary_value + kSecondaryWeightPermille * secondary_value) / 1000;
     }
-    const int effective = (85 * primary + 3 * other_sum) / 100;
+    int other_sum = 0;
+    int other_count = 0;
+    for (int i = 0; i < kAbilityCount; ++i) {
+        if (i == primary_index) continue;
+        other_sum += staff.abilities[static_cast<std::size_t>(i)];
+        ++other_count;
+    }
+    const int other_mean = other_count == 0 ? 0 : other_sum / other_count;
+    return (kNoSecondaryPrimaryPermille * primary_value +
+            (1000 - kNoSecondaryPrimaryPermille) * other_mean * 100) / 1000;
+}
+
+}  // namespace
+
+// 工序有效能力 → 产能倍率。曲线沿用 DEC-STAFF-008 的产能映射（60 分 = 1000‰，
+// 30 分 = 650‰，100 分 = 1300‰）；配方的能力组合改为七维主辅。
+// 招聘仍会产出低能力候选，S_eff 可低于 30，这里线性外推，越界收口仍登记在 #55。
+int capacity_permille(const Staff& staff, const std::string& primary, const std::string& secondary) {
+    const int effective = effective_ability_centi_impl(staff, primary, secondary) / 100;
     if (effective <= 60) return 650 + (effective - 30) * 350 / 30;
     return 1000 + (effective - 60) * 300 / 40;
 }
@@ -145,6 +181,10 @@ int points_from_capacity(int capacity_permille_value) {
 
 int experience_for_participation(bool primary) {
     return kWeeklyExperience * (primary ? kPrimaryExperiencePermille : kAssistExperiencePermille) / 1000;
+}
+
+int experience_for_secondary(int primary_gain) {
+    return std::max(0, primary_gain) * kSecondaryExperiencePermille / 1000;
 }
 
 namespace {
@@ -216,12 +256,31 @@ bool reveal_next_potential(Staff& staff) {
 
 namespace {
 
-// 质量样本：能力（0..100）+ 专业适配 ±4 + 独立随机 ±5，v0.5 截顶到 105。
+// 质量样本：主辅组合的有效能力（0..100）+ 专业适配 ±4 + 独立随机 ±5，截顶到 105。
 // 与投入点数无关——同一份工作量，不同的人、不同的周得到不同质量。
-int quality_sample(const Staff& staff, const std::string& ability, std::uint32_t seed, int week,
-                   std::uint32_t purpose, int dimension) {
-    const int base = ability_value(staff, ability);
-    const int fit = staff_specialty(staff) == ability ? 4 : -4;
+// 疲劳/士气的确定性后果（DEC-STAFF-011）：
+// 黄灯疲劳降速 10%，红灯疲劳降速到 0（正常流程下红灯已被休养过滤，这里兜底）；
+// 质量样本按疲劳与士气加减，低士气明显伤质量，高士气小幅加成。
+int condition_capacity_permille(const Staff& staff) {
+    if (staff.fatigue >= kFatigueRed) return 0;
+    if (staff.fatigue >= kFatigueYellow) return 900;
+    return 1000;
+}
+
+int condition_quality_delta(const Staff& staff) {
+    int delta = 0;
+    if (staff.fatigue >= kFatigueRed) delta -= 6;
+    else if (staff.fatigue >= kFatigueYellow) delta -= 3;
+    if (staff.morale <= 30) delta -= 5;
+    else if (staff.morale >= 80) delta += 2;
+    return delta;
+}
+
+int quality_sample(const Staff& staff, const std::string& primary, const std::string& secondary,
+                   std::uint32_t seed, int week, std::uint32_t purpose, int dimension) {
+    // DEC-STAFF-011：主能力决定基线，辅能力按 20% 参与；专业适配只看职业主专业是否压中主能力。
+    const int base = effective_ability_centi_impl(staff, primary, secondary) / 100;
+    const int fit = staff_specialty(staff) == primary ? 4 : -4;
     const std::uint32_t jitter =
         draw_below(seed, week, Stream::quality, purpose, static_cast<std::uint32_t>(dimension + 1), 11);
     return clamp(base + fit + static_cast<int>(jitter) - 5, 0, kQualityMax);
@@ -271,6 +330,7 @@ std::vector<ItemCandidate> order_candidates(const Project& work) {
         candidate.item_id = item.id;
         candidate.key = item.key;
         candidate.ability = item.ability;
+        candidate.secondary_ability = item.secondary_ability;
         candidate.episode_id = entry.episode_id;
         candidate.stage_key = entry.stage_key;
         candidate.stage_order = entry.stage_order;
@@ -314,16 +374,24 @@ std::vector<ItemAssignment> allocate(const Project& work, const std::vector<cons
 
     for (const Staff* member : ordered) {
         // 保留既有周预算与稳定顺序；每项投入再受该工序 S_eff 周产能上限约束。
-        int budget = points_from_capacity(capacity_permille(*member, staff_specialty(*member)));
+        // DEC-STAFF-011：周预算按员工主专业的主辅组合计算，工作项侧按该工作项主辅组合单独封顶。
+        const std::string specialty = staff_specialty(*member);
+        int budget = points_from_capacity(capacity_permille(*member, specialty));
         budget = budget * team_permille / 1000;
         if (work.supervisor_staff_id && *work.supervisor_staff_id == member->id) {
-            budget = budget / 2;
+            budget = budget * kSupervisorExecutionRetentionPermille / 1000;
         }
+        // DEC-STAFF-010：八特性只折算本周预算，不突破工序能力上限（weekly_cap）。
+        // 监督兼任减免与团队系数先算完再乘特性，避免把折算成整数误差。
+        budget = budget * talent_effects::capacity_permille(member->talent_type) / 1000;
+        // DEC-STAFF-011：疲劳黄灯再降 10%；红灯由结算过滤，这里兜底为 0。
+        budget = budget * condition_capacity_permille(*member) / 1000;
         for (const auto& candidate : candidates) {
             if (budget <= 0) break;
             const int available = remaining[candidate.item_id];
             if (available <= 0) continue;
-            const int weekly_cap = points_from_capacity(capacity_permille(*member, candidate.ability));
+            const int weekly_cap = points_from_capacity(
+                capacity_permille(*member, candidate.ability, candidate.secondary_ability));
             const int committed = std::min({budget, available, weekly_cap});
             if (committed <= 0) continue;
             // 职业资格只折算产出，不折算投入：协力花同样的时间，只交付 80% 的点数。
@@ -331,7 +399,8 @@ std::vector<ItemAssignment> allocate(const Project& work, const std::vector<cons
             const int take = committed * fit_permille / 1000;
             if (take <= 0) continue;
             assignments.push_back(ItemAssignment{work.id, candidate.item_id, candidate.episode_id, candidate.stage_key,
-                                                 member->id, candidate.ability, take, committed});
+                                                 member->id, candidate.ability, candidate.secondary_ability, take,
+                                                 committed});
             remaining[candidate.item_id] -= take;
             budget -= committed;
         }
@@ -354,12 +423,14 @@ std::array<int, kDimensionCount> dimension_weights(const std::string& stage_key,
         case 4: set("art", 600); set("direction", 400); break;
         case 5: set("sound", 800); set("art", 200); break;
         default:
+            // 公共层没有阶段顺序，用主能力推断质量展示维度（DEC-STAFF-011 七维）。
             if (ability == "planning") set("story", 1000);
             else if (ability == "direction") set("direction", 1000);
-            else if (ability == "drawing") set("drawing", 1000);
+            else if (ability == "original_art") set("drawing", 1000);
             else if (ability == "animation") set("animation", 1000);
-            else if (ability == "management") set("direction", 1000);
-            else if (ability == "postproduction") set("sound", 1000);
+            else if (ability == "coordination") set("direction", 1000);
+            else if (ability == "photography") set("art", 1000);
+            else if (ability == "sound") set("sound", 1000);
             break;
     }
     return weights;
@@ -480,10 +551,17 @@ bool apply_staff_effect(Staff& staff, const std::string& target, int value) {
 
 ProductionResult apply_production(WorkItem& item, const Staff& staff, int points, bool hands_over,
                                   std::uint32_t seed, int week, const std::string& stage_key,
-                                  const std::array<int, kDimensionCount>& caps) {
+                                  const std::array<int, kDimensionCount>& caps,
+                                  const talent_effects::Context& talent_ctx,
+                                  int handover_relief_permille) {
     ProductionResult result;
     int effective = points;
-    if (hands_over) effective = points * (1000 - kHandoverLoss) / 1000;
+    if (hands_over) {
+        // DEC-STAFF-010：监督/接手人的团队特性减免磨合，但至少保留一半原始损失。
+        const int relief = std::min(std::max(handover_relief_permille, 0), 500);
+        const int loss_permille = kHandoverLossPermille * (1000 - relief) / 1000;
+        effective = points * (1000 - loss_permille) / 1000;
+    }
     const int gain = std::min(std::max(effective, 0), item.remaining());
     if (gain <= 0) return result;
 
@@ -491,7 +569,7 @@ ProductionResult apply_production(WorkItem& item, const Staff& staff, int points
     // 贡献账本：Q_base 需要"谁做的、什么水准、做了多少点"。
     // Q_inhouse 只统计职业对口的主责核心员工；非对口核心员工、临时员工与外部供应商
     // 统一进 external 桶，走 Q_ext_cap 木桶：能推进度，但拉不动主责质量上限。
-    const int ability_centi = effective_ability_centi(staff, item.ability);
+    const int ability_centi = effective_ability_centi(staff, item.ability, item.secondary_ability);
     if (staff.employment == "temporary" || !profession_map::is_primary(item.key, staff.role, item.ability)) {
         item.external_points += gain;
         item.external_quality_milli_sum += static_cast<std::int64_t>(gain) * ability_centi * 10;
@@ -524,7 +602,12 @@ ProductionResult apply_production(WorkItem& item, const Staff& staff, int points
     const int dim = weighted_dimension(weights, roll);
     if (dim < 0) return result;
 
-    const int sample = quality_sample(staff, item.ability, seed, week, purpose, dim);
+    // DEC-STAFF-010：特性质量增量与下限作用在样本上，不改投入点数与随机坐标。
+    const int sample_raw = quality_sample(staff, item.ability, item.secondary_ability, seed, week, purpose, dim)
+                           + talent_effects::quality_delta(staff.talent_type, talent_ctx, staff.role)
+                           + condition_quality_delta(staff);
+    const int sample = clamp(std::max(sample_raw, talent_effects::quality_floor(staff.talent_type)),
+                             0, kQualityMax);
     if (!item_exposed(item)) {
         // 首次接触：整项基准 = 本次样本（逐维受依赖上限约束）
         for (int i = 0; i < kDimensionCount; ++i) {
@@ -558,36 +641,6 @@ std::array<int, kDimensionCount> quality_caps(const Project& work, const WorkIte
     return caps;
 }
 
-bool is_supervisor(const std::string& role) {
-    return role == "director" || role == "animation_director" || role == "production_manager" ||
-           role == "监督";
-}
-
-bool can_supervise(const Staff& staff, bool appointed) {
-    if (is_supervisor(staff.role)) return true;
-    const bool transfer_role = staff.role == "演出" || staff.role == "作画" || staff.role == "脚本" ||
-                               staff.role == "key_animator" || staff.role == "scriptwriter";
-    if (!transfer_role) return false;
-    if (appointed) return true;
-    return ability_value(staff, "direction") >= kSupervisorDirectionThreshold &&
-           ability_value(staff, "management") >= kSupervisorManagementThreshold;
-}
-
-bool hands_over_item(int prior_work_done, int work_total, bool prior_contributed, const Staff& staff,
-                     bool appointed) {
-    if (can_supervise(staff, appointed)) return false; // 监督人员走团队级判定
-    if (prior_work_done <= 0) return false;         // 本周开始前未开工：不算接手
-    if (prior_work_done >= work_total) return false; // 已完成：分配不到
-    return !prior_contributed;
-}
-
-bool supervisor_switched(const Staff& staff, const std::string& work_id, bool appointed) {
-    if (!can_supervise(staff, appointed)) return false;
-    // 从未参与过任何项目不算"切换"；只有确实从别的项目转过来才产生团队级磨合。
-    if (!staff.last_participation) return false;
-    return staff.last_participation->work_id != work_id;
-}
-
 int supervisor_switch_penalty(int points) { return points * kSupervisorSwitchLoss / 1000; }
 
 int team_capacity_permille(bool supervisor_switched_in) {
@@ -611,36 +664,104 @@ namespace {
 
 }  // namespace
 
-int supervisor_ability_centi(const Staff& staff) {
-    const auto ability = [&staff](const std::string& name) {
-        const int index = ability_index(name);
-        return index < 0 ? 0 : staff.abilities[static_cast<std::size_t>(index)];
-    };
-    const int direction = ability("direction");
-    const int management = ability("management");
-    const std::string role = staff.role;
-    // 天然监督系（监督/演出/导演）：直接看统筹与演出
-    if (role == "监督" || role == "演出" || role == "director") {
-        return 70 * direction + 30 * management;   // 已是百分之一分精度
-    }
-    // 转任系（作画/脚本/美术及其英文岗位）：补上本职业主能力
-    const int primary = role == "作画" || role == "key_animator" || role == "animator" ||
-                                role == "animation_director"
-                            ? ability("drawing")
-                            : role == "脚本" || role == "scriptwriter" ? ability("planning")
-                                                                       : ability("drawing");
-    return 50 * direction + 25 * management + 25 * primary;
+int supervisor_ability_centi(const Staff& staff) { return composite_s_centi(staff); }
+
+int effective_ability_centi(const Staff& staff, const std::string& primary, const std::string& secondary) {
+    return effective_ability_centi_impl(staff, primary, secondary);
 }
 
-int effective_ability_centi(const Staff& staff, const std::string& ability) {
-    const int primary = ability_value(staff, ability) * 100;             // 百分之一分
-    int other_sum = 0;
-    for (int i = 0; i < kAbilityCount; ++i) {
-        if (kAbilities[static_cast<std::size_t>(i)] != ability) {
-            other_sum += staff.abilities[static_cast<std::size_t>(i)] * 100;
-        }
+// 综合 S：七维降序后按 60/24/16 三梯队加权，梯队内等权。
+// 取整用四舍五入到百分之一分，避免 0.01 的截断误差在阈值边界上变成"差一点不合格"。
+int composite_s_centi(const Staff& staff) {
+    std::array<int, kAbilityCount> sorted = staff.abilities;
+    std::sort(sorted.begin(), sorted.end(), std::greater<int>());
+    const auto tier_sum = [&sorted](int begin, int end) {
+        int sum = 0;
+        for (int i = begin; i < end; ++i) sum += sorted[static_cast<std::size_t>(i)];
+        return sum;
+    };
+    // 千分比内部计算：梯队均值 × 梯队权重，最后统一回到百分之一分。
+    const std::int64_t top3 = static_cast<std::int64_t>(tier_sum(0, 3)) * kSTop3Permille / 3;
+    const std::int64_t middle = static_cast<std::int64_t>(tier_sum(3, 5)) * kSMiddlePermille / 2;
+    const std::int64_t tail = static_cast<std::int64_t>(tier_sum(5, 7)) * kSTailPermille / 2;
+    const std::int64_t total = (top3 + middle + tail) * 100 / 1000;   // 0..10000 的百分之一分
+    return static_cast<int>(std::clamp<std::int64_t>(total, 0, 10000));
+}
+
+int composite_s(const Staff& staff) { return composite_s_centi(staff) / 100; }
+
+ProjectType project_type_from_scale(const std::string& scale) {
+    if (scale == "short") return ProjectType::short_film;
+    if (scale == "ova") return ProjectType::ova;
+    if (scale == "movie") return ProjectType::movie;
+    return ProjectType::tv;
+}
+
+int project_size_bucket(int workload_scale_permille) {
+    if (workload_scale_permille < 900) return 0;
+    if (workload_scale_permille <= 1100) return 1;
+    return 2;
+}
+
+// 监督准入矩阵（千分比自 S）：[M7_TEMP] 候选值，M7 标定只改这张表。
+// 设计基线只冻结"小规模短篇有低门槛、小规模 OVA 无 S 门槛"，具体数值待标定。
+int supervisor_threshold_centi(ProjectType type, int size) {
+    static constexpr int kMatrix[4][3] = {
+        // 小   中   大
+        {25, 40, 50},   // 短篇
+        {0, 45, 55},    // OVA
+        {45, 55, 65},   // TV
+        {50, 62, 72},   // 剧场版
+    };
+    const int row = std::clamp(static_cast<int>(type), 0, 3);
+    const int column = std::clamp(size, 0, 2);
+    return kMatrix[row][column] * 100;
+}
+
+int supervisor_transfer_threshold_centi() { return kSupervisorTransferS * 100; }
+
+bool is_supervisor_role(const std::string& role) {
+    return role == "监督" || role == "director" || role == "animation_director" || role == "production_manager";
+}
+
+bool has_supervisor_channel(const Staff& staff) {
+    if (is_supervisor_role(staff.role)) return true;
+    // 演出可不转职监督短篇/OVA（项目类型另由 can_supervise_project 校验）。
+    if (staff.role == "演出") return true;
+    // 其余六职业：达到转职 S 门槛即视为已完成转职（runtime 在分配时落职业变更）。
+    return composite_s_centi(staff) >= supervisor_transfer_threshold_centi();
+}
+
+bool can_supervise_project(const Staff& staff, ProjectType type, int size) {
+    if (!has_supervisor_channel(staff)) return false;
+    // 监督职业仍须过矩阵；演出通道只覆盖短篇/OVA。
+    if (!is_supervisor_role(staff.role) && staff.role == "演出" &&
+        type != ProjectType::short_film && type != ProjectType::ova) {
+        return false;
     }
-    return (85 * primary + 3 * other_sum) / 100;
+    return composite_s_centi(staff) >= supervisor_threshold_centi(type, size);
+}
+
+bool can_supervise(const Staff& staff, bool appointed) {
+    // 兼容入口：不知道具体项目时按"是否有监督职业通道"判断。
+    // 项目级准入必须使用 can_supervise_project；appointed 仅表示已在任，不参与判断。
+    (void)appointed;
+    return has_supervisor_channel(staff);
+}
+
+bool hands_over_item(int prior_work_done, int work_total, bool prior_contributed, const Staff& staff,
+                     bool appointed) {
+    if (is_supervisor_role(staff.role) || appointed) return false; // 监督人员走团队级判定
+    if (prior_work_done <= 0) return false;         // 本周开始前未开工：不算接手
+    if (prior_work_done >= work_total) return false; // 已完成：分配不到
+    return !prior_contributed;
+}
+
+bool supervisor_switched(const Staff& staff, const std::string& work_id, bool appointed) {
+    if (!is_supervisor_role(staff.role) && !appointed) return false;
+    // 从未参与过任何项目不算"切换"；只有确实从别的项目转过来才产生团队级磨合。
+    if (!staff.last_participation) return false;
+    return staff.last_participation->work_id != work_id;
 }
 
 int item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli) {

@@ -16,7 +16,7 @@ import {
   type V4WorkSource,
 } from './gameV4'
 
-export const V4_ABILITIES = ['planning', 'direction', 'drawing', 'animation', 'management', 'postproduction'] as const
+export const V4_ABILITIES = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination'] as const
 export const V4_STAGES = ['content_design', 'storyboard_key_animation', 'animation', 'art_visual', 'photography_editing', 'sound_delivery'] as const
 export const V4_FACILITY_EXPANSION_MAX_LEVEL = 6
 export const V4_FACILITY_EXPANSION_CAPACITIES = [4, 8, 12, 16, 20, 24, 30] as const
@@ -81,6 +81,10 @@ export interface V4Staff {
   signing_fee: number
   fatigue: number
   morale: number
+  rest_until_week: number
+  dispatch_until_week: number
+  dispatch_ability: string
+  release_after_week: number | null
   departure_warning: boolean
   assignment_work_id: string | null
   last_participation: V4Participation | null
@@ -110,9 +114,15 @@ export interface V4WeekReport {
 export interface V4WorkItem {
   id: string
   key: string
+  /** 主能力；M0 §14.20 保留原字段名。 */
   ability: V4Ability
+  /** 辅助能力；null 表示该工序确实没有合理辅能力。 */
+  secondary_ability: V4Ability | null
   work_total: number
   work_done: number
+  /** 专项打磨：完成 100% 后的额外有效工时与有效周数，正常完成度语义不变。 */
+  polish_work_done: number
+  polish_weeks: number
   deliver_at: number
   deps: string[]
   is_gate: boolean
@@ -129,7 +139,8 @@ export interface V4WorkItem {
 }
 
 export type V4PersistedWorkItem = V4WorkItem & Required<Pick<V4WorkItem,
-  'outsourceable' | 'quality_weight_permille' | 'core_aesthetic' | 'in_house_points' | 'in_house_ability_centi_sum'
+  'secondary_ability' | 'polish_work_done' | 'polish_weeks'
+  | 'outsourceable' | 'quality_weight_permille' | 'core_aesthetic' | 'in_house_points' | 'in_house_ability_centi_sum'
   | 'external_points' | 'external_quality_milli_sum' | 'external_min_quality'>>
 
 export interface V4EpisodeStage {
@@ -450,11 +461,16 @@ const isV4TemporaryContract = (value: unknown): value is V4TemporaryContract => 
 export const isV4Staff = (value: unknown): value is V4Staff => {
   if (!exactFields(value,
     ['id', 'name', 'role', 'employment', 'abilities', 'experience', 'potential', 'revealed_potential', 'talent_type',
-      'weekly_salary', 'signing_fee', 'fatigue', 'morale', 'departure_warning', 'assignment_work_id', 'last_participation', 'temporary_contract'])
+      'weekly_salary', 'signing_fee', 'fatigue', 'morale', 'rest_until_week', 'dispatch_until_week', 'dispatch_ability',
+      'release_after_week', 'departure_warning', 'assignment_work_id', 'last_participation', 'temporary_contract'])
     || !isText(value.id) || !isText(value.name) || !isText(value.role) || !choice(value.employment, ['core', 'temporary'])
     || !scores(value.abilities) || !experienceScores(value.experience) || !scores(value.potential) || !flags(value.revealed_potential)
     || !isText(value.talent_type) || !integer(value.weekly_salary, 1) || !integer(value.signing_fee)
-    || !integer(value.fatigue, 0, 100) || !integer(value.morale, 0, 100) || typeof value.departure_warning !== 'boolean'
+    || !integer(value.fatigue, 0, 100) || !integer(value.morale, 0, 100) || !integer(value.rest_until_week, 0)
+    || !integer(value.dispatch_until_week, 0) || typeof value.dispatch_ability !== 'string'
+    || !(value.release_after_week === null || integer(value.release_after_week, 0, 520))
+    || (value.dispatch_until_week > 0 && !choice(value.dispatch_ability, V4_ABILITIES))
+    || typeof value.departure_warning !== 'boolean'
     || !nullableText(value.assignment_work_id) || (value.last_participation !== null && !isV4Participation(value.last_participation))
     || (value.temporary_contract !== null && !isV4TemporaryContract(value.temporary_contract))) return false
   const staff = value as unknown as V4Staff
@@ -478,10 +494,16 @@ export const isV4WeekReport = (value: unknown): value is V4WeekReport => isRecor
   && integer(value.week, 0, 520) && arrayOf(value.staff, isV4StaffWeekReport)
 
 const isV4WorkItem = (value: unknown): value is V4PersistedWorkItem => exactFields(value,
-  ['id', 'key', 'ability', 'work_total', 'work_done', 'deliver_at', 'deps', 'is_gate', 'outsourceable',
+  ['id', 'key', 'ability', 'secondary_ability', 'work_total', 'work_done', 'polish_work_done', 'polish_weeks',
+    'deliver_at', 'deps', 'is_gate', 'outsourceable',
     'quality_weight_permille', 'core_aesthetic', 'in_house_points', 'in_house_ability_centi_sum', 'external_points',
     'external_quality_milli_sum', 'external_min_quality', 'quality', 'contributors'])
   && isText(value.id) && isText(value.key) && choice(value.ability, V4_ABILITIES)
+  && (value.secondary_ability === null
+    || (choice(value.secondary_ability, V4_ABILITIES) && value.secondary_ability !== value.ability))
+  && integer(value.polish_work_done, 0) && integer(value.polish_weeks, 0)
+  && ((value.work_done as number) === value.work_total
+    || (value.polish_work_done === 0 && value.polish_weeks === 0))
   && integer(value.work_total, 1) && integer(value.work_done, 0, value.work_total as number) && integer(value.deliver_at, 1, 1000)
   && arrayOf(value.deps, isText) && typeof value.is_gate === 'boolean' && typeof value.outsourceable === 'boolean'
   && integer(value.quality_weight_permille, 0, 1000) && typeof value.core_aesthetic === 'boolean'

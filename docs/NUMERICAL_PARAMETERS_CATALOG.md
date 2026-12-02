@@ -84,15 +84,16 @@
 
 ### 3.2 职业适配和监督资格
 
-**M5 当前接入假设（ASSUMPTION，2026-11-28）**：创始员工六维潜力统一为 `min(100, 当前能力 + 15)`，避免开局即触顶；该值仅用于让成长链路可运行，不代表正式创始人优势或潜力分布。标定后可改生成函数与初始化测试回退，现有员工存档不做自动迁移。
+**M5 当前接入假设（ASSUMPTION，2026-11-28）**：创始员工七维潜力统一为 `min(100, 当前能力 + 15)`，避免开局即触顶；该值仅用于让成长链路可运行，不代表正式创始人优势或潜力分布。标定后可改生成函数与初始化测试回退，现有员工存档不做自动迁移。
 
 - 各工作项的主责职业映射表。**待细化**。
 - 各工作项的协力职业映射表。**待细化**。
 - 主责职业对产能的适配系数。**已确认锚点：100%**；其余配套公式待标定。
-- 协力职业对产能的适配系数。**已确认锚点：60%**。
+- 协力职业对产能的适配系数。**已确认锚点：80%**（DEC-STAFF-011 口径；只折算产出，不折算投入的点数）。
 - 不具备职业资格时的参与限制。**规则边界已确认，具体映射待细化**。
-- 六项专业能力分别对工作量、质量和监督统筹的贡献函数。**待标定**。
-- 监督岗位所需的 direction、management 资格阈值（适用于演出/作画/脚本职业；监督职业天然具备资格）。**待标定**。
+- 七维能力分别对工作量、质量和监督统筹的贡献函数。**待标定**。
+- 工作项有效能力的主辅权重。**已确认**：有辅能力 80/20，无辅能力「主能力 85% + 其余六维均值 15%」（DEC-STAFF-011）。辅能力不得等于主能力。
+- 监督资格不再用「direction/management 双阈值」，改为**职业通道 + 项目类型×规模 S 矩阵**（DEC-STAFF-011）。通道为监督职业、演出（只覆盖短篇/OVA）、综合 S ≥ 60 转岗候选；矩阵 S 门槛（小/中/大＝工作量规模 `[M7_TEMP]` 临时参考）：短篇 25/40/50、OVA 0/45/55、TV 45/55/65、剧场版 50/62/72。**矩阵数值待 M7 标定**，改值只改 `supervisor_threshold_centi` 的一张表。
 - 主责与协力的质量贡献基准、协力质量上限及按实际完成工作量加权的参数。**待标定**。
 - 监督统筹占用员工本周精力的比例。**待标定**。
 - 监督剩余精力折算为本项目普通工作项产能的方式。**待标定**。
@@ -113,15 +114,17 @@
 | 数值项 | 需要确定的内容 | 状态 | 决定前应查阅 |
 |---|---|---|---|
 | 主责经验系数 | 有效主责产出对应的经验倍率 | **已确认**：100% | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 协力经验系数 | 有效协力产出对应的经验倍率 | **已确认**：60% | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 协力经验系数 | 有效协力产出对应的经验倍率 | **已确认**：75%（旧 60% 已由 DEC-STAFF-011 废止） | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 辅能力经验系数 | 工作项辅能力这一路拿到的经验倍率 | **已确认**：主责经验的 28%（DEC-STAFF-011）；协力侧的辅能力按协力经验再乘 28% | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 统筹经验加算 | 主责带有效协力、或监督实际履职时额外结算的经验 | **规则已确认**：落到 `coordination`，按主责 1.0 EXP/周；监督履职不再另发 `direction` 经验 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 外派经验系数 | 外派实际参与工作带来的对应能力经验 | **临时参考**：常规产出的 50% | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 基础经验增量 | 每点有效产出或每周工作如何转化为经验 | **首版候选接入**：每个有正产出的活跃制作周主责 1.0 EXP、协力 0.6 EXP；内部以 0.1 EXP 整数存储；仍待 M7 标定 | [DECISION_LOG](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 基础经验增量 | 每点有效产出或每周工作如何转化为经验 | **首版候选接入**：每个有正产出的活跃制作周主责 1.0 EXP、协力 0.75 EXP；内部以 0.1 EXP 整数存储；仍待 M7 标定 | [DECISION_LOG](DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 能力升级阈值 | 不同能力值升 1 点分别需要多少经验 | **首版候选接入**：能力 <30 为 1.0 EXP；30–59 为 1.0→1.6；60–74 为 3.5→6.5；75–89 为 10→20；90–99 为 25→45（整数插值，单位 EXP） | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 分段成长曲线 | 新手、骨干、大师阶段的经验成本函数 | **已确认分段方向**：低于 40、40–69、70 及以上；首版按 #54 的 520 周候选成本接入，边界取 30/60/75/90，仍待 M7 标定 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 经验溢出处理 | 一周跨越多个升级阈值时的经验扣除和剩余经验 | **规则已确认**；整数和舍入细节待细化 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 潜力揭示节奏 | 完整交付作品数、接近潜力上限时的揭示条件 | **方向已确认**：完整交付 1–2 部作品可逐步揭示；当前假设为周结算 `potential - ability ≤ 5` 时揭示，非中止/非强制完整交付每名实际核心贡献者（含监督）再揭示一维，按能力数组顺序取首个未揭示维度；跨作品计数尚未实现 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 带新加速 | 带新加速型特性对新人的经验倍率 | **临时参考**：135% | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
-| 监督专项经验 | 实际履职带来的 direction、management 经验 | **规则已确认**：项目实际正产出且监督为核心员工时获得；当前按主责 1.0 EXP/周接入，空挂不成长，倍率待标定 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 监督专项经验 | 实际履职带来的经验 | **规则已确认**：项目实际正产出且监督为核心员工时获得，落到 `coordination`；当前按主责 1.0 EXP/周接入，空挂不成长，倍率待标定 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 成长触顶后的处理 | 单项能力触顶是否停止累计经验、其他能力是否继续成长 | **规则已确认**；实现细节核验 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 老搭档磨合减免 | 共同成功交付 A 级以上作品的关键主创带来的减免值 | **待标定**；受普通磨合总减免上限约束 | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#57 加班/状态](https://github.com/zhengmin486/anime-production-committee/issues/57) |
 | 代表作履历背书 | A/S 级委员会作品署名对谈判或伙伴匹配的权重 | **待标定** | [DECISION_LOG](DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60) |
@@ -825,7 +828,7 @@
 | 财务收益 | 再加 `floor(net_change / opening_funds × 10)`，封顶 10 | 期初资金≤0 且正收益时直接满分；整除/余数实现避免大额溢出 |
 | 财务损失 | 扣 `floor(loss / opening_funds × 10)`，最低 0 | 期初资金≤0 且净损失时为 0 |
 | 影响分 | `5 + min(5, reputation_tier) + min(5, ceil(completed_projects / 4))` | 0..15；声望档位沿用现有 T0–T7 阈值 |
-| 团队能力分 | `floor(average_ability × 10 / 100)` | 0..10；平均能力为当前核心员工六维能力算术平均向下取整 |
+| 团队能力分 | `floor(average_ability × 10 / 100)` | 0..10；平均能力为当前核心员工七维能力算术平均向下取整 |
 | 团队成熟分 | `min(5, ceil(floor(current_experience / core_count) / 200))` | 0..5；无核心员工为 0；current_experience 不是终身经验 |
 | 基础结局 | ≥56 S、≥48 A、≥36 B、≥24 C、否则 D | ASSUMPTION；破产强制 base_ending=D |
 | 正常完成 | `end_reason≠aborted && !forced` | 其余作品计入 unfinished_projects；company_closed 的正常交付仍算完成 |

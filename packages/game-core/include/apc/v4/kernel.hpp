@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "apc/v4/model.hpp"
+#include "apc/v4/talent_effects.hpp"
 
 namespace apc::v4::kernel {
 
@@ -32,14 +33,42 @@ std::uint32_t hash_text(const std::string& text);
 
 // ---- 产能 ----
 // 工序有效能力 S_eff 对应的周产能倍率，单位千分比。
-int capacity_permille(const Staff& staff, const std::string& ability);
+// DEC-STAFF-011：工作项按主能力 + 至多一个辅能力组合计算；secondary 为空时退回
+// "主能力为主、其余维度均值为辅"的旧口径，保证只有主能力的工序也能算。
+int capacity_permille(const Staff& staff, const std::string& primary, const std::string& secondary = {});
 // 产能换算为工作点：1 人周 = 70 点。
 int points_from_capacity(int capacity_permille_value);
-// 员工主专业（由岗位推导，未知岗位按最高能力兜底）
+// 员工主专业（由职业推导，未知职业按最高能力兜底）
 std::string staff_specialty(const Staff& staff);
 
-// ---- 员工成长 ----
+// ---- 综合能力 S（DEC-STAFF-011）----
+// 七维从高到低排序后按梯队加权：Top3 合计 60%、第 4–5 维 24%、最弱 2 维 16%。
+// 梯队内等权（20/20/20、12/12、8/8）。返回百分之一分精度（0..10000）。
+// S 只用于监督准入、作品质量天花板与人才评级，不进入普通工作项计算。
+int composite_s_centi(const Staff& staff);
+int composite_s(const Staff& staff);
+
+// ---- 监督资格（职业通道 × 项目类型/规模 S 门槛）----
+enum class ProjectType { short_film, ova, tv, movie };
+// 由企划 scale 字符串映射项目类型；未知值按 TV 处理（保守：门槛不低于短篇）。
+ProjectType project_type_from_scale(const std::string& scale);
+// 由 workload_scale_permille 映射规模档：0 小 / 1 中 / 2 大。
+int project_size_bucket(int workload_scale_permille);
+// 该类型 × 规模的 S 门槛（百分之一分精度）。[M7_TEMP] 候选值，标定只改这里。
+int supervisor_threshold_centi(ProjectType type, int size);
+// 转职监督的 S 门槛（百分之一分）。[M7_TEMP]
+int supervisor_transfer_threshold_centi();
+// 监督职业通道：监督无条件；演出可监督短篇/OVA；其余六职业需先转职。
+bool has_supervisor_channel(const Staff& staff);
+bool can_supervise_project(const Staff& staff, ProjectType type, int size);
+// 角色是否天然监督职业（用于磨合的团队级判定，不参与准入）。
+bool is_supervisor_role(const std::string& role);
+
+// ---- 成长 ----
+// 主责按完整基准；协力取 assistant 倍率（M7 候选 75%）。临时员工不成长由 runtime 守卫。
 int experience_for_participation(bool primary);
+// 同一工作项内辅能力的经验占比（M7 候选 28%），与主能力经验分开记账。
+int experience_for_secondary(int primary_gain);
 struct GrowthResult {
     std::array<int, kAbilityCount> experience_gain{};
     std::array<int, kAbilityCount> ability_gain{};
@@ -55,7 +84,8 @@ struct ItemAssignment {
     std::string episode_id;      // 公共制作填空串
     std::string stage_key;       // 公共制作填空串
     std::string staff_id;
-    std::string ability;         // 该工作项驱动能力
+    std::string ability;         // 该工作项主能力
+    std::string secondary_ability;  // 该工作项辅能力；空表示无
     int points = 0;              // 本周投入该工作项的点数（已受工序周产能上限约束）
     int committed = 0;           // 职业档位折算前的承诺工时；仅用于经验记账，不进产出
 };
@@ -63,7 +93,8 @@ struct ItemAssignment {
 struct ItemCandidate {
     std::string item_id;
     std::string key;             // 工作项类型键，职业资格表按此查询
-    std::string ability;         // 该工作项驱动能力（分配期用，避免重复查表）
+    std::string ability;         // 该工作项主能力（分配期用，避免重复查表）
+    std::string secondary_ability;
     std::string episode_id;
     std::string stage_key;
     int stage_order = 0;         // 公共制作为 -1
@@ -79,6 +110,11 @@ std::vector<ItemAssignment> allocate(const Project& work, const std::vector<cons
 
 // ---- 产出与质量 ----
 inline constexpr int kQualityMax = 105;
+// 接手磨合：该员工在该项产出扣 25%（结算与只读预览共用）。
+inline constexpr int kHandoverLossPermille = 250;
+// 疲劳黄灯/红灯阈值（DEC-STAFF-011）：黄灯软惩罚，红灯强制休养。
+inline constexpr int kFatigueYellow = 70;
+inline constexpr int kFatigueRed = 90;
 
 struct ProductionResult {
     int points = 0;                                  // 实际写入工作项的点数
@@ -101,9 +137,12 @@ std::array<int, kDimensionCount> quality_caps(const Project& work, const WorkIte
 // 样本只由员工能力、专业适配与该周独立随机决定；工作项记录的是样本的逐步逼近值，
 // 因此投入点数翻倍不会让质量翻倍，同一工作量也会因人和随机得到不同结果。
 // 随机坐标取 (seed, week, quality, hash(item|staff), 0)，与分派顺序、同期人数无关。
+// talent_ctx 提供八特性的质量上下文与磨合减免；空上下文表示无特性加成。
 ProductionResult apply_production(WorkItem& item, const Staff& staff, int points, bool hands_over,
                                   std::uint32_t seed, int week, const std::string& stage_key,
-                                  const std::array<int, kDimensionCount>& caps);
+                                  const std::array<int, kDimensionCount>& caps,
+                                  const talent_effects::Context& talent_ctx = {},
+                                  int handover_relief_permille = 0);
 
 // 外包协力质量：样本来自供应商 quality（不是员工能力），其余与社内同构——
 // 同一条维度权重抽取、同样的 30% 靠拢、同样的依赖上限。工作量本身仍不进质量公式。
@@ -120,7 +159,6 @@ bool apply_project_effect(Project& work, const std::string& target, const std::s
 bool apply_staff_effect(Staff& staff, const std::string& target, int value);
 
 // ---- 磨合 ----
-bool is_supervisor(const std::string& role);
 bool can_supervise(const Staff& staff, bool appointed = false);
 // 判定是否"接手他人已开工的工作"：只看本周开始前的进度与参与者，避免同周多人协作被误判。
 // prior_work_done：本周开始前该工作项已完成量；prior_contributed：本周开始前该员工是否参与过。
@@ -151,12 +189,13 @@ AggregatedQuality aggregate_work(const Project& work);
 // supervisor 为项目在任监督，null 时 S_sup 记 0（不产生奖励）。
 // 返回千分之一分精度；上限 105000（105 分），对接 quality_factor(105)=1040‰。
 int final_quality_milli(const Project& work, const Staff* supervisor);
-// 监督能力 S_sup（百分之一分精度）：天然监督系 70/30，转任系 50/25/25。
+// 监督综合能力（百分之一分精度）。DEC-STAFF-011 起直接使用七维综合 S，
+// 不再用 direction/management 双门槛加权。
 int supervisor_ability_centi(const Staff& staff);
 
-// 工序有效能力 S_eff（百分之一分精度，DEC-STAFF-008）：
-// floor((85*S_primary + 3*Σ其他五维)/100)，不做中间截断。
-int effective_ability_centi(const Staff& staff, const std::string& ability);
+// 工序有效能力 S_eff（百分之一分精度，DEC-STAFF-011）：
+// 有辅能力时 800×主能力 + 200×辅能力；无辅能力时退回 850×主能力 + 150×其余均值。
+int effective_ability_centi(const Staff& staff, const std::string& primary, const std::string& secondary = {});
 
 // 工作项最终质量 Q_item（千分之一分），按 DEC-STAFF-008 的四段修型：
 // Q_base（贡献加权）→ Q_sup（监督修型）→ Q_cap（主责上限）→ Q_ext_cap（协力木桶）取最小。

@@ -82,6 +82,8 @@
       "abilities",
       "assignment_work_id",
       "departure_warning",
+      "dispatch_ability",
+      "dispatch_until_week",
       "employment",
       "experience",
       "fatigue",
@@ -90,6 +92,8 @@
       "morale",
       "name",
       "potential",
+      "release_after_week",
+      "rest_until_week",
       "revealed_potential",
       "role",
       "signing_fee",
@@ -782,9 +786,9 @@
       "team"
     ],
     "state.archive.company_result.best_work.team[]": [
-      "id",
-      "name",
-      "role"
+      "abilities",
+      "employment",
+      "is_supervisor"
     ],
     "state.archive.company_result.commercial": [
       "company_revenue",
@@ -836,27 +840,30 @@
     ],
     "state.archive.company_result.team.core_members[].abilities": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "state.archive.company_result.team.core_members[].experience": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "state.archive.company_result.team.core_members[].revealed_potential": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "state.archive.series[]": [
       "ip_id",
@@ -914,7 +921,9 @@
     ],
     "state.archive.works[].episodes[]": [
       "id",
-      "quality"
+      "quality",
+      "external_coverage_permille",
+      "grade_cap"
     ],
     "state.archive.works[].episodes[].quality": [
       "dims",
@@ -935,9 +944,9 @@
       "spend"
     ],
     "state.archive.works[].team[]": [
-      "id",
-      "name",
-      "role"
+      "abilities",
+      "employment",
+      "is_supervisor"
     ],
     "state.archive.works[].finance_summary": [
       "bd_revenue",
@@ -1128,9 +1137,9 @@
       "team"
     ],
     "result.best_work.team[]": [
-      "id",
-      "name",
-      "role"
+      "abilities",
+      "employment",
+      "is_supervisor"
     ],
     "result.commercial": [
       "company_revenue",
@@ -1182,31 +1191,34 @@
     ],
     "result.team.core_members[].abilities": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "result.team.core_members[].experience": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "result.team.core_members[].revealed_potential": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ]
   },
   "paths": {
-        "report": [
+    "report": [
       "events",
       "funds",
       "outsourcing",
@@ -1499,6 +1511,8 @@
       "abilities",
       "assignment_work_id",
       "departure_warning",
+      "dispatch_ability",
+      "dispatch_until_week",
       "employment",
       "experience",
       "fatigue",
@@ -1507,6 +1521,8 @@
       "morale",
       "name",
       "potential",
+      "release_after_week",
+      "rest_until_week",
       "revealed_potential",
       "role",
       "signing_fee",
@@ -1516,35 +1532,39 @@
     ],
     "state.staff[].abilities": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "state.staff[].experience": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "state.staff[].potential": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "state.staff[].revealed_potential": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "state.staff[].temporary_contract": [
       "end_week",
@@ -1587,7 +1607,10 @@
       "items"
     ],
     "state.works[].contributor_snapshots[]": [
+      "abilities",
+      "employment",
       "id",
+      "is_supervisor",
       "name",
       "role"
     ],
@@ -1606,8 +1629,11 @@
       "is_gate",
       "key",
       "outsourceable",
+      "polish_weeks",
+      "polish_work_done",
       "quality",
       "quality_weight_permille",
+      "secondary_ability",
       "work_done",
       "work_total"
     ],
@@ -1643,8 +1669,11 @@
       "is_gate",
       "key",
       "outsourceable",
+      "polish_weeks",
+      "polish_work_done",
       "quality",
       "quality_weight_permille",
+      "secondary_ability",
       "work_done",
       "work_total"
     ],
@@ -1673,20 +1702,22 @@
       "since_sr",
       "since_ssr"
     ],
-        "state.recruitment.free_pool[]": [
+    "state.recruitment.free_pool[]": [
       "expires_week",
       "origin",
       "staff"
     ],
-"state.recruitment.pool[]": [
+    "state.recruitment.pool[]": [
       "expires_week",
       "origin",
       "staff"
     ],
-        "state.recruitment.free_pool[].staff": [
+    "state.recruitment.free_pool[].staff": [
       "abilities",
       "assignment_work_id",
       "departure_warning",
+      "dispatch_ability",
+      "dispatch_until_week",
       "employment",
       "experience",
       "fatigue",
@@ -1695,6 +1726,8 @@
       "morale",
       "name",
       "potential",
+      "release_after_week",
+      "rest_until_week",
       "revealed_potential",
       "role",
       "signing_fee",
@@ -1702,10 +1735,12 @@
       "temporary_contract",
       "weekly_salary"
     ],
-"state.recruitment.pool[].staff": [
+    "state.recruitment.pool[].staff": [
       "abilities",
       "assignment_work_id",
       "departure_warning",
+      "dispatch_ability",
+      "dispatch_until_week",
       "employment",
       "experience",
       "fatigue",
@@ -1714,6 +1749,8 @@
       "morale",
       "name",
       "potential",
+      "release_after_week",
+      "rest_until_week",
       "revealed_potential",
       "role",
       "signing_fee",
@@ -1721,69 +1758,113 @@
       "temporary_contract",
       "weekly_salary"
     ],
-        "state.recruitment.free_pool[].staff.abilities": [
+    "state.recruitment.free_pool[].staff.abilities": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
-"state.recruitment.pool[].staff.abilities": [
+    "state.recruitment.pool[].staff.abilities": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
-        "state.recruitment.free_pool[].staff.experience": [
+    "state.recruitment.free_pool[].staff.experience": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
-"state.recruitment.pool[].staff.experience": [
+    "state.recruitment.pool[].staff.experience": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
-        "state.recruitment.free_pool[].staff.potential": [
+    "state.recruitment.free_pool[].staff.potential": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
-"state.recruitment.pool[].staff.potential": [
+    "state.recruitment.pool[].staff.potential": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
-        "state.recruitment.free_pool[].staff.revealed_potential": [
+    "state.recruitment.free_pool[].staff.revealed_potential": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
-"state.recruitment.pool[].staff.revealed_potential": [
+    "state.recruitment.pool[].staff.revealed_potential": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
+    ],
+    "state.works[].contributor_snapshots[].abilities": [
+      "animation",
+      "coordination",
+      "direction",
+      "original_art",
+      "photography",
+      "planning",
+      "sound"
+    ],
+    "state.archive.works[].team[].abilities": [
+      "animation",
+      "coordination",
+      "direction",
+      "original_art",
+      "photography",
+      "planning",
+      "sound"
+    ],
+    "state.archive.company_result.best_work.team[].abilities": [
+      "animation",
+      "coordination",
+      "direction",
+      "original_art",
+      "photography",
+      "planning",
+      "sound"
+    ],
+    "result.best_work.team[].abilities": [
+      "animation",
+      "coordination",
+      "direction",
+      "original_art",
+      "photography",
+      "planning",
+      "sound"
     ]
   },
   "receipt_keys": {
@@ -2120,10 +2201,25 @@
     "committee_refund": 0,
     "reputation_base": -35000,
     "reputation_tiers": [
-      { "min": 0, "max": 599, "percent": 10 },
-      { "min": 600, "max": 9999, "percent": 70 },
-      { "min": 10000, "max": 59999, "percent": 140 },
-      { "min": 60000, "percent": 220 }
+      {
+        "min": 0,
+        "max": 599,
+        "percent": 10
+      },
+      {
+        "min": 600,
+        "max": 9999,
+        "percent": 70
+      },
+      {
+        "min": 10000,
+        "max": 59999,
+        "percent": 140
+      },
+      {
+        "min": 60000,
+        "percent": 220
+      }
     ],
     "scale_permille": {
       "short": 350,

@@ -27,12 +27,14 @@ using Json = nlohmann::json;
 
 inline constexpr int kContractVersion = 4;
 inline constexpr int kMaxWeek = 520;
-inline constexpr int kAbilityCount = 6;
+// DEC-STAFF-011：员工能力由旧六维改为七维。作品质量仍是独立的六维展示对象，
+// 因此 kDimensionCount 保持 6，不得与员工能力混用。
+inline constexpr int kAbilityCount = 7;
 inline constexpr int kDimensionCount = 6;
 inline constexpr int kStageCount = 6;
 inline constexpr int kFacilityExpansionMaxLevel = 6;
 
-// 能力顺序与 game_rules 一致：planning/direction/drawing/animation/management/postproduction
+// 能力顺序按员工系统正式设计基线 §2：企划/演出/原画/动画/摄影/声音/统筹
 extern const std::array<const char*, kAbilityCount> kAbilities;
 // 质量维度：story/direction/drawing/animation/art/sound
 extern const std::array<const char*, kDimensionCount> kDimensions;
@@ -92,6 +94,16 @@ struct Staff {
     int64_t signing_fee = 0;    // 一次性签约费；project_fee 已由 M0 §14.6 废弃
     int fatigue = 0;
     int morale = 0;
+    // 红灯强制休养：最后一个休养周（含）。0 表示未休养。
+    // 第 W 周触发时置为 W+2，W+1/W+2 不可分配，W+3 开局恢复。
+    int rest_until_week = 0;
+    // Q2 抽象外派：dispatch_until_week 为外派所在周（0 表示未外派）。
+    // dispatch_ability 为外派工种（七维之一或空串）。两者同时有值/皆空。
+    int dispatch_until_week = 0;
+    std::string dispatch_ability;
+    // M0 §14.20：周末撤回计划。仅核心员工可设置，非空时必须等于当前周且仍归属项目；
+    // 本周照常结算，周结算后清空归属，下一周开局回到空闲池。
+    std::optional<int> release_after_week;
     bool departure_warning = false;
     std::optional<std::string> assignment_work_id;
     std::optional<Participation> last_participation;
@@ -105,9 +117,16 @@ struct Quality {
 struct WorkItem {
     std::string id;
     std::string key;
+    // 主能力（M0 §14.20 保留原字段名，语义固定为主能力）。
     std::string ability;
+    // 辅助能力：合法七维之一且不得与主能力相同；工序确实没有合理辅能力时为空。
+    std::string secondary_ability;
     int work_total = 0;
     int work_done = 0;
+    // 专项打磨：在正常完成 100% 之后投入的额外有效工时与有效打磨周数。
+    // 不改变 work_done/work_total 的 0–100% 正常完成语义；work_done<work_total 时必为 0。
+    int polish_work_done = 0;
+    int polish_weeks = 0;
     int deliver_at = 1000;
     std::vector<std::string> deps;
     bool is_gate = false;
@@ -342,6 +361,10 @@ void to_json(Json& j, const Recruitment& value);
 void from_json(const Json& j, Recruitment& value);
 void to_json(Json& j, const GameState& value);
 void from_json(const Json& j, GameState& value);
+
+// 七维能力 JSON 读取（兼容旧六维键：drawing/management/postproduction）。
+// 缺失维度记 0；只做键映射，不做校验。存档迁移与快照解析共用同一入口。
+std::array<int, kAbilityCount> ability_values_from_json(const Json& value);
 
 // ---- 查询辅助 ----
 Staff* find_staff(GameState& state, const std::string& id);

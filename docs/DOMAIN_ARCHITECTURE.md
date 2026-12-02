@@ -517,7 +517,7 @@ Company {
 
 Staff {
   id, name, role, employment: core | temporary
-  abilities{planning,direction,drawing,animation,management,postproduction}: 0..100
+  abilities{planning,direction,original_art,animation,photography,sound,coordination}: 0..100  // 七维（DEC-STAFF-011）
   experience{...}: >=0               // 各能力独立累计；仅有效实战产出获得经验
   potential{...}, revealed{...}      // 各能力独立潜力上限与揭示状态
   talent_type, traits[]
@@ -526,14 +526,15 @@ Staff {
   assignment_work_id: null | work_id      // 本周唯一归属；null = 未参与任何项目
   last_participation: null | { work_id, unit_id, week }   // 上次实际参与的单元，磨合判定用
   temporary_contract: null | { work_id, start_week, end_week } // end_week 是项目 deadline_week 的名义快照
+  release_after_week: null | int      // 周末撤回计划，值等于 company.week；周结算执行并消费
   joined_week, works_history[]
 }
 ```
 
 **概念与不变式**
 - `Staff.role` 表示八种基础职业身份之一，不表示某个项目内的监督、脚本主责或作画主责岗位。项目岗位属于项目内分工，同一员工可在不同项目承担不同岗位；具体岗位数据归项目分配/制作模型管理。
-- 六维 `abilities` 是专业能力，与职业身份分离；职业决定工作项主责/协力适配资格，能力决定对应工作的实际硬实力。工作项通过自身 `ability` 字段引用对应专业能力。
-- `experience` 按能力独立累计；只有周结算中对工作项产生有效产出（`delta_work > 0`）的核心员工获得对应能力经验。监督岗位另按实际履职累计 `direction` 与 `management` 经验。临时员工不进入长期成长体系。
+- 七维 `abilities` 是专业能力，与职业身份分离；职业决定工作项主责/协力适配资格，能力决定对应工作的实际硬实力。工作项通过自身 `ability` 字段引用对应专业能力。
+- `experience` 按能力独立累计；只有周结算中对工作项产生有效产出（`delta_work > 0`）的核心员工获得对应能力经验。监督岗位另按实际履职累计 `coordination` 经验；工作项辅能力按主责经验的 28% 另计一路。临时员工不进入长期成长体系。
 - `potential` 表示各能力独立的潜力上限，`revealed` 表示对应上限的揭示状态；综合潜力档位只用于招聘展示，不替代单项上限。
 - `employment ∈ {core, temporary}` 时均使用 `signing_fee` 与 `weekly_salary>0`；不再保留 `project_fee`。`core ⇒ temporary_contract=null`；`temporary ⇒ assignment_work_id=temporary_contract.work_id`；临时员工的签约费与周薪归属其合同项目。
 - 公司至少保留 1 名核心员工；`dismiss_staff` 不得将核心名册减到 0。
@@ -586,12 +587,12 @@ Staff {
 **规则依据：DEC-STAFF-006、DEC-STAFF-008。** 本节冻结跨模块边界，不替员工模块负责人填写职业映射与系数。
 
 - 员工的八种基础职业身份（作画、演出、脚本、摄影、监督、音乐、声优、美术；由 Staff.role 表示）决定其对每个工作项的资格档位：主责、协力或不适配。职业资格是硬门槛；不适配员工不得进入该工作项的普通产能分派。
-- 六维 abilities 只表示专业实力。通过职业资格后，工作项引用的专业能力才参与产能与质量计算；禁止使用单一 ability 同时推断职业资格和专业能力。
+- 七维 abilities 只表示专业实力。通过职业资格后，工作项引用的专业能力才参与产能与质量计算；禁止使用单一 ability 同时推断职业资格和专业能力。
 - 项目岗位与基础职业身份分离。监督是项目级统筹岗位，不是把员工 role 改成监督职业。
 - 主责/协力采用独立适配效率档位，且与疲劳、磨合分开计算。主责人数不设上限，所有具备该工作项主责硬资格的员工均计为主责；多名主责共同决定质量水平与质量上限。协力为不具备主责资格但具备协力资格的员工，正常贡献进度，并按工作项基准线拉近或稳定质量下限，但不得突破主责团队决定的质量上限。不适配者不计入正常产能与质量贡献。
 - 质量聚合不得按人数简单平均；多名主责之间的质量聚合、协力质量下限贡献及具体工作量加权方式由数值标定补齐，不能改变“协力不突破主责团队质量上限”的边界。
 - 分配读模型必须向前端提供目标工作项下的主责/协力标签；不适配者不得作为普通可分配产能展示。
-- 基础职业为监督者天然具备监督任职资格；演出、作画、脚本职业者须同时达到 direction 与 management 阈值。每个 producing 项目必须恰有一名监督（INV-27），监督当周须归属本项目。
+- 监督任职资格由「职业通道 + 项目类型×规模 S 矩阵」判定（DEC-STAFF-011）：通道为监督职业、演出（只覆盖短篇/OVA）、综合 S ≥ 60 的转岗候选；过通道后按项目类型（短篇/OVA/TV/剧场版）与工作量规模档比 S 门槛。临时员工不得任监督。每个 producing 项目必须恰有一名监督（INV-27），监督当周须归属本项目。矩阵数值是 `[M7_TEMP]` 候选值，改值只改 `supervisor_threshold_centi` 的一张表。
 - 监督资格只在任职/分配时校验；任职生效后，不因员工后续状态或属性波动而被动撤销。任何人员调整均不得使 producing 项目失去监督。
 - 主动解雇、调离或外派监督必须先以原子 Swap/Replace 指定合格替补；替补仅限同项目员工或公司空闲员工，不得从其他项目强行抽调。无合格替补时原监督关键岗位锁定至项目完结/中止。
 - 被动离岗时，先由该项目内能力最高的合格员工临时代理，其次从公司空闲员工中选择；不跨项目抽调。代理触发交接与代理效率修正，不改变职业身份。候选能力并列时按稳定员工 ID 顺序选择。无替补则项目进入监督缺位停工，本周不推进制作进度。

@@ -15,34 +15,44 @@
 //   in_house_ability_centi_sum / external_points / external_quality_milli_sum / external_min_quality
 
 export const ABILITIES = Object.freeze([
-  'planning', 'direction', 'drawing', 'animation', 'management', 'postproduction',
+  'planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination',
 ])
 
 const floorDiv = (a, b) => Math.floor(a / b)
 
-// 工序有效能力 S_eff：floor((85×主能力 + 3×Σ其余五维)/100)，输入为整数分，输出 centi。
-export function effectiveAbilityCenti(staff, ability) {
-  const primary = (staff.abilities[ability] ?? 0) * 100
-  let otherSum = 0
-  for (const name of ABILITIES) {
-    if (name === ability) continue
-    otherSum += (staff.abilities[name] ?? 0) * 100
+// 工序有效能力 S_eff（DEC-STAFF-011，输入整数分，输出 centi）：
+//   有辅能力：floor((800×主 + 200×辅)/1000)
+//   无辅能力：floor((850×主 + 150×其余维度均值)/1000)
+export function effectiveAbilityCenti(staff, primary, secondary) {
+  const primaryValue = (staff.abilities[primary] ?? 0) * 100
+  if (secondary && secondary !== primary) {
+    const secondaryValue = (staff.abilities[secondary] ?? 0) * 100
+    return floorDiv(800 * primaryValue + 200 * secondaryValue, 1000)
   }
-  return floorDiv(85 * primary + 3 * otherSum, 100)
+  let otherSum = 0
+  let otherCount = 0
+  for (const name of ABILITIES) {
+    if (name === primary) continue
+    otherSum += staff.abilities[name] ?? 0
+    otherCount += 1
+  }
+  const otherMean = Math.floor(otherSum / Math.max(otherCount, 1))
+  return floorDiv(850 * primaryValue + 150 * otherMean * 100, 1000)
 }
 
-// 监督能力 S_sup：天然监督系 70/30，转任系 50/25/25。
+// 综合 S（DEC-STAFF-011）：七维降序后按 Top3 60% / 第 4–5 维 24% / 最弱 2 维 16% 加权，
+// 梯队内等权。返回百分之一分精度。
+export function compositeSCenti(staff) {
+  const sorted = ABILITIES.map((name) => staff.abilities[name] ?? 0).sort((a, b) => b - a)
+  const top3 = floorDiv((sorted[0] + sorted[1] + sorted[2]) * 600, 3)
+  const middle = floorDiv((sorted[3] + sorted[4]) * 240, 2)
+  const tail = floorDiv((sorted[5] + sorted[6]) * 160, 2)
+  return Math.max(0, Math.min(10000, floorDiv((top3 + middle + tail) * 100, 1000)))
+}
+
+// 监督能力 S_sup（centi）：直接取综合 S，不再按 direction/management 加权。
 export function supervisorAbilityCenti(staff) {
-  const direction = staff.abilities.direction ?? 0
-  const management = staff.abilities.management ?? 0
-  if (staff.role === '监督' || staff.role === '演出' || staff.role === 'director') {
-    return 70 * direction + 30 * management
-  }
-  const primaryAbility =
-    ['作画', 'key_animator', 'animator', 'animation_director'].includes(staff.role) ? 'drawing'
-      : ['脚本', 'scriptwriter'].includes(staff.role) ? 'planning'
-        : 'drawing'
-  return 50 * direction + 25 * management + 25 * (staff.abilities[primaryAbility] ?? 0)
+  return compositeSCenti(staff)
 }
 
 // 工作项最终质量 Q_item（milli）：Q_base → Q_sup → Q_cap → Q_ext_cap 取最小。

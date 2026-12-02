@@ -58,9 +58,9 @@ function abortedWork(): V4WorkRecord {
 }
 
 function result(): V4CompanyResult {
-  const abilities = { planning: 60, direction: 60, drawing: 60, animation: 60, management: 60, postproduction: 60 }
-  const experience = { planning: 0, direction: 0, drawing: 0, animation: 0, management: 0, postproduction: 0 }
-  const revealed = { planning: false, direction: false, drawing: false, animation: false, management: false, postproduction: false }
+  const abilities = { planning: 60, direction: 60, original_art: 60, animation: 60, photography: 60, sound: 60, coordination: 60 }
+  const experience = { planning: 0, direction: 0, original_art: 0, animation: 0, photography: 0, sound: 0, coordination: 0 }
+  const revealed = { planning: false, direction: false, original_art: false, animation: false, photography: false, sound: false, coordination: false }
   return {
     reason: 'voluntary', weeks: 26, final_funds: 1950, net_cash_change: 950, total_projects: 1,
     best_work_id: 'work_01', rating: 'B',
@@ -252,7 +252,7 @@ describe('v4 终局结果契约', () => {
     capped.company_result!.overall.base_ending = 'A'
     capped.company_result!.overall.ending = 'A'
     capped.company_result!.team.average_ability = 100
-    capped.company_result!.team.current_experience = 1200
+    capped.company_result!.team.current_experience = 1400
     capped.company_result!.evaluations = [{ code: 'team_growth', label: '核心团队仍有成长积累', polarity: 'positive' }]
     for (const ability of Object.keys(capped.company_result!.team.core_members[0].abilities) as (keyof V4CompanyResult['team']['core_members'][number]['abilities'])[]) {
       capped.company_result!.team.core_members[0].abilities[ability] = 100
@@ -283,6 +283,15 @@ describe('v4 完整 WorkRecord 契约', () => {
     expect(isV4WorkRecord({ ...value, source: 'market' })).toBe(true)
     expect(isV3WorkRecord(value)).toBe(false)
     expectTypeOf(isWorkRecord(value)).toEqualTypeOf<boolean>()
+  })
+
+  it('接受 DEC-Q10-001 单集覆盖率与封顶字段，拒绝非法值', () => {
+    const base = work()
+    const withEpisode = (patch: Record<string, unknown>) => ({ ...base, episodes: [{ ...base.episodes[0], ...patch }] })
+    expect(isV4WorkRecord(withEpisode({ external_coverage_permille: 1000, grade_cap: 'B' }))).toBe(true)
+    expect(isV4WorkRecord(withEpisode({ external_coverage_permille: 700, grade_cap: null }))).toBe(true)
+    expect(isV4WorkRecord(withEpisode({ external_coverage_permille: 1001 }))).toBe(false)
+    expect(isV4WorkRecord(withEpisode({ grade_cap: 'A' }))).toBe(false)
   })
 
   it('所有根字段和固定嵌套字段必填，未知字段一律拒绝', () => {
@@ -343,7 +352,7 @@ describe('v4 完整 WorkRecord 契约', () => {
   })
 
   it('团队详情兼容旧三字段，并校验雇佣、能力与历史监督标记', () => {
-    const abilities = { planning: 50, direction: 65, drawing: 70, animation: 55, management: 60, postproduction: 40 }
+    const abilities = { planning: 50, direction: 65, original_art: 70, animation: 55, photography: 40, sound: 40, coordination: 60 }
     const snapshot = {
       ...work().team[0], employment: 'core' as const, abilities, is_supervisor: true,
     }

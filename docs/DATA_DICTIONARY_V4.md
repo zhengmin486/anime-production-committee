@@ -109,13 +109,16 @@ GameState {
 
 ### 3.2 `Staff`
 
-实测键：`abilities, assignment_work_id, departure_warning, employment, experience, fatigue, id, last_participation, morale, name, potential, revealed_potential, role, signing_fee, talent_type, temporary_contract, weekly_salary`。
+实测键：`abilities, assignment_work_id, departure_warning, dispatch_ability, dispatch_until_week, employment, experience, fatigue, id, last_participation, morale, name, potential, release_after_week, rest_until_week, revealed_potential, role, signing_fee, talent_type, temporary_contract, weekly_salary`。
 
 | 字段 | 类型 | 可空/默认 | 状态 | 备注 |
 | --- | --- | --- | --- | --- |
 | `id name role employment fatigue morale departure_warning assignment_work_id` | — | 必填 | `实现` | 与 M0 §3 一致 |
-| `abilities` `experience` `potential` `revealed_potential` | **对象**（非数组） | 必填 | `实现` | 固定 6 键：`planning/direction/drawing/animation/management/postproduction`；C++ 是 `std::array`，JSON 是对象；能力/潜力为 0..100，经验为非负 int32 |
-| `talent_type` `weekly_salary` `signing_fee` | string / int | 必填 | `实现` | `signing_fee` 默认 0；V4 不再使用 project_fee，历史 v3 字段按 `historical_fields` 隔离 |
+| `rest_until_week` | int | 0 | `实现` | DEC-STAFF-011：红灯强制休养的最后一个周（含），0 表示未休养；休养期内不可分配、无产出，周薪照付，疲劳每周 −12 |
+| `dispatch_until_week` `dispatch_ability` | int / string | 0 / `""` | `实现` | DEC-Q2-001：抽象外派。标记存「外派周+1」（避开开局第 0 周与 0 哨兵冲突），0 表示未外派；`dispatch_ability` 是外派工种（合法七维或空串）。与 `assignment_work_id` 三态互斥，临时员工不得外派；周结算写 `dispatch_income` 正数流水、记单一工种经验、疲劳按 1150‰ 放大，周末清除标记 |
+| `abilities` `experience` `potential` `revealed_potential` | **对象**（非数组） | 必填 | `实现` | DEC-STAFF-011 起固定 **7 键**：`planning/direction/original_art/animation/photography/sound/coordination`，取代旧六维 `planning/direction/drawing/animation/management/postproduction`；C++ 是 `std::array`，JSON 是对象；能力/潜力为 0..100，经验为非负 int32。质量维度仍是 6 维（`story/direction/drawing/animation/art/sound`），两者不是同一套键，改动能力键不得连带改质量键 |
+| `release_after_week` | int\|null | null | `实现` | DEC-STAFF-011：周末撤回计划。只在核心员工、且本周仍归属项目时成立，值必须等于 `company.week`；周结算在产出与经验结算完成后执行撤回（清空 `assignment_work_id`）并消费掉该字段，否则下周会留下必然过期的值。在任监督不得携带（岗位由 INV-27 锁定，须先换岗）；临时员工不得携带 |
+| `talent_type` `weekly_salary` `signing_fee` | string / int | 必填 | `实现` | `signing_fee` 默认 0；V4 不再使用 project_fee，历史 v3 字段按 `historical_fields` 隔离。`talent_type` 自 DEC-STAFF-010 起参与规则：产能周预算、质量样本、额外疲劳与监督磨合减免；规则源 `docs/talent_effects.json`，未知值按无特性（中性）处理，不进入经验公式 |
 | `project_fee` | int | — | `historical_fields` | 仅 v3 历史字段；M0 §3/§14.6 已由 `signing_fee + weekly_salary` 取代，V4 Schema 禁止出现 |
 | `assignment_work_id` | string\|null | 是 | `实现` | INV-09/10；核心员工单项目归属，临时员工归属必须与合同项目一致；临时员工职业必须是八招聘职业之一，周薪按 `(20,000+主能力×300)×120%`、签约费 = 两周薪资硬校验（挡坏存档注入低价临时工） |
 | `last_participation` | `{work_id,item_id,week}\|null` | 是 | `实现` | INV-11 |
@@ -123,11 +126,11 @@ GameState {
 | `forced_rest`（休养期） | — | — | `待实现` | §14.10 / INV-28 / DEC-STAFF-009 的前置数据 |
 | 监督岗位 | `Project.supervisor_staff_id` | string\|null | `实现`（D-03 双门槛） | 项目内岗位，不修改 `Staff.role`；任职/分配时校验资格，INV-27 校验唯一性与 `assignment_work_id` 归属 |
 
-**监督（INV-27 / §14.8 / DEC-STAFF-008）现状**：`Project.supervisor_staff_id` 已实现并在所有 producing 项目上严格校验；开工自动定岗，调离在任监督须原子 Swap/Replace，无合格替补则拒绝。D-03 首版资格：基础职业监督天然合格；演出、作画、脚本转任须 `direction >= 70 && management >= 70`，两项分别达标。现有英文岗位别名按对应职业处理。资格只在任职/分配时校验，任职后能力下降不撤销资格；在任转任监督仍按监督身份执行团队级与项级磨合规则。70/70 为集中配置的 `[M7_TEMP]` 基线，后续标定由 #55/M7 跟进。
+**监督（INV-27 / §14.8 / DEC-STAFF-011）现状**：`Project.supervisor_staff_id` 已实现并在所有 producing 项目上严格校验；开工自动定岗，调离在任监督须原子 Swap/Replace，无合格替补则拒绝。DEC-STAFF-011 起资格改为「职业通道 + 项目类型×规模 S 矩阵」：基础职业监督、演出通道、或综合 S≥60 的转岗候选三条通道之一，再按 `[M7_TEMP]` 矩阵判 S（短篇 25/40/50、OVA 0/45/55、TV 45/55/65、剧场版 50/62/72，列 = 工作量规模档）；演出通道只覆盖短篇与 OVA。临时员工不得担任监督。综合 S 是七维降序后按 60%/24%/16% 三梯队加权（`composite_s_centi`），只用于准入、项目质量上限与人才评级，**不进入常规工作项产能/质量计算**。资格只在任职/分配时校验，任职后能力下降不撤销资格；矩阵数值为 M7 候选值，集中配置在 `kernel::supervisor_threshold_centi`。
 
-**v0.5 开局基线**：现金 `opening_funds=balance=14,000,000`，核心编制 4。当前名册为 `staff_dir`（林监督，周薪 238,000）、`staff_ka`（陈原画，208,000）、`staff_anim`（许动画，170,000）、`staff_post`（周摄影，170,000），周薪合计 786,000。对应能力锚点为 S=75/70/60/60；S 到六维 `abilities` 的正式映射仍未冻结，当前六维夹具值不得宣称为该映射结论。任一在任监督的执行预算按普通预算的 50% 计算，与监督换项目的团队系数独立叠乘。
+**v0.5 开局基线**：现金 `opening_funds=balance=14,000,000`，核心编制 4。当前名册为 `staff_dir`（林监督，周薪 238,000）、`staff_ka`（陈原画，208,000）、`staff_anim`（许动画，170,000）、`staff_post`（周摄影，170,000），周薪合计 786,000。DEC-STAFF-011 起开局四人已按七维落值，综合 S 分别为 58.6 / 57.2 / 53.6 / 51.6（旧口径的 75/70/60/60 是"主能力峰值"，与综合 S 不是同一把尺子，不可直接对比）；四人的具体七维配点属于 #13（开局角色重做）的议题，本表只记录迁移后的既有值，不代表最终设计。任一在任监督的执行预算按普通预算的 70% 计算（DEC-STAFF-012：兼任减免 30%），与监督换项目的团队系数独立叠乘；接手磨合减免上限 50% 是另一条规则，不受影响。
 
-**疲劳与士气在 v0.5 没有机械后果**：DEC-STAFF-008 的产能只读 `abilities`（S_eff），`fatigue`/`morale` 仍每周记账、仍可在事件里被修改、仍出现在周回执 `report.staff[]`，但不参与产能也不参与质量。它们何时、以何种方式接回（质量抖动 / 事件权重 / 红灯阈值）尚未裁决，因此事件卡文案与前端不得暗示"疲劳会拖慢产量"。
+**疲劳与士气的机械后果（DEC-STAFF-011）**：疲劳 ≥70（黄灯）产能 ×900‰、质量样本 −3；疲劳 ≥90（红灯）当周产能 0 并由结算强制休养，质量样本 −6，休养期疲劳每周 −12。士气只进质量、不进产能：≤30 质量样本 −5，≥80 质量样本 +2。两者都只在周结算折算一次，不重复扣减。
 
 **S_eff 值域边界**：DEC-STAFF-008 的产能公式域为 S_eff 30–100，而当前招聘允许更低的有效能力，runtime 仍沿用既有线性外推。该数值/映射问题转入 #55 与 M7 跟踪，不属于十二集结构出口；在正式收口前不得把外推行为写成已冻结公式。
 
@@ -144,7 +147,7 @@ GameState {
 | `committee_id` | string\|null | 是 | `实现` | 委员会项目必填；承制项目必须为 null |
 | `tv_service` | Json\|null | 是 | `实现` | `{purchased, channel, paid_week, fee_total, paid, multiplier}` |
 | `supervisor_staff_id` | string\|null | producing 时必填 | `实现` | INV-27；解析时缺键即拒绝，不默认为 null |
-| `contributor_snapshots` | `{id,name,role,employment?,abilities?,is_supervisor?}[]` | 必填 | `实现` | 解雇历史贡献者前持久化身份；新快照同时保留雇佣形态、六维能力与监督履历，Archive.team 优先回退到该快照，避免员工移出名册后丢人。旧三字段快照合法，三个详情字段必须同时出现或同时缺失，缺失时不补猜 |
+| `contributor_snapshots` | `{id,name,role,employment?,abilities?,is_supervisor?}[]` | 必填 | `实现` | 解雇历史贡献者前持久化身份；新快照同时保留雇佣形态、七维能力与监督履历，Archive.team 优先回退到该快照，避免员工移出名册后丢人。旧三字段快照合法，三个详情字段必须同时出现或同时缺失，缺失时不补猜 |
 | `plan` | `{intensity, focus, outsourcing, overtime, target}` | `target: null` | `实现` | `target` 为 `{kind,id}\|null` |
 | 可交付性 | — | — | `实现`（派生） | `Project::deliverable()`；INV-08 无独立断言 |
 
@@ -156,10 +159,13 @@ GameState {
 
 ### 3.5 `WorkItem`
 
-实测键与 M0 §3 必填逐一对应：`id, key, ability, work_total, work_done, deliver_at, deps, is_gate, outsourceable, quality_weight_permille, core_aesthetic, in_house_points, in_house_ability_centi_sum, external_points, external_quality_milli_sum, external_min_quality, quality, contributors`。
+实测键与 M0 §3 必填逐一对应：`id, key, ability, secondary_ability, work_total, work_done, polish_work_done, polish_weeks, deliver_at, deps, is_gate, outsourceable, quality_weight_permille, core_aesthetic, in_house_points, in_house_ability_centi_sum, external_points, external_quality_milli_sum, external_min_quality, quality, contributors`。
 
-- 以上 18 个键在公共制作与单集工作项中均为解析必填；旧 v4 存档缺少 `outsourceable`、`quality_weight_permille`、`core_aesthetic`、五个贡献账本字段或其他任一必填键时明确返回 `INVALID_INPUT`，不得补 `false/0` 后继续。
-- `quality` 是对象，固定 6 键 `story/direction/drawing/animation/art/sound`，每维取值 0..105。
+- `secondary_ability`、`polish_work_done`、`polish_weeks` 是 DEC-STAFF-011 新增字段。它们**缺键时可解析**（`from_json` 按工作项 key 的基线补辅能力、打磨计数取 0），出现时必须是合法类型；其余必填键缺失仍返回 `INVALID_INPUT`，不得补 `false/0` 后继续。
+- `secondary_ability` 是七维之一或 `null`，且不得等于 `ability`。主辅组合决定工作项侧周产能上限与质量样本（有辅能力 80/20、无辅能力 85% 主能力 + 15% 其余六维均值，见 `kernel::effective_ability_centi`）。
+- `polish_work_done`/`polish_weeks` 是 100% 完成后的打磨投入与周数；未完成的工作项不得有打磨投入。
+- `ability`/`secondary_ability` 迁移口径（同 `version=4`，确定性）：`drawing→original_art`、`management→coordination`、`postproduction→photography`（辅能力按工作项 key 拆到 `photography` 或 `sound`）。历史质量与评级不重算。
+- `quality` 是对象，固定 6 键 `story/direction/drawing/animation/art/sound`，每维取值 0..105。质量维度**不随**七维能力迁移改名。
 - 贡献账本（DEC-STAFF-008 / DEC-QUALITY-002 / DEC-STAFF-009）：`in_house_points`/`in_house_ability_centi_sum` **只记职业对口的主责正式核心员工**的点数与 Σ(点数×S_eff_centi)；`external_points`/`external_quality_milli_sum` 记"协力"点数与 Σ(点数×质量_milli)，**非对口核心员工、临时员工与外部供应商都进这一桶**；`external_min_quality` 记实际交付过点数的协力方最低质量。`Q_base` 由这些字段按点数加权得出，`Q_item = min(Q_sup, Q_cap, Q_ext_cap)`。职业对口由 `docs/work_item_professions.json` 判定，不设不适配档位；产能折算（主责 100%、协力 80%）只作用于交付点数，经验仍按折算前承诺工时记账。返工不回滚账本。
 - 四段修型与全片合成逐位镜像 `scripts/lib/quality-oracle.mjs`（规则样本）；`test:v4` 里有 C++ 与 Oracle 的对拍用例，改公式必须两边同时改。
 - `core_aesthetic` 标记该工作项是否为核心审美工序（DEC-STAFF-008）。只有标记为 true 且 `S_sup>70、Q_item>70` 的工作项参与核心审美奖励，奖励按核心审美权重加权平均后加到基础分，最高 +5 分。
@@ -177,7 +183,7 @@ GameState {
 | 无 `status` 字段（全派生） | INV-05 | `待实现`（无断言） |
 | `contributors` 只增不删、无重复、只含参与过者 | INV-12 | `实现` |
 | 工作项 id 前缀 `<work_id>.<key>` | 保证 INV-02 唯一 | `实现` |
-| 主责/协力档位 | 由 kernel 按本周同工作项正产出最高者派生，最高者获 100% 经验、其余协力获 60%；不进入存档或周回执 | `待标定`；当前为模块内确定性实现假设，档位是否回显仍登记 D-04 |
+| 主责/协力档位 | DEC-STAFF-011：由"职业是否对口该工作项主能力"判定，不对口即协力（75% 经验，旧 60% 已废止）；不再按投入点数排名分主责 | `实现`；旧 D-04「按本周正产出最高者定主责」已由 DEC-STAFF-011 取代 |
 
 ### 3.6 `Finance`
 
@@ -256,7 +262,7 @@ GameState {
 - `Σcosts = total_costs`；允许类目为 salary/production/temporary/outsourcing/events/extension/distribution/penalty/development，不要求全部出现；`event_income` 是收入类目，不进 costs。
 - `profit = contract_received - contract_refund + commercial_share + success_reward + event_income - investment_paid - total_costs`。penalty 已计入 costs 时不再重复扣除。C++ 以有符号 int64 安全逐次减法对账，拒绝中间下溢或回绕；TypeScript 以 BigInt 计算中间值，但只接受 JS 安全整数载荷。
 
-`episodes[]` 当前固定为 `{id, quality}`；`team[]` 必填 `{id,name,role}`，并可带完整的 `{employment,abilities,is_supervisor}` 详情，角色枚举与项目岗位快照一致，接受旧七岗位代码以及 DEC-STAFF-006 的八职业身份（作画/演出/脚本/摄影/监督/音乐/声优/美术），id 不重复。`employment` 仅 `core/temporary`，`abilities` 固定为 planning/direction/drawing/animation/management/postproduction 六键且取值 0–100；`is_supervisor` 表示“曾任或当前担任该项目监督”，因此允许多名历史成员为 true。旧三字段 `team[]` 保持合法，三个详情字段必须同时出现或同时缺失；旧档缺详情时 UI 显示“旧档未记录”，不得反推能力或监督身份。完整键树见 `docs/v4-contract-shape.json`，TypeScript 守卫见 `apps/web/src/types/gameV4.ts`，不得用 v3 WorkRecord 代替。
+`episodes[]` 固定包含 `{id, quality}`，DEC-Q10-001 起可带可选 `external_coverage_permille`（0..1000）与 `grade_cap`（`null` 或 `"B"`）；旧档缺键按无封顶处理；`team[]` 必填 `{id,name,role}`，并可带完整的 `{employment,abilities,is_supervisor}` 详情，角色枚举与项目岗位快照一致，接受旧七岗位代码以及 DEC-STAFF-006 的八职业身份（作画/演出/脚本/摄影/监督/音乐/声优/美术），id 不重复。`employment` 仅 `core/temporary`，`abilities` 固定为 planning/direction/drawing/animation/management/postproduction 六键且取值 0–100；`is_supervisor` 表示“曾任或当前担任该项目监督”，因此允许多名历史成员为 true。旧三字段 `team[]` 保持合法，三个详情字段必须同时出现或同时缺失；旧档缺详情时 UI 显示“旧档未记录”，不得反推能力或监督身份。完整键树见 `docs/v4-contract-shape.json`，TypeScript 守卫见 `apps/web/src/types/gameV4.ts`，不得用 v3 WorkRecord 代替。
 
 #### 3.9.2 系列写入时机与来源
 
@@ -549,7 +555,7 @@ M0 §4 共 **30 条**。当前 `validate()` 实际断言 **23 条**：`INV-01/02
 | 24 市场固定 4 槽/至少 2 个可承接/终身唯一 | 🔶 部分 | 初始 4/固定上限 4 与当前槽 id 唯一已断言；Finance 定金历史防删除后重插；周补位保障至少 2 个可承接，跨槽历史互斥未完整断言 |
 | 25 balance ≥0 / 预检失败破产 | 🔶 部分 | running 非负余额、无 pending 破产与 pending 终局默认分支已实现；bankrupt closing/ended 允许负余额，融资/贷款仍为未来预留 |
 | 26 存档无派生值 | ❌ | 无黑名单检查 |
-| 27 每项目恰一名监督 | ✅ | `Project.supervisor_staff_id` + 资格/归属/重复校验 |
+| 27 每项目恰一名监督 | ✅ | `Project.supervisor_staff_id` + 归属/重复/职业通道校验（DEC-STAFF-011：S 门槛只在任职时判，校验器不因降能力撤销在任资格） |
 | 28 forced_rest | ❌ | 无字段 |
 | 29 限时事件 | ✅ | 期限、默认分支、稳定顺序、一次升级与二次硬罚移除均已实现 |
 | 30 全片质量权重 | ✅ | 工作项 `quality_weight_permille∈[0,1000]`；公共层与各单集权重和一致，总计 1000‰ |
@@ -621,7 +627,9 @@ npm run test:v4 && npm run audit:v4
 
 解析必填同时覆盖 `fatigue/morale/departure_warning/assignment_work_id`：删除任一字段都必须返回 `INVALID_INPUT`，避免反序列化默认值掩盖坏存档。
 
-旧 v4 存档兼容边界：WorkItem 的 `outsourceable/quality_weight_permille/core_aesthetic/in_house_points/in_house_ability_centi_sum/external_points/external_quality_milli_sum/external_min_quality`、`recruitment.free_pool` 及其条目字段、WorkRecord 的 `outsourcing_summary` 及其子字段均为必填项。缺少时必须明确返回 `INVALID_INPUT`，不得静默补 `false/0/null/[]`；TypeScript exactFields 与 C++ 解码均有回归。兼容例外只有两项：M0 §8.3 允许旧 v4 缺 `temporary_candidates` 时先迁移 pool 内临时候选，再按 0..1 项与来源分支严格校验，根字段已存在的新档不得迁移；Level B 允许旧 v4 缺 `company.facility_expansion_level` 时默认 0，字段存在时仍严格校验整数 0..6，新存档始终序列化，前端不新增静默迁移。
+旧 v4 存档兼容边界：WorkItem 的 `outsourceable/quality_weight_permille/core_aesthetic/in_house_points/in_house_ability_centi_sum/external_points/external_quality_milli_sum/external_min_quality`、`recruitment.free_pool` 及其条目字段、WorkRecord 的 `outsourcing_summary` 及其子字段均为必填项。缺少时必须明确返回 `INVALID_INPUT`，不得静默补 `false/0/null/[]`；TypeScript exactFields 与 C++ 解码均有回归。兼容例外只两项：M0 §8.3 允许旧 v4 缺 `temporary_candidates` 时先迁移 pool 内临时候选，再按 0..1 项与来源分支严格校验，根字段已存在的新档不得迁移；Level B 允许旧 v4 缺 `company.facility_expansion_level` 时默认 0，字段存在时仍严格校验整数 0..6，新存档始终序列化，前端不新增静默迁移。
+
+DEC-STAFF-011（#171）新增的第三个兼容例外：WorkItem 的 `secondary_ability/polish_work_done/polish_weeks` 与 Staff 的 `release_after_week` 属「同版本确定性迁移」字段。WorkItem 三项**缺键可解析**——`secondary_ability` 按工作项 key 的基线补出（补不出留空、等于主能力时留空），打磨计数取 0；Staff 的 `release_after_week` 缺键时按 null 处理。出现时仍严格校验类型，且 Staff 侧仍由前端存档层在新档里始终序列化。能力键本身不设兼容分支：`drawing/management/postproduction` 一律走 `drawing→original_art`、`management→coordination`、`postproduction→photography`（辅能力按 key 拆到 `photography`/`sound`）的确定性映射，历史质量与评级不重算。
 
 ---
 
@@ -650,7 +658,7 @@ npm run test:v4 && npm run audit:v4
 | `recruitment.pool/free_pool/pity/last_scout_week` | initialize；scout/hire_core；advance_week 核心池轮换与冷却 | Staff 域唯一 | M0 §14.13.1；pool 只含 regular/scout，free_pool 仅含 regular；hire_temporary 不读写该聚合 |
 | `temporary_candidates` | initialize 生成 1 项；hire_temporary 移除签走项；advance_week 阶段 7 每周刷新并替换；旧 v4 加载迁移 | Staff 域唯一 | M0 §8.3/§14.13.1；0..1 项，独立展示，不占核心槽；迁移不静默改写旧 pool |
 | `fatigue/morale` | advance_week 与事件效果 | 领域 helper | P1-G2 已裁决方案 B；事件经 `apply_staff_effect` 提交 |
-| `abilities/experience/potential/revealed_potential` | initialize/recruit；advance_week 写能力与经验；advance_week/完整交付写揭示 | Staff 成长函数唯一 | 六维独立；临时员工不成长；gap≤5 与完整交付一维揭示为候选实现假设，最终标定归 M7 |
+| `abilities/experience/potential/revealed_potential` | initialize/recruit；advance_week 写能力与经验；advance_week/完整交付写揭示 | Staff 成长函数唯一 | 七维独立；临时员工不成长；gap≤5 与完整交付一维揭示为候选实现假设，最终标定归 M7 |
 | `experience` | advance_week | 唯一 | 事件效果不包含 exp |
 | `assignment_work_id` | start_work/assign_staff；事件替换；交付/关闭释放 | 唯一 | INV-09/INV-27 |
 | `last_participation` | advance_week | 唯一 | INV-11 |
@@ -693,7 +701,7 @@ npm run test:v4 && npm run audit:v4
 | `committees` | start_work 成立；交付后关闭 | 当前仅单项目委员会主链 |
 | `market` | 初始化；原创草稿、采纳/拒绝、start_work 消费企划；lock_offer 锁定快照；advance_week 周补充/过期/释放 | 初始目录与热度内容待 #59 标定；竞争仍属 M3 缺口 |
 | `archive` | 交付/中止追加 works；交付按 IP 写 series；finalize_company 写 company_result | 只追加；aborted 不写 series；终局 pending 按冻结快照执行默认保守分支后结清 |
-| `suppliers/contracts` | initialize 写六供应商；sign_outsourcing 写合同；advance_week 写进度/状态与质量贡献；deliver_work/abort_work 释放合同并写 outsourcing_summary | 目录、共享产能、签约预付、周交付、可靠性失败、质量贡献与项目终止释放已实现；逐份合同归档形状、数值与经济平衡未验收 |
+| `suppliers/contracts` | initialize 写六供应商；sign_outsourcing 写合同；package_episode 在状态副本上批量写整集合同（全有或全无）；advance_week 写进度/状态与质量贡献；deliver_work/abort_work 释放合同并写 outsourcing_summary | 目录、共享产能、签约预付、周交付、可靠性失败、质量贡献与项目终止释放已实现；逐份合同归档形状、数值与经济平衡未验收 |
 
 ### 10.8 跨模块共享值
 

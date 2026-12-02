@@ -44,12 +44,14 @@ const game = (): V4GameState => ({
 
 const staff = (): V4Staff => ({
   id: 'staff_01', name: '测试员工', role: 'director', employment: 'core',
-  abilities: { planning: 30, direction: 40, drawing: 50, animation: 50, management: 50, postproduction: 50 },
-  experience: { planning: 10, direction: 25, drawing: 0, animation: 0, management: 0, postproduction: 0 },
-  potential: { planning: 50, direction: 60, drawing: 65, animation: 65, management: 65, postproduction: 65 },
-  revealed_potential: { planning: false, direction: true, drawing: false, animation: false, management: false, postproduction: false },
-  talent_type: 'specialist', weekly_salary: 100, signing_fee: 0, fatigue: 8, morale: 78,
+  abilities: { planning: 30, direction: 40, original_art: 50, animation: 50, photography: 50, sound: 50, coordination: 50 },
+  experience: { planning: 10, direction: 25, original_art: 0, animation: 0, photography: 0, sound: 0, coordination: 0 },
+  potential: { planning: 50, direction: 60, original_art: 65, animation: 65, photography: 65, sound: 65, coordination: 65 },
+  revealed_potential: { planning: false, direction: true, original_art: false, animation: false, photography: false, sound: false, coordination: false },
+  talent_type: 'specialist', weekly_salary: 100, signing_fee: 0, fatigue: 8, morale: 78, rest_until_week: 0,
+  dispatch_until_week: 0, dispatch_ability: '',
   departure_warning: false, assignment_work_id: null, last_participation: null, temporary_contract: null,
+  release_after_week: null,
 })
 
 const endedWork = (): V4WorkRecord => ({
@@ -85,9 +87,9 @@ const endedResult = (): V4CompanyResult => ({
     revealed_potential_dimensions: 1, maxed_dimensions: 0,
     core_members: [{
       id: 'staff_01', name: '测试员工', role: 'director',
-      abilities: { planning: 60, direction: 60, drawing: 60, animation: 60, management: 60, postproduction: 60 },
-      experience: { planning: 0, direction: 40, drawing: 0, animation: 0, management: 0, postproduction: 0 },
-      revealed_potential: { planning: false, direction: true, drawing: false, animation: false, management: false, postproduction: false },
+      abilities: { planning: 60, direction: 60, original_art: 60, animation: 60, photography: 60, sound: 60, coordination: 60 },
+      experience: { planning: 0, direction: 40, original_art: 0, animation: 0, photography: 0, sound: 0, coordination: 0 },
+      revealed_potential: { planning: false, direction: true, original_art: false, animation: false, photography: false, sound: false, coordination: false },
       maxed_dimensions: [], representative_work_id: 'work_01', works: ['work_01'],
     }],
   },

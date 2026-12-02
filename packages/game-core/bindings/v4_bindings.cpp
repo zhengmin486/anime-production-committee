@@ -19,9 +19,11 @@ EMSCRIPTEN_BINDINGS(apc_v4) {
     emscripten::function("adopt_proposal", &apc::v4::adopt_proposal);
     emscripten::function("reject_proposal", &apc::v4::reject_proposal);
     emscripten::function("assign_staff", &apc::v4::assign_staff);
+    emscripten::function("assign_dispatch", &apc::v4::assign_dispatch);
     emscripten::function("hire_core", &apc::v4::hire_core);
     emscripten::function("hire_temporary", &apc::v4::hire_temporary);
     emscripten::function("sign_outsourcing", &apc::v4::sign_outsourcing);
+    emscripten::function("package_episode", &apc::v4::package_episode);
     emscripten::function("scout", &apc::v4::scout);
     emscripten::function("dismiss_staff", &apc::v4::dismiss_staff);
     emscripten::function("deliver_work", &apc::v4::deliver_work);
@@ -38,6 +40,7 @@ EMSCRIPTEN_BINDINGS(apc_v4) {
     emscripten::function("upgrade_facility_expansion", &apc::v4::upgrade_facility_expansion);
     emscripten::function("hash_state", &apc::v4::hash_state);
     emscripten::function("commercial_records", &apc::v4::commercial_records);
+    emscripten::function("preview_week", &apc::v4::preview_week);
     emscripten::function("validate_state", &apc::v4::validate_state);
     // 内部/测试入口：校验内容卡目录，不参与玩家命令契约。
     emscripten::function("validate_event_catalog", &apc::v4::validate_event_catalog);

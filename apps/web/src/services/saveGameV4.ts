@@ -44,6 +44,185 @@ function migrateLegacyTemporaryCandidates(value: unknown): unknown {
   return { ...value, recruitment: { ...value.recruitment, pool }, temporary_candidates: temporaryCandidates }
 }
 
+// DEC-STAFF-011 / DEC-Q2-001：旧档 Staff 没有休养与外派字段，读档时分别补 0 与未外派；
+// 只改内存对象，不重写磁盘。
+function migrateStaffRestField(value: unknown): unknown {
+  if (!isRecord(value)) return value
+  const migrate = (staff: unknown) => {
+    if (!isRecord(staff)) return staff
+    const withRest = !Object.hasOwn(staff, 'rest_until_week') ? { ...staff, rest_until_week: 0 } : staff
+    const withDispatch = !Object.hasOwn(withRest, 'dispatch_until_week') || !Object.hasOwn(withRest, 'dispatch_ability')
+      ? { ...withRest, dispatch_until_week: 0, dispatch_ability: '' }
+      : withRest
+    // M0 §14.20：撤回计划缺失按"不撤回"补 null（新档必须显式写 null）。
+    return Object.hasOwn(withDispatch, 'release_after_week') ? withDispatch : { ...withDispatch, release_after_week: null }
+  }
+  const next: Record<string, unknown> = {
+    ...value,
+    staff: Array.isArray(value.staff) ? value.staff.map(migrate) : value.staff,
+  }
+  if (isRecord(value.recruitment) && Array.isArray(value.recruitment.pool)) {
+    next.recruitment = {
+      ...value.recruitment,
+      pool: value.recruitment.pool.map((candidate) => isRecord(candidate) && Object.hasOwn(candidate, 'staff')
+        ? { ...candidate, staff: migrate(candidate.staff) }
+        : candidate),
+    }
+  }
+  if (Array.isArray(value.temporary_candidates)) {
+    next.temporary_candidates = value.temporary_candidates.map((candidate) =>
+      isRecord(candidate) && Object.hasOwn(candidate, 'staff') ? { ...candidate, staff: migrate(candidate.staff) } : candidate)
+  }
+  return next
+}
+
+// 旧六维键 → 七维键（M0 §14.20）。postproduction 同时喂给摄影与声音，
+// 因为旧数据无法区分两者强弱；此后两维独立成长。
+const ABILITY_KEYS = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination'] as const
+const LEGACY_ABILITY_SOURCE: Record<string, readonly string[]> = {
+  original_art: ['original_art', 'drawing'],
+  coordination: ['coordination', 'management'],
+  photography: ['photography', 'postproduction'],
+  sound: ['sound', 'postproduction'],
+}
+
+function migrateAbilityRecord(value: unknown, kind: 'number' | 'boolean'): unknown {
+  if (!isRecord(value)) return value
+  const fallback = kind === 'boolean' ? false : 0
+  const out: Record<string, unknown> = {}
+  for (const ability of ABILITY_KEYS) {
+    const sources = LEGACY_ABILITY_SOURCE[ability] ?? [ability]
+    let picked: unknown
+    for (const source of sources) {
+      if (Object.hasOwn(value, source) && typeof value[source] === kind) {
+        picked = value[source]
+        break
+      }
+    }
+    out[ability] = picked ?? fallback
+  }
+  return out
+}
+
+// 旧工作项的单一 ability 按 key 补主辅能力（员工系统正式设计基线 §3）。
+const SECONDARY_BY_ITEM_KEY: Record<string, string> = {
+  series_composition: 'direction',
+  script: 'direction',
+  storyboard: 'planning',
+  episode_direction_plan: 'coordination',
+  editing: 'direction',
+  layout: 'animation',
+  key_animation: 'animation',
+  animation: 'original_art',
+  inbetween: 'original_art',
+  character_design: 'planning',
+  art_setting: 'planning',
+  background: 'coordination',
+  art: 'coordination',
+  coloring: 'coordination',
+  composite: 'direction',
+  op_ed: 'direction',
+  music: 'direction',
+  sound_control: 'direction',
+  sound_mix: 'direction',
+  delivery_master: 'photography',
+}
+const LEGACY_ITEM_ABILITY: Record<string, string> = {
+  drawing: 'original_art',
+  management: 'coordination',
+  postproduction: 'photography',
+}
+
+function migrateWorkItem(value: unknown): unknown {
+  if (!isRecord(value)) return value
+  const ability = typeof value.ability === 'string' ? (LEGACY_ITEM_ABILITY[value.ability] ?? value.ability) : value.ability
+  let secondary: string | null = null
+  if (Object.hasOwn(value, 'secondary_ability')) {
+    secondary = typeof value.secondary_ability === 'string' ? value.secondary_ability : null
+  } else if (typeof value.key === 'string') {
+    const mapped = SECONDARY_BY_ITEM_KEY[value.key] ?? null
+    secondary = mapped === ability ? null : mapped
+  }
+  return {
+    ...value,
+    ability,
+    secondary_ability: secondary,
+    polish_work_done: typeof value.polish_work_done === 'number' ? value.polish_work_done : 0,
+    polish_weeks: typeof value.polish_weeks === 'number' ? value.polish_weeks : 0,
+  }
+}
+
+// 七维能力迁移：名册、招聘池、临时候选、离岗快照与 Archive 团队履历都要走同一条映射。
+function migrateSevenAbilities(value: unknown): unknown {
+  if (!isRecord(value)) return value
+  const migrateStaff = (staff: unknown) => {
+    if (!isRecord(staff)) return staff
+    return {
+      ...staff,
+      abilities: migrateAbilityRecord(staff.abilities, 'number'),
+      experience: migrateAbilityRecord(staff.experience, 'number'),
+      potential: migrateAbilityRecord(staff.potential, 'number'),
+      revealed_potential: migrateAbilityRecord(staff.revealed_potential, 'boolean'),
+    }
+  }
+  const migrateCandidate = (candidate: unknown) => isRecord(candidate) && Object.hasOwn(candidate, 'staff')
+    ? { ...candidate, staff: migrateStaff(candidate.staff) }
+    : candidate
+  const next: Record<string, unknown> = {
+    ...value,
+    staff: Array.isArray(value.staff) ? value.staff.map(migrateStaff) : value.staff,
+  }
+  if (isRecord(value.recruitment)) {
+    next.recruitment = {
+      ...value.recruitment,
+      pool: Array.isArray(value.recruitment.pool) ? value.recruitment.pool.map(migrateCandidate) : value.recruitment.pool,
+      free_pool: Array.isArray(value.recruitment.free_pool)
+        ? value.recruitment.free_pool.map(migrateCandidate)
+        : value.recruitment.free_pool,
+    }
+  }
+  if (Array.isArray(value.temporary_candidates)) next.temporary_candidates = value.temporary_candidates.map(migrateCandidate)
+  if (Array.isArray(value.works)) {
+    next.works = value.works.map((work) => {
+      if (!isRecord(work)) return work
+      const migrateItems = (items: unknown) => (Array.isArray(items) ? items.map(migrateWorkItem) : items)
+      return {
+        ...work,
+        contributor_snapshots: Array.isArray(work.contributor_snapshots)
+          ? work.contributor_snapshots.map((snapshot) => (isRecord(snapshot) && isRecord(snapshot.abilities)
+            ? { ...snapshot, abilities: migrateAbilityRecord(snapshot.abilities, 'number') }
+            : snapshot))
+          : work.contributor_snapshots,
+        common: isRecord(work.common) ? { ...work.common, items: migrateItems(work.common.items) } : work.common,
+        episodes: Array.isArray(work.episodes)
+          ? work.episodes.map((episode) => (isRecord(episode) && Array.isArray(episode.stages)
+            ? {
+                ...episode,
+                stages: episode.stages.map((stage) => (isRecord(stage)
+                  ? { ...stage, items: migrateItems(stage.items) }
+                  : stage)),
+              }
+            : episode))
+          : work.episodes,
+      }
+    })
+  }
+  if (isRecord(value.archive) && Array.isArray(value.archive.works)) {
+    next.archive = {
+      ...value.archive,
+      works: value.archive.works.map((record) => (isRecord(record) && Array.isArray(record.team)
+        ? {
+            ...record,
+            team: record.team.map((member) => (isRecord(member) && isRecord(member.abilities)
+              ? { ...member, abilities: migrateAbilityRecord(member.abilities, 'number') }
+              : member)),
+          }
+        : record)),
+    }
+  }
+  return next
+}
+
 export function decodeV4SaveRecord(value: unknown): V4SaveRecord | null {
   if (value === undefined) return null
   if (!isRecord(value)) throw new V4SaveError('SAVE_CORRUPT', '存档损坏或版本不受支持。')
@@ -55,7 +234,7 @@ export function decodeV4SaveRecord(value: unknown): V4SaveRecord | null {
     || !Number.isFinite(Date.parse(value.savedAt)) || typeof value.rules_version !== 'string' || value.rules_version.trim().length === 0) {
     throw new V4SaveError('SAVE_CORRUPT', '存档损坏或版本不受支持。')
   }
-  const state = migrateLegacyTemporaryCandidates(value.state)
+  const state = migrateSevenAbilities(migrateStaffRestField(migrateLegacyTemporaryCandidates(value.state)))
   if (!isV4GameState(state)) throw new V4SaveError('SAVE_CORRUPT', '存档损坏或版本不受支持。')
   return { version: 4, savedAt: value.savedAt, rules_version: value.rules_version, state }
 }

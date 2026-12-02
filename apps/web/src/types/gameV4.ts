@@ -18,7 +18,8 @@ export type V4WorkSource = typeof V4_WORK_SOURCES[number]
 export type V4Scale = 'ova' | 'short' | 'tv' | 'movie'
 export type V4CooperationMode = 'contract' | 'committee'
 export type V4StaffRole = typeof V4_STAFF_ROLES[number]
-export type V4AbilityScores = Record<'planning' | 'direction' | 'drawing' | 'animation' | 'management' | 'postproduction', number>
+// DEC-STAFF-011：员工能力七维；作品质量仍是独立的六维展示对象。
+export type V4AbilityScores = Record<'planning' | 'direction' | 'original_art' | 'animation' | 'photography' | 'sound' | 'coordination', number>
 
 export interface V4Quality {
   dims: Record<V4Dimension, number>
@@ -57,6 +58,9 @@ export interface V4FinanceSummary {
 export interface V4EpisodeRecord {
   id: string
   quality: V4Quality
+  // DEC-Q10-001：可选字段，旧档缺键按无封顶处理。
+  external_coverage_permille?: number
+  grade_cap?: 'B' | null
 }
 
 export interface V4TeamMember {
@@ -110,7 +114,7 @@ export interface V4WorkRecord {
   rules_status: 'placeholder'
 }
 
-const V4_COMPANY_ABILITIES = ['planning', 'direction', 'drawing', 'animation', 'management', 'postproduction'] as const
+const V4_COMPANY_ABILITIES = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination'] as const
 export type V4CompanyAbilityScores = V4AbilityScores
 export type V4CompanyAbilityFlags = Record<typeof V4_COMPANY_ABILITIES[number], boolean>
 export type V4CompanyEvaluationCode = 'masterpiece' | 'quality_portfolio' | 'commercial_success' | 'sustainable_profit'
@@ -310,7 +314,13 @@ const isV4FinanceSummary = (value: unknown): value is V4FinanceSummary => exactF
   && signed(value.profit) && value.profit === safeIntegerFromBigInt(BigInt(value.contract_received) - BigInt(value.contract_refund)
     + BigInt(value.commercial_share) + BigInt(value.success_reward) + BigInt(value.event_income) - BigInt(value.investment_paid) - BigInt(value.total_costs))
 
-const isV4EpisodeRecord = (value: unknown): value is V4EpisodeRecord => exactFields(value, ['id', 'quality']) && isText(value.id) && isV4Quality(value.quality)
+const isV4EpisodeRecord = (value: unknown): value is V4EpisodeRecord => {
+  if (!isRecord(value) || !isText(value.id) || !isV4Quality(value.quality)) return false
+  if (Object.keys(value).some((key) => !['id', 'quality', 'external_coverage_permille', 'grade_cap'].includes(key))) return false
+  if (Object.hasOwn(value, 'external_coverage_permille') && !integer(value.external_coverage_permille, 0, 1000)) return false
+  if (Object.hasOwn(value, 'grade_cap') && value.grade_cap !== null && value.grade_cap !== 'B') return false
+  return true
+}
 const isV4TeamMember = (value: unknown): value is V4TeamMember => {
   if (!isRecord(value) || !isText(value.id) || !isText(value.name) || !choice(value.role, V4_STAFF_ROLES)) return false
   if (Object.keys(value).length === 3) return true
@@ -456,7 +466,7 @@ const isV4CompanyTeam = (value: unknown): value is V4CompanyTeam => {
     || !unique(value.core_members.map(({ id }) => id)) || value.core_staff_count !== value.core_members.length) return false
   const abilities = value.core_members.reduce((sum, member) => sum
     + V4_COMPANY_ABILITIES.reduce((total, ability) => total + member.abilities[ability], 0), 0)
-  const average = value.core_members.length === 0 ? 0 : Math.floor(abilities / (value.core_members.length * 6))
+  const average = value.core_members.length === 0 ? 0 : Math.floor(abilities / (value.core_members.length * V4_COMPANY_ABILITIES.length))
   const experience = value.core_members.reduce((sum, member) => sum
     + V4_COMPANY_ABILITIES.reduce((total, ability) => total + member.experience[ability], 0), 0)
   const revealed = value.core_members.reduce((sum, member) => sum

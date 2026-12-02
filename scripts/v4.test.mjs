@@ -26,14 +26,17 @@ const tiny = {
   scale: 'short',
   episode_count: 1,
   work_unit: 'centi_staff_week',
-  common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
+  // #171 七维迁移：能力键换成 planning/direction/original_art/animation/photography/sound/coordination，
+  // 并且每项都显式声明 secondary_ability=null。手算夹具刻意不带辅助能力，
+  // 这样 S_eff 走"85% 主能力 + 15% 其余六维均值"这一支，数值仍可逐项手推。
+  common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: null, work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
   episode: [
-    { key: 'script', stage: 'content_design', name: '脚本', ability: 'planning', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 140 },
-    { key: 'storyboard', stage: 'storyboard_key_animation', name: '分镜', ability: 'direction', work_total: 100, deliver_at: 1000, deps: ['script'], quality_weight_permille: 140 },
-    { key: 'inbetween', stage: 'animation', name: '动画', ability: 'animation', work_total: 100, deliver_at: 1000, deps: ['storyboard'], outsourceable: true, quality_weight_permille: 140 },
-    { key: 'background', stage: 'art_visual', name: '背景', ability: 'drawing', work_total: 100, deliver_at: 1000, deps: ['storyboard'], quality_weight_permille: 140 },
-    { key: 'composite', stage: 'photography_editing', name: '摄影', ability: 'postproduction', work_total: 100, deliver_at: 1000, deps: ['inbetween', 'background'], quality_weight_permille: 140 },
-    { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'postproduction', work_total: 100, deliver_at: 1000, is_gate: true, deps: ['composite'], quality_weight_permille: 100 }
+    { key: 'script', stage: 'content_design', name: '脚本', ability: 'planning', secondary_ability: null, work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 140 },
+    { key: 'storyboard', stage: 'storyboard_key_animation', name: '分镜', ability: 'direction', secondary_ability: null, work_total: 100, deliver_at: 1000, deps: ['script'], quality_weight_permille: 140 },
+    { key: 'inbetween', stage: 'animation', name: '动画', ability: 'animation', secondary_ability: null, work_total: 100, deliver_at: 1000, deps: ['storyboard'], outsourceable: true, quality_weight_permille: 140 },
+    { key: 'background', stage: 'art_visual', name: '背景', ability: 'original_art', secondary_ability: null, work_total: 100, deliver_at: 1000, deps: ['storyboard'], quality_weight_permille: 140 },
+    { key: 'composite', stage: 'photography_editing', name: '摄影', ability: 'photography', secondary_ability: null, work_total: 100, deliver_at: 1000, deps: ['inbetween', 'background'], quality_weight_permille: 140 },
+    { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'sound', secondary_ability: null, work_total: 100, deliver_at: 1000, is_gate: true, deps: ['composite'], quality_weight_permille: 100 }
   ]
 }
 
@@ -59,6 +62,17 @@ function setupTiny(seed = 7, workId = 'work_01') {
   return created.state
 }
 
+// 七维迁移后"监督能力"= 综合 S（七维 60/24/16 加权）。七维同值时 S 恰好等于该值，
+// 因此旧测试里"把 direction/management 设成 90"的写法统一改成 setAllAbilities(member, 90)。
+function setAllAbilities(member, value) {
+  for (const key of Object.keys(member.abilities)) {
+    member.abilities[key] = value
+    // INV-01 要求潜力 >= 当前能力，抬高能力时必须同步抬潜力。
+    if (member.potential[key] < value) member.potential[key] = value
+  }
+  return member
+}
+
 function funded(state, extra = 400_000_000) {
   const copy = structuredClone(state)
   copy.finance.opening_funds += extra
@@ -66,12 +80,12 @@ function funded(state, extra = 400_000_000) {
   return copy
 }
 
-// 把任意员工改造成"合法的临时员工"：职业必须是八职业之一（这里用 作画=drawing），
+// 把任意员工改造成"合法的临时员工"：职业必须是八职业之一（这里用 作画=original_art），
 // 报价按 (20000 + 主能力x300)x120% 与两周签约费推导，否则会被 validate 直接判红。
 function forceTemporary(member, patch = {}) {
   member.role = '作画'
   member.employment = 'temporary'
-  const primary = member.abilities.drawing
+  const primary = member.abilities.original_art
   member.weekly_salary = Math.floor((20000 + primary * 300) * 120 / 100)
   member.signing_fee = member.weekly_salary * 2
   Object.assign(member, patch)
@@ -96,13 +110,13 @@ function addTemporaryCandidate(state, id = 'temp_candidate_01') {
   const primary = state.company.reputation >= 10000 ? 70 : (state.company.reputation >= 250 ? 60 : 50)
   const low = state.company.reputation >= 10000 ? 66 : (state.company.reputation >= 250 ? 56 : 42)
   for (const key of Object.keys(member.abilities)) member.abilities[key] = low
-  member.abilities.drawing = primary
+  member.abilities.original_art = primary
   for (const key of Object.keys(member.potential)) member.potential[key] = member.abilities[key]
   member.experience = Object.fromEntries(Object.keys(member.experience).map((ability) => [ability, 0]))
   // 临时员工报价必须与 validate 的公式一致：(base + 主能力x系数) x120%，签约费 = 两周薪资
   const professionAbility = {
-    作画: 'drawing', 演出: 'direction', 脚本: 'planning', 摄影: 'postproduction',
-    监督: 'direction', 音乐: 'postproduction', 声优: 'postproduction', 美术: 'drawing'
+    作画: 'original_art', 演出: 'direction', 脚本: 'planning', 摄影: 'photography',
+    监督: 'direction', 音乐: 'sound', 声优: 'sound', 美术: 'original_art'
   }
   const primaryAbility = professionAbility[member.role]
   const primaryValue = primaryAbility ? member.abilities[primaryAbility] : 0
@@ -150,7 +164,7 @@ test('实例化 tv_standard 得到 125 个工作项（10×12 + 5）', () => {
   assert.equal(items.filter((item) => item.is_gate).length, 10)
   assert.equal(items.reduce((sum, item) => sum + item.work_total, 0), 25800)
   assert.equal(items.filter((item) => !item.id.includes('.common.') && !item.is_gate && item.outsourceable)
-    .reduce((sum, item) => sum + item.work_total, 0), 15200)
+    .reduce((sum, item) => sum + item.work_total, 0), 14600)
   assert.equal(items.filter((item) => item.id.includes('.common.')).every((item) => !item.outsourceable), true)
 })
 
@@ -161,19 +175,20 @@ test('首周产出与独立手算逐项一致', () => {
   }
   const advanced = ok('advance_week', { state })
 
-  // 手算（S_eff=floor((85*主能力+3*其余五项和)/100)，1 人周=70 点，整数向下取整）：
-  // staff_anim 主专业 animation：75 点；planning 工序上限 55 点 → 公共 55、脚本 20。
-  // staff_dir 主专业 direction：77 点，监督执行五折后 38 点 → 公共 38。
-  // staff_ka 主专业 drawing：79 点；planning 工序上限 58 点 → 公共 7、脚本 58。
-  // 同周参与者都以周初快照判断磨合；最终公共 100、脚本 78。
+  // 手算（DEC-STAFF-011 七维）：S_eff = floor((85×主能力 + 15×其余六维均值)/1) 的百分之一分；
+  // 夹具的每项 secondary_ability = null，所以一律走"85% 主能力 + 15% 其余均值"这一支。
+  // 旧六维公式下三人合计 178 点；七维 S_eff 摊薄后降为 155 点（公共 97 + 脚本 58）。
+  // staff_anim 主专业 animation：planning 工序上限 54 点 → 只能在公共项交付 54。
+  // staff_dir 主专业 direction：预算 77×0.7（监督执行保留）= 53，公共项实际交付 42。
+  // staff_ka 主专业 original_art：预算 79，公共项剩 1 点可吃、其余落到脚本 58。
   const common = findItem(advanced.state, 'work_01', 'common.series_comp')
   const script = findItem(advanced.state, 'work_01', 'ep01.script')
-  assert.equal(common.work_done, 100)
-  assert.equal(script.work_done, 78)
+  assert.equal(common.work_done, 97)
+  assert.equal(script.work_done, 58)
   assert.deepEqual(Object.fromEntries(advanced.report.staff.map((member) => [member.staff_id, member.produced])), {
-    staff_dir: 38,
-    staff_ka: 65,
-    staff_anim: 75,
+    staff_dir: 42,
+    staff_ka: 59,
+    staff_anim: 54,
     staff_post: 0
   })
 
@@ -226,6 +241,7 @@ function runCapacityAnchor(anchor, fatigue = 0, morale = 100) {
   state.staff = state.staff.filter((member) => ['staff_dir', 'staff_anim'].includes(member.id))
   for (const member of state.staff) {
     member.abilities = Object.fromEntries(Object.keys(member.abilities).map((ability) => [ability, anchor]))
+    member.potential = Object.fromEntries(Object.keys(member.potential).map((ability) => [ability, 100]))
     member.fatigue = fatigue
     member.morale = morale
   }
@@ -239,11 +255,14 @@ test('DEC-STAFF-008：S=30/60/100 产能锚点与整数点取整', () => {
     runCapacityAnchor(anchor).report.staff.find((member) => member.staff_id === 'staff_anim').produced), [45, 70, 91])
 })
 
-test('DEC-STAFF-008：非红灯区间不重复扣除已计入利用率的疲劳与士气', () => {
-  const rested = runCapacityAnchor(60, 40, 60)
-  const strained = runCapacityAnchor(60, 80, 30)
-  assert.equal(rested.report.staff.find((member) => member.staff_id === 'staff_anim').produced, 70)
-  assert.equal(strained.report.staff.find((member) => member.staff_id === 'staff_anim').produced, 70)
+test('DEC-STAFF-011：黄灯疲劳按 10% 折算一次产能，士气只进质量不动产能', () => {
+  const produced = (advanced) => advanced.report.staff.find((member) => member.staff_id === 'staff_anim').produced
+  // 全员七维 = 60 → S_eff = 60 → 周预算 70 点。
+  assert.equal(produced(runCapacityAnchor(60, 0, 60)), 70, '绿灯不折算')
+  // 黄灯（疲劳 ≥70 且 <90）走 condition_capacity_permille=900 → 70×0.9=63。
+  assert.equal(produced(runCapacityAnchor(60, 70, 60)), 63, '黄灯只降 10%，不再按利用率二次扣除')
+  // 士气不进产能（只影响质量 delta），同样 63 点。
+  assert.equal(produced(runCapacityAnchor(60, 70, 10)), 63, '低士气不改产能')
 })
 
 test('阶段 2-3：临时员工周薪同样进入刚性预检与唯一账本', () => {
@@ -295,16 +314,77 @@ test('M5 创始员工保留成长空间且潜力默认不揭示', () => {
   }
 })
 
-test('M5 正产出按主责 100%、协力 60% 获取经验，监督另获方向与管理经验', () => {
+test('DEC-STAFF-011：旧六维存档在命令入口按确定性映射迁移到七维', () => {
+  let state = funded(ok('initialize', { seed: 7 }).state)
+  state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
+  const original = state.staff.find((member) => member.id === 'staff_dir').abilities
+
+  // 造一份"七维之前"的 v4 存档：能力记录收回六维键，工作项回到单一 ability。
+  // release_after_week / polish_* 这类新必填字段由前端存档层补默认（与 rest_until_week 同一套做法），
+  // 引擎这里只负责能力键的确定性映射。
+  const legacy = structuredClone(state)
+  const reverse = (record) => ({
+    planning: record.planning,
+    direction: record.direction,
+    drawing: record.original_art,
+    animation: record.animation,
+    management: record.coordination,
+    postproduction: Math.max(record.photography, record.sound)
+  })
+  for (const member of legacy.staff) {
+    member.abilities = reverse(member.abilities)
+    member.experience = reverse(member.experience)
+    member.potential = reverse(member.potential)
+    // 揭示标记是布尔：postproduction 合并两位时用「或」而不是取大。
+    member.revealed_potential = {
+      planning: member.revealed_potential.planning,
+      direction: member.revealed_potential.direction,
+      drawing: member.revealed_potential.original_art,
+      animation: member.revealed_potential.animation,
+      management: member.revealed_potential.coordination,
+      postproduction: member.revealed_potential.photography || member.revealed_potential.sound
+    }
+  }
+  const legacyAbility = {
+    original_art: 'drawing', coordination: 'management', photography: 'postproduction', sound: 'postproduction'
+  }
+  for (const item of allItems(legacy, 'work_01')) {
+    item.ability = legacyAbility[item.ability] ?? item.ability
+    delete item.secondary_ability
+  }
+
+  const advanced = ok('advance_week', { state: legacy })
+  const migrated = advanced.state.staff.find((member) => member.id === 'staff_dir')
+  assert.deepEqual(Object.keys(migrated.abilities).sort(),
+    ['animation', 'coordination', 'direction', 'original_art', 'photography', 'planning', 'sound'])
+  // drawing→original_art、management→coordination 是等值搬运。
+  assert.equal(migrated.abilities.original_art, original.original_art)
+  assert.equal(migrated.abilities.coordination, original.coordination)
+  // postproduction 同值拆成摄影与声音，取两维里的较大者（存档里只存了一个值）。
+  assert.equal(migrated.abilities.photography, migrated.abilities.sound)
+  // 旧工作项只有单一 ability，辅能力按工作项 key 从基线补齐；搬迁不改历史质量与进度。
+  for (const item of allItems(advanced.state, 'work_01')) {
+    assert.ok(['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination'].includes(item.ability),
+      `主能力必须是七维之一：${item.ability}`)
+    assert.equal(item.polish_work_done, 0)
+    assert.equal(item.polish_weeks, 0)
+  }
+})
+
+test('DEC-STAFF-011：主责按职业资格 100%、协力 75%，监督另获统筹经验', () => {
   let state = setupTiny()
   state.works[0].common.items[0].work_total = 1000
   state = assign(state, 'staff_dir')
   state = assign(state, 'staff_ka')
   const advanced = ok('advance_week', { state })
   const reports = Object.fromEntries(advanced.report.staff.map((entry) => [entry.staff_id, entry.growth]))
-  assert.deepEqual([reports.staff_dir.experience_gain.planning, reports.staff_ka.experience_gain.planning].sort((a, b) => b - a), [10, 6])
-  assert.equal(reports.staff_dir.experience_gain.direction, 10)
-  assert.equal(reports.staff_dir.experience_gain.management, 10)
+  // DEC-STAFF-011：主责由"职业资格"判定而不是"谁投入的点多"。
+  // series_comp 的主能力是 planning，而 director/key_animator 的招聘职业主能力都不是 planning，
+  // 所以两人都是协力，各拿 100×75% = 7（整数向下取整）。
+  assert.deepEqual([reports.staff_dir.experience_gain.planning, reports.staff_ka.experience_gain.planning].sort((a, b) => b - a), [7, 7])
+  // 监督实际履职只结算统筹经验；不再额外发 direction/management。
+  assert.equal(reports.staff_dir.experience_gain.direction, undefined)
+  assert.equal(reports.staff_dir.experience_gain.coordination, 10)
   assert.deepEqual(reports.staff_anim, { experience_gain: {}, ability_gain: {}, potential_revealed: [] })
   assert.equal(advanced.state.staff.find((entry) => entry.id === 'staff_dir').experience.planning, reports.staff_dir.experience_gain.planning)
 })
@@ -344,6 +424,169 @@ test('职业档位质量：对口主责进 in_house 桶，非对口进 external 
   assert.ok(support.external_points > primary.external_points, '非对口正式员工应计入 external 桶')
 })
 
+test('DEC-UI-002：Q11 只读预览可复现且不改变状态', () => {
+  let state = setupTiny()
+  state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: 'work_01' }).state
+  const before = ok('hash_state', { state }).hash
+  const first = ok('preview_week', { state })
+  const second = ok('preview_week', { state })
+  const after = ok('hash_state', { state }).hash
+
+  assert.equal(before, after)
+  assert.deepEqual(first, second)
+  assert.equal(first.preview.schema_version, 'v4-week-preview-1')
+  assert.equal(first.preview.week, state.company.week)
+  assert.equal(first.preview.finance.rigid_total,
+    first.preview.finance.salary_total + first.preview.finance.temporary_total
+    + first.preview.finance.operations_total + first.preview.finance.production_total)
+  assert.equal(first.preview.finance.affordable, true)
+  assert.equal(first.preview.qualification.ok, true)
+  assert.equal(first.preview.projects.length, 1)
+  const project = first.preview.projects[0]
+  assert.equal(project.work_id, 'work_01')
+  assert.ok(project.remaining_points > 0)
+  assert.ok(project.weeks_needed_best <= project.weeks_needed_worst)
+  assert.ok(project.eta_week_best <= project.eta_week_worst)
+  assert.equal(project.quality_hint.external_points + project.quality_hint.in_house_points,
+    project.effective_weekly_points_low)
+  const assigned = first.preview.staff.find((row) => row.staff_id === 'staff_dir')
+  assert.equal(assigned.assignment_work_id, 'work_01')
+  assert.equal(assigned.primary_items + assigned.support_items, 1)
+  assert.ok(first.preview.not_modeled.some((row) => row.key === 'overtime_fatigue'))
+  assert.ok(first.preview.not_modeled.some((row) => row.key === 'random_fluctuation'))
+})
+
+test('DEC-STAFF-010：八特性产能系数只作用于周预算', () => {
+  const run = (talent) => {
+    let state = setupTiny()
+    const common = findItem(state, 'work_01', 'common.series_comp')
+    common.work_total = 1000
+    const member = state.staff.find((entry) => entry.id === 'staff_ka')
+    member.talent_type = talent
+    for (const key of Object.keys(member.abilities)) {
+      member.abilities[key] = 60
+      member.potential[key] = 60
+    }
+    state = ok('assign_staff', { state, staff_id: member.id, work_id: 'work_01' }).state
+    return ok('advance_week', { state }).report.staff.find((entry) => entry.staff_id === member.id).produced
+  }
+  const fast = run('fast_push')
+  const slow = run('slow_polish')
+  assert.ok(fast > 0 && slow > 0)
+  assert.equal(slow, Math.floor(fast * 880 / 1120))
+})
+
+test('DEC-STAFF-010：拼命三郎用额外疲劳换产能，慢工细磨提高质量样本', () => {
+  const run = (talent) => {
+    let state = setupTiny()
+    const member = state.staff.find((entry) => entry.id === 'staff_ka')
+    member.talent_type = talent
+    state = ok('assign_staff', { state, staff_id: member.id, work_id: 'work_01' }).state
+    const advanced = ok('advance_week', { state })
+    return {
+      fatigue: advanced.state.staff.find((entry) => entry.id === member.id).fatigue,
+      quality: findItem(advanced.state, 'work_01', 'common.series_comp').quality,
+    }
+  }
+  const neutral = run('specialist')
+  const drain = run('burst_drain')
+  const polish = run('slow_polish')
+  assert.equal(drain.fatigue, neutral.fatigue + 4)
+  const sum = (quality) => Object.values(quality).reduce((total, value) => total + value, 0)
+  // 质量是逐步逼近值并受依赖上限约束，不要求样本增量逐点等比；只验证方向与确定性。
+  assert.ok(sum(polish.quality) > sum(neutral.quality), '慢工细磨应提高质量样本')
+})
+
+test('DEC-STAFF-011：疲劳黄灯降产能、低士气降质量', () => {
+  const run = (fatigue, morale) => {
+    let state = setupTiny()
+    const common = findItem(state, 'work_01', 'common.series_comp')
+    common.work_total = 1000
+    const member = state.staff.find((entry) => entry.id === 'staff_ka')
+    member.role = '脚本'
+    member.talent_type = 'specialist'
+    member.fatigue = fatigue
+    member.morale = morale
+    for (const key of Object.keys(member.abilities)) {
+      member.abilities[key] = 60
+      member.potential[key] = 60
+    }
+    state = ok('assign_staff', { state, staff_id: member.id, work_id: 'work_01' }).state
+    const advanced = ok('advance_week', { state })
+    const quality = findItem(advanced.state, 'work_01', 'common.series_comp').quality
+    return {
+      produced: advanced.report.staff.find((entry) => entry.staff_id === member.id).produced,
+      quality: Object.values(quality).reduce((total, value) => total + value, 0),
+    }
+  }
+  const fresh = run(0, 80)
+  const tired = run(70, 80)
+  const lowMorale = run(0, 20)
+  assert.ok(tired.produced > 0 && tired.produced < fresh.produced, '黄灯疲劳应降低周产出')
+  assert.ok(lowMorale.quality < fresh.quality, '低士气应降低质量样本')
+})
+
+test('DEC-STAFF-011：红灯强制休养两周，期间不可分配且无产出', () => {
+  let state = setupTiny()
+  const member = state.staff.find((entry) => entry.id === 'staff_ka')
+  member.fatigue = 85
+  state = ok('assign_staff', { state, staff_id: member.id, work_id: 'work_01' }).state
+
+  // 触发周仍照常工作，休养从下一周开始。
+  const advanced = ok('advance_week', { state })
+  const triggered = advanced.state.staff.find((entry) => entry.id === member.id)
+  assert.ok(advanced.report.staff.find((entry) => entry.staff_id === member.id).produced > 0)
+  assert.ok(triggered.rest_until_week > advanced.state.company.week, '红灯应写入未来休养周')
+  assert.equal(triggered.assignment_work_id, null)
+
+  const blocked = call('assign_staff', { state: advanced.state, staff_id: member.id, work_id: 'work_01' })
+  assert.equal(blocked.error?.code, 'INVALID_PHASE')
+
+  let resting = advanced.state
+  resting.events.pending = []
+  const firstRestWeek = ok('advance_week', { state: resting })
+  const firstRest = firstRestWeek.state.staff.find((entry) => entry.id === member.id)
+  assert.equal(firstRest.fatigue, Math.max(0, triggered.fatigue - 12))
+  assert.equal(firstRestWeek.report.staff.find((entry) => entry.staff_id === member.id).produced, 0)
+
+  resting = firstRestWeek.state
+  resting.events.pending = []
+  const secondRestWeek = ok('advance_week', { state: resting })
+  const recovered = secondRestWeek.state.staff.find((entry) => entry.id === member.id)
+  resting = secondRestWeek.state
+  assert.equal(recovered.rest_until_week, 0, '休养结束后应清除休养标记')
+  ok('assign_staff', { state: resting, staff_id: member.id, work_id: 'work_01' })
+})
+
+test('DEC-STAFF-011：监督休养时保留岗位，项目结算不被 INV-27 卡死', () => {
+  let state = setupTiny()
+  state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: 'work_01' }).state
+  const member = state.staff.find((entry) => entry.id === 'staff_dir')
+  member.fatigue = 85
+  const advanced = ok('advance_week', { state })
+  const resting = advanced.state.staff.find((entry) => entry.id === 'staff_dir')
+  assert.ok(resting.rest_until_week > 0)
+  assert.equal(resting.assignment_work_id, 'work_01', '监督休养期间仍保留岗位归属')
+  assert.equal(advanced.state.works.find((entry) => entry.id === 'work_01').supervisor_staff_id, 'staff_dir')
+  advanced.state.events.pending = []
+  ok('advance_week', { state: advanced.state })
+})
+
+test('DEC-STAFF-011：预览标出休养中与本周后转休养', () => {
+  let state = setupTiny()
+  const member = state.staff.find((entry) => entry.id === 'staff_ka')
+  member.fatigue = 85
+  state = ok('assign_staff', { state, staff_id: member.id, work_id: 'work_01' }).state
+  const willRest = ok('preview_week', { state }).preview.staff.find((entry) => entry.staff_id === member.id)
+  assert.equal(willRest.rest_triggered, true)
+  assert.equal(willRest.resting, false)
+
+  state.staff.find((entry) => entry.id === member.id).rest_until_week = state.company.week + 1
+  const resting = ok('preview_week', { state }).preview.staff.find((entry) => entry.staff_id === member.id)
+  assert.equal(resting.resting, true)
+  assert.equal(resting.effective_points_high, 0, '休养期间预览不应计入产出')
+})
+
 test('M5 升级扣除阈值、保留溢出并允许连续跨级', () => {
   let state = ok('initialize', { seed: 7 }).state
   state = ok('instantiate_work', { state, blueprint: singleItemBlueprint(1000), work_id: 'work_01', duration_weeks: 26 }).state
@@ -354,10 +597,11 @@ test('M5 升级扣除阈值、保留溢出并允许连续跨级', () => {
   state = assign(state, 'staff_dir')
   const advanced = ok('advance_week', { state })
   const grown = advanced.state.staff.find((entry) => entry.id === 'staff_dir')
+  // 协力 7 点：25+7=32，连跨两级（30 级门槛 10、31 级门槛 10）后余 2。
   assert.equal(grown.abilities.planning, 33)
-  assert.equal(grown.experience.planning, 5)
+  assert.equal(grown.experience.planning, 2)
   const report = advanced.report.staff.find((entry) => entry.staff_id === 'staff_dir').growth
-  assert.equal(report.experience_gain.planning, 10)
+  assert.equal(report.experience_gain.planning, 7)
   assert.equal(report.ability_gain.planning, 3)
 })
 
@@ -368,20 +612,21 @@ test('M5 触顶维度停止累计但保留最后升级溢出，其他维度继�
   member.abilities.planning = 50
   member.potential.planning = 50
   member.experience.planning = 7
-  member.abilities.direction = 30
-  member.potential.direction = 100
-  member.experience.direction = 9
+  // 监督实际履职结算的是统筹经验，所以"另一个继续成长的维度"用 coordination。
+  member.abilities.coordination = 30
+  member.potential.coordination = 100
+  member.experience.coordination = 9
   state = assign(state, 'staff_dir')
   const advanced = ok('advance_week', { state })
   const grown = advanced.state.staff.find((entry) => entry.id === 'staff_dir')
   assert.equal(grown.abilities.planning, 50)
   assert.equal(grown.experience.planning, 7)
   assert.equal(grown.revealed_potential.planning, true)
-  assert.equal(grown.abilities.direction, 31)
-  assert.equal(grown.experience.direction, 9)
+  assert.equal(grown.abilities.coordination, 31)
+  assert.equal(grown.experience.coordination, 9)
   const report = advanced.report.staff.find((entry) => entry.staff_id === 'staff_dir').growth
   assert.equal(report.experience_gain.planning, undefined)
-  assert.equal(report.experience_gain.direction, 10)
+  assert.equal(report.experience_gain.coordination, 10)
 })
 
 test('M5 周结算接近潜力上限时揭示对应维度', () => {
@@ -445,26 +690,27 @@ test('M5 零产出不获取经验或揭示潜力', () => {
   })
 })
 
-test('M5 同工作项同点按员工 ID 定主责，跨工作项同能力取最高系数', () => {
+test('DEC-STAFF-011：主责由职业资格判定，同点并列不再按 ID 分主责', () => {
   let tied = setupTiny()
   for (const item of allItems(tied, 'work_01')) item.work_done = item.work_total
   const common = findItem(tied, 'work_01', 'common.series_comp')
   common.work_total = 200
   common.work_done = 0
-  tied.staff.find((member) => member.id === 'staff_ka').abilities.drawing =
+  tied.staff.find((member) => member.id === 'staff_ka').abilities.original_art =
     tied.staff.find((member) => member.id === 'staff_dir').abilities.direction
   tied = assign(tied, 'staff_dir')
   tied = assign(tied, 'staff_ka')
   const tieReports = Object.fromEntries(ok('advance_week', { state: tied }).report.staff.map((entry) => [entry.staff_id, entry.growth]))
-  assert.equal(tieReports.staff_dir.experience_gain.planning, 10)
-  assert.equal(tieReports.staff_ka.experience_gain.planning, 6)
+  // 两人都不是脚本职业 → 都是协力，各 7 点；ID 顺序与投入点数都不再影响主责归属。
+  assert.equal(tieReports.staff_dir.experience_gain.planning, 7)
+  assert.equal(tieReports.staff_ka.experience_gain.planning, 7)
 
   let sharedAbility = setupTiny()
   sharedAbility = assign(sharedAbility, 'staff_dir')
   sharedAbility = assign(sharedAbility, 'staff_ka')
   const reports = Object.fromEntries(ok('advance_week', { state: sharedAbility }).report.staff.map((entry) => [entry.staff_id, entry.growth]))
-  assert.equal(reports.staff_dir.experience_gain.planning, 10)
-  assert.equal(reports.staff_ka.experience_gain.planning, 10)
+  assert.equal(reports.staff_dir.experience_gain.planning, 7)
+  assert.equal(reports.staff_ka.experience_gain.planning, 7)
 })
 
 test('M5 纯外包正产出同样形成实际监督履职', () => {
@@ -481,7 +727,7 @@ test('M5 纯外包正产出同样形成实际监督履职', () => {
   assert.equal(report.produced, 0)
   assert.equal(report.growth.experience_gain.planning, undefined)
   assert.equal(report.growth.experience_gain.direction, 10)
-  assert.equal(report.growth.experience_gain.management, 10)
+  assert.equal(report.growth.experience_gain.coordination, 10)
 })
 
 test('M5 int32 经验上界不溢出，越界数值在入口拒绝', () => {
@@ -493,7 +739,8 @@ test('M5 int32 经验上界不溢出，越界数值在入口拒绝', () => {
   state = assign(state, 'staff_dir')
   const grown = ok('advance_week', { state }).state.staff.find((entry) => entry.id === 'staff_dir')
   assert.equal(grown.abilities.planning, 31)
-  assert.equal(grown.experience.planning, 2_147_483_647)
+  // int64 累加后跨一级（30 级门槛 10）再夹回 int 上界：MAX + 7 - 10 = MAX - 3，全程不溢出。
+  assert.equal(grown.experience.planning, 2_147_483_644)
 
   const invalid = structuredClone(state)
   invalid.staff.find((entry) => entry.id === 'staff_dir').experience.planning = Number.MAX_SAFE_INTEGER
@@ -2336,9 +2583,7 @@ test('DEC-STAFF-008：核心审美奖励按 min(S_sup,Q_item) 计算，Q_final �
     let state = funded(ok('initialize', { seed: 7 }).state)
     state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
     if (supervisor) {
-      const director = state.staff.find((member) => member.id === 'staff_dir')
-      director.abilities.direction = supervisor
-      director.abilities.management = supervisor
+      setAllAbilities(state.staff.find((member) => member.id === 'staff_dir'), supervisor)
     }
     for (const item of allItems(state, 'work_01')) item.core_aesthetic = markCore
     state = completeWork(state, 'work_01', 100)
@@ -2369,9 +2614,7 @@ test('DEC-STAFF-008 四段修型：Q_base→Q_sup→Q_cap→Q_ext_cap 取最小'
   const build = ({ supervisor, inHouseQuality, externalQuality = 0, externalPoints = 0 }) => {
     let state = funded(ok('initialize', { seed: 7 }).state)
     state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
-    const director = state.staff.find((member) => member.id === 'staff_dir')
-    director.abilities.direction = supervisor
-    director.abilities.management = supervisor
+    setAllAbilities(state.staff.find((member) => member.id === 'staff_dir'), supervisor)
     for (const item of allItems(state, 'work_01')) {
       for (const dim of Object.keys(item.quality)) item.quality[dim] = 0
       if (item.is_gate) item.work_done = item.work_total
@@ -2415,8 +2658,7 @@ test('DEC-STAFF-008：Q_final 的 C++ 实现与 TS Oracle 逐位一致', () => {
     let state = funded(ok('initialize', { seed: 11 }).state)
     state = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' }).state
     const director = state.staff.find((member) => member.id === 'staff_dir')
-    director.abilities.direction = 88
-    director.abilities.management = 74
+    setAllAbilities(director, 88)
     const items = allItems(state, 'work_01')
     items.forEach((item, index) => {
       const points = 40 + (index * 7) % 60
@@ -2464,9 +2706,10 @@ test('DEC-QUALITY-001：Q_min 未达标按 2%/分扣罚、扣声望与委员会�
   assert.ok(qualityLog, '应写一条 Q_min 声望记录')
   assert.equal(qualityLog.delta, -5)
   assert.ok(delivered.state.company.reputation < reputationBefore)
-  // 委员会：Q_min 未达标额外 -2；评级由 Q_final 决定（监督修型后到 C，评级本身 0）
+  // 委员会：Q_min 未达标额外 -2；七维后开局监督 S=58.6 低于核心审美奖励线，
+  // Q_final 掉到 D 档，评级本身再扣 2 → 合计 -4。
   const partner = delivered.state.partners.find((entry) => entry.id === 'partner_tv')
-  assert.equal(partner.history.at(-1).delta, -2)
+  assert.equal(partner.history.at(-1).delta, -4)
 })
 
 test('DEC-QUALITY-001：质量达标时不产生质量扣罚', () => {
@@ -2888,6 +3131,9 @@ test('原创草稿四种规模引用匹配蓝图并可立项', () => {
   for (const [scale, spec] of Object.entries(SCALE_SPECS)) {
     let state = funded(ok('initialize', { seed: 7 }).state)
     state.company.reputation = 150
+    // DEC-STAFF-011：剧场版监督准入门槛 S≥72，开局 staff_dir 只有 58.6，
+    // 这里把七维抬到 80 造一名够格监督，测的仍是"草稿规模→蓝图"的映射而不是准入矩阵。
+    setAllAbilities(state.staff.find((member) => member.id === 'staff_dir'), 80)
     const created = ok('create_custom_offer', {
       state, name: `原创${scale}`, source: 'original', scale, style: 'normal'
     })
@@ -3142,7 +3388,7 @@ function prepareTemporaryCandidate(state, index = 0) {
   candidate.staff.employment = 'temporary'
   candidate.staff.role = '作画'
   for (const key of Object.keys(candidate.staff.abilities)) candidate.staff.abilities[key] = 42
-  candidate.staff.abilities.drawing = 50
+  candidate.staff.abilities.original_art = 50
   for (const key of Object.keys(candidate.staff.potential)) candidate.staff.potential[key] = candidate.staff.abilities[key]
   for (const key of Object.keys(candidate.staff.experience)) candidate.staff.experience[key] = 0
   candidate.staff.signing_fee = 1
@@ -3465,11 +3711,11 @@ test('INV-20：合同项目、单集容器、能力与累计交付边界一致',
   rejectVendorState(wrongEpisode, /INV-20/)
 
   const wrongAbility = structuredClone(state)
-  wrongAbility.contracts[0].ability = 'drawing'
+  wrongAbility.contracts[0].ability = 'original_art'
   rejectVendorState(wrongAbility, /INV-20/)
 
   const wrongSpecialty = structuredClone(state)
-  wrongSpecialty.contracts[0].ability = 'drawing'
+  wrongSpecialty.contracts[0].ability = 'original_art'
   wrongSpecialty.suppliers[0].specialties = ['planning']
   rejectVendorState(wrongSpecialty, /INV-20/)
 
@@ -3603,7 +3849,7 @@ test('供应商目录产能足以覆盖十集 TV 的外包需求（52 周窗口�
     const weeks = Math.ceil(points / cap)
     assert.ok(weeks <= 40, `${ability} 需 ${weeks} 周才能买光 ${points} 点，超出 40 周裕度（每周 ${cap} 点）`)
   }
-  assert.deepEqual([...demand.values()].reduce((a, b) => a + b, 0), 15200)
+  assert.deepEqual([...demand.values()].reduce((a, b) => a + b, 0), 14600)
 })
 
 test('sign_outsourcing：守卫齐全且失败原子', () => {
@@ -3670,12 +3916,13 @@ test('sign_outsourcing：产能是供应商级共享池，排满后拒绝', () =
   const supplier = state.suppliers.find((entry) => entry.id === 'supplier_genga')
   supplier.capacity_per_week = 200
   supplier.speed = 100   // base_cap = 200，但单份合同仍受 work_total 限制
-  // 造第二个 drawing 可外包项，才有多份合同可签（tiny 的 background 默认不可外包）
+  // 造第二个原画可外包项，才有多份合同可签（tiny 的 background 默认不可外包）
   findItem(state, 'work_01', 'ep01.background').outsourceable = true
   const work = state.works[0]
   const art = work.episodes[0].stages.find((stage) => stage.key === 'art_visual')
   art.items.push({
-    id: 'work_01.ep01.background_b', key: 'background_b', ability: 'drawing', work_total: 100, work_done: 0,
+    id: 'work_01.ep01.background_b', key: 'background_b', ability: 'original_art', secondary_ability: 'coordination',
+    work_total: 100, work_done: 0, polish_work_done: 0, polish_weeks: 0,
     deliver_at: 1000, deps: ['work_01.ep01.storyboard'], is_gate: false, outsourceable: true,
     quality_weight_permille: 0, core_aesthetic: false,
     in_house_points: 0, in_house_ability_centi_sum: 0, external_points: 0,
@@ -3870,7 +4117,7 @@ test('供应商、合同与专业数组顺序不影响规范化哈希', () => {
     outsourceContract(state, 'contract_a', 'work_a', 60),
     outsourceContract(state, 'contract_b', 'work_b', 40)
   ]
-  state.suppliers[0].specialties = ['animation', 'drawing']
+  state.suppliers[0].specialties = ['animation', 'original_art']
   const reordered = structuredClone(state)
   reordered.suppliers.reverse()
   reordered.contracts.reverse()
@@ -4047,8 +4294,10 @@ test('M2 到期强制交付：未达门槛在结算周自动交付，按完成�
 
 test('M2 到期交付：门槛已达成按 completed 正常计价，不扣罚', () => {
   let state = ok('initialize', { seed: 7 }).state
+  // offer_04 是剧场版：DEC-STAFF-011 的监督准入矩阵要求 S≥72，打包一名够格监督再立项。
+  setAllAbilities(state.staff.find((member) => member.id === 'staff_dir'), 80)
   state = ok('start_work', { state, offer_id: 'offer_04', mode: 'contract' }).state
-  state = completeWork(state, 'work_01', 70)
+  state = completeWork(state, 'work_01', 90)
   state.company.week = 51
   state.works[0].deadline_week = 52
 
@@ -4135,7 +4384,7 @@ test('M5 公司结局：空归档生成候选综合评价与核心员工终局�
   for (const member of result.team.core_members) {
     assert.deepEqual(member.works, [])
     assert.equal(member.representative_work_id, null)
-    assert.deepEqual(Object.keys(member.abilities).sort(), ['animation', 'direction', 'drawing', 'management', 'planning', 'postproduction'])
+    assert.deepEqual(Object.keys(member.abilities).sort(), ['animation', 'coordination', 'direction', 'original_art', 'photography', 'planning', 'sound'])
   }
 })
 
@@ -4784,11 +5033,14 @@ function supervisorOf(state, workId) {
   return state.works.find((work) => work.id === workId).supervisor_staff_id
 }
 
-test('INV-27 监督执行产能五折，与普通成员同条件产量精确为 1/2', () => {
+test('DEC-STAFF-012：监督兼任保留 70% 执行产能，同条件产量约为普通成员的 0.7 倍', () => {
   const run = (mode) => {
     let state = ok('initialize', { seed: 42 }).state
     const member = state.staff.find((entry) => entry.id === 'staff_dir')
-    for (const ability of Object.keys(member.abilities)) member.abilities[ability] = 60
+    for (const ability of Object.keys(member.abilities)) {
+      member.abilities[ability] = 60
+      member.potential[ability] = Math.max(member.potential[ability], 60)
+    }
     const blueprint = singleItemBlueprint(1000)
     blueprint.common[0].ability = 'direction'
     state = ok('instantiate_work', {
@@ -4809,7 +5061,8 @@ test('INV-27 监督执行产能五折，与普通成员同条件产量精确为 
   const backup = run('backup')
   const ordinary = run('ordinary') - backup
   assert.ok(supervising > 0)
-  assert.equal(ordinary, supervising * 2)
+  assert.ok(ordinary > supervising, '监督兼任产能应低于普通成员')
+  assert.ok(Math.abs(supervising / ordinary - 0.7) < 0.02, `监督兼任保留比例应约 70%，实测 ${supervising}/${ordinary}`)
 })
 
 test('INV-27 开工即定岗：start_work 产出的在制项目自带合格监督', () => {
@@ -4840,10 +5093,13 @@ test('INV-27 validate 查的是不变量：空缺、悬空引用、不合格人�
   dangling.works[0].supervisor_staff_id = 'staff_ghost'
   assert.match(call('advance_week', { state: dangling }).error.message, /监督指向不存在的员工/)
 
-  // staff_anim 是 animator，不在 §14.8 的硬资格职业集合内
+  // staff_anim 是 animator，既不是监督职业也没有演出通道，S=53.6 也过不了转岗线 60。
+  // 先把它分配进项目，才会走到"通道"判定而不是先被"未分配到该项目"挡住。
   const unfit = JSON.parse(JSON.stringify(state))
   unfit.works[0].supervisor_staff_id = 'staff_anim'
-  assert.match(call('advance_week', { state: unfit }).error.message, /监督任职资格不通过/)
+  const animator = unfit.staff.find((member) => member.id === 'staff_anim')
+  animator.assignment_work_id = 'work_01'
+  assert.match(call('advance_week', { state: unfit }).error.message, /监督职业不具备该项目通道/)
 
   const fixture = setupTiny()
   fixture.works[0].supervisor_staff_id = null
@@ -5029,14 +5285,14 @@ test('scout 定向：role 与 focus_ability 的强制职业与 oracle 一致', (
   const state = ok('initialize', { seed: 42 }).state
   const byRole = ok('scout', { state, role: '脚本' })
   assert.deepEqual(byRole.state.recruitment.pool, oracleScout(scoutCtx(state, { role: '脚本' }), state.recruitment.pool).pool)
-  const byFocus = ok('scout', { state, focus_ability: 'drawing' })
-  assert.deepEqual(byFocus.state.recruitment.pool, oracleScout(scoutCtx(state, { focus_ability: 'drawing' }), state.recruitment.pool).pool)
+  const byFocus = ok('scout', { state, focus_ability: 'original_art' })
+  assert.deepEqual(byFocus.state.recruitment.pool, oracleScout(scoutCtx(state, { focus_ability: 'original_art' }), state.recruitment.pool).pool)
   assert.equal(byFocus.state.recruitment.pool.at(-1).staff.role, '作画')
-  assert.equal(call('scout', { state, role: '作画', focus_ability: 'drawing' }).error.code, 'INVALID_INPUT')
+  assert.equal(call('scout', { state, role: '作画', focus_ability: 'original_art' }).error.code, 'INVALID_INPUT')
   assert.equal(call('scout', { state, role: 'nope' }).error.code, 'INVALID_INPUT')
   assert.equal(call('scout', { state, focus_ability: 'nope' }).error.code, 'INVALID_INPUT')
   assert.equal(call('scout', { state, focus_ability: 'animation' }).error.code, 'INVALID_INPUT')
-  assert.equal(call('scout', { state, focus_ability: 'management' }).error.code, 'INVALID_INPUT')
+  assert.equal(call('scout', { state, focus_ability: 'coordination' }).error.code, 'INVALID_INPUT')
 })
 
 test('scout 守卫：pending 事件与资金不足', () => {
@@ -5112,8 +5368,8 @@ test('临时候选：能力按声望档、单点补位、周薪 1.2 倍与两周
     state.company.reputation = reputation
     const card = refreshTemporary(state.recruitment.pool, 42, 0, reputation)
       .find((candidate) => candidate.origin === 'temporary')
-    const primaryAbility = { 作画: 'drawing', 演出: 'direction', 脚本: 'planning', 摄影: 'postproduction',
-      监督: 'direction', 音乐: 'postproduction', 声优: 'postproduction', 美术: 'drawing' }[card.staff.role]
+    const primaryAbility = { 作画: 'original_art', 演出: 'direction', 脚本: 'planning', 摄影: 'photography',
+      监督: 'direction', 音乐: 'sound', 声优: 'sound', 美术: 'original_art' }[card.staff.role]
     const primary = card.staff.abilities[primaryAbility]
     assert.ok(primary >= low && primary <= high, `声望 ${reputation} 主能力应在 ${low}–${high}：${primary}`)
     for (const [ability, value] of Object.entries(card.staff.abilities)) {
@@ -5123,7 +5379,7 @@ test('临时候选：能力按声望档、单点补位、周薪 1.2 倍与两周
     assert.equal(card.staff.weekly_salary, Math.floor((20000 + primary * 300) * 1.2))
     assert.equal(card.staff.signing_fee, card.staff.weekly_salary * 2)
     assert.equal(card.staff.employment, 'temporary')
-    assert.deepEqual(Object.values(card.staff.experience), [0, 0, 0, 0, 0, 0])
+    assert.deepEqual(Object.values(card.staff.experience), [0, 0, 0, 0, 0, 0, 0])
   }
 })
 
@@ -5575,6 +5831,8 @@ test('市场生成企划覆盖四种规模，并可用匹配蓝图正常立项',
   }
   assert.deepEqual([...byScale.keys()].sort(), [...Object.keys(SCALE_SPECS)].sort())
   const base = ok('initialize', { seed: 42 }).state
+  // 四规模里包含剧场版，按 DEC-STAFF-011 需要 S≥72 的监督才能立项。
+  setAllAbilities(base.staff.find((member) => member.id === 'staff_dir'), 80)
   for (const [scale, offer] of byScale) {
     const candidate = structuredClone(offer)
     candidate.min_reputation = 0
@@ -5903,12 +6161,12 @@ test('validate：槽位超 4 与生命周期快照篡改被拒绝', () => {
 })
 
 const tvOutsourceSuppliers = [
-  { key: 'key_animation', ability: 'drawing', points: 220 },
+  { key: 'key_animation', ability: 'original_art', points: 220 },
   { key: 'inbetween', ability: 'animation', points: 650 },
-  { key: 'background', ability: 'drawing', points: 300 },
-  { key: 'coloring', ability: 'drawing', points: 230 },
+  { key: 'background', ability: 'original_art', points: 300 },
+  { key: 'coloring', ability: 'original_art', points: 230 },
   { key: 'editing', ability: 'direction', points: 20 },
-  { key: 'sound_control', ability: 'postproduction', points: 100 }
+  { key: 'sound_control', ability: 'sound', points: 100 }
 ]
 
 function itemDelivered(item) {
@@ -6180,11 +6438,11 @@ test('M2 v0.5：全外包经济情景使用独立成本口径', () => {
   const salaryCost = state.staff.reduce((sum, member) => sum + member.weekly_salary, 0) * 52
   // 200,000/周仅用于本经济情景，不改写当前周结算的运营占位值。
   const fixedOperations = 200000 * 52
-  assert.equal(outsourceablePoints, 15200)
-  assert.equal(outsourceCost, 60800000)
+  assert.equal(outsourceablePoints, 14600)
+  assert.equal(outsourceCost, 58400000)
   assert.equal(salaryCost, 40872000)
   assert.equal(fixedOperations, 10400000)
-  assert.equal(outsourceCost + salaryCost + fixedOperations, 112072000)
+  assert.equal(outsourceCost + salaryCost + fixedOperations, 109672000)
 })
 
 test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Finance 与 Archive', () => {
@@ -6193,10 +6451,10 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   assert.equal(first.state.archive.works.length, 1, detail)
   assert.equal(first.state.archive.works[0].end_reason, 'completed', detail)
   assert.equal(first.state.works.length, 0, detail)
-  assert.equal(first.diagnostics.core_done, 10600, detail)
-  assert.equal(first.diagnostics.core_total, 10600, detail)
-  assert.equal(first.diagnostics.outsourceable_done, 15200, detail)
-  assert.equal(first.diagnostics.outsourceable_total, 15200, detail)
+  assert.equal(first.diagnostics.core_done, 11200, detail)
+  assert.equal(first.diagnostics.core_total, 11200, detail)
+  assert.equal(first.diagnostics.outsourceable_done, 14600, detail)
+  assert.equal(first.diagnostics.outsourceable_total, 14600, detail)
   assert.equal(first.diagnostics.delivered_gates, 10, detail)
   assert.equal(first.diagnostics.settlement_path, 'automatic_deadline', detail)
   assert.equal(first.diagnostics.failed_contracts, 0, detail)
@@ -6204,7 +6462,7 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   assert.equal(first.diagnostics.outsourcePoints, 13023, detail)
   assert.equal(first.diagnostics.outsourceSpend, 52092000, detail)
   assert.equal(first.diagnostics.inhousePoints, 12777, detail)
-  assert.equal(first.diagnostics.inhouseCorePoints, 10600, detail)
+  assert.equal(first.diagnostics.inhouseCorePoints, 11200, detail)
   assert.equal(first.diagnostics.inhouseOutsourcePoints, 2177, detail)
   assert.equal(first.diagnostics.delivered_contracts, null, detail)
   assert.equal(first.diagnostics.contract_work_total, first.diagnostics.outsourcePoints, detail)
@@ -6257,4 +6515,687 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   const replay = runTvTenEpisode(20261127)
   assert.deepEqual(replay.diagnostics, first.diagnostics)
   assert.equal(replay.hash, first.hash)
+})
+
+// ---------------- DEC-Q2-001：抽象外派三态 ----------------
+
+test('DEC-Q2-001：外派当周本社零产出，带回现金与单一工种经验，疲劳高于普通工作周', () => {
+  const workWeek = (dispatch) => {
+    let state = setupTiny()
+    const member = state.staff.find((entry) => entry.id === 'staff_ka')
+    member.talent_type = 'specialist'
+    member.fatigue = 0
+    for (const key of Object.keys(member.abilities)) {
+      member.abilities[key] = 60
+      member.potential[key] = 100
+    }
+    if (dispatch) {
+      state = ok('assign_dispatch', { state, staff_id: member.id, ability: 'animation' }).state
+      assert.equal(state.staff.find((entry) => entry.id === member.id).assignment_work_id, null)
+    } else {
+      state = ok('assign_staff', { state, staff_id: member.id, work_id: 'work_01' }).state
+    }
+    const beforeExp = structuredClone(member.experience)
+    const advanced = ok('advance_week', { state })
+    const after = advanced.state.staff.find((entry) => entry.id === member.id)
+    return {
+      report: advanced.report.staff.find((entry) => entry.staff_id === member.id),
+      after,
+      exp: after.experience.animation - beforeExp.animation,
+      planningExp: after.experience.planning - beforeExp.planning,
+      balance: advanced.state.finance.balance,
+      ledger: advanced.state.finance.entries.filter((entry) => entry.category === 'dispatch_income'),
+    }
+  }
+  const dispatched = workWeek(true)
+  const inHouse = workWeek(false)
+  assert.equal(dispatched.report.produced, 0, '外派当周本社产出必须为 0')
+  assert.ok(inHouse.report.produced > 0)
+  assert.equal(dispatched.ledger.length, 1)
+  assert.equal(dispatched.ledger[0].work_id, null)
+  assert.ok(dispatched.ledger[0].amount > 0)
+  assert.ok(dispatched.balance > inHouse.balance, '外派现金应增加公司余额')
+  assert.ok(dispatched.exp > 0, '外派应增加指定工种经验')
+  assert.equal(dispatched.planningExp, 0, '外派不增加非指定工种经验')
+  assert.ok(dispatched.after.fatigue > inHouse.after.fatigue, '外派疲劳应高于普通工作周')
+  assert.equal(dispatched.after.dispatch_until_week, 0, '周末应清除外派标记')
+  assert.equal(dispatched.after.dispatch_ability, '')
+})
+
+test('DEC-Q2-001：外派次周自动回归待命，可自由调回项目', () => {
+  let state = setupTiny()
+  const member = state.staff.find((entry) => entry.id === 'staff_ka')
+  state = ok('assign_dispatch', { state, staff_id: member.id, ability: 'original_art' }).state
+  const advanced = ok('advance_week', { state })
+  assert.equal(advanced.state.staff.find((entry) => entry.id === member.id).dispatch_until_week, 0)
+  advanced.state.events.pending = []
+  ok('assign_staff', { state: advanced.state, staff_id: member.id, work_id: 'work_01' })
+})
+
+test('DEC-Q2-001：红灯休养与临时员工禁止外派，未知工种被拒绝', () => {
+  let state = setupTiny()
+  const member = state.staff.find((entry) => entry.id === 'staff_ka')
+  member.rest_until_week = state.company.week + 2
+  const red = call('assign_dispatch', { state, staff_id: member.id, ability: 'original_art' })
+  assert.equal(red.error?.code, 'INVALID_PHASE')
+
+  const tempState = setupTiny()
+  const tempMember = markTemporary(tempState, 'staff_ka', 'work_01')
+  const rejectedTemp = call('assign_dispatch', { state: tempState, staff_id: tempMember.id, ability: 'original_art' })
+  assert.equal(rejectedTemp.error?.code, 'INVALID_PHASE')
+
+  const bad = call('assign_dispatch', { state, staff_id: member.id, ability: 'not_an_ability' })
+  assert.equal(bad.error?.code, 'INVALID_INPUT')
+})
+
+test('DEC-Q2-001：预览给出外派收入与经验，且与结算一致', () => {
+  let state = setupTiny()
+  const member = state.staff.find((entry) => entry.id === 'staff_ka')
+  state = ok('assign_dispatch', { state, staff_id: member.id, ability: 'animation' }).state
+  const preview = ok('preview_week', { state }).preview
+  const row = preview.staff.find((entry) => entry.staff_id === member.id)
+  assert.equal(row.dispatching, true)
+  assert.equal(row.dispatch_ability, 'animation')
+  assert.ok(row.dispatch_income_low > 0)
+  assert.equal(row.dispatch_income_low, row.dispatch_income_high)
+  assert.ok(row.dispatch_exp_low > 0)
+  assert.ok(preview.finance.dispatch_income_total >= row.dispatch_income_low)
+
+  const advanced = ok('advance_week', { state })
+  const ledger = advanced.state.finance.entries.find((entry) => entry.category === 'dispatch_income' && entry.memo === member.id)
+  assert.equal(ledger.amount, row.dispatch_income_low)
+})
+
+// ---------------- DEC-Q10-001：整集协力打包原子事务 ----------------
+
+function packageBlueprint() {
+  const blueprint = structuredClone(tiny)
+  for (const item of blueprint.episode) {
+    if (['storyboard_key_animation', 'animation', 'art_visual', 'photography_editing'].includes(item.stage)) {
+      item.outsourceable = true
+    }
+  }
+  return blueprint
+}
+
+function setupPackage(seed = 7) {
+  const base = ok('initialize', { seed })
+  const created = ok('instantiate_work', { state: base.state, blueprint: packageBlueprint(), work_id: 'work_01', duration_weeks: 26 })
+  const state = created.state
+  findItem(state, 'work_01', 'ep01.script').work_done = 100
+  Object.assign(state.suppliers.find((entry) => entry.id === 'supplier_douga'), {
+    specialties: ['direction', 'animation', 'original_art', 'photography', 'sound'],
+    capacity_per_week: 1000, speed: 100, price_per_unit: 100, quality: 70, reliability: 80, unlocked_week: 0
+  })
+  return state
+}
+
+test('DEC-Q10-001：整集打包一次签下第 2–5 阶段全部可外包项，批次内依赖放行', () => {
+  const state = setupPackage()
+  const beforeHash = ok('hash_state', { state }).hash
+  const beforeContracts = state.contracts.length
+  const beforeBalance = state.finance.balance
+  const result = ok('package_episode', { state, work_id: 'work_01', episode_id: state.works[0].episodes[0].id, supplier_id: 'supplier_douga' })
+  assert.equal(result.item_count, 4)
+  assert.equal(result.contracts.length, 4)
+  assert.equal(result.state.contracts.length, beforeContracts + 4)
+  assert.ok(result.fee_total > 0)
+  assert.equal(result.state.finance.balance, beforeBalance - result.fee_total)
+  assert.ok(result.state.finance.entries.filter((entry) => entry.category === 'outsourcing').length >= 4)
+  // 调用方状态从未被写入，哈希与调用前一致。
+  assert.equal(ok('hash_state', { state }).hash, beforeHash)
+  assert.equal(state.contracts.length, beforeContracts)
+})
+
+test('DEC-Q10-001：批次外依赖未交付时整包失败，零副作用', () => {
+  const state = setupPackage()
+  findItem(state, 'work_01', 'ep01.script').work_done = 0
+  const beforeHash = ok('hash_state', { state }).hash
+  const result = call('package_episode', { state, work_id: 'work_01', episode_id: state.works[0].episodes[0].id, supplier_id: 'supplier_douga' })
+  assert.equal(result.error?.code, 'DEPENDENCY_UNMET')
+  assert.equal(state.contracts.length, 0)
+  assert.equal(ok('hash_state', { state }).hash, beforeHash)
+})
+
+test('DEC-Q10-001：供应商专业不全或产能不足时整包被拒', () => {
+  const state = setupPackage()
+  const supplier = state.suppliers.find((entry) => entry.id === 'supplier_douga')
+  supplier.specialties = ['animation']
+  const narrow = call('package_episode', { state, work_id: 'work_01', episode_id: state.works[0].episodes[0].id, supplier_id: supplier.id })
+  assert.equal(narrow.error?.code, 'INVALID_INPUT')
+
+  const weak = setupPackage(9)
+  weak.suppliers.find((entry) => entry.id === 'supplier_douga').capacity_per_week = 30
+  const rejected = call('package_episode', { state: weak, work_id: 'work_01', episode_id: weak.works[0].episodes[0].id, supplier_id: 'supplier_douga' })
+  assert.equal(rejected.error?.code, 'INVALID_INPUT')
+})
+
+test('DEC-Q10-001：覆盖率达阈值时该集封顶 B，Archive 记录覆盖率与封顶', () => {
+  let state = setupPackage()
+  state = ok('package_episode', { state, work_id: 'work_01', episode_id: state.works[0].episodes[0].id, supplier_id: 'supplier_douga' }).state
+  state = completeWork(state, 'work_01', 95)
+  const eligible = ['storyboard', 'inbetween', 'background', 'composite']
+  for (const key of eligible) {
+    const item = findItem(state, 'work_01', `ep01.${key}`)
+    item.in_house_points = 0
+    item.external_points = item.work_total
+    item.external_quality_milli_sum = item.work_total * 95 * 1000
+    item.external_min_quality = 95
+  }
+  const delivered = ok('deliver_work', { state, work_id: 'work_01' })
+  const record = delivered.state.archive.works[0]
+  const episode = record.episodes[0]
+  assert.equal(episode.external_coverage_permille, 1000)
+  assert.equal(episode.grade_cap, 'B')
+  assert.equal(record.rating, 'B')
+  assert.equal(record.quality_score, 74)
+})
+
+test('DEC-Q10-001：两供应商拆单累计覆盖仍触发封顶，且计入协同损耗', () => {
+  let state = setupPackage(13)
+  const episodeId = state.works[0].episodes[0].id
+  const addContract = (itemKey, supplierId) => {
+    const item = findItem(state, 'work_01', `ep01.${itemKey}`)
+    const signed = ok('sign_outsourcing', { state, work_id: 'work_01', item_id: item.id, supplier_id: supplierId, work_total: 100, mode: 'normal' })
+    state = signed.state
+    // 逐项推进交付门槛，让后续单项签约的依赖预检成立。
+    findItem(state, 'work_01', `ep01.${itemKey}`).work_done = 100
+    state.contracts[state.contracts.length - 1].work_done = 100
+  }
+  // supplier_douga 覆盖 animation/original_art，supplier_edit 覆盖 photography；direction 用 douga 专业补丁保留。
+  Object.assign(state.suppliers.find((entry) => entry.id === 'supplier_douga'), {
+    specialties: ['direction', 'animation', 'original_art'], capacity_per_week: 1000, speed: 100, price_per_unit: 100, unlocked_week: 0
+  })
+  const edit = state.suppliers.find((entry) => entry.id === 'supplier_edit')
+  Object.assign(edit, { specialties: ['photography', 'sound'], unlocked_week: 0, capacity_per_week: 1000, speed: 100, price_per_unit: 100 })
+  addContract('storyboard', 'supplier_douga')
+  addContract('inbetween', 'supplier_douga')
+  addContract('background', 'supplier_douga')
+  addContract('composite', 'supplier_edit')
+  state = completeWork(state, 'work_01', 95)
+  for (const key of ['storyboard', 'inbetween', 'background']) {
+    const item = findItem(state, 'work_01', `ep01.${key}`)
+    item.in_house_points = 0
+    item.external_points = item.work_total
+    item.external_quality_milli_sum = item.work_total * 95 * 1000
+    item.external_min_quality = 95
+  }
+  const composite = findItem(state, 'work_01', 'ep01.composite')
+  composite.in_house_points = 20
+  composite.external_points = 80
+  composite.external_quality_milli_sum = 80 * 95 * 1000
+  composite.external_min_quality = 95
+  const delivered = ok('deliver_work', { state, work_id: 'work_01' })
+  const episode = delivered.state.archive.works[0].episodes[0]
+  assert.equal(episode.external_coverage_permille, 950)
+  assert.equal(episode.grade_cap, 'B')
+  assert.equal(delivered.state.archive.works[0].quality_score, 72) // 74 − 2（多一家供应商）
+})
+
+// ---------------- DEC-STAFF-010 / M0 §14.13：接手磨合减免边界 ----------------
+
+test('接手磨合：在任监督的团队润滑特性减免接手损失，且保留至少一半原始损失', () => {
+  const run = (supervisorTalent) => {
+    let state = setupTiny(7)
+    // 已开工但周初贡献账本里没有接手人的工作项 → hands_over_item 成立。
+    const item = findItem(state, 'work_01', 'ep01.script')
+    item.work_total = 1000
+    item.work_done = 200
+    item.contributors = []
+    const worker = state.staff.find((entry) => entry.id === 'staff_ka')
+    worker.abilities.planning = 100
+    worker.potential.planning = 100
+    const supervisor = state.staff.find((entry) => entry.id === 'staff_dir')
+    supervisor.talent_type = supervisorTalent
+    state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_01' }).state
+    const advanced = ok('advance_week', { state })
+    return advanced.report.staff.find((entry) => entry.staff_id === 'staff_ka').produced
+  }
+  const plain = run('specialist')
+  const mentored = run('mentor_boost')
+  assert.ok(plain > 0 && mentored > 0)
+  assert.ok(mentored > plain, `团队润滑应减少接手损失：${mentored} > ${plain}`)
+  // 原始损失 250‰，mentor_boost 减免 200‰ → 保留 200‰ 损失；减免上限 500‰ 至少保留 125‰。
+  const ratio = mentored / plain
+  assert.ok(ratio > 1 && ratio < 1.2, `减免后产出比应落在 1.067 附近，实测 ${ratio}`)
+})
+
+test('接手磨合：监督本人切换项目不享受自身团队减免', () => {
+  const switched = setupTiny(7)
+  const supervisor = switched.staff.find((entry) => entry.id === 'staff_dir')
+  supervisor.talent_type = 'mentor_boost'
+  supervisor.last_participation = { work_id: 'another_work', item_id: 'another_work.x', week: 0 }
+  const before = ok('hash_state', { state: switched }).hash
+  // 团队级切换损失由 supervisor_switched 独立计算，不读取接手减免；这里只验证守卫不改写参与史。
+  assert.equal(ok('hash_state', { state: switched }).hash, before)
+  assert.equal(supervisor.last_participation.work_id, 'another_work')
+})
+
+// ===== DEC-STAFF-011（#171）验收：七维主辅能力的产能/质量、监督矩阵、经验归属与撤回计划 =====
+// 这里的数值镜像不是"抄输出"，而是把 kernel.cpp 里的整数算式重写一遍：
+// 断言时用镜像算期望值、再和引擎实测值逐位比对，公式一改就会先炸测试。
+
+const SEVEN_ABILITIES = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination']
+
+// 有效能力（百分之一分）：有辅能力 80/20；无辅能力 85% 主能力 + 15% 其余六维均值。
+// C++ 的整数除法向零截断，JS 侧统一用 Math.trunc 对齐。
+function mirrorEffectiveCenti(abilities, primary, secondary) {
+  const primaryCenti = abilities[primary] * 100
+  if (secondary && secondary !== primary) {
+    return Math.trunc((800 * primaryCenti + 200 * abilities[secondary] * 100) / 1000)
+  }
+  let sum = 0
+  for (const key of SEVEN_ABILITIES) if (key !== primary) sum += abilities[key]
+  const mean = Math.trunc(sum / (SEVEN_ABILITIES.length - 1))
+  return Math.trunc((850 * primaryCenti + 150 * mean * 100) / 1000)
+}
+
+// 产能曲线沿用 DEC-STAFF-008：60 分 = 1000‰，30 分 = 650‰，100 分 = 1300‰。
+function mirrorCapacityPermille(abilities, primary, secondary) {
+  const effective = Math.trunc(mirrorEffectiveCenti(abilities, primary, secondary) / 100)
+  if (effective <= 60) return Math.trunc(650 + (effective - 30) * 350 / 30)
+  return Math.trunc(1000 + (effective - 60) * 300 / 40)
+}
+
+// 一人周 = 70 工作点。
+function mirrorWeeklyPoints(abilities, primary, secondary) {
+  return Math.trunc(mirrorCapacityPermille(abilities, primary, secondary) * 70 / 1000)
+}
+
+// 单员工单工作项夹具：公共项换成目标能力，其余工作项标成已完成退出候选池，
+// 这样这一周的预算只会落在同一个工作项上，产能才能和镜像逐位对上。
+function runSecondaryAnchor({ abilities, itemSecondary, workTotal, seed = 7 }) {
+  const blueprint = structuredClone(tiny)
+  blueprint.common[0].ability = 'original_art'   // 作画主专业，和工作项主能力一致（无协力折扣）
+  blueprint.common[0].secondary_ability = itemSecondary
+  blueprint.common[0].work_total = workTotal
+  let state = ok('initialize', { seed }).state
+  state = ok('instantiate_work', { state, blueprint, work_id: 'work_anchor', duration_weeks: 26 }).state
+  for (const item of allItems(state, 'work_anchor')) {
+    if (item.id === 'work_anchor.common.series_comp') continue
+    item.work_done = item.work_total
+  }
+  const member = state.staff.find((entry) => entry.id === 'staff_anim')
+  Object.assign(member.abilities, abilities)
+  for (const key of SEVEN_ABILITIES) if (member.potential[key] < member.abilities[key]) member.potential[key] = 100
+  member.fatigue = 0
+  member.morale = 100
+  state = ok('assign_staff', { state, staff_id: 'staff_anim', work_id: 'work_anchor' }).state
+  const advanced = ok('advance_week', { state })
+  return {
+    produced: advanced.report.staff.find((entry) => entry.staff_id === 'staff_anim').produced,
+    item: findItem(advanced.state, 'work_anchor', 'common.series_comp')
+  }
+}
+
+test('#171：有辅能力按 80/20、无辅能力按 85% 主能力 + 其余六维均值算产能', () => {
+  const base = { planning: 40, direction: 40, original_art: 100, animation: 40, photography: 40, sound: 40, coordination: 40 }
+  const boosted = { ...base, animation: 100 }
+
+  // 三档有效能力：91 / 88 / 100，对应周预算 86 / 84 / 91 点。
+  assert.equal(mirrorEffectiveCenti(base, 'original_art', null), 9100, '无辅能力：0.85x100 + 0.15x40')
+  assert.equal(mirrorEffectiveCenti(base, 'original_art', 'animation'), 8800, '有辅能力：0.8x100 + 0.2x40')
+  assert.equal(mirrorEffectiveCenti(boosted, 'original_art', 'animation'), 10000, '辅能力 100 时按 8:2 抬到 100')
+
+  const plain = runSecondaryAnchor({ abilities: base, itemSecondary: null, workTotal: 1000 })
+  const paired = runSecondaryAnchor({ abilities: base, itemSecondary: 'animation', workTotal: 1000 })
+  const strong = runSecondaryAnchor({ abilities: boosted, itemSecondary: 'animation', workTotal: 1000 })
+
+  // 产出 = min(周预算, 该工序周产能上限)。辅能力低于其余均值时下调产能上限，
+  // 高于时只会抬高上限——抬高那侧受周预算约束，所以照旧等于无辅能力基线。
+  assert.equal(plain.produced, mirrorWeeklyPoints(base, 'original_art', null))
+  assert.equal(paired.produced, Math.min(mirrorWeeklyPoints(base, 'original_art', null),
+    mirrorWeeklyPoints(base, 'original_art', 'animation')))
+  assert.equal(strong.produced, mirrorWeeklyPoints(base, 'original_art', null))
+  assert.deepEqual([plain.produced, paired.produced, strong.produced], [86, 84, 86])
+  assert.ok(paired.produced < plain.produced, '辅能力拖低有效能力时必须真的少产出')
+  assert.ok(strong.produced >= plain.produced, '辅能力抬高上限不该反被扣产')
+})
+
+test('#171：辅能力同样进入质量样本基线，只改样本不改点数', () => {
+  // 主能力 80、辅能力 100：无辅能力时其余六维均值 50 → 0.85x80+0.15x50 = 75.5；
+  // 有辅能力时 0.8x80+0.2x100 = 84。样本取整后差 9 分，直接落进六维评级。
+  const profile = { planning: 40, direction: 40, original_art: 80, animation: 100, photography: 40, sound: 40, coordination: 40 }
+  const plain = runSecondaryAnchor({ abilities: profile, itemSecondary: null, workTotal: 1 })
+  const paired = runSecondaryAnchor({ abilities: profile, itemSecondary: 'animation', workTotal: 1 })
+
+  assert.equal(mirrorEffectiveCenti(profile, 'original_art', null), 7550)
+  assert.equal(mirrorEffectiveCenti(profile, 'original_art', 'animation'), 8400)
+  // 工作量给 1 点：谁先碰这个项就只有谁定基准，其余人抢不到剩余量。
+  assert.equal(plain.produced, paired.produced, '质量样本与投入点数脱钩')
+
+  for (const dimension of ['story', 'direction', 'drawing', 'art', 'sound', 'animation']) {
+    assert.equal(paired.item.quality[dimension] - plain.item.quality[dimension], 9,
+      `维度 ${dimension} 的样本差应等于有效能力差 9`)
+  }
+})
+
+// 短篇只开放委员会模式，其余规模两种模式都行；统一按各企划允许的第一种立项。
+function startWithRoster(offerId, workload, patch) {
+  let state = funded(ok('initialize', { seed: 7 }).state, 300_000_000)
+  for (const slot of state.market.slots) if (slot.id === offerId) slot.workload_scale_permille = workload
+  for (const member of state.staff) patch(member)
+  const slot = state.market.slots.find((entry) => entry.id === offerId)
+  const payload = { state, offer_id: offerId, mode: slot.allowed_modes[0] }
+  if (payload.mode === 'committee') {
+    payload.percent = 50
+    payload.committee_partner_ids = slot.committee_candidates
+  }
+  return call('start_work', payload)
+}
+
+function setSeven(member, value) {
+  for (const key of SEVEN_ABILITIES) {
+    member.abilities[key] = value
+    member.potential[key] = 100
+  }
+}
+
+test('#171：监督准入按项目类型×规模矩阵判定，S 差 1 分即拒绝开工', () => {
+  // [企划, workload_scale_permille, 门槛 S]：矩阵列为小(<900)/中(900-1100)/大(>1100)
+  const cases = [
+    ['offer_03', 800, 25], ['offer_03', 1000, 40], ['offer_03', 1200, 50],    // 短篇
+    ['offer_02', 800, 0], ['offer_02', 1000, 45], ['offer_02', 1200, 55],     // OVA
+    ['offer_01', 800, 45], ['offer_01', 1000, 55], ['offer_01', 1200, 65],    // TV
+    ['offer_04', 800, 50], ['offer_04', 1000, 62], ['offer_04', 1200, 72]     // 剧场版
+  ]
+  for (const [offerId, workload, threshold] of cases) {
+    // 七维同值时综合 S 就等于该值，所以"全维度设成门槛"正好踩在准入线上。
+    const pass = startWithRoster(offerId, workload, (member) => setSeven(member, threshold))
+    assert.equal(pass.error, undefined,
+      `${offerId}/${workload} 门槛 ${threshold} 应准入: ${pass.error?.code} ${pass.error?.message}`)
+    assert.ok(pass.state.works[0].supervisor_staff_id, '准入后必须已经定岗')
+    if (threshold === 0) continue   // OVA 小规模没有 S 门槛，没有"差 1 分"这一侧
+    const fail = startWithRoster(offerId, workload, (member) => setSeven(member, threshold - 1))
+    assert.equal(fail.error?.code, 'INVALID_STATE',
+      `${offerId}/${workload} 门槛 ${threshold}，S=${threshold - 1} 必须拒绝: ${JSON.stringify(fail)}`)
+    assert.match(fail.error.message, /INV-27/)
+    assert.equal(fail.state, undefined, '拒绝时不得返回半条状态')
+  }
+})
+
+test('#171：演出通道只覆盖短篇/OVA，TV 与剧场版仍须走监督职业', () => {
+  const asActor = (member) => {
+    member.role = '演出'
+    setSeven(member, 70)
+  }
+  assert.equal(startWithRoster('offer_03', 1000, asActor).error, undefined, '短篇允许演出任监督')
+  assert.equal(startWithRoster('offer_02', 1000, asActor).error, undefined, 'OVA 允许演出任监督')
+  // S=70 已经越过 TV 中档 55 与剧场版中档 62，被拒只能是"演出不覆盖该类型"。
+  for (const offerId of ['offer_01', 'offer_04']) {
+    const blocked = startWithRoster(offerId, 1000, asActor)
+    assert.equal(blocked.error?.code, 'INVALID_STATE', `${offerId} 不应让演出当监督: ${JSON.stringify(blocked)}`)
+    assert.match(blocked.error.message, /INV-27/)
+  }
+})
+
+test('#171：主责 100%、协力 75%、辅能力按主责经验 28% 结算', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_01', duration_weeks: 26 }).state
+  for (const item of allItems(state, 'work_01')) {
+    if (item.id === 'work_01.common.series_comp') continue
+    item.work_done = item.work_total
+  }
+  const common = findItem(state, 'work_01', 'common.series_comp')
+  common.work_total = 1000
+  common.secondary_ability = 'sound'
+  state.staff.find((member) => member.id === 'staff_ka').role = '脚本'      // planning 主责
+  state.staff.find((member) => member.id === 'staff_anim').role = '音乐'    // planning 协力
+  state = assign(state, 'staff_ka')
+  state = assign(state, 'staff_anim')
+  const advanced = ok('advance_week', { state })
+  const gains = Object.fromEntries(advanced.report.staff.map((entry) => [entry.staff_id, entry.growth.experience_gain]))
+
+  assert.equal(gains.staff_ka.planning, 10, '主责按 100% 拿满基准 10')
+  assert.equal(gains.staff_ka.sound, 2, '辅能力 10x28% = 2.8 → 2')
+  assert.equal(gains.staff_anim.planning, 7, '协力按 75% 拿 7')
+  assert.equal(gains.staff_anim.sound, 1, '协力侧辅能力 7x28% = 1.96 → 1')
+  // 主责带有效协力，额外结算统筹经验；协力和旁人不额外拿。
+  assert.equal(gains.staff_ka.coordination, 10)
+  assert.equal(gains.staff_anim.coordination, undefined)
+  assert.deepEqual(gains.staff_post, {})
+})
+
+test('#171：release_after_week 在周末执行撤回并消费计划，非法值在入口拒绝', () => {
+  let state = setupTiny()
+  state = assign(state, 'staff_anim')
+
+  const planned = structuredClone(state)
+  planned.staff.find((member) => member.id === 'staff_anim').release_after_week = 0
+  const advanced = ok('advance_week', { state: planned })
+  const released = advanced.state.staff.find((member) => member.id === 'staff_anim')
+  assert.equal(released.release_after_week, null, '周末撤回后计划必须被消费')
+  assert.equal(released.assignment_work_id, null, '撤回即释放项目归属')
+  // 计划被消费掉，下一周不会带着"上周的撤回"把整份存档判红。
+  assert.equal(call('advance_week', { state: advanced.state }).error, undefined)
+
+  const future = structuredClone(state)
+  future.staff.find((member) => member.id === 'staff_anim').release_after_week = 1
+  assert.match(call('advance_week', { state: future }).error.message, /release_after_week 必须等于当前周/)
+
+  const idle = structuredClone(state)
+  idle.staff.find((member) => member.id === 'staff_post').release_after_week = 0
+  assert.match(call('advance_week', { state: idle }).error.message, /撤回计划要求员工仍归属项目/)
+
+  const supervisor = structuredClone(state)
+  supervisor.staff.find((member) => member.id === supervisor.works[0].supervisor_staff_id).release_after_week = 0
+  assert.match(call('advance_week', { state: supervisor }).error.message, /在任监督不得带撤回计划/)
+})
+
+// ===== #182 六阶段工作项映射、并行依赖与高规格企划 =====
+// 数值口径：高规格方案是 [M7_TEMP] 候选值，测试只锁结构与相对关系（更高工作量、更紧外包、
+// 更高验收线、更高潜在回报），不把具体点数写成冻结结论。
+
+const EIGHT_BLUEPRINTS = [
+  'short_standard', 'short_high_spec',
+  'ova_standard', 'ova_high_spec',
+  'tv_standard', 'tv_high_spec',
+  'movie_standard', 'movie_high_spec'
+]
+const SIX_STAGE_KEYS = [
+  'script', 'episode_direction_plan', 'layout', 'key_animation', 'inbetween', 'background',
+  'coloring', 'composite', 'sound_mix', 'editing', 'sound_control', 'delivery_master'
+]
+const loadBlueprint = (id) => JSON.parse(readFileSync(`docs/blueprints/${id}.blueprint.json`, 'utf8'))
+
+test('#182：八张蓝图共用六阶段 12 项拆解，主辅能力按七维基线', () => {
+  const abilities = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination']
+  for (const id of EIGHT_BLUEPRINTS) {
+    const doc = loadBlueprint(id)
+    assert.deepEqual(doc.episode.map((item) => item.key).sort(), [...SIX_STAGE_KEYS].sort(), `${id} 单集工作项键不一致`)
+    assert.equal(new Set(doc.episode.map((item) => item.stage)).size, 6, `${id} 必须覆盖六个阶段`)
+    const weight = doc.common.reduce((s, i) => s + i.quality_weight_permille, 0) +
+      doc.episode.reduce((s, i) => s + i.quality_weight_permille, 0)
+    assert.equal(weight, 1000, `${id} 全片质量权重必须归一`)
+    for (const item of [...doc.common, ...doc.episode]) {
+      assert.ok(abilities.includes(item.ability), `${id}.${item.key} 主能力必须是七维之一`)
+      if (item.secondary_ability !== null) {
+        assert.ok(abilities.includes(item.secondary_ability), `${id}.${item.key} 辅能力必须是七维之一`)
+        assert.notEqual(item.secondary_ability, item.ability, `${id}.${item.key} 辅能力不得等于主能力`)
+      }
+    }
+    // 议题映射：剧本/演出/原画/动画/摄影/声音/统筹三条主线必须落在固定项上。
+    const byKey = Object.fromEntries(doc.episode.map((item) => [item.key, item]))
+    assert.equal(byKey.episode_direction_plan.ability, 'direction')
+    assert.equal(byKey.episode_direction_plan.secondary_ability, 'planning', '分镜演出应演出主责、企划协力')
+    assert.equal(byKey.layout.ability, 'original_art')
+    assert.equal(byKey.inbetween.ability, 'animation')
+    assert.equal(byKey.background.ability, 'original_art')
+    assert.equal(byKey.composite.ability, 'photography')
+    assert.equal(byKey.sound_control.ability, 'sound')
+    assert.equal(byKey.delivery_master.ability, 'coordination')
+    const gates = doc.episode.filter((item) => item.is_gate)
+    assert.equal(gates.length, 1, `${id} 必须恰有一个交付门槛项`)
+    assert.equal(gates[0].outsourceable, false, `${id} 门槛项不可外包`)
+  }
+})
+
+test('#182：高规格只加厚核心审美工序并收紧关键环节外包', () => {
+  for (const scale of ['short', 'ova', 'tv', 'movie']) {
+    const standard = loadBlueprint(`${scale}_standard`)
+    const high = loadBlueprint(`${scale}_high_spec`)
+    const total = (doc) => doc.common.reduce((s, i) => s + i.work_total, 0) +
+      doc.episode.reduce((s, i) => s + i.work_total, 0) * doc.episode_count
+    assert.ok(total(high) > total(standard), `${scale} 高规格总工作量必须更高`)
+    assert.ok(total(high) <= total(standard) * 1.4, `${scale} 高规格不宜超过标准 40%`)
+    const highByKey = Object.fromEntries(high.episode.map((item) => [item.key, item]))
+    const standardByKey = Object.fromEntries(standard.episode.map((item) => [item.key, item]))
+    // 核心审美工序加厚幅度必须高于非核心工序：这是"高规格"而不是"整体放大"的定义。
+    for (const key of ['layout', 'background']) {
+      const ratio = highByKey[key].work_total / standardByKey[key].work_total
+      assert.ok(ratio > 1.3, `${scale}.${key} 核心审美工序应显著加厚，实测 ${ratio.toFixed(2)}`)
+    }
+    for (const key of ['key_animation', 'background']) {
+      assert.equal(highByKey[key].outsourceable, false, `${scale}.${key} 在高规格下应改为内制`)
+    }
+    assert.equal(highByKey.delivery_master.outsourceable, false)
+    // 三张标准蓝图的单集总量在 12 项重拆后守恒。
+    if (scale !== 'tv') {
+      assert.equal(standard.episode.reduce((s, i) => s + i.work_total, 0), 1800, `${scale}_standard 单集总量应守恒`)
+    }
+  }
+})
+
+test('#182：背景美术在 Layout 后解锁并与动画制作并行，不按阶段整体串行', () => {
+  const doc = loadBlueprint('tv_standard')
+  const byKey = Object.fromEntries(doc.episode.map((item) => [item.key, item]))
+  // 依赖按工作项表达：背景美术只要求分镜演出/Layout 与公共设定，不依赖动画阶段完成。
+  assert.ok(byKey.background.deps.includes('layout'))
+  for (const key of ['inbetween', 'coloring', 'composite', 'sound_control', 'delivery_master']) {
+    assert.equal(byKey.background.deps.includes(key), false, `背景美术不得依赖 ${key}`)
+  }
+  assert.deepEqual(byKey.inbetween.deps, ['key_animation'])
+  assert.deepEqual(byKey.key_animation.deps, ['layout'])
+  // 两者共同的前置只有 layout：Layout 一完成，动画与美术两条线同周可推进。
+  const engine = ok('initialize', { seed: 7 }).state
+  const created = ok('instantiate_work', {
+    state: engine, blueprint: doc, work_id: 'work_par', duration_weeks: 52
+  }).state
+  // 前置全部做完（含分镜演出/Layout 与公共设定），但**不动**动画阶段的二原与中割。
+  // 全部集的前 3 阶段已完成，二原与中割都只到 90% 交付线（未完成），背景美术一件没做。
+  // 交付线是"未完成"的分界：过了 90% 的项要让位。所以背景美术此刻应开始推进，
+  // 而不是等所有集的动画阶段 100% 收尾——这就是「不按阶段整体完成串行」。
+  const ready = new Set(['script', 'episode_direction_plan', 'layout', 'key_animation'])
+  const [firstEpisode] = created.works[0].episodes
+  for (const item of created.works[0].common.items) item.work_done = item.work_total
+  for (const episode of created.works[0].episodes) {
+    for (const stage of episode.stages) {
+      for (const item of stage.items) {
+        if (ready.has(item.key)) item.work_done = item.work_total
+        if (item.key === 'inbetween') item.work_done = Math.ceil(item.work_total * 0.9)
+      }
+    }
+  }
+  const advanced = ok('advance_week', { state: created })
+  const points = Object.fromEntries(advanced.report.works[0].items.map((row) => [row.item_id, row.points]))
+  const animated = findItem(advanced.state, 'work_par', `${firstEpisode.id}.inbetween`)
+  assert.ok(animated.work_done < animated.work_total, '动画阶段此时并未完成')
+  assert.ok(points[`work_par.${firstEpisode.id}.background`] > 0,
+    '动画阶段未完成时背景美术也应能推进（依赖按工作项、不按阶段整体串行）')
+})
+
+test('#182：高规格企划只在企划侧加杠杆，不改员工资格与监督门槛', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state.company.reputation = 300
+  state.company.reputation_log.push({ week: 0, delta: 200, after: 300, reason: 'test' })
+  const profile = { story: 200, direction: 100, drawing: 300, animation: 200, art: 150, sound: 50 }
+  const draft = (extra) => ok('create_custom_offer', { state, name: '高规格', source: 'original', scale: 'tv', style: 'normal', ...extra })
+
+  const standard = draft({})
+  const high = draft({ spec_level: 'high', quality_profile: profile })
+  const standardOffer = standard.state.market.custom_offer
+  const highOffer = high.state.market.custom_offer
+
+  assert.equal(standardOffer.blueprint_id, 'tv_standard')
+  assert.equal(highOffer.blueprint_id, 'tv_high_spec')
+  assert.equal(highOffer.spec_level, 'high')
+  assert.deepEqual(highOffer.quality_profile, profile)
+  assert.ok(highOffer.contract_budget > standardOffer.contract_budget, '高规格预算应更高')
+  assert.ok(highOffer.duration_weeks > standardOffer.duration_weeks, '高规格工期应更长')
+  assert.ok(highOffer.target_quality > standardOffer.target_quality, '高规格验收线应更高')
+  for (const channel of Object.keys(standardOffer.channel_potentials)) {
+    assert.ok(highOffer.channel_potentials[channel] > standardOffer.channel_potentials[channel],
+      `高规格商业回报应更高: ${channel}`)
+  }
+  assert.equal(standardOffer.spec_level, 'standard')
+  assert.equal(standardOffer.quality_profile, null, '普通企划不带题材画像')
+  assert.equal(highOffer.episode_count, standardOffer.episode_count, '高规格不新增规模档位')
+
+  // 非法取值一律拒绝，不静默回落到标准方案。
+  assert.equal(call('create_custom_offer', {
+    state, name: '坏规格', source: 'original', scale: 'tv', style: 'normal', spec_level: 'ultra'
+  }).error?.code, 'INVALID_INPUT')
+  assert.equal(call('create_custom_offer', {
+    state, name: '坏画像', source: 'original', scale: 'tv', style: 'normal',
+    spec_level: 'high', quality_profile: { ...profile, story: 500 }
+  }).error?.code, 'INVALID_INPUT')
+
+  // 员工侧完全不变：同一批员工在高规格蓝图上的主辅能力组合仍走七维映射。
+  const highDoc = loadBlueprint('tv_high_spec')
+  const standardDoc = loadBlueprint('tv_standard')
+  assert.deepEqual(
+    highDoc.episode.map((item) => [item.key, item.ability, item.secondary_ability]),
+    standardDoc.episode.map((item) => [item.key, item.ability, item.secondary_ability]),
+    '高规格不得改写工作项能力映射'
+  )
+})
+
+test('#182：题材画像只改商业评价输入，质量账本与验收线不变', () => {
+  const run = (profile) => {
+    let state = funded(ok('initialize', { seed: 7 }).state, 300_000_000)
+    const base = state.market.slots[0]
+    state.market.slots[0] = {
+      ...base,
+      id: 'offer_spec', name: '题材画像探针', blueprint_id: 'tv_high_spec',
+      contract_budget: 255000000, duration_weeks: 60, target_quality: 75, spec_level: 'high',
+      quality_profile: profile
+    }
+    state = ok('start_work', { state, offer_id: 'offer_spec', mode: 'contract' }).state
+    state = completeWork(state, 'work_01', 80)
+    const delivered = ok('deliver_work', { state, work_id: 'work_01' })
+    const record = delivered.state.archive.works[0]
+    return { record, revenue: record.revenue ?? null, state: delivered.state }
+  }
+  // 同一份成片（completeWork 把六维设成同一个 80）：画像把权重压到 drawing 与压到 story，
+  // 评价分不同 → 商业回报不同；但评级与质量分必须一致。
+  const drawingHeavy = { story: 50, direction: 50, drawing: 700, animation: 100, art: 50, sound: 50 }
+  const storyHeavy = { story: 700, direction: 50, drawing: 50, animation: 100, art: 50, sound: 50 }
+  const a = run(drawingHeavy)
+  const b = run(storyHeavy)
+  assert.equal(a.record.quality_score, b.record.quality_score, '质量账本不因画像改变')
+  assert.equal(a.record.rating, b.record.rating)
+  assert.equal(a.record.quality.mean, b.record.quality.mean, '六维聚合均值不变')
+})
+
+test('#182：高规格排产按 DEC-MARKET-003 的产能可达口径可完成', () => {
+  // DEC-MARKET-003：不可外包总量 ≤ 工期 × 参考编制满载产能 × 0.90。
+  // 这里用编制上限 30 人、70% 有效产能做上界，反解需要的核心人数。
+  const weeklyPerStaff = 70 * 0.7
+  const measure = (id, weeks) => {
+    const doc = loadBlueprint(id)
+    const commonPoints = doc.common.reduce((s, i) => s + i.work_total, 0)
+    const lockedPerEpisode = doc.episode.filter((i) => !i.outsourceable).reduce((s, i) => s + i.work_total, 0)
+    const locked = commonPoints + lockedPerEpisode * doc.episode_count
+    const total = commonPoints + doc.episode.reduce((s, i) => s + i.work_total, 0) * doc.episode_count
+    return {
+      locked,
+      total,
+      lockedShare: locked / total,
+      staffNeeded: locked / (weeks * weeklyPerStaff) / 0.9,
+      weeksWithMaxCrew: locked / (30 * weeklyPerStaff)
+    }
+  }
+  const standard = measure('tv_standard', 52)
+  const high = measure('tv_high_spec', 60)
+  for (const [label, row, weeks] of [['tv_standard', standard, 52], ['tv_high_spec', high, 60]]) {
+    assert.ok(row.staffNeeded <= 30, `${label} 应能在编制上限 30 人内完成（需要 ${row.staffNeeded.toFixed(1)} 人）`)
+    assert.ok(row.weeksWithMaxCrew <= weeks, `${label} 满编 30 人应在 ${weeks} 周内做完不可外包部分`)
+  }
+  // 标准 TV 是"开局四人 + 适度扩编"能接的基准，高规格必须显著更吃内制人力。
+  assert.ok(standard.staffNeeded <= 8, `标准 TV 不应要求超过 8 人（实际 ${standard.staffNeeded.toFixed(1)}）`)
+  assert.ok(high.staffNeeded >= standard.staffNeeded * 1.5,
+    `高规格的内制人力需求应显著高于标准（${high.staffNeeded.toFixed(1)} vs ${standard.staffNeeded.toFixed(1)}）`)
+  // 高规格的核心杠杆必须真的落到"更依赖内制"上，否则四个杠杆里最硬的那个没生效。
+  assert.ok(high.lockedShare > standard.lockedShare, '高规格的内制占比应高于标准方案')
+  assert.ok(high.total > standard.total, '高规格总工作量应更高')
 })

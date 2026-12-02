@@ -76,7 +76,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | 对象 | 必填 | 可空 | 关键约束 |
 | --- | --- | --- | --- |
 | `Company` | id, name, founded_week, week, status, reputation, reputation_log | end_reason（仅 running 为 null）, facilities（可空数组） | week ∈ [0,520]；status=running ⇒ week<520；core_staff_capacity 由设施扩建等级派生，仅统计核心员工名册，不含临时员工 |
-| `Staff` | id, name, role, employment, abilities, experience, potential, revealed_potential, talent_type, signing_fee, weekly_salary, fatigue, morale, departure_warning, assignment_work_id | last_participation, temporary_contract | core/temp 均使用一次性 signing_fee + weekly_salary>0；不再使用 project_fee；core 的 temporary_contract=null；temp 的 assignment_work_id = 合同项目；公司至少保留 1 名 core |
+| `Staff` | id, name, role, employment, abilities, experience, potential, revealed_potential, talent_type, signing_fee, weekly_salary, fatigue, morale, rest_until_week, departure_warning, assignment_work_id | last_participation, temporary_contract | core/temp 均使用一次性 signing_fee + weekly_salary>0；不再使用 project_fee；core 的 temporary_contract=null；temp 的 assignment_work_id = 合同项目；公司至少保留 1 名 core |
 | `Project` | id, offer, mode, investment, channels, opened_week, deadline_week, extension, status, supervisor_staff_id, common, episodes, plan | ip_id, committee_id, tv_service, delivery | committee 模式才可有 committee_id；episodes 长度 = offer.episode_count |
 | `CommonProduction` | id, items | — | items 非空 |
 | `EpisodeProduction` | id, index, stages | — | stages 恰 6 个，顺序固定；实现为 6 元素数组，每元素带 `key`（非 JSON 对象键），见数据字典 §3.4 |
@@ -303,7 +303,7 @@ PASS  HO-12  监督人员切换项目但当周无产出，不产生团队级损�
 蓝图: tv_standard (常规 TV 季番（10 集）)
 规模: tv / 10 集
 
-单集工作项: 12 个, 2100 点 (30.00 人周)，核心 580 / 可外包 1520
+单集工作项: 12 个, 2100 点 (30.00 人周)，核心 640 / 可外包 1460
 公共制作项: 5 个, 4800 点 (68.57 人周)，全部不可外包
 实例化后: 125 个工作项, 25800 点 (368.6 人周)
 公共制作占总量: 18.6%
@@ -462,13 +462,13 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 
 以下规则方向已进入 DECISION_LOG，但不属于当前 M0 冻结命令表/字段表已完整表达的能力。它们必须在 M2 数据契约审查（Issue #53）中补齐状态形状、命令签名、错误码、资金流水、失败原子性和测试，不得由实现者各自猜测字段或接口：
 
-- **Q2 外派**：需要显式区分员工本社项目、外派、待命三种互斥周归属，并定义外派周结算的现金、工作类型经验、疲劳及红灯守卫。
-- **Q3 Scout**：需要表达每周使用次数限制、候选人限时签约窗口和招聘池部分轮换；Scout 每周最多一次。
-- **Q4 定金锁定**：需要锁定/到期/消费状态、同一企划终身仅锁定一次的历史记录、定金支付与正式接单抵扣的财务语义；普通企划 5%、IP 上门企划 10%，DEC-PROD-006 的 TV-小按 5.5% 分档，统一按企划生成时固定的基础立项费用计算并冻结金额快照。
-- **Q10 整集协力打包**：需要应用层批量预检与全有或全无的事务边界；不得把多次独立签约伪装成原子批量操作。
-- **Q11 计划预览**：预览是非持久化派生读模型；周内修改只更新计划态。既有 HO-03 等磨合契约用例应覆盖“离开后重新接手曾参与工作项不重复扣损”，并补齐监督减免上限 50% 的边界用例。
+- **Q2 外派**：需要显式区分员工本社项目、外派、待命三种互斥周归属，并定义外派周结算的现金、工作类型经验、疲劳及红灯守卫。已按 `DEC-Q2-001` 回填：`Staff` 增 `dispatch_until_week`（int，0=未外派）与 `dispatch_ability`（string，合法七维或空串）；命令 `assign_dispatch({state, staff_id, ability}) -> {state}`（红灯/临时员工 `INVALID_PHASE`、未知工种 `INVALID_INPUT`）；周结算写 `dispatch_income` 正数流水并记单一维度经验，周末清除标记；不引入竞争公司对象匹配，参数待 M7 标定。
+- **Q3 Scout**：需要表达每周使用次数限制、候选人限时签约窗口和招聘池部分轮换；Scout 每周最多一次。契约已回填 §14.13 并落地：`last_scout_week` 同周守卫、`expires_week` 首个不可签约周、常规槽部分轮换 + 冷却回自由池；窗口/轮换数值仍为 `[PLACEHOLDER]` 待 M7 标定。
+- **Q4 定金锁定**：需要锁定/到期/消费状态、同一企划终身仅锁定一次的历史记录、定金支付与正式接单抵扣的财务语义；普通企划 5%、IP 上门企划 10%，DEC-PROD-006 的 TV-小按 5.5% 分档，统一按企划生成时固定的基础立项费用计算并冻结金额快照。契约已回填 §14.13.2 并落地：`lock_offer` 写唯一流水与快照，`start_work` 按流水对账后 100% 抵扣，`lock_used` 与流水历史共同保证终身一次，到期 W+2 释放；定金定向 10/10。
+- **Q10 整集协力打包**：需要应用层批量预检与全有或全无的事务边界；不得把多次独立签约伪装成原子批量操作。已按 `DEC-Q10-001` 回填：`package_episode({state, work_id, episode_id, supplier_id}) -> {state, contracts}` 在状态副本上复用 `sign_outsource_internal`，全成功才提交；批次内依赖放行、批次外依赖必须已交付；供应商 `specialties` 覆盖全部工种且 `capacity_per_week ≥ 40`（候选）；单价为逐项 normal 的 1200‰（候选）。Archive 单集记录新增可选 `external_coverage_permille` / `grade_cap`，按实际交付点数触发 B 级封顶，参数待 M7 标定。
+- **Q11 计划预览**：预览是非持久化派生读模型；周内修改只更新计划态。只读 API 形状与字段已由 `DEC-UI-002` 冻结（`preview_week({state}) -> {preview}`），不改存档形状。既有 HO-03 等磨合契约用例应覆盖“离开后重新接手曾参与工作项不重复扣损”，并补齐监督减免上限 50% 的边界用例。
 
-本节是待补工程契约清单，不代表上述命令、字段或 UI 已实现，也不擅自冻结其具体 API 名称。实现前须由 #53 收敛契约并回填本文件。Q3/Q4 的字段契约已依 #53 裁决回填至 §14.13；Q2/Q10/Q11 仍待补。
+本节是待补工程契约清单，不代表上述命令、字段或 UI 已实现，也不擅自冻结其具体 API 名称。实现前须由 #53 收敛契约并回填本文件。Q3 的字段契约与实现已依 #53 回填至 §14.13；Q4 的字段契约已依 #53 回填至 §14.13；Q11 的只读 API 已依 `DEC-UI-002` 回填；Q2 的字段/命令契约已依 `DEC-Q2-001` 回填并落地实现（抽象外派，参数待标定）；Q10 的批量事务与覆盖率封顶已依 `DEC-Q10-001` 回填并落地实现（溢价/协同损耗为候选参数，待 M7 标定）。
 
 ### 14.6 2026-11-25 契约收敛（字段、命令与危机白名单）
 
@@ -676,21 +676,21 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 | 阶段6（120+120点） | 终审检查 / 作画检查（animation_check，120点） | `drawing` | 是 | 阶段合计10%中的核心审美工序 |
 | 阶段6（120+120点） | 剪辑 / 音控 / 特效合成 / 配音 / 音乐 / OP·ED / 母版交付 | `postproduction` | 否 | 同上，不重复计权 |
 
-**公共层聚合能力口径**：公共制作整体的有效能力仍按 `planning` 与 `direction` 各50%作为主能力组合，其余四维（`drawing`、`animation`、`management`、`postproduction`）作为辅助能力均值；使用既定整数公式，不改变 S_eff 数值口径。阶段内子工作项质量按各自 `work_total` 加权汇总，再进入对应阶段/公共层的全片质量权重。
+**公共层聚合能力口径**：公共制作整体的主能力组合仍按 `planning` 与 `direction` 各50%表达，辅助均值取其余五维（2026-12-02 由 #171 从四维改为五维：`original_art`、`animation`、`photography`、`sound`、`coordination`）；落到具体工作项时以蓝图声明的 `ability`/`secondary_ability` 为准，聚合口径不改变 S_eff 数值口径。阶段内子工作项质量按各自 `work_total` 加权汇总，再进入对应阶段/公共层的全片质量权重。
 
 全片质量权重合计100%。阶段6只有不可外包的终审试片音控120点属于核心审美工序；特效合成120点不享受核心审美奖励。
 
 **能力与产能**
 
-- 工序有效能力：S_eff = floor((85*S_primary + 15*avg(other5))/100)。计算 avg(other5) 时不得先截断平均值；等价整数形式为 floor((85*S_primary + 3*sum(other5))/100)。能力输入范围30–100，越界视为非法状态。
+- 工序有效能力（DEC-STAFF-011 七维）：有辅能力时 S_eff = floor((80*S_primary + 20*S_secondary)/100)；无辅能力时 S_eff = floor((85*S_primary + 15*avg(other6))/100)，other6 为主能力之外的其余六维。计算 avg(other6) 时不得先截断平均值。能力输入范围 0..100，越界视为非法状态；公式按 30–100 设计，低于 30 时产能曲线按现有斜率线性外推（招聘会产出低能力候选，越界收口登记在 #55）。
 - 产能倍率采用整数千分比：30≤S_eff≤60时 cap_permille=650+floor((S_eff-30)*350/30)；60<S_eff≤100时 cap_permille=1000+floor((S_eff-60)*300/40)。周产能=70*cap_permille/1000点。锚点 S=30/60/100 分别为45.50/70/91点每周。
-- 监督统筹固定占用监督员工本周50%可用执行产能；剩余50%可用于本项目职业适配的普通工作项，折算作用于该员工本周全部普通工作项执行产能。
+- 监督统筹固定占用监督员工本周30%可用执行产能；剩余70%可用于本项目职业适配的普通工作项，折算作用于该员工本周全部普通工作项执行产能（DEC-STAFF-012，原为50%/50%）。
 
 **监督能力**
 
-- 天然监督系（监督/演出）：S_sup=floor((70*direction+30*management)/100)。
-- 转任系（作画/脚本）：S_sup=floor((50*direction+25*management+25*S_role_primary)/100)。
-- S_role_primary 为该员工对应职业的主能力；不得用六项能力最高值代替 S_sup。监督任职资格仍按 DEC-STAFF-006 独立校验，能力公式不授予任职资格。
+- S_sup 即**综合 S**（DEC-STAFF-011）：七维降序后按 60%/24%/16% 三梯队加权、梯队内等权，`composite_s_centi` 输出百分之一分。只用于监督准入、项目质量上限与人才评级，不进入常规工作项产能/质量计算。
+- 旧「天然监督系 70*direction+30*management」「转任系 50*direction+25*management+25*S_role_primary」两条 S_sup 公式自 2026-12-02 退役。
+- 监督任职资格：职业通道（监督职业 / 演出，演出只覆盖短篇与 OVA / 综合 S ≥ 60 的转岗候选）+ 项目类型×规模 S 矩阵（§14.20）；能力公式不授予任职资格。
 
 **质量计算闭环**
 
@@ -775,8 +775,10 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 临时员工不占核心编制，仍受公司弹性工位总人数上限约束。
 
 
-**六维字段名约束**
-- 员工六维字段只允许使用冻结枚举：planning、direction、drawing、animation、management、postproduction。
+**能力字段名约束（2026-12-02 由 #171 修订为七维）**
+- 员工能力字段只允许使用冻结枚举：planning、direction、original_art、animation、photography、sound、coordination。
+- 旧六维 `drawing/management/postproduction` 只作为存档迁移的**输入别名**存在，不得出现在新写入的状态、接口或正式能力映射表里。
+- 质量维度是另一套六键（story、direction、drawing、animation、art、sound），与能力键无关；改能力键不得连带改质量键。
 - script、art、post 等不是 Schema 字段，不得进入数据结构、接口、运行时或正式能力映射表。
 - 既有工作项能力映射中的别名必须逐项按负责人确认的正式映射修正；未取得正式映射前不得自行猜测替换，也不得改变既有数值结果。
 
@@ -787,13 +789,25 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 分子为上述允许外包工作项上，所有外部供应商实际有效交付点数之和，跨供应商累计。只统计实际有效交付；合同金额、合同数、签约工作量和计划外包量均不计入。
 - `R_ext = external_delivered_points / eligible_work_total`。全部允许外包工作项均由外部完成时直接触发该集 B 级封顶。
 - 覆盖率阈值 ≥70% 仅为 `[M7_TEMP]` 首版临时参数，不是最终冻结值；M7 统一校准。拆单、一键打包及供应商数量不得改变同一实际覆盖率结果。
+- **实现边界（DEC-Q10-001）**：`package_episode` 在状态副本上逐项复用 `sign_outsource_internal`，全有或全无；批次内依赖放行、批次外依赖必须已交付。Archive 单集记录可选 `external_coverage_permille` / `grade_cap`（`null` 或 `"B"`）；项目最终分取所有单集最严封顶（任一集 B ⇒ ≤74）。多供应商协同损耗为候选 `−2×(供应商数−1)` 分、最多 −6，仅在触发封顶的集上计入。
 
 ### 14.19 2026-11-27 v0.5 M2 实现锚点
 
-- 开局现金 14,000,000，核心编制 4；四人周薪依次为 238,000 / 208,000 / 170,000 / 170,000，合计 786,000。对应能力锚点 S=75/70/60/60，但 S→六维 abilities 的映射尚未冻结，运行时六维 fixture 不得解释为正式映射。
+- 开局现金 14,000,000，核心编制 4；四人周薪依次为 238,000 / 208,000 / 170,000 / 170,000，合计 786,000。对应能力锚点 S=75/70/60/60，但 S→七维 abilities 的映射尚未冻结，运行时 fixture 不得解释为正式映射（2026-12-02 已按 DEC-STAFF-011 落成七维候选配点，见 §14.20）。
 - 在任监督执行产能乘 0.5，绑定 `Project.supervisor_staff_id`，不修改 Staff.role；监督换项目的团队级系数另行叠乘。
-- `tv_standard` 固定 10 集：公共制作 4,800 点且不可外包；每集 2,100 点，其中不可外包 580、可外包 1,520；全集 25,800 点，不可外包 10,600、可外包 15,200。
+- `tv_standard` 固定 10 集：公共制作 4,800 点且不可外包；每集 2,100 点，其中不可外包 640、可外包 1,460；全集 25,800 点，不可外包 11,200、可外包 14,600。DEC-CAL-001 按监督兼任 30% 重标（layout 260→320、inbetween 650→590），总量与制作费不变，待逐周模拟验证。
 - TV-小市场基线为制作费 170,000,000、工期 52 周、目标质量 65、定金率 55‰、定金 9,350,000；该金额在 Offer 生成时冻结。
 - 外包候选标准价为 4,000/点，仅对应 #64 的 0.40 万元/点用途；DEC-MARKET-003 保底利润公式中的 0.46 万元/点是另一候选成本输入，不得合并成单一报价。
-- 开局四人 52 周有效核心产能以 #63 最新评论的 11,045.6–11,281.3 点为验收区间；旧模型 11,324.9 点仅保留为历史推导。
+- 开局四人 52 周有效核心产能：旧 50% 兼任口径为 #63 的 11,045.6–11,281.3 点；DEC-STAFF-012 改为 30% 后同法折算约 11,731–11,981 点（DEC-CAL-001），待逐周模拟重新确认，不得把折算值当作已验收锚点。
 - 以上是当前实现验收锚点。供应商目录与 `due_week` 推导已于 2026-11-27 由负责人拍板实现；`outsourcing_summary` 是 2026-11-27 明确授权的 Archive 扩展字段。招聘冷却随机方式仍不在此授权范围。
+
+### 14.20 2026-12-02 员工七维能力迁移（#171）
+
+- 能力键由六维扩为七维 `planning/direction/original_art/animation/photography/sound/coordination`；质量维度保持六键不变。`Staff.abilities/experience/potential/revealed_potential` 一律七键。
+- `WorkItem` 新增 `secondary_ability`（七维之一或 null，不得等于 `ability`）、`polish_work_done`、`polish_weeks`；`Staff` 新增 `release_after_week`（int|null，周末撤回计划）。
+- 工作项侧有效能力：有辅能力 80/20，无辅能力「主能力 85% + 其余六维均值 15%」。综合 S（七维降序 60/24/16）只用于监督准入、项目质量上限与人才评级，不进入常规产能/质量计算。
+- 监督资格：职业通道（监督职业 / 演出 / 综合 S≥60 转岗）+ 项目类型×规模 S 矩阵；演出通道只覆盖短篇与 OVA；临时员工不得任监督；资格只在任职/分配时判定。矩阵为 `[M7_TEMP]` 候选值。
+- 经验：主责/协力按职业资格判定，协力 75%；辅能力另给主责经验的 28%；主责带有效协力或监督实际履职额外结算 `coordination` 经验。
+- `release_after_week`：核心员工的周末撤回计划，值必须等于 `company.week`；周结算在产出与经验结算完成后清空归属并消费字段。在任监督不得携带（须先换岗），临时员工不适用。
+- 存档：同 `version=4` 确定性迁移（`drawing→original_art`、`management→coordination`、`postproduction→photography`，辅能力按工作项 key 拆到 `photography`/`sound`），覆盖名册/招聘池/临时候选/`contributor_snapshots`/`Archive.works[].team`。工作项三项新字段缺键可解析（按基线补辅能力、打磨计数取 0），Staff `release_after_week` 缺键按 null；其余必填项仍严格拒绝。历史质量、评级与归档金额不重算。
+- 不在本节范围：开局四人七维配点重做（#13）、M7 数值标定、把综合 S 用于准入/质量上限/评级之外的场合。

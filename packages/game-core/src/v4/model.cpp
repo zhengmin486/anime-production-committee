@@ -5,7 +5,7 @@
 
 namespace apc::v4 {
 
-const std::array<const char*, kAbilityCount> kAbilities{"planning", "direction", "drawing", "animation", "management", "postproduction"};
+const std::array<const char*, kAbilityCount> kAbilities{"planning", "direction", "original_art", "animation", "photography", "sound", "coordination"};
 const std::array<const char*, kDimensionCount> kDimensions{"story", "direction", "drawing", "animation", "art", "sound"};
 const std::array<const char*, kStageCount> kStages{"content_design", "storyboard_key_animation", "animation", "art_visual", "photography_editing", "sound_delivery"};
 
@@ -42,21 +42,40 @@ Json abilities_to_json(const std::array<int, kAbilityCount>& values) {
     return out;
 }
 
+// 旧六维键 → 七维键（M0 §14.20）。只有确定性的兼容映射，不含任何猜值：
+// drawing→original_art、management→coordination、postproduction 同时喂给摄影与声音，
+// 因为旧数据无法区分这两者的强弱；之后两维各自成长。
+const char* legacy_ability_key(const char* ability) {
+    const std::string key{ability};
+    if (key == "original_art") return "drawing";
+    if (key == "coordination") return "management";
+    if (key == "photography" || key == "sound") return "postproduction";
+    return nullptr;   // planning / direction / animation 同名直通
+}
+
+// 读一个维度：优先七维键，缺失时回退旧键。旧键也缺失才真正落默认值。
+const Json* find_ability_value(const Json& value, const char* ability) {
+    if (value.contains(ability)) return &value.at(ability);
+    const char* legacy = legacy_ability_key(ability);
+    if (legacy != nullptr && value.contains(legacy)) return &value.at(legacy);
+    return nullptr;
+}
+
 std::array<int, kAbilityCount> abilities_from_json(const Json& value) {
     std::array<int, kAbilityCount> values{};
     if (!value.is_object()) return values;
     for (int i = 0; i < kAbilityCount; ++i) {
-        if (!value.contains(kAbilities[i]) || !value.at(kAbilities[i]).is_number_integer()) continue;
-        const auto& number = value.at(kAbilities[i]);
-        if (number.is_number_unsigned()) {
-            if (number.get<std::uint64_t>() > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) {
+        const Json* number = find_ability_value(value, kAbilities[i]);
+        if (number == nullptr || !number->is_number_integer()) continue;
+        if (number->is_number_unsigned()) {
+            if (number->get<std::uint64_t>() > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) {
                 throw Json::out_of_range::create(302, "v4 能力数值超出 int 范围", nullptr);
             }
-        } else if (number.get<std::int64_t>() < std::numeric_limits<int>::min() ||
-                   number.get<std::int64_t>() > std::numeric_limits<int>::max()) {
+        } else if (number->get<std::int64_t>() < std::numeric_limits<int>::min() ||
+                   number->get<std::int64_t>() > std::numeric_limits<int>::max()) {
             throw Json::out_of_range::create(302, "v4 能力数值超出 int 范围", nullptr);
         }
-        values[i] = number.get<int>();
+        values[i] = number->get<int>();
     }
     return values;
 }
@@ -71,9 +90,8 @@ std::array<bool, kAbilityCount> bools_from_json(const Json& value) {
     std::array<bool, kAbilityCount> values{};
     if (!value.is_object()) return values;
     for (int i = 0; i < kAbilityCount; ++i) {
-        if (value.contains(kAbilities[i]) && value.at(kAbilities[i]).is_boolean()) {
-            values[i] = value.at(kAbilities[i]).get<bool>();
-        }
+        const Json* flag = find_ability_value(value, kAbilities[i]);
+        if (flag != nullptr && flag->is_boolean()) values[i] = flag->get<bool>();
     }
     return values;
 }
@@ -149,6 +167,10 @@ void to_json(Json& j, const Staff& value) {
              {"signing_fee", value.signing_fee},
              {"fatigue", value.fatigue},
              {"morale", value.morale},
+             {"rest_until_week", value.rest_until_week},
+             {"dispatch_until_week", value.dispatch_until_week},
+             {"dispatch_ability", value.dispatch_ability},
+             {"release_after_week", value.release_after_week ? Json(*value.release_after_week) : Json(nullptr)},
              {"departure_warning", value.departure_warning},
              {"assignment_work_id", value.assignment_work_id ? Json(*value.assignment_work_id) : Json(nullptr)},
              {"last_participation", last},
@@ -169,6 +191,17 @@ void from_json(const Json& j, Staff& value) {
     value.signing_fee = j.value("signing_fee", static_cast<std::int64_t>(0));
     value.fatigue = j.value("fatigue", 0);
     value.morale = j.value("morale", 0);
+    // 旧档没有休养字段：补 0，不追溯改写磁盘存档。
+    value.rest_until_week = j.value("rest_until_week", 0);
+    // 旧档没有 Q2 外派字段：补未外派，不追溯改写磁盘存档。
+    value.dispatch_until_week = j.value("dispatch_until_week", 0);
+    value.dispatch_ability = j.value("dispatch_ability", std::string{});
+    // 旧档没有撤回计划：按"不撤回"处理。
+    if (j.contains("release_after_week") && j.at("release_after_week").is_number_integer()) {
+        value.release_after_week = j.at("release_after_week").get<int>();
+    } else {
+        value.release_after_week.reset();
+    }
     value.departure_warning = j.value("departure_warning", false);
     if (j.contains("assignment_work_id") && j.at("assignment_work_id").is_string()) {
         value.assignment_work_id = j.at("assignment_work_id").get<std::string>();
@@ -185,12 +218,66 @@ void from_json(const Json& j, Staff& value) {
 }
 
 // ---------------- WorkItem ----------------
+namespace {
+
+// 工作项主辅能力基线（员工系统正式设计基线 §3）。旧档只存单一 ability，
+// 迁移时按 key 补出辅能力；这张表只服务迁移与蓝图校验，不参与运行时查询。
+struct ItemAbilityPair {
+    const char* key;
+    const char* primary;
+    const char* secondary;
+};
+constexpr ItemAbilityPair kItemAbilityBaseline[] = {
+    {"series_composition", "planning", "direction"},
+    {"script", "planning", "direction"},
+    {"storyboard", "direction", "planning"},
+    {"episode_direction_plan", "direction", "coordination"},
+    {"editing", "photography", "direction"},
+    {"layout", "original_art", "animation"},
+    {"key_animation", "original_art", "animation"},
+    {"animation", "animation", "original_art"},
+    {"inbetween", "animation", "original_art"},
+    {"character_design", "original_art", "planning"},
+    {"art_setting", "original_art", "planning"},
+    {"background", "original_art", "coordination"},
+    {"art", "original_art", "coordination"},
+    {"coloring", "original_art", "coordination"},
+    {"composite", "photography", "direction"},
+    {"op_ed", "photography", "direction"},
+    {"music", "sound", "direction"},
+    {"sound_control", "sound", "direction"},
+    {"sound_mix", "sound", "direction"},
+    {"delivery_master", "coordination", "photography"},
+};
+
+const ItemAbilityPair* baseline_pair(const std::string& key) {
+    for (const auto& pair : kItemAbilityBaseline) {
+        if (key == pair.key) return &pair;
+    }
+    return nullptr;
+}
+
+// 旧单能力 → 新主能力。postproduction 在迁移表里无法区分摄影/声音，
+// 统一按摄影（§14.20 的"混合旧项以摄影为主、声音为辅"）。
+const char* migrate_legacy_ability(const std::string& ability) {
+    if (ability == "drawing") return "original_art";
+    if (ability == "management") return "coordination";
+    if (ability == "postproduction") return "photography";
+    if (ability_index(ability) >= 0) return nullptr;   // 已经是新键
+    return nullptr;
+}
+
+}  // namespace
+
 void to_json(Json& j, const WorkItem& value) {
     j = Json{{"id", value.id},
              {"key", value.key},
              {"ability", value.ability},
+             {"secondary_ability", value.secondary_ability.empty() ? Json(nullptr) : Json(value.secondary_ability)},
              {"work_total", value.work_total},
              {"work_done", value.work_done},
+             {"polish_work_done", value.polish_work_done},
+             {"polish_weeks", value.polish_weeks},
              {"deliver_at", value.deliver_at},
              {"deps", value.deps},
              {"is_gate", value.is_gate},
@@ -210,8 +297,19 @@ void from_json(const Json& j, WorkItem& value) {
     value.id = j.at("id").get<std::string>();
     value.key = j.at("key").get<std::string>();
     value.ability = j.at("ability").get<std::string>();
+    if (const char* migrated = migrate_legacy_ability(value.ability)) value.ability = migrated;
+    // 旧档没有 secondary_ability：按工作项 key 的语义补出辅能力，补不出就留空。
+    if (j.contains("secondary_ability") && j.at("secondary_ability").is_string()) {
+        value.secondary_ability = j.at("secondary_ability").get<std::string>();
+    } else {
+        const ItemAbilityPair* pair = baseline_pair(value.key);
+        value.secondary_ability = pair == nullptr ? std::string{} : std::string{pair->secondary};
+        if (value.secondary_ability == value.ability) value.secondary_ability.clear();
+    }
     value.work_total = j.at("work_total").get<int>();
     value.work_done = j.at("work_done").get<int>();
+    value.polish_work_done = j.value("polish_work_done", 0);
+    value.polish_weeks = j.value("polish_weeks", 0);
     value.deliver_at = j.at("deliver_at").get<int>();
     value.deps = strings_from_json(j.at("deps"));
     value.is_gate = j.at("is_gate").get<bool>();
@@ -692,9 +790,24 @@ void from_json(const Json& j, GameState& value) {
             if (!finance.contains("event_income")) finance["event_income"] = 0;
         }
     }
+    // DEC-STAFF-011 / M0 §14.20：Archive 团队快照同步迁移七维能力。
+    // 只改写能力键的形状，不重算历史作品质量、贡献或评级（幂等：已是七维时原值回写）。
+    if (value.archive.is_object() && value.archive.contains("works") && value.archive.at("works").is_array()) {
+        for (auto& record : value.archive["works"]) {
+            if (!record.is_object() || !record.contains("team") || !record.at("team").is_array()) continue;
+            for (auto& member : record["team"]) {
+                if (!member.is_object() || !member.contains("abilities") || !member.at("abilities").is_object()) continue;
+                member["abilities"] = abilities_to_json(abilities_from_json(member.at("abilities")));
+            }
+        }
+    }
 }
 
 // ---------------- 查询 ----------------
+std::array<int, kAbilityCount> ability_values_from_json(const Json& value) {
+    return abilities_from_json(value);
+}
+
 Staff* find_staff(GameState& state, const std::string& id) {
     for (auto& member : state.staff) {
         if (member.id == id) return &member;

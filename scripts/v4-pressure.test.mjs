@@ -64,7 +64,7 @@ function signDrawingContract(state, work, amount) {
   const supplier = state.suppliers.find((entry) => entry.id === 'supplier_genga')
   const all = work.common.items.concat(work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items)))
   const byId = new Map(all.map((item) => [item.id, item]))
-  const item = all.find((entry) => entry.outsourceable && !entry.is_gate && entry.ability === 'drawing' &&
+  const item = all.find((entry) => entry.outsourceable && !entry.is_gate && entry.ability === 'original_art' &&
     entry.work_done < entry.work_total && entry.deps.every((id) => {
       const dependency = byId.get(id)
       return dependency && dependency.work_done * 1000 >= dependency.deliver_at * dependency.work_total

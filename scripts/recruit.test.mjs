@@ -121,8 +121,8 @@ test('scout 拒绝未知职业与没有职业映射的能力方向', () => {
   }
   assert.equal(scoutGuard({ ...ctx, role: '未知职业' }).error, 'INVALID_INPUT')
   assert.equal(scoutGuard({ ...ctx, focus_ability: 'animation' }).error, 'INVALID_INPUT')
-  assert.equal(scoutGuard({ ...ctx, focus_ability: 'management' }).error, 'INVALID_INPUT')
-  assert.equal(scoutGuard({ ...ctx, focus_ability: 'drawing' }).error, null)
+  assert.equal(scoutGuard({ ...ctx, focus_ability: 'coordination' }).error, 'INVALID_INPUT')
+  assert.equal(scoutGuard({ ...ctx, focus_ability: 'original_art' }).error, null)
 })
 
 test('保底计数：n 递增，sr 重置 sr 计数，ssr 双重重置', () => {
@@ -144,7 +144,7 @@ test('守卫优先级：形状 > 阶段 > pending > 每周一次 > 现金', () =
     week: 5, last_scout_week: null, company_status: 'running',
     pending_count: 0, balance: 1000000, fee: 50000,
   }
-  assert.equal(scoutGuard({ ...base, role: '作画', focus_ability: 'drawing' }).error, 'INVALID_INPUT')
+  assert.equal(scoutGuard({ ...base, role: '作画', focus_ability: 'sound' }).error, 'INVALID_INPUT')
   assert.equal(scoutGuard({ ...base, company_status: 'closing' }).error, 'INVALID_PHASE')
   assert.equal(scoutGuard({ ...base, pending_count: 2 }).error, 'INVALID_PHASE')
   assert.equal(scoutGuard({ ...base, last_scout_week: 5 }).error, 'INVALID_PHASE')
