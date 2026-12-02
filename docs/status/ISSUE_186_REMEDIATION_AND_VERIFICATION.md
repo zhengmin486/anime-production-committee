@@ -21,6 +21,8 @@ superseded_by: []
 - 通用事件模板：4 套正向资金效果改为公司配套支出语义，保留对应触发与非资金收益；不再违反 funds 只能为负的事件效果约束。
 - 企划蓝图：补齐矩阵模板引用的 OVA、短篇、电影标准/高规格蓝图；TV 高规格蓝图保留，生产蓝图目录由构建脚本生成。
 - 文档：资产清单以 `docs/status/CONTENT_ASSET_INVENTORY_ISSUE186.md` 为唯一权威位置；本报告位于 `docs/status/`。
+- Staff 严格契约：复核 M0 §3 与 DATA_DICTIONARY_V4 §3.2 后，确认当前 Runtime Staff Schema 仅有 18 个正式字段；从 19 张内容员工卡中移除不属于当前模型的 `dispatch_ability`、`dispatch_until_week`、`rest_until_week`，保留必填的 `release_after_week`。内容校验器现按 18 字段清单同时检查缺失键和未知键，避免“内容卡可通过文件校验、注入 Runtime 却因未知字段拒绝”的契约错位。
+- 招聘候选一致性：修正 Oracle 候选对象的额外字段，并在 C++ Runtime 镜像 Oracle 的坐标式中文姓名生成与同一候选池重名规避；初始招聘、定向 scout 与周轮换继续沿用各自现有随机坐标和调用语义。
 
 ## 验证边界
 
