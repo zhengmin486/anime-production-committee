@@ -789,6 +789,31 @@ void from_json(const Json& j, GameState& value) {
     value.works.clear();
     for (const auto& work : j.value("works", Json::array())) value.works.push_back(work.get<Project>());
     value.suppliers = j.value("suppliers", Json::array());
+    // Supplier.specialties 也是员工能力维度键。旧六维供应商标签按确定性语义迁移，
+    // 避免七维后新 WorkItem 无法匹配旧供应商。未知 postproduction 保留摄影/声音双覆盖。
+    for (auto& supplier : value.suppliers) {
+        if (!supplier.is_object() || !supplier.contains("specialties") || !supplier.at("specialties").is_array()) continue;
+        const std::string id = supplier.value("id", std::string{});
+        Json migrated = Json::array();
+        for (const auto& specialty : supplier.at("specialties")) {
+            if (!specialty.is_string()) {
+                migrated.push_back(specialty);
+                continue;
+            }
+            const std::string key = specialty.get<std::string>();
+            if (key == "drawing") migrated.push_back("original_art");
+            else if (key == "management") migrated.push_back("coordination");
+            else if (key == "postproduction") {
+                if (id == "supplier_sound") migrated.push_back("sound");
+                else {
+                    migrated.push_back("photography");
+                    migrated.push_back("sound");
+                }
+            } else if (key == "direction" && id == "supplier_edit") migrated.push_back("photography");
+            else migrated.push_back(key);
+        }
+        supplier["specialties"] = std::move(migrated);
+    }
     value.contracts = j.value("contracts", Json::array());
     value.partners = j.value("partners", Json::array());
     value.committees = j.value("committees", Json::array());
