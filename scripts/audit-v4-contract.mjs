@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const shape = JSON.parse(readFileSync(join(root, 'docs', 'v4-contract-shape.json'), 'utf8'))
+const shape = JSON.parse(readFileSync(join(root, 'docs', 'fixtures', 'v4-contract-shape.json'), 'utf8'))
 const factory = (await import(pathToFileURL(join(root, 'build', 'v4', 'v4.mjs')).href)).default
 const core = await factory()
 
@@ -167,31 +167,31 @@ if (shape.commands.positions.view_event !== 22 || shape.commands.positions.lock_
   fail('M0 §5 命令编号必须保持 view_event=22、lock_offer=23、upgrade_facility_expansion=24')
 }
 
-const m0Source = readText('docs', 'M0_CONTRACT_FREEZE.md')
-const dictionarySource = readText('docs', 'DATA_DICTIONARY_V4.md')
-const architectureSource = readText('docs', 'DOMAIN_ARCHITECTURE.md')
-const decisionSource = readText('docs', 'DECISION_LOG.md')
+const m0Source = readText('docs', 'canon', 'M0_CONTRACT_FREEZE.md')
+const dictionarySource = readText('docs', 'canon', 'DATA_DICTIONARY_V4.md')
+const architectureSource = readText('docs', 'canon', 'DOMAIN_ARCHITECTURE.md')
+const decisionSource = readText('docs', 'decisions', 'DECISION_LOG.md')
 const m0RootShape = m0Source.match(/GameState \{([\s\S]*?)\n\}/)?.[1] || ''
 if (!/recruitment:\s*Recruitment/.test(m0RootShape)) {
-  fail('docs/M0_CONTRACT_FREEZE.md §2 根结构未登记 recruitment')
+  fail('docs/canon/M0_CONTRACT_FREEZE.md §2 根结构未登记 recruitment')
 }
 const documentedRows = [...m0Source.matchAll(/^\|\s*(\d+)\s*\|\s*`([^`]+)`/gm)]
   .map((match) => ({ number: Number(match[1]), command: match[2].replace(/\(.*$/, '') }))
 const documentedNumbers = documentedRows.map((row) => row.number)
 const expectedNumbers = Array.from({ length: shape.commands.documented_total }, (_, index) => index + 1)
 if (documentedNumbers.join(',') !== expectedNumbers.join(',')) {
-  fail(`docs/M0_CONTRACT_FREEZE.md §5 命令编号不连续：${documentedNumbers.join(',')}（期望 1..${shape.commands.documented_total}）`)
+  fail(`docs/canon/M0_CONTRACT_FREEZE.md §5 命令编号不连续：${documentedNumbers.join(',')}（期望 1..${shape.commands.documented_total}）`)
 }
 const documentedNames = documentedRows.map((row) => row.command).sort()
 if (documentedNames.join(',') !== shape.commands.documented.slice().sort().join(',')) {
-  fail('docs/M0_CONTRACT_FREEZE.md §5 命令清单与 docs/v4-contract-shape.json 不一致')
+  fail('docs/canon/M0_CONTRACT_FREEZE.md §5 命令清单与 docs/fixtures/v4-contract-shape.json 不一致')
 }
 const dictionaryCommandRows = [...dictionarySource.matchAll(/^\|\s*(\d+)\s*\|\s*`([^`]+)`/gm)]
   .map((match) => ({ number: Number(match[1]), command: match[2].replace(/\(.*$/, '') }))
 if (dictionaryCommandRows.length !== shape.commands.documented_total ||
     dictionaryCommandRows.map((row) => row.number).join(',') !== expectedNumbers.join(',') ||
     dictionaryCommandRows.map((row) => row.command).sort().join(',') !== shape.commands.documented.slice().sort().join(',')) {
-  fail(`docs/DATA_DICTIONARY_V4.md §4 必须逐条列出 ${expectedCommandCount} 个命令`)
+  fail(`docs/canon/DATA_DICTIONARY_V4.md §4 必须逐条列出 ${expectedCommandCount} 个命令`)
 }
 for (const item of shape.reserved_fields) {
   if (!shape.paths[item.path]?.includes(item.field)) fail(`reserved_fields ${item.path}.${item.field} 未登记到 paths`)
@@ -209,7 +209,7 @@ for (const item of shape.historical_fields) {
   }
 }
 for (const term of ['signing_fee + weekly_salary', '不再使用 project_fee', 'pool', 'pity', 'last_scout_week']) {
-  if (!dictionarySource.includes(term)) fail(`docs/DATA_DICTIONARY_V4.md 缺少已冻结口径：${term}`)
+  if (!dictionarySource.includes(term)) fail(`docs/canon/DATA_DICTIONARY_V4.md 缺少已冻结口径：${term}`)
 }
 for (const term of ['locked_until', 'lock_used', 'deposit_paid']) {
   if (![m0Source, dictionarySource, architectureSource].every((source) => source.includes(term))) {
@@ -233,11 +233,11 @@ if (shape.future_contract.market_slots.initial !== 4 || shape.future_contract.ma
   fail('企划市场槽位基线必须为固定 4 槽（DEC-MARKET-001）')
 }
 if (!m0Source.includes('market.slots ≤ 4') || !m0Source.includes('初始生成 4 个企划')) {
-  fail('docs/M0_CONTRACT_FREEZE.md 未登记企划市场固定四槽与初始四企划')
+  fail('docs/canon/M0_CONTRACT_FREEZE.md 未登记企划市场固定四槽与初始四企划')
 }
 if (!architectureSource.includes('slots: Offer[4]') || !architectureSource.includes('每周只补空槽') ||
     !architectureSource.includes('至少 2 个企划')) {
-  fail('docs/DOMAIN_ARCHITECTURE.md 未同步企划市场固定四槽、补空槽与最低可承接数')
+  fail('docs/canon/DOMAIN_ARCHITECTURE.md 未同步企划市场固定四槽、补空槽与最低可承接数')
 }
 if (!shape.future_contract.lock_offer.once_per_proposal_lifetime ||
     shape.future_contract.lock_offer.deposit_refund_on_expiry !== false ||
@@ -255,7 +255,7 @@ if (!shape.future_contract.prohibited_current_implementations.includes('arrange_
   fail('未来契约清单必须明确禁止当前 arrange_financing 与危机结算')
 }
 for (const term of ['后续更新预留', 'loans=[]', 'solvency.state="normal"']) {
-  if (!dictionarySource.includes(term)) fail(`docs/DATA_DICTIONARY_V4.md 未将危机字段标为未来预留：${term}`)
+  if (!dictionarySource.includes(term)) fail(`docs/canon/DATA_DICTIONARY_V4.md 未将危机字段标为未来预留：${term}`)
 }
 for (const sourcePath of ['packages/game-core/src/v4/runtime.cpp', 'packages/game-core/src/v4/event.cpp', 'packages/game-core/src/v4/kernel.cpp']) {
   const source = readText(...sourcePath.split('/'))
@@ -1025,7 +1025,7 @@ if (!shape.current_behavior.normal_balance_nonnegative || !shape.current_behavio
     shape.current_behavior.nondefault_solvency_fields_allowed ||
     shape.current_behavior.future_ledger_categories_allowed || shape.current_behavior.arrange_financing_export_allowed ||
     !shape.current_behavior.abort_work_implemented || !shape.current_behavior.bankrupt_negative_balance_allowed) {
-  fail('docs/v4-contract-shape.json current_behavior 放宽了当前现金、危机或中止边界')
+  fail('docs/fixtures/v4-contract-shape.json current_behavior 放宽了当前现金、危机或中止边界')
 }
 
 // ---- 8. 账本约定 ----
@@ -1135,7 +1135,7 @@ if (!precheckOutcome && !precheckFailure) {
 if (failures.length) {
   console.error(`v4 契约形状审计失败（${failures.length} 项）：`)
   for (const message of failures) console.error(`  - ${message}`)
-  console.error('\n基线：docs/M0_CONTRACT_FREEZE.md、docs/DATA_DICTIONARY_V4.md、docs/v4-contract-shape.json。')
+  console.error('\n基线：docs/canon/M0_CONTRACT_FREEZE.md、docs/canon/DATA_DICTIONARY_V4.md、docs/fixtures/v4-contract-shape.json。')
   console.error('处置：修正代码或同批同步权威契约、数据字典、期望表与测试；不得删除 reserved_fields 或放宽当前危机边界。')
   process.exit(1)
 }
