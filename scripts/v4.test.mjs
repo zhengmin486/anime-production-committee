@@ -39,14 +39,14 @@ const tiny = {
   scale: 'short',
   episode_count: 1,
   work_unit: 'centi_staff_week',
-  common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
+  common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction', polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
   episode: [
-    { key: 'script', stage: 'content_design', name: '脚本', ability: 'planning', secondary_ability: 'direction', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 140 },
-    { key: 'storyboard', stage: 'storyboard_key_animation', name: '分镜', ability: 'direction', secondary_ability: 'planning', work_total: 100, deliver_at: 1000, deps: ['script'], quality_weight_permille: 140 },
-    { key: 'inbetween', stage: 'animation', name: '动画', ability: 'animation', secondary_ability: 'original_art', work_total: 100, deliver_at: 1000, deps: ['storyboard'], outsourceable: true, quality_weight_permille: 140 },
-    { key: 'background', stage: 'art_visual', name: '背景', ability: 'drawing', secondary_ability: 'photography', work_total: 100, deliver_at: 1000, deps: ['storyboard'], quality_weight_permille: 140 },
-    { key: 'composite', stage: 'photography_editing', name: '摄影', ability: 'postproduction', secondary_ability: 'original_art', work_total: 100, deliver_at: 1000, deps: ['inbetween', 'background'], quality_weight_permille: 140 },
-    { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'postproduction', secondary_ability: 'sound', work_total: 100, deliver_at: 1000, is_gate: true, deps: ['composite'], quality_weight_permille: 100 }
+    { key: 'script', stage: 'content_design', name: '脚本', ability: 'planning', secondary_ability: 'direction', polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 140 },
+    { key: 'storyboard', stage: 'storyboard_key_animation', name: '分镜', ability: 'direction', secondary_ability: 'planning', polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: ['script'], quality_weight_permille: 140 },
+    { key: 'inbetween', stage: 'animation', name: '动画', ability: 'animation', secondary_ability: 'original_art', polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: ['storyboard'], outsourceable: true, quality_weight_permille: 140 },
+    { key: 'background', stage: 'art_visual', name: '背景', ability: 'drawing', secondary_ability: 'photography', polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: ['storyboard'], quality_weight_permille: 140 },
+    { key: 'composite', stage: 'photography_editing', name: '摄影', ability: 'postproduction', secondary_ability: 'original_art', polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: ['inbetween', 'background'], quality_weight_permille: 140 },
+    { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'postproduction', secondary_ability: 'sound', polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, is_gate: true, deps: ['composite'], quality_weight_permille: 100 }
   ]
 }
 
@@ -831,7 +831,7 @@ test('门槛优先级高于质量取向（回归：已过门槛的项不得吸�
   const big = {
     ...tiny,
     id: 'test_gate_priority',
-    common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction', work_total: 1000, deliver_at: 150, deps: [], quality_weight_permille: 200 }]
+    common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction', polish_work_done: 0, polish_weeks: 0, work_total: 1000, deliver_at: 150, deps: [], quality_weight_permille: 200 }]
   }
   for (const focus of ['quality', 'schedule', 'cost']) {
     let state = ok('initialize', { seed: 7 }).state
@@ -1201,7 +1201,7 @@ function singleItemBlueprint(workTotal, overrides = {}) {
   return {
     ...tiny,
     id: `single_${workTotal}`,
-    common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction', work_total: workTotal, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
+    common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction', polish_work_done: 0, polish_weeks: 0, work_total: workTotal, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
     ...overrides
   }
 }
@@ -7962,4 +7962,27 @@ test('新蓝图必须显式声明 secondary_ability，缺失字段被拒绝', ()
   assert.equal(created.error?.code, 'INVALID_INPUT')
   assert.match(created.error.message, /secondary_ability/)
   assert.equal('state' in created, false)
+})
+
+test('instantiate 直调负例：主辅与 polish 的类型/取值必须在 Runtime 层拒绝', () => {
+  const state = ok('initialize', { seed: 7 }).state
+  const base = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
+  const expectRejected = (mutate, pattern) => {
+    const blueprint = structuredClone(base)
+    mutate(blueprint.common[0])
+    const result = call('instantiate_work', { state, blueprint, work_id: 'work_bad_pair', duration_weeks: 52 })
+    assert.equal(result.error?.code, 'INVALID_INPUT')
+    assert.match(result.error.message, pattern)
+    assert.equal('state' in result, false)
+  }
+
+  expectRejected((item) => { delete item.secondary_ability }, /secondary_ability/)
+  expectRejected((item) => { item.secondary_ability = 42 }, /secondary_ability/)
+  expectRejected((item) => { item.secondary_ability = { ability: 'direction' } }, /secondary_ability/)
+  expectRejected((item) => { item.secondary_ability = 'drawing' }, /secondary_ability/)
+  expectRejected((item) => { item.secondary_ability = item.ability }, /secondary_ability/)
+  expectRejected((item) => { delete item.polish_work_done }, /polish_work_done/)
+  expectRejected((item) => { item.polish_work_done = -1 }, /polish_work_done/)
+  expectRejected((item) => { item.polish_weeks = 1.5 }, /polish_weeks/)
+  expectRejected((item) => { delete item.polish_weeks }, /polish_weeks/)
 })

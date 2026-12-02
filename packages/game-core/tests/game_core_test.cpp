@@ -2792,19 +2792,19 @@ Json m3_blueprint() {
     return Json::parse(R"({
         "schema_version":1,"id":"native_m3","name":"Native M3 fixture","scale":"short",
         "episode_count":1,"work_unit":"centi_staff_week",
-        "common":[{"key":"series_comp","name":"Series composition","ability":"planning","secondary_ability":"direction","work_total":100,"deliver_at":1000,"deps":[],"quality_weight_permille":200}],
+        "common":[{"key":"series_comp","name":"Series composition","ability":"planning","secondary_ability":"direction","polish_work_done":0,"polish_weeks":0,"work_total":100,"deliver_at":1000,"deps":[],"quality_weight_permille":200}],
         "episode":[{
-            "key":"script","stage":"content_design","name":"Script","ability":"planning","secondary_ability":"direction","work_total":100,"deliver_at":1000,"deps":[],"quality_weight_permille":140
+            "key":"script","stage":"content_design","name":"Script","ability":"planning","secondary_ability":"direction","polish_work_done":0,"polish_weeks":0,"work_total":100,"deliver_at":1000,"deps":[],"quality_weight_permille":140
         },{
-            "key":"storyboard","stage":"storyboard_key_animation","name":"Storyboard","ability":"direction","secondary_ability":"planning","work_total":100,"deliver_at":1000,"deps":["script"],"quality_weight_permille":140
+            "key":"storyboard","stage":"storyboard_key_animation","name":"Storyboard","ability":"direction","secondary_ability":"planning","polish_work_done":0,"polish_weeks":0,"work_total":100,"deliver_at":1000,"deps":["script"],"quality_weight_permille":140
         },{
-            "key":"inbetween","stage":"animation","name":"Animation","ability":"animation","secondary_ability":"original_art","work_total":100,"deliver_at":1000,"deps":["storyboard"],"outsourceable":true,"quality_weight_permille":140
+            "key":"inbetween","stage":"animation","name":"Animation","ability":"animation","secondary_ability":"original_art","polish_work_done":0,"polish_weeks":0,"work_total":100,"deliver_at":1000,"deps":["storyboard"],"outsourceable":true,"quality_weight_permille":140
         },{
-            "key":"background","stage":"art_visual","name":"Background","ability":"drawing","secondary_ability":"photography","work_total":100,"deliver_at":1000,"deps":["storyboard"],"quality_weight_permille":140
+            "key":"background","stage":"art_visual","name":"Background","ability":"drawing","secondary_ability":"photography","polish_work_done":0,"polish_weeks":0,"work_total":100,"deliver_at":1000,"deps":["storyboard"],"quality_weight_permille":140
         },{
-            "key":"composite","stage":"photography_editing","name":"Composite","ability":"postproduction","secondary_ability":"original_art","work_total":100,"deliver_at":1000,"deps":["inbetween","background"],"quality_weight_permille":140
+            "key":"composite","stage":"photography_editing","name":"Composite","ability":"postproduction","secondary_ability":"original_art","polish_work_done":0,"polish_weeks":0,"work_total":100,"deliver_at":1000,"deps":["inbetween","background"],"quality_weight_permille":140
         },{
-            "key":"master","stage":"sound_delivery","name":"Master","ability":"postproduction","secondary_ability":"sound","work_total":100,"deliver_at":1000,"deps":["composite"],"is_gate":true,"quality_weight_permille":100
+            "key":"master","stage":"sound_delivery","name":"Master","ability":"postproduction","secondary_ability":"sound","polish_work_done":0,"polish_weeks":0,"work_total":100,"deliver_at":1000,"deps":["composite"],"is_gate":true,"quality_weight_permille":100
         }]
     })");
 }

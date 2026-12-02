@@ -239,6 +239,37 @@ std::string migrate_blueprint_ability(const std::string& key, const std::string&
     return ability;
 }
 
+
+// M0 §14.20：新蓝图必须显式声明主辅能力与 polish 字段；缺字段或类型错误直接拒绝。
+bool apply_blueprint_pair(const Json& raw, const std::string& where, WorkItem& item, std::string& error) {
+    if (!raw.contains("secondary_ability")) {
+        error = where + " 缺少 secondary_ability";
+        return false;
+    }
+    const Json& secondary = raw.at("secondary_ability");
+    if (!secondary.is_null() && !secondary.is_string()) {
+        error = where + " secondary_ability 必须是七维字符串或 null";
+        return false;
+    }
+    if (secondary.is_string()) {
+        const std::string name = secondary.get<std::string>();
+        if (ability_index(name) < 0 || name == item.ability) {
+            error = where + " secondary_ability 非法";
+            return false;
+        }
+        item.secondary_ability = name;
+    }
+    for (const char* key : {"polish_work_done", "polish_weeks"}) {
+        if (!raw.contains(key) || !raw.at(key).is_number_integer() || raw.at(key).get<int>() < 0) {
+            error = where + " " + key + " 必须是非负整数";
+            return false;
+        }
+    }
+    item.polish_work_done = raw.at("polish_work_done").get<int>();
+    item.polish_weeks = raw.at("polish_weeks").get<int>();
+    return true;
+}
+
 // 把蓝图实例化为项目
 bool instantiate(const Json& blueprint, const std::string& work_id, int opened_week, int duration_weeks, Project& out,
                  std::string& error) {
@@ -286,16 +317,7 @@ bool instantiate(const Json& blueprint, const std::string& work_id, int opened_w
         }
         item.id = work_id + ".common." + item.key;
         item.ability = migrate_blueprint_ability(item.key, raw.value("ability", std::string{}));
-        // M0 §14.20：新蓝图必须显式声明主辅能力（无合理辅助时为 null）。
-        if (!raw.contains("secondary_ability")) {
-            error = "common 项缺少 secondary_ability: " + item.key;
-            return false;
-        }
-        if (raw.at("secondary_ability").is_string()) {
-            item.secondary_ability = raw.at("secondary_ability").get<std::string>();
-        }
-        item.polish_work_done = raw.value("polish_work_done", 0);
-        item.polish_weeks = raw.value("polish_weeks", 0);
+        if (!apply_blueprint_pair(raw, "common 项", item, error)) return false;
         item.work_total = raw.value("work_total", 0);
         item.deliver_at = raw.value("deliver_at", 1000);
         item.outsourceable = raw.value("outsourceable", false);
@@ -334,15 +356,7 @@ bool instantiate(const Json& blueprint, const std::string& work_id, int opened_w
             }
             item.id = work_id + "." + prefix + item.key;
             item.ability = migrate_blueprint_ability(item.key, raw.value("ability", std::string{}));
-            if (!raw.contains("secondary_ability")) {
-                error = "episode 项缺少 secondary_ability: " + item.key;
-                return false;
-            }
-            if (raw.at("secondary_ability").is_string()) {
-                item.secondary_ability = raw.at("secondary_ability").get<std::string>();
-            }
-            item.polish_work_done = raw.value("polish_work_done", 0);
-            item.polish_weeks = raw.value("polish_weeks", 0);
+            if (!apply_blueprint_pair(raw, "episode 项", item, error)) return false;
             item.work_total = raw.value("work_total", 0);
             item.deliver_at = raw.value("deliver_at", 1000);
             item.is_gate = raw.value("is_gate", false);

@@ -91,14 +91,7 @@ function migrateWorkItemAbility(value: unknown): unknown {
   else if (ability === 'drawing') ability = 'original_art'
   else if (ability === 'management') ability = 'coordination'
   else if (ability === 'postproduction') ability = 'photography'
-  return {
-    ...value,
-    ability,
-    // M0 §14.20 新字段：旧存档读取时补中性默认，保留既有兼容链路的可读性。
-    secondary_ability: Object.hasOwn(value, 'secondary_ability') ? value.secondary_ability : null,
-    polish_work_done: Object.hasOwn(value, 'polish_work_done') ? value.polish_work_done : 0,
-    polish_weeks: Object.hasOwn(value, 'polish_weeks') ? value.polish_weeks : 0,
-  }
+  return ability === value.ability ? value : { ...value, ability }
 }
 
 function migrateSevenDimensionStaffState(value: unknown): unknown {

@@ -26,14 +26,14 @@ const tinyBlueprint = {
   scale: 'short',
   episode_count: 1,
   work_unit: 'centi_staff_week',
-  common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
+  common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction', polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
   episode: [
-    { key: 'script', stage: 'content_design', name: '脚本', ability: 'planning', secondary_ability: 'direction', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 140 },
-    { key: 'storyboard', stage: 'storyboard_key_animation', name: '分镜', ability: 'direction', secondary_ability: 'planning', work_total: 100, deliver_at: 1000, deps: ['script'], quality_weight_permille: 140 },
-    { key: 'inbetween', stage: 'animation', name: '动画', ability: 'animation', secondary_ability: 'original_art', work_total: 100, deliver_at: 1000, deps: ['storyboard'], outsourceable: true, quality_weight_permille: 140 },
-    { key: 'background', stage: 'art_visual', name: '背景', ability: 'original_art', secondary_ability: 'photography', work_total: 100, deliver_at: 1000, deps: ['storyboard'], quality_weight_permille: 140 },
-    { key: 'composite', stage: 'photography_editing', name: '摄影', ability: 'photography', secondary_ability: 'original_art', work_total: 100, deliver_at: 1000, deps: ['inbetween', 'background'], quality_weight_permille: 140 },
-    { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'sound', secondary_ability: 'coordination', work_total: 100, deliver_at: 1000, is_gate: true, deps: ['composite'], quality_weight_permille: 100 }
+    { key: 'script', stage: 'content_design', name: '脚本', ability: 'planning', secondary_ability: 'direction', polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 140 },
+    { key: 'storyboard', stage: 'storyboard_key_animation', name: '分镜', ability: 'direction', secondary_ability: 'planning', polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: ['script'], quality_weight_permille: 140 },
+    { key: 'inbetween', stage: 'animation', name: '动画', ability: 'animation', secondary_ability: 'original_art', polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: ['storyboard'], outsourceable: true, quality_weight_permille: 140 },
+    { key: 'background', stage: 'art_visual', name: '背景', ability: 'original_art', secondary_ability: 'photography', polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: ['storyboard'], quality_weight_permille: 140 },
+    { key: 'composite', stage: 'photography_editing', name: '摄影', ability: 'photography', secondary_ability: 'original_art', polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: ['inbetween', 'background'], quality_weight_permille: 140 },
+    { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'sound', secondary_ability: 'coordination', polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, is_gate: true, deps: ['composite'], quality_weight_permille: 100 }
   ]
 }
 const init = unwrap('initialize_game', { seed: 20261126 })

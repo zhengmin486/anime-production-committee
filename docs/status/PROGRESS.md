@@ -36,8 +36,9 @@ superseded_by: []
 
 - 按 M0 §14.20 落地 WorkItem 主辅 Schema：`ability`（主能力）、`secondary_ability`（七维或 null，不得等于主能力）、`polish_work_done`/`polish_weeks`（完成后的有效打磨投入与周数，未完成时必须为 0）。
 - 两份 TV 蓝图补齐主辅与 polish 初始化；`validate-blueprint.mjs` 要求主辅能力显式声明并拒绝与主能力相同；蓝图 catalog 已重新生成。
-- Runtime 的 instantiate 要求蓝图显式声明 `secondary_ability`（缺失即拒绝）；存档 decode 要求 WorkItem 三字段必填，INV-31 校验与 M0 §4 登记同步；前端 WorkItem 类型、解析器与旧档读取默认值同步。
-- 本地验证：真实 v4 契约（原生桥）**296/300**，其中 1 项为测试副本相对路径、3 项为既有“真实 WASM”用例（本地无 emsdk 不适用）；原生 C++ **121/124**（3 项既有 WASM-only）；前端存档/Workbench/类型套件通过；契约形状审计通过。主辅产能与打磨收益尚未接入，留待后续专项。
+- Runtime 的 instantiate 要求蓝图显式声明 `secondary_ability` 与非负整数 polish 字段（缺失或类型错误即拒绝）；存档 decode 要求 WorkItem 三字段必填；前端 WorkItem 类型/解析器同步，旧格式不补默认（DEC-STAFF-012）。
+- 评审修正：移除前端对旧档缺失 polish/主辅的补值；instantiate 对主辅与 polish 做严格类型/取值校验，并补 Runtime 直调负例（数字/对象/旧别名/缺字段/负数/小数）。
+- 本地验证：真实 v4 契约（原生桥）**296/300**，其中 1 项为测试副本相对路径、3 项为既有“真实 WASM”用例（本地无 emsdk 不适用）；原生 C++ **121/124**（3 项既有 WASM-only）；前端 **417/417**、typecheck 通过；契约形状审计通过。主辅产能与打磨收益尚未接入，留待后续专项。
 
 ## M5 集成与严格 Company 契约（2026-11-30）
 
