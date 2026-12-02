@@ -2185,6 +2185,7 @@
   },
   "required_on_parse": [
     "state",
+    "state.seed",
     "state.archive",
     "state.archive.works",
     "state.archive.series",

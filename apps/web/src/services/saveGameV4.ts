@@ -28,6 +28,30 @@ interface DatabaseLike {
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+const DERIVED_SAVE_FIELDS = new Set([
+  'risk', 'preview', 'company_overview', 'week_receipt', 'target_effective',
+])
+
+function assertNoDerivedSaveFields(value: unknown, path = 'state', ancestors = new WeakSet<object>()): void {
+  if (Array.isArray(value)) {
+    if (ancestors.has(value)) throw new V4SaveError('SAVE_CORRUPT', '存档包含循环引用。')
+    ancestors.add(value)
+    value.forEach((entry, index) => assertNoDerivedSaveFields(entry, `${path}[${index}]`, ancestors))
+    ancestors.delete(value)
+    return
+  }
+  if (!isRecord(value)) return
+  if (ancestors.has(value)) throw new V4SaveError('SAVE_CORRUPT', '存档包含循环引用。')
+  ancestors.add(value)
+  for (const [key, child] of Object.entries(value)) {
+    if (DERIVED_SAVE_FIELDS.has(key)) {
+      throw new V4SaveError('SAVE_CORRUPT', `存档不得包含派生字段 ${path}.${key}。`)
+    }
+    assertNoDerivedSaveFields(child, `${path}.${key}`, ancestors)
+  }
+  ancestors.delete(value)
+}
+
 const exactFields = (value: Record<string, unknown>, fields: readonly string[]) => Object.keys(value).length === fields.length
   && fields.every((field) => Object.hasOwn(value, field))
 
@@ -257,6 +281,7 @@ export function decodeV4SaveRecord(value: unknown): V4SaveRecord | null {
     || !Number.isFinite(Date.parse(value.savedAt)) || typeof value.rules_version !== 'string' || value.rules_version.trim().length === 0) {
     throw new V4SaveError('SAVE_CORRUPT', '存档损坏或版本不受支持。')
   }
+  assertNoDerivedSaveFields(value.state)
   const state = migrateSevenDimensionStaffState(migrateLegacyTemporaryCandidates(value.state))
   if (!isV4GameState(state)) {
     throw new V4SaveError('SAVE_CORRUPT', '存档损坏或版本不受支持。')
@@ -311,6 +336,7 @@ export async function loadGameV4(): Promise<{ state: V4GameState; rulesVersion: 
 }
 
 export async function saveGameV4(state: unknown, overwrite = false): Promise<'saved' | 'occupied'> {
+  assertNoDerivedSaveFields(state)
   if (!isV4GameState(state)) throw new V4SaveError('SAVE_CORRUPT', '经营数据无效，已有存档未被覆盖。')
   try {
     await validateStateV4(state)

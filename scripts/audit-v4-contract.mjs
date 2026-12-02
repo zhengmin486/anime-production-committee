@@ -731,6 +731,18 @@ for (const path of shape.required_on_parse) {
   }
 }
 
+const invalidSeedValues = [
+  ['负数', -1], ['浮点数', 1.5], ['字符串', '1'], ['对象', {}], ['布尔值', true], ['超过 uint32 上限', 4294967296],
+]
+for (const [label, value] of invalidSeedValues) {
+  const probe = structuredClone(init.state)
+  probe.seed = value
+  const result = call('hash_state', { state: probe })
+  if (result.error?.code !== 'INVALID_INPUT') {
+    fail(`非法 seed（${label}）应返回 INVALID_INPUT，实际：${result.error?.code || '成功返回'}`)
+  }
+}
+
 // ---- 4. 命令回执键 ----
 const receipts = {
   initialize_game: Object.keys(init).filter((key) => key !== 'error'),

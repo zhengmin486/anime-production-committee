@@ -77,7 +77,7 @@ GameState {
 | 字段 | 类型 | 解析必填（`decode_state`） | 缺失时 | 状态 |
 | --- | --- | --- | --- | --- |
 | `version` | int | 否 | 默认 `0` → `validate()` 报 `INV-01 version 必须为 4` | `实现` |
-| `seed` | uint32 | 否 | 默认 `0`，无任何校验，静默改变随机输入 | `待裁决` D-05 |
+| `seed` | uint32 | **是** | 缺失或非 uint32 → `INVALID_INPUT`；不得补默认值 | `实现`：必填 uint32，D-05 已关闭 |
 | `company` | Company | **是** | `INVALID_INPUT` | `实现` |
 | `staff` | Staff[] | **是** | `INVALID_INPUT` | `实现` |
 | `recruitment` | Recruitment | **是**（`pool`/`free_pool` 数组、`pity` 双计数、`last_scout_week` 必填；两类池候选均按 Staff 必填键检查） | `INVALID_INPUT` | `实现`：pool 仅 regular/scout，free_pool 仅 regular；旧存档缺其他必填键不得补默认 |
@@ -602,7 +602,7 @@ M0 §4 共 **30 条**。当前 `validate()` 实际断言 **23 条**：`INV-01/02
 | D-02 | `project_fee → signing_fee` | **已确认** | §3.2；M0 §3/§14.6 | V4 仅 `signing_fee`；v3 `project_fee` 保留为 `historical_fields` |
 | D-03 | 监督岗位数据形状与转任资格 | **已更新并实现** | §3.2；DEC-STAFF-011；员工正式设计基线 | 职业通道与项目类型/规模 S 门槛分离校验；旧 direction/management 70/70 双门槛不再作为当前规则 |
 | D-04 | 主责/协力档位是否进回执 | B/C | §3.5 | 当前按同工作项本周正产出最高者派生且不回显；并列按 staff id；跨工作项同能力取最高系数；读模型建议与 #54 标定仍待收口 |
-| D-05 | 根 version/seed 必填 | C | §2 | 建议 seed 必填 |
+| D-05 | 根 version/seed 必填 | **已关闭** | §2；M0 §2；Runtime `decode_state` | `seed` 必填 uint32；缺失、负数、浮点、字符串、对象/布尔及超上限均拒绝 |
 | D-06 | Project.offer 缺失/{}/null | C | §3.3 | 建议统一为 null |
 | D-07 | 未冻结载荷 | B | §3.11 | 随对应命令冻结 |
 | D-08 | event/events 单复数 | B | §3.7 | 可统一，需同步测试 |
@@ -655,7 +655,7 @@ npm run test:v4 && npm run audit:v4
 | 字段 | 所有者 | 写入点 | 唯一性 | 读取/生命周期 |
 | --- | --- | --- | --- | --- |
 | `version` | 内核 | initialize | 唯一 | INV-01；立项后不变 |
-| `seed` | 内核 | initialize；解析默认 0 | 唯一（D-05） | 随机输入；不得静默改写 |
+| `seed` | 内核 | initialize；解析必填 uint32 | 唯一 | 随机输入；不得缺失、补默认或静默改写 |
 | `company.week` | Company | advance_week | 唯一 | INV-21 |
 | `company.status/end_reason` | Company | initialize；周预检破产、主动关闭与结清完成 | 同一写入器族 | INV-25；closing→ended 由无在制项目驱动 |
 | `company.reputation/reputation_log` | Company | initialize；交付结算 | 同一写入器族 | DEC-ECON-001；唯一入口 change_reputation |
