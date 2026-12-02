@@ -48,6 +48,9 @@ superseded_by: []
 - `test:v4` 剩余 7 条失败全部在招聘池（`initialize 招聘池`、`scout 成功/定向/跨周/窗口`、`advance_week 招聘池` ×2），断言差是 `release_after_week` 字段，属 `3b79773` 改写 `scripts/lib/recruit-oracle.mjs` 后与 runtime 的既有漂移：在只 checkout `origin/main` 的临时 worktree 里补回 proposal 导出后可复现同样 7 条失败，本批未触碰招聘模块代码与用例。`test:native` 唯一红 `V4CommercialRecords.TimelineUsesArchiveOrderAndExcludesSuccessRewardFromCompanyRevenue`（`game_core_test.cpp:2459`，INV-22 `costs.distribution` 与流水不一致）在同一临时 worktree（`origin/main@3b79773`）复现，亦非本批引入。`npm run check:docs` 亦在纯 `origin/main` 上失败（`docs/CONTENT_ASSET_INVENTORY_ISSUE186.md`、`docs/ISSUE_186_REMEDIATION_AND_VERIFICATION.md` 缺 front matter 且违反 docs 根目录只留 README 的规则），同样非本批引入，已按 ADR-0004 上报而非在本 PR 内代改他人交付物。
 - 仍属第④类裁决、未擅自实现：不可外包比例 ±5% 的可表示性、剧场版独立建模、TV-大 是否注册、竞品规模到 DA H1（30 家）的对抗式分账。
 
+- CI（PR #202，merge commit `5996f92` = `f807eb8` 合入 `3b79773`）与本机一致：`test-and-simulate`、事件内容校验、招聘 Oracle 测试 pass；`v4 契约测试（WASM）` 报 `# tests 313 / # pass 306 / # fail 7`，7 条即 `not ok 225/226/227/229/256/257/258` 招聘池既有漂移，本批 4 条用例 `ok 310~313` 全绿；`市场规则 Oracle 与契约用例` 在 `validate:market` 27 条全 PASS 后挂于 `validate:opportunities`（`scripts/lib/opportunity-oracle.mjs:2` 导入 main 未导出的 `reputationTier`，main 同一步骤同样红）；`文档结构与链接` 为上述 #186 两份文档的 3 条既有违规。main 侧对照：`v4 contract tests` 在 `3b79773` 的推送运行里是 `not ok 1 - scripts/v4.test.mjs / # tests 1 / # fail 1`（套件无法加载），`docs check` 同样失败。
+- 议题 #6 已按"分支 + PR + 议题评论"交付：<https://github.com/zhengmin486/anime-production-committee/issues/6#issuecomment-7356648170>（含 A/R1、B/R1 实现要点、竞品坐标域与企划域不相交论证、门槛轴由 relationship 改公司声望的实测依据、真实验证结果与第④类残留裁决包）。
+
 ## 员工主辅能力、成长候选与高规格 TV 蓝图（2026-12-03，PR #200 已合并）
 
 - PR #200 在 #196 基线上补齐主辅能力有效值计算、周末消费 `release_after_week`、主辅成长候选接入，以及首张 `tv_high_spec` 高规格 TV 蓝图；高规格蓝图的工作量倍率、质量权重和内制范围均为 `[M7_TEMP]`，不是最终平衡结论。
