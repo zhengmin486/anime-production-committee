@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "key_material_late",
+  "name": "关键设定素材迟交",
+  "category": "personnel",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "material_late",
+  "stages": [
+    "content_design",
+    "art_visual"
+  ],
+  "priority": 26,
+  "cooldown_weeks": 6,
+  "once_per_project": false,
+  "trigger": {
+    "metric": "min_morale",
+    "op": "<=",
+    "threshold": 48
+  },
+  "random_weight": 1,
+  "expires_weeks": 0,
+  "description": "美术主责未能按时交付关键道具设定，导致上色与摄影环节无法开工。",
+  "foreshadow": "美术主责连续加班，交付物仍停留在草稿阶段。",
+  "options": [
+    {
+      "id": "take_over",
+      "kind": "overtime",
+      "label": "监督接手补齐设定",
+      "cost": 0,
+      "risk_hint": "监督疲劳上升，设定可继续使用",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 8
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "art_visual",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "wait",
+      "kind": "abandon",
+      "label": "等待原作者完成",
+      "cost": 0,
+      "risk_hint": "士气下降，美术质量受损",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -4
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "art_visual",
+          "value": -2
+        }
+      ]
+    }
+  ],
+  "probability_trigger": true
+}
