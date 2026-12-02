@@ -45,8 +45,11 @@ superseded_by: []
 - 同一套档位逻辑三侧同表：C++ `runtime.cpp`、TS 只读投影 `apps/web/src/types/gameV4.ts`、测试 oracle `scripts/lib/series-oracle.mjs`，原生用例另按冻结口径独立重写；`archive.works[].channel_breakdown[].series_factor` 为可选字段，整组存在或整体缺省，INV-22 只对已带该字段的记录重算核对，旧档按 1000‰ 中性处理且不迁移。
 - 参数候选区间登记在 [NUMERICAL_PARAMETERS_CATALOG.md §17.2.1](../canon/NUMERICAL_PARAMETERS_CATALOG.md)（`M7_TEMP`），改动必须同步四侧并同时通过真实 WASM 与原生验证，单侧通过不算验收。
 - M7 场景输入包按 §6.1/§6.2 登记（三条路线、四个变体、12 条固定 seed 运行、指标口径与运行前 `M7_TEMP` 区间），并硬编码 §7.5 停止线：未显式设置 `APC_M7_FULL_RUN=1` 时拒绝 >24 周运行。**本分支未启动 520 周正式模拟，未据预演结果调参**；预演暴露的多开/外包/临时席位前置与两个待裁决契约缺口见 [M7_SCENARIO_INPUT_PREP_2026-12-03.md](../evidence/M7_SCENARIO_INPUT_PREP_2026-12-03.md)。
-- 为让真实 WASM 套件可加载，按 `5b0613c` 原样恢复 `origin/main@3b79773` 在 #186 v2 导入中丢失的 oracle 导出（`generateProposal`、`weeklyProposalSlot`、`PURPOSE.proposal_gen`、`reputationTier`）；只恢复导出契约，不改公式与随机坐标。`python scripts/check_docs.py` 仍因 `docs/` 根的两个 #186 文档失败，属 main 侧遗留，未在本分支改动。
-- 本轮验证（合并 `origin/main@3b79773` 后重跑）：真实 v4 WASM **311/311**、v4 契约审计通过、Archive 前端单元 **423/423**、类型检查通过、市场/招聘/供应商/机会 oracle **51/51**、M7 场景用例 **5/5**、原生 **122/125**。原生 3 例失败为 `INV-22 archive.works[].costs.distribution 与流水不一致`，在不含本分支改动的 `origin/main` 基线构建中同样失败，按现状上报不静默修改。
+- 为让真实 WASM 套件可加载，按 `5b0613c` 原样恢复 `origin/main@3b79773` 在 #186 v2 导入中丢失的 oracle 导出（`generateProposal`、`weeklyProposalSlot`、`PURPOSE.proposal_gen`、`reputationTier`）；只恢复导出契约，不改公式与随机坐标。`python scripts/check_docs.py` 仍因 `docs/` 根的两个 #186 文档（缺 front matter 且不应留在根目录）失败，属 main 侧遗留，未在本分支改动。
+- 本轮验证（合并 `origin/main@3b79773` 后重跑）：v4 契约审计通过、Archive 前端单元 **423/423**、类型检查通过、市场/招聘/供应商/机会 oracle **51/51**、`validate:market` 21/21、`validate:recruit` 16/16、`validate:blueprint` 通过、M7 场景用例 **5/5**。
+- 真实 v4 WASM `scripts/v4.test.mjs`：**311 例中 299 通过、12 失败**，本分支新增的 6 例系列继承/Archive 用例全部通过。12 例失败为市场与招聘 oracle 同 Runtime 的逐字段一致性（`initialize 招聘池与 oracle 逐候选一致`、`scout *`、`advance_week 市场/招聘池周步骤`、`市场固定四槽`、`市场生成企划只使用已注册 TV 蓝图`、`start_work 抵扣上限`），在只补回 oracle 导出、不含本分支任何功能改动的 `origin/main@3b79773` 副本上同样失败 **12/305**，属 #186 v2 把 `GENERATED_SCALES` 扩到 ova/short/movie 后 oracle 与 Runtime 失同步的遗留问题，按现状上报不静默修改。
+- `scripts/v4-pressure.test.mjs`（520 周双项目压力）在第 0 周即失败：`assign_staff INVALID_PHASE 监督关键岗位锁定：同项目与公司空闲名册中无合格替补`；同一命令在 `origin/main@3b79773` 副本上以相同错误失败，为 #186 v2 员工卡七维规范化后的既有回归，本分支未改动该用例。此前的真实 520 周压力通过记录属于 `5b0613c` 基线，不能沿用为本次结论。
+- 原生 `npm run test:native`：**125 例中 122 通过、3 失败**（`V4CommercialRecords` ×2、`V4ArchiveTeamSnapshot` ×1，均为 `INV-22 archive.works[].costs.distribution 与流水不一致`），在不含本分支改动的 `origin/main` 基线构建中同样失败；本分支新增的 `V4SeriesInheritance` 通过。
 - 状态：功能与证据在分支 `feat/issue8-m5-archive-20261203`，等待负责人验收；Issue #8 不因此关闭，M5 的设施效果、办公场地经济、完整声望校准、排名、竞争公司结算与终局平衡仍未收口，520 周经营路线比较与数值标定归 M7。
 
 ## WorkItem 主辅能力与 polish 字段（2026-12-02，PR #196/#200 已合并）

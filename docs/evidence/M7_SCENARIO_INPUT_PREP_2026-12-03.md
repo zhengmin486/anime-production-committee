@@ -70,4 +70,8 @@ superseded_by: []
 
 `origin/main@3b79773`（#186 v2 原样导入）删掉了 `scripts/lib/market-oracle.mjs` 的 `generateProposal` / `weeklyProposalSlot` / `PURPOSE.proposal_gen` 与 `scripts/lib/recruit-oracle.mjs` 的 `reputationTier`，但仓库自身的 `scripts/v4.test.mjs`、`scripts/lib/opportunity-oracle.mjs` 仍在导入它们，导致 `npm run test:v4` 与 `node --test scripts/opportunity.test.mjs` 在模块加载期即报 `SyntaxError`。本分支按 `5b0613c` 原样恢复这些导出（不改公式、不改随机坐标），使真实 WASM 验证可以运行；同类导入回归此前已由 #199 处理过一次。
 
+对照实验：在只补回上述导出、不含本分支任何功能改动的 `origin/main@3b79773` 副本上运行同一套件，得到 **12/305 失败**；本分支为 **12/311 失败**，失败用例名逐条相同，本分支新增的 6 例系列继承/Archive 用例全部通过。这 12 例是市场与招聘 oracle 同 Runtime 的逐字段一致性用例（`initialize 招聘池与 oracle 逐候选一致`、`scout *` ×4、`advance_week 市场/招聘池周步骤` ×3、`市场固定四槽`、`市场生成企划只使用已注册 TV 蓝图`、`start_work 抵扣上限`），根因是 #186 v2 把 `GENERATED_SCALES` 从 `['tv']` 扩为 `['tv','ova','short','movie']` 并改了命名/矩阵，Runtime 侧未同步。
+
+`scripts/v4-pressure.test.mjs`（520 周双项目压力）同样在第 0 周失败：`assign_staff INVALID_PHASE 监督关键岗位锁定：同项目与公司空闲名册中无合格替补`，在 `origin/main@3b79773` 副本上以相同错误失败，属员工卡七维规范化后的既有回归；因此本分支沿用 `5b0613c` 基线的 520 周压力记录不再作为当前证据。
+
 仍留在 main 侧、本分支未改动的问题：`python scripts/check_docs.py` 因 `docs/CONTENT_ASSET_INVENTORY_ISSUE186.md`、`docs/ISSUE_186_REMEDIATION_AND_VERIFICATION.md` 放在 `docs/` 根且无 front matter 而失败；原生套件仍有 3 例 `INV-22 archive.works[].costs.distribution 与流水不一致` 失败（`V4CommercialRecords` ×2、`V4ArchiveTeamSnapshot` ×1），在未含本分支改动的 `origin/main` 基线构建中同样失败。
