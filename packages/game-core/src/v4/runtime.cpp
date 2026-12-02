@@ -600,7 +600,13 @@ struct SupervisorGate {
 
 SupervisorGate supervisor_gate(const Project& work) {
     SupervisorGate gate;
-    if (!work.offer.is_object()) return gate;
+    // instantiate_work is a test/internal fixture entry point without a market offer snapshot.
+    // Its delivery snapshot uses the same short-film fallback; do not silently treat it as TV.
+    if (!work.offer.is_object() || work.offer.empty()) {
+        gate.type = kernel::ProjectType::short_film;
+        gate.size = 1;
+        return gate;
+    }
     gate.type = kernel::project_type_from_scale(work.offer.value("scale", std::string{"tv"}));
     gate.size = kernel::project_size_bucket(work.offer.value("workload_scale_permille", 1000));
     return gate;

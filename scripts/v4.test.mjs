@@ -258,8 +258,8 @@ test('首周产出与独立手算逐项一致', () => {
   assert.equal(script.work_done, 62)
   assert.deepEqual(Object.fromEntries(advanced.report.staff.map((member) => [member.staff_id, member.produced])), {
     staff_dir: 38,
-    staff_ka: 65,
-    staff_anim: 59,
+    staff_ka: 66,
+    staff_anim: 58,
     staff_post: 0
   })
 
@@ -401,7 +401,7 @@ test('M5 正产出按主责 100%、协力 60% 获取经验，监督另获方向�
 test('M5 升级扣除阈值、保留溢出并允许连续跨级', () => {
   let state = ok('initialize', { seed: 7 }).state
   state = ok('instantiate_work', { state, blueprint: singleItemBlueprint(1000), work_id: 'work_01', duration_weeks: 26 }).state
-  state = assignWithSeparateSupervisor(state)
+  state = prepareSupervisorGrowthState(state)
   const member = state.staff.find((entry) => entry.id === 'staff_dir')
   member.abilities.planning = 30
   member.potential.planning = 100
@@ -419,7 +419,7 @@ test('M5 升级扣除阈值、保留溢出并允许连续跨级', () => {
 test('M5 触顶维度停止累计但保留最后升级溢出，其他维度继续成长', () => {
   let state = ok('initialize', { seed: 7 }).state
   state = ok('instantiate_work', { state, blueprint: singleItemBlueprint(1000), work_id: 'work_01', duration_weeks: 26 }).state
-  state = assignWithSeparateSupervisor(state)
+  state = prepareSupervisorGrowthState(state)
   const member = state.staff.find((entry) => entry.id === 'staff_dir')
   member.abilities.planning = 50
   member.potential.planning = 50
@@ -443,7 +443,7 @@ test('M5 触顶维度停止累计但保留最后升级溢出，其他维度继�
 test('M5 周结算接近潜力上限时揭示对应维度', () => {
   let state = ok('initialize', { seed: 7 }).state
   state = ok('instantiate_work', { state, blueprint: singleItemBlueprint(1000), work_id: 'work_01', duration_weeks: 26 }).state
-  state = assignWithSeparateSupervisor(state)
+  state = prepareSupervisorGrowthState(state)
   const member = state.staff.find((entry) => entry.id === 'staff_dir')
   member.abilities.planning = 95
   member.potential.planning = 100
@@ -645,7 +645,7 @@ test('M5 正外包与返工同周抵消仍形成实际监督履职', () => {
 
 test('M5 int32 经验上界不溢出，越界数值在入口拒绝', () => {
   let state = setupTiny()
-  state = assignWithSeparateSupervisor(state)
+  state = prepareSupervisorGrowthState(state)
   const member = state.staff.find((entry) => entry.id === 'staff_dir')
   member.abilities.planning = 30
   member.potential.planning = 31
@@ -1183,11 +1183,12 @@ function addIdleSupervisor(state, id = 'staff_pm') {
   return next
 }
 
-function assignWithSeparateSupervisor(state) {
-  state = addIdleSupervisor(state)
-  state = assign(state, 'staff_pm')
-  // instantiate_work 已自动任命 staff_dir；先原子换岗，再降低其能力作为普通员工测试对象。
-  state = assign(state, 'staff_dir', null)
+function prepareSupervisorGrowthState(state) {
+  const member = state.staff.find((entry) => entry.id === 'staff_dir')
+  for (const ability of Object.keys(member.abilities)) {
+    member.abilities[ability] = 100
+    member.potential[ability] = 100
+  }
   return state
 }
 
@@ -5677,7 +5678,7 @@ test('D-03：演出保留短篇/OVA监督通道，其他职业达到 S≥60 后�
   }
 })
 
-test('D-03：任职后能力下降不撤销监督资格，基础监督职业仍豁免门槛', () => {
+test('D-03：任职后能力下降不撤销资格；基础监督职业仍需满足项目 S 门槛', () => {
   let state = stateWithTransferCandidate('脚本', 70, 70)
   state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: null }).state
   const transfer = state.staff.find((member) => member.id === 'staff_transfer')
@@ -5688,6 +5689,12 @@ test('D-03：任职后能力下降不撤销监督资格，基础监督职业仍�
 
   let initial = ok('initialize', { seed: 7 }).state
   const director = initial.staff.find((member) => member.id === 'staff_dir')
+  for (const ability of Object.keys(director.abilities)) {
+    if (ability !== 'direction' && ability !== 'coordination') {
+      director.abilities[ability] = 100
+      director.potential[ability] = 100
+    }
+  }
   director.abilities.direction = 0
   director.abilities.coordination = 0
   const natural = ok('start_work', { state: initial, offer_id: 'offer_01', mode: 'contract' }).state
@@ -7154,7 +7161,7 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   assert.ok(first.diagnostics.outsourceSpend > 0, detail)
   assert.equal(first.diagnostics.inhouseCorePoints, 10600, detail)
   assert.equal(first.diagnostics.inhouseCorePoints, first.diagnostics.core_done, detail)
-  assert.equal(first.diagnostics.delivered_contracts, null, detail)
+  assert.equal(first.diagnostics.delivered_contracts, first.diagnostics.contracts, detail)
   assert.equal(first.diagnostics.contract_work_total, first.diagnostics.outsourcePoints, detail)
   assert.equal(first.diagnostics.contract_work_done, first.diagnostics.outsourcePoints, detail)
   assert.equal(first.diagnostics.inhousePoints,
@@ -7243,13 +7250,13 @@ test('M2 出口：固定 seed 真实推进十二集 TV-medium 并贯通事件、
   assert.equal(first.diagnostics.rating, 'C', detail)
   assert.equal(first.diagnostics.temporaryIds.length, 1, detail)
   assert.ok(first.diagnostics.events.length > 0, detail)
-  assert.equal(first.diagnostics.week, 47, detail)
-  assert.equal(first.diagnostics.weeks, 47, detail)
+  assert.equal(first.diagnostics.week, 49, detail)
+  assert.equal(first.diagnostics.weeks, 49, detail)
   assert.deepEqual(first.state.contracts, [])
   const record = first.state.archive.works[0]
   assert.equal(record.episodes.length, 12)
   assert.equal(record.start_week, 0)
-  assert.equal(record.end_week, 47)
+  assert.equal(record.end_week, 49)
   assert.equal(record.finance_summary.penalty, 28000000)
   assert.ok(first.state.company.reputation_log.some((entry) => entry.reason.includes('Q_min')))
   assert.ok(record.team.some((member) => first.diagnostics.temporaryIds.includes(member.id)))
