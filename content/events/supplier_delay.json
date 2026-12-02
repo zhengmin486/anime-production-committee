@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "supplier_delay",
+  "name": "外包供应商延期交付",
+  "category": "schedule",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "supplier_delay",
+  "stages": [
+    "animation",
+    "art_visual"
+  ],
+  "priority": 30,
+  "cooldown_weeks": 8,
+  "once_per_project": false,
+  "trigger": {
+    "metric": "weeks_to_deadline",
+    "op": "<=",
+    "threshold": 12
+  },
+  "random_weight": 1,
+  "expires_weeks": 0,
+  "description": "供应商未能按约定交回中割与背景稿，整条依赖链被迫等待。",
+  "foreshadow": "外包联络人开始回避确认交付日期。",
+  "options": [
+    {
+      "id": "expedite",
+      "kind": "outsource",
+      "label": "支付加急费锁定新交期",
+      "cost": 300000,
+      "risk_hint": "资金支出，进度追回",
+      "effects": [
+        {
+          "scope": "project",
+          "target": "work_done",
+          "value": 110
+        }
+      ]
+    },
+    {
+      "id": "reassign",
+      "kind": "abandon",
+      "label": "撤回外包改社内赶工",
+      "cost": 0,
+      "risk_hint": "疲劳上升，质量波动",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 9
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "animation",
+          "value": -1
+        }
+      ]
+    }
+  ],
+  "probability_trigger": true
+}
