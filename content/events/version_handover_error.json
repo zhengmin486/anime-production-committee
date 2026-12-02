@@ -18,7 +18,7 @@
     "op": ">=",
     "threshold": 62
   },
-  "random_weight": 0,
+  "random_weight": 1,
   "expires_weeks": 0,
   "description": "外包回稿沿用了旧版设定，进入检查才发现镜头与新版分镜不一致。",
   "foreshadow": "检查师反馈某段镜头的角色服装与最新设定不一致。",
@@ -63,5 +63,6 @@
         }
       ]
     }
-  ]
+  ],
+  "probability_trigger": true
 }

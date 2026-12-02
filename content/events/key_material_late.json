@@ -18,7 +18,7 @@
     "op": "<=",
     "threshold": 48
   },
-  "random_weight": 0,
+  "random_weight": 1,
   "expires_weeks": 0,
   "description": "美术主责未能按时交付关键道具设定，导致上色与摄影环节无法开工。",
   "foreshadow": "美术主责连续加班，交付物仍停留在草稿阶段。",
@@ -63,5 +63,6 @@
         }
       ]
     }
-  ]
+  ],
+  "probability_trigger": true
 }

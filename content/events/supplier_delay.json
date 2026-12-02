@@ -18,7 +18,7 @@
     "op": "<=",
     "threshold": 12
   },
-  "random_weight": 0,
+  "random_weight": 1,
   "expires_weeks": 0,
   "description": "供应商未能按约定交回中割与背景稿，整条依赖链被迫等待。",
   "foreshadow": "外包联络人开始回避确认交付日期。",
@@ -57,5 +57,6 @@
         }
       ]
     }
-  ]
+  ],
+  "probability_trigger": true
 }

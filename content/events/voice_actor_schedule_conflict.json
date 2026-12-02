@@ -17,7 +17,7 @@
     "op": "<=",
     "threshold": 9
   },
-  "random_weight": 0,
+  "random_weight": 1,
   "expires_weeks": 2,
   "description": "主役配音演员的录音档期与交付日冲突，重排会压缩后期时间。",
   "foreshadow": "录音助理连续两次确认档期未果。",
@@ -58,5 +58,6 @@
       ]
     }
   ],
-  "timeout_option_id": "accept_delay"
+  "timeout_option_id": "accept_delay",
+  "probability_trigger": true
 }
