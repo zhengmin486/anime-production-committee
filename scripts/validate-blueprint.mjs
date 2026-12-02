@@ -16,7 +16,20 @@ const STAGES = [
 ]
 const ABILITIES = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination']
 const SCALES = ['ova', 'short', 'tv', 'movie']
-const EPISODE_RANGE = { ova: [1, 1], short: [1, 3], tv: [1, 13], movie: [1, 1] }
+const EPISODE_RANGE = { ova: [1, 3], short: [4, 8], tv: [10, 16], movie: [1, 1] }
+// DEC-PROD-006 矩阵锚点（集数 / 公共 / 单集总量 / 单集不可外包 / 全片总量 / 全片不可外包）。
+// OVA-中 原表公共 2,800 与「单集 2,100×2 + 公共 = 总量 5,000」矛盾，按 OVA-小同一口径取 800，
+// 修正后 800 + 2×2,100 = 5,000 与不可外包 800 + 2×580 = 1,960 同时成立。
+const MATRIX_ANCHORS = {
+  ova_small: { episodes: 1, common: 600, episode: 2100, core: 580, total: 2700, nonOutsourceable: 1180 },
+  ova_medium: { episodes: 2, common: 800, episode: 2100, core: 580, total: 5000, nonOutsourceable: 1960 },
+  ova_large: { episodes: 3, common: 1000, episode: 2100, core: 580, total: 7300, nonOutsourceable: 2740 },
+  short_small: { episodes: 4, common: 2000, episode: 1800, core: 480, total: 9200, nonOutsourceable: 3920 },
+  short_medium: { episodes: 6, common: 2400, episode: 1800, core: 480, total: 13200, nonOutsourceable: 5280 },
+  short_large: { episodes: 8, common: 2800, episode: 1800, core: 480, total: 17200, nonOutsourceable: 6640 },
+  tv_standard: { episodes: 10, common: 4800, episode: 2100, core: 580, total: 25800, nonOutsourceable: 10600 },
+  tv_medium: { episodes: 12, common: 4800, episode: 2100, core: 580, total: 30000, nonOutsourceable: 11760 },
+}
 const KEY = /^[a-z][a-z0-9_]{1,39}$/
 const COMMON_PREFIX = 'common:'
 const POINTS_PER_STAFF_WEEK = 70
@@ -138,19 +151,29 @@ if (commonWeight + episodeWeight !== 1000) {
   fail('root', `公共层(${commonWeight}‰) + 单集(${episodeWeight}‰) 必须等于 1000‰`)
 }
 
-if (doc.id === 'tv_standard' || doc.id === 'tv_medium') {
+const anchor = MATRIX_ANCHORS[doc.id]
+if (anchor) {
   const commonTotal = doc.common.reduce((sum, item) => sum + item.work_total, 0)
   const episodeTotal = doc.episode.reduce((sum, item) => sum + item.work_total, 0)
   const coreTotal = doc.episode.filter((item) => !item.outsourceable).reduce((sum, item) => sum + item.work_total, 0)
   const outsourceTotal = doc.episode.filter((item) => item.outsourceable).reduce((sum, item) => sum + item.work_total, 0)
-  const expectedEpisodes = doc.id === 'tv_standard' ? 10 : 12
-  if (doc.episode_count !== expectedEpisodes) fail('root.episode_count', `v0.5 ${doc.id} 必须为 ${expectedEpisodes} 集`)
-  if (commonTotal !== 4800) fail('common', `v0.5 公共制作必须为 4800 点，当前 ${commonTotal}`)
-  if (episodeTotal !== 2100) fail('episode', `v0.5 单集必须为 2100 点，当前 ${episodeTotal}`)
-  if (coreTotal !== 580) fail('episode', `v0.5 单集不可外包必须为 580 点，当前 ${coreTotal}`)
-  if (outsourceTotal !== 1520) fail('episode', `v0.5 单集可外包必须为 1520 点，当前 ${outsourceTotal}`)
-  if (commonWeight !== 200) fail('common', `v0.5 公共层质量权重必须为 200‰，当前 ${commonWeight}‰`)
-  if (episodeWeight !== 800) fail('episode', `v0.5 单集质量权重必须为 800‰，当前 ${episodeWeight}‰`)
+  const nonOutsourceableTotal = commonTotal + doc.episode_count * coreTotal
+  if (doc.episode_count !== anchor.episodes) fail('root.episode_count', `DEC-PROD-006 ${doc.id} 必须为 ${anchor.episodes} 集，当前 ${doc.episode_count}`)
+  if (commonTotal !== anchor.common) fail('common', `DEC-PROD-006 公共制作必须为 ${anchor.common} 点，当前 ${commonTotal}`)
+  if (episodeTotal !== anchor.episode) fail('episode', `DEC-PROD-006 单集必须为 ${anchor.episode} 点，当前 ${episodeTotal}`)
+  if (coreTotal !== anchor.core) fail('episode', `DEC-PROD-006 单集不可外包必须为 ${anchor.core} 点，当前 ${coreTotal}`)
+  if (outsourceTotal !== anchor.episode - anchor.core) {
+    fail('episode', `DEC-PROD-006 单集可外包必须为 ${anchor.episode - anchor.core} 点，当前 ${outsourceTotal}`)
+  }
+  if (commonTotal + doc.episode_count * episodeTotal !== anchor.total) {
+    fail('root', `DEC-PROD-006 总工作量必须为 ${anchor.total} 点，当前 ${commonTotal + doc.episode_count * episodeTotal}`)
+  }
+  if (nonOutsourceableTotal !== anchor.nonOutsourceable) {
+    fail('root', `DEC-PROD-006 不可外包总量必须为 ${anchor.nonOutsourceable} 点，当前 ${nonOutsourceableTotal}`)
+  }
+  if (doc.common.some((item) => item.outsourceable)) fail('common', '公共制作项不可外包（INV 外包边界）')
+  if (commonWeight !== 200) fail('common', `DEC-STAFF-008 公共层质量权重必须为 200‰，当前 ${commonWeight}‰`)
+  if (episodeWeight !== 800) fail('episode', `DEC-STAFF-008 单集质量权重必须为 800‰，当前 ${episodeWeight}‰`)
 }
 
 if (doc.id === 'tv_high_spec') {

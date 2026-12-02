@@ -29,7 +29,7 @@
     "test:browser:prototype": "node scripts/build-v4.mjs web && npm run build:web && node --test scripts/browser-prototype.test.mjs",
     "verify:dist": "node scripts/verify-dist.mjs",
     "validate:events": "node scripts/validate-event-catalog.mjs && node scripts/validate-event-fixtures.mjs",
-    "validate:blueprint": "node scripts/validate-blueprint.mjs docs/blueprints/tv_standard.blueprint.json && node scripts/validate-blueprint.mjs docs/blueprints/tv_medium.blueprint.json && node scripts/validate-blueprint.mjs docs/blueprints/tv_high_spec.blueprint.json",
+    "validate:blueprint": "node scripts/validate-all-blueprints.mjs",
     "validate:handover": "node scripts/check-handover-cases.mjs docs/fixtures/handover_cases.json",
     "build:v4": "node scripts/build-event-catalog.mjs && node scripts/build-blueprint-catalog.mjs && node scripts/build-v4.mjs node",
     "test:v4": "node scripts/build-event-catalog.mjs && node scripts/build-blueprint-catalog.mjs && node scripts/build-v4.mjs && node --test scripts/v4.test.mjs",
