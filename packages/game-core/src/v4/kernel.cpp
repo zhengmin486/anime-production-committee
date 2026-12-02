@@ -619,9 +619,8 @@ int supervisor_threshold_centi(ProjectType type, int size) {
 int supervisor_transfer_threshold_centi() { return kSupervisorTransferS * 100; }
 
 bool has_supervisor_channel(const Staff& staff) {
-    if (is_supervisor_role(staff.role)) return true;
-    if (staff.role == "演出") return true; // 短篇/OVA 的特别通道，项目限制由矩阵入口处理。
-    return composite_s_centi(staff) >= supervisor_transfer_threshold_centi();
+    // 职业通道与综合 S 分离：其他六职业必须先通过转职命令变更为监督职业。
+    return is_supervisor_role(staff.role) || staff.role == "演出";
 }
 
 bool can_supervise_project(const Staff& staff, ProjectType type, int size) {
