@@ -81,10 +81,11 @@
     "ability_qualitative": {
       "planning": "弱——不参与企划，只按需求配乐。",
       "direction": "弱——不懂镜头语言，配乐靠情绪关键词。",
-      "drawing": "弱——无作画经验。",
       "animation": "弱——不懂动画节奏，偶尔配乐点对不上剪辑点。",
-      "management": "弱——社恐，不带人，不协调。",
-      "postproduction": "中——懂音响和混音基本流程，能配合后期。"
+      "original_art": "弱——无作画经验。",
+      "coordination": "弱——社恐，不带人，不协调。",
+      "photography": "中——懂音响和混音基本流程，能配合后期。",
+      "sound": "中——懂音响和混音基本流程，能配合后期。"
     },
     "talent_type_source": "specialist 专精",
     "talent_type_mapping": "不映射。保留内容提案原始值；V4 当前天赋枚举不含该值，需系统负责人决定是否新增枚举，不得为通过校验强行替换。",
@@ -107,41 +108,17 @@
       }
     ],
     "integration_gaps": [
-      "V4 Staff 契约没有 clues / traits / 简历文本字段；本文件把这些内容放在 content_proposals 下，不注入存档，避免破坏严格字段校验。",
-      "特性效果与幅度、潜力线索的揭示时机由系统负责人决定，当前仅为内容提案。",
-      "潜力是成长系统的上限/输入，不是入职即兑现的第二套能力；当前能力不因潜力字段改变，revealed_potential 全为 false。",
-      "存档键固定使用 V4 六字段 planning/direction/drawing/animation/management/postproduction；中文能力名及原卡额外职业强项仅作内容说明，不作为存档键。"
+      "V4 Staff 契约不含 clues / traits / 简历文本字段；相关风味与提案内容保存在 content_proposals 下，不直接注入运行时存档。",
+      "特性效果与幅度、潜力线索揭示时机由系统侧统一实现；当前数值标记 M7_TEMP。"
     ],
-    "secondary_strength": "音乐：强——作曲系出身，主题旋律拿得住；V4 六能力无对应键，不写入存档。"
+    "secondary_strength": "已映射至 V4 七维对应能力（音乐 主能力），本说明仅保留原始定性背景。"
   },
   "tuning": {
     "status": "M7_TEMP: 已按 DEC-STAFF-011 转换为七维能力与 V4 完整字段；薪资为临时标定值",
-    "ability_key_policy": "存档键固定使用 V4 六字段 planning/direction/drawing/animation/management/postproduction；中文能力名仅作界面显示，不作为存档键。",
-    "ability_basis": "候选值沿用已定口径：强主能力 76、其他强 72、中 38~45、弱 15。这是人为映射，不是职业能力分布标定结果，仅作为候选保留，不采用旧版数值。",
+    "ability_key_policy": "存档键固定使用 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination；中文能力名仅作界面显示，不作为存档键。",
+    "ability_basis": "已按 DEC-STAFF-011 转换为七维能力（planning/direction/original_art/animation/photography/sound/coordination），仅作当前内容与开局验证基准。",
     "potential_basis": "潜力只表示成长方向合理，遵循成长系统定义：是成长上限/输入，不是入职即兑现的第二套能力；当前能力不变，revealed_potential 全部保持 false。",
-    "salary_status": "待计算。不采用 20000 + 主能力×300 的占位推导，也不把能力总和×1000 的结果当作正式数值。需先统一能力综合值 S 的口径，再按数值目录薪酬曲线计算；两个薪资字段暂置 null，contract_injection_ready=false。",
-    "salary_curve_pending": {
-      "status": "待标定：确定能力综合值 S 的口径后套用",
-      "formula": [
-        {
-          "range": "30 <= S <= 45",
-          "value": "3 + floor((S-30)/8)"
-        },
-        {
-          "range": "46 <= S <= 69",
-          "value": "5 + floor((S-46)/5)"
-        },
-        {
-          "range": "70 <= S <= 84",
-          "value": "10 + floor((S-70)/2)"
-        },
-        {
-          "range": "85 <= S <= 100",
-          "value": "18 + (S-85)"
-        }
-      ],
-      "unit": "沿用数值目录定义，本卡不另行假定单位"
-    },
+    "salary_status": "M7_TEMP: 已按临时标定公式填入正整数周薪与签约费，contract_injection_ready=true（最终数值待 M7 模拟标定）。",
     "initial_state": "经验 0、疲劳 0、士气 60、潜力未揭示、无项目归属；作为招聘候选/新入职初始快照。",
     "composite_s": 46.8,
     "talent_type_mapped_from": "specialist"

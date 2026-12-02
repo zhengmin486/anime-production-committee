@@ -28,6 +28,16 @@ export const ABILITIES = Object.freeze([
 export const PROFESSIONS = Object.freeze([
   '作画', '演出', '脚本', '摄影', '监督', '音乐', '声优', '美术',
 ])
+export const STAFF_SURNAMES = Object.freeze([
+  '林', '陈', '许', '周', '沈', '苏', '陆', '顾', '江', '叶', '程', '秦', '唐', '宋', '温', '白',
+  '夏', '洛', '云', '韩', '楚', '谢', '裴', '季', '姜', '梁', '杜', '卢', '薛', '严', '段', '柯',
+])
+export const STAFF_GIVEN_NAMES = Object.freeze([
+  '清和', '望舒', '星野', '春树', '夏目', '秋澄', '冬司', '千寻', '结月', '铃音', '澪', '莲',
+  '椿', '杏', '柚', '凪', '悠真', '直树', '和彦', '修司', '明坂', '惠子', '美咲', '纱织',
+  '千夏', '奈绪', '里奈', '菜穗', '由纪', '智也', '健太', '翔太', '莲司', '昴', '凉介', '瞬',
+  '海斗', '阳菜', '结衣', '凛',
+])
 export const PROFESSION_ABILITY = Object.freeze({
   '作画': 'original_art',
   '演出': 'direction',
@@ -61,18 +71,6 @@ export const DEFAULT_PARAMS = Object.freeze({
   salary_base: 20000,              // [PLACEHOLDER]
   salary_per_primary: 300,         // [PLACEHOLDER]
 })
-
-// 声望 Tier 边界与 runtime.cpp 的 reputation_tier 保持一致（T0–T7）。
-export function reputationTier(reputation) {
-  if (reputation < 100) return 0
-  if (reputation < 250) return 1
-  if (reputation < 600) return 2
-  if (reputation < 2000) return 3
-  if (reputation < 10000) return 4
-  if (reputation < 60000) return 5
-  if (reputation < 300000) return 6
-  return 7
-}
 
 // ---- 坐标式随机（共享 kernel.cpp 参考实现）----
 
@@ -118,10 +116,20 @@ export function generateCandidate(seed, week, index, opts = {}) {
     Math.min(100, value + (ABILITIES[i] === primaryAbility ? 10 + subBelow(9, 31) : subBelow(9, 41))))
   const abilitySum = abilityValues.reduce((sum, value) => sum + value, 0)
   const toAbilityObject = (values) => Object.fromEntries(ABILITIES.map((ability, i) => [ability, values[i]]))
+  const takenNames = opts.takenNames ?? new Set()
+  const surnameRoll = sub(10)
+  const givenRoll = sub(11)
+  let name = ''
+  for (let attempt = 0; attempt < STAFF_SURNAMES.length * STAFF_GIVEN_NAMES.length; attempt++) {
+    name = STAFF_SURNAMES[(surnameRoll + attempt) % STAFF_SURNAMES.length]
+      + STAFF_GIVEN_NAMES[(givenRoll + Math.floor(attempt / STAFF_SURNAMES.length)) % STAFF_GIVEN_NAMES.length]
+    if (!takenNames.has(name)) break
+  }
+  if (takenNames.has(name)) name += `·${sub(12).toString(16)}`
 
   const staff = {
     id: `cand_${purpose.toString(16)}_${week}_${index}`,
-    name: `${profession}_${week}_${index}`,
+    name,
     role: profession,
     employment: 'core',
     abilities: toAbilityObject(abilityValues),
@@ -133,7 +141,6 @@ export function generateCandidate(seed, week, index, opts = {}) {
     weekly_salary: params.salary_base + primary * params.salary_per_primary,
     fatigue: 0,
     morale: 60,
-    release_after_week: null,
     departure_warning: false,
     assignment_work_id: null,
     last_participation: null,
@@ -170,6 +177,7 @@ export function scout(ctx, pool, opts = {}) {
 
   let pity = ctx.pity ?? { since_sr: 0, since_ssr: 0 }
   const added = []
+  const takenNames = new Set(pool.map((candidate) => candidate.staff?.name).filter((name) => typeof name === 'string'))
   for (let i = 0; i < params.scout_count; i++) {
     const forced = ctx.role ?? (ctx.focus_ability
       ? PROFESSIONS.find((p) => PROFESSION_ABILITY[p] === ctx.focus_ability)
@@ -179,7 +187,9 @@ export function scout(ctx, pool, opts = {}) {
       profession: forced,
       pity,
       params,
+      takenNames,
     })
+    takenNames.add(staff.name)
     pity = advancePity(pity, tier)
     added.push({ staff, expires_week: ctx.week + params.scout_window_weeks, origin: 'scout' })
   }
@@ -242,7 +252,8 @@ export function generateTemporary(seed, week, index, reputation = 100, opts = {}
 export function refreshTemporary(pool, seed, week, reputation = 100, opts = {}) {
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const kept = pool.filter((c) => c.origin !== 'temporary')
-  const { staff } = generateTemporary(seed, week, params.pool_cap, reputation, opts)
+  const takenNames = new Set(kept.map((candidate) => candidate.staff?.name).filter((name) => typeof name === 'string'))
+  const { staff } = generateTemporary(seed, week, params.pool_cap, reputation, { ...opts, takenNames })
   return [...kept, { staff, origin: 'temporary', expires_week: null }]
 }
 
@@ -250,6 +261,7 @@ export function rotatePool(pool, seed, week, opts = {}) {
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const alive = expireCandidates(pool, week)
   const regulars = alive.filter((c) => c.origin === 'regular')
+  const temporaries = alive.filter((c) => c.origin === 'temporary')
   const scouts = alive.filter((c) => c.origin === 'scout')
 
   const available = regulars.map((_, index) => index)
@@ -265,20 +277,23 @@ export function rotatePool(pool, seed, week, opts = {}) {
     freePool.push({ ...regulars[slot], expires_week: week + params.reappear_cooldown_weeks })
   }
   const added = []
+  const takenNames = new Set(alive.map((candidate) => candidate.staff?.name).filter((name) => typeof name === 'string'))
   for (const slot of slots) {
     const readyIndex = freePool.findIndex((c) => c.expires_week !== null && c.expires_week <= week)
     if (readyIndex >= 0) {
       const [returning] = freePool.splice(readyIndex, 1)
       added.push({ ...returning, expires_week: null })
+      takenNames.add(returning.staff.name)
       continue
     }
-    const { staff } = generateCandidate(seed, week, slot, { purpose: PURPOSE.recruit, params })
+    const { staff } = generateCandidate(seed, week, slot, { purpose: PURPOSE.recruit, params, takenNames })
+    takenNames.add(staff.name)
     added.push({ staff, expires_week: null, origin: 'regular' })
   }
   if (freePool.length > params.free_pool_cap) freePool.splice(0, freePool.length - params.free_pool_cap)
   const regularPool = [...kept, ...added].slice(0, params.pool_cap)
   return {
-    pool: [...regularPool, ...scouts],
+    pool: [...regularPool, ...temporaries, ...scouts],
     freePool,
     added_ids: added.map((c) => c.staff.id)
   }
@@ -289,17 +304,6 @@ export function rotatePool(pool, seed, week, opts = {}) {
 export function unpackOnHire(candidate) {
   return { ...candidate.staff }
 }
-
-export const STAFF_SURNAMES = Object.freeze([
-  '林', '陈', '许', '周', '沈', '苏', '陆', '顾', '江', '叶', '程', '秦', '唐', '宋', '温', '白',
-  '夏', '洛', '云', '韩', '楚', '谢', '裴', '季', '姜', '梁', '杜', '卢', '薛', '严', '段', '柯',
-])
-export const STAFF_GIVEN_NAMES = Object.freeze([
-  '清和', '望舒', '星野', '春树', '夏目', '秋澄', '冬司', '千寻', '结月', '铃音', '澪', '莲',
-  '椿', '杏', '柚', '凪', '悠真', '直树', '和彦', '修司', '明坂', '惠子', '美咲', '纱织',
-  '千夏', '奈绪', '里奈', '菜穗', '由纪', '智也', '健太', '翔太', '莲司', '昴', '凉介', '瞬',
-  '海斗', '阳菜', '结衣', '凛',
-])
 // ---- 基于通用简历模板的七维坐标生成（Issue #186）----
 
 export function generateCandidateFromTemplate(seed, week, index, template, opts = {}) {

@@ -94,6 +94,9 @@
   },
   "tuning": {
     "status": "M7_TEMP: 按 DEC-STAFF-011 七维基线新建；薪资为临时标定值",
-    "composite_s": 62.96
+    "composite_s": 62.96,
+    "ability_key_policy": "存档键固定使用 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination；中文能力名仅作界面显示，不作为存档键。",
+    "salary_status": "M7_TEMP: 已按临时标定公式填入正整数周薪与签约费，contract_injection_ready=true（最终数值待 M7 模拟标定）。",
+    "ability_basis": "已按 DEC-STAFF-011 转换为七维能力（planning/direction/original_art/animation/photography/sound/coordination），仅作当前内容与开局验证基准。"
   }
 }
