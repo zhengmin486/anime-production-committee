@@ -108,7 +108,8 @@ for (const [id, spec] of Object.entries(MATRIX)) {
   } catch {
     current = null
   }
-  if (current === text) {
+  // 仓库统一 LF；Windows 工作副本在 core.autocrlf=true 下检出为 CRLF，比较前归一化避免误报。
+  if (current?.replace(/\r\n/g, '\n') === text) {
     console.log(`未变化 ${path}`)
     continue
   }
