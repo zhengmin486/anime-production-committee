@@ -1093,8 +1093,47 @@ constexpr int kFixtureExpiresWeek = 3;        // [PLACEHOLDER] fixture 目录到
 constexpr int kProposalChancePercent = 40;
 
 const char* const kOfferGenres[6] = {"action", "fantasy", "scifi", "daily", "idol", "sports"};
-// 非 TV 蓝图尚未注册；生成器暂只产出可立项的 TV 企划，规模词表仍保留给其他来源。
+// 周补位生成器当前仍只产出 TV 企划；开局四槽的短篇/OVA 由 initial_market 显式指定。
 const char* const kGeneratedOfferScales[1] = {"tv"};
+
+// DEC-PROD-006 4×3 矩阵（开局所需行）。数值为已确认的初始候选基准，最终平衡由 M7 验证。
+// [M7_TEMP] 开局四槽按 DEC-MARKET-005 固定为 1 短篇 + 2 OVA + 1 TV-小；各规格抽取权重
+// 尚未标定，本表先用固定档位基线（OVA-大 / OVA-小 / 短篇-小 / TV-小），待 M7 给出权重后
+// 改为按种子抽取。规格档位只改变经济与蓝图，不新增并行上限或玩家可见规则。
+struct ScaleSpec {
+    const char* scale;
+    const char* size;
+    int episodes;
+    int weeks;
+    std::int64_t budget;
+    int target_quality;
+    int deposit_rate_permille;
+    const char* blueprint_id;
+};
+
+constexpr ScaleSpec kScaleSpecs[] = {
+    {"ova", "small", 1, 14, 28000000, 55, 50, "ova_small"},
+    {"ova", "medium", 2, 22, 55000000, 60, 50, "ova_medium"},
+    {"ova", "large", 3, 30, 84000000, 68, 50, "ova_large"},
+    {"short", "small", 4, 46, 83000000, 58, 60, "short_small"},
+    {"short", "medium", 6, 50, 121000000, 62, 60, "short_medium"},
+    {"short", "large", 8, 52, 163000000, 65, 70, "short_large"},
+    {"tv", "small", 10, 52, 170000000, 65, 55, "tv_standard"},
+    {"tv", "medium", 12, 52, 200000000, 68, 100, "tv_medium"},
+};
+
+const ScaleSpec* find_scale_spec(const std::string& scale, const std::string& size) {
+    for (const auto& spec : kScaleSpecs) {
+        if (scale == spec.scale && size == spec.size) return &spec;
+    }
+    return nullptr;
+}
+
+const ScaleSpec& require_scale_spec(const char* scale, const char* size) {
+    if (const ScaleSpec* spec = find_scale_spec(scale, size)) return *spec;
+    static constexpr ScaleSpec fallback{"tv", "small", 10, 52, 170000000, 65, 55, "tv_standard"};
+    return fallback;
+}
 
 std::uint32_t purpose_offer_gen() { return kernel::hash_text("offer_gen"); }
 // #146：外部提案槽的抽取 purpose，与 scripts/lib/market-oracle.mjs 的 PURPOSE.proposal_gen 同名同值。
@@ -3493,17 +3532,16 @@ constexpr int kOutsourceModeNormalPrice = 100;
 constexpr int kOutsourceModeEmergencySpeed = 135;
 constexpr int kOutsourceModeEmergencyPrice = 140;
 
-Json make_offer(const char* id, const char* name, const char* source, const char* genre, int budget, int weeks,
-                int target_quality, int audience, int commercial, Json potentials, Json channels, Json modes,
-                Json candidates) {
+Json make_offer(const char* id, const char* name, const char* source, const char* genre, const ScaleSpec& spec,
+                int audience, int commercial, Json potentials, Json channels, Json modes, Json candidates) {
     Json offer = Json{{"id", id},
                 {"name", name},
                 {"source", source},
                 {"genre", genre},
-                {"scale", "tv"},
-                {"contract_budget", budget},
-                {"duration_weeks", weeks},
-                {"target_quality", target_quality},
+                {"scale", spec.scale},
+                {"contract_budget", spec.budget},
+                {"duration_weeks", spec.weeks},
+                {"target_quality", spec.target_quality},
                 {"audience_base", audience},
                 {"commercial_potential", commercial},
                 {"channel_potentials", std::move(potentials)},
@@ -3512,18 +3550,18 @@ Json make_offer(const char* id, const char* name, const char* source, const char
                 {"committee_candidates", std::move(candidates)},
                 {"min_reputation", 0},
                 {"required_works", Json::array()},
-                {"blueprint_id", "tv_standard"},
-                {"episode_count", 10},
+                {"blueprint_id", spec.blueprint_id},
+                {"episode_count", spec.episodes},
                 {"workload_scale_permille", 1000},
                 {"origin", "publisher"},
                 {"style", "standard"}};
     // §14.13.2 生命周期字段：fixture 目录的到期窗口为 [PLACEHOLDER]，
     // 定金基数按生成时固定的基础立项费用快照。
     offer["offer_source_type"] = "market";
-    offer["deposit_basis"] = budget;
-    offer["deposit_rate_permille"] = kDepositTvSmallPermille;
-    offer["deposit_amount"] = (static_cast<std::int64_t>(budget) / 1000) * kDepositTvSmallPermille +
-                              (static_cast<std::int64_t>(budget) % 1000) * kDepositTvSmallPermille / 1000;
+    offer["deposit_basis"] = spec.budget;
+    offer["deposit_rate_permille"] = spec.deposit_rate_permille;
+    offer["deposit_amount"] = (spec.budget / 1000) * spec.deposit_rate_permille +
+                              (spec.budget % 1000) * spec.deposit_rate_permille / 1000;
     offer["expires_week"] = kFixtureExpiresWeek;
     offer["locked_until"] = nullptr;
     offer["lock_used"] = false;
@@ -3532,23 +3570,29 @@ Json make_offer(const char* id, const char* name, const char* source, const char
 }
 
 Json initial_market() {
+    // DEC-MARKET-005：开局四槽固定为 1 短篇 + 2 OVA + 1 TV-小；TV 使用 TV-小挑战基准。
+    // 具体规格档位是 [M7_TEMP] 固定基线，抽取权重由 M7 校准。
+    const ScaleSpec& tv_small = require_scale_spec("tv", "small");
+    const ScaleSpec& ova_large = require_scale_spec("ova", "large");
+    const ScaleSpec& ova_small = require_scale_spec("ova", "small");
+    const ScaleSpec& short_small = require_scale_spec("short", "small");
     Json slots = Json::array();
-    slots.push_back(make_offer("offer_01", "星海邮差", "publisher", "sf", 170000000, 52, 65, 600, 700,
+    slots.push_back(make_offer("offer_01", "星海邮差", "publisher", "sf", tv_small, 600, 700,
                                Json{{"domestic_streaming", 1800000}, {"overseas", 1400000}, {"merchandise", 1200000},
                                     {"music", 500000}, {"tv", 600000}, {"bd_dvd", 500000}},
                                Json::array({"domestic_streaming", "tv"}),
                                Json::array({"contract", "committee"}), Json::array({"partner_tv", "partner_stream"})));
-    slots.push_back(make_offer("offer_02", "雨夜食堂", "publisher", "drama", 170000000, 52, 65, 520, 620,
+    slots.push_back(make_offer("offer_02", "雨夜食堂", "publisher", "drama", ova_large, 520, 620,
                                Json{{"domestic_streaming", 2000000}, {"overseas", 800000}, {"merchandise", 600000},
                                     {"music", 400000}, {"tv", 500000}, {"bd_dvd", 400000}},
                                Json::array({"domestic_streaming"}),
                                Json::array({"contract", "committee"}), Json::array({"partner_stream", "partner_pub"})));
-    slots.push_back(make_offer("offer_03", "机甲夏令营", "studio", "family", 170000000, 52, 65, 700, 760,
+    slots.push_back(make_offer("offer_03", "机甲夏令营", "studio", "family", ova_small, 700, 760,
                                Json{{"domestic_streaming", 2200000}, {"overseas", 1200000}, {"merchandise", 2000000},
                                     {"music", 700000}, {"tv", 700000}, {"bd_dvd", 600000}},
                                Json::array({"domestic_streaming", "merchandise", "tv"}),
                                Json::array({"committee"}), Json::array({"partner_tv", "partner_pub"})));
-    slots.push_back(make_offer("offer_04", "无声的告白", "publisher", "romance", 170000000, 52, 65, 420, 520,
+    slots.push_back(make_offer("offer_04", "无声的告白", "publisher", "romance", short_small, 420, 520,
                                Json{{"domestic_streaming", 1400000}, {"overseas", 600000}, {"merchandise", 500000},
                                     {"music", 600000}, {"tv", 400000}, {"bd_dvd", 500000}},
                                Json::array({"domestic_streaming"}),
