@@ -72,8 +72,6 @@ export const DEFAULT_PARAMS = Object.freeze({
   salary_per_primary: 300,         // [PLACEHOLDER]
 })
 
-// ---- 坐标式随机（共享 kernel.cpp 参考实现）----
-
 // 声望 Tier 边界与 runtime.cpp 的 reputation_tier 保持一致（T0–T7）。
 export function reputationTier(reputation) {
   if (reputation < 100) return 0
@@ -85,6 +83,8 @@ export function reputationTier(reputation) {
   if (reputation < 300000) return 6
   return 7
 }
+
+// ---- 坐标式随机（共享 kernel.cpp 参考实现）----
 
 export const PURPOSE = Object.freeze({
   recruit: hashText('recruit'),
@@ -128,20 +128,12 @@ export function generateCandidate(seed, week, index, opts = {}) {
     Math.min(100, value + (ABILITIES[i] === primaryAbility ? 10 + subBelow(9, 31) : subBelow(9, 41))))
   const abilitySum = abilityValues.reduce((sum, value) => sum + value, 0)
   const toAbilityObject = (values) => Object.fromEntries(ABILITIES.map((ability, i) => [ability, values[i]]))
-  const takenNames = opts.takenNames ?? new Set()
-  const surnameRoll = sub(10)
-  const givenRoll = sub(11)
-  let name = ''
-  for (let attempt = 0; attempt < STAFF_SURNAMES.length * STAFF_GIVEN_NAMES.length; attempt++) {
-    name = STAFF_SURNAMES[(surnameRoll + attempt) % STAFF_SURNAMES.length]
-      + STAFF_GIVEN_NAMES[(givenRoll + Math.floor(attempt / STAFF_SURNAMES.length)) % STAFF_GIVEN_NAMES.length]
-    if (!takenNames.has(name)) break
-  }
-  if (takenNames.has(name)) name += `·${sub(12).toString(16)}`
 
+  // 候选姓名沿用 runtime 的 role_week_index：人名池只服务于 #186 的简历模板内容侧
+  // （generateCandidateFromTemplate），接进招聘池需要新增 sub(10..12) 坐标=随机协议变化。
   const staff = {
     id: `cand_${purpose.toString(16)}_${week}_${index}`,
-    name,
+    name: `${profession}_${week}_${index}`,
     role: profession,
     employment: 'core',
     abilities: toAbilityObject(abilityValues),
@@ -153,11 +145,11 @@ export function generateCandidate(seed, week, index, opts = {}) {
     weekly_salary: params.salary_base + primary * params.salary_per_primary,
     fatigue: 0,
     morale: 60,
+    release_after_week: null,
     departure_warning: false,
     assignment_work_id: null,
     last_participation: null,
     temporary_contract: null,
-    release_after_week: null,
   }
   return { staff, tier }
 }
@@ -190,7 +182,6 @@ export function scout(ctx, pool, opts = {}) {
 
   let pity = ctx.pity ?? { since_sr: 0, since_ssr: 0 }
   const added = []
-  const takenNames = new Set(pool.map((candidate) => candidate.staff?.name).filter((name) => typeof name === 'string'))
   for (let i = 0; i < params.scout_count; i++) {
     const forced = ctx.role ?? (ctx.focus_ability
       ? PROFESSIONS.find((p) => PROFESSION_ABILITY[p] === ctx.focus_ability)
@@ -200,9 +191,7 @@ export function scout(ctx, pool, opts = {}) {
       profession: forced,
       pity,
       params,
-      takenNames,
     })
-    takenNames.add(staff.name)
     pity = advancePity(pity, tier)
     added.push({ staff, expires_week: ctx.week + params.scout_window_weeks, origin: 'scout' })
   }
@@ -265,8 +254,7 @@ export function generateTemporary(seed, week, index, reputation = 100, opts = {}
 export function refreshTemporary(pool, seed, week, reputation = 100, opts = {}) {
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const kept = pool.filter((c) => c.origin !== 'temporary')
-  const takenNames = new Set(kept.map((candidate) => candidate.staff?.name).filter((name) => typeof name === 'string'))
-  const { staff } = generateTemporary(seed, week, params.pool_cap, reputation, { ...opts, takenNames })
+  const { staff } = generateTemporary(seed, week, params.pool_cap, reputation, opts)
   return [...kept, { staff, origin: 'temporary', expires_week: null }]
 }
 
@@ -274,7 +262,6 @@ export function rotatePool(pool, seed, week, opts = {}) {
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const alive = expireCandidates(pool, week)
   const regulars = alive.filter((c) => c.origin === 'regular')
-  const temporaries = alive.filter((c) => c.origin === 'temporary')
   const scouts = alive.filter((c) => c.origin === 'scout')
 
   const available = regulars.map((_, index) => index)
@@ -290,23 +277,20 @@ export function rotatePool(pool, seed, week, opts = {}) {
     freePool.push({ ...regulars[slot], expires_week: week + params.reappear_cooldown_weeks })
   }
   const added = []
-  const takenNames = new Set(alive.map((candidate) => candidate.staff?.name).filter((name) => typeof name === 'string'))
   for (const slot of slots) {
     const readyIndex = freePool.findIndex((c) => c.expires_week !== null && c.expires_week <= week)
     if (readyIndex >= 0) {
       const [returning] = freePool.splice(readyIndex, 1)
       added.push({ ...returning, expires_week: null })
-      takenNames.add(returning.staff.name)
       continue
     }
-    const { staff } = generateCandidate(seed, week, slot, { purpose: PURPOSE.recruit, params, takenNames })
-    takenNames.add(staff.name)
+    const { staff } = generateCandidate(seed, week, slot, { purpose: PURPOSE.recruit, params })
     added.push({ staff, expires_week: null, origin: 'regular' })
   }
   if (freePool.length > params.free_pool_cap) freePool.splice(0, freePool.length - params.free_pool_cap)
   const regularPool = [...kept, ...added].slice(0, params.pool_cap)
   return {
-    pool: [...regularPool, ...temporaries, ...scouts],
+    pool: [...regularPool, ...scouts],
     freePool,
     added_ids: added.map((c) => c.staff.id)
   }

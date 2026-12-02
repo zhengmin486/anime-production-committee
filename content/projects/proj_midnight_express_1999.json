@@ -6,7 +6,7 @@
   "genre": "scifi",
   "scale": "ova",
   "tier": "medium",
-  "blueprint_id": "ova_standard",
+  "blueprint_id": "ova_medium",
   "episode_count": 2,
   "contract_budget": 55000000,
   "duration_weeks": 22,
@@ -33,5 +33,6 @@
     "music": true,
     "overseas": true
   },
-  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵",
+  "blueprint_status": "registered"
 }

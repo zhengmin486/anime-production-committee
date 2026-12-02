@@ -6,7 +6,7 @@
   "genre": "daily",
   "scale": "ova",
   "tier": "large",
-  "blueprint_id": "ova_high_spec",
+  "blueprint_id": "ova_large",
   "episode_count": 3,
   "contract_budget": 84000000,
   "duration_weeks": 30,
@@ -34,5 +34,6 @@
     "music": true,
     "overseas": true
   },
-  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵",
+  "blueprint_status": "registered"
 }

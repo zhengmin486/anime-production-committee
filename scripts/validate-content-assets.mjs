@@ -7,7 +7,8 @@ import { loadEventCards } from './lib/event-content.mjs'
 import { validateCard, formatIssue } from './lib/event-schema.mjs'
 import { ABILITIES, PROFESSIONS, TALENT_ARCHETYPES, generateCandidateFromTemplate } from './lib/recruit-oracle.mjs'
 import { instantiateEventFromTemplate } from './lib/event-template-oracle.mjs'
-import { GENRES, SCALES, generateOfferFromMatrix } from './lib/market-oracle.mjs'
+import { GENRES, SCALES, generateOfferFromMatrix, blueprintMetrics, registeredCells } from './lib/market-oracle.mjs'
+import { loadPartnerCatalog } from './lib/partner-oracle.mjs'
 
 const errors = []
 const fail = (scope, msg) => errors.push(`[${scope}] ${msg}`)
@@ -17,6 +18,37 @@ const V4_STAFF_KEYS = [
   'talent_type', 'weekly_salary', 'signing_fee', 'fatigue', 'morale', 'release_after_week',
   'departure_warning', 'assignment_work_id', 'last_participation', 'temporary_contract',
 ]
+
+// DEC-PROD-006 矩阵中尚无对应蓝图的格（剧场版独立建模、TV-大 待裁决）：
+// 内容目录允许引用，但必须显式标 blueprint_status="pending"，不得伪装成已注册。
+const PENDING_CELLS = new Set(['tv_large', 'movie_small', 'movie_medium', 'movie_large'])
+let pendingBlueprintRefs = 0
+function checkBlueprintRef(scope, item) {
+  const cell = item.matrix_cell ?? `${item.scale}_${item.tier}`
+  const status = item.blueprint_status ?? 'registered'
+  if (status === 'pending') {
+    if (!PENDING_CELLS.has(cell)) fail(scope, `未注册蓝图只允许出现在待裁决矩阵格，当前 ${cell}`)
+    pendingBlueprintRefs++
+    return
+  }
+  if (!registeredCells().includes(cell)) fail(scope, `矩阵格未注册蓝图: ${cell}`)
+  const doc = `docs/blueprints/${item.blueprint_id}.blueprint.json`
+  if (!existsSync(doc)) fail(scope, `引用蓝图不存在: ${item.blueprint_id}`)
+  else {
+    const parsed = JSON.parse(readFileSync(doc, 'utf8'))
+    if (parsed.id !== item.blueprint_id) fail(scope, `蓝图 id 与文件名不一致: ${parsed.id}`)
+    if (parsed.episode_count !== item.episode_count) {
+      fail(scope, `集数与蓝图不一致: 内容 ${item.episode_count} vs ${item.blueprint_id} ${parsed.episode_count}`)
+    }
+  }
+  if (item.baseline) {
+    const metrics = blueprintMetrics(item.blueprint_id)
+    if (metrics.total_work !== item.baseline.total_work ||
+        metrics.non_outsourceable_work !== item.baseline.non_outsourceable_total) {
+      fail(scope, `基线工作量与已注册蓝图不一致: ${JSON.stringify([item.baseline.total_work, item.baseline.non_outsourceable_total])} vs ${JSON.stringify([metrics.total_work, metrics.non_outsourceable_work])}`)
+    }
+  }
+}
 
 // 1. 人物卡校验 (>= 12 张合法八职业卡 + 一致性与无旧六维残留)
 const staffFiles = readdirSync('content/staff').filter((f) => f.endsWith('.json')).sort()
@@ -32,7 +64,7 @@ for (const file of staffFiles) {
 
   const missingStaffKeys = V4_STAFF_KEYS.filter((field) => !(field in s))
   const unknownStaffKeys = Object.keys(s).filter((field) => !V4_STAFF_KEYS.includes(field))
-  if (missingStaffKeys.length > 0) fail(path, `缺少 V4 Staff 字段: ${missingStaffKeys.join(', ')}`)
+  if (missingStaffKeys.length > 0) fail(path, `缺少当前 V4 Staff 字段: ${missingStaffKeys.join(', ')}`)
   if (unknownStaffKeys.length > 0) fail(path, `包含当前 V4 Staff Schema 未定义字段: ${unknownStaffKeys.join(', ')}`)
   const abKeys = Object.keys(s.abilities ?? {})
   if (abKeys.length !== 7 || !ABILITIES.every((k) => abKeys.includes(k))) {
@@ -143,12 +175,10 @@ for (const file of projectFiles) {
   if (!Array.isArray(p.allowed_cooperation) || p.allowed_cooperation.length === 0) {
     fail(path, 'allowed_cooperation 必须为非空数组')
   }
-  if (!existsSync(`docs/blueprints/${p.blueprint_id}.blueprint.json`)) {
-    fail(path, `引用蓝图不存在: ${p.blueprint_id}`)
-  }
   if (p.source_type === 'original' && p.allowed_cooperation.includes('contract')) {
     fail(path, '原创企划不得允许承制 (contract)')
   }
+  checkBlueprintRef(path, p)
 }
 
 // 6. 通用企划基准模板校验 (>= 24 套，4x3 每格 >= 2 套)
@@ -158,9 +188,7 @@ if (projectTemplates.length < 24) fail('project_templates', `不足 24 套（当
 const cellCounts = {}
 projectTemplates.forEach((tpl, idx) => {
   cellCounts[tpl.matrix_cell] = (cellCounts[tpl.matrix_cell] ?? 0) + 1
-  if (!existsSync(`docs/blueprints/${tpl.blueprint_id}.blueprint.json`)) {
-    fail(tpl.template_id, `引用蓝图不存在: ${tpl.blueprint_id}`)
-  }
+  checkBlueprintRef(tpl.template_id, tpl)
   const offer = generateOfferFromMatrix(42, 1, idx, tpl)
   if (!(offer.contract_budget > 0 && offer.duration_weeks > 0 && offer.deposit_amount > 0)) {
     fail(tpl.template_id, '生成企划关键数值非法')
@@ -187,6 +215,34 @@ if (!(fv.weekly_cashflow_contract_mode?.min_balance > 0) || !(fv.weekly_cashflow
   fail('starting_team', '首作逐周现金流存在负余额风险')
 }
 
+// issue #6 B：伙伴目录（content/partners）——结构与可达成性口径。
+// 字段合法性由 scripts/build-partner-catalog.mjs 在打包前把关，这里补跨文件与数值可达性检查。
+const partnerDocs = loadPartnerCatalog()
+{
+  const seenPartnerIds = new Set()
+  const seenChannels = new Set()
+  for (const doc of partnerDocs) {
+    const scope = `partners/${doc.id}`
+    if (seenPartnerIds.has(doc.id)) fail(scope, '伙伴 id 重复')
+    seenPartnerIds.add(doc.id)
+    for (const channel of doc.channels ?? []) {
+      if (seenChannels.has(channel)) fail(scope, `渠道 ${channel} 已被其它伙伴占用（M0:99 渠道唯一）`)
+      seenChannels.add(channel)
+    }
+    if (!Number.isInteger(doc.prestige) || doc.prestige < 0 || doc.prestige > 100) fail(scope, 'prestige 必须在 0..100')
+    if (!Number.isInteger(doc.relationship) || doc.relationship < 0 || doc.relationship > 100) fail(scope, 'relationship 必须在 0..100')
+    const threshold = doc.unlock?.min_company_reputation ?? 0
+    if (doc.status === 'known' && threshold !== 0) fail(scope, 'known 伙伴不得带解锁门槛（初始即可用）')
+    if (doc.status === 'unavailable') {
+      if (threshold <= 100) fail(scope, 'unavailable 伙伴门槛必须高于初始声望 100')
+      // [M7_TEMP] 门槛可达性：S 级交付 +8 声望，120 以内约 3 部佳作可及，超出视为不可达。
+      if (threshold > 200) fail(scope, `unavailable 门槛 ${threshold} 超出当前声望经济可达范围（>200）`)
+    }
+  }
+  const knownAtStart = partnerDocs.filter((doc) => doc.status === 'known').length
+  if (knownAtStart < 1) fail('partners', '开局必须至少有一家 known 伙伴可组委员会')
+}
+
 if (errors.length > 0) {
   console.error(`内容资产校验失败（${errors.length} 项）：`)
   for (const e of errors) console.error(`  ${e}`)
@@ -200,4 +256,6 @@ console.log(`  - 事件卡: ${eventCards.length} 张`)
 console.log(`  - 通用事件模板: ${eventTemplates.length} 套`)
 console.log(`  - 企划卡: ${projectFiles.length} 张`)
 console.log(`  - 通用企划基准模板: ${projectTemplates.length} 套（4x3 矩阵 12 格全覆盖）`)
+console.log(`  - 待注册蓝图引用: ${pendingBlueprintRefs} 条（TV-大 / 剧场版，均属未裁决矩阵格）`)
 console.log(`  - 固定初始团队: ${opening.members.length} 人（${roles.join(' / ')}，承制与 10% 委员会逐周现金流均 > 0）`)
+console.log(`  - 伙伴目录: ${partnerDocs.length} 家（开局 known ${partnerDocs.filter((d) => d.status === 'known').length} 家，渠道互不重复）`)

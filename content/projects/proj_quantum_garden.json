@@ -6,7 +6,7 @@
   "genre": "scifi",
   "scale": "short",
   "tier": "medium",
-  "blueprint_id": "short_high_spec",
+  "blueprint_id": "short_medium",
   "episode_count": 6,
   "contract_budget": 121000000,
   "duration_weeks": 50,
@@ -33,5 +33,6 @@
     "music": true,
     "overseas": true
   },
-  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵",
+  "blueprint_status": "registered"
 }

@@ -320,20 +320,25 @@ v4 `CompanyResult` 固定 15 个根字段：`reason/weeks/final_funds/net_cash_c
 
 ### 3.10 `Supplier` / `OutsourceContract` / `Partner` / `Committee` / `MarketState`
 
-`initialize_game` 实测输出：`suppliers` 含东云作画/三河作画/白鲸中割/音匠 Studio/剪辑工房/御影动画六家供应商，其中前四家开局可用，剪辑工房第 8 周、御影动画第 16 周解锁；`contracts=[]`、`committees=[]`、`market` 含 4 个初始槽位与四类热度、`partners` 含电视台/配信/出版三个初始合作方。
+`initialize_game` 实测输出：`suppliers` 含东云作画/三河作画/白鲸中割/音匠 Studio/剪辑工房/御影动画六家供应商，其中前四家开局可用，剪辑工房第 8 周、御影动画第 16 周解锁；`contracts=[]`、`committees=[]`、`market` 含 4 个初始槽位与四类热度、`partners` 含 `content/partners/` 目录的六家合作方（电视台/配信/出版开局 `known`，音乐/周边/海外为 `unavailable`，随公司声望门槛解锁）。
 
 | 聚合 | 契约形状 | 代码 | 缺口影响 |
 | --- | --- | --- | --- |
 | `Supplier` | DA §7.4 + M0 §3 | `Json` 强形状校验 | 9 字段精确载荷、专业枚举/唯一性、数值边界与全局 id 已校验；`initialize` 初始化 6 家基础目录（4 家开局、剪辑工房第 8 周、御影动画第 16 周解锁），数值为 `[PLACEHOLDER]` |
 | `OutsourceContract` | DA §7.4 | `Json` 强形状校验 | 15 字段精确载荷、供应商/项目/工作项/单集/能力引用、费用与生命周期已校验；INV-19/20 已断言；签约、全额预付、周交付、可靠性延误/返工、截止失败与容量释放已实现；供应商质量通过 `external_quality_milli_sum/external_min_quality` 贡献工作项质量 |
 | `Partner` / `Committee` | DA §7.4 + M0 §3 | `Json` 强形状校验 | Partner 8 字段、history 4 字段、Committee 6 字段与成员 2 个必填字段已精确校验；新成员全体必带 share_bps，旧成员可整体缺省，份额形状须与 Project/Archive 商业输入版本一致；INV-13 已断言份额合计、渠道归属、项目双向引用、active/closed 生命周期与 Archive 一致性 |
-| `MarketState` | M0 §3 / DEC-MARKET-001；固定 4 个企划槽 | **槽位/生命周期/周补充/热度/合作方候选已初始化** | 初始目录与热度内容仍为 fixture（#59 标定）；自定/提案槽生命周期透传 |
+| `MarketState` | M0 §3 / DEC-MARKET-001；固定 4 个企划槽 | **槽位/生命周期/周补充/热度/合作方候选/竞品挤压已实现** | 初始目录与热度内容仍为 fixture（#59 标定）；自定/提案槽生命周期透传；`competitors`/`last_competition_round` 自 issue #6 A/R1 起写入 |
 
 `suppliers` / `contracts` / `partners` / `committees` 根数组是解析必填项；四类元素分别精确包含 9 / 15 / 8 / 6 个字段，未知字段与缺失字段均拒绝。active 合同必须指向 producing 项目。项目结清时合同实体仍随项目删除，但必须以 `archive.works[].outsourcing_summary{contracts,failed,points,spend}` 快照保留外包履历；逐份合同的归档形状仍未定。规范化哈希按 id 排序 suppliers / contracts / partners / committees，并按集合语义排序 specialties、Partner.channels 与 Committee.members，因此目录遍历顺序不改变状态哈希。
 
 **Vendor 运行时现状（2026-11-27）**：`sign_outsourcing` 原子完成解锁/专业/依赖/工作项余量/公司共享产能/现金预检、合同创建与 `outsourcing` 全额预付流水。`weekly_cap` 按供应商总池、speed 与 normal/emergency 倍率冻结；active 合同按供应商汇总占用产能，同一工作项按剩余需求比例、weekly_cap 与最大余数法分配，封顶后余量在未封顶合同间重分配。每周按合同 id 稳定顺序产出 normal/delay/rework，返工倒扣已交付量；完成或到 `due_week` 转终态并释放预留。`due_week=min(project.deadline_week,520)`，避免公司硬终局之后产生非法合同。周回执 `report.outsourcing[]` 固定为 `{id,contract_id,item_id,result,kind,points,weekly_cap,work_done,status}`。
 
 **Partnership 运行时现状（M4 批次）**：`Partner.history[]` 固定为 `{week, work_id, delta, reason}`，只能引用已归档作品且 `week` 必须等于对应 WorkRecord 的 `end_week`；`Committee.members[]` 固定为 `{partner_id, channel, share_bps?}`，成员与渠道均不得重复，渠道必须属于该伙伴，`bd_dvd` 不挂成员。新委员会成员全部携带 `share_bps`（0..10000），外部份额与公司 `investment.percent×100` 合计 10000；旧委员会仅允许全体成员同时缺省该字段，继续公司/委员会聚合两份额，不允许部分成员携带。active Committee 必须与同一 `mode=committee` 项目双向引用，项目可处于 `producing` 或 `delivering`（公司关闭后等待结清），且 `formed_week=opened_week`；closed Committee 不得继续引用活动项目，其 `formed_week/closed_week` 必须与对应 Archive WorkRecord 的 `start_week/end_week` 一致。以上均纳入 INV-13；单状态校验不能证明 history 历史前缀从未被改写，追加顺序由命令前后快照测试约束。
+
+**伙伴目录与声望门槛（issue #6 B/R1，2026-12-03）**：名册从代码常量迁到内容层 `content/partners/*.json`，由 `scripts/build-partner-catalog.mjs` 打包成 `partner_catalog_generated.cpp`（WASM 无文件系统，沿用事件/蓝图目录同一构建路径）。目录额外字段 `schema_version/catalog_order/unlock/note` 只在构建期使用，**不进入** `state.partners`；运行时逐条只投影 M0 §3 的 8 个权威字段，`history` 恒为 `[]`，顺序按 `catalog_order`（前三家保持历史位置，哈希与既有断言不受影响）。`unlock.min_company_reputation` 是 `unavailable` 伙伴的解锁门槛（音乐 105 / 周边 115 / 海外 130，`[M7_TEMP]`）：`advance_week` 阶段 7 在市场步之前把门槛已达的伙伴翻为 `known`，**不新增命令、状态字段与错误码**，可合作性仍由 `start_work` 既有的 `MODE_NOT_ALLOWED` 守卫判定；`create_custom_offer`/外部提案的 `committee_candidates` 因按 `status=="known"` 过滤而自动增长。门槛以公司声望为轴（而非 relationship）的原因见 §8：`relationship` 在事件效果与交付沉淀两处都 clamp 到 0..100（M0:577 的事件 `relationship` 效果也要求带来源伙伴），封顶 100 以下无法排出"成长后才可选"的梯队，且交付沉淀只发给已在该项目委员会里的伙伴——未解锁伙伴进不了委员会，以关系分为门槛会自锁。
+
+**市场竞争挤压（issue #6 A/R1，2026-12-03）**：`weekly_market_step` 在补满空槽之后注入竞品。竞品名册是 `market.competitors`（最多 2 项，每项 `{id, name, focus_genre, pressure_permille}`），由坐标 `(seed, week, stream=market, purpose=hash('offer_gen'), index=market_cap*16+seat*4+field)` 派生——索引落在企划槽位域之外，因此不新增 purpose 也不与企划坐标冲突，符合 DA §891 的"由 seed 派生"。挤压**只抬高同赛道未锁定企划的 `min_reputation`**（`ceil(pressure_permille/100)`＝2..5 点，封顶 120），预算/工期/工作量/定金一律不动；把"已可承接"压成"暂不可承接"前先复核 DEC-MARKET-001 的两槽下限，守不住就跳过该次挤压。本轮无竞品时 `competitors` 与 `last_competition_round` 沿用上一轮（不清空），有竞品时 `last_competition_round=week`。DA §2.3 H1 的"30 家竞争公司"规模与竞品 bidding/分账对抗不在本批范围，属后续 M7 标定与扩展。
+
 
 ### 3.11 未冻结的形状
 
@@ -375,6 +380,7 @@ GameState.temporary_candidates: PoolCandidate[] // 仅 temporary，0..1 项
 
 ```text
 Offer 新增：expires_week, locked_until, lock_used, deposit_paid, offer_source_type, deposit_basis, deposit_rate_permille, deposit_amount
+Offer 矩阵字段：tier, matrix_cell, blueprint_id, episode_count, workload_scale_permille, total_work, non_outsourceable_work
 ```
 
 > **2026-11-27 规则收口：** DEC-MARKET-001 与 #59 评论 7207555137 已撤销“3 个企划槽＋1 个短期外援槽”及 cap10 旧提案。企划市场固定 4 槽、初始生成 4 个、每周只补空槽；至少 2 个企划可立即承接，未过期与锁定企划保留。招聘市场另有固定 4 个候选人展示槽，两套槽位独立。
@@ -386,7 +392,9 @@ Offer 新增：expires_week, locked_until, lock_used, deposit_paid, offer_source
 - `lock_used=true` 的企划必须唯一对应规范 Finance 定金流水 `w{week}.production.{offer_id}.deposit`：`week/work_id/category/amount/counterparty/memo` 与 `locked_until=week+2`、`deposit_paid` 全部对账；缺失、重复或篡改均判 `INVALID_STATE`。
 - 正式签约时定金 100% 抵扣（仅市场槽且锁定期内 `week < locked_until`）：抵扣额从已对账的 Finance 定金流水推导，不直接信任 `deposit_paid` 快照；`start_work` 现金守卫与 `investment_paid` 流水按 `应付款 − min(已对账定金, 应付款)` 计算。Finance 保留 `investment_paid/contract_received` 两笔账，不重复记录定金。
 - 周结算阶段 7 先执行下一周开场的招聘/市场步（释放到期锁定 → 自然过期，锁定期内受保护 → 补满全部空槽），再进入阶段 8 抽取事件；存活企划逐字段不变，不是清空重抽。补位时优先保证至少 2 个企划的 `min_reputation` 不高于公司声望。生成坐标 `draw(seed, week, market/offer_gen, index*16+k)` 逐位镜像 `scripts/lib/market-oracle.mjs`；有效期分布仍为 `[PLACEHOLDER]`（#59/M7）。
-- 现行边界（缺口登记 #6）：初始 4 槽沿用 M1 fixture 目录（内容与到期窗口待 #59 标定，`expires_week=3` 为 PLACEHOLDER）；热度仍为静态 fixture，坐标热度生成随内容标定迁移；承制模式无应付投资额，按冻结公式抵扣为 0，定金是否随 `contract_received` 返还待裁决；自定/提案槽生命周期字段透传不强制，`lock_offer` 仅作用于市场槽；非 TV 蓝图尚未注册，当前生成器只产出 `tv_standard` 企划，非 TV 规模映射仍待标定。
+- **矩阵驱动生成（DEC-PROD-006 + DEC-MARKET-003，#6 已实现）**：补位生成器先按 `MATRIX_CELLS`（八格已注册蓝图：OVA-小/中/大、短篇-小/中/大、TV-小=`tv_standard`、TV-中=`tv_medium`）等概率抽一格作为 `[M7_TEMP]` 权重基线，再施加坐标微扰：工作量 ±8%（`workload_scale_permille ∈ [920,1080]`，步长 10‰）、制作费 ±10%（万元取整）、工期 ±2 周。写入市场前两道硬过滤：①产能可达——`不可外包总量 ≤ 工期 × 阶段参考满载产能 × 90%`，参考产能取开局 4 核心工位 92.01 点/周（`content/opening/starting_team.json`）按工位数线性放大，故 TV 格在 4 工位阶段不可能进入随机市场；②保底利润——制作费不低于 `(不可外包 × 3,000 円 + 可外包 × 4,600 円) ÷ 80% 毛利` 的万元向上取整。矩阵格候选按不可外包总量升序回退，越界时先降工作量再退到更小格，保证小团队阶段总能产出可行企划。`tier/matrix_cell/blueprint_id/episode_count/total_work/non_outsourceable_work` 随 Offer 落盘，C++ `generate_offer` 与 `scripts/lib/market-oracle.mjs` 逐位一致。
+- **IP 上门（DEC-MARKET-002/§14.13.2）**：随机补位以 15% `[M7_TEMP]` 坐标概率生成 `offer_source_type="ip_visit"` 的企划，占用普通市场槽并按 10% 档冻结定金；矩阵格分档（OVA 5%、短篇 6–7%、TV-小 5.5%、TV-中 10%）优先于旧的统一 5%。
+- 现行边界（缺口登记 #6）：初始 4 槽沿用 M1 fixture 目录（内容与到期窗口待 #59 标定，`expires_week=3` 为 PLACEHOLDER）；热度仍为静态 fixture，坐标热度生成随内容标定迁移；承制模式无应付投资额，按冻结公式抵扣为 0，定金是否随 `contract_received` 返还待裁决；自定/提案槽生命周期字段透传不强制，`lock_offer` 仅作用于市场槽；矩阵的 TV-大与剧场版三格尚无已注册蓝图，提案与原创草稿只映射到已注册的 `ova_medium`/`short_small`/`tv_standard` 代表格，`create_custom_offer(scale="movie")` 在未注册前返回 `INVALID_INPUT`。
 - 自然企划（M3 修复，2026-11-27）：周补位生成器现提供六个合法 `channel_potentials`，比例沿用原创草稿占位基线 2000/1200/1000/500/500/400‰（国内配信/海外/周边/音乐/电视/BD），`channels_baseline=["bd_dvd"]`，`allowed_modes=["contract","committee"]`，候选合作方为 `partner_tv/partner_stream/partner_pub`；C++ 与 `scripts/lib/market-oracle.mjs` 坐标逐位一致。自然 `source=market` 企划可经正常命令完成 BD 收入与 Archive，但这些比例、有效期和热度仍是占位内容，不代表经济平衡已验收。
 
 ---
@@ -614,6 +622,8 @@ M0 §4 共 **30 条**。当前 `validate()` 实际断言 **23 条**：`INV-01/02
 | D-14 | report/WeekReceipt 边界 | B/C | §5.1 | report 为结算回执，WeekReceipt 为前端派生 |
 | D-15 | resolve_event 回执效果 | B | §5.2 | 建议增补，不改变业务规则 |
 | D-16 | 前置商业成本输入与净池分配舍入 | 已收口 | §5.1；M0 §14.14.2；#53 7241886963/7241966517 | 逐伙伴/旧两份额最大余数法、成对冻结成本输入、单条 distribution 现金映射、净池与 Archive 对账已实现；终局可支付额处理为局部 ASSUMPTION，参数仍归 M7 |
+| D-17 | 市场竞争如何落地（issue #6 ④类包 A） | **负责人已选 R1** | §3.10 市场竞争挤压；#6 | 只做机会挤压（抬 `min_reputation`，封顶 120，受 DEC-MARKET-001 下限保护），不碰预算与分账；席位概率 65%、强度 200–500‰ 为 `[M7_TEMP]`；DA H1 的 30 家竞品规模留待后续 |
+| D-18 | 伙伴获取路径与门槛轴（issue #6 ④类包 B） | **负责人已选 R1** | §3.10 伙伴目录与声望门槛；M0:67/99/577 | 目录化到 `content/partners/`＋周结算按公司声望门槛翻 `known`；零新增命令/字段/错误码。原建议的关系分门槛在 M0:577/655 封顶 100 且只随交付质量沉淀，不可达，故改用声望；伙伴主动邀请、诉求事件仍未实现，属后续 M4 缺口 |
 
 ---
 

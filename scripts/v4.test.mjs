@@ -3,9 +3,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { validateCard } from './lib/event-schema.mjs'
 import { generateCandidate, generateTemporary, refreshTemporary, scout as oracleScout, rotatePool, PURPOSE } from './lib/recruit-oracle.mjs'
-import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount, generateProposal } from './lib/market-oracle.mjs'
+import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount, generateProposal,
+  MATRIX_CELLS, OPENING_CORE_SLOTS, capacityCentiPerWeek, capacityLimitCenti,
+  SCALE_MIN_PERMILLE, SCALE_MAX_PERMILLE, WEEKS_DELTA_BOUND } from './lib/market-oracle.mjs'
 import { draw, hashText, Stream } from './lib/coordinate-random.mjs'
 import { finalQualityMilli } from './lib/quality-oracle.mjs'
+import { PARTNER_FIELDS, PARTNER_TYPES, PARTNER_CHANNELS, initialPartners, unlockPartners,
+  partnerUnlockReputation } from './lib/partner-oracle.mjs'
 
 // v4 M1 契约测试：直接加载 emcc 构建的模块，全部通过 JSON 字符串接口调用。
 // 依赖 build/v4/v4.mjs（npm run build:v4 生成）。
@@ -2214,8 +2218,9 @@ test('M2 立项：委员会模式成立委员会、支付投资份额、成员�
   assert.equal(withTv.paid, 300000)   // 60 万 × 50%
   assert.equal(withTv.state.finance.balance, before - 300000)
   assert.equal(withTv.state.works.find((w) => w.id === second.work_id).tv_service.multiplier, 1300)
+  const secondDeadline = second.state.works.find((w) => w.id === second.work_id).deadline_week
   const extended = ok('request_extension', { state: withTv.state, work_id: second.work_id })
-  assert.equal(extended.state.works.find((w) => w.id === second.work_id).deadline_week, 56)
+  assert.equal(extended.state.works.find((w) => w.id === second.work_id).deadline_week, secondDeadline + 4)
   assert.equal(extended.state.finance.balance, before - 550000)
   const twice = call('request_extension', { state: extended.state, work_id: second.work_id })
   assert.equal(twice.error.code, 'INVALID_PHASE')
@@ -2233,13 +2238,14 @@ test('D-07：延期原子同步本项目临时合同 end_week，失败不改写�
     committee_partner_ids: ['partner_stream', 'partner_pub']
   })
   state = started.state
+  const secondDeadline = state.works.find((work) => work.id === started.work_id).deadline_week
   const addTemporary = (sourceId, id, workId) => {
     const member = structuredClone(state.staff.find((entry) => entry.id === sourceId))
     member.id = id
     member.name = id
     forceTemporary(member)
     member.assignment_work_id = workId
-    member.temporary_contract = { work_id: workId, start_week: 0, end_week: 52 }
+    member.temporary_contract = { work_id: workId, start_week: 0, end_week: workId === started.work_id ? secondDeadline : 52 }
     state.staff.push(member)
   }
   addTemporary('staff_ka', 'temp_ka_02', started.work_id)
@@ -2259,9 +2265,9 @@ test('D-07：延期原子同步本项目临时合同 end_week，失败不改写�
   assert.equal(ok('hash_state', { state: poor }).hash, before)
 
   const extended = ok('request_extension', { state, work_id: started.work_id })
-  assert.equal(extended.state.works.find((work) => work.id === started.work_id).deadline_week, 56)
-  assert.equal(extended.state.staff.find((member) => member.id === 'temp_ka_02').temporary_contract.end_week, 56)
-  assert.equal(extended.state.staff.find((member) => member.id === 'temp_post_02').temporary_contract.end_week, 56)
+  assert.equal(extended.state.works.find((work) => work.id === started.work_id).deadline_week, secondDeadline + 4)
+  assert.equal(extended.state.staff.find((member) => member.id === 'temp_ka_02').temporary_contract.end_week, secondDeadline + 4)
+  assert.equal(extended.state.staff.find((member) => member.id === 'temp_post_02').temporary_contract.end_week, secondDeadline + 4)
   assert.equal(extended.state.staff.find((member) => member.id === 'temp_anim_01').temporary_contract.end_week, 52)
 })
 
@@ -2652,7 +2658,7 @@ test('DEC-PROJECT-001：中止解绑临时员工、释放外包产能并保留�
   let state = ok('initialize', { seed: 7 }).state
   state = startWork({ state, offer_id: 'offer_02', mode: 'contract' }).state
   const temporary = forceTemporary(state.staff.find((member) => member.id === 'staff_ka'))
-  temporary.temporary_contract = { work_id: 'work_01', start_week: 0, end_week: 52 }
+  temporary.temporary_contract = { work_id: 'work_01', start_week: 0, end_week: state.works[0].deadline_week }
   temporary.assignment_work_id = 'work_01'
   state = assign(state, 'staff_ka')
   const item = allItems(state, 'work_01').find((entry) =>
@@ -4672,6 +4678,8 @@ test('M2 到期强制交付：未达门槛在结算周自动交付，按完成�
   for (const item of gatesOf(state, 'work_01')) item.work_done = Math.floor(item.work_total * 4 / 10)
 
   const balanceBefore = state.finance.balance
+  const budget = state.works[0].offer.contract_budget
+  const qMin = state.works[0].offer.target_quality
   const result = ok('advance_week', { state })
 
   assert.equal(result.state.company.week, 52)
@@ -4681,9 +4689,9 @@ test('M2 到期强制交付：未达门槛在结算周自动交付，按完成�
   assert.equal(settlement.forced, true)
   assert.ok(settlement.gate_completion_permille > 0 && settlement.gate_completion_permille < 1000)
   // 扣罚 = 强制交付扣罚 + 质量违约扣罚（两类独立叠加，DEC-QUALITY-001 只规定各自上限）
-  const forcedPenalty = Math.floor(Math.floor(170000000 * (1000 - settlement.gate_completion_permille) / 1000) * 300 / 1000)
-  const qualityPenalty = Math.floor(170000000 * Math.min(300, (settlement.q_min - settlement.quality_score) * 20) / 1000)
-  assert.equal(settlement.q_min, 65)
+  const forcedPenalty = Math.floor(Math.floor(budget * (1000 - settlement.gate_completion_permille) / 1000) * 300 / 1000)
+  const qualityPenalty = Math.floor(budget * Math.min(300, (settlement.q_min - settlement.quality_score) * 20) / 1000)
+  assert.equal(settlement.q_min, qMin)
   assert.equal(settlement.quality_penalty, qualityPenalty)
   assert.ok(qualityPenalty > 0, '质量未达 Q_min 应产生扣罚')
   assert.equal(settlement.penalty, forcedPenalty + qualityPenalty)
@@ -6567,9 +6575,22 @@ const withOffers = (state, offers) => {
   return copy
 }
 
-test('initialize 市场：4 个 fixture 槽带齐生命周期字段', () => {
+test('initialize 市场：开局四槽为 1 短篇 + 2 OVA + 1 TV-小并带齐生命周期字段', () => {
   const state = ok('initialize', { seed: 42 }).state
   assert.equal(state.market.slots.length, 4)
+  // DEC-MARKET-005：类型构成固定，规格档位是 [M7_TEMP] 固定基线。
+  assert.deepEqual(
+    state.market.slots.map((offer) => [offer.id, offer.scale, offer.blueprint_id, offer.episode_count,
+                                       offer.contract_budget, offer.duration_weeks, offer.target_quality,
+                                       offer.deposit_rate_permille]),
+    [
+      ['offer_01', 'tv', 'tv_standard', 10, 170000000, 52, 65, 55],
+      ['offer_02', 'ova', 'ova_large', 3, 84000000, 30, 68, 50],
+      ['offer_03', 'ova', 'ova_small', 1, 28000000, 14, 55, 50],
+      ['offer_04', 'short', 'short_small', 4, 83000000, 46, 58, 60],
+    ]
+  )
+  assert.deepEqual(state.market.slots.map((offer) => offer.scale).sort(), ['ova', 'ova', 'short', 'tv'])
   for (const offer of state.market.slots) {
     assert.equal(offer.expires_week, 3)
     assert.equal(offer.locked_until, null)
@@ -6577,43 +6598,161 @@ test('initialize 市场：4 个 fixture 槽带齐生命周期字段', () => {
     assert.equal(offer.deposit_paid, 0)
     assert.equal(offer.offer_source_type, 'market')
     assert.equal(offer.deposit_basis, offer.contract_budget)
-    assert.equal(offer.contract_budget, 170000000)
-    assert.equal(offer.duration_weeks, 52)
-    assert.equal(offer.episode_count, 10)
-    assert.equal(offer.target_quality, 65)
-    assert.equal(offer.deposit_rate_permille, 55)
-    assert.equal(offer.deposit_amount, 9350000)
+    assert.equal(offer.deposit_amount,
+      (offer.contract_budget / 1000) * offer.deposit_rate_permille +
+      (offer.contract_budget % 1000) * offer.deposit_rate_permille / 1000)
   }
 })
 
-test('市场生成企划只使用已注册 TV 蓝图，可正常立项', () => {
+test('DEC-PROD-006：开局非 TV 企划按矩阵经济与蓝图立项', () => {
+  for (const [offerId, expected, payload] of [
+    ['offer_02', { scale: 'ova', episodes: 3, budget: 84000000, weeks: 30, qMin: 68 }, { mode: 'contract' }],
+    ['offer_03', { scale: 'ova', episodes: 1, budget: 28000000, weeks: 14, qMin: 55 },
+      { mode: 'committee', percent: 10, committee_partner_ids: ['partner_tv'] }],
+    ['offer_04', { scale: 'short', episodes: 4, budget: 83000000, weeks: 46, qMin: 58 }, { mode: 'contract' }],
+  ]) {
+    const state = funded(ok('initialize', { seed: 7 }).state)
+    const offer = state.market.slots.find((entry) => entry.id === offerId)
+    assert.equal(offer.scale, expected.scale)
+    assert.equal(offer.episode_count, expected.episodes)
+    assert.equal(offer.contract_budget, expected.budget)
+    assert.equal(offer.duration_weeks, expected.weeks)
+    assert.equal(offer.target_quality, expected.qMin)
+    const started = startWork({ state, offer_id: offerId, ...payload })
+    assert.equal(started.state.works[0].deadline_week, expected.weeks)
+    assert.equal(started.state.works[0].offer.blueprint_id, offer.blueprint_id)
+    assert.equal(started.state.works[0].episodes.length, expected.episodes)
+    assert.deepEqual(ok('validate_state', { state: started.state }), { valid: true })
+  }
+})
+
+test('DEC-PROD-006：全部规格蓝图可实例化且总量与矩阵一致', () => {
+  const matrix = {
+    ova_small: { episodes: 1, total: 2700 },
+    ova_medium: { episodes: 2, total: 5000 },
+    ova_large: { episodes: 3, total: 7300 },
+    short_small: { episodes: 4, total: 9200 },
+    short_medium: { episodes: 6, total: 13200 },
+    short_large: { episodes: 8, total: 17200 },
+    tv_standard: { episodes: 10, total: 25800 },
+    tv_medium: { episodes: 12, total: 30000 },
+  }
+  for (const [id, expected] of Object.entries(matrix)) {
+    const blueprint = JSON.parse(readFileSync(`docs/blueprints/${id}.blueprint.json`, 'utf8'))
+    const created = ok('instantiate_work', {
+      state: ok('initialize', { seed: 7 }).state, blueprint, work_id: 'work_bp', duration_weeks: 52
+    })
+    const work = created.state.works[0]
+    assert.equal(work.episodes.length, expected.episodes, `${id} 单集数`)
+    assert.equal(allItems(created.state, 'work_bp').reduce((sum, item) => sum + item.work_total, 0),
+                 expected.total, `${id} 总工作量`)
+  }
+})
+
+test('DEC-MARKET-003：市场生成企划只落在已注册矩阵行，非 TV 同样可立项', () => {
+  const cells = new Map(MATRIX_CELLS.map((cell) => [cell.cell, cell]))
+  const openingScales = new Set()
   for (const seed of [42, 7, 20261127]) {
     for (const week of [0, 1, 2]) {
       for (const index of [0, 1]) {
-        const offer = generateOffer(seed, week, index)
-        assert.equal(offer.scale, 'tv')
-        assert.equal(offer.blueprint_id, 'tv_standard')
-        assert.equal(offer.contract_budget, 170000000)
-        assert.equal(offer.duration_weeks, 52)
-        assert.equal(offer.target_quality, 65)
-        assert.equal(offer.episode_count, 10)
-        assert.equal(offer.deposit_rate_permille, 55)
-        assert.equal(offer.deposit_amount, 9350000)
+        const offer = generateOffer(seed, week, index, { coreStaffSlots: OPENING_CORE_SLOTS })
+        const cell = cells.get(offer.matrix_cell)
+        assert.ok(cell, `${offer.matrix_cell} 必须是 DEC-PROD-006 已注册行`)
+        assert.equal(offer.scale, cell.scale)
+        assert.equal(offer.tier, cell.size)
+        assert.equal(offer.blueprint_id, cell.blueprint_id)
+        assert.equal(offer.episode_count, cell.episodes)
+        assert.equal(offer.target_quality, cell.target_quality)
+        assert.ok(offer.workload_scale_permille >= SCALE_MIN_PERMILLE && offer.workload_scale_permille <= SCALE_MAX_PERMILLE)
+        assert.ok(offer.duration_weeks >= cell.weeks - WEEKS_DELTA_BOUND && offer.duration_weeks <= cell.weeks + WEEKS_DELTA_BOUND)
+        assert.ok(offer.non_outsourceable_work * 100 <= capacityLimitCenti(offer.duration_weeks, capacityCentiPerWeek(OPENING_CORE_SLOTS)),
+          `coreSlots=${OPENING_CORE_SLOTS} 下 ${offer.matrix_cell} 超出产能可达线`)
+        openingScales.add(cell.scale)
       }
     }
   }
+  // 开局 4 人参考产能下 TV 行不可达，随机市场只会给出 OVA / 短篇。
+  assert.deepEqual([...openingScales].sort(), ['ova', 'short'])
+
   const base = ok('initialize', { seed: 42 }).state
-  const offer = generateOffer(42, 0, 0)
-  offer.min_reputation = 0
-  const started = startWork({
-    state: withOffers(base, [offer]), offer_id: offer.id, mode: 'contract'
-  })
-  assert.equal(started.state.works[0].offer.blueprint_id, 'tv_standard')
-  completeWork(started.state, 'work_01', 70)
-  const delivered = ok('deliver_work', { state: started.state, work_id: 'work_01' })
-  assert.ok(delivered.report.bd_revenue > 0)
-  assert.ok(delivered.report.company_received > 0)
-  assert.equal(delivered.state.archive.works[0].source, 'market')
+  for (const cell of ['tv_small', 'ova_small']) {
+    const offer = generateOffer(42, 0, 0, {
+      cell, sourceType: 'market', workPct: 0, budgetPct: 0, weekDelta: 0, coreStaffSlots: 24,
+    })
+    offer.min_reputation = 0
+    const started = startWork({ state: withOffers(base, [offer]), offer_id: offer.id, mode: 'contract' })
+    const work = started.state.works[0]
+    assert.equal(work.offer.blueprint_id, offer.blueprint_id)
+    assert.equal(work.episodes.length, offer.episode_count)
+    completeWork(started.state, 'work_01', 70)
+    const delivered = ok('deliver_work', { state: started.state, work_id: 'work_01' })
+    assert.ok(delivered.report.company_received > 0)
+    assert.equal(delivered.state.archive.works[0].source, 'market')
+  }
+})
+
+test('IP 上门企划进入运行时补位槽位并按 10% 档冻结定金', () => {
+  let visits = 0
+  let total = 0
+  for (let seed = 1; seed <= 40; seed++) {
+    const state = ok('initialize', { seed }).state
+    const stepped = ok('advance_week', { state: withOffers(state, []) })
+    assert.equal(stepped.state.market.slots.length, 4)
+    for (const offer of stepped.state.market.slots) {
+      total++
+      const cell = MATRIX_CELLS.find((row) => row.cell === offer.matrix_cell)
+      assert.ok(cell)
+      assert.equal(offer.deposit_rate_permille,
+        offer.offer_source_type === 'ip_visit' ? 100 : cell.deposit_rate_permille)
+      assert.equal(offer.deposit_amount, depositAmount(offer))
+      visits += offer.offer_source_type === 'ip_visit' ? 1 : 0
+    }
+  }
+  assert.ok(visits > 0 && visits < total, `IP 上门应随机出现但不占满（${visits}/${total}）`)
+})
+
+test('提案与原创草稿按 scale 映射已注册蓝图，剧场版未注册前不产出', () => {
+  const expected = {
+    ova: ['ova_medium', 'ova_medium', 2],
+    short: ['short_small', 'short_small', 4],
+    tv: ['tv_small', 'tv_standard', 10],
+  }
+  for (const [scale, [cell, blueprintId, episodes]] of Object.entries(expected)) {
+    let state = rich(ok('initialize', { seed: 7 }).state)
+    state.company.reputation = 200
+    const created = ok('create_custom_offer', {
+      state, name: `原创_${scale}`, source: 'original', scale, style: 'normal',
+    })
+    const draft = created.state.market.custom_offer
+    assert.equal(draft.matrix_cell, cell)
+    assert.equal(draft.blueprint_id, blueprintId)
+    assert.equal(draft.episode_count, episodes)
+    assert.equal(draft.allowed_modes.join(','), 'committee')
+    state = created.state
+    const started = startWork({
+      state, offer_id: draft.id, mode: 'committee', percent: 50,
+      committee_partner_ids: draft.committee_candidates.slice(0, 1),
+    })
+    assert.equal(started.state.works[0].offer.blueprint_id, blueprintId)
+    assert.equal(started.state.works[0].episodes.length, episodes)
+    assert.deepEqual(ok('validate_state', { state: started.state }), { valid: true })
+  }
+  let state = rich(ok('initialize', { seed: 7 }).state)
+  state.company.reputation = 200
+  assert.equal(call('create_custom_offer', {
+    state, name: '剧场版草稿', source: 'original', scale: 'movie', style: 'normal',
+  }).error.code, 'INVALID_INPUT')
+
+  const seeds = new Map()
+  for (let seed = 1; seed <= 30; seed++) {
+    for (let week = 1; week <= 12; week++) {
+      const proposal = generateProposal(seed, week, [{ id: 'partner_tv', status: 'known', channels: ['tv'] }])
+      seeds.set(proposal.scale, [proposal.matrix_cell, proposal.blueprint_id, proposal.episode_count])
+      assert.notEqual(proposal.scale, 'movie')
+    }
+  }
+  assert.deepEqual(seeds.size, 3)
+  for (const [scale, value] of Object.entries(expected)) assert.deepEqual(seeds.get(scale), value)
 })
 
 test('advance_week 市场周步骤：释放→过期→补充与 oracle weeklyMarketStep 一致', () => {
@@ -6797,9 +6936,9 @@ test('start_work：锁定期内定金 100% 抵扣，投资流水按差额入账'
 
 test('start_work：抵扣以应付款为上限，cash_due=0 不产生投资流水', () => {
   let state = funded(ok('initialize', { seed: 42 }).state)
-  const offer = generateOffer(42, 0, 0)
-  offer.scale = 'tv'
-  offer.episode_count = 10
+  const offer = generateOffer(42, 0, 0, {
+    cell: 'tv_small', sourceType: 'market', workPct: 0, budgetPct: 0, weekDelta: 0, coreStaffSlots: 24,
+  })
   offer.min_reputation = 0
   offer.contract_budget = 100000
   delete offer.deposit_amount
@@ -8108,3 +8247,115 @@ test('#182 高规格 TV 蓝图：工作量上浮、关键项内制、可实例�
   assert.deepEqual(ok('validate_state', { state: advanced.state }), { valid: true })
 })
 
+
+// ==================== #6：伙伴目录化与门槛解锁（B/R1） ====================
+
+test('issue #6 B：伙伴名册来自 content/partners，与 oracle 逐字段一致且不泄漏目录字段', () => {
+  const state = ok('initialize', { seed: 7 }).state
+  assert.deepEqual(state.partners, initialPartners())
+  assert.deepEqual(state.partners.map((partner) => partner.id),
+    ['partner_tv', 'partner_stream', 'partner_pub', 'partner_music', 'partner_merch', 'partner_overseas'])
+  for (const partner of state.partners) {
+    assert.deepEqual(Object.keys(partner).sort(), [...PARTNER_FIELDS].sort(), 'M0:99 的 8 个权威字段不得增减')
+    for (const leaked of ['unlock', 'catalog_order', 'note', 'schema_version']) {
+      assert.equal(leaked in partner, false, `目录元数据 ${leaked} 不应进入 state.partners`)
+    }
+    assert.ok(PARTNER_TYPES.includes(partner.type), partner.id)
+    assert.equal(partner.channels.length, 1, '本批目录每家单渠道（M0:99 渠道唯一）')
+    assert.ok(PARTNER_CHANNELS.includes(partner.channels[0]), partner.id)
+    assert.deepEqual(partner.history, [])
+  }
+  assert.deepEqual(state.partners.map((partner) => partner.status),
+    ['known', 'known', 'known', 'unavailable', 'unavailable', 'unavailable'])
+  const thresholds = state.partners.filter((p) => p.status === 'unavailable').map((p) => partnerUnlockReputation(p.id))
+  assert.deepEqual(thresholds, [105, 115, 130], '[M7_TEMP] 门槛梯队')
+  assert.ok(thresholds.every((value) => value > state.company.reputation), '初始声望不得直接满足门槛')
+  assert.deepEqual(ok('validate_state', { state }), { valid: true })
+})
+
+test('issue #6 B：unavailable 伙伴不可进委员会，失败零变化', () => {
+  const state = funded(ok('initialize', { seed: 7 }).state)
+  const offer = state.market.slots.find((entry) => entry.allowed_modes.includes('committee'))
+  assert.ok(offer, '种子 7 的初始市场应有委员会企划')
+  assert.equal(state.partners.find((p) => p.id === 'partner_music').status, 'unavailable')
+
+  const hashBefore = ok('hash_state', { state }).hash
+  const blocked = call('start_work', {
+    state, offer_id: offer.id, mode: 'committee', percent: 10,
+    committee_partner_ids: ['partner_tv', 'partner_music']
+  })
+  assert.ok(blocked.error)
+  assert.equal(blocked.error.code, 'MODE_NOT_ALLOWED')
+  assert.equal('state' in blocked, false)
+  assert.equal(ok('hash_state', { state }).hash, hashBefore)
+})
+
+test('issue #6 B：门槛在周结算时生效，解锁后候选与委员会成员随之可用', () => {
+  // 声望 120 已越过 music(105)/merch(115) 门槛，但结算前名册不动：解锁是周结算事件，不是实时重算。
+  const seeded = withReputation(funded(ok('initialize', { seed: 7 }).state), 120)
+  const drafted = ok('create_custom_offer',
+    { state: seeded, name: '结算前草稿', source: 'manga', scale: 'tv', style: 'normal' }).state
+  assert.deepEqual(drafted.market.custom_offer.committee_candidates,
+    ['partner_tv', 'partner_stream', 'partner_pub'], '未结算不得提前扩充候选')
+
+  const before = structuredClone(seeded.partners)
+  const stepped = ok('advance_week', { state: seeded }).state
+  assert.deepEqual(stepped.partners, unlockPartners(before, stepped.company.reputation))
+  assert.deepEqual(stepped.partners.map((p) => p.status),
+    ['known', 'known', 'known', 'known', 'known', 'unavailable'], 'partner_overseas 门槛 130 仍未达')
+
+  const reopened = ok('create_custom_offer',
+    { state: stepped, name: '解锁后草稿', source: 'manga', scale: 'tv', style: 'normal' }).state
+  const draft = reopened.market.custom_offer
+  assert.deepEqual(draft.committee_candidates,
+    ['partner_tv', 'partner_stream', 'partner_pub', 'partner_music', 'partner_merch'])
+  const started = startWork({
+    state: reopened, offer_id: draft.id, mode: 'committee', percent: 10,
+    committee_partner_ids: ['partner_tv', 'partner_merch']
+  })
+  const committee = started.state.committees.find((entry) => entry.work_id === started.work_id)
+  assert.deepEqual(committee.members.map((m) => m.partner_id), ['partner_merch', 'partner_tv'])
+  assert.deepEqual(committee.members.map((m) => m.channel), ['merchandise', 'tv'])
+
+  const late = started.state
+  late.company.reputation = partnerUnlockReputation('partner_overseas')
+  const opened = ok('advance_week', { state: late }).state
+  assert.deepEqual(opened.partners, unlockPartners(late.partners, opened.company.reputation))
+  assert.deepEqual(opened.partners.map((p) => p.status),
+    ['known', 'known', 'known', 'known', 'known', 'known'])
+  assert.deepEqual(ok('validate_state', { state: opened }), { valid: true })
+})
+
+test('issue #6 A：周结算注入竞品挤压，门槛与名册和 oracle 逐字段一致', () => {
+  const seed = 42
+  let state = ok('initialize', { seed }).state
+  let slots = structuredClone(state.market.slots)
+  let meta = { competitors: state.market.competitors, last_competition_round: state.market.last_competition_round }
+  let squeezedWeeks = 0
+  let comparedWeeks = 0
+  for (let week = 1; week <= 16; week++) {
+    const reputation = state.company.reputation
+    const advanced = ok('advance_week', { state }).state
+    // 破产提前返回时阶段 7 未执行，市场根本没有周步骤可比，直接收尾（既有语义，见 M2_M4 §阶段 2）
+    if (advanced.company.status !== 'running') break
+    const expected = weeklyMarketStep(slots, seed, week, { reputation, competition: meta })
+    assert.deepEqual(advanced.market.slots, expected.slots, `week ${week} 市场槽应与 oracle 一致`)
+    assert.deepEqual(advanced.market.competitors, expected.competitors, `week ${week} 竞品名册应与 oracle 一致`)
+    assert.equal(advanced.market.last_competition_round, expected.last_competition_round,
+      `week ${week} 竞争轮次游标应与 oracle 一致`)
+    if (advanced.market.competitors.length > 0) squeezedWeeks++
+    // DEC-MARKET-001：挤压之后仍至少两个企划可立即承接
+    assert.ok(advanced.market.slots.filter((offer) => (offer.min_reputation ?? 0) <= reputation).length >= 2,
+      `week ${week} 可承接槽位不足`)
+    comparedWeeks++
+    state = advanced
+    slots = structuredClone(advanced.market.slots)
+    meta = advanced.market
+  }
+  assert.ok(comparedWeeks >= 12, `可比周次过少（${comparedWeeks}），市场一致性未被有效覆盖`)
+  assert.ok(squeezedWeeks >= 8, `${comparedWeeks} 周内应有多轮竞品出场，实际 ${squeezedWeeks}`)
+  const raised = state.market.slots.some((offer) => (offer.min_reputation ?? 0) > 0)
+  const tracked = state.market.last_competition_round > 0
+  assert.ok(raised || tracked, '竞品轮次应在门槛或名册上留下痕迹')
+  assert.deepEqual(ok('validate_state', { state }), { valid: true })
+})
