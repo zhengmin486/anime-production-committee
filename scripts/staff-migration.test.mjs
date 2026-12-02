@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readdir, readFile } from 'node:fs/promises'
 import {
   ABILITIES,
   migrateGameState,
@@ -151,5 +152,23 @@ test('INV-31 覆盖在制贡献快照、Archive 团队快照及旧键残留', ()
     const broken = structuredClone(valid)
     mutate(broken)
     assert.ok(validateSevenDimensionState(broken).length > 0)
+  }
+})
+
+test('仓库全部员工人物卡均可无损迁移为七维结构', async () => {
+  const directory = new URL('../content/staff/', import.meta.url)
+  const files = (await readdir(directory)).filter((name) => name.endsWith('.json')).sort()
+  assert.ok(files.length > 0, 'content/staff 中应存在人物卡')
+  for (const file of files) {
+    const card = JSON.parse(await readFile(new URL(file, directory), 'utf8'))
+    const migrated = migrateGameState({ version: 4, staff: [card.staff] }).staff[0]
+    assert.deepEqual(Object.keys(migrated.abilities), ABILITIES, `${file}: abilities`)
+    assert.deepEqual(Object.keys(migrated.experience), ABILITIES, `${file}: experience`)
+    assert.deepEqual(Object.keys(migrated.potential), ABILITIES, `${file}: potential`)
+    assert.deepEqual(Object.keys(migrated.revealed_potential), ABILITIES, `${file}: revealed_potential`)
+    assert.equal(migrated.release_after_week, null, `${file}: release_after_week`)
+    assert.equal(card.staff.name, migrated.name, `${file}: preserve staff name`)
+    assert.deepEqual(card.character_content, JSON.parse(await readFile(new URL(file, directory), 'utf8')).character_content,
+      `${file}: preserve character content`)
   }
 })
