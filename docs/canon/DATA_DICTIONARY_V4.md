@@ -391,7 +391,7 @@ Offer 新增：expires_week, locked_until, lock_used, deposit_paid, offer_source
 
 ## 4. 命令矩阵
 
-M0 §5 冻结 **24 条命令**。核心实际导出 **32 个绑定入口**：24 个 §5 命令均已接入、3 个测试/内部别名、5 个状态/内容工具（含 `commercial_records` 只读查询与 `validate_state` 存档校验）。临时员工由 §3.12 的根 `state.temporary_candidates` 提供正常候选来源，不再使用 pool 内固定用工卡。文档命令数与实现覆盖度必须分开，不能继续使用旧的 22/23 条基线；只读查询与存档校验不得计入 §5 玩家命令面。
+M0 §5 冻结 **25 条命令**。核心实际导出 **33 个绑定入口**：25 个 §5 命令均已接入、3 个测试/内部别名、5 个状态/内容工具（含 `commercial_records` 只读查询与 `validate_state` 存档校验）。临时员工由 §3.12 的根 `state.temporary_candidates` 提供正常候选来源，不再使用 pool 内固定用工卡。文档命令数与实现覆盖度必须分开，不能继续使用旧的 22/23 条基线；只读查询与存档校验不得计入 §5 玩家命令面。
 
 | # | 命令 | 入口 | 输入（实测必填） | 主要错误码（实测） | 回执（实测） | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -419,12 +419,13 @@ M0 §5 冻结 **24 条命令**。核心实际导出 **32 个绑定入口**：24 
 | 22 | `view_event(work_id, event_id)` | ✅ | `state, work_id, event_id` | `INVALID_INPUT/NOT_FOUND/COMPANY_ENDED` | `{state, viewed, already_viewed}` | `实现` |
 | 23 | `lock_offer(offer_id)` | ✅ | `state, offer_id` | `NOT_FOUND/INVALID_INPUT/INVALID_PHASE/INSUFFICIENT_FUNDS` | `{state, offer_id, deposit_paid}` | `实现`；W/W+1 有效、W+2 开局失效、终身锁定一次、定金不退（§3.12） |
 | 24 | `upgrade_facility_expansion()` | ✅ | `state` | `INVALID_INPUT/INVALID_PHASE/COMPANY_ENDED/INSUFFICIENT_FUNDS` | `{state, facility_expansion}` | `实现`；Lv.1..5 付费升级，现金/等级/operations 流水原子提交；新维护费下次周结算起计 |
+| 25 | `change_staff_profession(staff_id, profession)` | ✅ | `state, staff_id, profession` | `INVALID_INPUT/INVALID_STATE/INVALID_PHASE/NOT_FOUND/GATE_UNMET` | `{state, staff_id, profession, supervisor_s_centi}` | `实现`；只允许核心员工从作画/脚本/摄影/音乐/声优/美术转为监督，综合 S≥60；演出保留短篇/OVA 特别监督通道；不改变能力、经验、潜力、薪资或项目归属 |
 
 非 §5 命令：`hash_state(state)`（工具）、`validate_state({state})`（只读存档校验工具）、`validate_event_catalog` / `event_catalog_info`（内容工具）、`initialize` / `instantiate_work` / `set_plan`（别名）。
 
 ### 4.1 未实现行为的回执
 
-M0 §5 的 24 条命令均已有入口。`NOT_IMPLEMENTED` 不再用于非整除委员会净池分配；该路径已按 M0 §14.14.2 的最大余数法原子结算。当前核心不产生 `NOT_IMPLEMENTED`；事件升级使用 §3.8 的冻结快照，不得伪造升级效果。失败信封不携带 `state`，不清事件、不关闭项目、不伪造处罚或归档。破产/第 520 周携带 pending 时已按稳定顺序执行默认保守分支后进入强制终局。
+M0 §5 的 25 条命令均已有入口。`NOT_IMPLEMENTED` 不再用于非整除委员会净池分配；该路径已按 M0 §14.14.2 的最大余数法原子结算。当前核心不产生 `NOT_IMPLEMENTED`；事件升级使用 §3.8 的冻结快照，不得伪造升级效果。失败信封不携带 `state`，不清事件、不关闭项目、不伪造处罚或归档。破产/第 520 周携带 pending 时已按稳定顺序执行默认保守分支后进入强制终局。
 
 ### 4.2 通用信封
 
@@ -453,7 +454,7 @@ M0 §5 的 24 条命令均已有入口。`NOT_IMPLEMENTED` 不再用于非整除
 
 ### 4.5 `validate_state`
 
-`{state}`：只读校验工具，不属于 §5 的 24 条玩家命令。先按存档结构严格 `decode_state`，再执行 `validate` 不变量校验；成功返回 `{valid: true}`，结构/类型错误返回 `INVALID_INPUT`，不变量错误返回 `INVALID_STATE`。不修改输入状态，不返回新状态，不推进周次，不产生经营效果。
+`{state}`：只读校验工具，不属于 §5 的 25 条玩家命令。先按存档结构严格 `decode_state`，再执行 `validate` 不变量校验；成功返回 `{valid: true}`，结构/类型错误返回 `INVALID_INPUT`，不变量错误返回 `INVALID_STATE`。不修改输入状态，不返回新状态，不推进周次，不产生经营效果。
 
 ---
 
@@ -606,7 +607,7 @@ M0 §4 共 **30 条**。当前 `validate()` 实际断言 **23 条**：`INV-01/02
 | D-09 | pending 扩展字段 | **已确认并实现** | §3.8 / EVENT_ESCALATION.md | `expires_week/timeout_option_id/escalated/escalation` 已冻结；当前 pending 不含 `episode_id/stage/item_id` |
 | D-10 | 未实现形状冻结节奏 | B | §3.10/§4.1 | 随实现批次冻结 |
 | D-11 | 别名是否保留 | B | §4 | 命令实现后评估移除 |
-| D-12 | 未实现行为 NOT_IMPLEMENTED 占位 | B | §4.1 | 24 条命令均已有入口，当前核心不产生该码；非整除分配与事件升级均已实现，不得伪造成功回执 |
+| D-12 | 未实现行为 NOT_IMPLEMENTED 占位 | B | §4.1 | 25 条命令均已有入口，当前核心不产生该码；非整除分配与事件升级均已实现，不得伪造成功回执 |
 | D-13 | report 成本分解 | B | §5.1 | 建议按 category 汇总 |
 | D-14 | report/WeekReceipt 边界 | B/C | §5.1 | report 为结算回执，WeekReceipt 为前端派生 |
 | D-15 | resolve_event 回执效果 | B | §5.2 | 建议增补，不改变业务规则 |
@@ -622,7 +623,7 @@ npm run test:v4 && npm run audit:v4
 
 `scripts/audit-v4-contract.mjs` 加载真实 WASM，跑固定 seed 闭环，并与 `docs/v4-contract-shape.json` 双向比对：
 
-1. **命令面**：绑定源与导出清单精确一致；M0 命令表 24 条、编号连续；`view_event=22`、`lock_offer=23`、`upgrade_facility_expansion=24`；未实现命令出现入口即红。
+1. **命令面**：绑定源与导出清单精确一致；M0 命令表 25 条、编号连续；`view_event=22`、`lock_offer=23`、`upgrade_facility_expansion=24`；未实现命令出现入口即红。
 2. **键树**：逐路径断言字段集合完全相等；动态业务 id 映射归一化；可选路径存在即校验；`optional_fields` 只允许已登记的可选附字段。
 3. **解析必填**：逐个删除字段，必须 `INVALID_INPUT`；包括 reserved fields 与 `signing_fee/weekly_salary`。
 4. **回执键**：27 个成功回执逐项校验必填键；`report.settlements[].facility_expansion` 为可选中附字段，存在时按固定七字段校验。

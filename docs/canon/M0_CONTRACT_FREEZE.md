@@ -150,7 +150,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 
 命令是**用例级**的：每个命令独立 schema、独立守卫、独立错误码，不存在"万能 decision 联合类型"。
 
-24 个现行命令，每行一条命令。旧版 `arrange_financing` 不属于当前 v4 命令面；命令 22 `view_event` 由 #50 追加，语义见 §14.12；命令 23 `lock_offer` 的 Q4 语义见 §14.13；命令 24 `upgrade_facility_expansion` 的设施阶梯与兼容边界见 §14.9。命令的入口实现状态、输入必填与回执键见 [DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md) §4/§5（#53）。
+25 个现行命令，每行一条命令。旧版 `arrange_financing` 不属于当前 v4 命令面；命令 22 `view_event` 由 #50 追加，语义见 §14.12；命令 23 `lock_offer` 的 Q4 语义见 §14.13；命令 24 `upgrade_facility_expansion` 的设施阶梯与兼容边界见 §14.9；命令 25 `change_staff_profession` 按 DEC-STAFF-011 开放监督转职。命令的入口实现状态、输入必填与回执键见 [DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md) §4/§5（#53）。
 
 | # | 命令 | 关键守卫 | 主要失败码 | 原子范围 |
 | --- | --- | --- | --- | --- |
@@ -178,13 +178,14 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | 22 | `view_event(work_id, event_id)` | 该 work 存在对应 pending 事件 ∧ 事件未查看（已查看按幂等成功） | NOT_FOUND / INVALID_INPUT / COMPANY_ENDED | 只把目标事件标记为已查看，解除它对命令 17 的阻塞；不结算、不扣款、不移除（语义见 §14.12） |
 | 23 | `lock_offer(offer_id)` | running ∧ `events.pending[]` 为空 ∧ 企划存在且未过期 ∧ `lock_used=false`（终身一次）∧ 现金 ≥ 定金 | NOT_FOUND / INVALID_INPUT / INSUFFICIENT_FUNDS | Finance 定金流水 + `locked_until=week+2` + `lock_used=true` + `deposit_paid` 对账快照，一次提交；语义见 §14.13 |
 | 24 | `upgrade_facility_expansion()` | running ∧ 设施 Lv.1..5 ∧ 现金 ≥ 本级升级费；Lv.0 未完成首作、Lv.6 已满级均拒绝 | INVALID_INPUT / INVALID_PHASE / COMPANY_ENDED / INSUFFICIENT_FUNDS | 现金扣减、设施等级、核心编制派生值与 `operations` 流水一次提交；回执 `{state, facility_expansion}`；新维护费从下一次 `advance_week` 起计提 |
+| 25 | `change_staff_profession(staff_id, profession)` | running ∧ 核心员工存在 ∧ profession=`监督` ∧ 员工当前职业为作画/脚本/摄影/音乐/声优/美术 ∧ 综合 S≥60；演出保留短篇/OVA 特别监督通道，无需转职 | INVALID_INPUT / INVALID_STATE / INVALID_PHASE / NOT_FOUND / GATE_UNMET | 只修改员工职业身份；能力、经验、潜力、薪资和项目归属保持不变；回执 `{state, staff_id, profession, supervisor_s_centi}` |
 
 
 **通用原子性**：除 `initialize_game` 外，所有命令都是"工作副本 + 一次提交"。任一守卫或内部步骤失败 ⇒ 状态与调用前逐字段一致。
 
 **通用幂等性**：命令不保证幂等；重复提交同一命令按新一次业务动作校验（例如重复 `deliver_work` 因项目已 settled 而失败）。
 
-**内部只读工具**：`validate_state({state})` 不属于上述 24 条玩家命令；它严格解码存档并校验不变量，成功返回 `{valid: true}`，失败返回既有错误信封，不修改状态或产生经营效果。
+**内部只读工具**：`validate_state({state})` 不属于上述 25 条玩家命令；它严格解码存档并校验不变量，成功返回 `{valid: true}`，失败返回既有错误信封，不修改状态或产生经营效果。
 
 ---
 

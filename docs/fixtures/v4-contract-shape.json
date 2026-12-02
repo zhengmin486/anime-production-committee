@@ -2,7 +2,7 @@
   "baseline": "d56bc95",
   "contract_freeze_merge": "4870e6193ff36032f3a38a19e6ff2a0feada0e5a",
   "commands": {
-    "documented_total": 24,
+    "documented_total": 25,
     "documented": [
       "initialize_game",
       "start_work",
@@ -27,7 +27,8 @@
       "finalize_company",
       "view_event",
       "lock_offer",
-      "upgrade_facility_expansion"
+      "upgrade_facility_expansion",
+      "change_staff_profession"
     ],
     "aliases": [
       "initialize",
@@ -41,6 +42,7 @@
       "advance_week",
       "assign_staff",
       "buy_tv_service",
+      "change_staff_profession",
       "commercial_records",
       "create_custom_offer",
       "deliver_work",
@@ -865,27 +867,30 @@
     ],
     "state.archive.company_result.team.core_members[].abilities": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "state.archive.company_result.team.core_members[].experience": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "state.archive.company_result.team.core_members[].revealed_potential": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "state.archive.series[]": [
       "ip_id",
@@ -981,27 +986,30 @@
     ],
     "state.archive.works[].team[].abilities": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "state.archive.company_result.best_work.team[].abilities": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "result.best_work.team[].abilities": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "state.archive.works[].finance_summary": [
       "bd_revenue",
@@ -1301,27 +1309,30 @@
     ],
     "result.team.core_members[].abilities": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "result.team.core_members[].experience": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ],
     "result.team.core_members[].revealed_potential": [
       "animation",
+      "coordination",
       "direction",
-      "drawing",
-      "management",
+      "original_art",
+      "photography",
       "planning",
-      "postproduction"
+      "sound"
     ]
   },
   "optional_fields": {
