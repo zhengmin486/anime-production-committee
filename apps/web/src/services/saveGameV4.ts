@@ -144,6 +144,23 @@ function migrateSevenDimensionStaffState(value: unknown): unknown {
     }
   }
   if (Array.isArray(value.temporary_candidates)) next.temporary_candidates = value.temporary_candidates.map(migrateCandidate)
+  if (Array.isArray(value.suppliers)) {
+    next.suppliers = value.suppliers.map((supplier) => {
+      if (!isRecord(supplier) || !Array.isArray(supplier.specialties)) return supplier
+      const id = typeof supplier.id === 'string' ? supplier.id : ''
+      const specialties: unknown[] = []
+      for (const specialty of supplier.specialties) {
+        if (specialty === 'drawing') specialties.push('original_art')
+        else if (specialty === 'management') specialties.push('coordination')
+        else if (specialty === 'postproduction') {
+          if (id === 'supplier_sound') specialties.push('sound')
+          else specialties.push('photography', 'sound')
+        } else if (specialty === 'direction' && id === 'supplier_edit') specialties.push('photography')
+        else specialties.push(specialty)
+      }
+      return { ...supplier, specialties }
+    })
+  }
 
   if (Array.isArray(value.works)) {
     next.works = value.works.map((work) => {
