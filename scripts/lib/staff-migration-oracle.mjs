@@ -55,6 +55,8 @@ const hasSeven = (obj) => isObject(obj) && ABILITIES.every((key) => Object.proto
 function migrateAbilityMap(source, kind) {
   if (!isObject(source)) return null
   const inputKeys = Object.keys(source)
+  const isExperience = kind.endsWith('experience')
+  const isRevealedPotential = kind.endsWith('revealed_potential')
   const isSevenShape = ABILITIES.every((key) => inputKeys.includes(key)) && inputKeys.length === ABILITIES.length
   const isLegacyShape = OLD_ABILITIES.every((key) => inputKeys.includes(key)) && inputKeys.length === OLD_ABILITIES.length
   if (!isSevenShape && !isLegacyShape) {
@@ -65,10 +67,10 @@ function migrateAbilityMap(source, kind) {
   if (isSevenShape) {
     for (const key of ABILITIES) {
       const entry = source[key]
-      const valid = kind === 'revealed_potential'
+      const valid = isRevealedPotential
         ? typeof entry === 'boolean'
         : Number.isInteger(entry) && entry >= 0
-          && (kind === 'experience' ? entry <= 2_147_483_647 : entry <= 100)
+          && (isExperience ? entry <= 2_147_483_647 : entry <= 100)
       if (!valid) throw new Error(`${kind}.${key} 类型或数值非法`)
     }
     return Object.fromEntries(ABILITIES.map((key) => [key, source[key]]))
@@ -78,10 +80,10 @@ function migrateAbilityMap(source, kind) {
   for (const key of OLD_ABILITIES) {
     if (!Object.prototype.hasOwnProperty.call(source, key)) throw new Error(`旧${kind}缺能力键: ${key}`)
     const entry = source[key]
-    const valid = kind === 'revealed_potential'
+    const valid = isRevealedPotential
       ? typeof entry === 'boolean'
       : Number.isInteger(entry) && entry >= 0
-        && (kind === 'experience' ? entry <= 2_147_483_647 : entry <= 100)
+        && (isExperience ? entry <= 2_147_483_647 : entry <= 100)
     if (!valid) throw new Error(`旧${kind}.${key} 类型或数值非法`)
     for (const target of ABILITY_MAP[key]) converted[target] = entry
   }
