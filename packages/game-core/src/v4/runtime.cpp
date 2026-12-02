@@ -5738,6 +5738,24 @@ std::string advance_week(const std::string& input) {
                         const int gain = kernel::experience_for_participation(rank == 0);
                         int& current = experience_gains[contributions[rank].first][static_cast<std::size_t>(ability)];
                         current = std::max(current, gain);
+                        // DEC-STAFF-011：工作项声明了辅能力时，参与者另按辅能力获得次要经验。
+                        if (item->secondary_ability) {
+                            const int secondary = ability_index(*item->secondary_ability);
+                            if (secondary >= 0 && secondary != ability) {
+                                const int secondary_gain = kernel::experience_for_secondary();
+                                int& side = experience_gains[contributions[rank].first][static_cast<std::size_t>(secondary)];
+                                side = std::max(side, secondary_gain);
+                            }
+                        }
+                    }
+                    // 有效协力带来主责的统筹经验：主责（产出排名第一）带至少一名有实际产出的协力时结算。
+                    if (contributions.size() > 1) {
+                        const int coordination = ability_index("coordination");
+                        if (coordination >= 0) {
+                            const int gain = kernel::experience_for_secondary();
+                            int& current = experience_gains[contributions[0].first][static_cast<std::size_t>(coordination)];
+                            current = std::max(current, gain);
+                        }
                     }
                 }
             }
@@ -5803,6 +5821,13 @@ std::string advance_week(const std::string& input) {
                 // INV-11：参与记录只允许是"上周"或 null。本周没产出就清空，
                 // 不能留着两周前的记录让校验器与磨合判定各说一套。
                 member->last_participation.reset();
+            }
+            // DEC-STAFF-011 / M0 §14.20：周末撤回计划在本周结算末尾消费。
+            // 校验已保证：核心员工、值等于当前周、仍归属项目、在任监督不得携带，
+            // 因此这里可以安全地清空归属并消费字段，下周起员工进入待分配状态。
+            if (member->release_after_week && *member->release_after_week == state.company.week) {
+                member->assignment_work_id.reset();
+                member->release_after_week.reset();
             }
             staff_report.push_back(Json{{"staff_id", member->id}, {"produced", produced},
                                         {"fatigue", member->fatigue}, {"morale", member->morale},

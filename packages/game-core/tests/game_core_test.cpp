@@ -2076,7 +2076,7 @@ TEST(V4FacilityExpansion, OverCapacityStateRemainsLegalButBlocksNewCoreHiring) {
 
 TEST(V4StaffGrowth, ParticipationUsesPrimaryAndAssistCoefficients) {
     EXPECT_EQ(apc::v4::kernel::experience_for_participation(true), 10);
-    EXPECT_EQ(apc::v4::kernel::experience_for_participation(false), 6);
+    EXPECT_EQ(apc::v4::kernel::experience_for_participation(false), 7);
 }
 
 TEST(V4StaffGrowth, AppliesThresholdsAcrossMultipleLevelsAndKeepsRemainder) {

@@ -125,9 +125,12 @@ superseded_by: []
 | 数值项 | 需要确定的内容 | 状态 | 决定前应查阅 |
 |---|---|---|---|
 | 主责经验系数 | 有效主责产出对应的经验倍率 | **已确认**：100% | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 协力经验系数 | 有效协力产出对应的经验倍率 | **已确认**：60% | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 协力经验系数 | 有效协力产出对应的经验倍率 | **首版候选接入 [M7_TEMP]**：75%（[STAFF 基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) §7.2 给出 70–80% 初始候选，不在此冻结；旧 60% 已废弃） | [DECISION_LOG](../decisions/DECISION_LOG.md)、[STAFF 基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 辅能力经验系数 | 工作项辅助能力获得的经验占主责基准的比例 | **首版候选接入 [M7_TEMP]**：28%（基线 §7.1 候选 25–30%，不在此冻结） | [STAFF 基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)、[DECISION_LOG](../decisions/DECISION_LOG.md) |
+| 主责统筹经验 | 主责在同一工作项带领有效协力时额外获得的 coordination 经验 | **首版候选接入 [M7_TEMP]**：主责基准的 28%（基线 §7.2 只确认"额外获得统筹经验"，倍率待标定） | [STAFF 基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)、[DECISION_LOG](../decisions/DECISION_LOG.md) |
+| 主辅能力有效权重 | 工作项声明辅助能力时主/辅能力的有效能力权重 | **首版候选接入 [M7_TEMP]**：有辅能力 80/20；无辅能力 85% 主 + 15% 其余六维均值（基线 §2 只确认主辅影响有效能力，未锁公式） | [STAFF 基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)、[DECISION_LOG](../decisions/DECISION_LOG.md) |
 | 外派经验系数 | 外派实际参与工作带来的对应能力经验 | **临时参考**：常规产出的 50% | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 基础经验增量 | 每点有效产出或每周工作如何转化为经验 | **首版候选接入**：每个有正产出的活跃制作周主责 1.0 EXP、协力 0.6 EXP；内部以 0.1 EXP 整数存储；仍待 M7 标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 基础经验增量 | 每点有效产出或每周工作如何转化为经验 | **首版候选接入**：每个有正产出的活跃制作周主责 1.0 EXP、协力 0.75 EXP [M7_TEMP]；内部以 0.1 EXP 整数存储；仍待 M7 标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 能力升级阈值 | 不同能力值升 1 点分别需要多少经验 | **首版候选接入**：能力 <30 为 1.0 EXP；30–59 为 1.0→1.6；60–74 为 3.5→6.5；75–89 为 10→20；90–99 为 25→45（整数插值，单位 EXP） | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 分段成长曲线 | 新手、骨干、大师阶段的经验成本函数 | **已确认分段方向**：低于 40、40–69、70 及以上；首版按 #54 的 520 周候选成本接入，边界取 30/60/75/90，仍待 M7 标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 经验溢出处理 | 一周跨越多个升级阈值时的经验扣除和剩余经验 | **规则已确认**；整数和舍入细节待细化 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |

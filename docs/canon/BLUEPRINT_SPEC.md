@@ -105,7 +105,7 @@ unlocked(item)   ⇔  ∀ dep ∈ deps: delivered(dep)
 
 ## 4. 校验器检查什么
 
-`npm run validate:blueprint` 校验 `tv_standard` 与 `tv_medium` 两份蓝图；构建蓝图目录时也会逐份调用同一校验器。
+`npm run validate:blueprint` 校验 `tv_standard`、`tv_medium` 与 `tv_high_spec` 三份蓝图；构建蓝图目录时也会逐份调用同一校验器。
 
 | 类别 | 检查 | 级别 |
 | --- | --- | --- |
@@ -114,6 +114,7 @@ unlocked(item)   ⇔  ∀ dep ∈ deps: delivered(dep)
 | 外包 | `outsourceable` 必填且为布尔；公共项与 gate 不可外包 | 错误 |
 | v0.5 TV-小 `tv_standard` | 10 集、公共 4,800、单集 2,100、核心 580、可外包 1,520 | 错误 |
 | v0.5 TV-中 `tv_medium` | 12 集，工作量与核心/可外包拆分同上 | 错误 |
+| #182 高规格 `tv_high_spec` | 集数/主辅能力映射与标准方案一致；总工作量高于标准且不超过 40%；一原与背景内制且显著加厚；可外包总量低于标准；质量权重仍 200/800 | 错误 |
 | 阶段 | 六阶段必须全部有工作项 | 错误 |
 | 门槛 | 至少一个 `is_gate`；门槛项 `deliver_at≠1000` 给警告 | 错误 / 警告 |
 | 依赖 | key 可解析、不自指、不重复、公共项不得依赖单集项 | 错误 |
@@ -168,3 +169,4 @@ unlocked(item)   ⇔  ∀ dep ∈ deps: delivered(dep)
 - 非 TV 蓝图的具体阶段工作量拆分尚未冻结，不得从 TV 模板自行推算后宣称已确认。
 - 工作项命名与数量是内容工作，需与企划样本对齐。
 - 蓝图不承载美术/文案资源，只承载生产结构。
+- `tv_high_spec` 是 DEC-PROD-007 的首张高规格样例，工作量上浮倍率与质量权重调整均为 `[M7_TEMP]` 候选，不是冻结平衡数值；企划侧的预算、`Q_min`、商业回报与题材质量画像不写进蓝图，仍未落地。其他类型的高规格变体尚未迁移。
