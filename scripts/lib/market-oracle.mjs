@@ -178,27 +178,14 @@ export function generateOffer(seed, week, index, opts = {}) {
   const sub = (k) => draw(seed, week, Stream.market, PURPOSE.offer_gen, index * 16 + k)
   const subBelow = (k, bound) => sub(k) % bound
 
-  const genreIndex = subBelow(0, GENRES.length)
-  const genre = GENRES[genreIndex]
-  const scale = GENERATED_SCALES[subBelow(1, GENERATED_SCALES.length)]
-  const scaleSpec = SCALE_SPECS[scale]
-  const episodeCount = scaleSpec.episode_count
-  const budget = scaleSpec.contract_budget
+  const genre = GENRES[subBelow(0, GENRES.length)]
+  const scale = GENERATED_SCALES[0]
+  const episodeCount = { short: 1, ova: 2, tv: 10, movie: 1 }[scale]
+  const budget = params.tv_small_budget
   const sourceType = opts.sourceType ?? 'market'
-  const takenNames = opts.takenNames ?? new Set()
-  const prefixRoll = sub(2)
-  const subjectRoll = sub(3)
-  let name = ''
-  for (let attempt = 0; attempt < 144; attempt++) {
-    name = OFFER_TITLE_PREFIXES[genreIndex][(prefixRoll + attempt) % OFFER_TITLE_PREFIXES[genreIndex].length]
-      + OFFER_TITLE_SUBJECTS[genreIndex][(subjectRoll + Math.floor(attempt / OFFER_TITLE_PREFIXES[genreIndex].length))
-        % OFFER_TITLE_SUBJECTS[genreIndex].length]
-    if (!takenNames.has(name)) break
-  }
-  if (takenNames.has(name)) name += `·${sub(4).toString(16)}`
   const depositRate = sourceType === 'ip_visit'
     ? params.deposit_rate_ip_permille
-    : scaleSpec.deposit_rate_permille
+    : params.deposit_rate_tv_small_permille
   const depositAmount = Math.floor(budget / 1000) * depositRate + Math.floor((budget % 1000) * depositRate / 1000)
   const minReputation = Math.min(subBelow(7, 120), opts.reputationCap ?? 120)
   const commercialPotential = subBelow(6, 101)
@@ -206,13 +193,13 @@ export function generateOffer(seed, week, index, opts = {}) {
 
   return {
     id: `offer_${PURPOSE.offer_gen.toString(16)}_${week}_${index}`,
-    name,
+    name: `${genre}_${scale}_${week}_${index}`,
     source: 'market',
     genre,
     scale,
     contract_budget: budget,
-    duration_weeks: scaleSpec.duration_weeks,
-    target_quality: scaleSpec.target_quality,
+    duration_weeks: params.tv_small_weeks,
+    target_quality: params.tv_small_target_quality,
     audience_base: 1000 + subBelow(5, 9000),
     commercial_potential: commercialPotential,
     channel_potentials: {
@@ -228,7 +215,7 @@ export function generateOffer(seed, week, index, opts = {}) {
     committee_candidates: ['partner_tv', 'partner_stream', 'partner_pub'],
     min_reputation: minReputation,
     required_works: [],
-    blueprint_id: scaleSpec.blueprint_id,
+    blueprint_id: 'tv_standard',
     episode_count: episodeCount,
     workload_scale_permille: 1000,
     origin: 'market',
@@ -249,15 +236,11 @@ export function initialMarket(seed, opts = {}) {
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const reputation = opts.reputation ?? 100
   const slots = []
-  const takenNames = new Set()
   for (let i = 0; i < params.initial_slots; i++) {
-    const offer = generateOffer(seed, 0, i, {
+    slots.push(generateOffer(seed, 0, i, {
       params,
       reputationCap: i < params.min_acceptable ? reputation : 120,
-      takenNames,
-    })
-    takenNames.add(offer.name)
-    slots.push(offer)
+    }))
   }
   return slots
 }
@@ -285,12 +268,9 @@ export function topUpMarket(slots, seed, week, opts = {}) {
   const free = Math.max(0, params.market_cap - alive.length)
   let acceptable = alive.filter((o) => (o.min_reputation ?? 0) <= reputation).length
   const added = []
-  const takenNames = new Set(alive.map((offer) => offer.name).filter((name) => typeof name === 'string'))
   for (let i = 0; i < free; i++) {
     const cap = acceptable < params.min_acceptable ? reputation : 120
-    const offer = generateOffer(seed, week, i, { params, reputationCap: cap, takenNames })
-    takenNames.add(offer.name)
-    added.push(offer)
+    added.push(generateOffer(seed, week, i, { params, reputationCap: cap }))
     if (cap <= reputation) acceptable++
   }
   return { slots: [...alive, ...added], added_ids: added.map((o) => o.id) }
