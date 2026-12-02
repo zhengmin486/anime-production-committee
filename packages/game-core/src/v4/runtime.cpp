@@ -271,6 +271,16 @@ bool instantiate(const Json& blueprint, const std::string& work_id, int opened_w
         }
         item.id = work_id + ".common." + item.key;
         item.ability = raw.value("ability", std::string{});
+        // DEC-STAFF-012：新蓝图必须显式声明主辅能力（无合理辅助时为 null）。
+        if (!raw.contains("secondary_ability")) {
+            error = "common 项缺少 secondary_ability: " + item.key;
+            return false;
+        }
+        if (raw.at("secondary_ability").is_string()) {
+            item.secondary_ability = raw.at("secondary_ability").get<std::string>();
+        }
+        item.polish_work_done = raw.value("polish_work_done", 0);
+        item.polish_weeks = raw.value("polish_weeks", 0);
         item.work_total = raw.value("work_total", 0);
         item.deliver_at = raw.value("deliver_at", 1000);
         item.outsourceable = raw.value("outsourceable", false);
@@ -309,6 +319,15 @@ bool instantiate(const Json& blueprint, const std::string& work_id, int opened_w
             }
             item.id = work_id + "." + prefix + item.key;
             item.ability = raw.value("ability", std::string{});
+            if (!raw.contains("secondary_ability")) {
+                error = "episode 项缺少 secondary_ability: " + item.key;
+                return false;
+            }
+            if (raw.at("secondary_ability").is_string()) {
+                item.secondary_ability = raw.at("secondary_ability").get<std::string>();
+            }
+            item.polish_work_done = raw.value("polish_work_done", 0);
+            item.polish_weeks = raw.value("polish_weeks", 0);
             item.work_total = raw.value("work_total", 0);
             item.deliver_at = raw.value("deliver_at", 1000);
             item.is_gate = raw.value("is_gate", false);
@@ -443,6 +462,22 @@ GameState decode_state(const Json& request) {
         require(member, "morale", where);
         require(member, "departure_warning", where);
         require(member, "assignment_work_id", where);
+        // DEC-STAFF-012：七维是唯一存档格式；缺键或混入旧键都按坏档拒绝，不静默补默认。
+        require(member, "release_after_week", where);
+        if (!member.at("release_after_week").is_null() && !member.at("release_after_week").is_number_integer()) {
+            throw Json::type_error::create(302, where + ".release_after_week 必须是整数或 null", nullptr);
+        }
+        for (const char* key : {"abilities", "experience", "potential", "revealed_potential"}) {
+            const Json& scores = member.at(key);
+            if (!scores.is_object() || scores.size() != static_cast<std::size_t>(kAbilityCount)) {
+                throw Json::type_error::create(302, where + "." + key + " 必须且只允许七个能力键", nullptr);
+            }
+            for (const char* ability : kAbilities) {
+                if (!scores.contains(ability)) {
+                    throw Json::type_error::create(302, where + "." + key + " 缺少七维能力键", nullptr);
+                }
+            }
+        }
     };
     for (const auto& member : state.at("staff")) require_staff(member, "staff[]");
     // 招聘聚合（§14.13.1）：与 staff 名册分离，但字段同样必填——缺键会被
@@ -491,16 +526,24 @@ GameState decode_state(const Json& request) {
         }
     }
     const auto require_item = [&require](const Json& item) {
-        for (const char* key : {"id", "key", "ability", "work_total", "work_done", "deliver_at", "deps",
+        for (const char* key : {"id", "key", "ability", "secondary_ability", "polish_work_done", "polish_weeks",
+                                "work_total", "work_done", "deliver_at", "deps",
                                 "is_gate", "outsourceable", "quality_weight_permille", "core_aesthetic",
                                 "in_house_points", "in_house_ability_centi_sum", "external_points",
                                 "external_quality_milli_sum", "external_min_quality", "quality", "contributors"}) {
             require(item, key, "item");
         }
+        if (!item.at("secondary_ability").is_null() && !item.at("secondary_ability").is_string()) {
+            throw Json::type_error::create(302, "item.secondary_ability 必须是字符串或 null", nullptr);
+        }
+        if (!item.at("polish_work_done").is_number_integer() || !item.at("polish_weeks").is_number_integer()) {
+            throw Json::type_error::create(302, "item.polish_work_done/polish_weeks 必须是整数", nullptr);
+        }
         for (const char* key : {"id", "key", "ability"}) {
             if (!item.at(key).is_string()) throw Json::type_error::create(302, "item." + std::string(key) + " 必须是字符串", nullptr);
         }
-        for (const char* key : {"work_total", "work_done", "deliver_at", "quality_weight_permille", "in_house_points",
+        for (const char* key : {"polish_work_done", "polish_weeks", "work_total", "work_done", "deliver_at",
+                                "quality_weight_permille", "in_house_points",
                                 "in_house_ability_centi_sum", "external_points", "external_quality_milli_sum",
                                 "external_min_quality"}) {
             if (!item.at(key).is_number_integer()) throw Json::type_error::create(302, "item." + std::string(key) + " 必须是整数", nullptr);
@@ -649,7 +692,7 @@ std::array<int, kAbilityCount> contributor_abilities_from_json(const Json& value
     for (int i = 0; i < kAbilityCount; ++i) {
         const auto& key = kAbilities[static_cast<std::size_t>(i)];
         if (!value.contains(key) || !value.at(key).is_number_integer()) {
-            throw Json::type_error::create(302, "works[].contributor_snapshots[].abilities 必须包含六个整数维度", nullptr);
+            throw Json::type_error::create(302, "works[].contributor_snapshots[].abilities 必须包含七个整数维度", nullptr);
         }
         abilities[static_cast<std::size_t>(i)] = value.at(key).get<int>();
     }
@@ -757,8 +800,9 @@ GeneratedCandidate generate_candidate(std::uint32_t seed, int week, int index, s
     const int primary = primary_base + static_cast<int>(sub(2) % static_cast<std::uint32_t>(primary_span));
 
     int ability_sum = 0;
+    const int primary_index = ability_index(primary_ability);
     for (int i = 0; i < kAbilityCount; ++i) {
-        const bool is_primary = kAbilities[static_cast<std::size_t>(i)] == primary_ability;
+        const bool is_primary = i == primary_index;
         const int value = is_primary ? primary : 5 + static_cast<int>(sub(3 + i) % 41);
         member.abilities[static_cast<std::size_t>(i)] = value;
         ability_sum += value;
@@ -770,7 +814,9 @@ GeneratedCandidate generate_candidate(std::uint32_t seed, int week, int index, s
     member.name = member.role + "_" + std::to_string(week) + "_" + std::to_string(index);
     member.employment = "core";
     member.talent_type = kTalentArchetypes[sub(15) % 8];
-    member.signing_fee = ability_sum * kSigningFeePerAbility;
+    // [M7_TEMP] 七维是目标 Schema；签约费暂按六维尺度归一，避免迁移期招聘经济
+    // 因多出一维而整体上涨。具体系数由 M7 人才市场标定。
+    member.signing_fee = static_cast<std::int64_t>(ability_sum) * kSigningFeePerAbility * 6 / 7;
     member.weekly_salary = kSalaryBase + primary * kSalaryPerPrimary;
     member.fatigue = 0;
     member.morale = 60;
@@ -885,7 +931,7 @@ GeneratedCandidate generate_temporary(std::uint32_t seed, int week, int index, s
     const int raw = primary_index < 0 ? band.low : member.abilities[static_cast<std::size_t>(primary_index)];
     const int primary = band.low + raw % span;
     for (int i = 0; i < kAbilityCount; ++i) {
-        const int value = kAbilities[static_cast<std::size_t>(i)] == primary_ability ? primary : band.low;
+        const int value = i == primary_index ? primary : band.low;
         member.abilities[static_cast<std::size_t>(i)] = value;
         // 临时员工不参与长期成长（DEC-STAFF-009）：潜力等于当前值，经验恒为 0。
         member.potential[static_cast<std::size_t>(i)] = value;
@@ -1712,12 +1758,12 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
             if (!archive_text(member.at("employment"))
                 || !one_of_text(member.at("employment").get<std::string>(), {"core", "temporary"})
                 || !archive_exact_fields(member.at("abilities"),
-                    {"planning", "direction", "drawing", "animation", "management", "postproduction"})
+                    {"planning", "direction", "original_art", "animation", "photography", "sound", "coordination"})
                 || !member.at("is_supervisor").is_boolean()) {
                 error("INV-22 archive.works[].team[] 详情非法: " + id);
                 return false;
             }
-            for (const char* ability : {"planning", "direction", "drawing", "animation", "management", "postproduction"}) {
+            for (const char* ability : {"planning", "direction", "original_art", "animation", "photography", "sound", "coordination"}) {
                 if (!archive_integer(member.at("abilities").at(ability), 0, 100)) {
                     error("INV-22 archive.works[].team[].abilities 越界: " + id);
                     return false;
@@ -2607,6 +2653,14 @@ std::vector<std::string> validate(const GameState& state) {
         if (member.employment != "core" && member.employment != "temporary") {
             error("INV-01 staff.employment 非法: " + member.id);
         }
+        // INV-31：撤回计划只允许核心员工，且必须是"当前周 + 仍有项目归属"的已确认计划。
+        if (member.release_after_week) {
+            if (member.employment != "core") error("INV-31 非核心员工不得设置 release_after_week: " + member.id);
+            if (*member.release_after_week != state.company.week) {
+                error("INV-31 release_after_week 必须等于当前周: " + member.id);
+            }
+            if (!member.assignment_work_id) error("INV-31 release_after_week 非空时必须有项目归属: " + member.id);
+        }
         if (member.employment == "temporary") {
             // 临时员工只能来自独立临时供给源：职业必须是 DEC-STAFF-006 的八职业之一，
             // 否则 profession_ability 无法定主能力，薪资公式也就无从校验。
@@ -2782,6 +2836,23 @@ std::vector<std::string> validate(const GameState& state) {
             claim_id(item.id, "item");
             if (!item_ids.insert(item.id).second) error("INV-02 工作项 id 重复: " + item.id);
             if (ability_index(item.ability) < 0) error("INV-01 工作项 ability 非法: " + item.id);
+            if (item.secondary_ability) {
+                bool formal = false;
+                for (const char* name : kAbilities) {
+                    if (*item.secondary_ability == name) formal = true;
+                }
+                if (!formal) {
+                    error("INV-31 工作项 secondary_ability 非法: " + item.id);
+                } else if (*item.secondary_ability == item.ability) {
+                    error("INV-31 工作项辅能力不得等于主能力: " + item.id);
+                }
+            }
+            if (item.polish_work_done < 0 || item.polish_weeks < 0) {
+                error("INV-31 polish 字段不能为负: " + item.id);
+            }
+            if (item.work_done < item.work_total && (item.polish_work_done != 0 || item.polish_weeks != 0)) {
+                error("INV-31 未完成工作项的 polish 必须为 0: " + item.id);
+            }
             if (item.work_total <= 0) error("INV-03 work_total 必须为正: " + item.id);
             if (item.work_done < 0 || item.work_done > item.work_total) error("INV-03 work_done 越界: " + item.id);
             if (item.deliver_at < 1 || item.deliver_at > 1000) error("INV-03 deliver_at 越界: " + item.id);
@@ -3317,10 +3388,10 @@ struct SupplierSpec {
 };
 
 constexpr SupplierSpec kSupplierCatalog[] = {
-    {"supplier_genga", "东云作画", "drawing", 600, 30, 72, 90, 4200, 0},
-    {"supplier_genga_sub", "三河作画", "drawing", 500, 25, 62, 80, 3600, 0},
+    {"supplier_genga", "东云作画", "original_art", 600, 30, 72, 90, 4200, 0},
+    {"supplier_genga_sub", "三河作画", "original_art", 500, 25, 62, 80, 3600, 0},
     {"supplier_douga", "白鲸中割", "animation", 700, 35, 58, 75, 3200, 0},
-    {"supplier_sound", "音匠 Studio", "postproduction", 300, 40, 75, 92, 4600, 0},
+    {"supplier_sound", "音匠 Studio", "sound", 300, 40, 75, 92, 4600, 0},
     {"supplier_edit", "剪辑工房", "direction", 200, 50, 68, 85, 3800, 8},
     {"supplier_douga_hi", "御影动画", "animation", 450, 30, 70, 88, 4000, 16},
 };
@@ -4703,10 +4774,13 @@ std::string initialize(const std::string& input) {
             member.morale = 80;
             return member;
         };
-        state.staff.push_back(make_staff("staff_dir", "林监督", "director", {60, 80, 45, 40, 70, 40}, 238000));
-        state.staff.push_back(make_staff("staff_ka", "陈原画", "key_animator", {45, 55, 85, 60, 40, 45}, 208000));
-        state.staff.push_back(make_staff("staff_anim", "许动画", "animator", {40, 45, 60, 75, 40, 50}, 170000));
-        state.staff.push_back(make_staff("staff_post", "周摄影", "postproduction", {40, 45, 50, 50, 45, 70}, 170000));
+        // 开局四人按 M0 §14.19 能力锚点 S=75/70/60/60；这里是七维 fixture，
+        // 不等于正式 S→七维映射（§14.19 明确该映射尚未冻结）。
+        // 旧六维 postproduction 值同值复制到摄影与声音（§14.20 迁移口径）。
+        state.staff.push_back(make_staff("staff_dir", "林监督", "director", {60, 80, 45, 40, 40, 40, 70}, 238000));
+        state.staff.push_back(make_staff("staff_ka", "陈原画", "key_animator", {45, 55, 85, 60, 45, 45, 40}, 208000));
+        state.staff.push_back(make_staff("staff_anim", "许动画", "animator", {40, 45, 60, 75, 50, 50, 40}, 170000));
+        state.staff.push_back(make_staff("staff_post", "周摄影", "postproduction", {40, 45, 50, 50, 70, 70, 45}, 170000));
 
         state.suppliers = initial_suppliers();
         state.partners = Json::array({make_partner("partner_tv", "东都电视台", "tv", "tv", 65),
@@ -5612,7 +5686,7 @@ std::string advance_week(const std::string& input) {
                 Staff* supervisor = find_staff(state, *work->supervisor_staff_id);
                 if (supervisor != nullptr && supervisor->employment != "temporary") {
                     const int gain = kernel::experience_for_participation(true);
-                    for (const char* ability_name : {"direction", "management"}) {
+                    for (const char* ability_name : {"direction", "coordination"}) {
                         const int ability = ability_index(ability_name);
                         if (ability < 0) continue;
                         int& current = experience_gains[supervisor->id][static_cast<std::size_t>(ability)];

@@ -39,14 +39,14 @@ const tiny = {
   scale: 'short',
   episode_count: 1,
   work_unit: 'centi_staff_week',
-  common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
+  common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
   episode: [
-    { key: 'script', stage: 'content_design', name: '脚本', ability: 'planning', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 140 },
-    { key: 'storyboard', stage: 'storyboard_key_animation', name: '分镜', ability: 'direction', work_total: 100, deliver_at: 1000, deps: ['script'], quality_weight_permille: 140 },
-    { key: 'inbetween', stage: 'animation', name: '动画', ability: 'animation', work_total: 100, deliver_at: 1000, deps: ['storyboard'], outsourceable: true, quality_weight_permille: 140 },
-    { key: 'background', stage: 'art_visual', name: '背景', ability: 'drawing', work_total: 100, deliver_at: 1000, deps: ['storyboard'], quality_weight_permille: 140 },
-    { key: 'composite', stage: 'photography_editing', name: '摄影', ability: 'postproduction', work_total: 100, deliver_at: 1000, deps: ['inbetween', 'background'], quality_weight_permille: 140 },
-    { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'postproduction', work_total: 100, deliver_at: 1000, is_gate: true, deps: ['composite'], quality_weight_permille: 100 }
+    { key: 'script', stage: 'content_design', name: '脚本', ability: 'planning', secondary_ability: 'direction', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 140 },
+    { key: 'storyboard', stage: 'storyboard_key_animation', name: '分镜', ability: 'direction', secondary_ability: 'planning', work_total: 100, deliver_at: 1000, deps: ['script'], quality_weight_permille: 140 },
+    { key: 'inbetween', stage: 'animation', name: '动画', ability: 'animation', secondary_ability: 'original_art', work_total: 100, deliver_at: 1000, deps: ['storyboard'], outsourceable: true, quality_weight_permille: 140 },
+    { key: 'background', stage: 'art_visual', name: '背景', ability: 'original_art', secondary_ability: 'photography', work_total: 100, deliver_at: 1000, deps: ['storyboard'], quality_weight_permille: 140 },
+    { key: 'composite', stage: 'photography_editing', name: '摄影', ability: 'photography', secondary_ability: 'original_art', work_total: 100, deliver_at: 1000, deps: ['inbetween', 'background'], quality_weight_permille: 140 },
+    { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'photography', secondary_ability: 'sound', work_total: 100, deliver_at: 1000, is_gate: true, deps: ['composite'], quality_weight_permille: 100 }
   ]
 }
 
@@ -84,7 +84,7 @@ function funded(state, extra = 400_000_000) {
 function forceTemporary(member, patch = {}) {
   member.role = '作画'
   member.employment = 'temporary'
-  const primary = member.abilities.drawing
+  const primary = member.abilities.original_art
   member.weekly_salary = Math.floor((20000 + primary * 300) * 120 / 100)
   member.signing_fee = member.weekly_salary * 2
   Object.assign(member, patch)
@@ -109,13 +109,13 @@ function addTemporaryCandidate(state, id = 'temp_candidate_01') {
   const primary = state.company.reputation >= 10000 ? 70 : (state.company.reputation >= 250 ? 60 : 50)
   const low = state.company.reputation >= 10000 ? 66 : (state.company.reputation >= 250 ? 56 : 42)
   for (const key of Object.keys(member.abilities)) member.abilities[key] = low
-  member.abilities.drawing = primary
+  member.abilities.original_art = primary
   for (const key of Object.keys(member.potential)) member.potential[key] = member.abilities[key]
   member.experience = Object.fromEntries(Object.keys(member.experience).map((ability) => [ability, 0]))
   // 临时员工报价必须与 validate 的公式一致：(base + 主能力x系数) x120%，签约费 = 两周薪资
   const professionAbility = {
-    作画: 'drawing', 演出: 'direction', 脚本: 'planning', 摄影: 'postproduction',
-    监督: 'direction', 音乐: 'postproduction', 声优: 'postproduction', 美术: 'drawing'
+    作画: 'original_art', 演出: 'direction', 脚本: 'planning', 摄影: 'photography',
+    监督: 'direction', 音乐: 'sound', 声优: 'sound', 美术: 'original_art'
   }
   const primaryAbility = professionAbility[member.role]
   const primaryValue = primaryAbility ? member.abilities[primaryAbility] : 0
@@ -393,7 +393,7 @@ test('M5 正产出按主责 100%、协力 60% 获取经验，监督另获方向�
   const reports = Object.fromEntries(advanced.report.staff.map((entry) => [entry.staff_id, entry.growth]))
   assert.deepEqual([reports.staff_dir.experience_gain.planning, reports.staff_ka.experience_gain.planning].sort((a, b) => b - a), [10, 6])
   assert.equal(reports.staff_dir.experience_gain.direction, 10)
-  assert.equal(reports.staff_dir.experience_gain.management, 10)
+  assert.equal(reports.staff_dir.experience_gain.coordination, 10)
   assert.deepEqual(reports.staff_anim, { experience_gain: {}, ability_gain: {}, potential_revealed: [] })
   assert.equal(advanced.state.staff.find((entry) => entry.id === 'staff_dir').experience.planning, reports.staff_dir.experience_gain.planning)
 })
@@ -575,7 +575,7 @@ test('M5 纯外包正产出同样形成实际监督履职', () => {
   assert.equal(report.produced, 0)
   assert.equal(report.growth.experience_gain.planning, undefined)
   assert.equal(report.growth.experience_gain.direction, 10)
-  assert.equal(report.growth.experience_gain.management, 10)
+  assert.equal(report.growth.experience_gain.coordination, 10)
 })
 
 test('M5 正外包与返工同周抵消仍形成实际监督履职', () => {
@@ -637,7 +637,7 @@ test('M5 正外包与返工同周抵消仍形成实际监督履职', () => {
   assert.equal(report.produced, 0)
   assert.equal(report.growth.experience_gain.animation, undefined)
   assert.equal(report.growth.experience_gain.direction, 10)
-  assert.equal(report.growth.experience_gain.management, 10)
+  assert.equal(report.growth.experience_gain.coordination, 10)
 })
 
 test('M5 int32 经验上界不溢出，越界数值在入口拒绝', () => {
@@ -824,7 +824,7 @@ test('门槛优先级高于质量取向（回归：已过门槛的项不得吸�
   const big = {
     ...tiny,
     id: 'test_gate_priority',
-    common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', work_total: 1000, deliver_at: 150, deps: [], quality_weight_permille: 200 }]
+    common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction', work_total: 1000, deliver_at: 150, deps: [], quality_weight_permille: 200 }]
   }
   for (const focus of ['quality', 'schedule', 'cost']) {
     let state = ok('initialize', { seed: 7 }).state
@@ -1185,7 +1185,7 @@ function singleItemBlueprint(workTotal, overrides = {}) {
   return {
     ...tiny,
     id: `single_${workTotal}`,
-    common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', work_total: workTotal, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
+    common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction', work_total: workTotal, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
     ...overrides
   }
 }
@@ -2479,9 +2479,9 @@ test('DEC-STAFF-008：核心审美奖励按 min(S_sup,Q_item) 计算，Q_final �
     if (supervisor) {
       const director = state.staff.find((member) => member.id === 'staff_dir')
       director.abilities.direction = supervisor
-      director.abilities.management = supervisor
+      director.abilities.coordination = supervisor
       director.potential.direction = supervisor
-      director.potential.management = supervisor
+      director.potential.coordination = supervisor
     }
     for (const item of allItems(state, 'work_01')) item.core_aesthetic = markCore
     state = completeWork(state, 'work_01', 100)
@@ -2514,9 +2514,9 @@ test('DEC-STAFF-008 四段修型：Q_base→Q_sup→Q_cap→Q_ext_cap 取最小'
     state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
     const director = state.staff.find((member) => member.id === 'staff_dir')
     director.abilities.direction = supervisor
-    director.abilities.management = supervisor
+    director.abilities.coordination = supervisor
     director.potential.direction = supervisor
-    director.potential.management = supervisor
+    director.potential.coordination = supervisor
     for (const item of allItems(state, 'work_01')) {
       for (const dim of Object.keys(item.quality)) item.quality[dim] = 0
       if (item.is_gate) item.work_done = item.work_total
@@ -2561,7 +2561,7 @@ test('DEC-STAFF-008：Q_final 的 C++ 实现与 TS Oracle 逐位一致', () => {
     state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
     const director = state.staff.find((member) => member.id === 'staff_dir')
     director.abilities.direction = 88
-    director.abilities.management = 74
+    director.abilities.coordination = 74
     const items = allItems(state, 'work_01')
     items.forEach((item, index) => {
       const points = 40 + (index * 7) % 60
@@ -3296,7 +3296,7 @@ function prepareTemporaryCandidate(state, index = 0) {
   candidate.staff.employment = 'temporary'
   candidate.staff.role = '作画'
   for (const key of Object.keys(candidate.staff.abilities)) candidate.staff.abilities[key] = 42
-  candidate.staff.abilities.drawing = 50
+  candidate.staff.abilities.original_art = 50
   for (const key of Object.keys(candidate.staff.potential)) candidate.staff.potential[key] = candidate.staff.abilities[key]
   for (const key of Object.keys(candidate.staff.experience)) candidate.staff.experience[key] = 0
   candidate.staff.signing_fee = 1
@@ -3541,14 +3541,14 @@ test('M5 声望剖面：真实 WASM 临时能力分档与冻结阈值一致', ()
     const candidateId = prepareTemporaryCandidate(state)
     const candidate = state.temporary_candidates.find((entry) => entry.staff.id === candidateId).staff
     for (const ability of [minimum - 1, maximum + 1]) {
-      candidate.abilities.drawing = ability
-      candidate.potential.drawing = ability
+      candidate.abilities.original_art = ability
+      candidate.potential.original_art = ability
       const rejected = call('hire_temporary', { state, work_id: 'work_01', candidate_id: candidateId })
       assert.equal(rejected.error?.code, 'INVALID_INPUT', `reputation=${reputation} ability=${ability}`)
       assert.match(rejected.error.message, /临时候选能力不符合当前声望档位/)
     }
-    candidate.abilities.drawing = minimum
-    candidate.potential.drawing = minimum
+    candidate.abilities.original_art = minimum
+    candidate.potential.original_art = minimum
     assert.equal(call('hire_temporary', { state, work_id: 'work_01', candidate_id: candidateId }).error, undefined)
   }
 })
@@ -3631,11 +3631,11 @@ test('INV-20：合同项目、单集容器、能力与累计交付边界一致',
   rejectVendorState(wrongEpisode, /INV-20/)
 
   const wrongAbility = structuredClone(state)
-  wrongAbility.contracts[0].ability = 'drawing'
+  wrongAbility.contracts[0].ability = 'original_art'
   rejectVendorState(wrongAbility, /INV-20/)
 
   const wrongSpecialty = structuredClone(state)
-  wrongSpecialty.contracts[0].ability = 'drawing'
+  wrongSpecialty.contracts[0].ability = 'original_art'
   wrongSpecialty.suppliers[0].specialties = ['planning']
   rejectVendorState(wrongSpecialty, /INV-20/)
 
@@ -3755,7 +3755,11 @@ test('供应商目录产能足以覆盖十集 TV 的外包需求（52 周窗口�
   const blueprint = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
   const demand = new Map()
   for (const item of blueprint.episode.filter((entry) => entry.outsourceable)) {
-    demand.set(item.ability, (demand.get(item.ability) ?? 0) + item.work_total * blueprint.episode_count)
+    // §14.20：旧 postproduction 按 key 拆分；可外包项中 sound_control 属于声音。
+    const ability = item.ability === 'postproduction'
+      ? (item.key.startsWith('sound') ? 'sound' : 'photography')
+      : ({ drawing: 'original_art', management: 'coordination' }[item.ability] ?? item.ability)
+    demand.set(ability, (demand.get(ability) ?? 0) + item.work_total * blueprint.episode_count)
   }
   const state = ok('initialize', { seed: 7 }).state
   const weeklyCap = new Map()
@@ -3852,7 +3856,8 @@ test('sign_outsourcing：产能是供应商级共享池，排满后拒绝', () =
   const work = state.works[0]
   const art = work.episodes[0].stages.find((stage) => stage.key === 'art_visual')
   art.items.push({
-    id: 'work_01.ep01.background_b', key: 'background_b', ability: 'drawing', work_total: 100, work_done: 0,
+    id: 'work_01.ep01.background_b', key: 'background_b', ability: 'original_art', secondary_ability: 'photography',
+    polish_work_done: 0, polish_weeks: 0, work_total: 100, work_done: 0,
     deliver_at: 1000, deps: ['work_01.ep01.storyboard'], is_gate: false, outsourceable: true,
     quality_weight_permille: 0, core_aesthetic: false,
     in_house_points: 0, in_house_ability_centi_sum: 0, external_points: 0,
@@ -4064,7 +4069,7 @@ test('供应商、合同与专业数组顺序不影响规范化哈希', () => {
     outsourceContract(state, 'contract_a', 'work_a', 60),
     outsourceContract(state, 'contract_b', 'work_b', 40)
   ]
-  state.suppliers[0].specialties = ['animation', 'drawing']
+  state.suppliers[0].specialties = ['animation', 'original_art']
   const reordered = structuredClone(state)
   reordered.suppliers.reverse()
   reordered.contracts.reverse()
@@ -4769,7 +4774,7 @@ test('M5 公司结局：空归档生成候选综合评价与核心员工终局�
   for (const member of result.team.core_members) {
     assert.deepEqual(member.works, [])
     assert.equal(member.representative_work_id, null)
-    assert.deepEqual(Object.keys(member.abilities).sort(), ['animation', 'direction', 'drawing', 'management', 'planning', 'postproduction'])
+    assert.deepEqual(Object.keys(member.abilities).sort(), ['animation', 'coordination', 'direction', 'original_art', 'photography', 'planning', 'sound'])
   }
 })
 
@@ -5605,6 +5610,7 @@ test('INV-27 监督执行产能五折，与普通成员同条件产量精确为 
     for (const ability of Object.keys(member.potential)) member.potential[ability] = 60
     const blueprint = singleItemBlueprint(1000)
     blueprint.common[0].ability = 'direction'
+    blueprint.common[0].secondary_ability = 'planning'
     state = ok('instantiate_work', {
       state, blueprint, work_id: 'work_01', duration_weeks: 26
     }).state
@@ -5675,9 +5681,9 @@ function stateWithTransferCandidate(role, direction, management) {
   candidate.name = '转任监督'
   candidate.role = role
   candidate.abilities.direction = direction
-  candidate.abilities.management = management
+  candidate.abilities.coordination = management
   candidate.potential.direction = Math.max(candidate.potential.direction, direction)
-  candidate.potential.management = Math.max(candidate.potential.management, management)
+  candidate.potential.coordination = Math.max(candidate.potential.coordination, management)
   candidate.assignment_work_id = null
   candidate.last_participation = null
   state.staff.push(candidate)
@@ -5708,14 +5714,14 @@ test('D-03：任职后能力下降不撤销监督资格，基础监督职业仍�
   state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: null }).state
   const transfer = state.staff.find((member) => member.id === 'staff_transfer')
   transfer.abilities.direction = 0
-  transfer.abilities.management = 0
+  transfer.abilities.coordination = 0
   const advanced = ok('advance_week', { state })
   assert.equal(supervisorOf(advanced.state, 'work_01'), 'staff_transfer')
 
   let initial = ok('initialize', { seed: 7 }).state
   const director = initial.staff.find((member) => member.id === 'staff_dir')
   director.abilities.direction = 0
-  director.abilities.management = 0
+  director.abilities.coordination = 0
   const natural = ok('start_work', { state: initial, offer_id: 'offer_01', mode: 'contract' }).state
   assert.equal(supervisorOf(natural, 'work_01'), 'staff_dir')
 })
@@ -5725,7 +5731,7 @@ test('D-03：在任转任监督能力下降后仍按监督身份执行团队与�
     let state = stateWithTransferCandidate('脚本', 70, 70)
     state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: null }).state
     state.staff.find((member) => member.id === 'staff_transfer').abilities.direction = 0
-    state.staff.find((member) => member.id === 'staff_transfer').abilities.management = 0
+    state.staff.find((member) => member.id === 'staff_transfer').abilities.coordination = 0
     return state
   }
   const points = (result) => result.report.works[0].items.reduce((sum, item) => sum + item.points, 0)
@@ -5915,10 +5921,10 @@ test('scout 定向：role 与 focus_ability 的强制职业与 oracle 一致', (
   const state = ok('initialize', { seed: 42 }).state
   const byRole = ok('scout', { state, role: '脚本' })
   assert.deepEqual(byRole.state.recruitment.pool, oracleScout(scoutCtx(state, { role: '脚本' }), state.recruitment.pool).pool)
-  const byFocus = ok('scout', { state, focus_ability: 'drawing' })
-  assert.deepEqual(byFocus.state.recruitment.pool, oracleScout(scoutCtx(state, { focus_ability: 'drawing' }), state.recruitment.pool).pool)
+  const byFocus = ok('scout', { state, focus_ability: 'original_art' })
+  assert.deepEqual(byFocus.state.recruitment.pool, oracleScout(scoutCtx(state, { focus_ability: 'original_art' }), state.recruitment.pool).pool)
   assert.equal(byFocus.state.recruitment.pool.at(-1).staff.role, '作画')
-  assert.equal(call('scout', { state, role: '作画', focus_ability: 'drawing' }).error.code, 'INVALID_INPUT')
+  assert.equal(call('scout', { state, role: '作画', focus_ability: 'original_art' }).error.code, 'INVALID_INPUT')
   assert.equal(call('scout', { state, role: 'nope' }).error.code, 'INVALID_INPUT')
   assert.equal(call('scout', { state, focus_ability: 'nope' }).error.code, 'INVALID_INPUT')
   assert.equal(call('scout', { state, focus_ability: 'animation' }).error.code, 'INVALID_INPUT')
@@ -6000,8 +6006,8 @@ test('临时候选：能力按声望档、单点补位、周薪 1.2 倍与两周
     state.company.reputation = reputation
     const card = refreshTemporary(state.recruitment.pool, 42, 0, reputation)
       .find((candidate) => candidate.origin === 'temporary')
-    const primaryAbility = { 作画: 'drawing', 演出: 'direction', 脚本: 'planning', 摄影: 'postproduction',
-      监督: 'direction', 音乐: 'postproduction', 声优: 'postproduction', 美术: 'drawing' }[card.staff.role]
+    const primaryAbility = { 作画: 'original_art', 演出: 'direction', 脚本: 'planning', 摄影: 'photography',
+      监督: 'direction', 音乐: 'sound', 声优: 'sound', 美术: 'original_art' }[card.staff.role]
     const primary = card.staff.abilities[primaryAbility]
     assert.ok(primary >= low && primary <= high, `声望 ${reputation} 主能力应在 ${low}–${high}：${primary}`)
     for (const [ability, value] of Object.entries(card.staff.abilities)) {
@@ -6011,7 +6017,7 @@ test('临时候选：能力按声望档、单点补位、周薪 1.2 倍与两周
     assert.equal(card.staff.weekly_salary, Math.floor((20000 + primary * 300) * 1.2))
     assert.equal(card.staff.signing_fee, card.staff.weekly_salary * 2)
     assert.equal(card.staff.employment, 'temporary')
-    assert.deepEqual(Object.values(card.staff.experience), [0, 0, 0, 0, 0, 0])
+    assert.deepEqual(Object.values(card.staff.experience), [0, 0, 0, 0, 0, 0, 0])
   }
 })
 
@@ -6868,12 +6874,12 @@ test('validate：槽位超 4 与生命周期快照篡改被拒绝', () => {
 })
 
 const tvOutsourceSuppliers = [
-  { key: 'key_animation', ability: 'drawing', points: 220 },
+  { key: 'key_animation', ability: 'original_art', points: 220 },
   { key: 'inbetween', ability: 'animation', points: 650 },
-  { key: 'background', ability: 'drawing', points: 300 },
-  { key: 'coloring', ability: 'drawing', points: 230 },
+  { key: 'background', ability: 'original_art', points: 300 },
+  { key: 'coloring', ability: 'original_art', points: 230 },
   { key: 'editing', ability: 'direction', points: 20 },
-  { key: 'sound_control', ability: 'postproduction', points: 100 }
+  { key: 'sound_control', ability: 'sound', points: 100 }
 ]
 
 function itemDelivered(item) {
@@ -7176,11 +7182,11 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   assert.equal(first.diagnostics.settlement_path, 'automatic_deadline', detail)
   assert.equal(first.diagnostics.failed_contracts, 0, detail)
   assert.equal(first.diagnostics.contracts, 55, detail)
-  assert.equal(first.diagnostics.outsourcePoints, 12968, detail)
-  assert.equal(first.diagnostics.outsourceSpend, 51872000, detail)
-  assert.equal(first.diagnostics.inhousePoints, 12832, detail)
+  assert.equal(first.diagnostics.outsourcePoints, 12991, detail)
+  assert.equal(first.diagnostics.outsourceSpend, 51964000, detail)
+  assert.equal(first.diagnostics.inhousePoints, 12809, detail)
   assert.equal(first.diagnostics.inhouseCorePoints, 10600, detail)
-  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2232, detail)
+  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2209, detail)
   assert.equal(first.diagnostics.delivered_contracts, null, detail)
   assert.equal(first.diagnostics.contract_work_total, first.diagnostics.outsourcePoints, detail)
   assert.equal(first.diagnostics.contract_work_done, first.diagnostics.outsourcePoints, detail)
@@ -7254,14 +7260,14 @@ test('M2 出口：固定 seed 真实推进十二集 TV-medium 并贯通事件、
   assert.equal(first.diagnostics.contracts, 68, detail)
   assert.equal(first.diagnostics.delivered_contracts, 68, detail)
   // M5 成长与外包封顶重分配基线：总工作量不变，外包合同少 7 点。
-  assert.equal(first.diagnostics.contract_work_total, 15992, detail)
-  assert.equal(first.diagnostics.contract_work_done, 15992, detail)
-  assert.equal(first.diagnostics.inhousePoints, 14008, detail)
+  assert.equal(first.diagnostics.contract_work_total, 15998, detail)
+  assert.equal(first.diagnostics.contract_work_done, 15998, detail)
+  assert.equal(first.diagnostics.inhousePoints, 14002, detail)
   assert.equal(first.diagnostics.inhouseCorePoints, 11760, detail)
-  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2248, detail)
-  assert.equal(first.diagnostics.outsourcePoints, 15992, detail)
-  assert.equal(first.diagnostics.outsourceSpend, 63968000, detail)
-  assert.equal(first.diagnostics.quality_mean, 53, detail)
+  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2242, detail)
+  assert.equal(first.diagnostics.outsourcePoints, 15998, detail)
+  assert.equal(first.diagnostics.outsourceSpend, 63992000, detail)
+  assert.equal(first.diagnostics.quality_mean, 54, detail)
   assert.equal(first.diagnostics.quality_score, 65, detail)
   assert.equal(first.diagnostics.rating, 'B', detail)
   assert.equal(first.diagnostics.temporaryIds.length, 1, detail)
@@ -7840,4 +7846,112 @@ test('设施扩建：升级不打断项目，新维护费从下次周结算起�
   assert.equal(blocked.error.code, 'CAPACITY_EXCEEDED')
   assert.equal('state' in blocked, false)
   assert.equal(ok('hash_state', { state: overCapacity }).hash, before)
+})
+
+// ==================== #171 七维员工迁移（M0 §14.20） ====================
+
+const SEVEN_ABILITIES = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination']
+const LEGACY_OF = { original_art: 'drawing', coordination: 'management', photography: 'postproduction', sound: 'postproduction' }
+
+function toLegacyAbilityObject(values) {
+  const out = {}
+  for (const name of SEVEN_ABILITIES) {
+    const legacy = LEGACY_OF[name] ?? name
+    // postproduction 在旧六维里只有一个键：摄影/声音同值，取摄影值即可。
+    if (legacy === 'postproduction' && name === 'sound') continue
+    out[legacy] = values[name]
+  }
+  return out
+}
+
+function toLegacyStaff(member) {
+  member.abilities = toLegacyAbilityObject(member.abilities)
+  member.experience = toLegacyAbilityObject(member.experience)
+  member.potential = toLegacyAbilityObject(member.potential)
+  const revealed = {}
+  for (const name of SEVEN_ABILITIES) {
+    const legacy = LEGACY_OF[name] ?? name
+    if (legacy === 'postproduction' && name === 'sound') continue
+    revealed[legacy] = member.revealed_potential[name]
+  }
+  member.revealed_potential = revealed
+  delete member.release_after_week
+  return member
+}
+
+test('DEC-STAFF-012：旧六维存档与旧蓝图按当前严格 Schema 拒绝，不静默迁移', () => {
+  const modern = ok('initialize', { seed: 42 }).state
+  const legacy = structuredClone(modern)
+  const toLegacy = (scores) => {
+    const out = {}
+    for (const name of SEVEN_ABILITIES) {
+      const legacyName = LEGACY_OF[name] ?? name
+      if (legacyName === 'postproduction' && name === 'sound') continue
+      out[legacyName] = scores[name]
+    }
+    return out
+  }
+  for (const member of legacy.staff) {
+    member.abilities = toLegacy(member.abilities)
+    member.experience = toLegacy(member.experience)
+    member.potential = toLegacy(member.potential)
+    member.revealed_potential = toLegacy(member.revealed_potential)
+    delete member.release_after_week
+  }
+  const stored = call('advance_week', { state: legacy })
+  assert.equal(stored.error?.code, 'INVALID_INPUT')
+  assert.equal('state' in stored, false)
+
+  const blueprint = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
+  for (const item of [...blueprint.common, ...blueprint.episode]) {
+    delete item.secondary_ability
+    delete item.polish_work_done
+    delete item.polish_weeks
+  }
+  const created = call('instantiate_work', { state: modern, blueprint, work_id: 'work_legacy', duration_weeks: 52 })
+  assert.equal(created.error?.code, 'INVALID_INPUT')
+  assert.equal('state' in created, false)
+})
+
+test('INV-31：主辅能力、打磨字段与撤回计划的非法形状被拒绝', () => {
+  const base = ok('instantiate_work', {
+    state: ok('initialize', { seed: 7 }).state,
+    blueprint: JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8')),
+    work_id: 'work_inv31',
+    duration_weeks: 52,
+  }).state
+
+  const expectInvalid = (mutate, pattern) => {
+    const state = structuredClone(base)
+    mutate(state)
+    const result = call('validate_state', { state })
+    assert.equal(result.error?.code, 'INVALID_STATE')
+    assert.match(result.error.message, pattern)
+  }
+
+  expectInvalid((state) => {
+    const item = state.works[0].common.items[0]
+    item.secondary_ability = item.ability
+  }, /辅能力不得等于主能力/)
+
+  expectInvalid((state) => {
+    const item = state.works[0].common.items[0]
+    item.secondary_ability = 'drawing'
+  }, /secondary_ability 非法/)
+
+  expectInvalid((state) => {
+    const item = state.works[0].common.items[0]
+    item.polish_work_done = 1
+  }, /polish 必须为 0/)
+
+  expectInvalid((state) => {
+    const idle = state.staff.find((member) => member.assignment_work_id === null)
+    assert.ok(idle, '夹具必须有未分配员工')
+    idle.release_after_week = state.company.week
+  }, /release_after_week 非空时必须有项目归属/)
+
+  expectInvalid((state) => {
+    state.staff[0].employment = 'temporary'
+    state.staff[0].release_after_week = state.company.week
+  }, /非核心员工不得设置 release_after_week/)
 })

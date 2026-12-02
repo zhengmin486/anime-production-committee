@@ -13,7 +13,8 @@ const STAGES = [
   'photography_editing',
   'sound_delivery',
 ]
-const ABILITIES = ['planning', 'direction', 'drawing', 'animation', 'management', 'postproduction']
+// M0 §14.20 / DEC-STAFF-011：七维能力。
+const ABILITIES = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination']
 const SCALES = ['ova', 'short', 'tv', 'movie']
 const EPISODE_RANGE = { ova: [1, 1], short: [1, 3], tv: [1, 13], movie: [1, 1] }
 const KEY = /^[a-z][a-z0-9_]{1,39}$/
@@ -54,6 +55,27 @@ if (range && (doc.episode_count < range[0] || doc.episode_count > range[1])) {
   warn('root.episode_count', `${doc.scale} 的常见集数是 ${range[0]}–${range[1]}，当前 ${doc.episode_count}`)
 }
 
+
+const checkAbilityPair = (where, item) => {
+  if (!ABILITIES.includes(item.ability)) fail(where, `ability 必须是 ${ABILITIES.join('/')}`)
+  if (!Object.prototype.hasOwnProperty.call(item, 'secondary_ability')) {
+    fail(where, 'secondary_ability 必须显式声明（无合理辅助能力时为 null）')
+    return
+  }
+  if (item.secondary_ability !== null) {
+    if (!ABILITIES.includes(item.secondary_ability)) {
+      fail(where, `secondary_ability 必须是 ${ABILITIES.join('/')} 或 null`)
+    } else if (item.secondary_ability === item.ability) {
+      fail(where, 'secondary_ability 不得与 ability 相同')
+    }
+  }
+  for (const key of ['polish_work_done', 'polish_weeks']) {
+    if (item[key] !== undefined && (!isInt(item[key]) || item[key] < 0)) {
+      fail(where, `${key} 必须是非负整数`)
+    }
+  }
+}
+
 // ---------- 条目 ----------
 const common = new Map()
 for (const [i, item] of doc.common.entries()) {
@@ -61,7 +83,7 @@ for (const [i, item] of doc.common.entries()) {
   if (!isText(item.key) || !KEY.test(item.key)) fail(where, 'key 必须是小写 snake_case')
   if (common.has(item.key)) fail(where, `key 重复: ${item.key}`)
   if (!isText(item.name)) fail(where, 'name 必须是非空字符串')
-  if (!ABILITIES.includes(item.ability)) fail(where, `ability 必须是 ${ABILITIES.join('/')}`)
+  checkAbilityPair(where, item)
   if (!isInt(item.work_total) || item.work_total <= 0) fail(where, 'work_total 必须是正整数')
   if (!isInt(item.deliver_at) || item.deliver_at < 1 || item.deliver_at > 1000) {
     fail(where, 'deliver_at 必须是 1–1000 的整数（占 work_total 的千分比）')
@@ -85,7 +107,7 @@ for (const [i, item] of doc.episode.entries()) {
   if (episode.has(item.key)) fail(where, `key 重复: ${item.key}`)
   if (!STAGES.includes(item.stage)) fail(where, `stage 必须是 ${STAGES.join('/')}`)
   if (!isText(item.name)) fail(where, 'name 必须是非空字符串')
-  if (!ABILITIES.includes(item.ability)) fail(where, `ability 必须是 ${ABILITIES.join('/')}`)
+  checkAbilityPair(where, item)
   if (!isInt(item.work_total) || item.work_total <= 0) fail(where, 'work_total 必须是正整数')
   if (!isInt(item.deliver_at) || item.deliver_at < 1 || item.deliver_at > 1000) {
     fail(where, 'deliver_at 必须是 1–1000 的整数')

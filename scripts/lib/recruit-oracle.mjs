@@ -20,23 +20,25 @@ import { Stream, hashText, draw, drawBelow } from './coordinate-random.mjs'
 
 export { Stream, hashText, draw, drawBelow }
 
+// M0 §14.20 / DEC-STAFF-011：员工能力固定七维。
 export const ABILITIES = Object.freeze([
-  'planning', 'direction', 'drawing', 'animation', 'management', 'postproduction',
+  'planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination',
 ])
 
 // DEC-STAFF-006 八职业。主能力映射为提案（最终映射表由员工/制作模块细化）。
 export const PROFESSIONS = Object.freeze([
   '作画', '演出', '脚本', '摄影', '监督', '音乐', '声优', '美术',
 ])
+// §14.20：旧 postproduction 职业拆分为摄影/声音（音乐、声优→声音）。
 export const PROFESSION_ABILITY = Object.freeze({
-  '作画': 'drawing',
+  '作画': 'original_art',
   '演出': 'direction',
   '脚本': 'planning',
-  '摄影': 'postproduction',
+  '摄影': 'photography',
   '监督': 'direction',
-  '音乐': 'postproduction',
-  '声优': 'postproduction',
-  '美术': 'drawing',
+  '音乐': 'sound',
+  '声优': 'sound',
+  '美术': 'original_art',
 })
 
 // DEC-STAFF-007 八个特性原型（标签占位，效果不在本模块范围）。
@@ -129,7 +131,8 @@ export function generateCandidate(seed, week, index, opts = {}) {
     potential: toAbilityObject(potentialValues),
     revealed_potential: toAbilityObject(ABILITIES.map(() => false)),
     talent_type: TALENT_ARCHETYPES[subBelow(15, TALENT_ARCHETYPES.length)],
-    signing_fee: abilitySum * params.signing_fee_per_ability,
+    // [M7_TEMP] 七维契约下暂按六维尺度归一，避免招聘经济因多一维整体上涨。
+    signing_fee: Math.floor(abilitySum * params.signing_fee_per_ability * 6 / 7),
     weekly_salary: params.salary_base + primary * params.salary_per_primary,
     fatigue: 0,
     morale: 60,
@@ -137,6 +140,7 @@ export function generateCandidate(seed, week, index, opts = {}) {
     assignment_work_id: null,
     last_participation: null,
     temporary_contract: null,
+    release_after_week: null,
   }
   return { staff, tier }
 }

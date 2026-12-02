@@ -5,7 +5,8 @@
 
 namespace apc::v4 {
 
-const std::array<const char*, kAbilityCount> kAbilities{"planning", "direction", "drawing", "animation", "management", "postproduction"};
+const std::array<const char*, kAbilityCount> kAbilities{"planning", "direction", "original_art", "animation",
+                                                        "photography", "sound", "coordination"};
 const std::array<const char*, kDimensionCount> kDimensions{"story", "direction", "drawing", "animation", "art", "sound"};
 const std::array<const char*, kStageCount> kStages{"content_design", "storyboard_key_animation", "animation", "art_visual", "photography_editing", "sound_delivery"};
 
@@ -219,7 +220,8 @@ void to_json(Json& j, const Staff& value) {
              {"departure_warning", value.departure_warning},
              {"assignment_work_id", value.assignment_work_id ? Json(*value.assignment_work_id) : Json(nullptr)},
              {"last_participation", last},
-             {"temporary_contract", value.temporary_contract}};
+             {"temporary_contract", value.temporary_contract},
+             {"release_after_week", value.release_after_week ? Json(*value.release_after_week) : Json(nullptr)}};
 }
 
 void from_json(const Json& j, Staff& value) {
@@ -249,6 +251,11 @@ void from_json(const Json& j, Staff& value) {
         value.last_participation.reset();
     }
     value.temporary_contract = j.value("temporary_contract", Json(nullptr));
+    if (j.contains("release_after_week") && j.at("release_after_week").is_number_integer()) {
+        value.release_after_week = j.at("release_after_week").get<int>();
+    } else {
+        value.release_after_week.reset();
+    }
 }
 
 // ---------------- WorkItem ----------------
@@ -256,8 +263,11 @@ void to_json(Json& j, const WorkItem& value) {
     j = Json{{"id", value.id},
              {"key", value.key},
              {"ability", value.ability},
+             {"secondary_ability", value.secondary_ability ? Json(*value.secondary_ability) : Json(nullptr)},
              {"work_total", value.work_total},
              {"work_done", value.work_done},
+             {"polish_work_done", value.polish_work_done},
+             {"polish_weeks", value.polish_weeks},
              {"deliver_at", value.deliver_at},
              {"deps", value.deps},
              {"is_gate", value.is_gate},
@@ -277,8 +287,15 @@ void from_json(const Json& j, WorkItem& value) {
     value.id = j.at("id").get<std::string>();
     value.key = j.at("key").get<std::string>();
     value.ability = j.at("ability").get<std::string>();
+    if (j.contains("secondary_ability") && j.at("secondary_ability").is_string()) {
+        value.secondary_ability = j.at("secondary_ability").get<std::string>();
+    } else {
+        value.secondary_ability.reset();
+    }
     value.work_total = j.at("work_total").get<int>();
     value.work_done = j.at("work_done").get<int>();
+    value.polish_work_done = j.value("polish_work_done", 0);
+    value.polish_weeks = j.value("polish_weeks", 0);
     value.deliver_at = j.at("deliver_at").get<int>();
     value.deps = strings_from_json(j.at("deps"));
     value.is_gate = j.at("is_gate").get<bool>();

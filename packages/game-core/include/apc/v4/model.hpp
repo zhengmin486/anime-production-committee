@@ -27,19 +27,20 @@ using Json = nlohmann::json;
 
 inline constexpr int kContractVersion = 4;
 inline constexpr int kMaxWeek = 520;
-inline constexpr int kAbilityCount = 6;
+// M0 §14.20 / DEC-STAFF-011：员工能力固定七维。
+inline constexpr int kAbilityCount = 7;
 inline constexpr int kDimensionCount = 6;
 inline constexpr int kStageCount = 6;
 inline constexpr int kFacilityExpansionMaxLevel = 6;
 
-// 能力顺序与 game_rules 一致：planning/direction/drawing/animation/management/postproduction
+// 七维能力顺序（M0 §14.20）：planning/direction/original_art/animation/photography/sound/coordination
 extern const std::array<const char*, kAbilityCount> kAbilities;
-// 质量维度：story/direction/drawing/animation/art/sound
+// 质量维度：story/direction/drawing/animation/art/sound（作品质量，不是员工能力）
 extern const std::array<const char*, kDimensionCount> kDimensions;
 // 单集六阶段（顺序固定，不可换序）
 extern const std::array<const char*, kStageCount> kStages;
 
-int ability_index(const std::string& name);       // -1 表示未知
+int ability_index(const std::string& name);       // -1 表示未知；DEC-STAFF-012：只接受七维正式名
 int dimension_index(const std::string& name);
 int stage_index(const std::string& key);
 
@@ -96,6 +97,9 @@ struct Staff {
     std::optional<std::string> assignment_work_id;
     std::optional<Participation> last_participation;
     Json temporary_contract = nullptr;   // M2：临时合同，M1 不参与规则
+    // M0 §14.20：已确认的周末撤回计划；null 表示未设置。
+    // 仅核心员工可设置，非空时必须等于当前公司周且仍有项目归属。
+    std::optional<int> release_after_week;
 };
 
 struct Quality {
@@ -105,10 +109,15 @@ struct Quality {
 struct WorkItem {
     std::string id;
     std::string key;
-    std::string ability;
+    std::string ability;                  // 主能力（七维之一）
+    // M0 §14.20：主辅能力；无合理辅助能力时为 null，且不得与主能力相同。
+    std::optional<std::string> secondary_ability;
     int work_total = 0;
     int work_done = 0;
     int deliver_at = 1000;
+    // M0 §14.20：完成 100% 后的额外有效打磨投入与有效打磨周数（不改变正常完成语义）。
+    int polish_work_done = 0;
+    int polish_weeks = 0;
     std::vector<std::string> deps;
     bool is_gate = false;
     bool outsourceable = false;

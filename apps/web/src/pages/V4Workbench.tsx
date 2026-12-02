@@ -13,7 +13,7 @@ const windowLabel: Record<V4PartnershipChannel, string> = {
   domestic_streaming: '国内流媒体', overseas: '海外', merchandise: '衍生品', music: '音乐', tv: '电视', bd_dvd: 'BD/DVD', publishing: '出版',
 }
 const abilityLabel: Record<string, string> = {
-  planning: '企划', direction: '演出', drawing: '作画', animation: '动画', management: '管理', postproduction: '后期',
+  planning: '企划', direction: '演出', original_art: '原画', animation: '动画', photography: '摄影', sound: '声音', coordination: '统筹',
 }
 const workStatus: Record<string, string> = { producing: '制作中', delivering: '待结清', delivered: '已交付', aborted: '已中止' }
 const endReasonLabel: Record<V4CompanyResult['reason'], string> = { voluntary: '主动结束', time_limit: '十年期满', bankrupt: '破产清算' }

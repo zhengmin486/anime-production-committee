@@ -12,7 +12,7 @@ superseded_by: []
 # 员工系统正式设计基线（2026-12-02）
 
 > **状态：负责人已确认的目标玩法规则；本文件与 DECISION_LOG.md、M0 契约修订共同生效。**
-> **实现状态：目标规则已冻结，七维 Schema、运行时公式、内容与 UI 迁移尚未完成；不得把设计生效写成代码已实现。**
+> **实现状态（2026-12-02 阶段四第一块）：** 目标规则已冻结；Runtime 已完成七维 Staff/招聘池/临时候选/离岗快照 Schema、WorkItem `secondary_ability`/`polish_work_done`/`polish_weeks` 字段、严格 INV-31 校验与两份 TV 蓝图迁移。按 [DEC-STAFF-012](DECISION_STAFF_012_NO_LEGACY_SAVE_COMPATIBILITY.md)，七维是唯一存档格式，**不维护旧六维存档兼容**；旧格式按当前严格 Schema 拒绝，不做迁移、不补默认。监督资格矩阵、综合 S 的运行时消费、成长公式、质量打磨、自动流转、前端 UI 与完整 Archive/TS 回归仍未完成；不得把 Schema 落地写成全部规则已实现。
 > 关联议题：[#171 员工系统重构](https://github.com/zhengmin486/anime-production-committee/issues/171)；前序讨论：[成长讨论归档](../archive/reviews/STAFF_GROWTH_DESIGN_DISCUSSION_2026-12-02.md)、[长期价值与招聘讨论归档](../archive/reviews/STAFF_LONG_TERM_VALUE_AND_RECRUITMENT_DESIGN_DISCUSSION_2026-12-02.md)。
 > 现实制作依据：东映动画[制作工程与职种说明](https://recruit.toei-anim.co.jp/recruit_grad/production/)、JAniCA[制作工作流资料](https://www.bunka.go.jp/seisaku/bunkashingikai/kondankaito/media_art/pdf/2_doc04-1.pdf)、日本中小企业厅[动画制作业界结构与交易](https://www.chusho.meti.go.jp/keiei/torihiki/2013/130426animehonnbun.pdf)、万代南梦宫影像制作[制作进行工作说明](https://www.bnfw.co.jp/recruit/jobs/making/)。
 
@@ -332,12 +332,14 @@ S **不参与普通工作项的产能、质量、经验计算**。普通工作�
 - 旧质量展示六维与七维员工能力分离，不能把二者混为一套字段。
 - 四名初始员工继续按 #171 原边界暂缓设计；新员工内容需在本规则与迁移契约落地后另行设计。
 
-## 14. 七维字段与旧 V4 存档迁移原则
+## 14. 七维字段与存档格式（DEC-STAFF-012 已撤销旧档迁移要求）
 
 七维目标字段：
 `planning, direction, original_art, animation, photography, sound, coordination`。
 
-旧六维到七维的确定性迁移：
+**当前版本以七维为唯一存档格式。** [DEC-STAFF-012](DECISION_STAFF_012_NO_LEGACY_SAVE_COMPATIBILITY.md) 已确认：项目不存在需要继续维护的真实历史存档，不再新增旧六维能力键迁移、旧职业英文别名映射、旧 Archive/历史团队快照迁移或旧快照七维汇总重算逻辑；当前格式之外的存档按严格 Schema 拒绝，不猜测、不补默认、不静默修复。
+
+以下旧六维映射仅作为**历史设计语义记录**保留，用于追溯与内容核对，不构成当前版本必须支持的迁移承诺：
 - `planning` → `planning`
 - `direction` → `direction`
 - `drawing` → `original_art`
@@ -345,11 +347,11 @@ S **不参与普通工作项的产能、质量、经验计算**。普通工作�
 - `management` → `coordination`
 - `postproduction` → `photography` 与 `sound` 同值初始化
 
-最后一项是有意的中性兼容策略：旧数据只记录“后期”综合能力，无法真实推导摄影与声音各自强弱；复制旧值到两个新维度可保留历史综合能力，不伪造差异。此后两维分别成长。旧 potential/revealed_potential 按相同映射迁移；旧 Archive/离岗快照同样迁移七维能力。历史作品质量、已结算贡献和评级不重算。
+最后一项是历史上的中性兼容说明：旧数据只记录“后期”综合能力，无法真实推导摄影与声音各自强弱。当前版本不执行该迁移；新存档必须直接写七维。
 
-旧 WorkItem 的单一 ability 按工作项语义映射为主能力，并补充辅能力：planning→企划、direction→演出、drawing→原画、animation→动画、management→统筹；postproduction 按工作项 key/阶段拆分，画面合成/特效/剪辑映射摄影，配音/音乐/音响映射声音，无法拆分的混合旧项以摄影为主、声音为辅。能从蓝图阶段/工作项 key 唯一判断时按本文件映射表处理。对无法可靠识别的历史工作项，保留旧主能力对应的新维度，辅能力置空，不反向重算已发生质量或产能。新蓝图工作项必须明确主辅能力。
+旧 WorkItem 的单一 ability 在主辅能力落地时按工作项语义映射：planning→企划、direction→演出、drawing→原画、animation→动画、management→统筹；postproduction 按工作项 key/阶段拆分，画面合成/特效/剪辑映射摄影，配音/音乐/音响映射声音。该映射用于本轮蓝图内容迁移，不作为运行时旧档兼容层。新蓝图工作项必须显式声明主辅能力（无合理辅助时为 null），缺失字段由校验器拒绝。
 
-迁移覆盖 Staff 名册、Recruitment.pool/free_pool、temporary_candidates、Project.contributor_snapshots、Archive.team；迁移后仍执行严格字段校验。不得把缺失历史事实猜成新的职业、能力、潜力或贡献。
+存档范围：Staff 名册、Recruitment.pool/free_pool、temporary_candidates、Project.contributor_snapshots、Archive.team 全部只接受七维；旧六维字段、旧能力别名、缺 `release_after_week` / `secondary_ability` / `polish_*` 的载荷按坏档拒绝，不静默修复。
 
 ## 15. 现实参考与设计取舍
 

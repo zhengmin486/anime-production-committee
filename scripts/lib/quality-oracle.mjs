@@ -15,12 +15,13 @@
 //   in_house_ability_centi_sum / external_points / external_quality_milli_sum / external_min_quality
 
 export const ABILITIES = Object.freeze([
-  'planning', 'direction', 'drawing', 'animation', 'management', 'postproduction',
+  'planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination',
 ])
 
 const floorDiv = (a, b) => Math.floor(a / b)
 
-// 工序有效能力 S_eff：floor((85×主能力 + 3×Σ其余五维)/100)，输入为整数分，输出 centi。
+// 工序有效能力 S_eff：floor((85×主能力 + 15×Σ其余维度/(N-1))/100)，输入为整数分，输出 centi。
+// 六维时代等价于 (85×主能力 + 3×Σ其余五维)/100；七维下保持其他维度总权重 15%。
 export function effectiveAbilityCenti(staff, ability) {
   const primary = (staff.abilities[ability] ?? 0) * 100
   let otherSum = 0
@@ -28,20 +29,20 @@ export function effectiveAbilityCenti(staff, ability) {
     if (name === ability) continue
     otherSum += (staff.abilities[name] ?? 0) * 100
   }
-  return floorDiv(85 * primary + 3 * otherSum, 100)
+  return floorDiv(85 * primary + otherSum * 15 / (ABILITIES.length - 1), 100)
 }
 
 // 监督能力 S_sup：天然监督系 70/30，转任系 50/25/25。
 export function supervisorAbilityCenti(staff) {
   const direction = staff.abilities.direction ?? 0
-  const management = staff.abilities.management ?? 0
+  const management = staff.abilities.coordination ?? 0
   if (staff.role === '监督' || staff.role === '演出' || staff.role === 'director') {
     return 70 * direction + 30 * management
   }
   const primaryAbility =
     ['作画', 'key_animator', 'animator', 'animation_director'].includes(staff.role) ? 'drawing'
       : ['脚本', 'scriptwriter'].includes(staff.role) ? 'planning'
-        : 'drawing'
+        : 'original_art'
   return 50 * direction + 25 * management + 25 * (staff.abilities[primaryAbility] ?? 0)
 }
 
