@@ -4743,10 +4743,10 @@ std::string initialize(const std::string& input) {
             member.morale = 80;
             return member;
         };
-        state.staff.push_back(make_staff("staff_dir", "林监督", "director", {60, 80, 45, 40, 40, 40, 70}, 238000));
-        state.staff.push_back(make_staff("staff_ka", "陈原画", "key_animator", {45, 55, 85, 60, 45, 45, 40}, 208000));
-        state.staff.push_back(make_staff("staff_anim", "许动画", "animator", {40, 45, 60, 75, 50, 50, 40}, 170000));
-        state.staff.push_back(make_staff("staff_post", "周摄影", "postproduction", {40, 45, 50, 50, 70, 70, 45}, 170000));
+        state.staff.push_back(make_staff("staff_dir", "林监督", "监督", {60, 80, 45, 40, 40, 40, 70}, 238000));
+        state.staff.push_back(make_staff("staff_ka", "陈原画", "作画", {45, 55, 85, 60, 45, 45, 40}, 208000));
+        state.staff.push_back(make_staff("staff_anim", "许动画", "演出", {40, 45, 60, 75, 50, 50, 40}, 170000));
+        state.staff.push_back(make_staff("staff_post", "周摄影", "摄影", {40, 45, 50, 50, 70, 70, 45}, 170000));
 
         state.suppliers = initial_suppliers();
         state.partners = Json::array({make_partner("partner_tv", "东都电视台", "tv", "tv", 65),
