@@ -159,7 +159,7 @@ const leakedCommands = documentedNotExported.filter((name) => typeof core[name] 
 if (missingExports.length) fail(`核心缺少已登记入口：${missingExports.join(', ')}`)
 if (leakedCommands.length) fail(`M0 §5 未实现命令已出现入口，请同步数据字典 §4：${leakedCommands.join(', ')}`)
 const expectedCommandCount = shape.commands.documented_total
-if (expectedCommandCount !== 24) fail('M0 §5 当前冻结命令总数必须为 24')
+if (expectedCommandCount !== 25) fail('M0 §5 当前冻结命令总数必须为 25')
 if (shape.commands.documented_total !== shape.commands.documented.length) fail('M0 §5 命令总数与命令清单不一致')
 if (new Set(shape.commands.documented).size !== shape.commands.documented.length) fail('M0 §5 命令清单存在重复项')
 if (shape.commands.positions.view_event !== 22 || shape.commands.positions.lock_offer !== 23 ||
