@@ -39,6 +39,16 @@ superseded_by: []
 - 本次只修正既有测试预期与撤回状态断言，不新增测试断言：原生 C++ 协力经验预期同步为当前实现值；JS 撤回测试直接核对空闲归属值。
 - PR #200 已于 2026-12-03 合并（合并提交 `5b0613c7f248ef878bd7c2fd22deef8103fee306`）。同步最新 main 后本次未重新运行全量测试；此前验证记录不作为本次合并后的新验证。主辅产能/质量的完整标定、高规格排产工期与最终质量平衡仍留待 #171/#182 与 M7 后续验收。
 
+## 议题 #8：续作商业基础继承与 M7 场景输入包（2026-12-03，分支待验收）
+
+- 按 GAME_RULES「前作积累与续作系数」与 DEC-SERIES-001 落地续作继承：前作 BD 兑现率分档（300/550/750/900‰）→ 最近三部按 600/300/100 加权 → 五档系数 880/1000/1080/1180/1300‰，题材变更降一档且下限 -1；**只继承商业/受众基础，质量与评级仍由本作独立计算**，分支关系不改写历史 Archive 记录。
+- 同一套档位逻辑三侧同表：C++ `runtime.cpp`、TS 只读投影 `apps/web/src/types/gameV4.ts`、测试 oracle `scripts/lib/series-oracle.mjs`，原生用例另按冻结口径独立重写；`archive.works[].channel_breakdown[].series_factor` 为可选字段，整组存在或整体缺省，INV-22 只对已带该字段的记录重算核对，旧档按 1000‰ 中性处理且不迁移。
+- 参数候选区间登记在 [NUMERICAL_PARAMETERS_CATALOG.md §17.2.1](../canon/NUMERICAL_PARAMETERS_CATALOG.md)（`M7_TEMP`），改动必须同步四侧并同时通过真实 WASM 与原生验证，单侧通过不算验收。
+- M7 场景输入包按 §6.1/§6.2 登记（三条路线、四个变体、12 条固定 seed 运行、指标口径与运行前 `M7_TEMP` 区间），并硬编码 §7.5 停止线：未显式设置 `APC_M7_FULL_RUN=1` 时拒绝 >24 周运行。**本分支未启动 520 周正式模拟，未据预演结果调参**；预演暴露的多开/外包/临时席位前置与两个待裁决契约缺口见 [M7_SCENARIO_INPUT_PREP_2026-12-03.md](../evidence/M7_SCENARIO_INPUT_PREP_2026-12-03.md)。
+- 为让真实 WASM 套件可加载，按 `5b0613c` 原样恢复 `origin/main@3b79773` 在 #186 v2 导入中丢失的 oracle 导出（`generateProposal`、`weeklyProposalSlot`、`PURPOSE.proposal_gen`、`reputationTier`）；只恢复导出契约，不改公式与随机坐标。`python scripts/check_docs.py` 仍因 `docs/` 根的两个 #186 文档失败，属 main 侧遗留，未在本分支改动。
+- 本轮验证（合并 `origin/main@3b79773` 后重跑）：真实 v4 WASM **311/311**、v4 契约审计通过、Archive 前端单元 **423/423**、类型检查通过、市场/招聘/供应商/机会 oracle **51/51**、M7 场景用例 **5/5**、原生 **122/125**。原生 3 例失败为 `INV-22 archive.works[].costs.distribution 与流水不一致`，在不含本分支改动的 `origin/main` 基线构建中同样失败，按现状上报不静默修改。
+- 状态：功能与证据在分支 `feat/issue8-m5-archive-20261203`，等待负责人验收；Issue #8 不因此关闭，M5 的设施效果、办公场地经济、完整声望校准、排名、竞争公司结算与终局平衡仍未收口，520 周经营路线比较与数值标定归 M7。
+
 ## WorkItem 主辅能力与 polish 字段（2026-12-02，PR #196/#200 已合并）
 
 - 按 M0 §14.20 落地 WorkItem 主辅 Schema：`ability`（主能力）、`secondary_ability`（七维或 null，不得等于主能力）、`polish_work_done`/`polish_weeks`（完成后的有效打磨投入与周数，未完成时必须为 0）。
