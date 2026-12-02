@@ -85,13 +85,18 @@ describe('v4 四场景接入', () => {
     expect(screen.queryByText(/Mock fixture|静态原型/)).not.toBeInTheDocument()
   })
 
-  it('四个主场景可点击并可用 1—4 键切换，画面中没有按钮', async () => {
+  it('四个主场景可点击并可用 1—4 键切换，画面里的可点元素都有明确去处', async () => {
     const user = userEvent.setup()
     await renderApp()
     for (const [index, name] of ['办公室', '制作现场', '会议室', '营业与发行'].entries()) {
       await user.keyboard(String(index + 1))
       expect(within(sceneNav()).getByRole('button', { name: new RegExp(name) })).toHaveAttribute('aria-current', 'page')
-      expect(within(screen.getByRole('region', { name: `${name}画面` })).queryByRole('button')).not.toBeInTheDocument()
+      const frame = within(screen.getByRole('region', { name: `${name}画面` }))
+      /* 场景允许承载可点元素（工位、热点、角色气泡），但必须是有名字的真实去处：
+         禁止纯装饰按钮，也禁止一个画面里堆超过 8 个可点元素——那说明该拆层级了。 */
+      const targets = frame.queryAllByRole('button')
+      expect(targets.length, `${name}画面的可点元素`).toBeLessThanOrEqual(8)
+      for (const target of targets) expect(target).toHaveAccessibleName(/\S/)
     }
     await openScene(user, '制作现场')
     expect(screen.getByRole('img', { name: /以办公室为蓝本的制作现场/ })).toBeVisible()
@@ -109,7 +114,7 @@ describe('v4 四场景接入', () => {
     expect(mainSource).toContain('<App />')
   })
 
-  it('全部交互集中在左侧，切换场景不推进核心周次', async () => {
+  it('动作清单聚在场景右侧，切换场景不推进核心周次', async () => {
     const user = userEvent.setup()
     await renderApp()
     const expected: Array<[string, string[]]> = [
@@ -125,7 +130,7 @@ describe('v4 四场景接入', () => {
     }
     const sidebar = sideInfo('营业与发行')
     const frame = screen.getByRole('region', { name: '营业与发行画面' })
-    expect(sidebar.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(frame.compareDocumentPosition(sidebar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByRole('button', { name: '看本周经营' })).toHaveTextContent('0')
   })
 
@@ -281,6 +286,61 @@ describe('v4 四场景接入', () => {
     expect(screen.getByRole('button', { name: '看本周经营' })).toHaveTextContent('6')
   }, 15_000)
 
+  it('助理给出本周唯一主行动，未看事件时推进按钮禁用', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    const focus = screen.getByRole('region', { name: '助理' })
+    expect(within(focus).getByRole('heading', { name: '这周没有要处理的事' })).toBeVisible()
+    const advance = within(focus).getByRole('button', { name: '推进本周' })
+    expect(advance).toBeEnabled()
+    await startFirstProject(user)
+    await openScene(user, '会议室')
+    await user.click(within(actionPanel()).getByRole('button', { name: /看本周经营/ }))
+    let drawer = screen.getByRole('dialog', { name: '本周经营' })
+    for (let week = 1; week <= 6; week += 1) {
+      await user.click(within(drawer).getByRole('button', { name: '推进一周' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: '看本周经营' })).toHaveTextContent(String(week)))
+    }
+    expect(within(focus).getByRole('heading', { name: '这周卡在一件事上' })).toBeVisible()
+    expect(within(focus).getByText('有件事等你拍板')).toBeVisible()
+    expect(within(focus).getByRole('button', { name: '推进本周' })).toBeDisabled()
+    expect(within(focus).getByRole('button', { name: '看一眼这件事' })).toBeEnabled()
+    await user.click(within(focus).getByRole('button', { name: '看一眼这件事' }))
+    await waitFor(() => expect(within(focus).getByRole('button', { name: '推进本周' })).toBeEnabled())
+    expect(within(focus).queryByRole('button', { name: '看一眼这件事' })).not.toBeInTheDocument()
+    await user.click(within(focus).getByRole('button', { name: '去处理这件事' }))
+    drawer = screen.getByRole('dialog', { name: '本周经营' })
+    expect(within(drawer).getByRole('heading', { name: /电视台探班/ })).toBeVisible()
+  }, 15_000)
+
+  it('助理把待处理事项收成一个入口，并给出直达动作', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    const assistant = screen.getByRole('region', { name: '助理' })
+    expect(within(assistant).getByRole('heading', { name: '这周没有要处理的事' })).toBeVisible()
+    expect(within(assistant).getByText('手上没有在做的片子')).toBeVisible()
+    await user.click(within(assistant).getByRole('button', { name: '去接企划' }))
+    expect(screen.getByRole('dialog', { name: '接企划' })).toBeVisible()
+    expect(screen.getByRole('region', { name: '助理' })).toBeVisible()
+  })
+
+  it('办公室画面里的人物只是布景，唯一入口贴在画框边缘', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    const frame = screen.getByRole('region', { name: '办公室画面' })
+    /* 画面里的可点对象只允许是四角读数与名册：人不可点，也不挂名牌、不进无障碍树。 */
+    expect(within(frame).getByRole('button', { name: '看公司现金' })).toBeVisible()
+    expect(within(frame).getByRole('button', { name: '看公司声望' })).toBeVisible()
+    expect(within(frame).getByRole('button', { name: '看本周经营' })).toBeVisible()
+    const roster = within(frame).getByRole('button', { name: /^员工名册 · \d+ 人$/ })
+    expect(within(frame).getAllByRole('button')).toHaveLength(4)
+    expect(within(frame).queryByRole('button', { name: /^看.+的档案$/ })).not.toBeInTheDocument()
+    expect(within(frame).queryByRole('img', { name: /看.+的档案/ })).not.toBeInTheDocument()
+    await user.click(roster)
+    const drawer = screen.getByRole('dialog', { name: '公司与人手' })
+    expect(within(drawer).getByRole('button', { name: '看这个人 陈原画' })).toBeVisible()
+  })
+
   it('低声望原创草稿由核心拒绝，显示错误且不改变经营状态', async () => {
     const user = userEvent.setup()
     await renderApp()
@@ -291,7 +351,8 @@ describe('v4 四场景接入', () => {
     await user.click(within(drawer).getByRole('button', { name: '攒出这份草稿' }))
     await waitFor(() => expect(within(drawer).getByText(/这个要求不成立：声望不足，无法创建原创草稿/)).toBeVisible())
     expect(within(drawer).queryByRole('button', { name: /测试原创/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '看在做几部片' })).toHaveTextContent('0')
+    /* 在制卡是「有片才渲染」：0 部时容器不存在，这也是在制数没变的证据。 */
+    expect(screen.queryByLabelText('看在做几部片')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥14,000,000')
     expect(screen.getByRole('button', { name: '看本周经营' })).toHaveTextContent('0')
   })
@@ -311,6 +372,24 @@ describe('v4 四场景接入', () => {
     await user.click(within(actionPanel()).getByRole('button', { name: /看业绩/ }))
     drawer = screen.getByRole('dialog', { name: '业绩与流水' })
     expect(within(drawer).getByRole('region', { name: '进账、声望与历史成绩' })).toHaveTextContent('累计进账')
+  })
+
+  it('名册里的人可以进独立档案看四层成长，再返回名册', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    await openScene(user, '办公室')
+    await user.click(within(actionPanel()).getByRole('button', { name: /看人手和场地/ }))
+    let drawer = screen.getByRole('dialog', { name: '公司与人手' })
+    await user.click(within(drawer).getByRole('button', { name: '看这个人 陈原画' }))
+    await user.click(within(drawer).getByRole('button', { name: '看完整档案' }))
+    drawer = screen.getByRole('dialog', { name: '员工档案' })
+    expect(within(drawer).getByRole('heading', { name: /陈原画/ })).toBeVisible()
+    expect(within(drawer).getByRole('img', { name: /陈原画的立绘/ })).toBeVisible()
+    const growth = within(drawer).getByRole('region', { name: '成长四层' })
+    expect(within(growth).getAllByText('经验').length).toBeGreaterThan(0)
+    expect(within(growth).getAllByText('潜力').length).toBeGreaterThan(0)
+    await user.click(within(drawer).getByRole('button', { name: /回到名册/ }))
+    expect(screen.getByRole('dialog', { name: '公司与人手' })).toBeVisible()
   })
 
   it('抽屉支持焦点恢复、Escape 和详情内层级定位', async () => {
@@ -337,7 +416,7 @@ describe('v4 四场景接入', () => {
   })
 
   it('玩家可见文案集中在 copy/，组件里不再留中文硬编码', () => {
-    for (const file of ['PrototypeApp.tsx', 'CompanyOverview.tsx', 'WeeklyOperations.tsx', 'MarketBusiness.tsx', 'WorkDetail.tsx', 'FinanceArchive.tsx', 'AssetScenes.tsx', 'useV4Game.ts', 'v4Adapter.ts', '../pages/V4Workbench.tsx', '../stores/gameStoreV4.ts']) {
+    for (const file of ['PrototypeApp.tsx', 'CompanyOverview.tsx', 'WeeklyOperations.tsx', 'MarketBusiness.tsx', 'WorkDetail.tsx', 'FinanceArchive.tsx', 'AssetScenes.tsx', 'OfficeCast.tsx', 'StaffProfile.tsx', 'Assistant.tsx', 'useV4Game.ts', 'v4Adapter.ts', '../pages/V4Workbench.tsx', '../stores/gameStoreV4.ts']) {
       const source = readFileSync(resolve(prototypeDir, file), 'utf8')
       const body = source.split('\n').filter((line) => !line.trimStart().startsWith('/*') && !line.trimStart().startsWith('//')).join('\n')
       expect([file, body.match(/[\u4e00-\u9fff]+/g)]).toEqual([file, null])
