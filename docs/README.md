@@ -84,6 +84,7 @@ superseded_by: []
 - [作品制作系统审计](reviews/WORKS_PRODUCTION_SYSTEM_AUDIT.md)：旧作品制作系统审计快照；五阶段内容不是当前六阶段规则。
 - [架构评审](reviews/ARCHITECTURE_REVIEW_2026-11-24.md)：M0/目标领域架构的历史评审记录。
 - [跨系统反馈审查](reviews/CROSS_SYSTEM_FEEDBACK_AUDIT_2026-12-01.md)：旧 main 基线审查快照；后续修复状态看 #170 和当前 main。
+- [main 既有回归红灯分账](reviews/MAIN_REGRESSION_TRIAGE_2026-12-03.md)：2026-12-03 对照实验登记的 main 侧红灯与归因，只登记不修复。
 
 ## 5. 计划、进度与团队交付
 

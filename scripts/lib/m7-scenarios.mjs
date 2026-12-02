@@ -2,7 +2,7 @@
 // 本模块只提供模拟器输入：路线、固定 seed、命令白名单、里程碑、指标口径与预登记区间。
 // M7 停止线：这里不启动 520 周正式运行，也不得依据尚未运行的结果调整任何参数。
 
-export const M7_RULE_SOURCE = 'issue #8 §6/§7 与 docs/plans/M5_ARCHIVE_ISSUE8_PLAN_2026-12-03.md §5'
+export const M7_RULE_SOURCE = 'issue #8 §6/§7、M0 §14.21 与 docs/evidence/M7_SCENARIO_INPUT_PREP_2026-12-03.md'
 
 // #8 §6.1 逐字登记的策略命令白名单
 export const M7_COMMAND_WHITELIST = Object.freeze([
@@ -10,15 +10,15 @@ export const M7_COMMAND_WHITELIST = Object.freeze([
   'sign_outsourcing', 'advance_week', 'resolve_event'
 ])
 
-// §6.1 白名单缺少开工/交付/扩建三类命令，但同一节要求"双开/三开"路线并统计 Archive 追加序列：
-// INV-27 要求每个在制项目有一名合格核心监督，开局核心编制 4 人且已满（Lv.1 由完成首作免费获得），
-// 因此多开必须 deliver_work→upgrade_facility_expansion 扩编后 hire_core 监督，任何路线都必须 start_work/deliver_work。
-// 这里按最小可逆假设补齐并逐条标注，等 zm 确认后删改（不改玩法，只补场景输入的可表达性）。
-export const M7_BASE_REQUIRED_COMMANDS = Object.freeze(['start_work', 'deliver_work'])
-export const M7_ROUTE_EXTRA_COMMANDS = Object.freeze(['upgrade_facility_expansion'])
-// 审计/测试用的完整补齐集：§6.1 白名单之外，路线可达成所必需的最小命令
-export const M7_ROUTE_REQUIRED_COMMANDS = Object.freeze([...M7_BASE_REQUIRED_COMMANDS, ...M7_ROUTE_EXTRA_COMMANDS])
-export const M7_WHITELIST_GAP_NOTE = 'M7_TEMP：#8 §6.1 白名单无法表达"开工/交付/扩建"，路线可达成性依赖这三条命令，待 zm 确认'
+// 负责人 2026-12-03 在 #8 裁决批准，按 M0 §13 正式修订：M7 场景命令范围在 §6.1 七条之外补齐
+// 三条经核实确属正常经营操作的 §5 既有玩家命令——命令 2 start_work、命令 10 deliver_work、
+// 命令 24 upgrade_facility_expansion。多开路线依赖它们（INV-27 每项目在制需一名合格核心监督、
+// 开局核心编制 4 人已满、Lv.1 由首作交付免费获得），不新增任何调试或管理权限。
+export const M7_SCENARIO_AUTHORITY = 'M0 §14.21（负责人 2026-12-03 在议题 #8 裁决批准）'
+export const M7_SCENARIO_EXTENSION_COMMANDS = Object.freeze(['start_work', 'deliver_work', 'upgrade_facility_expansion'])
+export const M7_SCENARIO_EXTENSION_POSITIONS = Object.freeze({ start_work: 2, deliver_work: 10, upgrade_facility_expansion: 24 })
+// §6.1 白名单 + 本节批准的三条补齐命令 = 场景可用的完整策略命令范围
+export const M7_SCENARIO_COMMAND_CONTRACT = Object.freeze([...M7_COMMAND_WHITELIST, ...M7_SCENARIO_EXTENSION_COMMANDS])
 
 // 只读的收尾与对照命令，不构成策略选择
 export const M7_READ_ONLY_COMMANDS = Object.freeze(['hash_state', 'validate_state', 'commercial_records'])
@@ -209,8 +209,15 @@ export const M7_EXTRA_OBSERVATIONS = Object.freeze([
   'temp_rejections', 'temp_skipped_by_cash_gate'
 ])
 
+// 每条路线的可用命令 = #8 §6.1 七条 + 任何路线都必需的开工/交付 + 该路线声明的补齐命令。
+// 声明的补齐命令必须落在 M0 §14.21 批准的三条之内，超出即视为越权。
 export function variantCommands(variant) {
-  return Object.freeze([...M7_COMMAND_WHITELIST, ...M7_BASE_REQUIRED_COMMANDS, ...variant.extra_commands])
+  for (const name of variant.extra_commands) {
+    if (!M7_SCENARIO_EXTENSION_COMMANDS.includes(name)) {
+      throw new Error(`M7_WHITELIST：路线命令 ${name} 超出 ${M7_SCENARIO_AUTHORITY} 批准的补齐范围`)
+    }
+  }
+  return Object.freeze([...M7_COMMAND_WHITELIST, 'start_work', 'deliver_work', ...variant.extra_commands])
 }
 
 export function scenarioRuns({ weeks = M7_STOP_LINE.full_run_weeks } = {}) {
@@ -324,10 +331,10 @@ function chooseEventOption(pending) {
   return pending.options[0]?.id ?? null
 }
 
-// 缺省守卫表 = §6.1 白名单 + 路线补齐集；runScenario 会按具体变体传入更窄的表。
-export function assertStrategyCommand(name, allowed = [...M7_COMMAND_WHITELIST, ...M7_ROUTE_REQUIRED_COMMANDS]) {
+// 缺省守卫表 = §6.1 七条 + M0 §14.21 批准的三条补齐命令；runScenario 会按具体变体传入更窄的表。
+export function assertStrategyCommand(name, allowed = M7_SCENARIO_COMMAND_CONTRACT) {
   if (!allowed.includes(name)) {
-    throw new Error(`M7_WHITELIST：策略命令 ${name} 不在 #8 §6.1 登记的场景命令内`)
+    throw new Error(`M7_WHITELIST：策略命令 ${name} 不在 #8 §6.1 + M0 §14.21 登记的场景命令内`)
   }
   return name
 }

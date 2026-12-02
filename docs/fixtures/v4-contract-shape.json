@@ -79,6 +79,17 @@
       "upgrade_facility_expansion": 24
     }
   },
+  "m7_scenario_commands": {
+    "authority": "docs/canon/M0_CONTRACT_FREEZE.md §14.21（负责人 2026-12-03 在议题 #8 裁决批准）",
+    "issue_source": "issue #8 §6.1 + M0 §5",
+    "whitelist": ["initialize", "assign_staff", "hire_core", "hire_temporary", "sign_outsourcing", "advance_week", "resolve_event"],
+    "ratified_extension": ["start_work", "deliver_work", "upgrade_facility_expansion"],
+    "extension_positions": {"start_work": 2, "deliver_work": 10, "upgrade_facility_expansion": 24},
+    "read_only_observations": ["hash_state", "validate_state", "commercial_records"],
+    "forbidden_examples": ["grant_funds", "finalize_delivery", "finalize_company", "abort_work", "request_polish", "reroute_staff", "set_company_funds"],
+    "total_scenario_commands": 10,
+    "notes": "只扩充三条既有 §5 玩家命令；不新增调试或管理权限，越权命令必须被 Runtime 拒绝而不是绕过。"
+  },
   "contract_fields": {
     "state.archive": [
       "company_result",

@@ -32,7 +32,7 @@ superseded_by: []
 
 轻资产双开与全社内三开按 §6.1 要求分开登记、分开跑；每条变体都登记企划选择、员工与监督配置、外包选择、资金储备规则四段策略，且周策略只读当前状态（事件固定取第一个选项），不读取未来事件或隐藏状态。
 
-§6.1 白名单逐字保留为 `M7_COMMAND_WHITELIST`（`initialize`、`assign_staff`、`hire_core`、`hire_temporary`、`sign_outsourcing`、`advance_week`、`resolve_event`）。执行器另外登记三条路线可达成所必需的最小补齐集 `M7_ROUTE_REQUIRED_COMMANDS = start_work / deliver_work / upgrade_facility_expansion`，并把缺口写成 `M7_WHITELIST_GAP_NOTE` 等待裁决，**没有**引入注资、强制满质量或删除成本类调试命令。
+§6.1 白名单逐字保留为 `M7_COMMAND_WHITELIST`（`initialize`、`assign_staff`、`hire_core`、`hire_temporary`、`sign_outsourcing`、`advance_week`、`resolve_event`）。执行器另外使用的三条命令 `start_work / deliver_work / upgrade_facility_expansion` 已于 2026-12-03 由负责人在 #8 裁决批准，正式登记为 [M0 §14.21](../canon/M0_CONTRACT_FREEZE.md) 的场景命令范围（三条都是 M0 §5 既有玩家命令 2/10/24，不新增调试或管理权限）；期望表在 `docs/fixtures/v4-contract-shape.json` 的 `m7_scenario_commands`，由 `npm run audit:v4` 与 `node --test scripts/m7-scenarios.test.mjs` 双向比对。**没有**引入注资、强制满质量或删除成本类调试命令。
 
 ## 有界预演结果（真实 v4 WASM，12 周，非正式结论）
 
@@ -61,10 +61,10 @@ superseded_by: []
 
 结论：有界预演只能证明**输入可表达、可复现、存档一致**，不能证明路线差异。§8 的 M7 出口（三条路线×≥3 seed 跑满 520 周、至少 2 条不破产、路线差异明显、存档恢复与连续运行一致）按 §7.5 停止线留待 M7 正式运行，本分支未启动，也不据预演结果调参。
 
-## 需要 zm 裁决的两个契约缺口
+## 裁决落地与仍待处理项
 
-1. **§6.1 七命令白名单跑不通 §6.1 自己的路线。** 白名单没有 `start_work` / `deliver_work` / `upgrade_facility_expansion`，而同一节要求双开、三开并统计 Archive 追加序列。当前按最小补齐集登记并在用例留痕，等待确认：是补命令契约，还是改路线定义。
-2. **市场企划没有 `ip_id`，续作继承在长局暂不可达。** 实测固定 seed 的四个市场槽位全部为 `tv_standard` 原创企划且无 `ip_id`，因此本次实现的续作商业基础继承只能在 M5 单测/原生用例中验证，520 周运行的 `series_inherited_works` 预期仍为 0，直到 #65 IP 企划生成落地。该区间已按 `M7_TEMP` 登记为 `min: 0`，不作为路线门槛。
+1. **§6.1 七命令白名单跑不通 §6.1 自己的路线——已裁决并落地。** 负责人 2026-12-03 在 #8 批准按 M0 §13 正式修订命令契约，将 `start_work`（§5 命令 2）、`deliver_work`（命令 10）、`upgrade_facility_expansion`（命令 24）纳入 M7 场景命令范围，并同步更新 M0 §14.21、`docs/fixtures/v4-contract-shape.json`、`scripts/audit-v4-contract.mjs`、模拟器与契约测试。裁决同时要求不得借此扩大其他调试或管理权限：用例逐条遍历 `shape.commands.exported`，凡不在十条范围内的入口（含注资、强制收尾、中止等）都必须被 `assertStrategyCommand` 拒绝。
+2. **市场企划没有 `ip_id`，续作继承在长局暂不可达——仍依赖 #6/#65。** 实测固定 seed 的四个市场槽位全部为 `tv_standard` 原创企划且无 `ip_id`，因此本次实现的续作商业基础继承只能在 M5 单测/原生用例中验证，520 周运行的 `series_inherited_works` 预期仍为 0，直到 #65 IP 企划生成落地。该区间已按 `M7_TEMP` 登记为 `min: 0`，不作为路线门槛，也不由本 PR 伪造 IP 资源。
 
 ## 为让 WASM 套件可运行而做的最小还原（非本议题功能）
 

@@ -1,14 +1,19 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const factory = (await import('../build/v4/v4.mjs')).default
 const core = await factory()
 const call = (name, payload) => JSON.parse(core[name](JSON.stringify(payload)))
 
 const {
-  M7_COMMAND_WHITELIST, M7_ROUTE_REQUIRED_COMMANDS, M7_ROUTE_EXTRA_COMMANDS, M7_READ_ONLY_COMMANDS, M7_STOP_LINE,
+  M7_COMMAND_WHITELIST, M7_SCENARIO_COMMAND_CONTRACT, M7_SCENARIO_EXTENSION_COMMANDS,
+  M7_SCENARIO_EXTENSION_POSITIONS, M7_READ_ONLY_COMMANDS, M7_STOP_LINE,
   M7_ROUTES, M7_METRICS, M7_METRIC_IDS, M7_EXTRA_OBSERVATIONS,
-  scenarioRuns, findVariant, assertStrategyCommand, runScenario, evaluateExpectations
+  scenarioRuns, findVariant, variantCommands, assertStrategyCommand, runScenario, evaluateExpectations
 } = await import('./lib/m7-scenarios.mjs')
 
 function stubKernel() {
@@ -63,6 +68,9 @@ test('M7 场景登记：三条路线、固定 seed、里程碑与命令白名单
 
   assert.deepEqual([...M7_COMMAND_WHITELIST], ['initialize', 'assign_staff', 'hire_core', 'hire_temporary',
     'sign_outsourcing', 'advance_week', 'resolve_event'], '#8 §6.1 白名单逐字登记')
+  assert.deepEqual([...M7_SCENARIO_COMMAND_CONTRACT],
+    [...M7_COMMAND_WHITELIST, 'start_work', 'deliver_work', 'upgrade_facility_expansion'],
+    'M0 §14.21 批准的补齐集必须恰好是三条既有玩家命令')
   assert.deepEqual([...M7_STOP_LINE.milestone_weeks], [52, 104, 208, 312, 416, 520])
   assert.equal(M7_STOP_LINE.full_run_weeks, 520)
   assert.equal(M7_STOP_LINE.save_restore_week, 260)
@@ -100,18 +108,59 @@ test('M7 停止线：未显式放行时拒绝 520 周执行，放行后只走登
 })
 
 test('M7 命令守卫：注资与收尾捷径不得成为路线策略', () => {
-  for (const name of [...M7_COMMAND_WHITELIST, ...M7_ROUTE_REQUIRED_COMMANDS]) {
+  for (const name of M7_SCENARIO_COMMAND_CONTRACT) {
     assert.equal(assertStrategyCommand(name), name)
   }
   for (const name of ['grant_funds', 'finalize_delivery', 'finalize_company', 'abort_work', 'request_polish',
     'reroute_staff', 'set_company_funds', 'hash_state']) {
     assert.throws(() => assertStrategyCommand(name), /M7_WHITELIST/, `${name} 不应被当作路线策略命令`)
   }
+  const shape = JSON.parse(readFileSync(join(repoRoot, 'docs', 'fixtures', 'v4-contract-shape.json'), 'utf8'))
+  const admitted = new Set([...M7_SCENARIO_COMMAND_CONTRACT, ...M7_READ_ONLY_COMMANDS])
+  for (const name of shape.commands.exported) {
+    if (admitted.has(name)) continue
+    assert.throws(() => assertStrategyCommand(name), /M7_WHITELIST/,
+      `M0 §14.21 只批准三条补齐命令，${name} 不得进入场景策略`)
+  }
   for (const name of M7_READ_ONLY_COMMANDS) assert.ok(!M7_COMMAND_WHITELIST.includes(name))
+  for (const route of M7_ROUTES) {
+    for (const variant of route.variants) {
+      assert.ok(variantCommands(variant).every((name) => M7_SCENARIO_COMMAND_CONTRACT.includes(name)),
+        `${route.id}/${variant.id} 的路线命令超出已批准范围`)
+    }
+  }
+  assert.throws(() => variantCommands({ extra_commands: ['end_company'] }), /M7_WHITELIST/,
+    '路线不得声明批准范围之外的命令')
   assert.throws(() => runScenario({
     call: () => { throw new Error('unreachable') }, route_id: 'quality_single', variant_id: 'single',
     seed: 12345, weeks: 1
   }), /固定 seed 清单内/)
+})
+
+test('M7 场景命令范围与 M0 §14.21、契约期望表三方一致', () => {
+  const shape = JSON.parse(readFileSync(join(repoRoot, 'docs', 'fixtures', 'v4-contract-shape.json'), 'utf8'))
+  const m0 = readFileSync(join(repoRoot, 'docs', 'canon', 'M0_CONTRACT_FREEZE.md'), 'utf8')
+  const ratified = shape.m7_scenario_commands
+  assert.ok(ratified, 'docs/fixtures/v4-contract-shape.json 必须登记 m7_scenario_commands')
+  assert.deepEqual([...ratified.whitelist], [...M7_COMMAND_WHITELIST], '#8 §6.1 七条与期望表一致')
+  assert.deepEqual([...ratified.ratified_extension], [...M7_SCENARIO_EXTENSION_COMMANDS],
+    'M0 §14.21 的三条补齐命令与模拟器一致')
+  assert.deepEqual([...M7_SCENARIO_COMMAND_CONTRACT],
+    [...ratified.whitelist, ...ratified.ratified_extension])
+  assert.equal(M7_SCENARIO_COMMAND_CONTRACT.length, ratified.total_scenario_commands)
+  assert.deepEqual(ratified.extension_positions, { ...M7_SCENARIO_EXTENSION_POSITIONS })
+  assert.deepEqual([...ratified.read_only_observations], [...M7_READ_ONLY_COMMANDS])
+  for (const name of ratified.ratified_extension) {
+    assert.ok(shape.commands.documented.includes(name), `${name} 必须是 M0 §5 既有玩家命令`)
+    const row = m0.match(new RegExp(`^\\|\\s*(\\d+)\\s*\\|\\s*\`${name}\\(`, 'm'))
+    assert.ok(row, `M0 §5 必须登记玩家命令 ${name}`)
+    assert.equal(Number(row[1]), M7_SCENARIO_EXTENSION_POSITIONS[name],
+      `${name} 的 §5 编号必须与期望表一致`)
+    assert.ok(m0.includes('### 14.21') && m0.includes(name), 'M0 §14.21 必须逐条登记补齐命令')
+  }
+  for (const name of ratified.forbidden_examples) {
+    assert.ok(!M7_SCENARIO_COMMAND_CONTRACT.includes(name), `${name} 不得进入场景命令范围`)
+  }
 })
 
 test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () => {
@@ -128,7 +177,7 @@ test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () 
       save_restore_week: M7_STOP_LINE.prep_save_restore_week })
     const label = `${run.route_id}/${run.variant_id}/seed=${run.seed}`
     assert.ok(prep.state_valid, `${label} 预演终局状态非法: ${JSON.stringify(prep.state_error)}`)
-    assert.ok(prep.commands.every((name) => [...M7_COMMAND_WHITELIST, ...M7_ROUTE_REQUIRED_COMMANDS,
+    assert.ok(prep.commands.every((name) => [...M7_SCENARIO_COMMAND_CONTRACT,
       ...M7_READ_ONLY_COMMANDS].includes(name)), `${label} 出现未登记命令 ${prep.commands}`)
     assert.ok(prep.metrics.opening_funds === 14000000, `${label} 必须使用 Runtime 期初资金，不得注资`)
     assert.ok(prep.metrics.min_cash > 0, `${label} 预演期内不得出现负现金`)
