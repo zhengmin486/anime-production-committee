@@ -130,6 +130,93 @@ std::vector<std::string> strings_from_json(const Json& value) {
     }
     return out;
 }
+
+void migrate_archive_staff_member(Json& member) {
+    if (!member.is_object()) return;
+    if (member.contains("abilities") && member.at("abilities").is_object()) {
+        member["abilities"] = abilities_to_json(abilities_from_json(member.at("abilities")));
+    }
+    if (member.contains("experience") && member.at("experience").is_object()) {
+        member["experience"] = abilities_to_json(abilities_from_json(member.at("experience")));
+    }
+    if (member.contains("revealed_potential") && member.at("revealed_potential").is_object()) {
+        member["revealed_potential"] = bools_to_json(bools_from_json(member.at("revealed_potential")));
+    }
+    if (member.contains("maxed_dimensions") && member.at("maxed_dimensions").is_array()) {
+        Json migrated = Json::array();
+        for (const auto& raw : member.at("maxed_dimensions")) {
+            if (!raw.is_string()) {
+                migrated.push_back(raw);
+                continue;
+            }
+            const std::string key = raw.get<std::string>();
+            if (key == "drawing") migrated.push_back("original_art");
+            else if (key == "management") migrated.push_back("coordination");
+            else if (key == "postproduction") {
+                migrated.push_back("photography");
+                migrated.push_back("sound");
+            } else migrated.push_back(key);
+        }
+        Json unique = Json::array();
+        std::set<std::string> seen;
+        for (const auto& key : migrated) {
+            if (!key.is_string() || seen.insert(key.get<std::string>()).second) unique.push_back(key);
+        }
+        member["maxed_dimensions"] = std::move(unique);
+    }
+}
+
+void migrate_archive_team(Json& team) {
+    if (!team.is_array()) return;
+    for (auto& member : team) migrate_archive_staff_member(member);
+}
+
+void migrate_archive_company_result(Json& result) {
+    if (!result.is_object() || !result.contains("team") || !result.at("team").is_object()) return;
+    Json& team = result["team"];
+    if (!team.contains("core_members") || !team.at("core_members").is_array()) return;
+    migrate_archive_team(team["core_members"]);
+    const Json& members = team.at("core_members");
+    std::int64_t ability_sum = 0;
+    std::int64_t experience_sum = 0;
+    int revealed_count = 0;
+    int maxed_count = 0;
+    for (const auto& member : members) {
+        if (!member.is_object()) continue;
+        if (member.contains("abilities") && member.at("abilities").is_object()) {
+            for (const char* key : kAbilities) {
+                if (member.at("abilities").contains(key) && member.at("abilities").at(key).is_number_integer()) {
+                    ability_sum += member.at("abilities").at(key).get<std::int64_t>();
+                }
+            }
+        }
+        if (member.contains("experience") && member.at("experience").is_object()) {
+            for (const char* key : kAbilities) {
+                if (member.at("experience").contains(key) && member.at("experience").at(key).is_number_integer()) {
+                    experience_sum += member.at("experience").at(key).get<std::int64_t>();
+                }
+            }
+        }
+        if (member.contains("revealed_potential") && member.at("revealed_potential").is_object()) {
+            for (const char* key : kAbilities) {
+                if (member.at("revealed_potential").contains(key) && member.at("revealed_potential").at(key).is_boolean()
+                    && member.at("revealed_potential").at(key).get<bool>()) ++revealed_count;
+            }
+        }
+        if (member.contains("maxed_dimensions") && member.at("maxed_dimensions").is_array()) {
+            maxed_count += static_cast<int>(member.at("maxed_dimensions").size());
+        }
+    }
+    const auto count = static_cast<std::int64_t>(members.size());
+    team["average_ability"] = count == 0 ? 0 : ability_sum / (count * kAbilityCount);
+    team["current_experience"] = experience_sum;
+    team["revealed_potential_dimensions"] = revealed_count;
+    team["maxed_dimensions"] = maxed_count;
+    if (result.contains("best_work") && result.at("best_work").is_object()
+        && result.at("best_work").contains("team")) {
+        migrate_archive_team(result["best_work"]["team"]);
+    }
+}
 }  // namespace
 
 int ability_index(const std::string& name) { return index_of(kAbilities, name); }
@@ -835,6 +922,18 @@ void from_json(const Json& j, GameState& value) {
     value.events = j.contains("events") ? j.at("events").get<EventState>() : EventState{};
     value.finance = j.at("finance").get<Finance>();
     value.archive = j.value("archive", Json::object());
+    // Archive 内保存的是员工历史快照，不得因当前 Staff 升维而成为六维孤岛。
+    // 迁移仅确定性拆分已有字段；公司结局汇总随快照同步重算，维持与 build_company_result 一致。
+    if (value.archive.is_object()) {
+        if (value.archive.contains("works") && value.archive.at("works").is_array()) {
+            for (auto& record : value.archive["works"]) {
+                if (record.is_object() && record.contains("team")) migrate_archive_team(record["team"]);
+            }
+        }
+        if (value.archive.contains("company_result") && value.archive.at("company_result").is_object()) {
+            migrate_archive_company_result(value.archive["company_result"]);
+        }
+    }
 }
 
 // ---------------- 查询 ----------------
