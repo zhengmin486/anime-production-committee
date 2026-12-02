@@ -1769,12 +1769,12 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
             if (!archive_text(member.at("employment"))
                 || !one_of_text(member.at("employment").get<std::string>(), {"core", "temporary"})
                 || !archive_exact_fields(member.at("abilities"),
-                    {"planning", "direction", "drawing", "animation", "management", "postproduction"})
+                    {"planning", "direction", "original_art", "animation", "photography", "sound", "coordination"})
                 || !member.at("is_supervisor").is_boolean()) {
                 error("INV-22 archive.works[].team[] 详情非法: " + id);
                 return false;
             }
-            for (const char* ability : {"planning", "direction", "drawing", "animation", "management", "postproduction"}) {
+            for (const char* ability : {"planning", "direction", "original_art", "animation", "photography", "sound", "coordination"}) {
                 if (!archive_integer(member.at("abilities").at(ability), 0, 100)) {
                     error("INV-22 archive.works[].team[].abilities 越界: " + id);
                     return false;
