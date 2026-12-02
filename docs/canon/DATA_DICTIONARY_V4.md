@@ -15,7 +15,7 @@ superseded_by: []
 > #53 交付项对应：接口矩阵 = §3/§4/§5；字段所有权与读写权限表 = §10；冲突与缺口清单 = §7/§8/§11.1；端到端 fixture 与验证记录 = §9/§11.2；逐条验收自查 = §11.3。
 > 上位文档：[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)（规则与不变式权威）、[DECISION_LOG.md](../decisions/DECISION_LOG.md)（玩法权威）、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md) §7（字段语义权威）。
 > 证据基线：2026-11-30 M5 集成工作树，基于当时 main 并包含员工成长、公司结局、声望剖面、长期商业记录、设施扩建、系列谱系、交付团队快照、十二集 TV-medium、P1-G2、D-03 与 M4/M6 增量。既有实测结论来自真实 WASM、原生与本地 Edge 构建；本次 Company 与声望日志严格校验切片按用户要求未重新运行验证，不得记为通过。
-> **员工系统迁移状态（2026-12-02）：** 本文中员工六维字段、旧监督双门槛和单能力工作项字段，是当前 V4 运行时/旧存档的实测形状，不再是目标规则。目标规则以 DEC-STAFF-011、[员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) 和 [M0 §14.20](M0_CONTRACT_FREEZE.md#1420-2026-12-02-员工系统七维目标契约dec-staff-011) 为准。直到迁移 PR 合入并通过验收，本文的 `实现` 仍表示旧运行时现状，不能解释为七维目标已经实现。
+> **员工系统当前格式（2026-12-02）：** 当前 V4 员工运行时、TypeScript 类型和新存档使用七维能力字段及当前职业/监督规则，具体以 DEC-STAFF-011、DEC-STAFF-012、[员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) 和 [M0 §14.20](M0_CONTRACT_FREEZE.md#1420-2026-12-02-员工系统七维目标契约dec-staff-011) 为准。旧六维字段和旧资格规则只保留作历史追溯；当前格式以外的旧存档不保证读取，已存在的兼容代码保留但不新增、不扩展、不专门维护。
 
 ---
 
@@ -121,12 +121,12 @@ GameState {
 
 ### 3.2 `Staff`
 
-实测键：`abilities, assignment_work_id, departure_warning, employment, experience, fatigue, id, last_participation, morale, name, potential, revealed_potential, role, signing_fee, talent_type, temporary_contract, weekly_salary`。
+实测键：`abilities, assignment_work_id, departure_warning, employment, experience, fatigue, id, last_participation, morale, name, potential, release_after_week, revealed_potential, role, signing_fee, talent_type, temporary_contract, weekly_salary`。
 
 | 字段 | 类型 | 可空/默认 | 状态 | 备注 |
 | --- | --- | --- | --- | --- |
 | `id name role employment fatigue morale departure_warning assignment_work_id` | — | 必填 | `实现` | 与 M0 §3 一致 |
-| `abilities` `experience` `potential` `revealed_potential` | **对象**（非数组） | 必填 | `实现` | 当前 main 运行时仍为历史 6 键：`planning/direction/drawing/animation/management/postproduction`；C++ 是 `std::array`，JSON 是对象；能力/潜力为 0..100，经验为非负 int32。目标 7 键与确定性迁移见 M0 §14.20，尚未实现 |
+| `abilities` `experience` `potential` `revealed_potential` | **对象**（非数组） | 必填 | `实现` | 七键固定为 `planning/direction/original_art/animation/photography/sound/coordination`；C++ 使用固定维度数组，JSON 使用对象；能力/潜力为 0..100，经验为非负 int32。不得在当前格式写入旧六维能力键 |
 | `talent_type` `weekly_salary` `signing_fee` | string / int | 必填 | `实现` | `signing_fee` 默认 0；V4 不再使用 project_fee，历史 v3 字段按 `historical_fields` 隔离 |
 | `project_fee` | int | — | `historical_fields` | 仅 v3 历史字段；M0 §3/§14.6 已由 `signing_fee + weekly_salary` 取代，V4 Schema 禁止出现 |
 | `assignment_work_id` | string\|null | 是 | `实现` | INV-09/10；核心员工单项目归属，临时员工归属必须与合同项目一致；临时员工职业必须是八招聘职业之一，周薪按 `(20,000+主能力×300)×120%`、签约费 = 两周薪资硬校验（挡坏存档注入低价临时工） |
@@ -135,9 +135,9 @@ GameState {
 | `forced_rest`（休养期） | — | — | `待实现` | §14.10 / INV-28 / DEC-STAFF-009 的前置数据 |
 | 监督岗位 | `Project.supervisor_staff_id` | string\|null | `实现`（D-03 双门槛） | 项目内岗位，不修改 `Staff.role`；任职/分配时校验资格，INV-27 校验唯一性与 `assignment_work_id` 归属 |
 
-**监督岗位运行时历史现状（旧 D-03）**：`Project.supervisor_staff_id` 已实现并在所有 producing 项目上严格校验；开工自动定岗，调离在任监督须原子 Swap/Replace，无合格替补则拒绝。D-03 首版资格：基础职业监督天然合格；演出、作画、脚本转任须 `direction >= 70 && management >= 70`，两项分别达标。现有英文岗位别名按对应职业处理。资格只在任职/分配时校验，任职后能力下降不撤销资格；在任转任监督仍按监督身份执行团队级与项级磨合规则。70/70 为集中配置的 `[M7_TEMP]` 基线，后续标定由 #55/M7 跟进。
+**监督岗位当前实现**：`Project.supervisor_staff_id` 在 producing 项目上严格校验；监督资格按职业通道与项目类型/规模 S 门槛分别判定，监督职业仍需满足项目门槛；演出职业具有短篇/OVA 特殊监督通道，其他职业通过显式转职命令取得监督职业通道。具体准入和项目矩阵以 DEC-STAFF-011 与员工正式设计基线为准；旧 `direction/management` 70/70 双门槛仅作历史记录。
 
-**v0.5 开局基线**：现金 `opening_funds=balance=14,000,000`，核心编制 4。当前名册为 `staff_dir`（林监督，周薪 238,000）、`staff_ka`（陈原画，208,000）、`staff_anim`（许动画，170,000）、`staff_post`（周摄影，170,000），周薪合计 786,000。对应能力锚点为 S=75/70/60/60；S 到六维 `abilities` 的正式映射仍未冻结，当前六维夹具值不得宣称为该映射结论。任一在任监督的执行预算按普通预算的 50% 计算，与监督换项目的团队系数独立叠乘。
+**开局员工与能力口径**：现金 `opening_funds=balance=14,000,000`，核心编制 4；员工当前能力按七维 Schema 保存。历史资料中的 S=75/70/60/60 是综合能力梯队锚点，不等于七维能力值，也不用于反推能力字段。任一在任监督的执行预算按普通预算的 50% 计算，与监督换项目的团队系数独立叠乘。
 
 **疲劳与士气在 v0.5 没有机械后果**：DEC-STAFF-008 的产能只读 `abilities`（S_eff），`fatigue`/`morale` 仍每周记账、仍可在事件里被修改、仍出现在周回执 `report.staff[]`，但不参与产能也不参与质量。它们何时、以何种方式接回（质量抖动 / 事件权重 / 红灯阈值）尚未裁决，因此事件卡文案与前端不得暗示"疲劳会拖慢产量"。
 
@@ -158,7 +158,7 @@ GameState {
 | `committee_id` | string\|null | 是 | `实现` | 委员会项目必填；承制项目必须为 null |
 | `tv_service` | Json\|null | 是 | `实现` | `{purchased, channel, paid_week, fee_total, paid, multiplier}` |
 | `supervisor_staff_id` | string\|null | producing 时必填 | `实现` | INV-27；解析时缺键即拒绝，不默认为 null |
-| `contributor_snapshots` | `{id,name,role,employment?,abilities?,is_supervisor?}[]` | 必填 | `实现` | 解雇历史贡献者前持久化身份；新快照同时保留雇佣形态、六维能力与监督履历，Archive.team 优先回退到该快照，避免员工移出名册后丢人。旧三字段快照合法，三个详情字段必须同时出现或同时缺失，缺失时不补猜 |
+| `contributor_snapshots` | `{id,name,role,employment?,abilities?,is_supervisor?}[]` | 必填 | `实现` | 解雇历史贡献者前持久化身份；新快照同时保留雇佣形态、七维能力与监督履历，Archive.team 优先回退到该快照，避免员工移出名册后丢人。旧三字段快照合法，三个详情字段必须同时出现或同时缺失，缺失时不补猜 |
 | `plan` | `{intensity, focus, outsourcing, overtime, target}` | `target: null` | `实现` | `target` 为 `{kind,id}\|null` |
 | 可交付性 | — | — | `实现`（派生） | `Project::deliverable()`；INV-08 无独立断言 |
 
@@ -272,7 +272,7 @@ GameState {
 - `Σcosts = total_costs`；允许类目为 salary/production/temporary/outsourcing/events/extension/distribution/penalty/development，不要求全部出现。`costs.distribution` 汇总该作品电视服务与 M4 前置成本两类流水；全状态校验另按 `.prelaunch` 流水核对固定成本实付，不把整个 distribution 类目等同于固定成本。
 - `profit = contract_received - contract_refund + commercial_share + success_reward - investment_paid - total_costs`。penalty 已计入 costs 时不再重复扣除。C++ 以有符号 int64 安全逐次减法对账，拒绝中间下溢或回绕；TypeScript 以 BigInt 计算中间值，但只接受 JS 安全整数载荷。
 
-`episodes[]` 当前固定为 `{id, quality}`；`team[]` 必填 `{id,name,role}`，并可带完整的 `{employment,abilities,is_supervisor}` 详情，角色枚举与项目岗位快照一致，接受旧七岗位代码以及 DEC-STAFF-006 的八职业身份（作画/演出/脚本/摄影/监督/音乐/声优/美术），id 不重复。`employment` 仅 `core/temporary`，`abilities` 当前 main 运行时仍为 planning/direction/drawing/animation/management/postproduction 六键且取值 0–100；目标七键迁移见 M0 §14.20，尚未实现；`is_supervisor` 表示“曾任或当前担任该项目监督”，因此允许多名历史成员为 true。旧三字段 `team[]` 保持合法，三个详情字段必须同时出现或同时缺失；旧档缺详情时 UI 显示“旧档未记录”，不得反推能力或监督身份。完整键树见 `docs/v4-contract-shape.json`，TypeScript 守卫见 `apps/web/src/types/gameV4.ts`，不得用 v3 WorkRecord 代替。
+`episodes[]` 当前固定为 `{id, quality}`；`team[]` 必填 `{id,name,role}`，并可带完整的 `{employment,abilities,is_supervisor}` 详情，角色枚举与项目岗位快照一致，接受旧七岗位代码以及 DEC-STAFF-006 的八职业身份（作画/演出/脚本/摄影/监督/音乐/声优/美术），id 不重复。`employment` 仅 `core/temporary`，`abilities` 使用七键 `planning/direction/original_art/animation/photography/sound/coordination` 且取值 0–100；`is_supervisor` 表示“曾任或当前担任该项目监督”，因此允许多名历史成员为 true。旧三字段 `team[]` 保持合法，三个详情字段必须同时出现或同时缺失；旧档缺详情时 UI 显示“旧档未记录”，不得反推能力或监督身份。完整键树见 `docs/v4-contract-shape.json`，TypeScript 守卫见 `apps/web/src/types/gameV4.ts`，不得用 v3 WorkRecord 代替。
 
 #### 3.9.2 系列写入时机与来源
 
@@ -480,7 +480,7 @@ report {
 - `works[].items[].points` 是本周工作项净推进，包含社内生产与外包交付；外包返工倒扣时可为负数。`staff[].produced` 仍只统计社内生产，`quality_gain` 记录社内生产引起的质量变化。
 - `funds.costs` 固定为 `salary/temporary/operations/production/overtime` 五个键；核心与临时工资分桶，完整 category 对账边界仍登记 D-13。
 - `report.staff[].growth` 是周成长增量快照：`experience_gain` 与 `ability_gain` 只含正增长能力键，内部经验单位为 **0.1 EXP**（`10` = `1.0 EXP`）；`potential_revealed` 只含本周新揭示的能力。临时员工仍返回三键，但增长为空。该回执不持久化，新游戏和读档后前端清空。
-- 同一员工本周参与多个工作项时，同一能力取最高经验系数，不重复叠加；监督仅在本项目发生实际正产出、且为核心员工时按主责系数获得 `direction/management` 经验。社内或外包任一合同出现正交付即构成实际活动，即使同周返工使项目净增量归零；空挂监督不成长。这是待 M7 标定的模块内假设，不是新增冻结规则。
+- 同一员工本周参与多个工作项时，同一能力取最高经验系数，不重复叠加；监督仅在本项目发生实际正产出、且为核心员工时按主责系数获得 `direction/coordination` 经验。社内或外包任一合同出现正交付即构成实际活动，即使同周返工使项目净增量归零；空挂监督不成长。这是待 M7 标定的模块内假设，不是新增冻结规则。
 - `report.settlements[].growth.potential_revealed[]` 在非中止且非强制交付时返回 `{staff_id, potential_revealed[]}`，记录本次完整交付实际核心贡献者（含监督）新揭示的潜力维度；中止与强制交付为空数组。当前每次完整交付按能力数组顺序揭示首个未揭示维度，尚未记录跨作品的 1–2 部计数。
 - `report` 不是 DA §9.4 的 `WeekReceipt`；后者是前端派生读模型，边界见 D-14。
 - `report.outsourcing[]` 在正常周回执中恒存在，无活动合同时为空数组；每项固定九字段。`result` 为 normal/delay/rework，`kind` 为 normal/delay/rework/delivered/failed，`points` 是合同本周正交付或返工倒扣，`status` 为结算后的合同状态；`id` 与 `contract_id` 同源，`item_id` 标明交付工作项。`report.outsourcing_plan[]` 记录 #147 外包策略当周新签合同（策略/供应商/工作量/费用），与手动签约的 tick 回执分开，不影响 `report` 根字段。
@@ -597,7 +597,7 @@ M0 §4 共 **30 条**。当前 `validate()` 实际断言 **23 条**：`INV-01/02
 | --- | --- | --- | --- | --- |
 | D-01 | `loans/solvency` 删除议题 | **已确认保留** | §3.6；M0 §3/INV-18；DECISION_LOG §7 | 归入 `reserved_fields`；审计存在性、默认值和行为边界，不再建议删除 |
 | D-02 | `project_fee → signing_fee` | **已确认** | §3.2；M0 §3/§14.6 | V4 仅 `signing_fee`；v3 `project_fee` 保留为 `historical_fields` |
-| D-03 | 监督岗位数据形状与转任资格 | **已确认并实现** | §3.2；DEC-STAFF-008；#53 2026-11-28 裁决 | 字段/INV-27/原子换岗已实现；基础监督天然合格，演出/作画/脚本按 direction/management 分别 70/70 转任；70/70 为 `[M7_TEMP]` |
+| D-03 | 监督岗位数据形状与转任资格 | **已更新并实现** | §3.2；DEC-STAFF-011；员工正式设计基线 | 职业通道与项目类型/规模 S 门槛分离校验；旧 direction/management 70/70 双门槛不再作为当前规则 |
 | D-04 | 主责/协力档位是否进回执 | B/C | §3.5 | 当前按同工作项本周正产出最高者派生且不回显；并列按 staff id；跨工作项同能力取最高系数；读模型建议与 #54 标定仍待收口 |
 | D-05 | 根 version/seed 必填 | C | §2 | 建议 seed 必填 |
 | D-06 | Project.offer 缺失/{}/null | C | §3.3 | 建议统一为 null |
@@ -666,7 +666,7 @@ npm run test:v4 && npm run audit:v4
 | `recruitment.pool/free_pool/pity/last_scout_week` | initialize；scout/hire_core；advance_week 核心池轮换与冷却 | Staff 域唯一 | M0 §14.13.1；pool 只含 regular/scout，free_pool 仅含 regular；hire_temporary 不读写该聚合 |
 | `temporary_candidates` | initialize 生成 1 项；hire_temporary 移除签走项；advance_week 阶段 7 每周刷新并替换；旧 v4 加载迁移 | Staff 域唯一 | M0 §8.3/§14.13.1；0..1 项，独立展示，不占核心槽；迁移不静默改写旧 pool |
 | `fatigue/morale` | advance_week 与事件效果 | 领域 helper | P1-G2 已裁决方案 B；事件经 `apply_staff_effect` 提交 |
-| `abilities/experience/potential/revealed_potential` | initialize/recruit；advance_week 写能力与经验；advance_week/完整交付写揭示 | Staff 成长函数唯一 | 六维独立；临时员工不成长；gap≤5 与完整交付一维揭示为候选实现假设，最终标定归 M7 |
+| `abilities/experience/potential/revealed_potential` | initialize/recruit；advance_week 写能力与经验；advance_week/完整交付写揭示 | Staff 成长函数唯一 | 七维独立；临时员工不成长；gap≤5 与完整交付一维揭示为候选实现假设，最终标定归 M7 |
 | `experience` | advance_week | 唯一 | 事件效果不包含 exp |
 | `assignment_work_id` | start_work/assign_staff；事件替换；交付/关闭释放 | 唯一 | INV-09/INV-27 |
 | `last_participation` | advance_week | 唯一 | INV-11 |
@@ -773,22 +773,22 @@ npm run test:v4 && npm run audit:v4
 | 裁决项含证据与边界 | 满足 | §8；D-03/P1-G2 已按 #53 裁决落地 |
 
 
-## 12. 员工七维目标规则覆盖（2026-12-02）
+## 12. 员工七维当前规则与实现状态（2026-12-02）
 
-> 权威依据：DECISION_LOG DEC-STAFF-011 与 M0 §14.20。以下内容覆盖本文早期六维能力字段、六维 Archive 快照和旧监督双门槛描述。运行时实现状态仍以当前 main 源码和测试为准。
+> 权威依据：DECISION_LOG DEC-STAFF-011/012 与 M0 §14.20。以下内容是当前七维员工格式与规则；历史六维字段和旧监督双门槛不构成当前存档兼容承诺。运行时实现状态以当前源码和测试为准。
 
-- Staff `abilities`、`potential`、`revealed_potential` 目标键为 `planning/direction/original_art/animation/photography/sound/coordination`。旧 `drawing/management/postproduction` 仅存在于迁移输入，不得出现在迁移后的新存档。
+- Staff `abilities`、`experience`、`potential`、`revealed_potential` 当前键固定为 `planning/direction/original_art/animation/photography/sound/coordination`；新存档不得写入 `drawing/management/postproduction`。
 - `S` 是七维排序梯队加权的派生值，不写入状态；用途为监督准入、项目级质量天花板与人才评级，不参与普通工作项计算。
 - WorkItem `ability` 保留为主能力，新增 `secondary_ability`（七维键或 null）；新增 `polish_work_done`、`polish_weeks` 记录正常完成后的打磨投入。
 - Staff 新增 `release_after_week` 表示本周结算后生效的撤回计划；设置后本周仍保留项目归属。
-- Archive.team 与 Project.contributor_snapshots 的 abilities 目标为七维；旧 v4 六维快照按 M0 §14.20 确定性迁移。历史质量不重算。
+- Archive.team 与 Project.contributor_snapshots 的 abilities 使用七维；不保证旧六维快照兼容，已有兼容代码不作新增维护。历史质量不重算。
 - `WorkItem.quality` 仍为原六个作品质量展示维度；不得将其误认为员工能力字段。
 - 监督资格由职业通道和项目类型 × 规模 S 矩阵决定；旧 direction/management 70/70 是历史实现值，不是新目标规则。
-- 新规则尚未进入 Runtime/TS Oracle/蓝图内容前，数据字典中标记为“目标契约/待实现”；不得仅凭文档变更标记为“实现”。
+- 已接入 Runtime、TS 类型、员工成长、职业/监督规则及前端反馈的能力，以当前源码和回归测试为“实现”依据；设计基线中尚未接入的其他机制仍按专项议题标记，不得扩大声称范围。
 
-### 12.1 迁移与验收关注点
+### 12.1 当前格式与验收关注点
 
 - 覆盖名册、核心招聘池、临时候选、项目离岗快照、Archive 团队快照。
-- 旧 postproduction 同值迁移至 photography 与 sound，不推测历史差异。
-- 新蓝图逐项配置主辅能力；旧工作项按 key/阶段语义迁移，无法确定辅能力时置 null。
-- 验收必须覆盖旧 v4 迁移、七维新档 round-trip、Archive/团队快照、工作项主辅能力、S 资格矩阵、周末撤回、打磨状态、同 seed 回放和旧六维字段拒绝。
+- 当前 Staff 与历史团队快照只使用七维字段；当前格式以外的旧存档不保证读取，已有兼容代码保留但不新增迁移和专门测试。
+- 新蓝图逐项配置主辅能力；无法确定辅能力时明确置 null，不从旧工作项字段猜测新事实。
+- 验收覆盖七维新档 round-trip、Archive/团队快照、工作项主辅能力、S 资格矩阵、周末撤回、打磨状态和同 seed 回放。
