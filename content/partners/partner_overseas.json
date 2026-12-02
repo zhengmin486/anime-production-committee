@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "partner_overseas",
+  "catalog_order": 6,
+  "name": "环球配信",
+  "type": "streaming",
+  "channels": ["overseas"],
+  "prestige": 70,
+  "relationship": 40,
+  "status": "unavailable",
+  "unlock": { "min_company_reputation": 130 },
+  "note": "[M7_TEMP] 海外渠道是最高一档合作面，门槛按多次 S 级交付反推，待标定。"
+}

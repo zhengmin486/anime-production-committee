@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "partner_stream",
+  "catalog_order": 2,
+  "name": "海流配信",
+  "type": "streaming",
+  "channels": ["domestic_streaming"],
+  "prestige": 55,
+  "relationship": 50,
+  "status": "known",
+  "unlock": { "min_company_reputation": 0 },
+  "note": "国内配信渠道，开局即可组队。"
+}

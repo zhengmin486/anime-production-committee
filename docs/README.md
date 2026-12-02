@@ -31,6 +31,7 @@ superseded_by: []
 | 查询员工系统迁移工作包 | [员工系统 V4 迁移清单](plans/STAFF_SYSTEM_V4_MIGRATION_CHECKLIST_2026-12-02.md) | Schema、旧档、蓝图、Runtime、Oracle、UI、回归迁移 |
 | 查找内容资产样例 | [六类内容资产样例](reference/CONTENT_ASSET_SAMPLE_DESIGNS_2026-12-02.md) | 人物卡、简历、事件、企划与通用模板质量参考 |
 | 查询首发内容资产清单 | [Issue #186 资产复核清单](status/CONTENT_ASSET_INVENTORY_ISSUE186.md) | 现有资产复核、补齐结果与首作手算闭环 |
+| 复核 Issue #186 审查意见处理 | [Issue #186 修正与闭环验证报告](status/ISSUE_186_REMEDIATION_AND_VERIFICATION.md) | 逐条修正状态、七维口径清理与 0–14 周现金流重算 |
 
 ## 2. 目录结构与资料身份
 

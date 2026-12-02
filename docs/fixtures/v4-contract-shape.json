@@ -313,8 +313,10 @@
           "id": "offer_01",
           "lock_used": false,
           "locked_until": null,
+          "matrix_cell": "tv_small",
           "min_reputation": 0,
           "name": "星海邮差",
+          "non_outsourceable_work": 10600,
           "offer_source_type": "market",
           "origin": "publisher",
           "required_works": [],
@@ -322,6 +324,8 @@
           "source": "publisher",
           "style": "standard",
           "target_quality": 65,
+          "tier": "small",
+          "total_work": 25800,
           "workload_scale_permille": 1000
         },
         {
@@ -330,7 +334,7 @@
             "committee"
           ],
           "audience_base": 520,
-          "blueprint_id": "tv_standard",
+          "blueprint_id": "ova_large",
           "channel_potentials": {
             "bd_dvd": 400000,
             "domestic_streaming": 2000000,
@@ -347,27 +351,31 @@
             "partner_stream",
             "partner_pub"
           ],
-          "contract_budget": 170000000,
-          "deposit_amount": 9350000,
-          "deposit_basis": 170000000,
+          "contract_budget": 84000000,
+          "deposit_amount": 4200000,
+          "deposit_basis": 84000000,
           "deposit_paid": 0,
-          "deposit_rate_permille": 55,
-          "duration_weeks": 52,
-          "episode_count": 10,
+          "deposit_rate_permille": 50,
+          "duration_weeks": 30,
+          "episode_count": 3,
           "expires_week": 3,
           "genre": "drama",
           "id": "offer_02",
           "lock_used": false,
           "locked_until": null,
+          "matrix_cell": "ova_large",
           "min_reputation": 0,
           "name": "雨夜食堂",
+          "non_outsourceable_work": 2740,
           "offer_source_type": "market",
           "origin": "publisher",
           "required_works": [],
-          "scale": "tv",
+          "scale": "ova",
           "source": "publisher",
           "style": "standard",
-          "target_quality": 65,
+          "target_quality": 68,
+          "tier": "large",
+          "total_work": 7300,
           "workload_scale_permille": 1000
         },
         {
@@ -375,7 +383,7 @@
             "committee"
           ],
           "audience_base": 700,
-          "blueprint_id": "tv_standard",
+          "blueprint_id": "ova_small",
           "channel_potentials": {
             "bd_dvd": 600000,
             "domestic_streaming": 2200000,
@@ -394,27 +402,31 @@
             "partner_tv",
             "partner_pub"
           ],
-          "contract_budget": 170000000,
-          "deposit_amount": 9350000,
-          "deposit_basis": 170000000,
+          "contract_budget": 28000000,
+          "deposit_amount": 1400000,
+          "deposit_basis": 28000000,
           "deposit_paid": 0,
-          "deposit_rate_permille": 55,
-          "duration_weeks": 52,
-          "episode_count": 10,
+          "deposit_rate_permille": 50,
+          "duration_weeks": 14,
+          "episode_count": 1,
           "expires_week": 3,
           "genre": "family",
           "id": "offer_03",
           "lock_used": false,
           "locked_until": null,
+          "matrix_cell": "ova_small",
           "min_reputation": 0,
           "name": "机甲夏令营",
+          "non_outsourceable_work": 1180,
           "offer_source_type": "market",
           "origin": "publisher",
           "required_works": [],
-          "scale": "tv",
+          "scale": "ova",
           "source": "studio",
           "style": "standard",
-          "target_quality": 65,
+          "target_quality": 55,
+          "tier": "small",
+          "total_work": 2700,
           "workload_scale_permille": 1000
         },
         {
@@ -423,7 +435,7 @@
             "committee"
           ],
           "audience_base": 420,
-          "blueprint_id": "tv_standard",
+          "blueprint_id": "short_small",
           "channel_potentials": {
             "bd_dvd": 500000,
             "domestic_streaming": 1400000,
@@ -439,27 +451,31 @@
           "committee_candidates": [
             "partner_stream"
           ],
-          "contract_budget": 170000000,
-          "deposit_amount": 9350000,
-          "deposit_basis": 170000000,
+          "contract_budget": 83000000,
+          "deposit_amount": 4980000,
+          "deposit_basis": 83000000,
           "deposit_paid": 0,
-          "deposit_rate_permille": 55,
-          "duration_weeks": 52,
-          "episode_count": 10,
+          "deposit_rate_permille": 60,
+          "duration_weeks": 46,
+          "episode_count": 4,
           "expires_week": 3,
           "genre": "romance",
           "id": "offer_04",
           "lock_used": false,
           "locked_until": null,
+          "matrix_cell": "short_small",
           "min_reputation": 0,
           "name": "无声的告白",
+          "non_outsourceable_work": 3920,
           "offer_source_type": "market",
           "origin": "publisher",
           "required_works": [],
-          "scale": "tv",
+          "scale": "short",
           "source": "publisher",
           "style": "standard",
-          "target_quality": 65,
+          "target_quality": 58,
+          "tier": "small",
+          "total_work": 9200,
           "workload_scale_permille": 1000
         }
       ]
@@ -500,6 +516,42 @@
         "relationship": 50,
         "status": "known",
         "type": "publisher"
+      },
+      {
+        "channels": [
+          "music"
+        ],
+        "history": [],
+        "id": "partner_music",
+        "name": "潮音音乐",
+        "prestige": 58,
+        "relationship": 40,
+        "status": "unavailable",
+        "type": "music"
+      },
+      {
+        "channels": [
+          "merchandise"
+        ],
+        "history": [],
+        "id": "partner_merch",
+        "name": "星轨玩具",
+        "prestige": 62,
+        "relationship": 40,
+        "status": "unavailable",
+        "type": "toy"
+      },
+      {
+        "channels": [
+          "overseas"
+        ],
+        "history": [],
+        "id": "partner_overseas",
+        "name": "环球配信",
+        "prestige": 70,
+        "relationship": 40,
+        "status": "unavailable",
+        "type": "streaming"
       }
     ],
     "state.suppliers": [
@@ -1072,6 +1124,12 @@
       "reason",
       "week"
     ],
+    "state.market.competitors[]": [
+      "focus_genre",
+      "id",
+      "name",
+      "pressure_permille"
+    ],
     "state.market.custom_offer": [
       "allowed_modes",
       "audience_base",
@@ -1095,8 +1153,10 @@
       "id",
       "lock_used",
       "locked_until",
+      "matrix_cell",
       "min_reputation",
       "name",
+      "non_outsourceable_work",
       "offer_source_type",
       "origin",
       "required_works",
@@ -1105,6 +1165,8 @@
       "source",
       "style",
       "target_quality",
+      "tier",
+      "total_work",
       "workload_scale_permille"
     ],
     "state.market.custom_offer.channel_potentials": [
@@ -1138,8 +1200,10 @@
       "id",
       "lock_used",
       "locked_until",
+      "matrix_cell",
       "min_reputation",
       "name",
+      "non_outsourceable_work",
       "origin",
       "required_works",
       "rules_status",
@@ -1147,6 +1211,8 @@
       "source",
       "style",
       "target_quality",
+      "tier",
+      "total_work",
       "workload_scale_permille"
     ],
     "state.market.proposal.channel_potentials": [
@@ -1206,8 +1272,10 @@
       "ip_id",
       "lock_used",
       "locked_until",
+      "matrix_cell",
       "min_reputation",
       "name",
+      "non_outsourceable_work",
       "offer_source_type",
       "origin",
       "required_works",
@@ -1215,6 +1283,8 @@
       "source",
       "style",
       "target_quality",
+      "tier",
+      "total_work",
       "workload_scale_permille"
     ],
     "state.works[].offer.channel_overhead_bps": [
@@ -1636,8 +1706,10 @@
       "id",
       "lock_used",
       "locked_until",
+      "matrix_cell",
       "min_reputation",
       "name",
+      "non_outsourceable_work",
       "offer_source_type",
       "origin",
       "required_works",
@@ -1645,6 +1717,8 @@
       "source",
       "style",
       "target_quality",
+      "tier",
+      "total_work",
       "workload_scale_permille"
     ],
     "state.market.slots[].channel_potentials": [

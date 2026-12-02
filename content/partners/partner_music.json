@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "partner_music",
+  "catalog_order": 4,
+  "name": "潮音音乐",
+  "type": "music",
+  "channels": ["music"],
+  "prestige": 58,
+  "relationship": 40,
+  "status": "unavailable",
+  "unlock": { "min_company_reputation": 105 },
+  "note": "[M7_TEMP] 门槛取一次 A 级交付即可达到的位置，属阶段推进而非平衡结论。"
+}

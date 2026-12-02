@@ -18,9 +18,19 @@ superseded_by: []
 
 对照副本 = `origin/main@3b79773` 的独立 worktree，仅补回 §A 的模块加载还原（为了能跑套件），不含 PR #203 的任何功能改动。同一命令在副本与分支上分别运行，逐条比对失败用例名。
 
-## 红灯清单
+## 现状（合并 `origin/main@0a5d332`，即 PR #202 / #6 交付后复验）
 
-| 编号 | 红灯 | 命令 | main 副本 | PR #203 分支 | 归因 | 归属 |
+| 编号 | 合并后状态 | 复验证据 |
+| --- | --- | --- |
+| A | 已由 #202 修复 | `scripts/lib/market-oracle.mjs`、`scripts/lib/recruit-oracle.mjs` 由 main 提供完整导出；本分支合并后与 main 逐字节一致，早先的临时补回不再需要 |
+| B | 已由 #202 修复 | `node --test scripts/v4.test.mjs` 从 299/311（12 失败）变为 **319/319 全通过** |
+| C | 仍存在 | `node --test scripts/v4-pressure.test.mjs` 第 0 周 `assign_staff INVALID_PHASE 监督关键岗位锁定：同项目与公司空闲名册中无合格替补`；#202 未触及该用例 |
+| D | 仍存在 | `npm run test:native` **122/125**，失败仍为 `V4CommercialRecords` ×2、`V4ArchiveTeamSnapshot` ×1 的 `INV-22 archive.works[].costs.distribution` |
+| E | 已由 #202 修复 | `python scripts/check_docs.py` 通过：123 篇文档、3 条 ADR、33 条 active 规范项 |
+
+## 红灯清单（登记时的原始归因）
+
+| 编号 | 红灯 | 命令 | main 副本 | PR #203（合并 #202 前） | 归因 | 归属 |
 | --- | --- | --- | --- | --- | --- | --- |
 | A | 套件在模块加载期即 `SyntaxError`：`market-oracle.mjs` 不再导出 `generateProposal`、`recruit-oracle.mjs` 不再导出 `reputationTier`，而 `scripts/v4.test.mjs`、`scripts/lib/opportunity-oracle.mjs` 仍在导入 | `node --test scripts/v4.test.mjs`、`node --test scripts/opportunity.test.mjs` | 是 | 已按 `5b0613c` 原样恢复导出（不改公式、不改随机坐标），仅为让真实 WASM 验证可运行 | #186 v2 原样导入删除了导出但保留了调用方；同类导入断裂此前已由 #199 处理过一次 | #186 收尾 |
 | B | 市场/招聘 oracle 与 Runtime 的逐字段一致性用例 12 例失败（`initialize 招聘池与 oracle 逐候选一致`、`scout *` ×4、`advance_week 市场/招聘池周步骤` ×3、`市场固定四槽`、`市场生成企划只使用已注册 TV 蓝图`、`start_work 抵扣上限`） | `node --test scripts/v4.test.mjs` | 12/305 失败 | 12/311 失败，用例名逐条相同；分支新增 6 例全通过 | #186 v2 把 `GENERATED_SCALES` 从 `['tv']` 扩为 `['tv','ova','short','movie']` 并改命名/矩阵，TS oracle 侧未与 Runtime 同步 | #186 内容/市场线，需按三重镜像规则同批修 |
@@ -30,6 +40,6 @@ superseded_by: []
 
 ## 与 PR #203 的关系
 
-- 本分支的净效果是把 A 类“完全跑不了”恢复成“能跑且失败集合与 main 逐条相同”，并把结果记录在 [M7 场景输入预演证据](../evidence/M7_SCENARIO_INPUT_PREP_2026-12-03.md) 与 [项目进度](../status/PROGRESS.md)。
-- B/C/D/E 四类本分支不修，避免在同一 PR 内混入市场内容矩阵、压力夹具、原生分账与文档归档四条不相关改动。
-- 因此 PR #203 的验收口径只声明：`npm run audit:v4`、`node --test scripts/m7-scenarios.test.mjs`、`npm run typecheck`、Web 单测、oracle 校验与原生新增用例通过；不声明 WASM 全绿、压力全绿或 `check_docs.py` 全绿（后者受 E 阻塞）。
+- 合并 #202 之后，PR #203 的两条 CI 检查（真实 WASM 契约测试、文档结构与链接）均已转绿；A/B/E 三类红灯的修复归属 main，不由本 PR 记账。
+- C/D 两类仍开放，本分支不修：避免在同一 PR 内混入压力夹具与商业分账归档两条不相关改动。
+- 因此 PR #203 的验收口径是：`npm run audit:v4`、`node --test scripts/m7-scenarios.test.mjs`、`node --test scripts/v4.test.mjs`（319/319）、`npm run typecheck`、Web 单测与 oracle 校验通过，`python scripts/check_docs.py` 通过；原生 122/125 与 520 周压力第 0 周失败按本表 C/D 归因，不声称原生/压力全绿，也不沿用 `5b0613c` 基线的压力记录作为当前证据。

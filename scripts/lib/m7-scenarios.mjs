@@ -266,7 +266,9 @@ function pickOffer(state, variant, ctx) {
   const reserve = weekly * variant.staffing.cash_reserve_weeks
   const candidates = []
   for (const offer of state.market.slots) {
-    if (offer.ip_id) ctx.ip_offers_seen++
+    // #202 的「IP 上门」以 offer_source_type='ip_visit' 表达，企划对象仍不带 ip_id；
+    // 真正的续作继承必须等 ip_id 落地，两者分开计数，避免把上门企划误读成可继承系列。
+    if (offer.ip_id || offer.offer_source_type === 'ip_visit') ctx.ip_offers_seen++
     if (variant.ip_policy.prefer_series && offer.ip_id &&
       state.archive.series.some((series) => series.ip_id === offer.ip_id)) {
       ctx.series_offer_matches++

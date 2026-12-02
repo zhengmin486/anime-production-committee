@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "partner_pub",
+  "catalog_order": 3,
+  "name": "白鹭出版",
+  "type": "publisher",
+  "channels": ["publishing"],
+  "prestige": 45,
+  "relationship": 50,
+  "status": "known",
+  "unlock": { "min_company_reputation": 0 },
+  "note": "IP 伙伴（出版社），提供原作与周边授权入口。"
+}

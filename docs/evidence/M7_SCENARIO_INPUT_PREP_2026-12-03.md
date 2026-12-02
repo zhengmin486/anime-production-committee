@@ -41,37 +41,42 @@ superseded_by: []
 | quality_single/single/seed=20261207 | 1 | 170,837,320 | 156.97 | 0 | 4 | running | 无 | 0 |
 | quality_single/single/seed=20261211 | 1 | 170,856,040 | 157.19 | 0 | 4 | running | 无 | 0 |
 | quality_single/single/seed=20261219 | 1 | 170,860,720 | 157.25 | 0 | 4 | running | 无 | 0 |
-| multi_project/asset_light_dual/seed=20261223 | 1 | 170,851,360 | 157.14 | 0 | 4 | running | INVALID_STATE×13、hire_core:CAPACITY_EXCEEDED×12 | 0 |
-| multi_project/asset_light_dual/seed=20261229 | 1 | 170,860,720 | 157.25 | 0 | 4 | running | INVALID_STATE×13、hire_core:CAPACITY_EXCEEDED×7 | 0 |
-| multi_project/asset_light_dual/seed=20261231 | 1 | 170,851,360 | 157.14 | 0 | 4 | running | INVALID_STATE×13、hire_core:CAPACITY_EXCEEDED×10 | 0 |
-| multi_project/in_house_triple/seed=20261223 | 1 | 170,851,360 | 157.14 | 0 | 4 | running | INVALID_STATE×13、hire_core:CAPACITY_EXCEEDED×12 | 0 |
-| multi_project/in_house_triple/seed=20261229 | 1 | 170,860,720 | 157.25 | 0 | 4 | running | INVALID_STATE×13、hire_core:CAPACITY_EXCEEDED×7 | 0 |
-| multi_project/in_house_triple/seed=20261231 | 1 | 170,851,360 | 157.14 | 0 | 4 | running | INVALID_STATE×13、hire_core:CAPACITY_EXCEEDED×10 | 0 |
-| steady_normal/steady/seed=20261241 | 1 | 170,846,680 | 157.08 | 0 | 4 | running | INVALID_STATE×13、hire_core:CAPACITY_EXCEEDED×9 | 0 |
-| steady_normal/steady/seed=20261247 | 1 | 170,860,720 | 157.25 | 0 | 4 | running | INVALID_STATE×13 | 0 |
-| steady_normal/steady/seed=20261253 | 1 | 170,732,640 | 156.82 | 0 | 4 | running | INVALID_STATE×13、hire_core:CAPACITY_EXCEEDED×11 | 0 |
+| multi_project/asset_light_dual/seed=20261223 | 2 | 254,071,360 | 221.46 | 0 | 4 | running | 无 | 0 |
+| multi_project/asset_light_dual/seed=20261229 | 2 | 254,080,720 | 221.60 | 0 | 4 | running | 无 | 0 |
+| multi_project/asset_light_dual/seed=20261231 | 2 | 254,071,360 | 221.46 | 0 | 4 | running | 无 | 0 |
+| multi_project/in_house_triple/seed=20261223 | 2 | 254,071,360 | 221.46 | 0 | 4 | running | INVALID_STATE×13、hire_core:CAPACITY_EXCEEDED×12 | 0 |
+| multi_project/in_house_triple/seed=20261229 | 2 | 254,080,720 | 221.60 | 0 | 4 | running | INVALID_STATE×13、hire_core:CAPACITY_EXCEEDED×7 | 0 |
+| multi_project/in_house_triple/seed=20261231 | 2 | 254,071,360 | 221.46 | 0 | 4 | running | INVALID_STATE×13、hire_core:CAPACITY_EXCEEDED×10 | 0 |
+| steady_normal/steady/seed=20261241 | 2 | 254,066,680 | 221.38 | 0 | 4 | running | 无 | 0 |
+| steady_normal/steady/seed=20261247 | 2 | 254,080,720 | 221.60 | 0 | 4 | running | 无 | 0 |
+| steady_normal/steady/seed=20261253 | 2 | 253,952,640 | 221.07 | 0 | 4 | running | 无 | 0 |
+
+上表是合并 `origin/main@0a5d332`（PR #202，#6 的市场矩阵生成/IP 上门/竞品挤压/伙伴目录化交付）之后重跑的结果，替换本文件首版登记的数字。差异全部来自 Runtime 侧企划矩阵变化而非模拟器改动：市场槽位不再只有 `tv_standard`（170M/52 周），开始出现 `ova_small`（28M/15 周）等短档企划，因此双开在 12 周预演窗口内即可达成。**预登记区间未据新数字调整**（§7.5 停止线）：`started_projects` 等仍保持原 `min/max` 与 `M7_TEMP` 标记。
 
 预演用例断言并全部通过：12 条运行终局 `validate_state` 合法；出现的命令全部在登记表内；起始资金恒为 Runtime 的 14,000,000（无注资）；预演期内最低现金 > 0；推进周数跑满 12 周；第 8 周存档往返 + 分叉推进与连续运行 `hash_state` 一致；每条路线首个固定 seed 的同 seed 重放快照逐项相等。
 
-## 预演暴露的三道真实门槛（不是实现缺陷，且不得用调试命令绕过）
+## 预演暴露的真实门槛（不是实现缺陷，且不得用调试命令绕过）
 
-1. **多开受“首作完成”前置。** INV-27 要求每个在制项目有一名合格核心监督，Lv.0 核心编制上限 4 已占满，`hire_core` 返回 `CAPACITY_EXCEEDED`；设施 Lv.1 由完成首作免费发放（`packages/game-core/src/v4/runtime.cpp:6742`），而 TV 企划工期 52 周，因此双开/三开只能在 52 周之后的正式运行里观测。
-2. **弹性工位受声望档位。** `temporary_staff_capacity`（`runtime.cpp:1045`）在声望 < 100 时只给 1 席，预演期每条路线实际只能签 1 名临时员工。
+1. **三开仍受“先交付再扩编”前置。** INV-27 要求每个在制项目有一名合格核心监督，Lv.0 核心编制上限 4 已被开局四人占满，`hire_core` 返回 `CAPACITY_EXCEEDED`；设施 Lv.1 由首个正常直接交付免费发放，Lv.0 直接调用 `upgrade_facility_expansion` 会返回 `INVALID_PHASE`（“完成首作后可免费获得 Lv.1，之后才能付费扩建”，`packages/game-core/src/v4/runtime.cpp:7133`）。合并 #202 后短档企划（如 `ova_small` 15 周）让双开在 12 周内可达，但三开必须等到首作交付与扩编，只能在正式 520 周运行观测。
+2. **弹性工位受声望档位。** `temporary_staff_capacity`（`runtime.cpp:1051`，阈值 `{100,250,600,2000,10000,60000,300000}` → 席位 `{1,1,2,2,3,3,4,4}`）在声望 < 100 时只给 1 席，预演期每条路线实际最多签 1 名临时员工。
 3. **可外包工序解锁很慢。** 外包要求前序依赖达到 `deliver_at` 阈值（示例：第 1 集 layout 需推进到 85% 才放开原画外包），12 周内没有任何工序达到可外包条件，故预演 `outsource_contracts = 0`；轻资产路线的外包指标只能在正式 520 周运行中评价。
+4. **IP 上门已出现，但企划仍无 `ip_id`。** #202 以 `offer_source_type = "ip_visit"` 表达 IP 上门（出现率 `kIpVisitChancePercent = 15`，标注 `[M7_TEMP]`，`runtime.cpp:1158`），实测固定 seed 20261207 在 40 周内出现 1 次；该企划对象不含 `ip_id` 键，而 Runtime 的系列谱系与续作系数都以 `ip_id` 为键（`series_base_factor`），所以模拟器把 `ip_offers_seen` 拆成「上门企划出现」与「可继承系列命中」两个计数，后者仍为 0，直到 #65 的 IP 身份落地。
 
 结论：有界预演只能证明**输入可表达、可复现、存档一致**，不能证明路线差异。§8 的 M7 出口（三条路线×≥3 seed 跑满 520 周、至少 2 条不破产、路线差异明显、存档恢复与连续运行一致）按 §7.5 停止线留待 M7 正式运行，本分支未启动，也不据预演结果调参。
 
 ## 裁决落地与仍待处理项
 
 1. **§6.1 七命令白名单跑不通 §6.1 自己的路线——已裁决并落地。** 负责人 2026-12-03 在 #8 批准按 M0 §13 正式修订命令契约，将 `start_work`（§5 命令 2）、`deliver_work`（命令 10）、`upgrade_facility_expansion`（命令 24）纳入 M7 场景命令范围，并同步更新 M0 §14.21、`docs/fixtures/v4-contract-shape.json`、`scripts/audit-v4-contract.mjs`、模拟器与契约测试。裁决同时要求不得借此扩大其他调试或管理权限：用例逐条遍历 `shape.commands.exported`，凡不在十条范围内的入口（含注资、强制收尾、中止等）都必须被 `assertStrategyCommand` 拒绝。
-2. **市场企划没有 `ip_id`，续作继承在长局暂不可达——仍依赖 #6/#65。** 实测固定 seed 的四个市场槽位全部为 `tv_standard` 原创企划且无 `ip_id`，因此本次实现的续作商业基础继承只能在 M5 单测/原生用例中验证，520 周运行的 `series_inherited_works` 预期仍为 0，直到 #65 IP 企划生成落地。该区间已按 `M7_TEMP` 登记为 `min: 0`，不作为路线门槛，也不由本 PR 伪造 IP 资源。
+2. **市场企划仍无 `ip_id`，续作继承在长局暂不可达——依赖 #65。** #202 已交付「IP 上门」（`offer_source_type = "ip_visit"`），但上门企划不带 `ip_id`，Runtime 的 `archive.series[].ip_id` 与续作系数无法被命中，因此本次实现的续作商业基础继承只能在 M5 单测/原生用例中验证，520 周运行的 `series_inherited_works` 预期仍为 0。该区间已按 `M7_TEMP` 登记为 `min: 0`，不作为路线门槛，也不由本 PR 伪造 IP 资源。
 
-## 为让 WASM 套件可运行而做的最小还原（非本议题功能）
+## 与 main 侧回归的关系（合并 `0a5d332` 后的现状）
 
-`origin/main@3b79773`（#186 v2 原样导入）删掉了 `scripts/lib/market-oracle.mjs` 的 `generateProposal` / `weeklyProposalSlot` / `PURPOSE.proposal_gen` 与 `scripts/lib/recruit-oracle.mjs` 的 `reputationTier`，但仓库自身的 `scripts/v4.test.mjs`、`scripts/lib/opportunity-oracle.mjs` 仍在导入它们，导致 `npm run test:v4` 与 `node --test scripts/opportunity.test.mjs` 在模块加载期即报 `SyntaxError`。本分支按 `5b0613c` 原样恢复这些导出（不改公式、不改随机坐标），使真实 WASM 验证可以运行；同类导入回归此前已由 #199 处理过一次。
+本分支早期为了让真实 WASM 套件能加载，曾按 `5b0613c` 原样补回 `origin/main@3b79773` 在 #186 v2 导入中丢失的 `market-oracle` 的 `generateProposal`/`weeklyProposalSlot`/`PURPOSE.proposal_gen` 与 `recruit-oracle` 的 `reputationTier`。PR #202 已经把这三条 main 回归正式修好（矩阵生成与 oracle 同步、招聘池逐位一致、`docs/` 根文件归位），因此合并 `0a5d332` 后本分支的 `scripts/lib/market-oracle.mjs` 与 `scripts/lib/recruit-oracle.mjs` 与 main 逐字节一致，早先的补回不再出现在 PR 差异中。
 
-对照实验：在只补回上述导出、不含本分支任何功能改动的 `origin/main@3b79773` 副本上运行同一套件，得到 **12/305 失败**；本分支为 **12/311 失败**，失败用例名逐条相同，本分支新增的 6 例系列继承/Archive 用例全部通过。这 12 例是市场与招聘 oracle 同 Runtime 的逐字段一致性用例（`initialize 招聘池与 oracle 逐候选一致`、`scout *` ×4、`advance_week 市场/招聘池周步骤` ×3、`市场固定四槽`、`市场生成企划只使用已注册 TV 蓝图`、`start_work 抵扣上限`），根因是 #186 v2 把 `GENERATED_SCALES` 从 `['tv']` 扩为 `['tv','ova','short','movie']` 并改了命名/矩阵，Runtime 侧未同步。
+合并后的重跑结果：
 
-`scripts/v4-pressure.test.mjs`（520 周双项目压力）同样在第 0 周失败：`assign_staff INVALID_PHASE 监督关键岗位锁定：同项目与公司空闲名册中无合格替补`，在 `origin/main@3b79773` 副本上以相同错误失败，属员工卡七维规范化后的既有回归；因此本分支沿用 `5b0613c` 基线的 520 周压力记录不再作为当前证据。
-
-仍留在 main 侧、本分支未改动的问题：`python scripts/check_docs.py` 因 `docs/CONTENT_ASSET_INVENTORY_ISSUE186.md`、`docs/ISSUE_186_REMEDIATION_AND_VERIFICATION.md` 放在 `docs/` 根且无 front matter 而失败；原生套件仍有 3 例 `INV-22 archive.works[].costs.distribution 与流水不一致` 失败（`V4CommercialRecords` ×2、`V4ArchiveTeamSnapshot` ×1），在未含本分支改动的 `origin/main` 基线构建中同样失败。
+- 真实 v4 WASM `node --test scripts/v4.test.mjs`：**319/319 全通过**，首版登记的 12 例市场/招聘 oracle 一致性失败已由 #202 消除，本分支新增的系列继承/Archive 用例包含在内。
+- `python scripts/check_docs.py`：**通过**（123 篇文档、3 条 ADR、33 条 active 规范项）。
+- `npm run audit:v4`、`node --test scripts/m7-scenarios.test.mjs` 6/6、`node --test scripts/opportunity.test.mjs` 7/7、`npm run typecheck`：通过。
+- 原生 `npm run test:native`：**125 例中 122 通过、3 失败**（`V4CommercialRecords.TimelineUsesArchiveOrderAndExcludesSuccessRewardFromCompanyRevenue`、`V4CommercialRecords.RejectsMalformedArchiveAndAtomicOverflow`、`V4ArchiveTeamSnapshot.AcceptsLegacyShapeAndRejectsMalformedDetails`，均为 `INV-22 archive.works[].costs.distribution 与流水不一致`），与合并前一致，属 main 侧遗留，登记在 [main 既有回归红灯分账](../reviews/MAIN_REGRESSION_TRIAGE_2026-12-03.md)。
+- `scripts/v4-pressure.test.mjs`（520 周双项目压力）仍在第 0 周失败：`assign_staff INVALID_PHASE 监督关键岗位锁定：同项目与公司空闲名册中无合格替补`，#202 未触及该用例；因此 `5b0613c` 基线的 520 周压力记录不能沿用为当前证据。

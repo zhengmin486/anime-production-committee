@@ -38,15 +38,27 @@ if (json.includes(')APC_BLUEPRINTS"')) {
 }
 
 const target = 'packages/game-core/src/v4/blueprint_catalog_generated.cpp'
+// MSVC 对单个字符串字面量有隐式长度上限（超出即 C2026 静默截断尾部字符），
+// 蓝图体量已越界，故按码点切分为相邻字面量拼接，内容本身不变。
+const CHUNK_LIMIT = 8000
+const chunks = []
+for (let i = 0; i < json.length;) {
+  let end = Math.min(i + CHUNK_LIMIT, json.length)
+  const code = json.charCodeAt(end - 1)
+  if (end < json.length && code >= 0xD800 && code <= 0xDBFF) end -= 1   // 不切断代理对
+  chunks.push(json.slice(i, end))
+  i = end
+}
+const literal = chunks.map((c) => `R"APC_BLUEPRINTS(${c})APC_BLUEPRINTS"`).join('\n           ')
 writeFileSync(target, `// 由 scripts/build-blueprint-catalog.mjs 从 docs/blueprints/*.blueprint.json 生成，请勿手改。
 #include "apc/v4/blueprint.hpp"
 
 namespace apc::v4::blueprint {
 
 const char* embedded_blueprints() {
-    return R"APC_BLUEPRINTS(${json})APC_BLUEPRINTS";
+    return ${literal};
 }
 
 }  // namespace apc::v4::blueprint
 `)
-console.log(`蓝图已打包：${blueprints.length} 份 -> ${target}`)
+console.log(`蓝图已打包：${blueprints.length} 份 -> ${target}（${chunks.length} 段字面量）`)
