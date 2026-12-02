@@ -1,0 +1,261 @@
+// 员工系统七维迁移参考实现（oracle，纯函数）。
+//
+// 依据：M0_CONTRACT_FREEZE §14.20（2026-12-02）、DEC-STAFF-011、
+// docs/canon/STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md §2–3。
+// 这是规则样本，不是游戏运行时；C++ Runtime / TS 类型 / 内容迁移必须与此一致。
+// 只处理 §14.20 明确冻结的确定性迁移与 INV-31；未冻结的数值/公式不在此处补值。
+
+export const OLD_ABILITIES = Object.freeze([
+  'planning', 'direction', 'drawing', 'animation', 'management', 'postproduction',
+])
+export const ABILITIES = Object.freeze([
+  'planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination',
+])
+
+// §14.20：旧能力 → 新能力。postproduction 对摄影/声音同值复制（中性兼容值）。
+export const ABILITY_MAP = Object.freeze({
+  planning: ['planning'],
+  direction: ['direction'],
+  drawing: ['original_art'],
+  animation: ['animation'],
+  management: ['coordination'],
+  postproduction: ['photography', 'sound'],
+})
+
+// 工作项主能力迁移。postproduction 按 key/阶段拆分；无法可靠拆分时摄影为主、声音为辅。
+const SOUND_KEYS = /dubbing|voice|music|sound|mix|audio|seiyuu|配音|音乐|音响|混音/
+const PHOTO_KEYS = /composite|photography|editing|effect|cut|上色|摄影|剪辑|特效/
+const MIXED_KEYS = /op_ed|opening|ending|master|母版|终审/
+
+// §14.20 + 设计基线 §3：只对语义明确的工作项补辅能力；无法可靠判断者留 null。
+const SECONDARY_MAP = Object.freeze({
+  series_comp: 'direction',
+  script: 'direction',
+  episode_direction_plan: 'coordination',
+  storyboard: 'planning',
+  layout: 'animation',
+  key_animation: 'animation',
+  inbetween: 'original_art',
+  animation_check: 'original_art',
+  background: 'coordination',
+  art_check: 'planning',
+  color_design: 'coordination',
+  composite: 'direction',
+  editing: 'direction',
+  dubbing: 'direction',
+  sound_mix: 'direction',
+  delivery_master: 'photography',
+  music: 'direction',
+})
+
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+const hasSeven = (obj) => isObject(obj) && ABILITIES.every((key) => Object.prototype.hasOwnProperty.call(obj, key))
+
+/** 迁移 abilities / potential / revealed_potential；七键输入原样返回（幂等）。 */
+function migrateAbilityMap(source, kind) {
+  if (!isObject(source)) return null
+  if (hasSeven(source)) return Object.fromEntries(ABILITIES.map((key) => [key, source[key]]))
+
+  const inputKeys = Object.keys(source)
+  const unknown = inputKeys.filter((key) => !OLD_ABILITIES.includes(key))
+  if (unknown.length > 0) throw new Error(`旧${kind}含未知能力键: ${unknown.join(',')}`)
+
+  const converted = {}
+  for (const key of OLD_ABILITIES) {
+    if (!Object.prototype.hasOwnProperty.call(source, key)) continue
+    for (const target of ABILITY_MAP[key]) {
+      converted[target] = kind === 'revealed_potential' ? Boolean(source[key]) : source[key]
+    }
+  }
+  const missing = ABILITIES.filter((key) => !Object.prototype.hasOwnProperty.call(converted, key))
+  if (missing.length > 0) throw new Error(`旧${kind}缺能力键: ${missing.join(',')}`)
+  // 固定输出顺序与 §14.20 七维枚举一致，保证 hash/replay 稳定。
+  return Object.fromEntries(ABILITIES.map((key) => [key, converted[key]]))
+}
+
+function migrateStaffCard(staff) {
+  if (!isObject(staff)) return staff
+  return {
+    ...staff,
+    abilities: migrateAbilityMap(staff.abilities, 'abilities'),
+    potential: migrateAbilityMap(staff.potential, 'potential'),
+    revealed_potential: migrateAbilityMap(staff.revealed_potential, 'revealed_potential'),
+    release_after_week: Object.prototype.hasOwnProperty.call(staff, 'release_after_week') ? staff.release_after_week : null,
+  }
+}
+
+/** 工作项主辅能力迁移；新增 polish 字段初始化为 0。 */
+export function migrateWorkItem(item) {
+  if (!isObject(item)) return item
+  const oldAbility = item.ability
+  if (!OLD_ABILITIES.includes(oldAbility) && !ABILITIES.includes(oldAbility)) {
+    throw new Error(`工作项 ${item.id ?? '?'} 能力键非法: ${oldAbility}`)
+  }
+  let ability = oldAbility
+  let secondary = Object.prototype.hasOwnProperty.call(item, 'secondary_ability') ? item.secondary_ability : undefined
+
+  if (OLD_ABILITIES.includes(oldAbility)) {
+    if (oldAbility === 'postproduction') {
+      const key = String(item.key ?? '')
+      if (SOUND_KEYS.test(key) && !PHOTO_KEYS.test(key)) ability = 'sound'
+      else if (PHOTO_KEYS.test(key) && !SOUND_KEYS.test(key)) ability = 'photography'
+      else if (MIXED_KEYS.test(key)) {
+        ability = 'photography'
+        if (secondary === undefined) secondary = 'sound'
+      } else {
+        ability = 'photography'
+        if (secondary === undefined) secondary = 'sound'
+      }
+    } else {
+      ability = ABILITY_MAP[oldAbility][0]
+    }
+  }
+  if (secondary === undefined) secondary = SECONDARY_MAP[String(item.key ?? '')] ?? null
+  if (secondary !== null && !ABILITIES.includes(secondary)) throw new Error(`工作项 ${item.id ?? '?'} 辅能力非法: ${secondary}`)
+  if (secondary === ability) secondary = null
+
+  return {
+    ...item,
+    ability,
+    secondary_ability: secondary,
+    polish_work_done: Object.prototype.hasOwnProperty.call(item, 'polish_work_done') ? item.polish_work_done : 0,
+    polish_weeks: Object.prototype.hasOwnProperty.call(item, 'polish_weeks') ? item.polish_weeks : 0,
+  }
+}
+
+const migrateItems = (items) => (Array.isArray(items) ? items.map(migrateWorkItem) : items)
+const migrateWork = (work) => {
+  if (!isObject(work)) return work
+  return {
+    ...work,
+    common: isObject(work.common) ? { ...work.common, items: migrateItems(work.common.items) } : work.common,
+    episodes: Array.isArray(work.episodes)
+      ? work.episodes.map((episode) => isObject(episode)
+        ? { ...episode, stages: Array.isArray(episode.stages)
+          ? episode.stages.map((stage) => isObject(stage) ? { ...stage, items: migrateItems(stage.items) } : stage)
+          : episode.stages }
+        : episode)
+      : work.episodes,
+    contributor_snapshots: Array.isArray(work.contributor_snapshots)
+      ? work.contributor_snapshots.map((snapshot) => isObject(snapshot) && isObject(snapshot.abilities)
+        ? { ...snapshot, abilities: migrateAbilityMap(snapshot.abilities, '快照 abilities') }
+        : snapshot)
+      : work.contributor_snapshots,
+  }
+}
+
+/**
+ * 旧 v4 → 七维 v4 迁移。输入不被修改；仅 version=4 可迁移。
+ * 覆盖 Staff、招聘池、临时候选、在制项目工作项、交付团队快照与 Archive 团队快照。
+ */
+export function migrateGameState(state) {
+  if (!isObject(state)) throw new Error('存档必须是对象')
+  if (state.version !== 4) throw new Error(`不支持的存档版本: ${state.version}`)
+  const next = structuredClone(state)
+  next.staff = Array.isArray(next.staff) ? next.staff.map(migrateStaffCard) : next.staff
+  for (const poolKey of ['pool', 'free_pool']) {
+    if (isObject(next.recruitment) && Array.isArray(next.recruitment[poolKey])) {
+      next.recruitment[poolKey] = next.recruitment[poolKey].map((entry) =>
+        isObject(entry) && isObject(entry.staff) ? { ...entry, staff: migrateStaffCard(entry.staff) } : entry)
+    }
+  }
+  if (Array.isArray(next.temporary_candidates)) {
+    next.temporary_candidates = next.temporary_candidates.map((entry) =>
+      isObject(entry) && isObject(entry.staff) ? { ...entry, staff: migrateStaffCard(entry.staff) } : entry)
+  }
+  next.works = Array.isArray(next.works) ? next.works.map(migrateWork) : next.works
+  if (isObject(next.archive) && Array.isArray(next.archive.works)) {
+    next.archive.works = next.archive.works.map((record) => isObject(record) && Array.isArray(record.team)
+      ? {
+        ...record,
+        team: record.team.map((member) => isObject(member) && isObject(member.abilities)
+          ? { ...member, abilities: migrateAbilityMap(member.abilities, 'Archive abilities') }
+          : member),
+      }
+      : record)
+  }
+  return next
+}
+
+/** INV-31：目标七维形状校验；返回错误字符串数组（空数组表示通过）。 */
+export function validateSevenDimensionState(state) {
+  const errors = []
+  if (!isObject(state)) return ['存档必须是对象']
+  const checkAbilityMap = (value, where) => {
+    if (!isObject(value)) { errors.push(`${where}: 能力对象缺失`); return }
+    const keys = Object.keys(value)
+    const extra = keys.filter((key) => !ABILITIES.includes(key))
+    const missing = ABILITIES.filter((key) => !keys.includes(key))
+    if (extra.length) errors.push(`${where}: 非法能力键 ${extra.join(',')}`)
+    if (missing.length) errors.push(`${where}: 缺能力键 ${missing.join(',')}`)
+    for (const key of ABILITIES) {
+      if (!Object.prototype.hasOwnProperty.call(value, key)) continue
+      if (!Number.isInteger(value[key]) || value[key] < 0 || value[key] > 100) errors.push(`${where}.${key}: 必须为 0–100 整数`)
+    }
+  }
+  const checkStaff = (staff, where) => {
+    if (!isObject(staff)) return
+    checkAbilityMap(staff.abilities, `${where}.abilities`)
+    checkAbilityMap(staff.potential, `${where}.potential`)
+    if (isObject(staff.abilities) && isObject(staff.potential)) {
+      for (const key of ABILITIES) {
+        if (Number.isInteger(staff.abilities[key]) && Number.isInteger(staff.potential[key]) && staff.potential[key] < staff.abilities[key]) {
+          errors.push(`${where}: potential.${key} < abilities.${key}`)
+        }
+      }
+    }
+    const revealed = staff.revealed_potential
+    if (!isObject(revealed) || ABILITIES.some((key) => typeof revealed[key] !== 'boolean')) {
+      errors.push(`${where}.revealed_potential: 必须为七维布尔值`)
+    }
+    if (!Object.prototype.hasOwnProperty.call(staff, 'release_after_week')) errors.push(`${where}: 缺 release_after_week`)
+    const release = staff.release_after_week
+    if (release !== null) {
+      if (staff.employment !== 'core') errors.push(`${where}: 非核心员工不得设置 release_after_week`)
+      if (!Number.isInteger(release) || release !== state.company?.week) errors.push(`${where}: release_after_week 必须等于当前周`)
+      if (staff.assignment_work_id == null) errors.push(`${where}: release_after_week 非空时必须有项目归属`)
+    }
+  }
+
+  if (Array.isArray(state.staff)) state.staff.forEach((staff, index) => checkStaff(staff, `staff[${index}]`))
+  for (const poolKey of ['pool', 'free_pool']) {
+    if (Array.isArray(state.recruitment?.[poolKey])) {
+      state.recruitment[poolKey].forEach((entry, index) => {
+        if (isObject(entry)) checkStaff(entry.staff, `recruitment.${poolKey}[${index}].staff`)
+      })
+    }
+  }
+  if (Array.isArray(state.temporary_candidates)) {
+    state.temporary_candidates.forEach((entry, index) => {
+      if (isObject(entry)) checkStaff(entry.staff, `temporary_candidates[${index}].staff`)
+    })
+  }
+  const checkItem = (item, where) => {
+    if (!isObject(item)) return
+    if (!ABILITIES.includes(item.ability)) errors.push(`${where}.ability: 非法主能力 ${item.ability}`)
+    if (item.secondary_ability !== null && (!ABILITIES.includes(item.secondary_ability) || item.secondary_ability === item.ability)) {
+      errors.push(`${where}.secondary_ability: 必须为合法且不同于主能力的七维能力或 null`)
+    }
+    for (const key of ['polish_work_done', 'polish_weeks']) {
+      if (!Number.isInteger(item[key]) || item[key] < 0) errors.push(`${where}.${key}: 必须为非负整数`)
+    }
+    if (Number.isInteger(item.work_done) && Number.isInteger(item.work_total) && item.work_done < item.work_total) {
+      if (item.polish_work_done !== 0 || item.polish_weeks !== 0) errors.push(`${where}: 未完成工作时 polish 字段必须为 0`)
+    }
+  }
+  const works = Array.isArray(state.works) ? state.works : []
+  works.forEach((work, workIndex) => {
+    work.common?.items?.forEach((item, index) => checkItem(item, `works[${workIndex}].common.items[${index}]`))
+    work.episodes?.forEach((episode, epIndex) => {
+      episode.stages?.forEach((stage, stageIndex) => {
+        stage.items?.forEach((item, index) => checkItem(item, `works[${workIndex}].episodes[${epIndex}].stages[${stageIndex}].items[${index}]`))
+      })
+    })
+  })
+  return errors
+}
+
+export function migrateAndValidate(state) {
+  const migrated = migrateGameState(state)
+  return { state: migrated, errors: validateSevenDimensionState(migrated) }
+}
