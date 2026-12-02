@@ -5,7 +5,7 @@
 
 namespace apc::v4 {
 
-const std::array<const char*, kAbilityCount> kAbilities{"planning", "direction", "drawing", "animation", "management", "postproduction"};
+const std::array<const char*, kAbilityCount> kAbilities{"planning", "direction", "original_art", "animation", "photography", "sound", "coordination"};
 const std::array<const char*, kDimensionCount> kDimensions{"story", "direction", "drawing", "animation", "art", "sound"};
 const std::array<const char*, kStageCount> kStages{"content_design", "storyboard_key_animation", "animation", "art_visual", "photography_editing", "sound_delivery"};
 
@@ -42,12 +42,51 @@ Json abilities_to_json(const std::array<int, kAbilityCount>& values) {
     return out;
 }
 
+// 旧六维只允许作为完整历史结构进入兼容读取；新状态只允许完整七维结构。
+// 拒绝混合、缺失或未知字段，避免 from_json 静默把损坏数据补成 0。
+constexpr std::array<const char*, 6> kLegacyAbilities{
+    "planning", "direction", "drawing", "animation", "management", "postproduction"
+};
+
+bool has_exact_ability_shape(const Json& value, bool legacy) {
+    if (!value.is_object()) return false;
+    if (legacy) {
+        if (value.size() != kLegacyAbilities.size()) return false;
+        for (const char* key : kLegacyAbilities) if (!value.contains(key)) return false;
+        return true;
+    }
+    if (value.size() != kAbilities.size()) return false;
+    for (const char* key : kAbilities) if (!value.contains(key)) return false;
+    return true;
+}
+
+const char* legacy_key_for(const char* ability) {
+    const std::string key{ability};
+    if (key == "original_art") return "drawing";
+    if (key == "coordination") return "management";
+    if (key == "photography" || key == "sound") return "postproduction";
+    return nullptr;
+}
+
+const Json& ability_value_from_json(const Json& value, const char* ability, bool legacy) {
+    if (legacy) {
+        const char* old_key = legacy_key_for(ability);
+        return value.at(old_key == nullptr ? ability : old_key);
+    }
+    return value.at(ability);
+}
+
 std::array<int, kAbilityCount> abilities_from_json(const Json& value) {
+    if (!has_exact_ability_shape(value, true) && !has_exact_ability_shape(value, false)) {
+        throw Json::type_error::create(302, "v4 员工能力必须是完整旧六维或新七维对象", nullptr);
+    }
+    const bool legacy = has_exact_ability_shape(value, true);
     std::array<int, kAbilityCount> values{};
-    if (!value.is_object()) return values;
     for (int i = 0; i < kAbilityCount; ++i) {
-        if (!value.contains(kAbilities[i]) || !value.at(kAbilities[i]).is_number_integer()) continue;
-        const auto& number = value.at(kAbilities[i]);
+        const auto& number = ability_value_from_json(value, kAbilities[static_cast<std::size_t>(i)], legacy);
+        if (!number.is_number_integer()) {
+            throw Json::type_error::create(302, "v4 员工能力值必须是整数", nullptr);
+        }
         if (number.is_number_unsigned()) {
             if (number.get<std::uint64_t>() > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) {
                 throw Json::out_of_range::create(302, "v4 能力数值超出 int 范围", nullptr);
@@ -56,7 +95,7 @@ std::array<int, kAbilityCount> abilities_from_json(const Json& value) {
                    number.get<std::int64_t>() > std::numeric_limits<int>::max()) {
             throw Json::out_of_range::create(302, "v4 能力数值超出 int 范围", nullptr);
         }
-        values[i] = number.get<int>();
+        values[static_cast<std::size_t>(i)] = number.get<int>();
     }
     return values;
 }
@@ -68,12 +107,17 @@ Json bools_to_json(const std::array<bool, kAbilityCount>& values) {
 }
 
 std::array<bool, kAbilityCount> bools_from_json(const Json& value) {
+    if (!has_exact_ability_shape(value, true) && !has_exact_ability_shape(value, false)) {
+        throw Json::type_error::create(302, "v4 revealed_potential 必须是完整旧六维或新七维对象", nullptr);
+    }
+    const bool legacy = has_exact_ability_shape(value, true);
     std::array<bool, kAbilityCount> values{};
-    if (!value.is_object()) return values;
     for (int i = 0; i < kAbilityCount; ++i) {
-        if (value.contains(kAbilities[i]) && value.at(kAbilities[i]).is_boolean()) {
-            values[i] = value.at(kAbilities[i]).get<bool>();
+        const auto& flag = ability_value_from_json(value, kAbilities[static_cast<std::size_t>(i)], legacy);
+        if (!flag.is_boolean()) {
+            throw Json::type_error::create(302, "v4 revealed_potential 值必须为布尔值", nullptr);
         }
+        values[static_cast<std::size_t>(i)] = flag.get<bool>();
     }
     return values;
 }
@@ -216,6 +260,7 @@ void to_json(Json& j, const Staff& value) {
              {"signing_fee", value.signing_fee},
              {"fatigue", value.fatigue},
              {"morale", value.morale},
+             {"release_after_week", value.release_after_week ? Json(*value.release_after_week) : Json(nullptr)},
              {"departure_warning", value.departure_warning},
              {"assignment_work_id", value.assignment_work_id ? Json(*value.assignment_work_id) : Json(nullptr)},
              {"last_participation", last},
@@ -236,6 +281,16 @@ void from_json(const Json& j, Staff& value) {
     value.signing_fee = j.value("signing_fee", static_cast<std::int64_t>(0));
     value.fatigue = j.value("fatigue", 0);
     value.morale = j.value("morale", 0);
+    if (!j.contains("release_after_week") || j.at("release_after_week").is_null()) {
+        value.release_after_week.reset();
+    } else {
+        const auto& release = j.at("release_after_week");
+        if (!release.is_number_integer() || release.get<std::int64_t>() < std::numeric_limits<int>::min()
+            || release.get<std::int64_t>() > std::numeric_limits<int>::max()) {
+            throw Json::type_error::create(302, "staff.release_after_week 必须是整数或 null", nullptr);
+        }
+        value.release_after_week = release.get<int>();
+    }
     value.departure_warning = j.value("departure_warning", false);
     if (j.contains("assignment_work_id") && j.at("assignment_work_id").is_string()) {
         value.assignment_work_id = j.at("assignment_work_id").get<std::string>();
