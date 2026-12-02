@@ -24,6 +24,7 @@ const oldStaff = (id = 'staff_01') => ({
   employment: 'core',
   assignment_work_id: 'work_01',
   abilities: six(40),
+  experience: six(0),
   potential: six(60),
   revealed_potential: {
     planning: false, direction: false, drawing: false,
@@ -108,6 +109,8 @@ test('INV-31 捕获非法七维形状', () => {
   const valid = migrateGameState(oldState())
   const cases = [
     (state) => { state.staff[0].abilities.planning = -1 },
+    (state) => { state.staff[0].experience.sound = -1 },
+    (state) => { delete state.staff[0].experience.coordination },
     (state) => { state.staff[0].potential.animation = 1 },
     (state) => { delete state.staff[0].abilities.sound },
     (state) => { state.staff[0].revealed_potential.sound = 'yes' },
@@ -132,6 +135,8 @@ test('INV-31 覆盖在制贡献快照、Archive 团队快照及旧键残留', ()
     (state) => { delete state.works[0].contributor_snapshots[0].abilities.sound },
     (state) => { delete state.archive.works[0].team[0].abilities.photography },
     (state) => { state.staff[0].revealed_potential.drawing = false },
+    (state) => { state.staff[0].abilities.legacy_alias = 10 },
+    (state) => { state.staff[0].revealed_potential.sound = 'false' },
   ]
   for (const mutate of cases) {
     const broken = structuredClone(valid)
