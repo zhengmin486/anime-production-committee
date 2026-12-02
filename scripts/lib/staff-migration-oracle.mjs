@@ -363,6 +363,10 @@ export function validateSevenDimensionState(state) {
   if (isObject(companyResult)) {
     companyResult.team?.core_members?.forEach((member, index) => {
       const where = `archive.company_result.team.core_members[${index}]`
+      if (!isObject(member)) {
+        errors.push(`${where}: 必须为对象`)
+        return
+      }
       checkAbilityMap(member.abilities, `${where}.abilities`)
       checkAbilityMap(member.experience, `${where}.experience`)
       const flags = member.revealed_potential
