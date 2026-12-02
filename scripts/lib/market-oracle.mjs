@@ -21,12 +21,13 @@ import { Stream, hashText, draw, drawBelow } from './coordinate-random.mjs'
 export const PURPOSE = Object.freeze({
   offer_gen: hashText('offer_gen'),
   heat: hashText('heat'),
+  proposal_gen: hashText('proposal_gen'),
 })
 
 // [PLACEHOLDER] 内容样本与生成参数，不是标定结论。
 export const GENRES = Object.freeze(['action', 'fantasy', 'scifi', 'daily', 'idol', 'sports'])
 export const SCALES = Object.freeze(['short', 'ova', 'tv', 'movie'])
-const GENERATED_SCALES = Object.freeze(['tv', 'ova', 'short', 'movie'])
+const GENERATED_SCALES = Object.freeze(['tv'])
 export const OFFER_TITLE_PREFIXES = Object.freeze([
   Object.freeze(['赤色', '钢铁', '灼热', '疾风', '暗夜', '零式', '极限', '雷霆', '破晓', '血翼', '白银', '黑曜']),
   Object.freeze(['精灵', '龙皇', '星辉', '苍穹', '魔法', '秘境', '圣剑', '幻兽', '王国', '深渊', '黎明', '白银']),
@@ -79,6 +80,96 @@ export const SCALE_SPECS = Object.freeze({
     duration_weeks: 40, target_quality: 75, deposit_rate_permille: DEFAULT_PARAMS.deposit_rate_regular_permille,
   }),
 })
+
+export function draftBudget(scale) {
+  if (scale === 'ova') return 600000
+  if (scale === 'short') return 900000
+  if (scale === 'movie') return 3000000
+  return 1200000
+}
+export function draftWeeks(scale) {
+  if (scale === 'ova') return 12
+  if (scale === 'short') return 20
+  if (scale === 'movie') return 32
+  return 26
+}
+
+// 提案每周生成概率 [PLACEHOLDER]；占用时保留既有提案（不重复堆叠）。
+export const PROPOSAL_CHANCE_PERCENT = 40
+const PROPOSAL_SCALES = Object.freeze(['ova', 'short', 'tv', 'movie'])
+const PROPOSAL_SOURCES = Object.freeze(['manga', 'light_novel', 'game', 'original'])
+const PROPOSAL_STYLES = Object.freeze(['normal', 'meme', 'ai'])
+
+// 形状与 create_custom_offer 的原创草稿一致；候选复用 known 伙伴按渠道去重。
+// 坐标：stream=market，purpose=hash('proposal_gen')，子坐标 k（k=0..4）。
+export function generateProposal(seed, week, partners) {
+  const sub = (k) => draw(seed, week, Stream.market, PURPOSE.proposal_gen, k)
+  const genre = GENRES[sub(1) % GENRES.length]
+  const scale = PROPOSAL_SCALES[sub(2) % PROPOSAL_SCALES.length]
+  const source = PROPOSAL_SOURCES[sub(3) % PROPOSAL_SOURCES.length]
+  const style = PROPOSAL_STYLES[sub(4) % PROPOSAL_STYLES.length]
+  const budget = draftBudget(scale)
+  const weeks = draftWeeks(scale)
+  const potential = (permille) => Math.floor(budget * permille / 1000)
+  const candidates = []
+  const channels = new Set()
+  for (const partner of partners) {
+    if (!partner || partner.status !== 'known') continue
+    if (!Array.isArray(partner.channels) || partner.channels.length === 0) continue
+    if (channels.has(partner.channels[0])) continue
+    channels.add(partner.channels[0])
+    candidates.push(partner.id)
+  }
+  return {
+    id: `proposal_${PURPOSE.proposal_gen.toString(16)}_${week}`,
+    name: `${genre}_proposal_${week}`,
+    source,
+    scale,
+    style,
+    genre: 'original',
+    origin: 'custom',
+    draft_status: 'pending',
+    created_week: week,
+    contract_budget: budget,
+    duration_weeks: weeks,
+    target_quality: 70,
+    audience_base: 0,
+    commercial_potential: 0,
+    blueprint_id: 'tv_standard',
+    episode_count: 10,
+    workload_scale_permille: 1000,
+    deposit_basis: budget,
+    deposit_rate_permille: DEFAULT_PARAMS.deposit_rate_regular_permille,
+    deposit_amount: Math.floor(budget / 1000) * DEFAULT_PARAMS.deposit_rate_regular_permille +
+      Math.floor((budget % 1000) * DEFAULT_PARAMS.deposit_rate_regular_permille / 1000),
+    expires_week: 520,   // kMaxWeek：草稿/提案不受自然过期约束（与 create_custom_offer 一致）
+    locked_until: null,
+    lock_used: false,
+    deposit_paid: 0,
+    channel_potentials: {
+      domestic_streaming: potential(2000),
+      overseas: potential(1200),
+      merchandise: potential(1000),
+      music: potential(500),
+      tv: potential(500),
+      bd_dvd: potential(400),
+    },
+    channels_baseline: ['domestic_streaming'],
+    allowed_modes: ['committee'],
+    committee_candidates: candidates,
+    min_reputation: 0,
+    required_works: [],
+    development_fee: 0,
+    rules_status: 'placeholder',
+  }
+}
+
+// 周结算提案步：占用时原样保留；空槽按坐标抽取，未命中显式落 null。
+export function weeklyProposalSlot(proposal, seed, week, partners) {
+  if (proposal != null && typeof proposal === 'object') return proposal
+  const roll = draw(seed, week, Stream.market, PURPOSE.proposal_gen, 0)
+  return roll % 100 < PROPOSAL_CHANCE_PERCENT ? generateProposal(seed, week, partners) : null
+}
 
 // ---- 企划生成 ----
 
