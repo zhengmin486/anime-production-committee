@@ -7915,6 +7915,14 @@ test('WorkItem 主辅能力与 polish：蓝图实例化后写入七维字段且�
   assert.equal(items.find((item) => item.key === 'inbetween').secondary_ability, 'original_art')
   assert.equal(items.find((item) => item.key === 'delivery_master').secondary_ability, 'sound')
   assert.deepEqual(ok('validate_state', { state: created.state }), { valid: true })
+
+  // secondary_ability = null 是合法值：无合理辅助能力的工序必须能显式声明为 null。
+  const nullBlueprint = structuredClone(blueprint)
+  nullBlueprint.common[0].secondary_ability = null
+  const nullCreated = ok('instantiate_work', { state, blueprint: nullBlueprint, work_id: 'work_null_secondary', duration_weeks: 52 })
+  const nullItem = nullCreated.state.works.find((entry) => entry.id === 'work_null_secondary').common.items[0]
+  assert.equal(nullItem.secondary_ability, null)
+  assert.deepEqual(ok('validate_state', { state: nullCreated.state }), { valid: true })
 })
 
 test('INV-31：辅能力非法、等于主能力或 polish 未完成时非零都被拒绝', () => {
