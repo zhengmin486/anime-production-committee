@@ -172,7 +172,7 @@ GameState {
 
 实测 WorkItem 必填字段包含 `id, key, ability, secondary_ability, polish_work_done, polish_weeks, work_total, work_done, deliver_at, deps, is_gate, outsourceable, quality_weight_permille, core_aesthetic, in_house_points, in_house_ability_centi_sum, external_points, external_quality_milli_sum, external_min_quality, quality, contributors`（21 个键）。PR #196/#200 已将 `polish_work_done` / `polish_weeks` 纳入 Runtime Schema、严格解析/存档校验、蓝图初始化与前端类型。
 
-- 以上 19 个键在公共制作与单集工作项中均为解析必填；旧 v4 存档缺少 `outsourceable`、`quality_weight_permille`、`core_aesthetic`、五个贡献账本字段或其他任一必填键时明确返回 `INVALID_INPUT`，不得补 `false/0` 后继续。
+- 以上 21 个键在公共制作与单集工作项中均为解析必填；旧 v4 存档缺少 `outsourceable`、`quality_weight_permille`、`core_aesthetic`、五个贡献账本字段或其他任一必填键时明确返回 `INVALID_INPUT`，不得补 `false/0` 后继续。
 - `quality` 是对象，固定 6 键 `story/direction/drawing/animation/art/sound`，每维取值 0..105。
 - 贡献账本（DEC-STAFF-008 / DEC-QUALITY-002）：`in_house_points`/`in_house_ability_centi_sum` **只记正式核心员工**的点数与 Σ(点数×S_eff_centi)；`external_points`/`external_quality_milli_sum` 记"协力"点数与 Σ(点数×质量_milli)，**临时员工与外部供应商都进这一桶**；`external_min_quality` 记实际交付过点数的协力方最低质量。`Q_base` 由这些字段按点数加权得出，`Q_item = min(Q_sup, Q_cap, Q_ext_cap)`。返工不回滚账本。
 - 四段修型与全片合成逐位镜像 `scripts/lib/quality-oracle.mjs`（规则样本）；`test:v4` 里有 C++ 与 Oracle 的对拍用例，改公式必须两边同时改。
@@ -183,7 +183,7 @@ GameState {
 - `contributors` 是员工 id 字符串数组；`deps` 是工作项 id 字符串数组。
 - `WorkItem.ability` 是能力名字符串，不是下标。
 - `secondary_ability` 已随 PR #190 接入当前 Runtime/蓝图，必填且为七维能力名或 null；非 null 时不得与主能力相同。
-- `polish_work_done` / `polish_weeks` 尚未进入当前 main 的实测 WorkItem Schema；PR #194 提出将其作为必填非负整数并纳入 INV-31。该 PR 的字段/形状增量不代表专项打磨的生产、质量结算和 UI 行为已实现。
+- `polish_work_done` / `polish_weeks` 已由 PR #196/#200 纳入当前 WorkItem Schema，均为必填非负整数并纳入 INV-31。字段/形状落地不代表专项打磨的生产、质量结算和 UI 行为已实现。
 
 | 约束 | 实现 | 状态 |
 | --- | --- | --- |
@@ -784,7 +784,7 @@ npm run test:v4 && npm run audit:v4
 - Staff `abilities`、`experience`、`potential`、`revealed_potential` 当前键固定为 `planning/direction/original_art/animation/photography/sound/coordination`；新存档不得写入 `drawing/management/postproduction`。
 - `S` 是七维排序梯队加权的派生值，不写入状态；用途为监督准入、项目级质量天花板与人才评级，不参与普通工作项计算。
 - WorkItem `ability` 保留为主能力，`secondary_ability`（七维键或 null）已随 PR #190 接入当前 Runtime/蓝图；非 null 时不得与主能力相同。
-- M0 §14.20 已冻结 `polish_work_done`、`polish_weeks` 作为专项打磨状态字段，但PR #196/#200 已将其纳入 WorkItem 实测 Schema。PR #194 的净增量包含字段、INV-31 校验和蓝图初始化；即使该 Schema 增量合入，也不代表打磨生产/质量结算行为或 UI 已完成。
+- M0 §14.20 已冻结 `polish_work_done`、`polish_weeks` 作为专项打磨状态字段；PR #196/#200 已将其纳入 WorkItem 实测 Schema、INV-31 校验、蓝图初始化与前端类型。该 Schema 增量不代表打磨生产/质量结算行为或 UI 已完成。
 - Staff 新增 `release_after_week` 表示本周结算后生效的撤回计划；设置后本周仍保留项目归属。
 - Archive.team 与 Project.contributor_snapshots 的 abilities 使用七维；不保证旧六维快照兼容，已有兼容代码不作新增维护。历史质量不重算。
 - `WorkItem.quality` 仍为原六个作品质量展示维度；不得将其误认为员工能力字段。
