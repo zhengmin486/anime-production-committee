@@ -811,6 +811,14 @@ constexpr int kSalaryPerPrimary = 300;             // [PLACEHOLDER]
 
 constexpr const char* kTalentArchetypes[8] = {"burst_drain", "steady_floor", "mentor_boost", "team_smooth",
                                               "fast_push", "deadline_calm", "slow_polish", "genre_specialist"};
+constexpr const char* kStaffSurnames[32] = {
+    "林", "陈", "许", "周", "沈", "苏", "陆", "顾", "江", "叶", "程", "秦", "唐", "宋", "温", "白",
+    "夏", "洛", "云", "韩", "楚", "谢", "裴", "季", "姜", "梁", "杜", "卢", "薛", "严", "段", "柯"};
+constexpr const char* kStaffGivenNames[40] = {
+    "清和", "望舒", "星野", "春树", "夏目", "秋澄", "冬司", "千寻", "结月", "铃音", "澪", "莲",
+    "椿", "杏", "柚", "凪", "悠真", "直树", "和彦", "修司", "明坂", "惠子", "美咲", "纱织",
+    "千夏", "奈绪", "里奈", "菜穗", "由纪", "智也", "健太", "翔太", "莲司", "昴", "凉介", "瞬",
+    "海斗", "阳菜", "结衣", "凛"};
 
 // 职业主能力走 kernel::staff_specialty 的同一张映射表（DEC-STAFF-006 提案），
 // 不在 runtime 另写一份，避免两处漂移。
@@ -830,6 +838,19 @@ std::string hex32(std::uint32_t value) {
     return std::string(buffer);
 }
 
+std::string generated_staff_name(std::uint32_t surname_roll, std::uint32_t given_roll,
+                                 std::uint32_t suffix_roll, const std::set<std::string>& taken_names) {
+    constexpr std::size_t surname_count = sizeof(kStaffSurnames) / sizeof(kStaffSurnames[0]);
+    constexpr std::size_t given_count = sizeof(kStaffGivenNames) / sizeof(kStaffGivenNames[0]);
+    std::string name;
+    for (std::size_t attempt = 0; attempt < surname_count * given_count; ++attempt) {
+        name = std::string(kStaffSurnames[(surname_roll + attempt) % surname_count])
+             + kStaffGivenNames[(given_roll + attempt / surname_count) % given_count];
+        if (taken_names.count(name) == 0) return name;
+    }
+    return name + "·" + hex32(suffix_roll);
+}
+
 struct GeneratedCandidate {
     Staff staff;
     std::string tier;   // n / sr / ssr（只用于保底推进，不入档）
@@ -837,7 +858,8 @@ struct GeneratedCandidate {
 
 // 候选内部子坐标 index*16+k（k=0..15），与 oracle generateCandidate 逐位一致。
 GeneratedCandidate generate_candidate(std::uint32_t seed, int week, int index, std::uint32_t purpose,
-                                      const std::optional<std::string>& forced_profession, const Pity& pity) {
+                                      const std::optional<std::string>& forced_profession, const Pity& pity,
+                                      const std::set<std::string>& taken_names = {}) {
     const auto sub = [&](int k) {
         return kernel::draw(seed, week, kernel::Stream::staff, purpose,
                             static_cast<std::uint32_t>(index * 16 + k));
@@ -871,7 +893,7 @@ GeneratedCandidate generate_candidate(std::uint32_t seed, int week, int index, s
         member.potential[static_cast<std::size_t>(i)] = std::min(100, value + gain);
     }
     member.id = "cand_" + hex32(purpose) + "_" + std::to_string(week) + "_" + std::to_string(index);
-    member.name = member.role + "_" + std::to_string(week) + "_" + std::to_string(index);
+    member.name = generated_staff_name(sub(10), sub(11), sub(12), taken_names);
     member.employment = "core";
     member.talent_type = kTalentArchetypes[sub(15) % 8];
     member.signing_fee = ability_sum * kSigningFeePerAbility;
@@ -932,6 +954,8 @@ std::vector<PoolCandidate> rotate_pool(const std::vector<PoolCandidate>& pool,
         retired.expires_week = week + kReappearCooldownWeeks;
         free_pool.push_back(std::move(retired));
     }
+    std::set<std::string> taken_names;
+    for (const auto& candidate : alive) taken_names.insert(candidate.staff.name);
     for (const int slot : slots) {
         // 先看自由池里有没有冷却结束的候选人：有就同身份重返，没有才生成新人
         auto ready = free_pool.end();
@@ -945,10 +969,12 @@ std::vector<PoolCandidate> rotate_pool(const std::vector<PoolCandidate>& pool,
             PoolCandidate returning = std::move(*ready);
             free_pool.erase(ready);
             returning.expires_week = std::nullopt;   // 回到展示槽后重新等下一次轮换
+            taken_names.insert(returning.staff.name);
             kept.push_back(std::move(returning));
             continue;
         }
-        auto generated = generate_candidate(seed, week, slot, purpose_recruit(), std::nullopt, Pity{});
+        auto generated = generate_candidate(seed, week, slot, purpose_recruit(), std::nullopt, Pity{}, taken_names);
+        taken_names.insert(generated.staff.name);
         PoolCandidate candidate;
         candidate.staff = std::move(generated.staff);
         candidate.origin = "regular";
@@ -5104,8 +5130,11 @@ std::string scout(const std::string& input) {
         }
         Json added_ids = Json::array();
         Pity pity = state.recruitment.pity;
+        std::set<std::string> taken_names;
+        for (const auto& existing : state.recruitment.pool) taken_names.insert(existing.staff.name);
         for (int i = 0; i < kScoutCount; ++i) {
-            auto generated = generate_candidate(state.seed, week, i, purpose_recruit_scout(), forced, pity);
+            auto generated = generate_candidate(state.seed, week, i, purpose_recruit_scout(), forced, pity, taken_names);
+            taken_names.insert(generated.staff.name);
             pity = advance_pity(pity, generated.tier);
             PoolCandidate candidate;
             candidate.staff = std::move(generated.staff);
