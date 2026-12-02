@@ -1,3 +1,14 @@
+---
+title: "Issue #186 首发内容资产复核清单与补齐说明"
+kind: status
+status: active
+owner: content
+updated: 2026-12-02
+canonical_for: content-asset-inventory-issue186
+supersedes: []
+superseded_by: []
+---
+
 # Issue #186 首发内容资产复核清单与补齐说明
 
 > 状态：已完成内容资产转换、补齐、模板库构建与 Schema/Oracle 校验（已按边界在 M7 520 周模拟前停止）。
