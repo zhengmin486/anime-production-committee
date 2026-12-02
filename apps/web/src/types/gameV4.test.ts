@@ -160,9 +160,9 @@ function abortedWork(): V4WorkRecord {
 }
 
 function result(): V4CompanyResult {
-  const abilities = { planning: 60, direction: 60, drawing: 60, animation: 60, management: 60, postproduction: 60 }
-  const experience = { planning: 0, direction: 0, drawing: 0, animation: 0, management: 0, postproduction: 0 }
-  const revealed = { planning: false, direction: false, drawing: false, animation: false, management: false, postproduction: false }
+  const abilities = { planning: 60, direction: 60, original_art: 60, animation: 60, photography: 60, sound: 60, coordination: 60 }
+  const experience = { planning: 0, direction: 0, original_art: 0, animation: 0, photography: 0, sound: 0, coordination: 0 }
+  const revealed = { planning: false, direction: false, original_art: false, animation: false, photography: false, sound: false, coordination: false }
   return {
     reason: 'voluntary', weeks: 26, final_funds: 1950, net_cash_change: 950, total_projects: 1,
     best_work_id: 'work_01', rating: 'B',
@@ -460,7 +460,7 @@ describe('v4 完整 WorkRecord 契约', () => {
   })
 
   it('团队详情兼容旧三字段，并校验雇佣、能力与历史监督标记', () => {
-    const abilities = { planning: 50, direction: 65, drawing: 70, animation: 55, management: 60, postproduction: 40 }
+    const abilities = { planning: 50, direction: 65, original_art: 70, animation: 55, photography: 40, sound: 40, coordination: 60 }
     const snapshot = {
       ...work().team[0], employment: 'core' as const, abilities, is_supervisor: true,
     }

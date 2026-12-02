@@ -224,6 +224,21 @@ bool has_cycle(const Project& work) {
     return visited != indegree.size();
 }
 
+// 蓝图旧能力键兼容：按工序 key 还原摄影/声音/统筹的语义，不直接把旧 postproduction 一刀切。
+std::string migrate_blueprint_ability(const std::string& key, const std::string& ability) {
+    if (ability == "drawing") return "original_art";
+    if (ability == "management") return "coordination";
+    if (ability == "postproduction") {
+        if (key == "op_ed") return "direction";
+        if (key == "music" || key == "dubbing" || key == "sound_mix"
+            || key == "sound_control" || key == "sound_delivery") return "sound";
+        if (key == "delivery_master") return "coordination";
+        return "photography";
+    }
+    if (ability == "direction" && key == "editing") return "photography";
+    return ability;
+}
+
 // 把蓝图实例化为项目
 bool instantiate(const Json& blueprint, const std::string& work_id, int opened_week, int duration_weeks, Project& out,
                  std::string& error) {
@@ -270,7 +285,7 @@ bool instantiate(const Json& blueprint, const std::string& work_id, int opened_w
             return false;
         }
         item.id = work_id + ".common." + item.key;
-        item.ability = raw.value("ability", std::string{});
+        item.ability = migrate_blueprint_ability(item.key, raw.value("ability", std::string{}));
         item.work_total = raw.value("work_total", 0);
         item.deliver_at = raw.value("deliver_at", 1000);
         item.outsourceable = raw.value("outsourceable", false);
@@ -308,7 +323,7 @@ bool instantiate(const Json& blueprint, const std::string& work_id, int opened_w
                 return false;
             }
             item.id = work_id + "." + prefix + item.key;
-            item.ability = raw.value("ability", std::string{});
+            item.ability = migrate_blueprint_ability(item.key, raw.value("ability", std::string{}));
             item.work_total = raw.value("work_total", 0);
             item.deliver_at = raw.value("deliver_at", 1000);
             item.is_gate = raw.value("is_gate", false);
@@ -577,14 +592,32 @@ GameState decode_state(const Json& request) {
     return state.get<GameState>();
 }
 
-// INV-27：监督资格只在任职/分配时判断；天然监督职业豁免，演出/作画/脚本按 D-03 双门槛转任。
-bool supervisor_qualified(const Staff& member) { return kernel::can_supervise(member); }
+// INV-27：监督资格由职业通道与项目类型×规模 S 门槛共同决定。
+struct SupervisorGate {
+    kernel::ProjectType type = kernel::ProjectType::tv;
+    int size = 1;
+};
 
-int ability_total(const Staff& member) {
-    int sum = 0;
-    for (const int value : member.abilities) sum += value;
-    return sum;
+SupervisorGate supervisor_gate(const Project& work) {
+    SupervisorGate gate;
+    // instantiate_work is a test/internal fixture entry point without a market offer snapshot.
+    // Its delivery snapshot uses the same short-film fallback; do not silently treat it as TV.
+    if (!work.offer.is_object() || work.offer.empty()) {
+        gate.type = kernel::ProjectType::short_film;
+        gate.size = 1;
+        return gate;
+    }
+    gate.type = kernel::project_type_from_scale(work.offer.value("scale", std::string{"tv"}));
+    gate.size = kernel::project_size_bucket(work.offer.value("workload_scale_permille", 1000));
+    return gate;
 }
+
+bool supervisor_qualified(const Staff& member, const Project& work) {
+    const auto gate = supervisor_gate(work);
+    return kernel::can_supervise_project(member, gate.type, gate.size);
+}
+
+int ability_total(const Staff& member) { return kernel::composite_s_centi(member); }
 
 bool supervises_another_project(const GameState& state, const std::string& staff_id, const std::string& work_id) {
     for (const auto& other : state.works) {
@@ -594,12 +627,11 @@ bool supervises_another_project(const GameState& state, const std::string& staff
     return false;
 }
 
-// §14.8 替补池：只取"同项目员工"与"公司空闲员工"，禁止从其他项目强行抽调。
-// 同项目优先，其次空闲；并列按能力总分降序、员工 id 升序（确定性）。
-// 已在别处挂监督岗的合格员工排在最后；合法状态中其归属属于其他项目，不会进入候选。
-bool supervisor_candidate_eligible(const Staff& member, const std::string& work_id) {
-    if (!supervisor_qualified(member)) return false;
-    if (member.assignment_work_id && *member.assignment_work_id != work_id) return false;
+// §14.8 替补池：只取同项目员工与公司空闲员工；临时员工不得担任监督。
+bool supervisor_candidate_eligible(const Staff& member, const Project& work) {
+    if (member.employment == "temporary") return false;
+    if (!supervisor_qualified(member, work)) return false;
+    if (member.assignment_work_id && *member.assignment_work_id != work.id) return false;
     return true;
 }
 
@@ -609,12 +641,13 @@ int supervisor_candidate_rank(const GameState& state, const Staff& member, const
     return rank;
 }
 
-const Staff* pick_supervisor(const GameState& state, const std::string& work_id, const std::string& exclude_id) {
+const Staff* pick_supervisor(const GameState& state, const Project& project, const std::string& exclude_id) {
+    const std::string& work_id = project.id;
     const Staff* best = nullptr;
     int best_rank = 0;
     int best_score = 0;
     for (const auto& member : state.staff) {
-        if (member.id == exclude_id || !supervisor_candidate_eligible(member, work_id)) continue;
+        if (member.id == exclude_id || !supervisor_candidate_eligible(member, project)) continue;
         const int rank = supervisor_candidate_rank(state, member, work_id);
         const int score = ability_total(member);
         if (best == nullptr || rank < best_rank ||
@@ -629,7 +662,7 @@ const Staff* pick_supervisor(const GameState& state, const std::string& work_id,
 
 // 开工即定岗：start_work 产出的在制项目必须已带合格监督，否则整条命令回滚。
 bool designate_supervisor(GameState& state, Project& work) {
-    const Staff* pick = pick_supervisor(state, work.id, "");
+    const Staff* pick = pick_supervisor(state, work, "");
     if (pick == nullptr) return false;
     Staff* holder = find_staff(state, pick->id);
     if (holder == nullptr) return false;
@@ -645,13 +678,43 @@ Json staff_abilities_json(const std::array<int, kAbilityCount>& values) {
 }
 
 std::array<int, kAbilityCount> contributor_abilities_from_json(const Json& value) {
+    constexpr std::array<const char*, 6> legacy_keys{
+        "planning", "direction", "drawing", "animation", "management", "postproduction"
+    };
+    const auto exact_shape = [&value](const auto& keys) {
+        if (!value.is_object() || value.size() != keys.size()) return false;
+        for (const char* key : keys) if (!value.contains(key)) return false;
+        return true;
+    };
+    const bool legacy = exact_shape(legacy_keys);
+    const bool current = exact_shape(kAbilities);
+    if (!legacy && !current) {
+        throw Json::type_error::create(302, "contributor snapshot abilities 必须是完整旧六维或新七维对象", nullptr);
+    }
+    const auto source_key = [&legacy](const char* key) -> const char* {
+        if (!legacy) return key;
+        const std::string name{key};
+        if (name == "original_art") return "drawing";
+        if (name == "coordination") return "management";
+        if (name == "photography" || name == "sound") return "postproduction";
+        return key;
+    };
     std::array<int, kAbilityCount> abilities{};
     for (int i = 0; i < kAbilityCount; ++i) {
-        const auto& key = kAbilities[static_cast<std::size_t>(i)];
-        if (!value.contains(key) || !value.at(key).is_number_integer()) {
-            throw Json::type_error::create(302, "works[].contributor_snapshots[].abilities 必须包含六个整数维度", nullptr);
+        const char* key = kAbilities[static_cast<std::size_t>(i)];
+        const auto& number = value.at(source_key(key));
+        if (!number.is_number_integer()) {
+            throw Json::type_error::create(302, "contributor snapshot abilities 值必须是整数", nullptr);
         }
-        abilities[static_cast<std::size_t>(i)] = value.at(key).get<int>();
+        if (number.is_number_unsigned()) {
+            if (number.get<std::uint64_t>() > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) {
+                throw Json::out_of_range::create(302, "contributor snapshot abilities 超出 int 范围", nullptr);
+            }
+        } else if (number.get<std::int64_t>() < std::numeric_limits<int>::min() ||
+                   number.get<std::int64_t>() > std::numeric_limits<int>::max()) {
+            throw Json::out_of_range::create(302, "contributor snapshot abilities 超出 int 范围", nullptr);
+        }
+        abilities[static_cast<std::size_t>(i)] = number.get<int>();
     }
     return abilities;
 }
@@ -671,7 +734,7 @@ bool replace_supervisor_post(GameState& state, const std::string& work_id, const
             if (member.id == leaving_staff_id) leaving = &member;
         }
         if (leaving == nullptr || !leaving->assignment_work_id || *leaving->assignment_work_id != work.id) continue;
-        const Staff* pick = pick_supervisor(state, work.id, leaving_staff_id);
+        const Staff* pick = pick_supervisor(state, work, leaving_staff_id);
         if (pick == nullptr) return false;
         Staff* replacement = find_staff(state, pick->id);
         if (replacement == nullptr) return false;
@@ -1712,12 +1775,12 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
             if (!archive_text(member.at("employment"))
                 || !one_of_text(member.at("employment").get<std::string>(), {"core", "temporary"})
                 || !archive_exact_fields(member.at("abilities"),
-                    {"planning", "direction", "drawing", "animation", "management", "postproduction"})
+                    {"planning", "direction", "original_art", "animation", "photography", "sound", "coordination"})
                 || !member.at("is_supervisor").is_boolean()) {
                 error("INV-22 archive.works[].team[] 详情非法: " + id);
                 return false;
             }
-            for (const char* ability : {"planning", "direction", "drawing", "animation", "management", "postproduction"}) {
+            for (const char* ability : {"planning", "direction", "original_art", "animation", "photography", "sound", "coordination"}) {
                 if (!archive_integer(member.at("abilities").at(ability), 0, 100)) {
                     error("INV-22 archive.works[].team[].abilities 越界: " + id);
                     return false;
@@ -2607,6 +2670,24 @@ std::vector<std::string> validate(const GameState& state) {
         if (member.employment != "core" && member.employment != "temporary") {
             error("INV-01 staff.employment 非法: " + member.id);
         }
+        if (member.release_after_week) {
+            if (member.employment != "core") {
+                error("INV-01 临时员工不得设置 release_after_week: " + member.id);
+            }
+            if (*member.release_after_week != state.company.week) {
+                error("INV-01 release_after_week 必须等于当前周: " + member.id);
+            }
+            if (!member.assignment_work_id) {
+                error("INV-01 release_after_week 要求员工仍归属项目: " + member.id);
+            }
+            for (const auto& work : state.works) {
+                if (work.status == "producing" && work.supervisor_staff_id
+                    && *work.supervisor_staff_id == member.id) {
+                    error("INV-01 在任监督必须先完成替补交接，不能设置 release_after_week: " + member.id);
+                    break;
+                }
+            }
+        }
         if (member.employment == "temporary") {
             // 临时员工只能来自独立临时供给源：职业必须是 DEC-STAFF-006 的八职业之一，
             // 否则 profession_ability 无法定主能力，薪资公式也就无从校验。
@@ -2691,6 +2772,9 @@ std::vector<std::string> validate(const GameState& state) {
         }
         if (member.assignment_work_id) {
             error("INV-01 池中候选不得有项目归属: " + member.id);
+        }
+        if (member.release_after_week) {
+            error("INV-01 候选不得带 release_after_week: " + member.id);
         }
     };
     for (const auto& candidate : state.recruitment.pool) {
@@ -2960,7 +3044,7 @@ std::vector<std::string> validate(const GameState& state) {
         // INV-27：监督岗位与普通归属是同一份单项目分配；只挂名不分配不满足契约。
         if (!holder->assignment_work_id || *holder->assignment_work_id != work.id) {
             error("INV-27 监督未分配到该项目: " + work.id + "/" + supervisor_id);
-        } else if (!kernel::can_supervise(*holder, true)) {
+        } else if (!supervisor_qualified(*holder, work)) {
             error("INV-27 监督职业不具备任职资格: " + work.id + "/" + supervisor_id);
         }
     }
@@ -3317,11 +3401,11 @@ struct SupplierSpec {
 };
 
 constexpr SupplierSpec kSupplierCatalog[] = {
-    {"supplier_genga", "东云作画", "drawing", 600, 30, 72, 90, 4200, 0},
-    {"supplier_genga_sub", "三河作画", "drawing", 500, 25, 62, 80, 3600, 0},
+    {"supplier_genga", "东云作画", "original_art", 600, 30, 72, 90, 4200, 0},
+    {"supplier_genga_sub", "三河作画", "original_art", 500, 25, 62, 80, 3600, 0},
     {"supplier_douga", "白鲸中割", "animation", 700, 35, 58, 75, 3200, 0},
-    {"supplier_sound", "音匠 Studio", "postproduction", 300, 40, 75, 92, 4600, 0},
-    {"supplier_edit", "剪辑工房", "direction", 200, 50, 68, 85, 3800, 8},
+    {"supplier_sound", "音匠 Studio", "sound", 300, 40, 75, 92, 4600, 0},
+    {"supplier_edit", "剪辑工房", "photography", 200, 50, 68, 85, 3800, 8},
     {"supplier_douga_hi", "御影动画", "animation", 450, 30, 70, 88, 4000, 16},
 };
 
@@ -4703,10 +4787,10 @@ std::string initialize(const std::string& input) {
             member.morale = 80;
             return member;
         };
-        state.staff.push_back(make_staff("staff_dir", "林监督", "director", {60, 80, 45, 40, 70, 40}, 238000));
-        state.staff.push_back(make_staff("staff_ka", "陈原画", "key_animator", {45, 55, 85, 60, 40, 45}, 208000));
-        state.staff.push_back(make_staff("staff_anim", "许动画", "animator", {40, 45, 60, 75, 40, 50}, 170000));
-        state.staff.push_back(make_staff("staff_post", "周摄影", "postproduction", {40, 45, 50, 50, 45, 70}, 170000));
+        state.staff.push_back(make_staff("staff_dir", "林监督", "监督", {60, 80, 45, 40, 40, 40, 70}, 238000));
+        state.staff.push_back(make_staff("staff_ka", "陈原画", "作画", {45, 55, 85, 60, 45, 45, 40}, 208000));
+        state.staff.push_back(make_staff("staff_anim", "许动画", "演出", {40, 45, 60, 75, 50, 50, 40}, 170000));
+        state.staff.push_back(make_staff("staff_post", "周摄影", "摄影", {40, 45, 50, 50, 70, 70, 45}, 170000));
 
         state.suppliers = initial_suppliers();
         state.partners = Json::array({make_partner("partner_tv", "东都电视台", "tv", "tv", 65),
@@ -4849,6 +4933,7 @@ std::string set_plan(const std::string& input) {
     }
 }
 
+
 std::string assign_staff(const std::string& input) {
     try {
         const Json request = Json::parse(input);
@@ -4900,7 +4985,7 @@ std::string assign_staff(const std::string& input) {
             // 调入项目若监督空缺，合格员工到位即补位（§5 命令 4 的 Swap/Replace 入口）。
             Project* target = find_work(state, *destination);
             if (target != nullptr && (!target->supervisor_staff_id || target->supervisor_staff_id->empty()) &&
-                supervisor_qualified(*member)) {
+                supervisor_qualified(*member, *target)) {
                 target->supervisor_staff_id = member->id;
             }
         } else {
@@ -5612,7 +5697,7 @@ std::string advance_week(const std::string& input) {
                 Staff* supervisor = find_staff(state, *work->supervisor_staff_id);
                 if (supervisor != nullptr && supervisor->employment != "temporary") {
                     const int gain = kernel::experience_for_participation(true);
-                    for (const char* ability_name : {"direction", "management"}) {
+                    for (const char* ability_name : {"direction", "coordination"}) {
                         const int ability = ability_index(ability_name);
                         if (ability < 0) continue;
                         int& current = experience_gains[supervisor->id][static_cast<std::size_t>(ability)];
@@ -7023,3 +7108,56 @@ std::string finalize_company(const std::string& input) {
 }
 
 }  // namespace apc::v4
+
+// Exported command implementation kept outside the large runtime action block.
+namespace apc::v4 {
+std::string change_staff_profession(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        if (!request.contains("staff_id") || !request.at("staff_id").is_string() ||
+            !request.contains("profession") || !request.at("profession").is_string()) {
+            return encode(error_body("INVALID_INPUT", "staff_id 与 profession 必须是字符串"));
+        }
+        const std::string staff_id = request.at("staff_id").get<std::string>();
+        const std::string profession = request.at("profession").get<std::string>();
+        if (profession != "监督") {
+            return encode(error_body("INVALID_INPUT", "当前员工系统只开放转职为监督"));
+        }
+        if (state.company.status != "running") {
+            return encode(error_body("INVALID_PHASE", "只有经营中的公司可以转职"));
+        }
+        Staff* member = find_staff(state, staff_id);
+        if (member == nullptr) return encode(error_body("NOT_FOUND", "员工不存在"));
+        if (member->employment != "core") {
+            return encode(error_body("INVALID_PHASE", "临时员工不得转职为监督"));
+        }
+        if (member->role == "演出") {
+            return encode(error_body("INVALID_PHASE", "演出职业保留短篇/OVA 特别监督通道，无需转职"));
+        }
+        if (!one_of_text(member->role, {"作画", "脚本", "摄影", "音乐", "声优", "美术"})) {
+            return encode(error_body("INVALID_PHASE", "只有作画、脚本、摄影、音乐、声优、美术六个职业可以转职为监督"));
+        }
+        const int score = kernel::composite_s_centi(*member);
+        const int threshold = kernel::supervisor_transfer_threshold_centi();
+        if (score < threshold) {
+            return encode(error_body("GATE_UNMET", "综合 S 未达到监督转职门槛（当前 S=" +
+                std::to_string(score / 100) + "，要求 S≥" + std::to_string(threshold / 100) + "）"));
+        }
+
+        // 转职只改变职业身份；七维能力、经验、潜力、薪资与项目归属均保持不变。
+        member->role = "监督";
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
+        return encode(Json{{"state", state}, {"staff_id", staff_id}, {"profession", profession},
+                           {"supervisor_s_centi", score}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+}  // namespace apc::v4
+

@@ -5,6 +5,7 @@ name: asset browser verification
 
 on:
   push:
+    branches: [main]
     paths:
       - "apps/web/public/assets/**"
       - "apps/web/src/**"
@@ -13,6 +14,7 @@ on:
       - "scripts/build-core.mjs"
       - ".github/workflows/asset-browser.yml"
   pull_request:
+    branches: [main]
     paths:
       - "apps/web/public/assets/**"
       - "apps/web/src/**"

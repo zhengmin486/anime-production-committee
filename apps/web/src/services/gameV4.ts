@@ -108,6 +108,10 @@ export function assignStaffV4(state: V4GameState, staffId: string, workId: strin
   return stateResponse('assign_staff', { state, staff_id: staffId, work_id: workId })
 }
 
+export function changeStaffProfessionV4(state: V4GameState, staffId: string, profession: '监督' = '监督'): Promise<V4StateResponse> {
+  return stateResponse('change_staff_profession', { state, staff_id: staffId, profession })
+}
+
 export function scoutV4(state: V4GameState): Promise<V4StateResponse & { added_ids?: string[] }> {
   return stateResponse('scout', { state })
 }

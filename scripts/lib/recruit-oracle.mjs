@@ -21,7 +21,7 @@ import { Stream, hashText, draw, drawBelow } from './coordinate-random.mjs'
 export { Stream, hashText, draw, drawBelow }
 
 export const ABILITIES = Object.freeze([
-  'planning', 'direction', 'drawing', 'animation', 'management', 'postproduction',
+  'planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination',
 ])
 
 // DEC-STAFF-006 八职业。主能力映射为提案（最终映射表由员工/制作模块细化）。
@@ -29,14 +29,14 @@ export const PROFESSIONS = Object.freeze([
   '作画', '演出', '脚本', '摄影', '监督', '音乐', '声优', '美术',
 ])
 export const PROFESSION_ABILITY = Object.freeze({
-  '作画': 'drawing',
+  '作画': 'original_art',
   '演出': 'direction',
   '脚本': 'planning',
-  '摄影': 'postproduction',
+  '摄影': 'photography',
   '监督': 'direction',
-  '音乐': 'postproduction',
-  '声优': 'postproduction',
-  '美术': 'drawing',
+  '音乐': 'sound',
+  '声优': 'sound',
+  '美术': 'original_art',
 })
 
 // DEC-STAFF-007 八个特性原型（标签占位，效果不在本模块范围）。
@@ -133,6 +133,7 @@ export function generateCandidate(seed, week, index, opts = {}) {
     weekly_salary: params.salary_base + primary * params.salary_per_primary,
     fatigue: 0,
     morale: 60,
+    release_after_week: null,
     departure_warning: false,
     assignment_work_id: null,
     last_participation: null,

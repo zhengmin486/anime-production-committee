@@ -53,11 +53,11 @@ const stateWithWorkItem = (): V4GameState => {
 
 const staff = (id: string): V4Staff => ({
   id, name: '测试候选', role: '作画', employment: 'core',
-  abilities: { planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 },
-  experience: { planning: 0, direction: 0, drawing: 0, animation: 0, management: 0, postproduction: 0 },
-  potential: { planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 },
-  revealed_potential: { planning: false, direction: false, drawing: false, animation: false, management: false, postproduction: false },
-  talent_type: 'specialist', weekly_salary: 100, signing_fee: 0, fatigue: 0, morale: 80, departure_warning: false,
+  abilities: { planning: 50, direction: 50, original_art: 50, animation: 50, photography: 50, sound: 50, coordination: 50 },
+  experience: { planning: 0, direction: 0, original_art: 0, animation: 0, photography: 0, sound: 0, coordination: 0 },
+  potential: { planning: 50, direction: 50, original_art: 50, animation: 50, photography: 50, sound: 50, coordination: 50 },
+  revealed_potential: { planning: false, direction: false, original_art: false, animation: false, photography: false, sound: false, coordination: false },
+  talent_type: 'specialist', weekly_salary: 100, signing_fee: 0, fatigue: 0, morale: 80, release_after_week: null, departure_warning: false,
   assignment_work_id: null, last_participation: null, temporary_contract: null,
 })
 
@@ -225,6 +225,55 @@ it('旧存档按 origin 或 employment 识别临时项，但不静默修复或�
     await expect(loadGameV4()).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
     expect(await rawRecord()).toEqual(record)
   }
+})
+
+it('旧六维员工、工作项与供应商在读取时迁移，且不改写原始存档', async () => {
+  const legacy = stateWithWorkItem() as unknown as Record<string, any>
+  legacy.staff = [{
+    ...staff('legacy_staff'),
+    abilities: { planning: 40, direction: 41, drawing: 42, animation: 43, management: 44, postproduction: 45 },
+    experience: { planning: 0, direction: 1, drawing: 2, animation: 3, management: 4, postproduction: 5 },
+    potential: { planning: 50, direction: 51, drawing: 52, animation: 53, management: 54, postproduction: 55 },
+    revealed_potential: { planning: false, direction: true, drawing: false, animation: false, management: true, postproduction: false },
+  }]
+  legacy.suppliers = [
+    { id: 'supplier_genga', name: '东云作画', specialties: ['drawing'], capacity_per_week: 600, quality: 72, speed: 30, price_per_unit: 4200, reliability: 90, unlocked_week: 0 },
+    { id: 'supplier_sound', name: '音匠 Studio', specialties: ['postproduction'], capacity_per_week: 300, quality: 75, speed: 40, price_per_unit: 4600, reliability: 92, unlocked_week: 0 },
+    { id: 'supplier_edit', name: '剪辑工房', specialties: ['direction'], capacity_per_week: 200, quality: 68, speed: 50, price_per_unit: 3800, reliability: 85, unlocked_week: 8 },
+  ]
+  legacy.works[0].common.items.push(
+    { ...workItem(), id: 'work_01.music', key: 'music', ability: 'postproduction' },
+    { ...workItem(), id: 'work_01.composite', key: 'composite', ability: 'postproduction' },
+    { ...workItem(), id: 'work_01.op_ed', key: 'op_ed', ability: 'postproduction' },
+    { ...workItem(), id: 'work_01.delivery', key: 'delivery_master', ability: 'postproduction' },
+  )
+  const record = { version: 4, savedAt: new Date().toISOString(), rules_version: 'v4', state: legacy }
+  await putRawRecord(record)
+
+  const loaded = await loadGameV4()
+  expect(loaded).not.toBeNull()
+  expect(loaded!.state.staff[0].abilities).toEqual({
+    planning: 40, direction: 41, original_art: 42, animation: 43,
+    photography: 45, sound: 45, coordination: 44,
+  })
+  expect(loaded!.state.staff[0].experience).toEqual({
+    planning: 0, direction: 1, original_art: 2, animation: 3,
+    photography: 5, sound: 5, coordination: 4,
+  })
+  expect(loaded!.state.staff[0].release_after_week).toBeNull()
+  expect(loaded!.state.suppliers.map((supplier) => [supplier.id, supplier.specialties])).toEqual([
+    ['supplier_genga', ['original_art']],
+    ['supplier_sound', ['sound']],
+    ['supplier_edit', ['photography']],
+  ])
+  expect(loaded!.state.works[0].common.items.map((item) => [item.key, item.ability])).toEqual([
+    ['series_comp', 'planning'],
+    ['music', 'sound'],
+    ['composite', 'photography'],
+    ['op_ed', 'direction'],
+    ['delivery_master', 'coordination'],
+  ])
+  expect(await rawRecord()).toEqual(record)
 })
 
 it('新存档严格拒绝核心池混放临时候选', async () => {

@@ -3,8 +3,8 @@ import type { V4CompanyResult } from './gameV4'
 import { V4_RECRUIT_PROFESSIONS } from './gameV4'
 import { V4_FACILITY_EXPANSION_MAX_LEVEL, facilityExpansionLevel, isV4Company, isV4GameState, isV4Offer, isV4Staff, isV4WeekReport, type V4Committee, type V4GameState, type V4PersistedWorkItem, type V4PoolCandidate, type V4Project, type V4Staff, type V4WeekReport } from './gameV4State'
 
-const scores = () => ({ planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 })
-const flags = () => ({ planning: false, direction: false, drawing: false, animation: false, management: false, postproduction: false })
+const scores = () => ({ planning: 50, direction: 50, original_art: 50, animation: 50, photography: 50, sound: 50, coordination: 50 })
+const flags = () => ({ planning: false, direction: false, original_art: false, animation: false, photography: false, sound: false, coordination: false })
 
 const staff = (id = 'staff_01'): V4Staff => ({
   id,
@@ -20,6 +20,7 @@ const staff = (id = 'staff_01'): V4Staff => ({
   signing_fee: 0,
   fatigue: 0,
   morale: 80,
+  release_after_week: null,
   departure_warning: false,
   assignment_work_id: null,
   last_participation: null,
@@ -72,12 +73,12 @@ const endedState = (): V4GameState => {
     },
     commercial: { completed_projects: 0, unfinished_projects: 0, gross_revenue: 0, company_revenue: 0, project_profit: 0 },
     team: {
-      core_staff_count: 1, temporary_staff_count: 0, average_ability: 50, current_experience: 300,
-      revealed_potential_dimensions: 0, maxed_dimensions: 6,
+      core_staff_count: 1, temporary_staff_count: 0, average_ability: 50, current_experience: 350,
+      revealed_potential_dimensions: 0, maxed_dimensions: 7,
       core_members: [{
         id: member.id, name: member.name, role: 'director', abilities: structuredClone(member.abilities), experience: structuredClone(member.experience),
         revealed_potential: structuredClone(member.revealed_potential),
-        maxed_dimensions: ['planning', 'direction', 'drawing', 'animation', 'management', 'postproduction'],
+        maxed_dimensions: ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination'],
         representative_work_id: null, works: [],
       }],
     },
@@ -529,7 +530,7 @@ describe('v4 GameState 关键不变式', () => {
     const value = withProject()
     value.works[0].contributor_snapshots.push({
       id: 'former_staff', name: '离岗员工', role: 'director', employment: 'temporary', is_supervisor: true,
-      abilities: { planning: 40, direction: 60, drawing: 50, animation: 30, management: 20, postproduction: 10 },
+      abilities: { planning: 40, direction: 60, original_art: 50, animation: 30, photography: 10, sound: 10, coordination: 20 },
     })
     expect(isV4GameState(value)).toBe(true)
     expect(isV4GameState(JSON.parse(JSON.stringify(value)))).toBe(true)

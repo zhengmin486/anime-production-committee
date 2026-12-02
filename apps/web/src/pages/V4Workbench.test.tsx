@@ -34,11 +34,11 @@ const offer = {
 }
 const candidateStaff = (id: string, name: string, employment: V4Staff['employment'] = 'core'): V4Staff => ({
   id, name, role: 'director', employment,
-  abilities: { planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 },
-  experience: { planning: 0, direction: 0, drawing: 0, animation: 0, management: 0, postproduction: 0 },
-  potential: { planning: 50, direction: 50, drawing: 50, animation: 50, management: 50, postproduction: 50 },
-  revealed_potential: { planning: false, direction: false, drawing: false, animation: false, management: false, postproduction: false },
-  talent_type: 'specialist', weekly_salary: 100, signing_fee: 0, fatigue: 0, morale: 80, departure_warning: false,
+  abilities: { planning: 50, direction: 50, original_art: 50, animation: 50, photography: 50, sound: 50, coordination: 50 },
+  experience: { planning: 0, direction: 0, original_art: 0, animation: 0, photography: 0, sound: 0, coordination: 0 },
+  potential: { planning: 50, direction: 50, original_art: 50, animation: 50, photography: 50, sound: 50, coordination: 50 },
+  revealed_potential: { planning: false, direction: false, original_art: false, animation: false, photography: false, sound: false, coordination: false },
+  talent_type: 'specialist', weekly_salary: 100, signing_fee: 0, fatigue: 0, morale: 80, release_after_week: null, departure_warning: false,
   assignment_work_id: null, last_participation: null, temporary_contract: null,
 })
 
@@ -56,12 +56,12 @@ const game = (): V4GameState => ({
 
 const staff = (): V4Staff => ({
   id: 'staff_01', name: '测试员工', role: 'director', employment: 'core',
-  abilities: { planning: 30, direction: 40, drawing: 50, animation: 50, management: 50, postproduction: 50 },
-  experience: { planning: 10, direction: 25, drawing: 0, animation: 0, management: 0, postproduction: 0 },
-  potential: { planning: 50, direction: 60, drawing: 65, animation: 65, management: 65, postproduction: 65 },
-  revealed_potential: { planning: false, direction: true, drawing: false, animation: false, management: false, postproduction: false },
+  abilities: { planning: 30, direction: 40, original_art: 50, animation: 50, photography: 50, sound: 50, coordination: 50 },
+  experience: { planning: 10, direction: 25, original_art: 0, animation: 0, photography: 0, sound: 0, coordination: 0 },
+  potential: { planning: 50, direction: 60, original_art: 65, animation: 65, photography: 65, sound: 65, coordination: 65 },
+  revealed_potential: { planning: false, direction: true, original_art: false, animation: false, photography: false, sound: false, coordination: false },
   talent_type: 'specialist', weekly_salary: 100, signing_fee: 0, fatigue: 8, morale: 78,
-  departure_warning: false, assignment_work_id: null, last_participation: null, temporary_contract: null,
+  release_after_week: null, departure_warning: false, assignment_work_id: null, last_participation: null, temporary_contract: null,
 })
 
 const endedWork = (): V4WorkRecord => ({
@@ -82,7 +82,7 @@ const endedWork = (): V4WorkRecord => ({
   episodes: [{ id: 'ep01', quality: { dims: { story: 70, direction: 70, drawing: 70, animation: 70, art: 70, sound: 70 }, mean: 70 } }],
   team: [{
     id: 'staff_01', name: '测试员工', role: 'director', employment: 'core', is_supervisor: true,
-    abilities: { planning: 60, direction: 65, drawing: 55, animation: 50, management: 70, postproduction: 45 },
+    abilities: { planning: 60, direction: 65, original_art: 55, animation: 50, photography: 45, sound: 45, coordination: 70 },
   }],
   outsourcing_summary: { contracts: 0, failed: 0, points: 0, spend: 0 },
   rules_status: 'placeholder',
@@ -102,9 +102,9 @@ const endedResult = (): V4CompanyResult => ({
     revealed_potential_dimensions: 1, maxed_dimensions: 0,
     core_members: [{
       id: 'staff_01', name: '测试员工', role: 'director',
-      abilities: { planning: 60, direction: 60, drawing: 60, animation: 60, management: 60, postproduction: 60 },
-      experience: { planning: 0, direction: 40, drawing: 0, animation: 0, management: 0, postproduction: 0 },
-      revealed_potential: { planning: false, direction: true, drawing: false, animation: false, management: false, postproduction: false },
+      abilities: { planning: 60, direction: 60, original_art: 60, animation: 60, photography: 60, sound: 60, coordination: 60 },
+      experience: { planning: 0, direction: 40, original_art: 0, animation: 0, photography: 0, sound: 0, coordination: 0 },
+      revealed_potential: { planning: false, direction: true, original_art: false, animation: false, photography: false, sound: false, coordination: false },
       maxed_dimensions: [], representative_work_id: 'work_01', works: ['work_01'],
     }],
   },
@@ -330,7 +330,7 @@ it('工作项展示参与员工，便于追溯主责与协力', async () => {
     common: {
       id: 'work_01.common',
       items: [{
-        id: 'work_01.common.character_design', key: 'character_design', ability: 'drawing',
+        id: 'work_01.common.character_design', key: 'character_design', ability: 'original_art',
         work_total: 100, work_done: 40, deliver_at: 900, deps: [], is_gate: false, contributors: ['staff_01'],
       }],
     },

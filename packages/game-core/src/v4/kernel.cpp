@@ -1,6 +1,7 @@
 #include "apc/v4/kernel.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <limits>
 #include <map>
 
@@ -18,8 +19,10 @@ constexpr int kSupervisorSwitchLoss = 100;   // 监督换项目：团队级扣 1
 constexpr int kQualityApproach = 300;        // 质量评级向本周样本靠拢 30%
 constexpr int kCarryOverPermille = 600;      // 质量传递上限：依赖质量的 60%
 constexpr int kCarryOverOffset = 40;         // 质量传递上限：+40
-constexpr int kSupervisorDirectionThreshold = 70;  // [M7_TEMP] D-03 转任监督门槛
-constexpr int kSupervisorManagementThreshold = 70; // [M7_TEMP] D-03 转任监督门槛
+constexpr int kSTop3Permille = 600;
+constexpr int kSMiddlePermille = 240;
+constexpr int kSTailPermille = 160;
+constexpr int kSupervisorTransferS = 60; // [M7_TEMP] DEC-STAFF-011 候选值
 
 int clamp(int value, int low, int high) { return std::max(low, std::min(high, value)); }
 
@@ -31,7 +34,12 @@ std::uint64_t splitmix64(std::uint64_t value) {
 }
 
 int ability_value(const Staff& staff, const std::string& ability) {
-    const int index = ability_index(ability);
+    // 仅为尚未完成的旧 WorkItem 兼容；Staff 新能力数组始终只使用七维字段。
+    const std::string normalized = ability == "drawing" ? "original_art"
+        : ability == "management" ? "coordination"
+        : ability == "postproduction" ? "photography"
+        : ability;
+    const int index = ability_index(normalized);
     return index < 0 ? 0 : staff.abilities[static_cast<std::size_t>(index)];
 }
 
@@ -94,21 +102,19 @@ std::string staff_specialty(const Staff& staff) {
         {"director", "direction"},
         {"scriptwriter", "planning"},
         {"animation_director", "direction"},
-        {"key_animator", "drawing"},
+        {"key_animator", "original_art"},
         {"animator", "animation"},
-        {"production_manager", "management"},
-        {"postproduction", "postproduction"},
-        // DEC-STAFF-006 八职业（招聘候选的身份标签）。主能力映射与
-        // scripts/lib/recruit-oracle.mjs 的 PROFESSION_ABILITY 提案一致，
-        // 最终映射表由员工/制作模块细化（DISC-11）。
-        {"作画", "drawing"},
+        {"production_manager", "coordination"},
+        {"postproduction", "photography"},
+        {"作画", "original_art"},
         {"演出", "direction"},
         {"脚本", "planning"},
-        {"摄影", "postproduction"},
+        {"摄影", "photography"},
         {"监督", "direction"},
-        {"音乐", "postproduction"},
-        {"声优", "postproduction"},
-        {"美术", "drawing"},
+        {"音乐", "sound"},
+        {"声优", "sound"},
+        {"美术", "original_art"},
+        {"后期", "photography"},
     };
     const auto hit = by_role.find(staff.role);
     if (hit != by_role.end()) return hit->second;
@@ -130,10 +136,17 @@ std::string staff_specialty(const Staff& staff) {
 int capacity_permille(const Staff& staff, const std::string& ability) {
     const int primary = ability_value(staff, ability);
     int other_sum = 0;
+    int other_count = 0;
+    const int primary_index = ability_index(ability == "drawing" ? "original_art"
+        : ability == "management" ? "coordination"
+        : ability == "postproduction" ? "photography" : ability);
     for (int i = 0; i < kAbilityCount; ++i) {
-        if (kAbilities[static_cast<std::size_t>(i)] != ability) other_sum += staff.abilities[static_cast<std::size_t>(i)];
+        if (i == primary_index) continue;
+        other_sum += staff.abilities[static_cast<std::size_t>(i)];
+        ++other_count;
     }
-    const int effective = (85 * primary + 3 * other_sum) / 100;
+    const int other_mean = other_count == 0 ? 0 : other_sum / other_count;
+    const int effective = (85 * primary + 15 * other_mean) / 100;
     if (effective <= 60) return 650 + (effective - 30) * 350 / 30;
     return 1000 + (effective - 60) * 300 / 40;
 }
@@ -350,10 +363,11 @@ std::array<int, kDimensionCount> dimension_weights(const std::string& stage_key,
         default:
             if (ability == "planning") set("story", 1000);
             else if (ability == "direction") set("direction", 1000);
-            else if (ability == "drawing") set("drawing", 1000);
+            else if (ability == "original_art" || ability == "drawing") set("drawing", 1000);
             else if (ability == "animation") set("animation", 1000);
-            else if (ability == "management") set("direction", 1000);
-            else if (ability == "postproduction") set("sound", 1000);
+            else if (ability == "coordination" || ability == "management") set("direction", 1000);
+            else if (ability == "photography" || ability == "postproduction") set("art", 1000);
+            else if (ability == "sound") set("sound", 1000);
             break;
     }
     return weights;
@@ -552,31 +566,85 @@ std::array<int, kDimensionCount> quality_caps(const Project& work, const WorkIte
     return caps;
 }
 
-bool is_supervisor(const std::string& role) {
+bool is_supervisor_role(const std::string& role) {
     return role == "director" || role == "animation_director" || role == "production_manager" ||
            role == "监督";
 }
 
+bool is_supervisor(const std::string& role) { return is_supervisor_role(role); }
+
+int composite_s_centi(const Staff& staff) {
+    std::array<int, kAbilityCount> sorted = staff.abilities;
+    std::sort(sorted.begin(), sorted.end(), std::greater<int>());
+    const auto tier_sum = [&sorted](int begin, int end) {
+        int sum = 0;
+        for (int i = begin; i < end; ++i) sum += sorted[static_cast<std::size_t>(i)];
+        return sum;
+    };
+    const std::int64_t top3 = static_cast<std::int64_t>(tier_sum(0, 3)) * kSTop3Permille / 3;
+    const std::int64_t middle = static_cast<std::int64_t>(tier_sum(3, 5)) * kSMiddlePermille / 2;
+    const std::int64_t tail = static_cast<std::int64_t>(tier_sum(5, 7)) * kSTailPermille / 2;
+    const std::int64_t total = (top3 + middle + tail) * 100 / 1000;
+    return static_cast<int>(std::clamp<std::int64_t>(total, 0, 10000));
+}
+
+int composite_s(const Staff& staff) { return composite_s_centi(staff) / 100; }
+
+ProjectType project_type_from_scale(const std::string& scale) {
+    if (scale == "short") return ProjectType::short_film;
+    if (scale == "ova") return ProjectType::ova;
+    if (scale == "movie") return ProjectType::movie;
+    return ProjectType::tv;
+}
+
+int project_size_bucket(int workload_scale_permille) {
+    if (workload_scale_permille < 900) return 0;
+    if (workload_scale_permille <= 1100) return 1;
+    return 2;
+}
+
+int supervisor_threshold_centi(ProjectType type, int size) {
+    // [M7_TEMP] 候选矩阵；规则形状冻结，具体数值在 M7 标定。
+    static constexpr int matrix[4][3] = {
+        {25, 40, 50},  // short
+        {0, 45, 55},   // ova
+        {45, 55, 65},  // tv
+        {50, 62, 72},  // movie
+    };
+    const int row = std::clamp(static_cast<int>(type), 0, 3);
+    const int column = std::clamp(size, 0, 2);
+    return matrix[row][column] * 100;
+}
+
+int supervisor_transfer_threshold_centi() { return kSupervisorTransferS * 100; }
+
+bool has_supervisor_channel(const Staff& staff) {
+    // 职业通道与综合 S 分离：其他六职业必须先通过转职命令变更为监督职业。
+    return is_supervisor_role(staff.role) || staff.role == "演出";
+}
+
+bool can_supervise_project(const Staff& staff, ProjectType type, int size) {
+    if (!has_supervisor_channel(staff)) return false;
+    if (!is_supervisor_role(staff.role) && staff.role == "演出" &&
+        type != ProjectType::short_film && type != ProjectType::ova) return false;
+    return composite_s_centi(staff) >= supervisor_threshold_centi(type, size);
+}
+
 bool can_supervise(const Staff& staff, bool appointed) {
-    if (is_supervisor(staff.role)) return true;
-    const bool transfer_role = staff.role == "演出" || staff.role == "作画" || staff.role == "脚本" ||
-                               staff.role == "key_animator" || staff.role == "scriptwriter";
-    if (!transfer_role) return false;
-    if (appointed) return true;
-    return ability_value(staff, "direction") >= kSupervisorDirectionThreshold &&
-           ability_value(staff, "management") >= kSupervisorManagementThreshold;
+    (void)appointed;
+    return has_supervisor_channel(staff);
 }
 
 bool hands_over_item(int prior_work_done, int work_total, bool prior_contributed, const Staff& staff,
                      bool appointed) {
-    if (can_supervise(staff, appointed)) return false; // 监督人员走团队级判定
+    if (is_supervisor_role(staff.role) || appointed) return false; // 监督人员走团队级判定
     if (prior_work_done <= 0) return false;         // 本周开始前未开工：不算接手
     if (prior_work_done >= work_total) return false; // 已完成：分配不到
     return !prior_contributed;
 }
 
 bool supervisor_switched(const Staff& staff, const std::string& work_id, bool appointed) {
-    if (!can_supervise(staff, appointed)) return false;
+    if (!is_supervisor_role(staff.role) && !appointed) return false;
     // 从未参与过任何项目不算"切换"；只有确实从别的项目转过来才产生团队级磨合。
     if (!staff.last_participation) return false;
     return staff.last_participation->work_id != work_id;
@@ -606,35 +674,32 @@ namespace {
 }  // namespace
 
 int supervisor_ability_centi(const Staff& staff) {
-    const auto ability = [&staff](const std::string& name) {
-        const int index = ability_index(name);
-        return index < 0 ? 0 : staff.abilities[static_cast<std::size_t>(index)];
-    };
-    const int direction = ability("direction");
-    const int management = ability("management");
-    const std::string role = staff.role;
-    // 天然监督系（监督/演出/导演）：直接看统筹与演出
-    if (role == "监督" || role == "演出" || role == "director") {
-        return 70 * direction + 30 * management;   // 已是百分之一分精度
-    }
-    // 转任系（作画/脚本/美术及其英文岗位）：补上本职业主能力
-    const int primary = role == "作画" || role == "key_animator" || role == "animator" ||
-                                role == "animation_director"
-                            ? ability("drawing")
-                            : role == "脚本" || role == "scriptwriter" ? ability("planning")
-                                                                       : ability("drawing");
-    return 50 * direction + 25 * management + 25 * primary;
+    // DEC-STAFF-011：监督能力统一使用七维综合 S；统筹不再伪装成监督门槛的第二项专业能力。
+    std::array<int, kAbilityCount> sorted = staff.abilities;
+    std::sort(sorted.begin(), sorted.end(), std::greater<int>());
+    const int top3 = sorted[0] + sorted[1] + sorted[2];
+    const int middle = sorted[3] + sorted[4];
+    const int tail = sorted[5] + sorted[6];
+    // 梯队内等权：Top3 60%、第 4–5 维 24%、最弱两维 16%。
+    // 结果为百分之一分精度；精确权重与阈值保留 M7 标定。
+    return (top3 * 20 + middle * 12 + tail * 8) * 100 / 100;
 }
 
 int effective_ability_centi(const Staff& staff, const std::string& ability) {
-    const int primary = ability_value(staff, ability) * 100;             // 百分之一分
+    const int primary_index = ability_index(ability == "drawing" ? "original_art"
+        : ability == "management" ? "coordination"
+        : ability == "postproduction" ? "photography" : ability);
+    if (primary_index < 0) return 0;
+    const int primary = staff.abilities[static_cast<std::size_t>(primary_index)] * 100;
     int other_sum = 0;
+    int other_count = 0;
     for (int i = 0; i < kAbilityCount; ++i) {
-        if (kAbilities[static_cast<std::size_t>(i)] != ability) {
-            other_sum += staff.abilities[static_cast<std::size_t>(i)] * 100;
-        }
+        if (i == primary_index) continue;
+        other_sum += staff.abilities[static_cast<std::size_t>(i)];
+        ++other_count;
     }
-    return (85 * primary + 3 * other_sum) / 100;
+    const int other_mean = other_count == 0 ? 0 : other_sum / other_count;
+    return (850 * primary + 150 * other_mean * 100) / 1000;
 }
 
 int item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli) {

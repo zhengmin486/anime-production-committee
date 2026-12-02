@@ -2,6 +2,12 @@ name: Economic simulator validation
 
 on:
   push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - ".github/workflows/economic-simulator.yml"
+  pull_request:
+    branches: [main]
     paths:
       - "scripts/**"
       - ".github/workflows/economic-simulator.yml"

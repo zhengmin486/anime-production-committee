@@ -2,10 +2,11 @@
 
 #include <algorithm>
 #include <limits>
+#include <set>
 
 namespace apc::v4 {
 
-const std::array<const char*, kAbilityCount> kAbilities{"planning", "direction", "drawing", "animation", "management", "postproduction"};
+const std::array<const char*, kAbilityCount> kAbilities{"planning", "direction", "original_art", "animation", "photography", "sound", "coordination"};
 const std::array<const char*, kDimensionCount> kDimensions{"story", "direction", "drawing", "animation", "art", "sound"};
 const std::array<const char*, kStageCount> kStages{"content_design", "storyboard_key_animation", "animation", "art_visual", "photography_editing", "sound_delivery"};
 
@@ -42,12 +43,51 @@ Json abilities_to_json(const std::array<int, kAbilityCount>& values) {
     return out;
 }
 
+// 旧六维只允许作为完整历史结构进入兼容读取；新状态只允许完整七维结构。
+// 拒绝混合、缺失或未知字段，避免 from_json 静默把损坏数据补成 0。
+constexpr std::array<const char*, 6> kLegacyAbilities{
+    "planning", "direction", "drawing", "animation", "management", "postproduction"
+};
+
+bool has_exact_ability_shape(const Json& value, bool legacy) {
+    if (!value.is_object()) return false;
+    if (legacy) {
+        if (value.size() != kLegacyAbilities.size()) return false;
+        for (const char* key : kLegacyAbilities) if (!value.contains(key)) return false;
+        return true;
+    }
+    if (value.size() != kAbilities.size()) return false;
+    for (const char* key : kAbilities) if (!value.contains(key)) return false;
+    return true;
+}
+
+const char* legacy_key_for(const char* ability) {
+    const std::string key{ability};
+    if (key == "original_art") return "drawing";
+    if (key == "coordination") return "management";
+    if (key == "photography" || key == "sound") return "postproduction";
+    return nullptr;
+}
+
+const Json& ability_value_from_json(const Json& value, const char* ability, bool legacy) {
+    if (legacy) {
+        const char* old_key = legacy_key_for(ability);
+        return value.at(old_key == nullptr ? ability : old_key);
+    }
+    return value.at(ability);
+}
+
 std::array<int, kAbilityCount> abilities_from_json(const Json& value) {
+    if (!has_exact_ability_shape(value, true) && !has_exact_ability_shape(value, false)) {
+        throw Json::type_error::create(302, "v4 员工能力必须是完整旧六维或新七维对象", nullptr);
+    }
+    const bool legacy = has_exact_ability_shape(value, true);
     std::array<int, kAbilityCount> values{};
-    if (!value.is_object()) return values;
     for (int i = 0; i < kAbilityCount; ++i) {
-        if (!value.contains(kAbilities[i]) || !value.at(kAbilities[i]).is_number_integer()) continue;
-        const auto& number = value.at(kAbilities[i]);
+        const auto& number = ability_value_from_json(value, kAbilities[static_cast<std::size_t>(i)], legacy);
+        if (!number.is_number_integer()) {
+            throw Json::type_error::create(302, "v4 员工能力值必须是整数", nullptr);
+        }
         if (number.is_number_unsigned()) {
             if (number.get<std::uint64_t>() > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) {
                 throw Json::out_of_range::create(302, "v4 能力数值超出 int 范围", nullptr);
@@ -56,7 +96,7 @@ std::array<int, kAbilityCount> abilities_from_json(const Json& value) {
                    number.get<std::int64_t>() > std::numeric_limits<int>::max()) {
             throw Json::out_of_range::create(302, "v4 能力数值超出 int 范围", nullptr);
         }
-        values[i] = number.get<int>();
+        values[static_cast<std::size_t>(i)] = number.get<int>();
     }
     return values;
 }
@@ -68,12 +108,17 @@ Json bools_to_json(const std::array<bool, kAbilityCount>& values) {
 }
 
 std::array<bool, kAbilityCount> bools_from_json(const Json& value) {
+    if (!has_exact_ability_shape(value, true) && !has_exact_ability_shape(value, false)) {
+        throw Json::type_error::create(302, "v4 revealed_potential 必须是完整旧六维或新七维对象", nullptr);
+    }
+    const bool legacy = has_exact_ability_shape(value, true);
     std::array<bool, kAbilityCount> values{};
-    if (!value.is_object()) return values;
     for (int i = 0; i < kAbilityCount; ++i) {
-        if (value.contains(kAbilities[i]) && value.at(kAbilities[i]).is_boolean()) {
-            values[i] = value.at(kAbilities[i]).get<bool>();
+        const auto& flag = ability_value_from_json(value, kAbilities[static_cast<std::size_t>(i)], legacy);
+        if (!flag.is_boolean()) {
+            throw Json::type_error::create(302, "v4 revealed_potential 值必须为布尔值", nullptr);
         }
+        values[static_cast<std::size_t>(i)] = flag.get<bool>();
     }
     return values;
 }
@@ -85,6 +130,93 @@ std::vector<std::string> strings_from_json(const Json& value) {
         if (item.is_string()) out.push_back(item.get<std::string>());
     }
     return out;
+}
+
+void migrate_archive_staff_member(Json& member) {
+    if (!member.is_object()) return;
+    if (member.contains("abilities") && member.at("abilities").is_object()) {
+        member["abilities"] = abilities_to_json(abilities_from_json(member.at("abilities")));
+    }
+    if (member.contains("experience") && member.at("experience").is_object()) {
+        member["experience"] = abilities_to_json(abilities_from_json(member.at("experience")));
+    }
+    if (member.contains("revealed_potential") && member.at("revealed_potential").is_object()) {
+        member["revealed_potential"] = bools_to_json(bools_from_json(member.at("revealed_potential")));
+    }
+    if (member.contains("maxed_dimensions") && member.at("maxed_dimensions").is_array()) {
+        Json migrated = Json::array();
+        for (const auto& raw : member.at("maxed_dimensions")) {
+            if (!raw.is_string()) {
+                migrated.push_back(raw);
+                continue;
+            }
+            const std::string key = raw.get<std::string>();
+            if (key == "drawing") migrated.push_back("original_art");
+            else if (key == "management") migrated.push_back("coordination");
+            else if (key == "postproduction") {
+                migrated.push_back("photography");
+                migrated.push_back("sound");
+            } else migrated.push_back(key);
+        }
+        Json unique = Json::array();
+        std::set<std::string> seen;
+        for (const auto& key : migrated) {
+            if (!key.is_string() || seen.insert(key.get<std::string>()).second) unique.push_back(key);
+        }
+        member["maxed_dimensions"] = std::move(unique);
+    }
+}
+
+void migrate_archive_team(Json& team) {
+    if (!team.is_array()) return;
+    for (auto& member : team) migrate_archive_staff_member(member);
+}
+
+void migrate_archive_company_result(Json& result) {
+    if (!result.is_object() || !result.contains("team") || !result.at("team").is_object()) return;
+    Json& team = result["team"];
+    if (!team.contains("core_members") || !team.at("core_members").is_array()) return;
+    migrate_archive_team(team["core_members"]);
+    const Json& members = team.at("core_members");
+    std::int64_t ability_sum = 0;
+    std::int64_t experience_sum = 0;
+    int revealed_count = 0;
+    int maxed_count = 0;
+    for (const auto& member : members) {
+        if (!member.is_object()) continue;
+        if (member.contains("abilities") && member.at("abilities").is_object()) {
+            for (const char* key : kAbilities) {
+                if (member.at("abilities").contains(key) && member.at("abilities").at(key).is_number_integer()) {
+                    ability_sum += member.at("abilities").at(key).get<std::int64_t>();
+                }
+            }
+        }
+        if (member.contains("experience") && member.at("experience").is_object()) {
+            for (const char* key : kAbilities) {
+                if (member.at("experience").contains(key) && member.at("experience").at(key).is_number_integer()) {
+                    experience_sum += member.at("experience").at(key).get<std::int64_t>();
+                }
+            }
+        }
+        if (member.contains("revealed_potential") && member.at("revealed_potential").is_object()) {
+            for (const char* key : kAbilities) {
+                if (member.at("revealed_potential").contains(key) && member.at("revealed_potential").at(key).is_boolean()
+                    && member.at("revealed_potential").at(key).get<bool>()) ++revealed_count;
+            }
+        }
+        if (member.contains("maxed_dimensions") && member.at("maxed_dimensions").is_array()) {
+            maxed_count += static_cast<int>(member.at("maxed_dimensions").size());
+        }
+    }
+    const auto count = static_cast<std::int64_t>(members.size());
+    team["average_ability"] = count == 0 ? 0 : ability_sum / (count * kAbilityCount);
+    team["current_experience"] = experience_sum;
+    team["revealed_potential_dimensions"] = revealed_count;
+    team["maxed_dimensions"] = maxed_count;
+    if (result.contains("best_work") && result.at("best_work").is_object()
+        && result.at("best_work").contains("team")) {
+        migrate_archive_team(result["best_work"]["team"]);
+    }
 }
 }  // namespace
 
@@ -216,6 +348,7 @@ void to_json(Json& j, const Staff& value) {
              {"signing_fee", value.signing_fee},
              {"fatigue", value.fatigue},
              {"morale", value.morale},
+             {"release_after_week", value.release_after_week ? Json(*value.release_after_week) : Json(nullptr)},
              {"departure_warning", value.departure_warning},
              {"assignment_work_id", value.assignment_work_id ? Json(*value.assignment_work_id) : Json(nullptr)},
              {"last_participation", last},
@@ -226,6 +359,11 @@ void from_json(const Json& j, Staff& value) {
     value.id = j.value("id", std::string{});
     value.name = j.value("name", std::string{});
     value.role = j.value("role", std::string{});
+    // 旧 V4 英文岗位别名迁移到当前八职业；能力与经验等七维数据不受影响。
+    if (value.role == "director" || value.role == "animation_director" || value.role == "production_manager") value.role = "监督";
+    else if (value.role == "scriptwriter") value.role = "脚本";
+    else if (value.role == "key_animator" || value.role == "animator") value.role = "作画";
+    else if (value.role == "postproduction") value.role = "摄影";
     value.employment = j.value("employment", std::string{"core"});
     value.abilities = abilities_from_json(j.value("abilities", Json::object()));
     value.experience = abilities_from_json(j.value("experience", Json::object()));
@@ -236,6 +374,16 @@ void from_json(const Json& j, Staff& value) {
     value.signing_fee = j.value("signing_fee", static_cast<std::int64_t>(0));
     value.fatigue = j.value("fatigue", 0);
     value.morale = j.value("morale", 0);
+    if (!j.contains("release_after_week") || j.at("release_after_week").is_null()) {
+        value.release_after_week.reset();
+    } else {
+        const auto& release = j.at("release_after_week");
+        if (!release.is_number_integer() || release.get<std::int64_t>() < std::numeric_limits<int>::min()
+            || release.get<std::int64_t>() > std::numeric_limits<int>::max()) {
+            throw Json::type_error::create(302, "staff.release_after_week 必须是整数或 null", nullptr);
+        }
+        value.release_after_week = release.get<int>();
+    }
     value.departure_warning = j.value("departure_warning", false);
     if (j.contains("assignment_work_id") && j.at("assignment_work_id").is_string()) {
         value.assignment_work_id = j.at("assignment_work_id").get<std::string>();
@@ -277,6 +425,18 @@ void from_json(const Json& j, WorkItem& value) {
     value.id = j.at("id").get<std::string>();
     value.key = j.at("key").get<std::string>();
     value.ability = j.at("ability").get<std::string>();
+    // 旧六维 WorkItem 在读取时按既有工序语义确定性迁移；Staff 能力映射不能机械套用。
+    if (value.ability == "drawing") value.ability = "original_art";
+    else if (value.ability == "management") value.ability = "coordination";
+    else if (value.ability == "postproduction") {
+        if (value.key == "op_ed") value.ability = "direction";
+        else if (value.key == "music" || value.key == "dubbing" || value.key == "sound_mix"
+                 || value.key == "sound_control" || value.key == "sound_delivery") value.ability = "sound";
+        else if (value.key == "delivery_master") value.ability = "coordination";
+        else value.ability = "photography";
+    } else if (value.key == "editing" && value.ability == "direction") {
+        value.ability = "photography";
+    }
     value.work_total = j.at("work_total").get<int>();
     value.work_done = j.at("work_done").get<int>();
     value.deliver_at = j.at("deliver_at").get<int>();
@@ -743,6 +903,31 @@ void from_json(const Json& j, GameState& value) {
     value.works.clear();
     for (const auto& work : j.value("works", Json::array())) value.works.push_back(work.get<Project>());
     value.suppliers = j.value("suppliers", Json::array());
+    // Supplier.specialties 也是员工能力维度键。旧六维供应商标签按确定性语义迁移，
+    // 避免七维后新 WorkItem 无法匹配旧供应商。未知 postproduction 保留摄影/声音双覆盖。
+    for (auto& supplier : value.suppliers) {
+        if (!supplier.is_object() || !supplier.contains("specialties") || !supplier.at("specialties").is_array()) continue;
+        const std::string id = supplier.value("id", std::string{});
+        Json migrated = Json::array();
+        for (const auto& specialty : supplier.at("specialties")) {
+            if (!specialty.is_string()) {
+                migrated.push_back(specialty);
+                continue;
+            }
+            const std::string key = specialty.get<std::string>();
+            if (key == "drawing") migrated.push_back("original_art");
+            else if (key == "management") migrated.push_back("coordination");
+            else if (key == "postproduction") {
+                if (id == "supplier_sound") migrated.push_back("sound");
+                else {
+                    migrated.push_back("photography");
+                    migrated.push_back("sound");
+                }
+            } else if (key == "direction" && id == "supplier_edit") migrated.push_back("photography");
+            else migrated.push_back(key);
+        }
+        supplier["specialties"] = std::move(migrated);
+    }
     value.contracts = j.value("contracts", Json::array());
     value.partners = j.value("partners", Json::array());
     value.committees = j.value("committees", Json::array());
@@ -752,6 +937,18 @@ void from_json(const Json& j, GameState& value) {
     value.events = j.contains("events") ? j.at("events").get<EventState>() : EventState{};
     value.finance = j.at("finance").get<Finance>();
     value.archive = j.value("archive", Json::object());
+    // Archive 内保存的是员工历史快照，不得因当前 Staff 升维而成为六维孤岛。
+    // 迁移仅确定性拆分已有字段；公司结局汇总随快照同步重算，维持与 build_company_result 一致。
+    if (value.archive.is_object()) {
+        if (value.archive.contains("works") && value.archive.at("works").is_array()) {
+            for (auto& record : value.archive["works"]) {
+                if (record.is_object() && record.contains("team")) migrate_archive_team(record["team"]);
+            }
+        }
+        if (value.archive.contains("company_result") && value.archive.at("company_result").is_object()) {
+            migrate_archive_company_result(value.archive["company_result"]);
+        }
+    }
 }
 
 // ---------------- 查询 ----------------

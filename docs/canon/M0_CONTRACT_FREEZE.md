@@ -27,7 +27,7 @@ superseded_by: []
 | --- | --- | --- |
 | 状态形状 | `GameState v4` 的聚合、字段、可空规则 | 高：影响校验器、存档、全部读模型 |
 | 不变式 | INV-01 – INV-30 | 高：每条都要有对应断言 |
-| 命令面 | 24 个命令的输入、守卫、错误码 | 中：影响 UI 与测试 |
+| 命令面 | 25 个命令的输入、守卫、错误码 | 中：影响 UI 与测试 |
 | 回执形状 | 命令返回键与 `advance_week.report` 键树 | 中：UI 按回执渲染（字段级见数据字典 §5） |
 | 错误码 | 16 个稳定码 | 中：UI 按码分支 |
 | 旧版危机白名单 | 仅作为历史记录，不授权当前命令 | 历史契约；当前无危机状态或危机期命令集合 |
@@ -150,7 +150,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 
 命令是**用例级**的：每个命令独立 schema、独立守卫、独立错误码，不存在"万能 decision 联合类型"。
 
-24 个现行命令，每行一条命令。旧版 `arrange_financing` 不属于当前 v4 命令面；命令 22 `view_event` 由 #50 追加，语义见 §14.12；命令 23 `lock_offer` 的 Q4 语义见 §14.13；命令 24 `upgrade_facility_expansion` 的设施阶梯与兼容边界见 §14.9。命令的入口实现状态、输入必填与回执键见 [DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md) §4/§5（#53）。
+25 个现行命令，每行一条命令。旧版 `arrange_financing` 不属于当前 v4 命令面；命令 22 `view_event` 由 #50 追加，语义见 §14.12；命令 23 `lock_offer` 的 Q4 语义见 §14.13；命令 24 `upgrade_facility_expansion` 的设施阶梯与兼容边界见 §14.9；命令 25 `change_staff_profession` 按 DEC-STAFF-011 开放监督转职。命令的入口实现状态、输入必填与回执键见 [DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md) §4/§5（#53）。
 
 | # | 命令 | 关键守卫 | 主要失败码 | 原子范围 |
 | --- | --- | --- | --- | --- |
@@ -178,13 +178,14 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | 22 | `view_event(work_id, event_id)` | 该 work 存在对应 pending 事件 ∧ 事件未查看（已查看按幂等成功） | NOT_FOUND / INVALID_INPUT / COMPANY_ENDED | 只把目标事件标记为已查看，解除它对命令 17 的阻塞；不结算、不扣款、不移除（语义见 §14.12） |
 | 23 | `lock_offer(offer_id)` | running ∧ `events.pending[]` 为空 ∧ 企划存在且未过期 ∧ `lock_used=false`（终身一次）∧ 现金 ≥ 定金 | NOT_FOUND / INVALID_INPUT / INSUFFICIENT_FUNDS | Finance 定金流水 + `locked_until=week+2` + `lock_used=true` + `deposit_paid` 对账快照，一次提交；语义见 §14.13 |
 | 24 | `upgrade_facility_expansion()` | running ∧ 设施 Lv.1..5 ∧ 现金 ≥ 本级升级费；Lv.0 未完成首作、Lv.6 已满级均拒绝 | INVALID_INPUT / INVALID_PHASE / COMPANY_ENDED / INSUFFICIENT_FUNDS | 现金扣减、设施等级、核心编制派生值与 `operations` 流水一次提交；回执 `{state, facility_expansion}`；新维护费从下一次 `advance_week` 起计提 |
+| 25 | `change_staff_profession(staff_id, profession)` | running ∧ 核心员工存在 ∧ profession=`监督` ∧ 员工当前职业为作画/脚本/摄影/音乐/声优/美术 ∧ 综合 S≥60；演出保留短篇/OVA 特别监督通道，无需转职 | INVALID_INPUT / INVALID_STATE / INVALID_PHASE / NOT_FOUND / GATE_UNMET | 只修改员工职业身份；能力、经验、潜力、薪资和项目归属保持不变；回执 `{state, staff_id, profession, supervisor_s_centi}` |
 
 
 **通用原子性**：除 `initialize_game` 外，所有命令都是"工作副本 + 一次提交"。任一守卫或内部步骤失败 ⇒ 状态与调用前逐字段一致。
 
 **通用幂等性**：命令不保证幂等；重复提交同一命令按新一次业务动作校验（例如重复 `deliver_work` 因项目已 settled 而失败）。
 
-**内部只读工具**：`validate_state({state})` 不属于上述 24 条玩家命令；它严格解码存档并校验不变量，成功返回 `{valid: true}`，失败返回既有错误信封，不修改状态或产生经营效果。
+**内部只读工具**：`validate_state({state})` 不属于上述 25 条玩家命令；它严格解码存档并校验不变量，成功返回 `{valid: true}`，失败返回既有错误信封，不修改状态或产生经营效果。
 
 ---
 
@@ -376,13 +377,13 @@ npm run validate:handover
 | 蓝图校验器 + 运行记录 | ✅ | `scripts/validate-blueprint.mjs`、§10 |
 | 工作项级磨合用例 + 运行记录 | ✅ | `docs/fixtures/handover_cases.json`、§9 |
 | 状态契约与不变式（29 条） | ✅ | §3、§4 |
-| 命令表（24 个） | ✅ | §5 |
+| 命令表（25 个） | ✅ | §5 |
 | 错误码（16 个，2 个废弃） | ✅ | §6 |
 | 危机期白名单 | 历史保留 | §7；当前不授权任何危机命令 |
 | 存档版本拒绝策略 | ✅ | §8 |
 | 实现代码 | ⛔ 不在 M0 范围 | M1 起 |
 
-**M0 冻结后，M1 可以开始**：M1 的目标是“能跑一周”，实现 v4 状态骨架、校验、核心规则内核、坐标式随机与最小周结算。状态结构从第一天采用多项目形状（`works[]`）；M1 只用单项目纵向切片验证一周，不得实现成单项目架构。单项目从立项到交付的完整链路属于 M2。阶段出口标准见 [DEVELOPMENT_ROADMAP.md](../plans/DEVELOPMENT_ROADMAP.md)。M1 不得为了实现便利擅自改动 §4 的 29 条不变式与 §5 的 24 个命令语义；如发现缺陷、遗漏或必须调整的契约，仍可按 §13 的变更分级与审批流程修补，不得绕过流程直接改变。
+**M0 冻结后，M1 可以开始**：M1 的目标是“能跑一周”，实现 v4 状态骨架、校验、核心规则内核、坐标式随机与最小周结算。状态结构从第一天采用多项目形状（`works[]`）；M1 只用单项目纵向切片验证一周，不得实现成单项目架构。单项目从立项到交付的完整链路属于 M2。阶段出口标准见 [DEVELOPMENT_ROADMAP.md](../plans/DEVELOPMENT_ROADMAP.md)。M1 不得为了实现便利擅自改动 §4 的 29 条不变式与 §5 的现行 25 个命令语义；如发现缺陷、遗漏或必须调整的契约，仍可按 §13 的变更分级与审批流程修补，不得绕过流程直接改变。
 
 ---
 
@@ -572,6 +573,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 查看只把命中条目的 `viewed` 置为 `true`：不应用选项效果、不扣款、不记账、不写冷却、不改周数、不移除 pending；重复查看按幂等成功返回，回执 `{state, viewed, already_viewed}`。
 - 命令 17（`advance_week`）的推进守卫只统计 `viewed=false` 的条目，`INVALID_PHASE` 消息给出未查看条数；已查看未处理事件原样保留在 `events.pending[]` 并可随周推进继续存在。
 - `events.pending[]` 每条必须带 `work_id/event_id/triggered_week/viewed`（INV-23）。`viewed` 缺失按非法输入拒绝，不静默当作未查看，避免旧形状存档被默认值放行推进。
+- 委员会诉求事件可在 pending 快照中携带可选 `description`、`source_partner_id`、`source_channel`；三字段仅用于冻结展示正文与来源，不回查后续变化的内容目录。`source_partner_id` 与 `source_channel` 必须同时提供或同时缺省；若事件选项包含 `relationship` 效果，必须提供来源。带来源的事件必须归属委员会模式项目，且来源伙伴与渠道必须匹配该项目当前有效委员会成员；关系变化只作用于该来源伙伴。无来源的一般事件不得包含 `relationship` 效果。
 - 同一事件选项的 `cost` 与 `funds` 效果在同周产生多条流水时，账本条目 id 必须互不相同（INV-02）；事件强制支出以当前余额封顶，不得让现金转负。
 - 本条登记已实现语义：内容卡 `expires_weeks` 允许 0..8；非 0 卡必须为负面事件并带 `abandon`，运行时以该冻结快照作为默认消极/保守分支。触发周计入期限，`expires_week = triggered_week + expires_weeks - 1`；仅已查看事件在阶段 7 到期处理，自动支出按当前现金封顶，只移除目标 `(work_id,event_id)`。§14.11 的升级规则已由 DEC-EVENT-003 冻结：首次超时执行轻罚并升级一次，沿用原事件身份替换 pending，标记已升级，升级后期限固定2周；二次超时自动执行升级事件预设的强制处理/硬罚并移除 pending，不采用双倍处罚。内容字段与 PendingEvent 快照已按 #13/#53/#49 对齐并落地：`timeout_option_id` / `escalated` / `escalation` 三字段随 pending 持久化，旧存档缺字段按「无升级」处理；合法升级配置在加载期放行，非法配置整卡拒绝。运行时语义与对账见 `docs/canon/events/EVENT_ESCALATION.md`。
 
@@ -822,8 +824,8 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 临时员工不占核心编制，仍受公司弹性工位总人数上限约束。
 
 
-**历史六维字段名约束（仅用于 §14.20 迁移输入）**
-- 旧 v4 员工字段只允许使用历史枚举：planning、direction、drawing、animation、management、postproduction；新存档目标字段以 §14.20 七维枚举为准。
+**历史六维字段名说明（仅作历史追溯，不作为当前格式或迁移输入）**
+- 历史文档与旧数据中的员工字段可能出现 planning、direction、drawing、animation、management、postproduction；这些字段名只用于解释旧规则，不代表当前 V4 Schema 支持旧格式，也不授权新增迁移逻辑。当前七维字段以 §14.20 为准。
 - script、art、post 等不是 Schema 字段，不得进入数据结构、接口、运行时或正式能力映射表。
 - 既有工作项能力映射中的别名必须逐项按负责人确认的正式映射修正；未取得正式映射前不得自行猜测替换，也不得改变既有数值结果。
 
@@ -849,7 +851,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 
 #### 14.20 2026-12-02 员工系统七维目标契约（DEC-STAFF-011）
 
-本节是员工系统目标 Schema 与迁移契约，覆盖 §3 中旧六维能力键、旧单能力工作项字段语义、旧监督资格双门槛，以及 §14.16 中相冲突的六维工作项/监督计算规则。玩法权威见 [DECISION_LOG.md](../decisions/DECISION_LOG.md) DEC-STAFF-011；完整定义见 [员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)。
+本节是员工系统当前 Schema 与规则契约，覆盖 §3 中历史六维能力键、旧单能力工作项字段语义、旧监督资格双门槛，以及 §14.16 中相冲突的旧计算规则。玩法权威见 [DECISION_LOG.md](../decisions/DECISION_LOG.md) DEC-STAFF-011；存档边界同时遵循 DEC-STAFF-012；完整设计见 [员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)。
 
 **七维能力字段**
 - `Staff.abilities`、`Staff.potential`、`Staff.revealed_potential` 均固定使用七键：`planning/direction/original_art/animation/photography/sound/coordination`。
@@ -878,17 +880,16 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 质量六维、作品质量权重和已结算历史质量不因七维员工迁移而重算。
 - 打磨具体算法、有效工作量与递减参数由 M7 标定。
 
-**旧 V4 存档迁移（同版本规则迁移）**
-- 继续保持 GameState version=4；加载旧 v4 时先执行确定性迁移，再按新七维 Schema 严格校验。v1/v2/v3 与未知版本仍按 §8 拒绝。
-- 旧能力映射：planning→planning；direction→direction；drawing→original_art；animation→animation；management→coordination；postproduction→photography 与 sound 同值复制。旧 postproduction 不能推导摄影/声音差异，复制是中性兼容值，之后两维独立成长。
-- potential/revealed_potential 使用同一映射；Recruitment.pool/free_pool、temporary_candidates、Project.contributor_snapshots、Archive.team 全部迁移。历史作品质量、贡献与评级不重算。
-- 旧 WorkItem.ability 映射：planning→企划、direction→演出、drawing→原画、animation→动画、management→统筹；postproduction 按工作项 key/阶段拆分，画面合成/特效/剪辑映射摄影，配音/音乐/音响映射声音，无法拆分的混合旧项以摄影为主、声音为辅。再按语义补 secondary_ability；无法可靠判断的历史项保留主能力映射、secondary_ability=null，不重算历史质量。
-- 旧 WorkItem 的 polish 字段初始化为 0；Staff.release_after_week 初始化为 null。
-- 迁移完成后新存档只写七维字段，不再写旧六维键；不增加平行别名字段。迁移必须确定性、幂等，并通过保存-读取-再保存、Archive 与 hash/replay 回归；加载并迁移后更新 SaveRecord.rules_version，以便回放与诊断识别新规则版本。
+**当前格式与存档边界（DEC-STAFF-012）**
+- 当前七维员工模型是唯一正式 V4 员工数据格式。Staff 的 abilities、experience、potential、revealed_potential 及员工历史快照中的 abilities 均使用七维字段；WorkItem 使用主能力与 secondary_ability。
+- 不保证读取当前格式以外的旧存档。读取必须按当前 Schema 严格校验；缺失、未知或类型不符的字段按既有错误边界拒绝，不猜测、不补默认、不静默修复。
+- 不再新增旧六维能力映射、旧职业别名、旧 Archive/历史团队快照转换或旧快照汇总重算。已有兼容代码保留，不要求专门清理；不得为其新增迁移步骤、专门测试、扩展或维护工作。若既有兼容逻辑与当前功能冲突，只修复当前格式与功能。
+- 新建、保存和运行时状态始终使用七维字段，不写入 drawing、management、postproduction 等旧能力键；历史决策与历史文档中的旧字段仅作追溯，不构成当前格式支持承诺。
+- 新蓝图工作项必须提供主能力与合法辅能力；无法确定辅能力的工作项可明确使用 null。质量六维、作品质量权重和已结算历史质量不因员工模型变化重算。
 
 **新增不变式（INV-31）**
 - Staff abilities/potential/revealed_potential 必须且只允许七个正式键；能力与潜力范围 0–100 且 potential≥ability；WorkItem.secondary_ability 为 null 或合法七维且不等于 ability；polish_work_done/polish_weeks 非负，work_done<work_total 时两者必须为 0；Staff.release_after_week 仅核心员工可用，非空时等于当前周且 assignment_work_id 非空。违反返回 INVALID_STATE。
 
 **实现边界**
-- 本节冻结目标规则和迁移目标，不代表 Runtime、TS 类型、Oracle、蓝图、Archive、前端或测试已经完成。实现应按七维能力 → 工作项主辅 → 监督资格/S → 成长潜力 → 招聘与组织 → 质量打磨/自动流转顺序拆分，避免一次性重构全部生产系统。
-- 既有 DEC-STAFF-010 的交付团队快照语义保留；其能力详情字段由六维改为七维，旧快照按本节迁移。
+- 本节冻结当前员工 Schema 与规则边界。七维能力、工作项主辅能力、职业与监督资格、成长及招聘组织的已实现范围以 Runtime、TS 类型、蓝图、Archive、前端和回归测试为准；后续未实现机制按专项议题增量推进。
+- 既有 DEC-STAFF-010 的交付团队快照语义保留；当前格式的能力详情字段为七维。旧快照不作兼容承诺，不新增迁移或专门维护。

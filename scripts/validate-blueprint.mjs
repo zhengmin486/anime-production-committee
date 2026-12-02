@@ -13,7 +13,7 @@ const STAGES = [
   'photography_editing',
   'sound_delivery',
 ]
-const ABILITIES = ['planning', 'direction', 'drawing', 'animation', 'management', 'postproduction']
+const ABILITIES = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination']
 const SCALES = ['ova', 'short', 'tv', 'movie']
 const EPISODE_RANGE = { ova: [1, 1], short: [1, 3], tv: [1, 13], movie: [1, 1] }
 const KEY = /^[a-z][a-z0-9_]{1,39}$/

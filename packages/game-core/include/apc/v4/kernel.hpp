@@ -38,6 +38,18 @@ int points_from_capacity(int capacity_permille_value);
 // 员工主专业（由岗位推导，未知岗位按最高能力兜底）
 std::string staff_specialty(const Staff& staff);
 
+// ---- 综合能力与监督准入（DEC-STAFF-011）----
+int composite_s_centi(const Staff& staff);
+int composite_s(const Staff& staff);
+enum class ProjectType { short_film, ova, tv, movie };
+ProjectType project_type_from_scale(const std::string& scale);
+int project_size_bucket(int workload_scale_permille);
+int supervisor_threshold_centi(ProjectType type, int size);
+int supervisor_transfer_threshold_centi();
+bool has_supervisor_channel(const Staff& staff);
+bool can_supervise_project(const Staff& staff, ProjectType type, int size);
+bool is_supervisor_role(const std::string& role);
+
 // ---- 员工成长 ----
 int experience_for_participation(bool primary);
 struct GrowthResult {

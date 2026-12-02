@@ -1,8 +1,13 @@
-import { EPISODE_STAGES, sumWork } from './model'
+import { ABILITIES, EPISODE_STAGES, sumWork } from './model'
 import type { Ability, Episode, EpisodeStage, Project, PrototypeData, WorkItem, WorkState, WorkSummary } from './model'
 
-const ab = (planning: number, direction: number, drawing: number, animation: number, management: number, postproduction: number) => ({
-  planning, direction, drawing, animation, management, postproduction,
+const ab = (planning: number, direction: number, original_art: number, animation: number, photography: number, sound: number, coordination: number) => ({
+  planning, direction, original_art, animation, photography, sound, coordination,
+})
+const growth = (experience: number, potential: number, revealed: Ability[] = []) => ({
+  experience: Object.fromEntries(ABILITIES.map((ability) => [ability, experience])) as Record<Ability, number>,
+  potential: Object.fromEntries(ABILITIES.map((ability) => [ability, potential])) as Record<Ability, number>,
+  revealedPotential: Object.fromEntries(ABILITIES.map((ability) => [ability, revealed.includes(ability)])) as Record<Ability, boolean>,
 })
 
 /* 单集工作项模板取自 docs/blueprints/tv_standard.blueprint.json 的 episode[]，
@@ -23,17 +28,17 @@ const EPISODE_ITEM_SPECS: ItemSpec[] = [
   { key: 'script', name: '单集脚本', stage: 'content_design', ability: 'planning', workTotal: 42, deliverAt: 900, isGate: false, deps: ['common:series_composition'] },
   { key: 'episode_direction_plan', name: '演出构想', stage: 'content_design', ability: 'direction', workTotal: 18, deliverAt: 850, isGate: false, deps: ['script'] },
   { key: 'storyboard', name: '分镜', stage: 'storyboard_key_animation', ability: 'direction', workTotal: 55, deliverAt: 900, isGate: false, deps: ['episode_direction_plan'] },
-  { key: 'layout', name: '构图与Layout', stage: 'storyboard_key_animation', ability: 'drawing', workTotal: 48, deliverAt: 850, isGate: false, deps: ['storyboard', 'common:character_design'] },
-  { key: 'key_animation', name: '原画', stage: 'storyboard_key_animation', ability: 'drawing', workTotal: 95, deliverAt: 900, isGate: false, deps: ['layout'] },
+  { key: 'layout', name: '构图与Layout', stage: 'storyboard_key_animation', ability: 'original_art', workTotal: 48, deliverAt: 850, isGate: false, deps: ['storyboard', 'common:character_design'] },
+  { key: 'key_animation', name: '原画', stage: 'storyboard_key_animation', ability: 'original_art', workTotal: 95, deliverAt: 900, isGate: false, deps: ['layout'] },
   { key: 'inbetween', name: '动画（中割）', stage: 'animation', ability: 'animation', workTotal: 78, deliverAt: 900, isGate: false, deps: ['key_animation'] },
   { key: 'animation_check', name: '作画检查', stage: 'animation', ability: 'direction', workTotal: 34, deliverAt: 950, isGate: false, deps: ['inbetween'] },
-  { key: 'background', name: '背景', stage: 'art_visual', ability: 'drawing', workTotal: 62, deliverAt: 850, isGate: false, deps: ['layout', 'common:art_setting'] },
-  { key: 'art_check', name: '美术检查', stage: 'art_visual', ability: 'drawing', workTotal: 20, deliverAt: 900, isGate: false, deps: ['background', 'common:color_design'] },
-  { key: 'composite', name: '摄影合成', stage: 'photography_editing', ability: 'postproduction', workTotal: 52, deliverAt: 900, isGate: false, deps: ['animation_check', 'art_check'] },
-  { key: 'editing', name: '剪辑', stage: 'photography_editing', ability: 'direction', workTotal: 24, deliverAt: 950, isGate: false, deps: ['composite'] },
-  { key: 'dubbing', name: '配音收录', stage: 'sound_delivery', ability: 'postproduction', workTotal: 26, deliverAt: 900, isGate: false, deps: ['editing'] },
-  { key: 'sound_mix', name: '音响调整', stage: 'sound_delivery', ability: 'postproduction', workTotal: 30, deliverAt: 950, isGate: false, deps: ['dubbing', 'common:music'] },
-  { key: 'delivery_master', name: '完成母版', stage: 'sound_delivery', ability: 'postproduction', workTotal: 12, deliverAt: 1000, isGate: true, deps: ['sound_mix', 'common:op_ed'] },
+  { key: 'background', name: '背景', stage: 'art_visual', ability: 'original_art', workTotal: 62, deliverAt: 850, isGate: false, deps: ['layout', 'common:art_setting'] },
+  { key: 'art_check', name: '美术检查', stage: 'art_visual', ability: 'original_art', workTotal: 20, deliverAt: 900, isGate: false, deps: ['background', 'common:color_design'] },
+  { key: 'composite', name: '摄影合成', stage: 'photography_editing', ability: 'photography', workTotal: 52, deliverAt: 900, isGate: false, deps: ['animation_check', 'art_check'] },
+  { key: 'editing', name: '剪辑', stage: 'photography_editing', ability: 'photography', workTotal: 24, deliverAt: 950, isGate: false, deps: ['composite'] },
+  { key: 'dubbing', name: '配音收录', stage: 'sound_delivery', ability: 'sound', workTotal: 26, deliverAt: 900, isGate: false, deps: ['editing'] },
+  { key: 'sound_mix', name: '音响调整', stage: 'sound_delivery', ability: 'sound', workTotal: 30, deliverAt: 950, isGate: false, deps: ['dubbing', 'common:music'] },
+  { key: 'delivery_master', name: '完成母版', stage: 'sound_delivery', ability: 'sound', workTotal: 12, deliverAt: 1000, isGate: true, deps: ['sound_mix', 'common:op_ed'] },
 ]
 
 const FULL = EPISODE_ITEM_SPECS.map(() => 1000)
@@ -70,11 +75,11 @@ const ep = (prefix: string, rates: number[]): WorkItem[] => withStates(EPISODE_I
 
 const COMMON_ITEM_SPECS: Array<{ key: string; name: string; ability: Ability; deliverAt: number; deps: string[] }> = [
   { key: 'series_composition', name: '系列构成', ability: 'planning', deliverAt: 850, deps: [] },
-  { key: 'character_design', name: '角色设定', ability: 'drawing', deliverAt: 900, deps: [] },
-  { key: 'art_setting', name: '美术设定', ability: 'drawing', deliverAt: 850, deps: [] },
-  { key: 'color_design', name: '色彩设计', ability: 'drawing', deliverAt: 850, deps: ['common:character_design'] },
-  { key: 'music', name: '音乐', ability: 'postproduction', deliverAt: 800, deps: [] },
-  { key: 'op_ed', name: 'OP/ED', ability: 'postproduction', deliverAt: 800, deps: [] },
+  { key: 'character_design', name: '角色设定', ability: 'original_art', deliverAt: 900, deps: [] },
+  { key: 'art_setting', name: '美术设定', ability: 'original_art', deliverAt: 850, deps: [] },
+  { key: 'color_design', name: '色彩设计', ability: 'original_art', deliverAt: 850, deps: ['common:character_design'] },
+  { key: 'music', name: '音乐', ability: 'sound', deliverAt: 800, deps: [] },
+  { key: 'op_ed', name: 'OP/ED', ability: 'sound', deliverAt: 800, deps: [] },
 ]
 
 const common = (totals: number[], rates: number[]): WorkItem[] => withStates(COMMON_ITEM_SPECS.map((spec, index) => ({
@@ -129,13 +134,13 @@ export const prototypeData: PrototypeData = {
   },
 
   staff: [
-    { id: 's1', name: '林岸', role: 'director', employment: 'core', abilities: ab(62, 78, 40, 32, 55, 30), specialty: 'direction', fatigue: 61, morale: 72, weeklySalary: 42_000, projectFee: 0, departureWarning: false, statusNote: '上周在《小满》，本周切到《雾港II》；监督人员切换产生一次性团队磨合损失' },
-    { id: 's2', name: '陈砚', role: 'animation_director', employment: 'core', abilities: ab(48, 66, 82, 58, 40, 34), specialty: 'drawing', fatigue: 74, morale: 58, weeklySalary: 36_000, projectFee: 0, departureWarning: false, statusNote: '本周归属《雾港II》，第 7 集原画返工都压在他的作画检查上；《夜行电车》要他只能等下周重新分配' },
-    { id: 's3', name: '苏未', role: 'key_animator', employment: 'core', abilities: ab(30, 44, 74, 62, 22, 26), specialty: 'drawing', fatigue: 69, morale: 55, weeklySalary: 28_000, projectFee: 0, departureWarning: false, statusNote: '本周加班一天，第 7 集原画仍有两张未修正' },
-    { id: 's4', name: '郑桥', role: 'animator', employment: 'core', abilities: ab(24, 30, 52, 68, 20, 30), specialty: 'animation', fatigue: 58, morale: 64, weeklySalary: 24_000, projectFee: 0, departureWarning: false, statusNote: '本周归属《夜行电车》第 1 集中割；《雾港II》第 7 集的动画只能等下周' },
-    { id: 's5', name: '何茵', role: 'postproduction', employment: 'core', abilities: ab(20, 34, 26, 30, 24, 76), specialty: 'postproduction', fatigue: 44, morale: 70, weeklySalary: 26_000, projectFee: 0, departureWarning: false, statusNote: '本周归属《小满》完成母版，交付后下周可重新分配' },
-    { id: 's6', name: '周慕', role: 'production_manager', employment: 'core', abilities: ab(56, 38, 26, 28, 72, 30), specialty: 'management', fatigue: 66, morale: 61, weeklySalary: 30_000, projectFee: 0, departureWarning: true, statusNote: '本周只能归一个项目，另两部的排产冲突要靠玩家下周重新分配解决' },
-    { id: 's7', name: '白鹭', role: 'scriptwriter', employment: 'temporary', abilities: ab(64, 46, 22, 18, 20, 16), specialty: 'planning', fatigue: 35, morale: 78, weeklySalary: 0, projectFee: 90_000, departureWarning: false, statusNote: '按项目计酬，本周归《夜行电车》；临时员工的跨项目调度属于另一套资源规则' },
+    { id: 's1', name: '林岸', role: '监督', employment: 'core', abilities: ab(62, 78, 40, 32, 30, 30, 55), ...growth(40, 90, ['direction', 'coordination']), specialty: 'direction', fatigue: 61, morale: 72, weeklySalary: 42_000, projectFee: 0, departureWarning: false, statusNote: '上周在《小满》，本周切到《雾港II》；监督人员切换产生一次性团队磨合损失' },
+    { id: 's2', name: '陈砚', role: '作画', employment: 'core', abilities: ab(48, 66, 82, 58, 34, 34, 40), ...growth(60, 95, ['original_art']), specialty: 'original_art', fatigue: 74, morale: 58, weeklySalary: 36_000, projectFee: 0, departureWarning: false, statusNote: '本周归属《雾港II》，第 7 集原画返工都压在他的作画检查上；《夜行电车》要他只能等下周重新分配' },
+    { id: 's3', name: '苏未', role: '作画', employment: 'core', abilities: ab(30, 44, 74, 62, 26, 26, 22), ...growth(20, 90), specialty: 'original_art', fatigue: 69, morale: 55, weeklySalary: 28_000, projectFee: 0, departureWarning: false, statusNote: '本周加班一天，第 7 集原画仍有两张未修正' },
+    { id: 's4', name: '郑桥', role: '作画', employment: 'core', abilities: ab(24, 30, 52, 68, 30, 30, 20), ...growth(30, 85, ['animation']), specialty: 'animation', fatigue: 58, morale: 64, weeklySalary: 24_000, projectFee: 0, departureWarning: false, statusNote: '本周归属《夜行电车》第 1 集中割；《雾港II》第 7 集的动画只能等下周' },
+    { id: 's5', name: '何茵', role: '摄影', employment: 'core', abilities: ab(20, 34, 26, 30, 76, 76, 24), ...growth(50, 88, ['photography']), specialty: 'photography', fatigue: 44, morale: 70, weeklySalary: 26_000, projectFee: 0, departureWarning: false, statusNote: '本周归属《小满》完成母版，交付后下周可重新分配' },
+    { id: 's6', name: '周慕', role: '美术', employment: 'core', abilities: ab(56, 38, 26, 28, 30, 30, 72), ...growth(25, 90, ['coordination']), specialty: 'coordination', fatigue: 66, morale: 61, weeklySalary: 30_000, projectFee: 0, departureWarning: true, statusNote: '本周只能归一个项目，另两部的排产冲突要靠玩家下周重新分配解决' },
+    { id: 's7', name: '白鹭', role: '脚本', employment: 'temporary', abilities: ab(64, 46, 22, 18, 16, 16, 20), ...growth(0, 0), specialty: 'planning', fatigue: 35, morale: 78, weeklySalary: 0, projectFee: 90_000, departureWarning: false, statusNote: '按项目计酬，本周归《夜行电车》；临时员工的跨项目调度属于另一套资源规则' },
   ],
 
   facilities: [
@@ -149,25 +154,25 @@ export const prototypeData: PrototypeData = {
 
   allocations: [
     { staffId: 's1', projectId: 'p1', previousProjectId: 'p3', focus: 'direction' },
-    { staffId: 's2', projectId: 'p1', previousProjectId: 'p1', focus: 'drawing' },
-    { staffId: 's3', projectId: 'p1', previousProjectId: 'p1', focus: 'drawing' },
+    { staffId: 's2', projectId: 'p1', previousProjectId: 'p1', focus: 'original_art' },
+    { staffId: 's3', projectId: 'p1', previousProjectId: 'p1', focus: 'original_art' },
     { staffId: 's4', projectId: 'p2', previousProjectId: 'p1', focus: 'animation' },
-    { staffId: 's5', projectId: 'p3', previousProjectId: 'p3', focus: 'postproduction' },
-    { staffId: 's6', projectId: 'p1', previousProjectId: 'p2', focus: 'management' },
+    { staffId: 's5', projectId: 'p3', previousProjectId: 'p3', focus: 'photography' },
+    { staffId: 's6', projectId: 'p1', previousProjectId: 'p2', focus: 'coordination' },
     { staffId: 's7', projectId: 'p2', previousProjectId: null, focus: 'planning' },
   ],
 
   suppliers: [
-    { id: 'sp1', name: '星野线上', specialty: 'drawing', weeklyCapacity: 3, reserved: 3, unitPrice: 28_000, reliability: 74, note: '本周产能已全额承诺给两个项目' },
-    { id: 'sp2', name: '藤森色彩', specialty: 'postproduction', weeklyCapacity: 2, reserved: 1, unitPrice: 22_000, reliability: 86, note: '剩一份排期，可临时加塞' },
+    { id: 'sp1', name: '星野线上', specialty: 'original_art', weeklyCapacity: 3, reserved: 3, unitPrice: 28_000, reliability: 74, note: '本周产能已全额承诺给两个项目' },
+    { id: 'sp2', name: '藤森色彩', specialty: 'photography', weeklyCapacity: 2, reserved: 1, unitPrice: 22_000, reliability: 86, note: '剩一份排期，可临时加塞' },
     { id: 'sp3', name: '明石動画', specialty: 'animation', weeklyCapacity: 4, reserved: 2, unitPrice: 18_000, reliability: 62, note: '便宜但不稳定，上周返工一张' },
   ],
 
   outsourcing: [
-    { id: 'o1', supplierId: 'sp1', projectId: 'p1', episodeIndex: 7, stage: 'storyboard_key_animation', itemKey: 'ep7:key_animation', ability: 'drawing', workTotal: 60, workDone: 42, rush: false, feePaid: 84_000, dueWeek: 21, status: 'active' },
-    { id: 'o2', supplierId: 'sp1', projectId: 'p2', episodeIndex: 1, stage: 'storyboard_key_animation', itemKey: 'ep1:storyboard', ability: 'drawing', workTotal: 40, workDone: 12, rush: false, feePaid: 56_000, dueWeek: 24, status: 'at_risk' },
+    { id: 'o1', supplierId: 'sp1', projectId: 'p1', episodeIndex: 7, stage: 'storyboard_key_animation', itemKey: 'ep7:key_animation', ability: 'original_art', workTotal: 60, workDone: 42, rush: false, feePaid: 84_000, dueWeek: 21, status: 'active' },
+    { id: 'o2', supplierId: 'sp1', projectId: 'p2', episodeIndex: 1, stage: 'storyboard_key_animation', itemKey: 'ep1:storyboard', ability: 'original_art', workTotal: 40, workDone: 12, rush: false, feePaid: 56_000, dueWeek: 24, status: 'at_risk' },
     { id: 'o3', supplierId: 'sp3', projectId: 'p1', episodeIndex: 6, stage: 'animation', itemKey: 'ep6:inbetween', ability: 'animation', workTotal: 50, workDone: 50, rush: false, feePaid: 45_000, dueWeek: 17, status: 'delivered' },
-    { id: 'o4', supplierId: 'sp2', projectId: 'p3', episodeIndex: 1, stage: 'photography_editing', itemKey: 'ep1:composite', ability: 'postproduction', workTotal: 30, workDone: 30, rush: false, feePaid: 44_000, dueWeek: 18, status: 'delivered' },
+    { id: 'o4', supplierId: 'sp2', projectId: 'p3', episodeIndex: 1, stage: 'photography_editing', itemKey: 'ep1:composite', ability: 'photography', workTotal: 30, workDone: 30, rush: false, feePaid: 44_000, dueWeek: 18, status: 'delivered' },
   ],
 
   projects: [
