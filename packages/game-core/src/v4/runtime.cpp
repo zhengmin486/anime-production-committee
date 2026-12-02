@@ -657,13 +657,43 @@ Json staff_abilities_json(const std::array<int, kAbilityCount>& values) {
 }
 
 std::array<int, kAbilityCount> contributor_abilities_from_json(const Json& value) {
+    constexpr std::array<const char*, 6> legacy_keys{
+        "planning", "direction", "drawing", "animation", "management", "postproduction"
+    };
+    const auto exact_shape = [&value](const auto& keys) {
+        if (!value.is_object() || value.size() != keys.size()) return false;
+        for (const char* key : keys) if (!value.contains(key)) return false;
+        return true;
+    };
+    const bool legacy = exact_shape(legacy_keys);
+    const bool current = exact_shape(kAbilities);
+    if (!legacy && !current) {
+        throw Json::type_error::create(302, "contributor snapshot abilities 必须是完整旧六维或新七维对象", nullptr);
+    }
+    const auto source_key = [&legacy](const char* key) -> const char* {
+        if (!legacy) return key;
+        const std::string name{key};
+        if (name == "original_art") return "drawing";
+        if (name == "coordination") return "management";
+        if (name == "photography" || name == "sound") return "postproduction";
+        return key;
+    };
     std::array<int, kAbilityCount> abilities{};
     for (int i = 0; i < kAbilityCount; ++i) {
-        const auto& key = kAbilities[static_cast<std::size_t>(i)];
-        if (!value.contains(key) || !value.at(key).is_number_integer()) {
-            throw Json::type_error::create(302, "works[].contributor_snapshots[].abilities 必须包含七个整数维度", nullptr);
+        const char* key = kAbilities[static_cast<std::size_t>(i)];
+        const auto& number = value.at(source_key(key));
+        if (!number.is_number_integer()) {
+            throw Json::type_error::create(302, "contributor snapshot abilities 值必须是整数", nullptr);
         }
-        abilities[static_cast<std::size_t>(i)] = value.at(key).get<int>();
+        if (number.is_number_unsigned()) {
+            if (number.get<std::uint64_t>() > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) {
+                throw Json::out_of_range::create(302, "contributor snapshot abilities 超出 int 范围", nullptr);
+            }
+        } else if (number.get<std::int64_t>() < std::numeric_limits<int>::min() ||
+                   number.get<std::int64_t>() > std::numeric_limits<int>::max()) {
+            throw Json::out_of_range::create(302, "contributor snapshot abilities 超出 int 范围", nullptr);
+        }
+        abilities[static_cast<std::size_t>(i)] = number.get<int>();
     }
     return abilities;
 }
