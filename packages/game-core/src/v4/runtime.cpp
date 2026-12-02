@@ -224,6 +224,21 @@ bool has_cycle(const Project& work) {
     return visited != indegree.size();
 }
 
+// 蓝图旧能力键兼容：按工序 key 还原摄影/声音/统筹的语义，不直接把旧 postproduction 一刀切。
+std::string migrate_blueprint_ability(const std::string& key, const std::string& ability) {
+    if (ability == "drawing") return "original_art";
+    if (ability == "management") return "coordination";
+    if (ability == "postproduction") {
+        if (key == "op_ed") return "direction";
+        if (key == "music" || key == "dubbing" || key == "sound_mix"
+            || key == "sound_control" || key == "sound_delivery") return "sound";
+        if (key == "delivery_master") return "coordination";
+        return "photography";
+    }
+    if (ability == "direction" && key == "editing") return "photography";
+    return ability;
+}
+
 // 把蓝图实例化为项目
 bool instantiate(const Json& blueprint, const std::string& work_id, int opened_week, int duration_weeks, Project& out,
                  std::string& error) {
@@ -270,7 +285,7 @@ bool instantiate(const Json& blueprint, const std::string& work_id, int opened_w
             return false;
         }
         item.id = work_id + ".common." + item.key;
-        item.ability = raw.value("ability", std::string{});
+        item.ability = migrate_blueprint_ability(item.key, raw.value("ability", std::string{}));
         item.work_total = raw.value("work_total", 0);
         item.deliver_at = raw.value("deliver_at", 1000);
         item.outsourceable = raw.value("outsourceable", false);
