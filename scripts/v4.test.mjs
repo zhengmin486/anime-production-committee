@@ -6825,7 +6825,7 @@ const tvOutsourceSuppliers = [
   { key: 'inbetween', ability: 'animation', points: 650 },
   { key: 'background', ability: 'original_art', points: 300 },
   { key: 'coloring', ability: 'original_art', points: 230 },
-  { key: 'editing', ability: 'direction', points: 20 },
+  { key: 'editing', ability: 'photography', points: 20 },
   { key: 'sound_control', ability: 'sound', points: 100 }
 ]
 
