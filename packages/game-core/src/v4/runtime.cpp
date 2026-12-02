@@ -577,14 +577,26 @@ GameState decode_state(const Json& request) {
     return state.get<GameState>();
 }
 
-// INV-27：监督资格只在任职/分配时判断；天然监督职业豁免，演出/作画/脚本按 D-03 双门槛转任。
-bool supervisor_qualified(const Staff& member) { return kernel::can_supervise(member); }
+// INV-27：监督资格由职业通道与项目类型×规模 S 门槛共同决定。
+struct SupervisorGate {
+    kernel::ProjectType type = kernel::ProjectType::tv;
+    int size = 1;
+};
 
-int ability_total(const Staff& member) {
-    int sum = 0;
-    for (const int value : member.abilities) sum += value;
-    return sum;
+SupervisorGate supervisor_gate(const Project& work) {
+    SupervisorGate gate;
+    if (!work.offer.is_object()) return gate;
+    gate.type = kernel::project_type_from_scale(work.offer.value("scale", std::string{"tv"}));
+    gate.size = kernel::project_size_bucket(work.offer.value("workload_scale_permille", 1000));
+    return gate;
 }
+
+bool supervisor_qualified(const Staff& member, const Project& work) {
+    const auto gate = supervisor_gate(work);
+    return kernel::can_supervise_project(member, gate.type, gate.size);
+}
+
+int ability_total(const Staff& member) { return kernel::composite_s_centi(member); }
 
 bool supervises_another_project(const GameState& state, const std::string& staff_id, const std::string& work_id) {
     for (const auto& other : state.works) {
@@ -594,12 +606,11 @@ bool supervises_another_project(const GameState& state, const std::string& staff
     return false;
 }
 
-// §14.8 替补池：只取"同项目员工"与"公司空闲员工"，禁止从其他项目强行抽调。
-// 同项目优先，其次空闲；并列按能力总分降序、员工 id 升序（确定性）。
-// 已在别处挂监督岗的合格员工排在最后；合法状态中其归属属于其他项目，不会进入候选。
-bool supervisor_candidate_eligible(const Staff& member, const std::string& work_id) {
-    if (!supervisor_qualified(member)) return false;
-    if (member.assignment_work_id && *member.assignment_work_id != work_id) return false;
+// §14.8 替补池：只取同项目员工与公司空闲员工；临时员工不得担任监督。
+bool supervisor_candidate_eligible(const Staff& member, const Project& work) {
+    if (member.employment == "temporary") return false;
+    if (!supervisor_qualified(member, work)) return false;
+    if (member.assignment_work_id && *member.assignment_work_id != work.id) return false;
     return true;
 }
 
@@ -609,12 +620,13 @@ int supervisor_candidate_rank(const GameState& state, const Staff& member, const
     return rank;
 }
 
-const Staff* pick_supervisor(const GameState& state, const std::string& work_id, const std::string& exclude_id) {
+const Staff* pick_supervisor(const GameState& state, const Project& project, const std::string& exclude_id) {
+    const std::string& work_id = project.id;
     const Staff* best = nullptr;
     int best_rank = 0;
     int best_score = 0;
     for (const auto& member : state.staff) {
-        if (member.id == exclude_id || !supervisor_candidate_eligible(member, work_id)) continue;
+        if (member.id == exclude_id || !supervisor_candidate_eligible(member, project)) continue;
         const int rank = supervisor_candidate_rank(state, member, work_id);
         const int score = ability_total(member);
         if (best == nullptr || rank < best_rank ||
@@ -629,7 +641,7 @@ const Staff* pick_supervisor(const GameState& state, const std::string& work_id,
 
 // 开工即定岗：start_work 产出的在制项目必须已带合格监督，否则整条命令回滚。
 bool designate_supervisor(GameState& state, Project& work) {
-    const Staff* pick = pick_supervisor(state, work.id, "");
+    const Staff* pick = pick_supervisor(state, work, "");
     if (pick == nullptr) return false;
     Staff* holder = find_staff(state, pick->id);
     if (holder == nullptr) return false;
@@ -649,7 +661,7 @@ std::array<int, kAbilityCount> contributor_abilities_from_json(const Json& value
     for (int i = 0; i < kAbilityCount; ++i) {
         const auto& key = kAbilities[static_cast<std::size_t>(i)];
         if (!value.contains(key) || !value.at(key).is_number_integer()) {
-            throw Json::type_error::create(302, "works[].contributor_snapshots[].abilities 必须包含六个整数维度", nullptr);
+            throw Json::type_error::create(302, "works[].contributor_snapshots[].abilities 必须包含七个整数维度", nullptr);
         }
         abilities[static_cast<std::size_t>(i)] = value.at(key).get<int>();
     }
@@ -671,7 +683,7 @@ bool replace_supervisor_post(GameState& state, const std::string& work_id, const
             if (member.id == leaving_staff_id) leaving = &member;
         }
         if (leaving == nullptr || !leaving->assignment_work_id || *leaving->assignment_work_id != work.id) continue;
-        const Staff* pick = pick_supervisor(state, work.id, leaving_staff_id);
+        const Staff* pick = pick_supervisor(state, work, leaving_staff_id);
         if (pick == nullptr) return false;
         Staff* replacement = find_staff(state, pick->id);
         if (replacement == nullptr) return false;
@@ -2981,7 +2993,7 @@ std::vector<std::string> validate(const GameState& state) {
         // INV-27：监督岗位与普通归属是同一份单项目分配；只挂名不分配不满足契约。
         if (!holder->assignment_work_id || *holder->assignment_work_id != work.id) {
             error("INV-27 监督未分配到该项目: " + work.id + "/" + supervisor_id);
-        } else if (!kernel::can_supervise(*holder, true)) {
+        } else if (!supervisor_qualified(*holder, work)) {
             error("INV-27 监督职业不具备任职资格: " + work.id + "/" + supervisor_id);
         }
     }
@@ -4883,7 +4895,7 @@ std::string assign_staff(const std::string& input) {
             // 调入项目若监督空缺，合格员工到位即补位（§5 命令 4 的 Swap/Replace 入口）。
             Project* target = find_work(state, *destination);
             if (target != nullptr && (!target->supervisor_staff_id || target->supervisor_staff_id->empty()) &&
-                supervisor_qualified(*member)) {
+                supervisor_qualified(*member, *target)) {
                 target->supervisor_staff_id = member->id;
             }
         } else {
