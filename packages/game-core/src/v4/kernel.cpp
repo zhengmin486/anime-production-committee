@@ -31,7 +31,12 @@ std::uint64_t splitmix64(std::uint64_t value) {
 }
 
 int ability_value(const Staff& staff, const std::string& ability) {
-    const int index = ability_index(ability);
+    // 仅为尚未完成的旧 WorkItem 兼容；Staff 新能力数组始终只使用七维字段。
+    const std::string normalized = ability == "drawing" ? "original_art"
+        : ability == "management" ? "coordination"
+        : ability == "postproduction" ? "photography"
+        : ability;
+    const int index = ability_index(normalized);
     return index < 0 ? 0 : staff.abilities[static_cast<std::size_t>(index)];
 }
 
@@ -94,21 +99,19 @@ std::string staff_specialty(const Staff& staff) {
         {"director", "direction"},
         {"scriptwriter", "planning"},
         {"animation_director", "direction"},
-        {"key_animator", "drawing"},
+        {"key_animator", "original_art"},
         {"animator", "animation"},
-        {"production_manager", "management"},
-        {"postproduction", "postproduction"},
-        // DEC-STAFF-006 八职业（招聘候选的身份标签）。主能力映射与
-        // scripts/lib/recruit-oracle.mjs 的 PROFESSION_ABILITY 提案一致，
-        // 最终映射表由员工/制作模块细化（DISC-11）。
-        {"作画", "drawing"},
+        {"production_manager", "coordination"},
+        {"postproduction", "photography"},
+        {"作画", "original_art"},
         {"演出", "direction"},
         {"脚本", "planning"},
-        {"摄影", "postproduction"},
+        {"摄影", "photography"},
         {"监督", "direction"},
-        {"音乐", "postproduction"},
-        {"声优", "postproduction"},
-        {"美术", "drawing"},
+        {"音乐", "sound"},
+        {"声优", "sound"},
+        {"美术", "original_art"},
+        {"后期", "photography"},
     };
     const auto hit = by_role.find(staff.role);
     if (hit != by_role.end()) return hit->second;
@@ -130,10 +133,17 @@ std::string staff_specialty(const Staff& staff) {
 int capacity_permille(const Staff& staff, const std::string& ability) {
     const int primary = ability_value(staff, ability);
     int other_sum = 0;
+    int other_count = 0;
+    const int primary_index = ability_index(ability == "drawing" ? "original_art"
+        : ability == "management" ? "coordination"
+        : ability == "postproduction" ? "photography" : ability);
     for (int i = 0; i < kAbilityCount; ++i) {
-        if (kAbilities[static_cast<std::size_t>(i)] != ability) other_sum += staff.abilities[static_cast<std::size_t>(i)];
+        if (i == primary_index) continue;
+        other_sum += staff.abilities[static_cast<std::size_t>(i)];
+        ++other_count;
     }
-    const int effective = (85 * primary + 3 * other_sum) / 100;
+    const int other_mean = other_count == 0 ? 0 : other_sum / other_count;
+    const int effective = (85 * primary + 15 * other_mean) / 100;
     if (effective <= 60) return 650 + (effective - 30) * 350 / 30;
     return 1000 + (effective - 60) * 300 / 40;
 }
@@ -606,35 +616,32 @@ namespace {
 }  // namespace
 
 int supervisor_ability_centi(const Staff& staff) {
-    const auto ability = [&staff](const std::string& name) {
-        const int index = ability_index(name);
-        return index < 0 ? 0 : staff.abilities[static_cast<std::size_t>(index)];
-    };
-    const int direction = ability("direction");
-    const int management = ability("management");
-    const std::string role = staff.role;
-    // 天然监督系（监督/演出/导演）：直接看统筹与演出
-    if (role == "监督" || role == "演出" || role == "director") {
-        return 70 * direction + 30 * management;   // 已是百分之一分精度
-    }
-    // 转任系（作画/脚本/美术及其英文岗位）：补上本职业主能力
-    const int primary = role == "作画" || role == "key_animator" || role == "animator" ||
-                                role == "animation_director"
-                            ? ability("drawing")
-                            : role == "脚本" || role == "scriptwriter" ? ability("planning")
-                                                                       : ability("drawing");
-    return 50 * direction + 25 * management + 25 * primary;
+    // DEC-STAFF-011：监督能力统一使用七维综合 S；统筹不再伪装成监督门槛的第二项专业能力。
+    std::array<int, kAbilityCount> sorted = staff.abilities;
+    std::sort(sorted.begin(), sorted.end(), std::greater<int>());
+    const int top3 = sorted[0] + sorted[1] + sorted[2];
+    const int middle = sorted[3] + sorted[4];
+    const int tail = sorted[5] + sorted[6];
+    // 梯队内等权：Top3 60%、第 4–5 维 24%、最弱两维 16%。
+    // 结果为百分之一分精度；精确权重与阈值保留 M7 标定。
+    return (top3 * 20 + middle * 12 + tail * 8) * 100 / 100;
 }
 
 int effective_ability_centi(const Staff& staff, const std::string& ability) {
-    const int primary = ability_value(staff, ability) * 100;             // 百分之一分
+    const int primary_index = ability_index(ability == "drawing" ? "original_art"
+        : ability == "management" ? "coordination"
+        : ability == "postproduction" ? "photography" : ability);
+    if (primary_index < 0) return 0;
+    const int primary = staff.abilities[static_cast<std::size_t>(primary_index)] * 100;
     int other_sum = 0;
+    int other_count = 0;
     for (int i = 0; i < kAbilityCount; ++i) {
-        if (kAbilities[static_cast<std::size_t>(i)] != ability) {
-            other_sum += staff.abilities[static_cast<std::size_t>(i)] * 100;
-        }
+        if (i == primary_index) continue;
+        other_sum += staff.abilities[static_cast<std::size_t>(i)];
+        ++other_count;
     }
-    return (85 * primary + 3 * other_sum) / 100;
+    const int other_mean = other_count == 0 ? 0 : other_sum / other_count;
+    return (850 * primary + 150 * other_mean * 100) / 1000;
 }
 
 int item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli) {
