@@ -110,7 +110,7 @@
   },
   "tuning": {
     "status": "M7_TEMP: 历史六维人物卡按 DEC-STAFF-011 转换为 V4 七维；薪资沿用旧稿候选值，待统一薪酬曲线标定。",
-    "ability_key_policy": "存档键固定为 V4 七维 planning/direction/original_art/animation/photography/sound/coordination；旧六维 drawing→original_art、management→coordination、postproduction→photography。",
+    "ability_key_policy": "当前运行时与内容字段统一使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination；本卡能力值为历史人物画像的 M7_TEMP 转换候选，不代表最终能力校准。",
     "sound_basis": "旧六维无独立声音维度；sound 按角色定位补候选值（音乐职业高、监督/演出中、作画低），潜力不低于能力，均为 M7_TEMP，不参与规则裁决。",
     "potential_basis": "旧六维 potential 同口径映射；revealed_potential 全 false。",
     "salary_status": "旧稿 weekly_salary/signing_fee 为历史候选值，未套用统一薪酬曲线，标记 M7_TEMP。",
