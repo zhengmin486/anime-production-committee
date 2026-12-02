@@ -34,5 +34,6 @@
     "music": true,
     "overseas": true
   },
-  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵",
+  "blueprint_status": "pending"
 }

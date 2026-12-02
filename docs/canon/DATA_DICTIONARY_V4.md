@@ -375,6 +375,7 @@ GameState.temporary_candidates: PoolCandidate[] // 仅 temporary，0..1 项
 
 ```text
 Offer 新增：expires_week, locked_until, lock_used, deposit_paid, offer_source_type, deposit_basis, deposit_rate_permille, deposit_amount
+Offer 矩阵字段：tier, matrix_cell, blueprint_id, episode_count, workload_scale_permille, total_work, non_outsourceable_work
 ```
 
 > **2026-11-27 规则收口：** DEC-MARKET-001 与 #59 评论 7207555137 已撤销“3 个企划槽＋1 个短期外援槽”及 cap10 旧提案。企划市场固定 4 槽、初始生成 4 个、每周只补空槽；至少 2 个企划可立即承接，未过期与锁定企划保留。招聘市场另有固定 4 个候选人展示槽，两套槽位独立。
@@ -386,7 +387,9 @@ Offer 新增：expires_week, locked_until, lock_used, deposit_paid, offer_source
 - `lock_used=true` 的企划必须唯一对应规范 Finance 定金流水 `w{week}.production.{offer_id}.deposit`：`week/work_id/category/amount/counterparty/memo` 与 `locked_until=week+2`、`deposit_paid` 全部对账；缺失、重复或篡改均判 `INVALID_STATE`。
 - 正式签约时定金 100% 抵扣（仅市场槽且锁定期内 `week < locked_until`）：抵扣额从已对账的 Finance 定金流水推导，不直接信任 `deposit_paid` 快照；`start_work` 现金守卫与 `investment_paid` 流水按 `应付款 − min(已对账定金, 应付款)` 计算。Finance 保留 `investment_paid/contract_received` 两笔账，不重复记录定金。
 - 周结算阶段 7 先执行下一周开场的招聘/市场步（释放到期锁定 → 自然过期，锁定期内受保护 → 补满全部空槽），再进入阶段 8 抽取事件；存活企划逐字段不变，不是清空重抽。补位时优先保证至少 2 个企划的 `min_reputation` 不高于公司声望。生成坐标 `draw(seed, week, market/offer_gen, index*16+k)` 逐位镜像 `scripts/lib/market-oracle.mjs`；有效期分布仍为 `[PLACEHOLDER]`（#59/M7）。
-- 现行边界（缺口登记 #6）：初始 4 槽沿用 M1 fixture 目录（内容与到期窗口待 #59 标定，`expires_week=3` 为 PLACEHOLDER）；热度仍为静态 fixture，坐标热度生成随内容标定迁移；承制模式无应付投资额，按冻结公式抵扣为 0，定金是否随 `contract_received` 返还待裁决；自定/提案槽生命周期字段透传不强制，`lock_offer` 仅作用于市场槽；非 TV 蓝图尚未注册，当前生成器只产出 `tv_standard` 企划，非 TV 规模映射仍待标定。
+- **矩阵驱动生成（DEC-PROD-006 + DEC-MARKET-003，#6 已实现）**：补位生成器先按 `MATRIX_CELLS`（八格已注册蓝图：OVA-小/中/大、短篇-小/中/大、TV-小=`tv_standard`、TV-中=`tv_medium`）等概率抽一格作为 `[M7_TEMP]` 权重基线，再施加坐标微扰：工作量 ±8%（`workload_scale_permille ∈ [920,1080]`，步长 10‰）、制作费 ±10%（万元取整）、工期 ±2 周。写入市场前两道硬过滤：①产能可达——`不可外包总量 ≤ 工期 × 阶段参考满载产能 × 90%`，参考产能取开局 4 核心工位 92.01 点/周（`content/opening/starting_team.json`）按工位数线性放大，故 TV 格在 4 工位阶段不可能进入随机市场；②保底利润——制作费不低于 `(不可外包 × 3,000 円 + 可外包 × 4,600 円) ÷ 80% 毛利` 的万元向上取整。矩阵格候选按不可外包总量升序回退，越界时先降工作量再退到更小格，保证小团队阶段总能产出可行企划。`tier/matrix_cell/blueprint_id/episode_count/total_work/non_outsourceable_work` 随 Offer 落盘，C++ `generate_offer` 与 `scripts/lib/market-oracle.mjs` 逐位一致。
+- **IP 上门（DEC-MARKET-002/§14.13.2）**：随机补位以 15% `[M7_TEMP]` 坐标概率生成 `offer_source_type="ip_visit"` 的企划，占用普通市场槽并按 10% 档冻结定金；矩阵格分档（OVA 5%、短篇 6–7%、TV-小 5.5%、TV-中 10%）优先于旧的统一 5%。
+- 现行边界（缺口登记 #6）：初始 4 槽沿用 M1 fixture 目录（内容与到期窗口待 #59 标定，`expires_week=3` 为 PLACEHOLDER）；热度仍为静态 fixture，坐标热度生成随内容标定迁移；承制模式无应付投资额，按冻结公式抵扣为 0，定金是否随 `contract_received` 返还待裁决；自定/提案槽生命周期字段透传不强制，`lock_offer` 仅作用于市场槽；矩阵的 TV-大与剧场版三格尚无已注册蓝图，提案与原创草稿只映射到已注册的 `ova_medium`/`short_small`/`tv_standard` 代表格，`create_custom_offer(scale="movie")` 在未注册前返回 `INVALID_INPUT`。
 - 自然企划（M3 修复，2026-11-27）：周补位生成器现提供六个合法 `channel_potentials`，比例沿用原创草稿占位基线 2000/1200/1000/500/500/400‰（国内配信/海外/周边/音乐/电视/BD），`channels_baseline=["bd_dvd"]`，`allowed_modes=["contract","committee"]`，候选合作方为 `partner_tv/partner_stream/partner_pub`；C++ 与 `scripts/lib/market-oracle.mjs` 坐标逐位一致。自然 `source=market` 企划可经正常命令完成 BD 收入与 Archive，但这些比例、有效期和热度仍是占位内容，不代表经济平衡已验收。
 
 ---

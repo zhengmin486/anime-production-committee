@@ -1,10 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
-  GENRES, SCALES, HEAT_LEVELS, DEFAULT_PARAMS,
+  GENRES, SCALES, HEAT_LEVELS, DEFAULT_PARAMS, MATRIX_CELLS,
   generateOffer, initialMarket, expireOffers, releaseExpiredLocks,
   topUpMarket, weeklyMarketStep, lockOffer, depositBase, depositAmount, startWorkCash,
-  isIdReuse, heatLevel,
+  isIdReuse, heatLevel, openingCells, blueprintMetrics, capacityCentiPerWeek, capacityLimitCenti,
+  minProfitableBudget, WEEKS_DELTA_BOUND, SCALE_MIN_PERMILLE, SCALE_MAX_PERMILLE, BUDGET_ROUND_YEN,
 } from './lib/market-oracle.mjs'
 
 // ---- 企划生成 ----
@@ -13,22 +15,104 @@ test('企划形状符合架构 §7.4 + §14.13 生命周期字段', () => {
   const offer = generateOffer(42, 3, 0)
   assert.ok(GENRES.includes(offer.genre))
   assert.ok(SCALES.includes(offer.scale))
-  assert.equal(offer.scale, 'tv', '非 TV 蓝图未注册，生成器暂只产出 TV')
-  assert.equal(offer.blueprint_id, 'tv_standard')
-  assert.equal(offer.episode_count, 10)
+  const cell = MATRIX_CELLS.find((row) => row.cell === offer.matrix_cell)
+  assert.ok(cell, 'matrix_cell 必须是 DEC-PROD-006 已注册矩阵行')
+  assert.equal(offer.blueprint_id, cell.blueprint_id)
+  assert.equal(offer.scale, cell.scale)
+  assert.equal(offer.episode_count, cell.episodes)
   assert.ok(offer.episode_count > 0)
-  assert.equal(offer.contract_budget, 170000000)
-  assert.equal(offer.duration_weeks, 52)
-  assert.equal(offer.target_quality, 65)
-  assert.equal(offer.deposit_rate_permille, 55)
-  assert.equal(offer.deposit_amount, 9350000)
+  assert.ok(offer.contract_budget >= cell.budget * 90 / 100 - BUDGET_ROUND_YEN)
+  assert.ok(offer.contract_budget <= cell.budget * 110 / 100 + BUDGET_ROUND_YEN)
+  assert.ok(offer.duration_weeks >= cell.weeks - WEEKS_DELTA_BOUND && offer.duration_weeks <= cell.weeks + WEEKS_DELTA_BOUND)
+  assert.equal(offer.target_quality, cell.target_quality)
+  assert.ok(offer.workload_scale_permille >= 920 && offer.workload_scale_permille <= 1080)
   assert.deepEqual(offer.allowed_modes, ['contract', 'committee'])
   assert.ok(offer.expires_week >= 3 + DEFAULT_PARAMS.expiry_min && offer.expires_week <= 3 + DEFAULT_PARAMS.expiry_max)
   assert.equal(offer.locked_until, null)
   assert.equal(offer.lock_used, false)
   assert.equal(offer.deposit_paid, 0)
-  assert.equal(offer.offer_source_type, 'market')
   assert.equal(offer.deposit_basis, offer.contract_budget, '定金基数生成时固定')
+  assert.equal(offer.deposit_rate_permille,
+    offer.offer_source_type === 'ip_visit' ? DEFAULT_PARAMS.deposit_rate_ip_permille : cell.deposit_rate_permille)
+})
+
+test('DEC-PROD-006：每个矩阵行的 blueprint_id/集数/工作量与已注册蓝图一致', () => {
+  // 期望值直接抄自 DECISION_LOG 的 4×3 矩阵表（总工作量 / 不可外包总量），
+  // 蓝图工作项拆分若与矩阵漂移，本用例先红。
+  const expected = {
+    ova_small: [2700, 1180], ova_medium: [5000, 1960], ova_large: [7300, 2740],
+    short_small: [9200, 3920], short_medium: [13200, 5280], short_large: [17200, 6640],
+    tv_small: [25800, 10600], tv_medium: [30000, 11760],
+  }
+  for (const cell of MATRIX_CELLS) {
+    const doc = JSON.parse(readFileSync(`docs/blueprints/${cell.blueprint_id}.blueprint.json`, 'utf8'))
+    assert.equal(doc.id, cell.blueprint_id)
+    assert.equal(doc.episode_count, cell.episodes, `${cell.cell} 集数必须匹配 start_work 的 episode_count 门`)
+    const metrics = blueprintMetrics(cell.blueprint_id)
+    assert.deepEqual([metrics.total_work, metrics.non_outsourceable_work], expected[cell.cell],
+      `${cell.cell} 工作量与 DEC-PROD-006 矩阵不符`)
+  }
+})
+
+test('矩阵候选覆盖 OVA/短篇/TV 三类规模', () => {
+  const scales = new Set()
+  for (let seed = 1; seed < 40; seed++) {
+    for (let i = 0; i < 4; i++) scales.add(generateOffer(seed, i, i, { coreStaffSlots: 24 }).scale)
+  }
+  assert.deepEqual([...scales].sort(), ['ova', 'short', 'tv'])
+})
+
+test('DEC-MARKET-003 微扰边界：工作量 ±8%、制作费 ±10%、工期 ±2 周', () => {
+  for (let seed = 1; seed < 60; seed++) {
+    const o = generateOffer(seed, 7, seed % 4, { coreStaffSlots: 24 })
+    const cell = MATRIX_CELLS.find((row) => row.cell === o.matrix_cell)
+    assert.ok(o.workload_scale_permille >= SCALE_MIN_PERMILLE && o.workload_scale_permille <= SCALE_MAX_PERMILLE,
+      `工作量微扰越界 ${o.workload_scale_permille}`)
+    assert.ok(o.duration_weeks >= cell.weeks - WEEKS_DELTA_BOUND && o.duration_weeks <= cell.weeks + WEEKS_DELTA_BOUND,
+      `工期微扰越界 ${o.duration_weeks}`)
+    assert.ok(o.contract_budget >= minProfitableBudget(o.total_work, o.non_outsourceable_work),
+      `制作费低于保底利润线 ${o.contract_budget}`)
+    assert.equal(o.total_work, Math.floor(blueprintMetrics(cell.blueprint_id).total_work * o.workload_scale_permille / 1000))
+    assert.equal(o.non_outsourceable_work,
+      Math.floor(blueprintMetrics(cell.blueprint_id).non_outsourceable_work * o.workload_scale_permille / 1000))
+  }
+})
+
+test('DEC-MARKET-003 产能可达硬校验：写入市场的随机企划不得超出阶段参考产能', () => {
+  for (const coreSlots of [4, 8, 12]) {
+    const capacity = capacityCentiPerWeek(coreSlots)
+    for (let seed = 1; seed < 40; seed++) {
+      const o = generateOffer(seed, 3, seed % 4, { coreStaffSlots: coreSlots })
+      assert.ok(o.non_outsourceable_work * 100 <= capacityLimitCenti(o.duration_weeks, capacity),
+        `coreSlots=${coreSlots} seed=${seed} ${o.matrix_cell} 超出产能可达线`)
+    }
+  }
+  // 开局 4 人参考产能下不可能出现 TV-小随机企划（10,600 点不可外包 > 52 周产能 ×0.9）。
+  for (let seed = 1; seed < 200; seed++) {
+    assert.notEqual(generateOffer(seed, 6, 0, { coreStaffSlots: 4 }).matrix_cell, 'tv_small')
+  }
+})
+
+test('DEC-MARKET-005：开局四槽为 1 短篇 + 2 OVA + 1 TV，与运行时目录同序', () => {
+  assert.deepEqual(openingCells(), ['tv_small', 'ova_large', 'ova_small', 'short_small'])
+  const slots = initialMarket(42)
+  assert.deepEqual(slots.map((o) => o.scale), ['tv', 'ova', 'ova', 'short'])
+  assert.deepEqual(slots.map((o) => o.episode_count), [10, 3, 1, 4])
+  assert.deepEqual(slots.map((o) => o.blueprint_id), ['tv_standard', 'ova_large', 'ova_small', 'short_small'])
+})
+
+test('IP 上门企划进入候选并按 10% 档冻结定金', () => {
+  let visits = 0
+  for (let seed = 1; seed < 200; seed++) {
+    const o = generateOffer(seed, 4, seed % 4, { coreStaffSlots: 12 })
+    if (o.offer_source_type !== 'ip_visit') continue
+    visits++
+    assert.equal(o.deposit_rate_permille, 100)
+    assert.equal(o.deposit_amount, Math.floor(o.contract_budget / 1000) * 100 + Math.floor(o.contract_budget % 1000) * 100 / 1000)
+  }
+  assert.ok(visits > 0 && visits < 200, `IP 上门应随机出现但不占满（当前 ${visits}/199）`)
+  const forced = weeklyMarketStep([], 42, 4, { reputation: 100, coreStaffSlots: 12 })
+  assert.equal(forced.slots.length, 4)
 })
 
 test('企划 id 坐标决定：同周同 index 同 id，跨周不同（终身唯一基础）', () => {
@@ -134,15 +218,24 @@ test('已过期企划不可锁定（expires_week 开局即不存在）', () => {
   assert.equal(lockOffer(offer('o', 8), 7, 100).error, null)
 })
 
-test('定金档位已冻结：TV-小 5.5%，旧普通企划 5%，IP 上门 10%', () => {
+test('定金档位已冻结：矩阵行分档、TV-小 5.5%、旧普通企划 5%、IP 上门 10%', () => {
   const o = generateOffer(42, 3, 0)
+  const cell = MATRIX_CELLS.find((row) => row.cell === o.matrix_cell)
   assert.equal(depositBase(o), o.deposit_basis)
-  assert.equal(depositAmount(o), 9350000)
-  const ip = generateOffer(42, 3, 0, { sourceType: 'ip_visit' })
+  const expectedRate = o.offer_source_type === 'ip_visit' ? 100 : cell.deposit_rate_permille
+  assert.equal(o.deposit_rate_permille, expectedRate)
+  assert.equal(depositAmount(o), Math.floor(o.deposit_basis / 1000) * expectedRate +
+    Math.floor(o.deposit_basis % 1000) * expectedRate / 1000)
+  const tv = generateOffer(42, 3, 0, { cell: 'tv_small', workPct: 0, budgetPct: 0, weekDelta: 0, sourceType: 'market', coreStaffSlots: 24 })
+  assert.equal(tv.contract_budget, 170000000)
+  assert.equal(tv.workload_scale_permille, 1000)
+  assert.equal(tv.total_work, blueprintMetrics('tv_standard').total_work)
+  assert.equal(depositAmount(tv), 9350000)
+  const ip = generateOffer(42, 3, 0, { cell: 'tv_small', workPct: 0, budgetPct: 0, weekDelta: 0, sourceType: 'ip_visit', coreStaffSlots: 24 })
   assert.equal(ip.offer_source_type, 'ip_visit')
   assert.equal(ip.deposit_rate_permille, 100)
   assert.equal(depositAmount(ip), 17000000)
-  const regular = { ...o, deposit_rate_permille: undefined, deposit_amount: undefined }
+  const regular = { ...o, offer_source_type: 'market', deposit_rate_permille: undefined, deposit_amount: undefined }
   assert.equal(depositAmount(regular), Math.floor(o.deposit_basis * 50 / 1000))
   const inflated = { ...o, contract_budget: o.contract_budget * 2 }
   assert.equal(depositAmount(inflated), depositAmount(o), '后续预算调整不追溯改变定金')

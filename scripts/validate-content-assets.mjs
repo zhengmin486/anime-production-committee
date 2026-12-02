@@ -7,11 +7,42 @@ import { loadEventCards } from './lib/event-content.mjs'
 import { validateCard, formatIssue } from './lib/event-schema.mjs'
 import { ABILITIES, PROFESSIONS, TALENT_ARCHETYPES, generateCandidateFromTemplate } from './lib/recruit-oracle.mjs'
 import { instantiateEventFromTemplate } from './lib/event-template-oracle.mjs'
-import { GENRES, SCALES, generateOfferFromMatrix } from './lib/market-oracle.mjs'
+import { GENRES, SCALES, generateOfferFromMatrix, blueprintMetrics, registeredCells } from './lib/market-oracle.mjs'
 
 const errors = []
 const fail = (scope, msg) => errors.push(`[${scope}] ${msg}`)
 const LEGACY_KEYS = ['drawing', 'management', 'postproduction']
+
+// DEC-PROD-006 矩阵中尚无对应蓝图的格（剧场版独立建模、TV-大 待裁决）：
+// 内容目录允许引用，但必须显式标 blueprint_status="pending"，不得伪装成已注册。
+const PENDING_CELLS = new Set(['tv_large', 'movie_small', 'movie_medium', 'movie_large'])
+let pendingBlueprintRefs = 0
+function checkBlueprintRef(scope, item) {
+  const cell = item.matrix_cell ?? `${item.scale}_${item.tier}`
+  const status = item.blueprint_status ?? 'registered'
+  if (status === 'pending') {
+    if (!PENDING_CELLS.has(cell)) fail(scope, `未注册蓝图只允许出现在待裁决矩阵格，当前 ${cell}`)
+    pendingBlueprintRefs++
+    return
+  }
+  if (!registeredCells().includes(cell)) fail(scope, `矩阵格未注册蓝图: ${cell}`)
+  const doc = `docs/blueprints/${item.blueprint_id}.blueprint.json`
+  if (!existsSync(doc)) fail(scope, `引用蓝图不存在: ${item.blueprint_id}`)
+  else {
+    const parsed = JSON.parse(readFileSync(doc, 'utf8'))
+    if (parsed.id !== item.blueprint_id) fail(scope, `蓝图 id 与文件名不一致: ${parsed.id}`)
+    if (parsed.episode_count !== item.episode_count) {
+      fail(scope, `集数与蓝图不一致: 内容 ${item.episode_count} vs ${item.blueprint_id} ${parsed.episode_count}`)
+    }
+  }
+  if (item.baseline) {
+    const metrics = blueprintMetrics(item.blueprint_id)
+    if (metrics.total_work !== item.baseline.total_work ||
+        metrics.non_outsourceable_work !== item.baseline.non_outsourceable_total) {
+      fail(scope, `基线工作量与已注册蓝图不一致: ${JSON.stringify([item.baseline.total_work, item.baseline.non_outsourceable_total])} vs ${JSON.stringify([metrics.total_work, metrics.non_outsourceable_work])}`)
+    }
+  }
+}
 
 // 1. 人物卡校验 (>= 12 张合法八职业卡 + 一致性与无旧六维残留)
 const staffFiles = readdirSync('content/staff').filter((f) => f.endsWith('.json')).sort()
@@ -133,12 +164,10 @@ for (const file of projectFiles) {
   if (!Array.isArray(p.allowed_cooperation) || p.allowed_cooperation.length === 0) {
     fail(path, 'allowed_cooperation 必须为非空数组')
   }
-  if (!existsSync(`docs/blueprints/${p.blueprint_id}.blueprint.json`)) {
-    fail(path, `引用蓝图不存在: ${p.blueprint_id}`)
-  }
   if (p.source_type === 'original' && p.allowed_cooperation.includes('contract')) {
     fail(path, '原创企划不得允许承制 (contract)')
   }
+  checkBlueprintRef(path, p)
 }
 
 // 6. 通用企划基准模板校验 (>= 24 套，4x3 每格 >= 2 套)
@@ -148,9 +177,7 @@ if (projectTemplates.length < 24) fail('project_templates', `不足 24 套（当
 const cellCounts = {}
 projectTemplates.forEach((tpl, idx) => {
   cellCounts[tpl.matrix_cell] = (cellCounts[tpl.matrix_cell] ?? 0) + 1
-  if (!existsSync(`docs/blueprints/${tpl.blueprint_id}.blueprint.json`)) {
-    fail(tpl.template_id, `引用蓝图不存在: ${tpl.blueprint_id}`)
-  }
+  checkBlueprintRef(tpl.template_id, tpl)
   const offer = generateOfferFromMatrix(42, 1, idx, tpl)
   if (!(offer.contract_budget > 0 && offer.duration_weeks > 0 && offer.deposit_amount > 0)) {
     fail(tpl.template_id, '生成企划关键数值非法')
@@ -190,4 +217,5 @@ console.log(`  - 事件卡: ${eventCards.length} 张`)
 console.log(`  - 通用事件模板: ${eventTemplates.length} 套`)
 console.log(`  - 企划卡: ${projectFiles.length} 张`)
 console.log(`  - 通用企划基准模板: ${projectTemplates.length} 套（4x3 矩阵 12 格全覆盖）`)
+console.log(`  - 待注册蓝图引用: ${pendingBlueprintRefs} 条（TV-大 / 剧场版，均属未裁决矩阵格）`)
 console.log(`  - 固定初始团队: ${opening.members.length} 人（${roles.join(' / ')}，承制与 10% 委员会逐周现金流均 > 0）`)

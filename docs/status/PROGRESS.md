@@ -32,6 +32,15 @@ superseded_by: []
 - M7 继续覆盖策略支配性、随机体验、每周操作负担、长期成长和终局差异；模拟、自动化回归与人工试玩共同构成验收证据。不得用旧估算或 Mock 冒充真实经营结果，也不得暗改 DECISION_LOG / M0 已确认规则。
 - M3 的 520 周压力测试证明长跑稳定性与状态不变量；M7 的 520 周模拟验证经营策略、经济和成长节奏，两者不可互相替代。限时资金危机周仍为独立未来候选，不因 M7 恢复自动纳入。
 
+## 企划市场矩阵驱动生成（issue #6，2026-12-03）
+
+- 按 DEC-PROD-006 矩阵补齐 6 份非 TV 蓝图（OVA-小/中/大、短篇-小/中/大），`validate:blueprint` 现逐份校验 `docs/blueprints/` 全部 9 份。矩阵原表 OVA-中 的公共制作 2,800 与同行总量 5,000、不可外包 1,960 互相矛盾，本批按该行自身算术取 800 点（800 + 2×2,100 = 5,000、800 + 2×580 = 1,960）并写进提交说明与蓝图锚点；**DECISION_LOG 表格数值仍待负责人裁决同步**。工作项级拆分是由 `scripts/derive-scale-blueprints.mjs` 按总量派生的 `[ASSUMPTION]` 候选，不是内容侧已确认的工序拆分。
+- 运行时 `generate_offer`/`weekly_market_step` 不再硬编码 TV-小：改为消费矩阵格 + DEC-MARKET-003 坐标微扰（工作量 ±8%、制作费 ±10%、工期 ±2 周）与写入前两道硬过滤（阶段产能可达 90% 上界、80% 毛利保底制作费），Offer 落盘新增 `tier/matrix_cell/total_work/non_outsourceable_work`；C++ 与 `scripts/lib/market-oracle.mjs` 逐位一致，市场用例 `MC-22~MC-24` 固化该口径。
+- IP 上门企划按 15% `[M7_TEMP]` 坐标概率进入四个市场槽位并冻结 10% 档定金；提案与原创草稿按 `scale` 映射到已注册代表格，`create_custom_offer(scale="movie")` 在剧场版蓝图未注册前返回 `INVALID_INPUT`。
+- 内容目录同步：`content/templates/project_templates.json` 24 套与 `content/projects/` 12 张企划卡的 `blueprint_id` 归位到矩阵格，无蓝图可引用的 TV-大/剧场版三格显式标 `blueprint_status="pending"`，`scripts/validate-content-assets.mjs` 改为按状态校验并核对集数与基线工作量。
+- 本地验证（`.tools/emsdk` 真实 WASM/node 构建）：`npm run test:v4` **309/309**、`npm run test:market` 27/27、`npm run validate:market` 24/24、`npm run validate:blueprint` 9/9、`npm run validate:content` 通过、`npm run audit:v4` 通过（`v4-contract-shape.json` 已同批同步）、`npm run check:docs` 通过。
+- 仍属第④类裁决、未擅自实现：市场竞争（Competitor 无字段契约）、伙伴邀请/接受流程（无 DECISION_LOG 条目）、不可外包比例 ±5% 的可表示性、剧场版独立建模、TV-大 是否注册。
+
 ## 员工主辅能力、成长候选与高规格 TV 蓝图（2026-12-03，PR #200 已合并）
 
 - PR #200 在 #196 基线上补齐主辅能力有效值计算、周末消费 `release_after_week`、主辅成长候选接入，以及首张 `tv_high_spec` 高规格 TV 蓝图；高规格蓝图的工作量倍率、质量权重和内制范围均为 `[M7_TEMP]`，不是最终平衡结论。

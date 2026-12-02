@@ -201,6 +201,27 @@
       "op": "deposit",
       "input": { "offer": { "id": "tv_small", "offer_source_type": "ip_visit", "deposit_basis": 340000000, "contract_budget": 340000000, "deposit_rate_permille": 100, "deposit_amount": 9350000 } },
       "expect": { "deposit": 9350000 }
+    },
+    {
+      "id": "MC-22",
+      "desc": "DEC-MARKET-003 矩阵驱动生成：坐标 (42,3,0) 落在已注册短篇一格并满足两道硬校验",
+      "op": "offer_matrix",
+      "input": { "seed": 42, "week": 3, "index": 0, "coreStaffSlots": 4 },
+      "expect": { "matrix_cell": "short_small", "blueprint_id": "short_small", "episode_count": 4, "duration_weeks": 45, "contract_budget": 80510000, "workload_scale_permille": 930, "capacity_reachable": true, "above_profit_floor": true }
+    },
+    {
+      "id": "MC-23",
+      "desc": "DEC-MARKET-003 矩阵驱动生成：坐标 (42,5,0) 落在 OVA-小，工作量与工期同步微扰",
+      "op": "offer_matrix",
+      "input": { "seed": 42, "week": 5, "index": 0, "coreStaffSlots": 4 },
+      "expect": { "matrix_cell": "ova_small", "blueprint_id": "ova_small", "episode_count": 1, "duration_weeks": 14, "contract_budget": 27720000, "workload_scale_permille": 980, "capacity_reachable": true, "above_profit_floor": true }
+    },
+    {
+      "id": "MC-24",
+      "desc": "DEC-MARKET-003 产能可达门：开局 4 工位阶段随机市场不出 TV 格，12 工位阶段才可能",
+      "op": "market_stage_coverage",
+      "input": { "week": 5, "seeds": 40, "grownCoreSlots": 12 },
+      "expect": { "opening_scales": ["ova", "short"], "grown_scales": ["ova", "short", "tv"] }
     }
   ]
 }

@@ -8,7 +8,6 @@
 // DEC-MARKET-001：企划市场固定四槽，锁定期两周（W/W+1 有效，W+2 开局失效）、
 // 终身一次锁定、普通 5%/IP 上门 10% × deposit_basis（生成时固定）、
 // DEC-PROD-006：已注册 TV-小企划使用 170M/52 周/10 集/Q_min 65 与 5.5% 定金快照。
-// 其他规模使用首版占位基线，绝对数值仍交由 M7 标定。
 // 签约 100% 抵扣（仅锁定期内）、到期定金不退。每周只补空槽，存活企划不重抽。
 // 危机机制已废除：守卫不含危机分支，CRISIS_COMMITMENT_BLOCKED 为废弃占位码。
 //
@@ -16,33 +15,18 @@
 // 坐标：stream=market(4)，purpose=hash('offer_gen') / hash('heat')，
 // 候选内 index*16+k 子坐标（k=0..15）。同 (seed,week,index) 的企划 id 终身唯一。
 
+import { readFileSync } from 'node:fs'
 import { Stream, hashText, draw, drawBelow } from './coordinate-random.mjs'
 
 export const PURPOSE = Object.freeze({
   offer_gen: hashText('offer_gen'),
   heat: hashText('heat'),
+  proposal_gen: hashText('proposal_gen'),
 })
 
 // [PLACEHOLDER] 内容样本与生成参数，不是标定结论。
 export const GENRES = Object.freeze(['action', 'fantasy', 'scifi', 'daily', 'idol', 'sports'])
 export const SCALES = Object.freeze(['short', 'ova', 'tv', 'movie'])
-const GENERATED_SCALES = Object.freeze(['tv', 'ova', 'short', 'movie'])
-export const OFFER_TITLE_PREFIXES = Object.freeze([
-  Object.freeze(['赤色', '钢铁', '灼热', '疾风', '暗夜', '零式', '极限', '雷霆', '破晓', '血翼', '白银', '黑曜']),
-  Object.freeze(['精灵', '龙皇', '星辉', '苍穹', '魔法', '秘境', '圣剑', '幻兽', '王国', '深渊', '黎明', '白银']),
-  Object.freeze(['星屑', '银河', '零号', '轨道', '量子', '霓虹', '深空', '机械', '时空', '宇宙', '平行', '终焉']),
-  Object.freeze(['雨夜', '黄昏', '春日', '深夜', '海岸', '山间', '星期', '旧街', '午后', '雪国', '青空', '阳台']),
-  Object.freeze(['闪耀', '恋色', '星光', '心跳', '夏日', '奇迹', '甜蜜', '梦幻', '旋律', '舞台', '樱花', '银河']),
-  Object.freeze(['钻石', '王牌', '逆风', '青春', '热血', '巅峰', '闪电', '荣光', '决胜', '疾走', '星街', '夏日']),
-])
-export const OFFER_TITLE_SUBJECTS = Object.freeze([
-  Object.freeze(['战线', '拳魂', '刃舞', '追击', '禁区', '突围', '战旗', '烈焰', '逆袭', '终局', '对决', '航线']),
-  Object.freeze(['物语', '编年史', '契约', '远征', '王座', '迷宫', '传承', '咏叹调', '禁咒', '盟约', '黄昏', '奇迹']),
-  Object.freeze(['邮差', '列车', '回声', '花园', '信标', '边境', '少女', '梦境', '协议', '黎明', '方舟', '纪元']),
-  Object.freeze(['食堂', '喫茶店', '广播室', '花店', '公寓', '邮局', '书屋', '小站', '洗衣店', '面包房', '电影馆', '民宿']),
-  Object.freeze(['计划', '物语', '旋律', '恋歌', '应援团', '青春', '灯光', '约定', '演出', '日记', '进行曲', '偶像祭']),
-  Object.freeze(['投手丘', '射门线', '终点线', '更衣室', '应援席', '竞技场', '制胜局', '全垒打', '接力赛', '冠军路', '决胜球', '少年团']),
-])
 export const HEAT_LEVELS = Object.freeze(['low', 'mid', 'high', 'boom'])
 
 export const DEFAULT_PARAMS = Object.freeze({
@@ -55,30 +39,81 @@ export const DEFAULT_PARAMS = Object.freeze({
   deposit_rate_regular_permille: 50,   // §14.13.2 已冻结：非矩阵普通企划 5%
   deposit_rate_ip_permille: 100,       // §14.13.2 已冻结：IP 上门企划 10%
   deposit_rate_tv_small_permille: 55,  // DEC-PROD-006：TV-小 5.5%
+  ip_visit_chance_percent: 15,         // [M7_TEMP] IP 上门企划出现率，规则未冻结，待 M7 标定
   tv_small_budget: 170000000,
   tv_small_weeks: 52,
   tv_small_target_quality: 65,
 })
 
-export const SCALE_SPECS = Object.freeze({
-  tv: Object.freeze({
-    blueprint_id: 'tv_standard', episode_count: 10, contract_budget: DEFAULT_PARAMS.tv_small_budget,
-    duration_weeks: DEFAULT_PARAMS.tv_small_weeks, target_quality: DEFAULT_PARAMS.tv_small_target_quality,
-    deposit_rate_permille: DEFAULT_PARAMS.deposit_rate_tv_small_permille,
-  }),
-  ova: Object.freeze({
-    blueprint_id: 'ova_standard', episode_count: 1, contract_budget: 40000000,
-    duration_weeks: 18, target_quality: 65, deposit_rate_permille: DEFAULT_PARAMS.deposit_rate_regular_permille,
-  }),
-  short: Object.freeze({
-    blueprint_id: 'short_standard', episode_count: 3, contract_budget: 25000000,
-    duration_weeks: 16, target_quality: 60, deposit_rate_permille: DEFAULT_PARAMS.deposit_rate_regular_permille,
-  }),
-  movie: Object.freeze({
-    blueprint_id: 'movie_standard', episode_count: 1, contract_budget: 120000000,
-    duration_weeks: 40, target_quality: 75, deposit_rate_permille: DEFAULT_PARAMS.deposit_rate_regular_permille,
-  }),
-})
+// ---- DEC-PROD-006 矩阵行（与 runtime.cpp kScaleSpecs 同序同值）----
+// 集数/工期/制作费/Q_min/定金档取自 DECISION_LOG 矩阵表；工作量口径由已注册蓝图推导，
+// 不在本表重复。TV-大与剧场版尚无蓝图，故不进入随机候选池。
+// [M7_TEMP] 候选行等概率抽取，规格权重由 M7 标定。
+export const MATRIX_CELLS = Object.freeze([
+  { cell: 'ova_small', scale: 'ova', size: 'small', episodes: 1, weeks: 14, budget: 28000000, target_quality: 55, deposit_rate_permille: 50, blueprint_id: 'ova_small' },
+  { cell: 'ova_medium', scale: 'ova', size: 'medium', episodes: 2, weeks: 22, budget: 55000000, target_quality: 60, deposit_rate_permille: 50, blueprint_id: 'ova_medium' },
+  { cell: 'ova_large', scale: 'ova', size: 'large', episodes: 3, weeks: 30, budget: 84000000, target_quality: 68, deposit_rate_permille: 50, blueprint_id: 'ova_large' },
+  { cell: 'short_small', scale: 'short', size: 'small', episodes: 4, weeks: 46, budget: 83000000, target_quality: 58, deposit_rate_permille: 60, blueprint_id: 'short_small' },
+  { cell: 'short_medium', scale: 'short', size: 'medium', episodes: 6, weeks: 50, budget: 121000000, target_quality: 62, deposit_rate_permille: 60, blueprint_id: 'short_medium' },
+  { cell: 'short_large', scale: 'short', size: 'large', episodes: 8, weeks: 52, budget: 163000000, target_quality: 65, deposit_rate_permille: 70, blueprint_id: 'short_large' },
+  { cell: 'tv_small', scale: 'tv', size: 'small', episodes: 10, weeks: 52, budget: 170000000, target_quality: 65, deposit_rate_permille: 55, blueprint_id: 'tv_standard' },
+  { cell: 'tv_medium', scale: 'tv', size: 'medium', episodes: 12, weeks: 52, budget: 200000000, target_quality: 68, deposit_rate_permille: 100, blueprint_id: 'tv_medium' },
+])
+
+// ---- DEC-MARKET-003 坐标微扰与两项硬校验 ----
+export const WORK_PCT_BOUND = 8                                 // 工作量 ±8%
+export const BUDGET_PCT_BOUND = 10                              // 制作费 ±10%
+export const WEEKS_DELTA_BOUND = 2                              // 工期 ±2 周
+export const SCALE_MIN_PERMILLE = 1000 - WORK_PCT_BOUND * 10     // 920
+export const SCALE_MAX_PERMILLE = 1000 + WORK_PCT_BOUND * 10     // 1080
+// [M7_TEMP] 阶段参考编制满载产能：开局 4 人参考编制 92.01 点/周
+// （content/opening/starting_team.json estimated_team_capacity_per_week），按核心编制槽位线性放大；
+// DEC-MARKET-003 禁止把开局值当作全游戏固定常数。
+export const OPENING_CAPACITY_CENTI_PER_WEEK = 9201
+export const OPENING_CORE_SLOTS = 4
+export const CAPACITY_BUFFER_PERMILLE = 900                     // 0.90 可行性缓冲
+export const COST_INTERNAL_YEN_PER_POINT = 3000                 // 0.30 万元/点（不可外包）
+export const COST_OUTSOURCE_YEN_PER_POINT = 4600                // 0.46 万元/点（可外包）
+export const GROSS_MARGIN_PERMILLE = 800                        // 毛利率 ≥20% ⇒ 制作费 ≥ 成本/0.8
+export const BUDGET_ROUND_YEN = 10000                           // 制作费落到万元粒度
+
+export function capacityCentiPerWeek(coreSlots) {
+  return Math.floor(OPENING_CAPACITY_CENTI_PER_WEEK * coreSlots / OPENING_CORE_SLOTS)
+}
+
+// 工作量唯一事实源是已注册蓝图，避免矩阵汇总与工作项拆分漂移。
+const blueprintMetricsCache = new Map()
+export function blueprintMetrics(blueprintId) {
+  if (blueprintMetricsCache.has(blueprintId)) return blueprintMetricsCache.get(blueprintId)
+  const doc = JSON.parse(readFileSync(`docs/blueprints/${blueprintId}.blueprint.json`, 'utf8'))
+  const common = doc.common.reduce((sum, item) => sum + item.work_total, 0)
+  const episode = doc.episode.reduce((sum, item) => sum + item.work_total, 0)
+  const core = doc.episode.filter((item) => !item.outsourceable).reduce((sum, item) => sum + item.work_total, 0)
+  const metrics = {
+    common_work: common,
+    total_work: common + doc.episode_count * episode,
+    non_outsourceable_work: common + doc.episode_count * core,
+  }
+  blueprintMetricsCache.set(blueprintId, metrics)
+  return metrics
+}
+
+// 产能可达校验：不可外包总量 ≤ 工期 × 阶段参考满载产能 × 0.90。
+// 统一到厘点（1 点 = 100 厘点）做整数比较，C++ 侧同式同取整。
+export function capacityLimitCenti(weeks, capacityCenti) {
+  return Math.floor(weeks * capacityCenti * CAPACITY_BUFFER_PERMILLE / 1000)
+}
+
+export function isCapacityReachable(cell, scalePermille, weeks, capacityCenti) {
+  const nonOut = Math.floor(blueprintMetrics(cell.blueprint_id).non_outsourceable_work * scalePermille / 1000)
+  return nonOut * 100 <= capacityLimitCenti(weeks, capacityCenti)
+}
+
+// 保底利润校验：制作费 ≥（不可外包×3000 + 可外包×4600）÷0.80，向上取整到万元。
+export function minProfitableBudget(totalWork, nonOutWork) {
+  const cost = nonOutWork * COST_INTERNAL_YEN_PER_POINT + (totalWork - nonOutWork) * COST_OUTSOURCE_YEN_PER_POINT
+  return Math.ceil(cost * 1000 / GROSS_MARGIN_PERMILLE / BUDGET_ROUND_YEN) * BUDGET_ROUND_YEN
+}
 
 // ---- 企划生成 ----
 
@@ -86,44 +121,75 @@ export function generateOffer(seed, week, index, opts = {}) {
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const sub = (k) => draw(seed, week, Stream.market, PURPOSE.offer_gen, index * 16 + k)
   const subBelow = (k, bound) => sub(k) % bound
+  const signedDelta = (k, bound) => (sub(k) % (bound * 2 + 1)) - bound
+  const capacityCenti = opts.capacityCentiPerWeek ??
+    capacityCentiPerWeek(opts.coreStaffSlots ?? OPENING_CORE_SLOTS)
 
-  const genreIndex = subBelow(0, GENRES.length)
-  const genre = GENRES[genreIndex]
-  const scale = GENERATED_SCALES[subBelow(1, GENERATED_SCALES.length)]
-  const scaleSpec = SCALE_SPECS[scale]
-  const episodeCount = scaleSpec.episode_count
-  const budget = scaleSpec.contract_budget
-  const sourceType = opts.sourceType ?? 'market'
-  const takenNames = opts.takenNames ?? new Set()
-  const prefixRoll = sub(2)
-  const subjectRoll = sub(3)
-  let name = ''
-  for (let attempt = 0; attempt < 144; attempt++) {
-    name = OFFER_TITLE_PREFIXES[genreIndex][(prefixRoll + attempt) % OFFER_TITLE_PREFIXES[genreIndex].length]
-      + OFFER_TITLE_SUBJECTS[genreIndex][(subjectRoll + Math.floor(attempt / OFFER_TITLE_PREFIXES[genreIndex].length))
-        % OFFER_TITLE_SUBJECTS[genreIndex].length]
-    if (!takenNames.has(name)) break
+  const genre = GENRES[subBelow(0, GENRES.length)]
+  const sourceType = opts.sourceType ??
+    (subBelow(5, 100) < (opts.ipVisitChance ?? params.ip_visit_chance_percent) ? 'ip_visit' : 'market')
+  const weekDelta = opts.weekDelta ?? signedDelta(4, WEEKS_DELTA_BOUND)
+  const drawnScale = 1000 + 10 * (opts.workPct ?? signedDelta(2, WORK_PCT_BOUND))
+
+  // DEC-MARKET-003 两项硬校验在写入市场前执行：先把工作量微扰钳到可行上界（不低于 -8% 下界），
+  // 仍不可行则按不可外包总量升序回退到更小矩阵行，最后用工期 +2 周上界重试。
+  // 只消费已抽取坐标、不重抽，保证同 (seed, week, index) 恒定产出且槽位数不受过滤影响。
+  // 只消费已抽取坐标、不重抽，保证同 (seed, week, index) 恒定产出且槽位数不受过滤影响。
+  // 开局目录槽（DEC-MARKET-005 的 TV-小挑战路线）不是随机企划，可显式关闭产能过滤。
+  const forced = opts.cell ? MATRIX_CELLS.find((cell) => cell.cell === opts.cell) : null
+  if (opts.cell && !forced) throw new Error(`未知矩阵行 ${opts.cell}`)
+  const drawn = forced ?? MATRIX_CELLS[subBelow(1, MATRIX_CELLS.length)]
+  const ladder = [drawn, ...MATRIX_CELLS.filter((cell) => cell !== drawn).sort((a, b) =>
+    blueprintMetrics(a.blueprint_id).non_outsourceable_work - blueprintMetrics(b.blueprint_id).non_outsourceable_work)]
+  const applyCapacity = opts.applyCapacityFilter !== false
+  const durationPasses = !applyCapacity || weekDelta >= WEEKS_DELTA_BOUND ? [weekDelta] : [weekDelta, WEEKS_DELTA_BOUND]
+  let picked = null
+  for (const durationDelta of durationPasses) {
+    for (const cell of ladder) {
+      const weeks = cell.weeks + durationDelta
+      const top = Math.min(SCALE_MAX_PERMILLE, drawnScale)
+      if (!applyCapacity) {
+        picked = { cell, weeks, scale: top }
+        break
+      }
+      for (let scale = top; scale >= SCALE_MIN_PERMILLE; scale -= 10) {
+        if (isCapacityReachable(cell, scale, weeks, capacityCenti)) {
+          picked = { cell, weeks, scale }
+          break
+        }
+      }
+      if (picked) break
+    }
+    if (picked) break
   }
-  if (takenNames.has(name)) name += `·${sub(4).toString(16)}`
+  const { cell, weeks, scale } = picked
+  const metrics = blueprintMetrics(cell.blueprint_id)
+  const totalWork = Math.floor(metrics.total_work * scale / 1000)
+  const nonOutWork = Math.floor(metrics.non_outsourceable_work * scale / 1000)
+
+  const budgetPct = opts.budgetPct ?? signedDelta(3, BUDGET_PCT_BOUND)
+  const perturbed = Math.floor(cell.budget * (100 + budgetPct) / 100 / BUDGET_ROUND_YEN) * BUDGET_ROUND_YEN
+  const budget = Math.max(perturbed, minProfitableBudget(totalWork, nonOutWork))
   const depositRate = sourceType === 'ip_visit'
     ? params.deposit_rate_ip_permille
-    : scaleSpec.deposit_rate_permille
+    : cell.deposit_rate_permille
   const depositAmount = Math.floor(budget / 1000) * depositRate + Math.floor((budget % 1000) * depositRate / 1000)
-  const minReputation = Math.min(subBelow(7, 120), opts.reputationCap ?? 120)
-  const commercialPotential = subBelow(6, 101)
+  const minReputation = Math.min(subBelow(8, 120), opts.reputationCap ?? 120)
   const potential = (permille) => Math.floor(budget * permille / 1000)
 
   return {
     id: `offer_${PURPOSE.offer_gen.toString(16)}_${week}_${index}`,
-    name,
+    name: `${genre}_${cell.scale}_${week}_${index}`,
     source: 'market',
     genre,
-    scale,
+    scale: cell.scale,
+    tier: cell.size,
+    matrix_cell: cell.cell,
     contract_budget: budget,
-    duration_weeks: scaleSpec.duration_weeks,
-    target_quality: scaleSpec.target_quality,
-    audience_base: 1000 + subBelow(5, 9000),
-    commercial_potential: commercialPotential,
+    duration_weeks: weeks,
+    target_quality: cell.target_quality,
+    audience_base: 1000 + subBelow(6, 9000),
+    commercial_potential: subBelow(7, 101),
     channel_potentials: {
       domestic_streaming: potential(2000),
       overseas: potential(1200),
@@ -137,9 +203,11 @@ export function generateOffer(seed, week, index, opts = {}) {
     committee_candidates: ['partner_tv', 'partner_stream', 'partner_pub'],
     min_reputation: minReputation,
     required_works: [],
-    blueprint_id: scaleSpec.blueprint_id,
-    episode_count: episodeCount,
-    workload_scale_permille: 1000,
+    blueprint_id: cell.blueprint_id,
+    episode_count: cell.episodes,
+    workload_scale_permille: scale,
+    total_work: totalWork,
+    non_outsourceable_work: nonOutWork,
     origin: 'market',
     style: 'standard',
     offer_source_type: sourceType,
@@ -147,26 +215,40 @@ export function generateOffer(seed, week, index, opts = {}) {
     deposit_basis: budget,
     deposit_rate_permille: depositRate,
     deposit_amount: depositAmount,
-    expires_week: week + params.expiry_min + subBelow(8, params.expiry_max - params.expiry_min + 1),
+    expires_week: week + params.expiry_min + subBelow(9, params.expiry_max - params.expiry_min + 1),
     locked_until: null,
     lock_used: false,
     deposit_paid: 0,
   }
 }
 
+// DEC-MARKET-005：开局四槽固定 1 短篇 + 2 OVA + 1 TV，槽序与 runtime.cpp initial_market
+// 的命名目录一致（TV-小 / OVA-大 / OVA-小 / 短篇-小）；运行时目录内容仍待 #59 标定，
+// 但矩阵行口径与本表一致，规格档位由 [M7_TEMP] 固定基线给出。
+const OPENING_CELLS = Object.freeze(['tv_small', 'ova_large', 'ova_small', 'short_small'])
+export function openingCells() {
+  return [...OPENING_CELLS]
+}
+// 已注册蓝图的矩阵格集合（内容目录校验用，与 runtime.cpp kScaleSpecs 同表）。
+export function registeredCells() {
+  return MATRIX_CELLS.map((cell) => cell.cell)
+}
+
 export function initialMarket(seed, opts = {}) {
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const reputation = opts.reputation ?? 100
   const slots = []
-  const takenNames = new Set()
   for (let i = 0; i < params.initial_slots; i++) {
-    const offer = generateOffer(seed, 0, i, {
+    slots.push(generateOffer(seed, 0, i, {
       params,
+      cell: OPENING_CELLS[i % OPENING_CELLS.length],
+      // 开局 TV-小是有意保留的挑战路线，不参与随机企划的产能过滤。
+      applyCapacityFilter: false,
+      sourceType: 'market',
+      // 开局目录取矩阵基线值（与 runtime.cpp initial_market 一致），不做微扰。
+      workPct: 0, budgetPct: 0, weekDelta: 0,
       reputationCap: i < params.min_acceptable ? reputation : 120,
-      takenNames,
-    })
-    takenNames.add(offer.name)
-    slots.push(offer)
+    }))
   }
   return slots
 }
@@ -190,16 +272,20 @@ export function releaseExpiredLocks(slots, week) {
 export function topUpMarket(slots, seed, week, opts = {}) {
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const reputation = opts.reputation ?? 100
+  const capacityCenti = opts.capacityCentiPerWeek ??
+    capacityCentiPerWeek(opts.coreStaffSlots ?? OPENING_CORE_SLOTS)
   const alive = expireOffers(slots, week)
   const free = Math.max(0, params.market_cap - alive.length)
   let acceptable = alive.filter((o) => (o.min_reputation ?? 0) <= reputation).length
   const added = []
-  const takenNames = new Set(alive.map((offer) => offer.name).filter((name) => typeof name === 'string'))
   for (let i = 0; i < free; i++) {
     const cap = acceptable < params.min_acceptable ? reputation : 120
-    const offer = generateOffer(seed, week, i, { params, reputationCap: cap, takenNames })
-    takenNames.add(offer.name)
-    added.push(offer)
+    added.push(generateOffer(seed, week, i, {
+      params,
+      reputationCap: cap,
+      capacityCentiPerWeek: capacityCenti,
+      ipVisitChance: opts.ipVisitChance ?? params.ip_visit_chance_percent,
+    }))
     if (cap <= reputation) acceptable++
   }
   return { slots: [...alive, ...added], added_ids: added.map((o) => o.id) }
@@ -259,8 +345,129 @@ export function isIdReuse(id, historyIds) {
 export function heatLevel(seed, week, genre) {
   return HEAT_LEVELS[drawBelow(seed, week, Stream.market, PURPOSE.heat, hashText(genre), HEAT_LEVELS.length)]
 }
-// ---- 基于 4x3 企划基准模板矩阵的坐标生成（DEC-PROD-006 + DEC-MARKET-003 + Issue #186）----
+// ---- 外部提案槽（#146，weekly_market_step 消费）----
 
+// 原创草稿基线（与 runtime.cpp draft_budget/draft_weeks 一致，[PLACEHOLDER] 待 #59 标定）。
+export function draftBudget(scale) {
+  if (scale === 'ova') return 600000
+  if (scale === 'short') return 900000
+  if (scale === 'movie') return 3000000
+  return 1200000
+}
+export function draftWeeks(scale) {
+  if (scale === 'ova') return 12
+  if (scale === 'short') return 20
+  if (scale === 'movie') return 32
+  return 26
+}
+
+// 提案/草稿的 scale → 矩阵代表行（与 C++ registered_spec_for_scale 同序）：
+// 剧场版在 DEC-PROD-006 无矩阵行，未注册蓝图前不产出。
+export function registeredSpecForScale(scale) {
+  const cell = { ova: 'ova_medium', short: 'short_small', tv: 'tv_small' }[scale]
+  return cell ? MATRIX_CELLS.find((row) => row.cell === cell) ?? null : null
+}
+
+// 提案每周生成概率 [PLACEHOLDER]；占用时保留既有提案（不重复堆叠）。
+export const PROPOSAL_CHANCE_PERCENT = 40
+const PROPOSAL_SCALES = Object.freeze(['ova', 'short', 'tv'])
+const PROPOSAL_SOURCES = Object.freeze(['manga', 'light_novel', 'game', 'original'])
+const PROPOSAL_STYLES = Object.freeze(['normal', 'meme', 'ai'])
+
+// 形状与 create_custom_offer 的原创草稿一致；候选复用 known 伙伴按渠道去重。
+// 坐标：stream=market，purpose=hash('proposal_gen')，子坐标 k（k=0..4）。
+export function generateProposal(seed, week, partners) {
+  const sub = (k) => draw(seed, week, Stream.market, PURPOSE.proposal_gen, k)
+  const genre = GENRES[sub(1) % GENRES.length]
+  const scale = PROPOSAL_SCALES[sub(2) % PROPOSAL_SCALES.length]
+  const spec = registeredSpecForScale(scale)
+  const source = PROPOSAL_SOURCES[sub(3) % PROPOSAL_SOURCES.length]
+  const style = PROPOSAL_STYLES[sub(4) % PROPOSAL_STYLES.length]
+  const budget = draftBudget(scale)
+  const weeks = draftWeeks(scale)
+  const potential = (permille) => Math.floor(budget * permille / 1000)
+  const candidates = []
+  const channels = new Set()
+  for (const partner of partners) {
+    if (!partner || partner.status !== 'known') continue
+    if (!Array.isArray(partner.channels) || partner.channels.length === 0) continue
+    if (channels.has(partner.channels[0])) continue
+    channels.add(partner.channels[0])
+    candidates.push(partner.id)
+  }
+  return {
+    id: `proposal_${PURPOSE.proposal_gen.toString(16)}_${week}`,
+    name: `${genre}_proposal_${week}`,
+    source,
+    scale,
+    tier: spec.size,
+    matrix_cell: spec.cell,
+    style,
+    genre: 'original',
+    origin: 'custom',
+    draft_status: 'pending',
+    created_week: week,
+    contract_budget: budget,
+    duration_weeks: weeks,
+    target_quality: 70,
+    audience_base: 0,
+    commercial_potential: 0,
+    blueprint_id: spec.blueprint_id,
+    episode_count: spec.episodes,
+    workload_scale_permille: 1000,
+    total_work: blueprintMetrics(spec.blueprint_id).total_work,
+    non_outsourceable_work: blueprintMetrics(spec.blueprint_id).non_outsourceable_work,
+    deposit_basis: budget,
+    deposit_rate_permille: DEFAULT_PARAMS.deposit_rate_regular_permille,
+    deposit_amount: Math.floor(budget / 1000) * DEFAULT_PARAMS.deposit_rate_regular_permille +
+      Math.floor((budget % 1000) * DEFAULT_PARAMS.deposit_rate_regular_permille / 1000),
+    expires_week: 520,   // kMaxWeek：草稿/提案不受自然过期约束（与 create_custom_offer 一致）
+    locked_until: null,
+    lock_used: false,
+    deposit_paid: 0,
+    channel_potentials: {
+      domestic_streaming: potential(2000),
+      overseas: potential(1200),
+      merchandise: potential(1000),
+      music: potential(500),
+      tv: potential(500),
+      bd_dvd: potential(400),
+    },
+    channels_baseline: ['domestic_streaming'],
+    allowed_modes: ['committee'],
+    committee_candidates: candidates,
+    min_reputation: 0,
+    required_works: [],
+    development_fee: 0,
+    rules_status: 'placeholder',
+  }
+}
+
+// 周结算提案步：占用时原样保留；空槽按坐标抽取，未命中显式落 null。
+export function weeklyProposalSlot(proposal, seed, week, partners) {
+  if (proposal != null && typeof proposal === 'object') return proposal
+  const roll = draw(seed, week, Stream.market, PURPOSE.proposal_gen, 0)
+  return roll % 100 < PROPOSAL_CHANCE_PERCENT ? generateProposal(seed, week, partners) : null
+}
+
+// ---- Issue #186：通用企划基准模板（仅内容校验/生成器用，不改变运行时 offer 生成）----
+
+export const OFFER_TITLE_PREFIXES = Object.freeze([
+  Object.freeze(['赤色', '钢铁', '灼热', '疾风', '暗夜', '零式', '极限', '雷霆', '破晓', '血翼', '白银', '黑曜']),
+  Object.freeze(['精灵', '龙皇', '星辉', '苍穹', '魔法', '秘境', '圣剑', '幻兽', '王国', '深渊', '黎明', '白银']),
+  Object.freeze(['星屑', '银河', '零号', '轨道', '量子', '霓虹', '深空', '机械', '时空', '宇宙', '平行', '终焉']),
+  Object.freeze(['雨夜', '黄昏', '春日', '深夜', '海岸', '山间', '星期', '旧街', '午后', '雪国', '青空', '阳台']),
+  Object.freeze(['闪耀', '恋色', '星光', '心跳', '夏日', '奇迹', '甜蜜', '梦幻', '旋律', '舞台', '樱花', '银河']),
+  Object.freeze(['钻石', '王牌', '逆风', '青春', '热血', '巅峰', '闪电', '荣光', '决胜', '疾走', '星街', '夏日']),
+])
+export const OFFER_TITLE_SUBJECTS = Object.freeze([
+  Object.freeze(['战线', '拳魂', '刃舞', '追击', '禁区', '突围', '战旗', '烈焰', '逆袭', '终局', '对决', '航线']),
+  Object.freeze(['物语', '编年史', '契约', '远征', '王座', '迷宫', '传承', '咏叹调', '禁咒', '盟约', '黄昏', '奇迹']),
+  Object.freeze(['邮差', '列车', '回声', '花园', '信标', '边境', '少女', '梦境', '协议', '黎明', '方舟', '纪元']),
+  Object.freeze(['食堂', '喫茶店', '广播室', '花店', '公寓', '邮局', '书屋', '小站', '洗衣店', '面包房', '电影馆', '民宿']),
+  Object.freeze(['计划', '物语', '旋律', '恋歌', '应援团', '青春', '灯光', '约定', '演出', '日记', '进行曲', '偶像祭']),
+  Object.freeze(['投手丘', '射门线', '终点线', '更衣室', '应援席', '竞技场', '制胜局', '全垒打', '接力赛', '冠军路', '决胜球', '少年团']),
+])
 export function generateOfferFromMatrix(seed, week, index, template, opts = {}) {
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const sub = (k) => draw(seed, week, Stream.market, PURPOSE.offer_gen, index * 16 + k)
