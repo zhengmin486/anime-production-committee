@@ -89,6 +89,18 @@ function tierOf(roll, pity, params) {
 }
 
 // 保底计数推进：抽出 sr/ssr 重置对应计数；语义为提案，阈值 [PLACEHOLDER]。
+// 声望 Tier 边界与 runtime.cpp 的 reputation_tier 保持一致（T0–T7）。
+export function reputationTier(reputation) {
+  if (reputation < 100) return 0
+  if (reputation < 250) return 1
+  if (reputation < 600) return 2
+  if (reputation < 2000) return 3
+  if (reputation < 10000) return 4
+  if (reputation < 60000) return 5
+  if (reputation < 300000) return 6
+  return 7
+}
+
 export function advancePity(pity, tier) {
   return {
     since_sr: tier === 'n' ? pity.since_sr + 1 : 0,
