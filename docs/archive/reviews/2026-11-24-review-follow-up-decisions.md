@@ -1,3 +1,14 @@
+---
+title: "独立游戏设计评审后续待定事项"
+kind: archive-review
+status: archived
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 > **历史归档说明（2026-11-25）**：本文从未合并分支迁入，仅用于保留研究/评审过程。本文中的规则判断、待裁决项、模块负责人、Issue 状态、接口和里程碑均以当时基线为准，不构成当前规则或当前任务安排。与当前 `DECISION_LOG.md`、`GAME_RULES.md`、`DOMAIN_ARCHITECTURE.md`、`M0_CONTRACT_FREEZE.md`、`DEVELOPMENT_ROADMAP.md` 或 GitHub 实际状态冲突时，以当前权威资料为准。不得直接整篇恢复或按文中建议执行。
 
 ---
@@ -69,5 +80,5 @@
 
 ## 记录说明
 
-- 报告来源：`docs/external-reviews/2026-11-24-independent-game-design-review.md`
+- 报告来源：`docs/archive/reviews/2026-11-24-independent-game-design-review.md`
 - 本文仅记录讨论结论与待定想法；正式规则变更仍须经过项目负责人裁决，并同步到对应正式文档。

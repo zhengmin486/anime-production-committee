@@ -1,3 +1,14 @@
+---
+title: "事件卡文案独立参考：电视台探班"
+kind: reference
+status: reference
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 事件卡文案独立参考：电视台探班
 
 > 用途：团队内部文案质量参照与后续复核依据。  

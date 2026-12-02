@@ -1,6 +1,6 @@
 # 贡献指南
 
-> **当前协作基线：2026-12-01。** 玩法规则以 [docs/DECISION_LOG.md](docs/DECISION_LOG.md) 为准；目标领域结构和状态所有权以 [docs/DOMAIN_ARCHITECTURE.md](docs/DOMAIN_ARCHITECTURE.md) 为准；V4 状态、命令和存档契约以 [docs/M0_CONTRACT_FREEZE.md](docs/M0_CONTRACT_FREEZE.md) 为准。全仓库文档入口见 [docs/README.md](docs/README.md)。
+> **当前协作基线：2026-12-01。** 玩法规则以 [docs/decisions/DECISION_LOG.md](docs/decisions/DECISION_LOG.md) 为准；目标领域结构和状态所有权以 [docs/canon/DOMAIN_ARCHITECTURE.md](docs/canon/DOMAIN_ARCHITECTURE.md) 为准；V4 状态、命令和存档契约以 [docs/canon/M0_CONTRACT_FREEZE.md](docs/canon/M0_CONTRACT_FREEZE.md) 为准。全仓库文档入口见 [docs/README.md](docs/README.md)。
 
 本项目采用异步协作、模块自治和 PR 集成。未冻结的模块内细节不应一律上交阻塞；具体默认权限与冲突处理遵循 [ADR-0004](docs/decisions/ADR-0004-agent-decision-authority-and-local-blocking.md) 和 [ADR-0005](docs/decisions/ADR-0005-document-conflict-resolution.md)。以下约定不表示 GitHub 已配置分支保护或自动评审。
 
@@ -9,12 +9,12 @@
 首次参与开发，建议按以下顺序阅读：
 
 1. [项目文档地图](docs/README.md)：文档权威关系与当前入口。
-2. [当前进度](docs/PROGRESS.md) 和 [开发路线](docs/DEVELOPMENT_ROADMAP.md)：已完成、进行中和仍缺失的内容。
-3. [核心决策登记册](docs/DECISION_LOG.md)：已确认的玩法规则。
-4. [领域架构](docs/DOMAIN_ARCHITECTURE.md) 与 [M0 契约](docs/M0_CONTRACT_FREEZE.md)：领域所有权、状态、命令和回执。
+2. [当前进度](docs/status/PROGRESS.md) 和 [开发路线](docs/plans/DEVELOPMENT_ROADMAP.md)：已完成、进行中和仍缺失的内容。
+3. [核心决策登记册](docs/decisions/DECISION_LOG.md)：已确认的玩法规则。
+4. [领域架构](docs/canon/DOMAIN_ARCHITECTURE.md) 与 [M0 契约](docs/canon/M0_CONTRACT_FREEZE.md)：领域所有权、状态、命令和回执。
 5. 与任务直接相关的模块文档、Fixture、源码和测试。
 
-注意：`docs/ARCHITECTURE.md` 是旧 V2 工程架构；`docs/DATA_MODEL.md` 与 `docs/API.md` 是 V3 历史契约。不要把它们当作当前 V4 结构或接口的依据。当前字段解释见 `docs/DATA_DICTIONARY_V4.md`，制作结构见 `docs/BLUEPRINT_SPEC.md`。具体实现状态以当前 main 源码和测试为准。
+注意：`docs/archive/legacy/ARCHITECTURE.md` 是旧 V2 工程架构；`docs/archive/legacy/DATA_MODEL.md` 与 `docs/archive/legacy/API.md` 是 V3 历史契约。不要把它们当作当前 V4 结构或接口的依据。当前字段解释见 `docs/canon/DATA_DICTIONARY_V4.md`，制作结构见 `docs/canon/BLUEPRINT_SPEC.md`。具体实现状态以当前 main 源码和测试为准。
 
 ## Issue 与任务范围
 
@@ -43,7 +43,7 @@
 - 低风险、可逆、不会改变玩家可见规则或经济结果的细节：采用最小临时假设，记录假设和替换成本。
 - 涉及已确认玩法变更、跨模块契约语义、领域所有权、存档兼容、Finance/Archive 权威数据、失败原子边界或高影响经济基准：提交负责人裁决，并只暂停受影响的最小范围。
 
-完整规则见 [开放式增量开发原则](docs/OPEN_INCREMENTAL_DEVELOPMENT_POLICY.md)、[工程变更治理](docs/ENGINEERING_CHANGE_GOVERNANCE.md) 和 ADR-0004/0005。
+完整规则见 [开放式增量开发原则](docs/canon/OPEN_INCREMENTAL_DEVELOPMENT_POLICY.md)、[工程变更治理](docs/canon/ENGINEERING_CHANGE_GOVERNANCE.md) 和 ADR-0004/0005。
 
 ## 开发环境
 
@@ -130,4 +130,4 @@ git switch -c feat/123-short-description
 
 不得提交 token、密码、`.env*`、真实用户数据或未经脱敏的存档。不要提交 `.tools/`、`node_modules/`、`build/`、`dist/` 等本地产物。WASM 加载器与二进制由构建脚本生成，不手工编辑产物。
 
-素材新增和再分发前核对 [素材目录](docs/ASSET_CATALOG.md)、[像素素材许可记录](apps/web/public/assets/pixel/LICENSES/) 和原始授权文本。文件已经进入仓库不代表它一定允许公开再分发。
+素材新增和再分发前核对 [素材目录](docs/reference/assets/ASSET_CATALOG.md)、[像素素材许可记录](apps/web/public/assets/pixel/LICENSES/) 和原始授权文本。文件已经进入仓库不代表它一定允许公开再分发。

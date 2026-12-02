@@ -1,6 +1,17 @@
+---
+title: "开罗游戏窄范围补充研究归档记录（2026-11-24）"
+kind: research
+status: reference
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 开罗游戏窄范围补充研究归档记录（2026-11-24）
 
-> 历史资料说明：本文记录旧版 V2/V3 契约、旧五阶段制作模型或当时的研究建议，不代表当前目标玩法。现行决策以 [DECISION_LOG.md](../DECISION_LOG.md) 为准：项目级公共制作 + 单集六阶段、工作项依赖并行、核心员工每周严格单项目分配、多项目并行；资金规则当前按 DEC-FIN-002/003 执行刚性支出预检不足整周回滚并直接破产，旧限时危机周/融资自救机制仅为未来更新候选。本文中的旧阶段、资源分配和资金规则仅作为历史证据/旧实现迁移参考，不得直接作为新架构依据。
+> 历史资料说明：本文记录旧版 V2/V3 契约、旧五阶段制作模型或当时的研究建议，不代表当前目标玩法。现行决策以 [DECISION_LOG.md](../decisions/DECISION_LOG.md) 为准：项目级公共制作 + 单集六阶段、工作项依赖并行、核心员工每周严格单项目分配、多项目并行；资金规则当前按 DEC-FIN-002/003 执行刚性支出预检不足整周回滚并直接破产，旧限时危机周/融资自救机制仅为未来更新候选。本文中的旧阶段、资源分配和资金规则仅作为历史证据/旧实现迁移参考，不得直接作为新架构依据。
 
 
 > 状态：已取得本轮研究报告正文并完成归档。以下保留原报告内容；报告中的原始引用编号按研究输出保留，未在本次归档中重新核验来源页面。
@@ -16,10 +27,10 @@
 
 研究要求先检查仓库在线 `main` 分支现行设计文档，至少包括：
 
-- `docs/GAME_DESIGN.md`
-- `docs/GAME_RULES.md`
-- `docs/EVENT_MODULE_DESIGN.md`
-- `docs/PROGRESS.md`
+- `docs/archive/legacy/GAME_DESIGN.md`
+- `docs/canon/GAME_RULES.md`
+- `docs/canon/events/EVENT_MODULE_DESIGN.md`
+- `docs/status/PROGRESS.md`
 - `docs/research/SUPPLEMENTARY_RESEARCH_ARCHIVE_2026-11-24.md`
 
 ## 2. 重点研究问题
@@ -67,7 +78,7 @@
 
 ## 与现有仓库设计逐项对照
 
-参考仓库最新设计文档内容（如 docs/GAME_DESIGN.md、GAME_RULES.md、EVENT_MODULE_DESIGN.md、PROGRESS.md）以及前次归档研究【SUPPLEMENTARY_RESEARCH_ARCHIVE】。现行设计已涵盖**十年经营时长、分阶段制作流程、员工系统、市场与发行机制、随机事件系统、游戏胜利条件等**。对比开罗游戏可借鉴或需改造点如下：
+参考仓库最新设计文档内容（如 docs/archive/legacy/GAME_DESIGN.md、GAME_RULES.md、EVENT_MODULE_DESIGN.md、PROGRESS.md）以及前次归档研究【SUPPLEMENTARY_RESEARCH_ARCHIVE】。现行设计已涵盖**十年经营时长、分阶段制作流程、员工系统、市场与发行机制、随机事件系统、游戏胜利条件等**。对比开罗游戏可借鉴或需改造点如下：
 
 - **核心循环（项目周期）**：两款开罗游戏都采用“选题→开发→发布→反馈”这一循环。仓库已有“五阶段制作”流程，覆盖了开发周期。***结论：现有设计已覆盖。***
 - **题材和主题搭配**：开罗游戏通过主题与题材组合来影响作品受欢迎度（《动画制作物语》有明确列出的最佳组合【28†L23-L32】）。仓库设计中若已设有题材市场偏好或随机流行度，则可直接借鉴这种“搭配加成”思路；若尚未具体实现，**建议引入**类似机制，通过调查（如[28]）确定热门主题组合并给出加成。***结论：需改造（如未实现题材搭配奖励机制）。***

@@ -1,3 +1,14 @@
+---
+title: "japanese_animation_creators_catalog"
+kind: reference
+status: reference
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 日本动画创作者名录
 
 2016 — 2026 ｜ 八类职能 · 八十人 · 原名与改编名对照

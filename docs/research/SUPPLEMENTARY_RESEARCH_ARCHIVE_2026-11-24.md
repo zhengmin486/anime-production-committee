@@ -1,3 +1,14 @@
+---
+title: "补充研究归档：经营模拟游戏与动画制作委员会"
+kind: research
+status: reference
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 # 补充研究归档：经营模拟游戏与动画制作委员会
 
 > 归档日期：2026-11-24  
@@ -46,11 +57,11 @@
 
 本轮审查对照了仓库中的主要文档：
 
-- `docs/GAME_DESIGN.md`
-- `docs/GAME_RULES.md`
-- `docs/EVENT_MODULE_DESIGN.md`
-- `docs/INDUSTRY_RESEARCH.md`
-- `docs/PROGRESS.md`
+- `docs/archive/legacy/GAME_DESIGN.md`
+- `docs/canon/GAME_RULES.md`
+- `docs/canon/events/EVENT_MODULE_DESIGN.md`
+- `docs/research/INDUSTRY_RESEARCH.md`
+- `docs/status/PROGRESS.md`
 
 阶段性判断：
 
@@ -84,7 +95,7 @@
 2. 根据当前模拟器和试玩暴露出的具体问题，再选择其他经营游戏做针对性比较。
 3. 将研究发现与现有规则逐项对照，标注“保留、调整、推翻、待验证”。
 4. 对关键玩法假设制作可运行对照方案，通过模拟和试玩验证，而不是仅凭研究报告决定。
-5. 只有经项目负责人确认的规则变更，才回写 `GAME_DESIGN.md`、`GAME_RULES.md` 等规范文档。
+5. 只有经项目负责人确认的规则变更，才回写 `docs/archive/legacy/GAME_DESIGN.md`、`GAME_RULES.md` 等规范文档。
 
 ## 6. 核心待验证问题
 

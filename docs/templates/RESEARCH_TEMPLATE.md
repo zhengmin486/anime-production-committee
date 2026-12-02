@@ -2,9 +2,9 @@
 title: 研究主题
 kind: research
 status: draft
-owner: TBD
-updated: YYYY-MM-DD
-canonical_for: research-TBD
+owner: project
+updated: 2026-12-02
+canonical_for: null
 supersedes: []
 superseded_by: []
 ---

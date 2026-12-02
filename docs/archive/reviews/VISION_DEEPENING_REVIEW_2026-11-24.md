@@ -1,3 +1,14 @@
+---
+title: "《动画制作委员会》愿景深化复核与三方建议汇编"
+kind: archive-review
+status: archived
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 > **历史归档说明（2026-11-25）**：本文从未合并分支迁入，仅用于保留研究/评审过程。本文中的规则判断、待裁决项、模块负责人、Issue 状态、接口和里程碑均以当时基线为准，不构成当前规则或当前任务安排。与当前 `DECISION_LOG.md`、`GAME_RULES.md`、`DOMAIN_ARCHITECTURE.md`、`M0_CONTRACT_FREEZE.md`、`DEVELOPMENT_ROADMAP.md` 或 GitHub 实际状态冲突时，以当前权威资料为准。不得直接整篇恢复或按文中建议执行。
 
 ---
@@ -20,14 +31,14 @@
 |---|---|---|
 | [PR #44：游戏愿景 v1.0 与系统评审采纳](https://github.com/zhengmin486/anime-production-committee/pull/44) | Open，未合并；分支 docs/game-vision-v0.1，head e6e3ff7 | 愿景 v1.0、系统评审归档和经济口径修订仍是候选内容，不应写成 main 已生效 |
 | PR #44 与 main | 比较结果为 diverged，PR 分支 5 commits ahead、7 commits behind | 后续合并前需先同步并处理差异；不能只看 PR 分支上的文档就认定主线已更新 |
-| main 的 docs/DECISION_LOG.md | 当前文件尚无 PR #44 新增的 DEC-FIN-006、DEC-PLAY-006/007 等条目 | 本文凡引用这些编号，均明确指向 PR #44 候选登记册，而不是声称它们已经进入 main |
+| main 的 docs/decisions/DECISION_LOG.md | 当前文件尚无 PR #44 新增的 DEC-FIN-006、DEC-PLAY-006/007 等条目 | 本文凡引用这些编号，均明确指向 PR #44 候选登记册，而不是声称它们已经进入 main |
 | [PR #42：M1 v4 运行时](https://github.com/zhengmin486/anime-production-committee/pull/42) | Open、Draft；head 323b06c；base 仍为 architecture/domain-architecture-v2-20261124 | M1 尚未合入 main |
 | [PR #45：Event M2 最小闭环](https://github.com/zhengmin486/anime-production-committee/pull/45) | Open、Draft；head 419ddd5；base 为 PR #42 的分支 feat/v4-m1-runtime | #45 是 stacked PR，不应通过直接改写 #42 base 或重建 #42 分支来处理 |
 | PR #42 分支与 main | 比较结果 diverged，分支 94 commits ahead、16 commits behind | M1 集成需要单独制定安全方案；不能把“已有代码”视为“已具备可合并基线” |
 
 ### 0.2 愿景 v1.0 已经覆盖的内容
 
-PR #44 候选的 docs/GAME_VISION.md 已明确：
+PR #44 候选的 docs/canon/GAME_VISION.md 已明确：
 
 - 游戏定位为以开罗游戏为主要参考的轻量动画制作公司经营，而非产业 ERP、逐镜头模拟或委员会投资模拟器。
 - 趣味假设是：玩家愿意为“下一部押什么”反复权衡，而不是为“这一周怎么排”反复操作。
@@ -421,13 +432,13 @@ PR #44 候选愿景 §10 / DEC-PLAY-007 将首版可交互概念上限定为 12 
 - [PR #44：游戏愿景 v1.0 与系统评审采纳](https://github.com/zhengmin486/anime-production-committee/pull/44)
 - [PR #42：M1 v4 运行时](https://github.com/zhengmin486/anime-production-committee/pull/42)
 - [PR #45：Event M2 最小闭环](https://github.com/zhengmin486/anime-production-committee/pull/45)
-- [PR #44 候选愿景文档](https://github.com/zhengmin486/anime-production-committee/blob/docs/game-vision-v0.1/docs/GAME_VISION.md)
+- [PR #44 候选愿景文档](https://github.com/zhengmin486/anime-production-committee/blob/docs/canon/GAME_VISION.md)
 - [PR #44 候选玩法系统评审归档](https://github.com/zhengmin486/anime-production-committee/blob/docs/game-vision-v0.1/docs/GAMEPLAY_SYSTEMS_REVIEW_2026-11-24.md)
-- [main 决策登记册](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/DECISION_LOG.md)
+- [main 决策登记册](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/decisions/DECISION_LOG.md)
 - [main 核心玩法重构框架](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)
-- [main 开发路线](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/DEVELOPMENT_ROADMAP.md)
+- [main 开发路线](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/plans/DEVELOPMENT_ROADMAP.md)
 - [main 研究与审计成果目录](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/RESEARCH_CATALOG.md)
-- [main 员工与组织审计](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/STAFF_ORG_AUDIT.md)
+- [main 员工与组织审计](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/reviews/STAFF_ORG_AUDIT.md)
 - [main TV 标准蓝图](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/blueprints/tv_standard.blueprint.json)
-- [PR #42 M1 运行时说明](https://github.com/zhengmin486/anime-production-committee/blob/feat/v4-m1-runtime/docs/M1_RUNTIME_SLICE.md)
-- [M0 契约冻结](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/M0_CONTRACT_FREEZE.md)
+- [PR #42 M1 运行时说明](https://github.com/zhengmin486/anime-production-committee/blob/feat/v4-m1-runtime/docs/plans/M1_RUNTIME_SLICE.md)
+- [M0 契约冻结](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/canon/M0_CONTRACT_FREEZE.md)

@@ -1,6 +1,6 @@
 // 独立的跨模块账目与状态一致性回归检查。
 //
-// 定位（见 docs/GAME_RULES.md V3.3 分类账恒等式与 docs/DATA_MODEL.md V3.4）：
+// 定位（见 docs/canon/GAME_RULES.md V3.3 分类账恒等式与 docs/archive/legacy/DATA_MODEL.md V3.4）：
 // C++ 核心与 TS 守卫都“只校验协议、范围与关联，不重算利润/本金/分账公式”，
 // 因此 GAME_RULES.md:36-42 的六条现金恒等式在现有任何检查中都没有被完整验证过。
 // 本脚本把这些恒等式作为“外部对账表”独立复核：它不修改玩法规则、不替代核心计算，

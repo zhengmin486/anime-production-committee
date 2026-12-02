@@ -1,3 +1,14 @@
+---
+title: "全仓库设计重新审查报告（2026-11-25）"
+kind: archive-review
+status: archived
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 > **历史归档说明（2026-11-25）**：本文从未合并分支迁入，仅用于保留研究/评审过程。本文中的规则判断、待裁决项、模块负责人、Issue 状态、接口和里程碑均以当时基线为准，不构成当前规则或当前任务安排。与当前 `DECISION_LOG.md`、`GAME_RULES.md`、`DOMAIN_ARCHITECTURE.md`、`M0_CONTRACT_FREEZE.md`、`DEVELOPMENT_ROADMAP.md` 或 GitHub 实际状态冲突时，以当前权威资料为准。不得直接整篇恢复或按文中建议执行。
 
 ---
@@ -14,10 +25,10 @@
 ## 1. 审查范围
 
 ### 1.1 规则与决策文档
-`DECISION_LOG.md`（含 DEC-TIME-001）、`GAME_RULES.md`（V3.2~V3.13 全部版本段落）、`CORE_GAMEPLAY_REBUILD_FRAMEWORK.md`、`GAME_DESIGN.md`、`PRODUCT.md`、`M0_CONTRACT_FREEZE.md`、`M1_RUNTIME_SLICE.md`（分支）、`BLUEPRINT_SPEC.md` + `blueprints/tv_standard.blueprint.json`、`EVENT_MODULE_DESIGN.md`、`EVENT_CONTENT_GUIDE.md`、`EVENT_M2_IMPLEMENTATION.md`（分支）、`V1_BALANCE_PROPOSAL.md`、`DESIGN_BACKLOG_2026-11-25.md`。
+`DECISION_LOG.md`（含 DEC-TIME-001）、`GAME_RULES.md`（V3.2~V3.13 全部版本段落）、`CORE_GAMEPLAY_REBUILD_FRAMEWORK.md`、`docs/archive/legacy/GAME_DESIGN.md`、`docs/archive/legacy/PRODUCT.md`、`M0_CONTRACT_FREEZE.md`、`M1_RUNTIME_SLICE.md`（分支）、`BLUEPRINT_SPEC.md` + `blueprints/tv_standard.blueprint.json`、`EVENT_MODULE_DESIGN.md`、`EVENT_CONTENT_GUIDE.md`、`EVENT_M2_IMPLEMENTATION.md`（分支）、`docs/archive/legacy/V1_BALANCE_PROPOSAL.md`、`DESIGN_BACKLOG_2026-11-25.md`。
 
 ### 1.2 架构与进度文档
-`DOMAIN_ARCHITECTURE.md` v1.4、`DATA_MODEL.md`、`API.md`、`PROGRESS.md`、`ARCHITECTURE_REVIEW_2026-11-24.md`、`M2_INTEGRATION_REVIEW.md` / `M2_INTEGRATION_CHECKLIST.md`、`REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md`、`UNIFIED_REBUILD_REVIEW_CHECKLIST_2026-11-24.md`、`DOMAIN_BOUNDARIES_AND_DATA_OWNERSHIP_DRAFT_2026-11-24.md`、`CORE_VALIDATOR_REFACTOR_DESIGN.md`、`FRONTEND_WP10_PROTOTYPE.md`、`DEVELOPMENT_ROADMAP.md`。
+`DOMAIN_ARCHITECTURE.md` v1.4、`docs/archive/legacy/DATA_MODEL.md`、`docs/archive/legacy/API.md`、`PROGRESS.md`、`docs/reviews/ARCHITECTURE_REVIEW_2026-11-24.md`、`docs/reviews/M2_INTEGRATION_REVIEW.md` / `M2_INTEGRATION_CHECKLIST.md`、`docs/reviews/REBUILD_REVIEW_AND_MERGE_REGISTER_2026-11-24.md`、`docs/reviews/UNIFIED_REBUILD_REVIEW_CHECKLIST_2026-11-24.md`、`DOMAIN_BOUNDARIES_AND_DATA_OWNERSHIP_DRAFT_2026-11-24.md`、`CORE_VALIDATOR_REFACTOR_DESIGN.md`、`FRONTEND_WP10_PROTOTYPE.md`、`DEVELOPMENT_ROADMAP.md`。
 
 ### 1.3 代码与脚本
 - main 上的 V3 旧运行时：`packages/game-core/src/game_core.cpp`（1232 行）、`include/game_rules.hpp`、`game_validation.hpp`、`bindings/embind.cpp`、`tests/game_core_test.cpp`（1764 行）
@@ -41,7 +52,7 @@ main @ 96735cc；PR #42（v4 M1）、#43（Event 领域设计）、#44（游戏�
 
 **系统关系。** 公司持有现金池、核心员工、声望与合作关系；项目持有制作状态与账目归因。核心员工每周严格单项目（DEC-STAFF-001），跨项目接手有磨合损失且只减工作量不减质量。多项目并行无上限（DEC-PLAY-001），经营约束来自资金、人员与供应商产能。商业上分承制（只做制作方、收制作费）与制作委员会（出资+拉成员+按渠道分账）两条路线；原创企划必须走委员会。资金不足进入限时危机而非立即破产（DEC-FIN-002/003）。随机性中等、固定 seed 可复现、随机流按坐标隔离。
 
-**实现现状（事实）。** M0 契约已冻结合入；v4 运行时 M1（周结算+六阶段工作项+磨合+坐标随机）与 M2（事件最小闭环，3 张硬编码卡）已实现于分支但未合入。main 上可运行的 V3 内核是旧口径：单项目、五阶段、承制-only、资金不足立即破产、商业收入不入账——它被明确声明为迁移参照（`GAME_RULES.md:3`、`DATA_MODEL.md:9`、`PROGRESS.md` 头部），不是违规，但整个"已确认规则集"目前**没有任何一处完整实现**。
+**实现现状（事实）。** M0 契约已冻结合入；v4 运行时 M1（周结算+六阶段工作项+磨合+坐标随机）与 M2（事件最小闭环，3 张硬编码卡）已实现于分支但未合入。main 上可运行的 V3 内核是旧口径：单项目、五阶段、承制-only、资金不足立即破产、商业收入不入账——它被明确声明为迁移参照（`GAME_RULES.md:3`、`docs/archive/legacy/DATA_MODEL.md:9`、`PROGRESS.md` 头部），不是违规，但整个"已确认规则集"目前**没有任何一处完整实现**。
 
 **无法确认的项（明确标注，不猜测）：**
 - 十年终局评价的具体规则（GAME_RULES V3.9 §7 有方向，`game_core.cpp:323` 是纯资金分档的 M1 简化；v4 无终局命令）。
@@ -101,7 +112,7 @@ v4 分支实现的"难改地基"是对的：六阶段名称与顺序、工作项
 - **分类**：首版玩法必需（规则）+ 首版架构必需（制作费/成本两个字段的口径）。
 
 ### DISC-35（建议）｜商业窗口集合与权重的定版
-- **问题**：窗口集合从未被完整定版。`DATA_MODEL.md` 的 channel_potentials 只要求 bd 必填、其余可选；模拟器的非 BD 渠道是 publisher/toy/music/tv_broadcast 四项，**没有配信、没有海外**。产业设定若为当代（PR #44 分支 DEC-WORLD-001：映像软件是最小窗口、配信与商品化为主窗口），现有窗口清单与权重方向整体失真：2024 年日本国内市场映像软件占 2.3%、配信 15.9%、商品化 44.8%（AJA《动画产业报告 2025》）。
+- **问题**：窗口集合从未被完整定版。`docs/archive/legacy/DATA_MODEL.md` 的 channel_potentials 只要求 bd 必填、其余可选；模拟器的非 BD 渠道是 publisher/toy/music/tv_broadcast 四项，**没有配信、没有海外**。产业设定若为当代（PR #44 分支 DEC-WORLD-001：映像软件是最小窗口、配信与商品化为主窗口），现有窗口清单与权重方向整体失真：2024 年日本国内市场映像软件占 2.3%、配信 15.9%、商品化 44.8%（AJA《动画产业报告 2025》）。
 - **提出依据**：委员会的收益几乎全部来自窗口分成，窗口清单不定版，DEC-COMM-002（成员=渠道）无从实现，配信预付（DISC-23/STATUS-19）也缺少挂靠对象。
 - **不处理的后果**：M4 产业关系实现时窗口字段二次返工；"成员=渠道"的玩法承诺落空。
 - **分类**：首版架构必需（窗口枚举与字段）+ 首版玩法必需（权重方向）。

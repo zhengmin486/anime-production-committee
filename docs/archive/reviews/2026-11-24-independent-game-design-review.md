@@ -1,3 +1,14 @@
+---
+title: "《动画制作委员会》独立游戏设计评审报告"
+kind: archive-review
+status: archived
+owner: project
+updated: 2026-12-02
+canonical_for: null
+supersedes: []
+superseded_by: []
+---
+
 > **历史归档说明（2026-11-25）**：本文从未合并分支迁入，仅用于保留研究/评审过程。本文中的规则判断、待裁决项、模块负责人、Issue 状态、接口和里程碑均以当时基线为准，不构成当前规则或当前任务安排。与当前 `DECISION_LOG.md`、`GAME_RULES.md`、`DOMAIN_ARCHITECTURE.md`、`M0_CONTRACT_FREEZE.md`、`DEVELOPMENT_ROADMAP.md` 或 GitHub 实际状态冲突时，以当前权威资料为准。不得直接整篇恢复或按文中建议执行。
 
 ---
@@ -30,11 +41,11 @@
 
 ## 三、对现有玩法循环的评价
 
-按照 [核心玩法重构框架](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/CORE_GAMEPLAY_REBUILD_FRAMEWORK.md) 与 [游戏愿景文档](https://github.com/zhengmin486/anime-production-committee/blob/docs/game-vision-v0.1/docs/GAME_VISION.md)，游戏试图用瞬时（周推进）、单局（立项到交付）、长线（十年 3–4 次战略承诺）三层循环驱动公司经营、动画制作、委员会合作与员工成长。实际审视下，四支柱之间存在三处明显断点：
+按照 [核心玩法重构框架](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/CORE_GAMEPLAY_REBUILD_FRAMEWORK.md) 与 [游戏愿景文档](https://github.com/zhengmin486/anime-production-committee/blob/docs/canon/GAME_VISION.md)，游戏试图用瞬时（周推进）、单局（立项到交付）、长线（十年 3–4 次战略承诺）三层循环驱动公司经营、动画制作、委员会合作与员工成长。实际审视下，四支柱之间存在三处明显断点：
 
-- **制作与市场完全割裂（缺少“边播边做”）**：现行规则（[DEC-PROD-004](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/DECISION_LOG.md)）要求在全集达到交付门槛后执行 `deliver_work` 统一交卷，然后再结算商业收入。但 TV 动画最抓人的戏剧性恰恰在于**第 1–4 集已经开播并接受观众与配信商反馈时，第 9–12 集还在作画桌前生死时速**。黑箱做完再交卷，直接失去了“救火、保作画、拼最终话”的巅峰体验。
+- **制作与市场完全割裂（缺少“边播边做”）**：现行规则（[DEC-PROD-004](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/decisions/DECISION_LOG.md)）要求在全集达到交付门槛后执行 `deliver_work` 统一交卷，然后再结算商业收入。但 TV 动画最抓人的戏剧性恰恰在于**第 1–4 集已经开播并接受观众与配信商反馈时，第 9–12 集还在作画桌前生死时速**。黑箱做完再交卷，直接失去了“救火、保作画、拼最终话”的巅峰体验。
 - **周决策极度稀疏**：[游戏系统评审](https://github.com/zhengmin486/anime-production-committee/blob/docs/game-vision-v0.1/docs/GAMEPLAY_SYSTEMS_REVIEW_2026-11-24.md) 估算 520 周内约有 450 次推进无事可做。对于一款 6–10 小时的单机游戏，86% 的回合都在点空转按钮，节奏会迅速滑向枯燥的数值挂机。
-- **员工与制作循环尚未咬合**：[员工与组织系统审计](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/STAFF_ORG_AUDIT.md) 显示代码尚无“经验转能力”的成长公式；更深层的问题是“六维能力 + 无性格标签”让员工沦为可互换的算力电池，监督、系列构成、总作画监督的创作化学反应完全缺席。
+- **员工与制作循环尚未咬合**：[员工与组织系统审计](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/reviews/STAFF_ORG_AUDIT.md) 显示代码尚无“经验转能力”的成长公式；更深层的问题是“六维能力 + 无性格标签”让员工沦为可互换的算力电池，监督、系列构成、总作画监督的创作化学反应完全缺席。
 
 ---
 
@@ -52,14 +63,14 @@
 
 ## 五、当前设计中最需要修改的问题
 
-结合 [愿景深化复核](https://github.com/zhengmin486/anime-production-committee/blob/planning/vision-deepening-review-2026-11-24/docs/VISION_DEEPENING_REVIEW_2026-11-24.md)、[委员会商业模式审计](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/COMMITTEE_BUSINESS_AUDIT.md) 与 [M0 契约冻结](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/M0_CONTRACT_FREEZE.md)，当前存在四大结构性病灶：
+结合 [愿景深化复核](https://github.com/zhengmin486/anime-production-committee/blob/planning/vision-deepening-review-2026-11-24/docs/archive/reviews/VISION_DEEPENING_REVIEW_2026-11-24.md)、[委员会商业模式审计](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/reviews/COMMITTEE_BUSINESS_AUDIT.md) 与 [M0 契约冻结](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/canon/M0_CONTRACT_FREEZE.md)，当前存在四大结构性病灶：
 
 1. **过度复杂却不可见的 174 节点生产图**  
    [TV 标准制作蓝图](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/blueprints/tv_standard.blueprint.json) 定义了 6 个公共项与每集 14 个工作项，12 集 TV 共 174 个节点，24 集长篇高达 342 个节点，且工期存在 24.92 周与 30 周多套冲突口径。玩家在 UI 中无法直接操控这些细粒度节点，却要让工程团队花费大量精力去维护 26 条状态不变式。
 2. **制作委员会缺乏政治与利益博弈**  
    当前委员会成员只是“一个成员解锁一个渠道”的静态功能插槽，没有甲方的创作干预、档期死线与利益冲突，未能兑现游戏标题《动画制作委员会》的剧场感。
 3. **契约冻结过早，将可玩性验证排在最后的 M7**  
-   [开发路线图](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/DEVELOPMENT_ROADMAP.md) 将平衡与可玩性验收放在最后的 M7，而 M0 已经用纯 C++17 定点数与 26 条不变式把底层状态锁死。如果 M6 第一次完整试玩才发现“520 周太枯燥”，返工成本将成倍放大。
+   [开发路线图](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/plans/DEVELOPMENT_ROADMAP.md) 将平衡与可玩性验收放在最后的 M7，而 M0 已经用纯 C++17 定点数与 26 条不变式把底层状态锁死。如果 M6 第一次完整试玩才发现“520 周太枯燥”，返工成本将成倍放大。
 4. **规则冲突与分支分叉悬而未决**  
    包括 `INV-11` 磨合契约与 M1 字段冲突、加班“只扣钱不加产能”的反直觉基线、提案 B（自有 IP 产权）与提案 C（成员续作优先权）直接打架、提案 E（押注档期）与电视台成员功能重叠，以及 PR #44 尚未合入 `main` 导致的双口径风险。
 
@@ -108,7 +119,7 @@
 1. **节奏与时间轴**：10 年 = 40 个季度档期（260 个半月回合），彻底砍掉约 260 次纯属浪费鼠标寿命的空转点击，单局时长收敛至紧凑的 4–6 小时。
 2. **制作管线**：保留公共制作 + 单集制作，将单集 14 项合并为 4 个大工序；允许开播前 4 集达标即开播，开播后边播边做、实时结算口碑与尾款。
 3. **委员会与商业**：维持当代配信主导三段窗口与 4/26/78 周分期配当；在立项期增加简单的“预付 vs 分成”条件交换，在播映中期由最大股东触发 1 次商业干预事件。
-4. **工程兼容策略**：完全保留 [领域架构设计](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/DOMAIN_ARCHITECTURE.md) 中的 C++17 定点数内核、13 阶段原子周结算、`Finance` 唯一现金池、限时资金危机白名单、`Archive` 履历归档与坐标式无状态随机；仅精准解冻 `INV-08` 与 `tv_standard.blueprint.json`，并将原 M7 的可玩性验证前移至 M3 后执行。
+4. **工程兼容策略**：完全保留 [领域架构设计](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/canon/DOMAIN_ARCHITECTURE.md) 中的 C++17 定点数内核、13 阶段原子周结算、`Finance` 唯一现金池、限时资金危机白名单、`Archive` 履历归档与坐标式无状态随机；仅精准解冻 `INV-08` 与 `tv_standard.blueprint.json`，并将原 M7 的可玩性验证前移至 M3 后执行。
 
 ---
 
@@ -126,15 +137,15 @@
 
 ## 参考资料
 
-1. [GAME_VISION.md（游戏愿景 v0.1）](https://github.com/zhengmin486/anime-production-committee/blob/docs/game-vision-v0.1/docs/GAME_VISION.md)
+1. [GAME_VISION.md（游戏愿景 v0.1）](https://github.com/zhengmin486/anime-production-committee/blob/docs/canon/GAME_VISION.md)
 2. [CORE_GAMEPLAY_REBUILD_FRAMEWORK.md（核心玩法重构框架）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/CORE_GAMEPLAY_REBUILD_FRAMEWORK.md)
-3. [DECISION_LOG.md（决策登记册）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/DECISION_LOG.md)
+3. [DECISION_LOG.md（决策登记册）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/decisions/DECISION_LOG.md)
 4. [GAMEPLAY_SYSTEMS_REVIEW_2026-11-24.md（游戏系统评审）](https://github.com/zhengmin486/anime-production-committee/blob/docs/game-vision-v0.1/docs/GAMEPLAY_SYSTEMS_REVIEW_2026-11-24.md)
 5. [RESEARCH_CATALOG.md（研究与审计成果目录）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/RESEARCH_CATALOG.md)
-6. [VISION_DEEPENING_REVIEW_2026-11-24.md（愿景深化复核与三方建议汇编）](https://github.com/zhengmin486/anime-production-committee/blob/planning/vision-deepening-review-2026-11-24/docs/VISION_DEEPENING_REVIEW_2026-11-24.md)
-7. [STAFF_ORG_AUDIT.md（员工与组织系统审计）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/STAFF_ORG_AUDIT.md)
-8. [DOMAIN_ARCHITECTURE.md（领域架构设计）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/DOMAIN_ARCHITECTURE.md)
-9. [DEVELOPMENT_ROADMAP.md（开发路线图 M0–M7）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/DEVELOPMENT_ROADMAP.md)
+6. [VISION_DEEPENING_REVIEW_2026-11-24.md（愿景深化复核与三方建议汇编）](https://github.com/zhengmin486/anime-production-committee/blob/planning/vision-deepening-review-2026-11-24/docs/archive/reviews/VISION_DEEPENING_REVIEW_2026-11-24.md)
+7. [docs/reviews/STAFF_ORG_AUDIT.md（员工与组织系统审计）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/reviews/STAFF_ORG_AUDIT.md)
+8. [DOMAIN_ARCHITECTURE.md（领域架构设计）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/canon/DOMAIN_ARCHITECTURE.md)
+9. [DEVELOPMENT_ROADMAP.md（开发路线图 M0–M7）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/plans/DEVELOPMENT_ROADMAP.md)
 10. [tv_standard.blueprint.json（TV 标准制作蓝图）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/blueprints/tv_standard.blueprint.json)
-11. [COMMITTEE_BUSINESS_AUDIT.md（委员会商业模式审计）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/COMMITTEE_BUSINESS_AUDIT.md)
-12. [M0_CONTRACT_FREEZE.md（M0 契约冻结）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/M0_CONTRACT_FREEZE.md)
+11. [docs/reviews/COMMITTEE_BUSINESS_AUDIT.md（委员会商业模式审计）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/reviews/COMMITTEE_BUSINESS_AUDIT.md)
+12. [M0_CONTRACT_FREEZE.md（M0 契约冻结）](https://github.com/zhengmin486/anime-production-committee/blob/main/docs/canon/M0_CONTRACT_FREEZE.md)
