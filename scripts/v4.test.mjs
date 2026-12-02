@@ -443,7 +443,10 @@ test('M5 触顶维度停止累计但保留最后升级溢出，其他维度继�
 test('M5 周结算接近潜力上限时揭示对应维度', () => {
   let state = ok('initialize', { seed: 7 }).state
   state = ok('instantiate_work', { state, blueprint: singleItemBlueprint(1000), work_id: 'work_01', duration_weeks: 26 }).state
-  state = prepareSupervisorGrowthState(state)
+  // 本用例只验证单维成长揭示；由独立监督承担监督经验，避免方向/统筹额外经验污染断言。
+  state = addIdleSupervisor(state)
+  state = assign(state, 'staff_pm')
+  state = assign(state, 'staff_dir', null)
   const member = state.staff.find((entry) => entry.id === 'staff_dir')
   member.abilities.planning = 95
   member.potential.planning = 100
@@ -6311,6 +6314,8 @@ test('dismiss_staff：解雇后至少保留 1 名核心员工', () => {
 
 test('dismiss_staff：监督关键岗位锁定与原子替换', () => {
   const state = setupTiny(42)
+  // 排除演出在短篇上的合法监督通道，确保此夹具确实没有可用替补。
+  state.staff.find((member) => member.id === 'staff_anim').role = '作画'
   assert.equal(supervisorOf(state, 'work_01'), 'staff_dir')
   const locked = call('dismiss_staff', { state, staff_id: 'staff_dir' })
   assert.equal(locked.error.code, 'INVALID_PHASE')
