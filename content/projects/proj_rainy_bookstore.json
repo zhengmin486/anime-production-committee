@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "proj_rainy_bookstore",
+  "title": "雨夜旧书屋",
+  "source_type": "manga",
+  "genre": "daily",
+  "scale": "ova",
+  "tier": "large",
+  "blueprint_id": "ova_high_spec",
+  "episode_count": 3,
+  "contract_budget": 84000000,
+  "duration_weeks": 30,
+  "target_quality": 68,
+  "deposit_rate_permille": 50,
+  "min_reputation": 20,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "只在梅雨季开张的古本屋，每本旧书夹页里都藏着前任主人未完成的约定。",
+  "selling_points": [
+    "高口碑短卷漫画三集OVA，文艺向核心受众付费意愿高",
+    "细雨光影与复古美术风格极具艺术奖项竞争力"
+  ],
+  "production_challenges": [
+    "雨景粒子特效与细腻面部微表情作画工作量偏重",
+    "30周内需保持三集高规格统一品质"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+}

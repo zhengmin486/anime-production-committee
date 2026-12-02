@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "proj_tide_post_office",
+  "title": "潮汐邮局",
+  "source_type": "original",
+  "genre": "daily",
+  "scale": "tv",
+  "tier": "small",
+  "blueprint_id": "tv_standard",
+  "episode_count": 10,
+  "contract_budget": 170000000,
+  "duration_weeks": 52,
+  "target_quality": 65,
+  "deposit_rate_permille": 55,
+  "min_reputation": 0,
+  "allowed_cooperation": [
+    "committee"
+  ],
+  "logline": "海边小镇上只收寄给过去与未寄出信件的旧邮局，十集单元剧串联起居民们的遗憾与重逢。",
+  "selling_points": [
+    "治愈系群像日常，单集独立成篇兼具长线主线回收",
+    "海风与四季光影变化极具圣地巡礼与周边衍生潜力"
+  ],
+  "production_challenges": [
+    "海浪与实景街道光影一致度要求高",
+    "台词与环境音混音层次复杂，后期声画同步压力大"
+  ],
+  "committee_profile": {
+    "tv": true,
+    "domestic_streaming": true,
+    "publishing": false,
+    "merchandise": true,
+    "music": true,
+    "overseas": false
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "proj_crimson_blade_chronicle",
+  "title": "赤翼剑谭",
+  "source_type": "game",
+  "genre": "fantasy",
+  "scale": "short",
+  "tier": "large",
+  "blueprint_id": "short_high_spec",
+  "episode_count": 8,
+  "contract_budget": 163000000,
+  "duration_weeks": 52,
+  "target_quality": 65,
+  "deposit_rate_permille": 70,
+  "min_reputation": 30,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "RPG名作外传八集短篇，讲述年轻剑士在王国崩塌前夕护送王女逃亡的七日之旅。",
+  "selling_points": [
+    "游戏本体玩家基数庞大，首播热度与周边转化确定性强",
+    "八集公路片结构清晰，适合分集外包与社内核心把关"
+  ],
+  "production_challenges": [
+    "剑戟动作戏密集，对一原与作监实力要求高",
+    "游戏版权方对角色造型还原度审修严格"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+}

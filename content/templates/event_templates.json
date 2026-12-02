@@ -1,0 +1,2440 @@
+{
+  "schema_version": 1,
+  "count": 32,
+  "templates": [
+    {
+      "template_id": "evt_tpl_overtime_fatigue",
+      "name_template": "连续加班疲态显现",
+      "category": "personnel",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "storyboard_key_animation",
+        "animation"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "max_fatigue",
+        "op": ">=",
+        "threshold_range": [
+          70,
+          82
+        ]
+      },
+      "description_template": "团队连续多周高负荷运转，部分成员出现注意力下滑。",
+      "options_template": [
+        {
+          "id": "rest_subsidy",
+          "label": "发放营养补给与调休",
+          "kind": "accept",
+          "cost_range": [
+            60000,
+            140000
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                -16,
+                -8
+              ]
+            },
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                4,
+                10
+              ]
+            }
+          ]
+        },
+        {
+          "id": "push_through",
+          "label": "维持原定排班",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                4,
+                10
+              ]
+            },
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                -8,
+                -3
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_morale_dip",
+      "name_template": "团队士气低迷",
+      "category": "personnel",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "company",
+      "stages": [],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "min_morale",
+        "op": "<=",
+        "threshold_range": [
+          35,
+          48
+        ]
+      },
+      "description_template": "近期反复返工让制作现场气氛沉闷，士气持续走低。",
+      "options_template": [
+        {
+          "id": "team_dinner",
+          "label": "组织部门聚餐鼓舞",
+          "kind": "accept",
+          "cost_range": [
+            50000,
+            120000
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                10,
+                18
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ignore_dip",
+          "label": "暂不干预",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                -6,
+                -2
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_mentor_workshop",
+      "name_template": "资深骨干经验分享",
+      "category": "personnel",
+      "polarity": "positive",
+      "tier": "normal",
+      "scope": "company",
+      "stages": [],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 0,
+      "trigger": {
+        "metric": "weeks_in_project",
+        "op": ">=",
+        "threshold_range": [
+          3,
+          8
+        ]
+      },
+      "description_template": "核心骨干利用周末整理了作画与演出规范，主动为新人开小灶。",
+      "options_template": [
+        {
+          "id": "support_workshop",
+          "label": "报销资料与茶歇费",
+          "kind": "accept",
+          "cost_range": [
+            30000,
+            80000
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                8,
+                15
+              ]
+            }
+          ]
+        },
+        {
+          "id": "decline_workshop",
+          "label": "婉拒额外安排",
+          "kind": "decline",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                -3,
+                -1
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_flu_wave",
+      "name_template": "换季流感波及制作组",
+      "category": "personnel",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "storyboard_key_animation",
+        "animation",
+        "photography_editing"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "max_fatigue",
+        "op": ">=",
+        "threshold_range": [
+          60,
+          75
+        ]
+      },
+      "description_template": "换季降温导致多名制作人员感冒发烧，出勤效率下降。",
+      "options_template": [
+        {
+          "id": "medical_care",
+          "label": "采购防护物资并安排轮休",
+          "kind": "accept",
+          "cost_range": [
+            80000,
+            160000
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                -12,
+                -6
+              ]
+            }
+          ]
+        },
+        {
+          "id": "keep_working",
+          "label": "带病坚持推进",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                6,
+                12
+              ]
+            },
+            {
+              "scope": "project",
+              "target": "work_done",
+              "value_range": [
+                -60,
+                -25
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_freelancer_backup",
+      "name_template": "自由画师主动来援",
+      "category": "personnel",
+      "polarity": "positive",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "storyboard_key_animation",
+        "animation"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 0,
+      "trigger": {
+        "metric": "weeks_to_deadline",
+        "op": "<=",
+        "threshold_range": [
+          4,
+          8
+        ]
+      },
+      "description_template": "曾合作过的自由原画师恰好档期空出，表示可以短期支援。",
+      "options_template": [
+        {
+          "id": "hire_temp_help",
+          "label": "支付加急酬劳引入支援",
+          "kind": "accept",
+          "cost_range": [
+            120000,
+            260000
+          ],
+          "effects": [
+            {
+              "scope": "project",
+              "target": "work_done",
+              "value_range": [
+                50,
+                120
+              ]
+            }
+          ]
+        },
+        {
+          "id": "decline_help",
+          "label": "谢绝支援",
+          "kind": "decline",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                1,
+                4
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_creative_clash",
+      "name_template": "主创分歧争执",
+      "category": "personnel",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "content_design",
+        "storyboard_key_animation"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "stage_quality",
+        "op": "<",
+        "threshold_range": [
+          55,
+          68
+        ]
+      },
+      "description_template": "监督与演出对关键桥段的表现手法产生分歧，会议僵持不下。",
+      "options_template": [
+        {
+          "id": "mediate_review",
+          "label": "召开试映协调会",
+          "kind": "accept",
+          "cost_range": [
+            40000,
+            100000
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                4,
+                9
+              ]
+            },
+            {
+              "scope": "stage",
+              "target": "quality",
+              "value_range": [
+                3,
+                7
+              ],
+              "stage": "storyboard_key_animation"
+            }
+          ]
+        },
+        {
+          "id": "leave_unresolved",
+          "label": "各自保留意见",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                -10,
+                -4
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_studio_award_buzz",
+      "name_template": "业内口碑发酵",
+      "category": "personnel",
+      "polarity": "positive",
+      "tier": "normal",
+      "scope": "company",
+      "stages": [],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 0,
+      "trigger": {
+        "metric": "work_quality",
+        "op": ">=",
+        "threshold_range": [
+          68,
+          80
+        ]
+      },
+      "description_template": "先导PV与试映口碑在同行圈传开，团队自豪感大增。",
+      "options_template": [
+        {
+          "id": "celebrate_buzz",
+          "label": "公布表扬并加发奖金",
+          "kind": "accept",
+          "cost_range": [
+            80000,
+            180000
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                12,
+                20
+              ]
+            }
+          ]
+        },
+        {
+          "id": "stay_humble",
+          "label": "口头勉励保持低调",
+          "kind": "decline",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                3,
+                6
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_key_staff_burnout",
+      "name_template": "核心骨干过度透支预警",
+      "category": "personnel",
+      "polarity": "negative",
+      "tier": "major",
+      "scope": "project",
+      "stages": [
+        "storyboard_key_animation",
+        "animation",
+        "art_visual"
+      ],
+      "priority_range": [
+        55,
+        85
+      ],
+      "cooldown_weeks": 0,
+      "once_per_project": true,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "max_fatigue",
+        "op": ">=",
+        "threshold_range": [
+          82,
+          92
+        ]
+      },
+      "description_template": "核心作画或演出人员长期超负荷工作，已接近强制休养红线。",
+      "options_template": [
+        {
+          "id": "emergency_relief",
+          "label": "立即减负并外包部分镜头",
+          "kind": "accept",
+          "cost_range": [
+            200000,
+            420000
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                -24,
+                -14
+              ]
+            },
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                5,
+                10
+              ]
+            }
+          ]
+        },
+        {
+          "id": "force_continue",
+          "label": "强行压进度",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                8,
+                15
+              ]
+            },
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                -15,
+                -8
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_asset_color_mismatch",
+      "name_template": "关键素材色调不一致",
+      "category": "quality",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "art_visual",
+        "photography_editing"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "stage_quality",
+        "op": "<",
+        "threshold_range": [
+          52,
+          66
+        ]
+      },
+      "description_template": "不同批次交付的背景与角色色指定存在明显偏差，直接合成会穿帮。",
+      "options_template": [
+        {
+          "id": "recolor_pass",
+          "label": "安排统一色指定返修",
+          "kind": "accept",
+          "cost_range": [
+            90000,
+            200000
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "quality",
+              "value_range": [
+                4,
+                9
+              ],
+              "stage": "art_visual"
+            },
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                4,
+                8
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ship_as_is",
+          "label": "暂不返修直接推进",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "quality",
+              "value_range": [
+                -9,
+                -4
+              ],
+              "stage": "photography_editing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_script_hole",
+      "name_template": "剧情逻辑漏洞被指出",
+      "category": "quality",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "content_design",
+        "storyboard_key_animation"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "stage_quality",
+        "op": "<",
+        "threshold_range": [
+          55,
+          65
+        ]
+      },
+      "description_template": "在剧本读本会上发现中段伏笔衔接断裂，需要调整台词与分镜。",
+      "options_template": [
+        {
+          "id": "script_revision",
+          "label": "加急重写修正页",
+          "kind": "accept",
+          "cost_range": [
+            70000,
+            150000
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "quality",
+              "value_range": [
+                5,
+                10
+              ],
+              "stage": "content_design"
+            }
+          ]
+        },
+        {
+          "id": "patch_dialogue",
+          "label": "仅靠台词糊弄过去",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "project",
+              "target": "quality",
+              "value_range": [
+                -5,
+                -2
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_sakuga_polish",
+      "name_template": "原画神回灵感迸发",
+      "category": "quality",
+      "polarity": "positive",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "storyboard_key_animation",
+        "animation"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 0,
+      "trigger": {
+        "metric": "stage_quality",
+        "op": ">=",
+        "threshold_range": [
+          68,
+          78
+        ]
+      },
+      "description_template": "主战原画师对高潮打斗卡提出了极具张力的演出加戏方案。",
+      "options_template": [
+        {
+          "id": "approve_sakuga",
+          "label": "批准加戏并追加摄影配合",
+          "kind": "accept",
+          "cost_range": [
+            100000,
+            220000
+          ],
+          "effects": [
+            {
+              "scope": "project",
+              "target": "quality",
+              "value_range": [
+                5,
+                10
+              ]
+            },
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                3,
+                7
+              ]
+            }
+          ]
+        },
+        {
+          "id": "keep_standard",
+          "label": "按原分镜稳妥完成",
+          "kind": "decline",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                -2,
+                -1
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_sound_mix_issue",
+      "name_template": "台词与环境音混音失衡",
+      "category": "quality",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "sound_delivery"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "stage_quality",
+        "op": "<",
+        "threshold_range": [
+          58,
+          68
+        ]
+      },
+      "description_template": "初版混音中海风与配乐音量盖过主角低语，关键台词听不清。",
+      "options_template": [
+        {
+          "id": "remix_session",
+          "label": "重开混音棚精修声轨",
+          "kind": "accept",
+          "cost_range": [
+            110000,
+            240000
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "quality",
+              "value_range": [
+                5,
+                11
+              ],
+              "stage": "sound_delivery"
+            }
+          ]
+        },
+        {
+          "id": "skip_remix",
+          "label": "维持初版混音交付",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "quality",
+              "value_range": [
+                -10,
+                -5
+              ],
+              "stage": "sound_delivery"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_inbetween_jitter",
+      "name_template": "中间帧抖动与线稿走形",
+      "category": "quality",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "animation"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "stage_quality",
+        "op": "<",
+        "threshold_range": [
+          50,
+          62
+        ]
+      },
+      "description_template": "动画检查发现批量中间帧线条抖动，影响动作流畅度。",
+      "options_template": [
+        {
+          "id": "retake_inbetween",
+          "label": "抽调人手重修关键过渡帧",
+          "kind": "accept",
+          "cost_range": [
+            80000,
+            170000
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "quality",
+              "value_range": [
+                4,
+                9
+              ],
+              "stage": "animation"
+            }
+          ]
+        },
+        {
+          "id": "pass_inbetween",
+          "label": "放行当前批次",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "quality",
+              "value_range": [
+                -8,
+                -4
+              ],
+              "stage": "animation"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_lighting_breakthrough",
+      "name_template": "摄影逆光合成方案突破",
+      "category": "quality",
+      "polarity": "positive",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "photography_editing"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 0,
+      "trigger": {
+        "metric": "stage_quality",
+        "op": ">=",
+        "threshold_range": [
+          65,
+          76
+        ]
+      },
+      "description_template": "摄影组测试出新的空气感滤镜参数，成片氛围提升显著。",
+      "options_template": [
+        {
+          "id": "apply_lighting",
+          "label": "全集推广新合成预设",
+          "kind": "accept",
+          "cost_range": [
+            60000,
+            130000
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "quality",
+              "value_range": [
+                5,
+                10
+              ],
+              "stage": "photography_editing"
+            }
+          ]
+        },
+        {
+          "id": "keep_old_filter",
+          "label": "沿用保守方案避免加班",
+          "kind": "decline",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                -4,
+                -2
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_va_adlib",
+      "name_template": "声优即兴发挥惊艳全场",
+      "category": "quality",
+      "polarity": "positive",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "sound_delivery"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 0,
+      "trigger": {
+        "metric": "weeks_in_project",
+        "op": ">=",
+        "threshold_range": [
+          6,
+          14
+        ]
+      },
+      "description_template": "录音棚内主役声优在情感爆发戏中贡献了超越剧本预期的即兴台词。",
+      "options_template": [
+        {
+          "id": "keep_adlib",
+          "label": "微调口型动画保留即兴演出",
+          "kind": "accept",
+          "cost_range": [
+            50000,
+            110000
+          ],
+          "effects": [
+            {
+              "scope": "project",
+              "target": "quality",
+              "value_range": [
+                3,
+                7
+              ]
+            },
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                5,
+                10
+              ]
+            }
+          ]
+        },
+        {
+          "id": "stick_to_script",
+          "label": "按原定台词重录一条",
+          "kind": "decline",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                -3,
+                -1
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_master_check_defect",
+      "name_template": "母版送审画面瑕疵危机",
+      "category": "quality",
+      "polarity": "negative",
+      "tier": "major",
+      "scope": "project",
+      "stages": [
+        "photography_editing",
+        "sound_delivery"
+      ],
+      "priority_range": [
+        55,
+        85
+      ],
+      "cooldown_weeks": 0,
+      "once_per_project": true,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "weeks_to_deadline",
+        "op": "<=",
+        "threshold_range": [
+          2,
+          4
+        ]
+      },
+      "description_template": "交付前终审发现数个镜头存在黑场闪烁与字幕错字，必须紧急处理。",
+      "options_template": [
+        {
+          "id": "all_night_fix",
+          "label": "通宵抢修并重新压制母版",
+          "kind": "overtime",
+          "cost_range": [
+            150000,
+            320000
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                12,
+                20
+              ]
+            },
+            {
+              "scope": "project",
+              "target": "quality",
+              "value_range": [
+                2,
+                5
+              ]
+            }
+          ]
+        },
+        {
+          "id": "deliver_flawed",
+          "label": "硬着头皮按期交片",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "project",
+              "target": "quality",
+              "value_range": [
+                -14,
+                -7
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_software_license",
+      "name_template": "制作软件与素材库续费",
+      "category": "budget",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "company",
+      "stages": [],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "funds",
+        "op": "<",
+        "threshold_range": [
+          1500000,
+          3500000
+        ]
+      },
+      "description_template": "季度商用字体、渲染插件与素材库授权即将到期，需要续费。",
+      "options_template": [
+        {
+          "id": "renew_license",
+          "label": "正常续费全套授权",
+          "kind": "accept",
+          "cost_range": [
+            90000,
+            180000
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                2,
+                6
+              ]
+            }
+          ]
+        },
+        {
+          "id": "downgrade_tools",
+          "label": "改用免费替代工具",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                -6,
+                -2
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_render_server_bill",
+      "name_template": "渲染农场算力账单飙升",
+      "category": "budget",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "photography_editing",
+        "art_visual"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "funds",
+        "op": "<",
+        "threshold_range": [
+          2000000,
+          4000000
+        ]
+      },
+      "description_template": "高分辨率特效镜头重渲染次数过多，外部算力租赁费用超出预期。",
+      "options_template": [
+        {
+          "id": "pay_render",
+          "label": "结清超额算力账单",
+          "kind": "accept",
+          "cost_range": [
+            120000,
+            260000
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "work_done",
+              "value_range": [
+                30,
+                70
+              ],
+              "stage": "photography_editing"
+            }
+          ]
+        },
+        {
+          "id": "throttle_render",
+          "label": "降采样本地排队渲染",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "quality",
+              "value_range": [
+                -6,
+                -3
+              ],
+              "stage": "photography_editing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_sponsor_coffee",
+      "name_template": "关联方探班慰问赞助",
+      "category": "budget",
+      "polarity": "positive",
+      "tier": "normal",
+      "scope": "company",
+      "stages": [],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 0,
+      "trigger": {
+        "metric": "weeks_in_project",
+        "op": ">=",
+        "threshold_range": [
+          4,
+          10
+        ]
+      },
+      "description_template": "合作方代表来访制作现场，带来慰问品并追加一笔小型宣传协作费。",
+      "options_template": [
+        {
+          "id": "accept_sponsor",
+          "label": "收下赞助并安排现场拍照",
+          "kind": "accept",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "funds",
+              "value_range": [
+                150000,
+                350000
+              ]
+            },
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                3,
+                7
+              ]
+            }
+          ]
+        },
+        {
+          "id": "decline_sponsor",
+          "label": "礼貌婉拒商业露出",
+          "kind": "decline",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                -2,
+                -1
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_local_subsidy",
+      "name_template": "地方文化产业补贴获批",
+      "category": "budget",
+      "polarity": "positive",
+      "tier": "normal",
+      "scope": "company",
+      "stages": [],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 0,
+      "trigger": {
+        "metric": "funds",
+        "op": "<",
+        "threshold_range": [
+          3000000,
+          6000000
+        ]
+      },
+      "description_template": "此前申报的青年动画创作扶持补贴通过初审，可申请提前拨付。",
+      "options_template": [
+        {
+          "id": "claim_subsidy",
+          "label": "提交结项材料领取补贴",
+          "kind": "accept",
+          "cost_range": [
+            20000,
+            50000
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "funds",
+              "value_range": [
+                300000,
+                650000
+              ]
+            }
+          ]
+        },
+        {
+          "id": "skip_subsidy",
+          "label": "放弃繁琐报销流程",
+          "kind": "decline",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                1,
+                3
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_equipment_failure",
+      "name_template": "主力工作站显卡与数位屏故障",
+      "category": "budget",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "company",
+      "stages": [],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "weeks_in_project",
+        "op": ">=",
+        "threshold_range": [
+          5,
+          15
+        ]
+      },
+      "description_template": "工作室两台核心绘图工作站电源损坏，亟需更换配件。",
+      "options_template": [
+        {
+          "id": "buy_new_gear",
+          "label": "立即采购新设备替换",
+          "kind": "accept",
+          "cost_range": [
+            150000,
+            300000
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                4,
+                8
+              ]
+            }
+          ]
+        },
+        {
+          "id": "repair_old_gear",
+          "label": "临时凑合修旧设备",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                5,
+                10
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_merch_prepayment",
+      "name_template": "周边先行授权预付款",
+      "category": "budget",
+      "polarity": "positive",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "art_visual",
+        "photography_editing"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 0,
+      "trigger": {
+        "metric": "work_quality",
+        "op": ">=",
+        "threshold_range": [
+          64,
+          75
+        ]
+      },
+      "description_template": "周边厂商看中角色设定稿，提出提前支付立绘授权定金。",
+      "options_template": [
+        {
+          "id": "sign_merch_prepay",
+          "label": "签署先行授权并交付线稿",
+          "kind": "accept",
+          "cost_range": [
+            40000,
+            90000
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "funds",
+              "value_range": [
+                260000,
+                520000
+              ]
+            },
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                3,
+                6
+              ]
+            }
+          ]
+        },
+        {
+          "id": "defer_merch",
+          "label": "专注正片制作暂缓授权",
+          "kind": "decline",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                2,
+                5
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_vendor_price_hike",
+      "name_template": "外包合作方临时涨价",
+      "category": "budget",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "animation",
+        "art_visual"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "weeks_to_deadline",
+        "op": "<=",
+        "threshold_range": [
+          5,
+          10
+        ]
+      },
+      "description_template": "因同期新番扎堆，外部作画工作室要求对剩余卡数加收旺季加急费。",
+      "options_template": [
+        {
+          "id": "pay_hike",
+          "label": "接受加价锁定档期",
+          "kind": "accept",
+          "cost_range": [
+            180000,
+            380000
+          ],
+          "effects": [
+            {
+              "scope": "project",
+              "target": "work_done",
+              "value_range": [
+                40,
+                90
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pull_back_inhouse",
+          "label": "撤回部分外包社内消化",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                7,
+                14
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_committee_extra_fund",
+      "name_template": "制作委员会追加宣发与作画预算",
+      "category": "budget",
+      "polarity": "positive",
+      "tier": "major",
+      "scope": "project",
+      "stages": [
+        "storyboard_key_animation",
+        "animation",
+        "photography_editing"
+      ],
+      "priority_range": [
+        55,
+        85
+      ],
+      "cooldown_weeks": 0,
+      "once_per_project": true,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 0,
+      "trigger": {
+        "metric": "work_quality",
+        "op": ">=",
+        "threshold_range": [
+          72,
+          82
+        ]
+      },
+      "description_template": "委员会审看样片后高度认可成片潜力，提议追加一笔制作支援金。",
+      "options_template": [
+        {
+          "id": "accept_extra_fund",
+          "label": "接受追加预算并提升规格",
+          "kind": "accept",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "funds",
+              "value_range": [
+                500000,
+                950000
+              ]
+            },
+            {
+              "scope": "project",
+              "target": "quality",
+              "value_range": [
+                2,
+                5
+              ]
+            }
+          ]
+        },
+        {
+          "id": "keep_original_scope",
+          "label": "维持原预算避免额外指标",
+          "kind": "decline",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                2,
+                5
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_storyboard_delay",
+      "name_template": "分镜初稿回收延迟",
+      "category": "schedule",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "content_design",
+        "storyboard_key_animation"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "weeks_to_deadline",
+        "op": "<=",
+        "threshold_range": [
+          8,
+          16
+        ]
+      },
+      "description_template": "关键回次分镜反复推敲导致交稿晚了一周，后续原画排期吃紧。",
+      "options_template": [
+        {
+          "id": "split_storyboard",
+          "label": "拆分两段并行画分镜",
+          "kind": "accept",
+          "cost_range": [
+            90000,
+            190000
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "work_done",
+              "value_range": [
+                60,
+                130
+              ],
+              "stage": "storyboard_key_animation"
+            }
+          ]
+        },
+        {
+          "id": "wait_single_author",
+          "label": "继续等待单人完稿",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "work_done",
+              "value_range": [
+                -80,
+                -35
+              ],
+              "stage": "storyboard_key_animation"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_parallel_pipeline",
+      "name_template": "分集管线提前跑通",
+      "category": "schedule",
+      "polarity": "positive",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "animation",
+        "art_visual"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 0,
+      "trigger": {
+        "metric": "weeks_in_project",
+        "op": ">=",
+        "threshold_range": [
+          4,
+          12
+        ]
+      },
+      "description_template": "背景组与原画组建立了标准交接包模板，单集流转速度明显加快。",
+      "options_template": [
+        {
+          "id": "standardize_pipeline",
+          "label": "整理成全组标准交接规范",
+          "kind": "accept",
+          "cost_range": [
+            30000,
+            70000
+          ],
+          "effects": [
+            {
+              "scope": "project",
+              "target": "work_done",
+              "value_range": [
+                70,
+                140
+              ]
+            }
+          ]
+        },
+        {
+          "id": "keep_ad_hoc",
+          "label": "维持当前习惯不额外折腾",
+          "kind": "decline",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                2,
+                4
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_retake_backlog",
+      "name_template": "作监修正单积压",
+      "category": "schedule",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "storyboard_key_animation",
+        "animation"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "weeks_to_deadline",
+        "op": "<=",
+        "threshold_range": [
+          4,
+          9
+        ]
+      },
+      "description_template": "作画监督桌上积压了大量待修原画卡，动画组陷入等米下锅。",
+      "options_template": [
+        {
+          "id": "add_assistant_check",
+          "label": "增派协力作监分担修正",
+          "kind": "accept",
+          "cost_range": [
+            140000,
+            280000
+          ],
+          "effects": [
+            {
+              "scope": "project",
+              "target": "work_done",
+              "value_range": [
+                65,
+                140
+              ]
+            }
+          ]
+        },
+        {
+          "id": "queue_sequentially",
+          "label": "排队等待单线消化",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "project",
+              "target": "work_done",
+              "value_range": [
+                -75,
+                -30
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_studio_booking_conflict",
+      "name_template": "录音棚档期冲突",
+      "category": "schedule",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "sound_delivery"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "weeks_to_deadline",
+        "op": "<=",
+        "threshold_range": [
+          3,
+          6
+        ]
+      },
+      "description_template": "原定合作录音棚被大型广告临时包场，需要重新协调配音时段。",
+      "options_template": [
+        {
+          "id": "book_night_studio",
+          "label": "加价改订夜间专业录音棚",
+          "kind": "accept",
+          "cost_range": [
+            100000,
+            220000
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "work_done",
+              "value_range": [
+                35,
+                80
+              ],
+              "stage": "sound_delivery"
+            }
+          ]
+        },
+        {
+          "id": "delay_recording",
+          "label": "顺延一周等原棚空档",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "work_done",
+              "value_range": [
+                -60,
+                -25
+              ],
+              "stage": "sound_delivery"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_early_lock_edit",
+      "name_template": "剪辑定版提前完成",
+      "category": "schedule",
+      "polarity": "positive",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "photography_editing"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 0,
+      "trigger": {
+        "metric": "stage_quality",
+        "op": ">=",
+        "threshold_range": [
+          62,
+          74
+        ]
+      },
+      "description_template": "本集动态分镜与粗剪节奏一次过审，为后续配乐与声优留出了缓冲。",
+      "options_template": [
+        {
+          "id": "lock_edit_bonus",
+          "label": "提前锁定口型表发给音响组",
+          "kind": "accept",
+          "cost_range": [
+            20000,
+            60000
+          ],
+          "effects": [
+            {
+              "scope": "project",
+              "target": "work_done",
+              "value_range": [
+                55,
+                110
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reserve_buffer",
+          "label": "留作内部机动缓冲",
+          "kind": "decline",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                -5,
+                -2
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_broadcast_slot_warning",
+      "name_template": "电视台交片死线预警",
+      "category": "schedule",
+      "polarity": "negative",
+      "tier": "major",
+      "scope": "project",
+      "stages": [
+        "animation",
+        "photography_editing",
+        "sound_delivery"
+      ],
+      "priority_range": [
+        55,
+        85
+      ],
+      "cooldown_weeks": 0,
+      "once_per_project": true,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "weeks_to_deadline",
+        "op": "<=",
+        "threshold_range": [
+          2,
+          3
+        ]
+      },
+      "description_template": "距离播出/交付节点不足三周，仍有未闭环镜头，委员会要求提交赶工方案。",
+      "options_template": [
+        {
+          "id": "sprint_overtime",
+          "label": "全组进入冲刺加班周",
+          "kind": "overtime",
+          "cost_range": [
+            120000,
+            260000
+          ],
+          "effects": [
+            {
+              "scope": "project",
+              "target": "work_done",
+              "value_range": [
+                90,
+                180
+              ]
+            },
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                14,
+                24
+              ]
+            }
+          ]
+        },
+        {
+          "id": "accept_delay_risk",
+          "label": "按常规节奏推进并承担违约风险",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "morale",
+              "value_range": [
+                -12,
+                -6
+              ]
+            },
+            {
+              "scope": "project",
+              "target": "quality",
+              "value_range": [
+                -8,
+                -4
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_reusable_bg_pack",
+      "name_template": "通用场景背景库复用成功",
+      "category": "schedule",
+      "polarity": "positive",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "art_visual"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 0,
+      "trigger": {
+        "metric": "weeks_in_project",
+        "op": ">=",
+        "threshold_range": [
+          5,
+          12
+        ]
+      },
+      "description_template": "前几集绘制的街道与教室多角度背景在本集高度复用，省下大量绘制工时。",
+      "options_template": [
+        {
+          "id": "polish_reused_bg",
+          "label": "投入少量工时做光影时段变体",
+          "kind": "accept",
+          "cost_range": [
+            30000,
+            80000
+          ],
+          "effects": [
+            {
+              "scope": "stage",
+              "target": "work_done",
+              "value_range": [
+                60,
+                120
+              ],
+              "stage": "art_visual"
+            },
+            {
+              "scope": "stage",
+              "target": "quality",
+              "value_range": [
+                2,
+                5
+              ],
+              "stage": "art_visual"
+            }
+          ]
+        },
+        {
+          "id": "reuse_directly",
+          "label": "直接复用省下预算",
+          "kind": "decline",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                -4,
+                -1
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "evt_tpl_asset_handover_delay",
+      "name_template": "跨组交接文件版本混乱",
+      "category": "schedule",
+      "polarity": "negative",
+      "tier": "normal",
+      "scope": "project",
+      "stages": [
+        "storyboard_key_animation",
+        "animation",
+        "photography_editing"
+      ],
+      "priority_range": [
+        25,
+        65
+      ],
+      "cooldown_weeks": 6,
+      "once_per_project": false,
+      "random_weight_range": [
+        40,
+        120
+      ],
+      "expires_weeks": 2,
+      "trigger": {
+        "metric": "weeks_in_project",
+        "op": ">=",
+        "threshold_range": [
+          3,
+          10
+        ]
+      },
+      "description_template": "部分外包与社内镜头编号未按统一规范命名，摄影组核对耗时翻倍。",
+      "options_template": [
+        {
+          "id": "cleanup_naming",
+          "label": "安排专人停工半天整理台账",
+          "kind": "accept",
+          "cost_range": [
+            40000,
+            90000
+          ],
+          "effects": [
+            {
+              "scope": "instant",
+              "target": "fatigue",
+              "value_range": [
+                -4,
+                -1
+              ]
+            },
+            {
+              "scope": "project",
+              "target": "work_done",
+              "value_range": [
+                20,
+                50
+              ]
+            }
+          ]
+        },
+        {
+          "id": "muddle_through",
+          "label": "边做边对表继续推进",
+          "kind": "abandon",
+          "cost_range": [
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "scope": "project",
+              "target": "work_done",
+              "value_range": [
+                -65,
+                -30
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

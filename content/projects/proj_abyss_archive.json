@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "proj_abyss_archive",
+  "title": "深渊书库守门人",
+  "source_type": "light_novel",
+  "genre": "fantasy",
+  "scale": "ova",
+  "tier": "small",
+  "blueprint_id": "ova_standard",
+  "episode_count": 1,
+  "contract_budget": 28000000,
+  "duration_weeks": 14,
+  "target_quality": 55,
+  "deposit_rate_permille": 50,
+  "min_reputation": 0,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "地下禁忌图书馆的见习管理员，必须在黎明前归还一本会改写历史记忆的魔导书。",
+  "selling_points": [
+    "单集14周短平快OVA，适合开局积累声誉与练兵",
+    "奇幻设定精致，出版方联动推广意愿强"
+  ],
+  "production_challenges": [
+    "奇幻背景美术风格化要求高，不可外包核心设计占比高",
+    "工期仅14周，分镜与母版交付不容拖延"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": false,
+    "music": false,
+    "overseas": false
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+}

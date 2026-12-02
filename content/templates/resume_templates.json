@@ -1,0 +1,1830 @@
+{
+  "schema_version": 1,
+  "count": 24,
+  "templates": [
+    {
+      "template_id": "rt_sakuga_rookie",
+      "title": "TV二原转正原画师",
+      "profession": "作画",
+      "primary_ability": "original_art",
+      "talent_archetype": "fast_push",
+      "tier_bias": "n",
+      "ability_ranges": {
+        "planning": [
+          10,
+          34
+        ],
+        "direction": [
+          10,
+          34
+        ],
+        "original_art": [
+          34,
+          48
+        ],
+        "animation": [
+          28,
+          42
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          10,
+          34
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          8,
+          28
+        ],
+        "direction": [
+          8,
+          28
+        ],
+        "original_art": [
+          10,
+          26
+        ],
+        "animation": [
+          10,
+          26
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          8,
+          28
+        ]
+      },
+      "career_variants": [
+        "曾任多部季番第二原画，熟悉时间表与修正单回收，正在向一原独立担当过渡。",
+        "专科毕业后在中小作画室担任半年二原与动画检查，节奏稳定但复杂动作仍需监修把关。"
+      ],
+      "clue_pool": [
+        "在作画本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_sakuga_action",
+      "title": "动作戏特化原画",
+      "profession": "作画",
+      "primary_ability": "original_art",
+      "talent_archetype": "burst_drain",
+      "tier_bias": "sr",
+      "ability_ranges": {
+        "planning": [
+          10,
+          34
+        ],
+        "direction": [
+          10,
+          34
+        ],
+        "original_art": [
+          58,
+          74
+        ],
+        "animation": [
+          46,
+          62
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          10,
+          34
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          8,
+          28
+        ],
+        "direction": [
+          8,
+          28
+        ],
+        "original_art": [
+          10,
+          26
+        ],
+        "animation": [
+          10,
+          26
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          8,
+          28
+        ]
+      },
+      "career_variants": [
+        "擅长打斗与机械变形作画，能独自吃下高难度动作卡，但高强度赶工后疲劳累积较快。",
+        "在动作向剧场版与OVA中担任核心动作原画，分镜理解快，日常文戏则相对平庸。"
+      ],
+      "clue_pool": [
+        "在作画本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_sakuga_chief",
+      "title": "总作画监督候选",
+      "profession": "作画",
+      "primary_ability": "original_art",
+      "talent_archetype": "mentor_boost",
+      "tier_bias": "ssr",
+      "ability_ranges": {
+        "planning": [
+          10,
+          34
+        ],
+        "direction": [
+          10,
+          34
+        ],
+        "original_art": [
+          72,
+          86
+        ],
+        "animation": [
+          56,
+          72
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          42,
+          58
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          8,
+          28
+        ],
+        "direction": [
+          8,
+          28
+        ],
+        "original_art": [
+          10,
+          26
+        ],
+        "animation": [
+          10,
+          26
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          10,
+          26
+        ]
+      },
+      "career_variants": [
+        "拥有十余部TV动画作画监督履历，擅长统一全集画风与修正新人崩坏卡。",
+        "曾带队完成高规格季度主视觉与关键集作监，能有效稳定同组原画质量下限。"
+      ],
+      "clue_pool": [
+        "在作画本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_dir_ep_assistant",
+      "title": "制作进行转演出助手",
+      "profession": "演出",
+      "primary_ability": "direction",
+      "talent_archetype": "team_smooth",
+      "tier_bias": "n",
+      "ability_ranges": {
+        "planning": [
+          10,
+          34
+        ],
+        "direction": [
+          32,
+          46
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          36,
+          50
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          8,
+          28
+        ],
+        "direction": [
+          10,
+          26
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          10,
+          26
+        ]
+      },
+      "career_variants": [
+        "从制作进行岗位转入演出组，对外包对接与工期节点敏感，分镜演出仍在积累期。",
+        "协助多位资深演出处理分镜整理与配音现场联络，团队沟通顺滑但个人风格尚浅。"
+      ],
+      "clue_pool": [
+        "在演出本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_dir_storyboard",
+      "title": "分镜演出中坚",
+      "profession": "演出",
+      "primary_ability": "direction",
+      "talent_archetype": "steady_floor",
+      "tier_bias": "sr",
+      "ability_ranges": {
+        "planning": [
+          44,
+          58
+        ],
+        "direction": [
+          56,
+          72
+        ],
+        "original_art": [
+          38,
+          52
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          10,
+          34
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          10,
+          26
+        ],
+        "direction": [
+          10,
+          26
+        ],
+        "original_art": [
+          10,
+          26
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          8,
+          28
+        ]
+      },
+      "career_variants": [
+        "能独立完成单集分镜与演出统括，擅长把控文戏节奏与情感转折。",
+        "常年接手TV动画核心回次演出，对摄影与音效的配合要求明确，返工率低。"
+      ],
+      "clue_pool": [
+        "在演出本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_dir_avant",
+      "title": "高概念实验派演出",
+      "profession": "演出",
+      "primary_ability": "direction",
+      "talent_archetype": "slow_polish",
+      "tier_bias": "ssr",
+      "ability_ranges": {
+        "planning": [
+          54,
+          68
+        ],
+        "direction": [
+          70,
+          84
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          45,
+          60
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          10,
+          34
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          10,
+          26
+        ],
+        "direction": [
+          10,
+          26
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          10,
+          26
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          8,
+          28
+        ]
+      },
+      "career_variants": [
+        "在深夜档与短篇企划中凭借强烈镜头语言成名，擅长用构图与剪辑制造记忆点。",
+        "对画面表现有极高坚持，能把普通脚本拉升至话题回水准，但推进节奏偏慢。"
+      ],
+      "clue_pool": [
+        "在演出本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_script_adapter",
+      "title": "轻改与漫改分集脚本",
+      "profession": "脚本",
+      "primary_ability": "planning",
+      "talent_archetype": "steady_floor",
+      "tier_bias": "n",
+      "ability_ranges": {
+        "planning": [
+          36,
+          50
+        ],
+        "direction": [
+          24,
+          38
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          10,
+          34
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          10,
+          26
+        ],
+        "direction": [
+          10,
+          26
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          8,
+          28
+        ]
+      },
+      "career_variants": [
+        "长期负责改编动画的日常回脚本整理，擅长在原作框架内压缩对话、保留名场面。",
+        "熟悉委员会对原作还原度的红线要求，交稿准时，但原创爆点较为保守。"
+      ],
+      "clue_pool": [
+        "在脚本本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_script_series",
+      "title": "系列构成担当",
+      "profession": "脚本",
+      "primary_ability": "planning",
+      "talent_archetype": "genre_specialist",
+      "tier_bias": "sr",
+      "ability_ranges": {
+        "planning": [
+          58,
+          74
+        ],
+        "direction": [
+          10,
+          34
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          40,
+          56
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          10,
+          26
+        ],
+        "direction": [
+          8,
+          28
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          10,
+          26
+        ]
+      },
+      "career_variants": [
+        "具备多部12集TV系列的系列构成经验，擅长长线伏笔回收与各话脚本统筹。",
+        "与监督配合度高，能在企划初期快速搭出可执行的12集结构大纲。"
+      ],
+      "clue_pool": [
+        "在脚本本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_script_original",
+      "title": "原创群像企划脚本家",
+      "profession": "脚本",
+      "primary_ability": "planning",
+      "talent_archetype": "burst_drain",
+      "tier_bias": "ssr",
+      "ability_ranges": {
+        "planning": [
+          74,
+          88
+        ],
+        "direction": [
+          48,
+          62
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          10,
+          34
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          10,
+          26
+        ],
+        "direction": [
+          10,
+          26
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          8,
+          28
+        ]
+      },
+      "career_variants": [
+        "曾主导口碑原创动画脚本，擅长群像对话与高密度信息铺陈，商业口碑俱佳。",
+        "灵感爆发力极强，但进入收尾集数时常推翻重改，需要强统筹监督压阵。"
+      ],
+      "clue_pool": [
+        "在脚本本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_photo_local",
+      "title": "地方影像工作室转职摄影师",
+      "profession": "摄影",
+      "primary_ability": "photography",
+      "talent_archetype": "steady_floor",
+      "tier_bias": "n",
+      "ability_ranges": {
+        "planning": [
+          10,
+          34
+        ],
+        "direction": [
+          10,
+          34
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          36,
+          50
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          28,
+          42
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          8,
+          28
+        ],
+        "direction": [
+          8,
+          28
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          10,
+          26
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          10,
+          26
+        ]
+      },
+      "career_variants": [
+        "从地方广告与实拍后期工作室转入动画摄影，合成软件熟练，对赛璐珞光影逻辑仍在熟悉。",
+        "能稳定完成基础合成与特殊效果贴图，交付准时且配合度高。"
+      ],
+      "clue_pool": [
+        "在摄影本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_photo_vfx",
+      "title": "光影合成与特效摄影",
+      "profession": "摄影",
+      "primary_ability": "photography",
+      "talent_archetype": "fast_push",
+      "tier_bias": "sr",
+      "ability_ranges": {
+        "planning": [
+          10,
+          34
+        ],
+        "direction": [
+          10,
+          34
+        ],
+        "original_art": [
+          36,
+          50
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          58,
+          72
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          10,
+          34
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          8,
+          28
+        ],
+        "direction": [
+          8,
+          28
+        ],
+        "original_art": [
+          10,
+          26
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          10,
+          26
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          8,
+          28
+        ]
+      },
+      "career_variants": [
+        "擅长空气感、逆光与粒子特效合成，能大幅提升低预算作画的成片质感。",
+        "熟悉多软件管线与紧急插单处理，在冲刺周能快速完成高难度镜头合成。"
+      ],
+      "clue_pool": [
+        "在摄影本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_photo_director",
+      "title": "剧场级摄影监督",
+      "profession": "摄影",
+      "primary_ability": "photography",
+      "talent_archetype": "slow_polish",
+      "tier_bias": "ssr",
+      "ability_ranges": {
+        "planning": [
+          10,
+          34
+        ],
+        "direction": [
+          44,
+          60
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          74,
+          88
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          42,
+          56
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          8,
+          28
+        ],
+        "direction": [
+          10,
+          26
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          10,
+          26
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          10,
+          26
+        ]
+      },
+      "career_variants": [
+        "主导过剧场版级别的色彩统合与三维摄影融合，对画面的最终呈现拥有极高把控力。",
+        "善于把美术背景与作画线稿融为一体，使整片呈现出电影级摄影质感。"
+      ],
+      "clue_pool": [
+        "在摄影本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_sup_ova",
+      "title": "短篇/OVA新锐监督",
+      "profession": "监督",
+      "primary_ability": "direction",
+      "talent_archetype": "fast_push",
+      "tier_bias": "n",
+      "ability_ranges": {
+        "planning": [
+          40,
+          54
+        ],
+        "direction": [
+          44,
+          58
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          36,
+          48
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          10,
+          26
+        ],
+        "direction": [
+          10,
+          26
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          10,
+          26
+        ]
+      },
+      "career_variants": [
+        "曾执导独立短片与单卷OVA，善于用有限人手做出完整度高的作品。",
+        "首次挑战商业化连载或中规模企划，冲劲足但多线统筹经验仍需实战磨练。"
+      ],
+      "clue_pool": [
+        "在监督本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_sup_tv",
+      "title": "商业TV稳健派监督",
+      "profession": "监督",
+      "primary_ability": "direction",
+      "talent_archetype": "deadline_calm",
+      "tier_bias": "sr",
+      "ability_ranges": {
+        "planning": [
+          56,
+          70
+        ],
+        "direction": [
+          62,
+          76
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          54,
+          68
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          10,
+          26
+        ],
+        "direction": [
+          10,
+          26
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          10,
+          26
+        ]
+      },
+      "career_variants": [
+        "执导过数部标准季番TV，深谙工期、预算与委员会需求之间的平衡。",
+        "临近交片死线时依然冷静，极少出现因个人坚持导致全组失控的局面。"
+      ],
+      "clue_pool": [
+        "在监督本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_sup_auteur",
+      "title": "全能型招牌监督",
+      "profession": "监督",
+      "primary_ability": "direction",
+      "talent_archetype": "mentor_boost",
+      "tier_bias": "ssr",
+      "ability_ranges": {
+        "planning": [
+          68,
+          82
+        ],
+        "direction": [
+          76,
+          90
+        ],
+        "original_art": [
+          46,
+          62
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          62,
+          76
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          10,
+          26
+        ],
+        "direction": [
+          10,
+          26
+        ],
+        "original_art": [
+          10,
+          26
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          10,
+          26
+        ]
+      },
+      "career_variants": [
+        "业内公认的招牌监督，从企划提案到分镜精修与成片混音都能亲自定调。",
+        "具备极强的现场凝聚力，能带动核心团队整体上限，是高规格剧场版与大企划的首选。"
+      ],
+      "clue_pool": [
+        "在监督本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_music_arrange",
+      "title": "游戏外包转型作曲",
+      "profession": "音乐",
+      "primary_ability": "sound",
+      "talent_archetype": "team_smooth",
+      "tier_bias": "n",
+      "ability_ranges": {
+        "planning": [
+          24,
+          38
+        ],
+        "direction": [
+          10,
+          34
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          36,
+          50
+        ],
+        "coordination": [
+          10,
+          34
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          10,
+          26
+        ],
+        "direction": [
+          8,
+          28
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          10,
+          26
+        ],
+        "coordination": [
+          8,
+          28
+        ]
+      },
+      "career_variants": [
+        "长期承接独立游戏与广播剧配乐外包，旋律产出快，首次进入动画剧伴领域。",
+        "能根据监督提供的参考曲风快速交出可用Demo，情绪贴合度尚可。"
+      ],
+      "clue_pool": [
+        "在音乐本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_music_ost",
+      "title": "剧伴与贴片作曲家",
+      "profession": "音乐",
+      "primary_ability": "sound",
+      "talent_archetype": "genre_specialist",
+      "tier_bias": "sr",
+      "ability_ranges": {
+        "planning": [
+          10,
+          34
+        ],
+        "direction": [
+          34,
+          48
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          58,
+          74
+        ],
+        "coordination": [
+          10,
+          34
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          8,
+          28
+        ],
+        "direction": [
+          10,
+          26
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          10,
+          26
+        ],
+        "coordination": [
+          8,
+          28
+        ]
+      },
+      "career_variants": [
+        "在校园日常与悬疑题材剧伴领域口碑极佳，擅长用少量乐器铺出鲜明氛围。",
+        "熟悉动画音画同步节奏，能直接根据分镜动态调整配乐进出点。"
+      ],
+      "clue_pool": [
+        "在音乐本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_music_sounddir",
+      "title": "音响统筹与剧伴大师",
+      "profession": "音乐",
+      "primary_ability": "sound",
+      "talent_archetype": "slow_polish",
+      "tier_bias": "ssr",
+      "ability_ranges": {
+        "planning": [
+          10,
+          34
+        ],
+        "direction": [
+          40,
+          54
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          74,
+          88
+        ],
+        "coordination": [
+          44,
+          60
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          8,
+          28
+        ],
+        "direction": [
+          10,
+          26
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          10,
+          26
+        ],
+        "coordination": [
+          10,
+          26
+        ]
+      },
+      "career_variants": [
+        "兼任剧伴作曲与音响监督，对环境音、人声与配乐的混音层次有大师级把控。",
+        "代表作音乐专辑销量常年位居前列，能显著拉动委员会音乐衍生收益。"
+      ],
+      "clue_pool": [
+        "在音乐本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_va_newcomer",
+      "title": "事务所新人声优",
+      "profession": "声优",
+      "primary_ability": "sound",
+      "talent_archetype": "fast_push",
+      "tier_bias": "n",
+      "ability_ranges": {
+        "planning": [
+          10,
+          34
+        ],
+        "direction": [
+          10,
+          34
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          34,
+          48
+        ],
+        "coordination": [
+          22,
+          36
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          8,
+          28
+        ],
+        "direction": [
+          8,
+          28
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          10,
+          26
+        ],
+        "coordination": [
+          10,
+          26
+        ]
+      },
+      "career_variants": [
+        "刚从声优养成所出道，音色清亮且可塑性强，适合配角群演与青春题材。",
+        "试音时偶有紧张，但在有耐心的演出指导下能很快进入角色情绪。"
+      ],
+      "clue_pool": [
+        "在声优本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_va_versatile",
+      "title": "多声线实力派声优",
+      "profession": "声优",
+      "primary_ability": "sound",
+      "talent_archetype": "steady_floor",
+      "tier_bias": "sr",
+      "ability_ranges": {
+        "planning": [
+          26,
+          40
+        ],
+        "direction": [
+          10,
+          34
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          58,
+          72
+        ],
+        "coordination": [
+          10,
+          34
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          10,
+          26
+        ],
+        "direction": [
+          8,
+          28
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          10,
+          26
+        ],
+        "coordination": [
+          8,
+          28
+        ]
+      },
+      "career_variants": [
+        "能稳定驾驭少年、青年到冷静反派等多种声线，录棚一条过率极高。",
+        "擅长在群戏中接住对手演员的情绪，有效缩短后期语音修音工时。"
+      ],
+      "clue_pool": [
+        "在声优本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_va_star",
+      "title": "国民级人气主役声优",
+      "profession": "声优",
+      "primary_ability": "sound",
+      "talent_archetype": "genre_specialist",
+      "tier_bias": "ssr",
+      "ability_ranges": {
+        "planning": [
+          10,
+          34
+        ],
+        "direction": [
+          10,
+          34
+        ],
+        "original_art": [
+          10,
+          34
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          10,
+          34
+        ],
+        "sound": [
+          74,
+          88
+        ],
+        "coordination": [
+          36,
+          50
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          8,
+          28
+        ],
+        "direction": [
+          8,
+          28
+        ],
+        "original_art": [
+          8,
+          28
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          8,
+          28
+        ],
+        "sound": [
+          10,
+          26
+        ],
+        "coordination": [
+          10,
+          26
+        ]
+      },
+      "career_variants": [
+        "拥有极高观众号召力与多部代表作，对角色台词节奏和呼吸细节的拿捏炉火纯青。",
+        "参与企划能直接提升作品宣发声量与核心粉丝黏性。"
+      ],
+      "clue_pool": [
+        "在声优本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_art_bg",
+      "title": "赛璐珞背景画师",
+      "profession": "美术",
+      "primary_ability": "original_art",
+      "talent_archetype": "steady_floor",
+      "tier_bias": "n",
+      "ability_ranges": {
+        "planning": [
+          10,
+          34
+        ],
+        "direction": [
+          10,
+          34
+        ],
+        "original_art": [
+          36,
+          50
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          28,
+          42
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          10,
+          34
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          8,
+          28
+        ],
+        "direction": [
+          8,
+          28
+        ],
+        "original_art": [
+          10,
+          26
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          10,
+          26
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          8,
+          28
+        ]
+      },
+      "career_variants": [
+        "擅长现代都市街景与室内生活场景绘制，透视准确、出图稳定。",
+        "习惯按美术监督指定的色卡批量作业，适合常规TV与短篇背景支撑。"
+      ],
+      "clue_pool": [
+        "在美术本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_art_color",
+      "title": "色彩设计与概念美术",
+      "profession": "美术",
+      "primary_ability": "original_art",
+      "talent_archetype": "genre_specialist",
+      "tier_bias": "sr",
+      "ability_ranges": {
+        "planning": [
+          10,
+          34
+        ],
+        "direction": [
+          10,
+          34
+        ],
+        "original_art": [
+          56,
+          72
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          46,
+          62
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          10,
+          34
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          8,
+          28
+        ],
+        "direction": [
+          8,
+          28
+        ],
+        "original_art": [
+          10,
+          26
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          10,
+          26
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          8,
+          28
+        ]
+      },
+      "career_variants": [
+        "擅长奇幻世界观与特殊光影氛围概念图，能在企划初期确立鲜明的视觉识别度。",
+        "对摄影合成前的色指定表把控严格，能减少大量后期调色沟通成本。"
+      ],
+      "clue_pool": [
+        "在美术本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    },
+    {
+      "template_id": "rt_art_director",
+      "title": "美术监督巨匠",
+      "profession": "美术",
+      "primary_ability": "original_art",
+      "talent_archetype": "slow_polish",
+      "tier_bias": "ssr",
+      "ability_ranges": {
+        "planning": [
+          10,
+          34
+        ],
+        "direction": [
+          10,
+          34
+        ],
+        "original_art": [
+          74,
+          88
+        ],
+        "animation": [
+          10,
+          34
+        ],
+        "photography": [
+          58,
+          72
+        ],
+        "sound": [
+          10,
+          34
+        ],
+        "coordination": [
+          44,
+          58
+        ]
+      },
+      "potential_bonus_ranges": {
+        "planning": [
+          8,
+          28
+        ],
+        "direction": [
+          8,
+          28
+        ],
+        "original_art": [
+          10,
+          26
+        ],
+        "animation": [
+          8,
+          28
+        ],
+        "photography": [
+          10,
+          26
+        ],
+        "sound": [
+          8,
+          28
+        ],
+        "coordination": [
+          10,
+          26
+        ]
+      },
+      "career_variants": [
+        "曾担纲多部剧场版与高规格TV的美术监督，笔下建筑与自然光影自成一派。",
+        "对整片美术基调的统合能力极强，能把普通原画衬托出惊艳的艺术氛围。"
+      ],
+      "clue_pool": [
+        "在美术本职工作项中具备进一步突破潜力的倾向。",
+        "长期多项目历练后，协同沟通与现场抗压能力可能同步提升。"
+      ]
+    }
+  ]
+}

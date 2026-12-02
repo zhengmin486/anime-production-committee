@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "proj_silver_racket",
+  "title": "白银球拍",
+  "source_type": "manga",
+  "genre": "sports",
+  "scale": "tv",
+  "tier": "small",
+  "blueprint_id": "tv_standard",
+  "episode_count": 10,
+  "contract_budget": 170000000,
+  "duration_weeks": 52,
+  "target_quality": 65,
+  "deposit_rate_permille": 55,
+  "min_reputation": 10,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "废部边缘的县立高中软式网球社，靠两名性格截然相反的搭档一路杀进全国大赛。",
+  "selling_points": [
+    "高人气连载运动漫改，自带稳定原作读者基本盘",
+    "热血比赛与细腻青春群像并重，周边与配信留存高"
+  ],
+  "production_challenges": [
+    "连续比赛回合的原画运动量与动态透视要求高",
+    "群戏角色多，作画监督修正负担重"
+  ],
+  "committee_profile": {
+    "tv": true,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": false,
+    "overseas": false
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+}

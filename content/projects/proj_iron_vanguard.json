@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "proj_iron_vanguard",
+  "title": "钢铁战线：零号协议",
+  "source_type": "original",
+  "genre": "action",
+  "scale": "tv",
+  "tier": "large",
+  "blueprint_id": "tv_high_spec",
+  "episode_count": 16,
+  "contract_budget": 269000000,
+  "duration_weeks": 64,
+  "target_quality": 70,
+  "deposit_rate_permille": 120,
+  "min_reputation": 45,
+  "allowed_cooperation": [
+    "committee"
+  ],
+  "logline": "近未来轨道电梯崩塌后，机动小队在失重废墟中争夺最后一座能源核心。",
+  "selling_points": [
+    "硬核机甲动作大作，海外流媒体与高端模型周边溢价高",
+    "高规格16集连播确立工作室动作制作招牌"
+  ],
+  "production_challenges": [
+    "复杂机械设定与爆炸特效对原画/摄影消耗极大",
+    "超长工期对团队疲劳管理与多线外包调度要求极高"
+  ],
+  "committee_profile": {
+    "tv": true,
+    "domestic_streaming": true,
+    "publishing": false,
+    "merchandise": true,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+}

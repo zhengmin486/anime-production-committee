@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "proj_starlight_encore",
+  "title": "星光安可曲",
+  "source_type": "game",
+  "genre": "idol",
+  "scale": "tv",
+  "tier": "medium",
+  "blueprint_id": "tv_standard",
+  "episode_count": 12,
+  "contract_budget": 200000000,
+  "duration_weeks": 52,
+  "target_quality": 68,
+  "deposit_rate_permille": 100,
+  "min_reputation": 25,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "濒临解散的地下偶像团体在废旧剧场重启巡演，十二周唱响逆转命运的安可曲。",
+  "selling_points": [
+    "热门音游IP改编，音乐专辑与演唱会联动收益极高",
+    "多首原创插曲与Live舞台戏份带来强粉丝复看率"
+  ],
+  "production_challenges": [
+    "Live歌舞段落需要极高动画帧数与音画严丝合缝",
+    "声优演唱录制与委员会音乐渠道审片周期长"
+  ],
+  "committee_profile": {
+    "tv": true,
+    "domestic_streaming": true,
+    "publishing": false,
+    "merchandise": true,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+}

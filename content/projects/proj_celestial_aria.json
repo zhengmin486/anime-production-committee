@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "proj_celestial_aria",
+  "title": "苍穹咏叹调",
+  "source_type": "light_novel",
+  "genre": "fantasy",
+  "scale": "movie",
+  "tier": "large",
+  "blueprint_id": "movie_high_spec",
+  "episode_count": 1,
+  "contract_budget": 444000000,
+  "duration_weeks": 64,
+  "target_quality": 88,
+  "deposit_rate_permille": 150,
+  "min_reputation": 80,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "浮空大陆坠落前的最后乐章，歌姬与机械师驾驶旧式飞艇穿越风暴寻找大地。",
+  "selling_points": [
+    "顶级高规格剧场版旗舰企划，票房、海外与音乐衍生天花板极高",
+    "适合成熟团队冲击年度巅峰口碑与S级作品履历"
+  ],
+  "production_challenges": [
+    "65%不可外包工作量与 Q_min 88 对全员七维能力提出极限考验",
+    "64周超长周期与巨额定金对公司现金流抗压能力要求极高"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+}

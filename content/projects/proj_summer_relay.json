@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "proj_summer_relay",
+  "title": "夏日接力棒",
+  "source_type": "original",
+  "genre": "sports",
+  "scale": "movie",
+  "tier": "small",
+  "blueprint_id": "movie_standard",
+  "episode_count": 1,
+  "contract_budget": 140000000,
+  "duration_weeks": 36,
+  "target_quality": 76,
+  "deposit_rate_permille": 150,
+  "min_reputation": 50,
+  "allowed_cooperation": [
+    "committee"
+  ],
+  "logline": "田径强校最后一年夏天，四名接力队员在伤病与升学压力中完成最后一次交棒。",
+  "selling_points": [
+    "中小型剧场版试水之作，单集结构集中便于全员精细打磨",
+    "高口碑青春体育剧场版长尾票房与流媒体表现优异"
+  ],
+  "production_challenges": [
+    "剧场版 Q_min 高达 76，任何阶段短板都会拉低评级",
+    "冲刺镜头与夕阳跑道色彩统合对摄影要求极高"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": false,
+    "merchandise": true,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+}

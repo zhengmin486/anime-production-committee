@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "config_id": "opening_fixed_4_staff_v4",
+  "status": "m7_temp_verified_loop",
+  "rules": {
+    "team_size": 4,
+    "random_start": false,
+    "required_roles": ["监督", "演出"],
+    "actual_roles": ["监督", "演出", "作画", "美术"],
+    "ability_dimensions": 7
+  },
+  "initial_company_state": {
+    "opening_funds": 14000000,
+    "facility_level": 1,
+    "company_scale": "small_studio"
+  },
+  "members": [
+    {
+      "slot": 1,
+      "staff_id": "staff_ning_shiqing",
+      "name": "宁世清",
+      "role": "监督",
+      "card_path": "content/staff/ning_shiqing.json",
+      "composite_s": 70.08,
+      "weekly_salary_m7_temp": 225000,
+      "opening_duty": "项目总监督与企划/分镜把关（满足全规格监督准入，含 TV-大/剧场版-中）"
+    },
+    {
+      "slot": 2,
+      "staff_id": "staff_pei_yan",
+      "name": "裴砚",
+      "role": "演出",
+      "card_path": "content/staff/pei_yan.json",
+      "composite_s": 69.60,
+      "weekly_salary_m7_temp": 224000,
+      "opening_duty": "主力分镜演出与双开时短篇/OVA 备选监督（演出通道 S=69.60）"
+    },
+    {
+      "slot": 3,
+      "staff_id": "staff_tong_yiming",
+      "name": "童一鸣",
+      "role": "作画",
+      "card_path": "content/staff/tong_yiming.json",
+      "composite_s": 69.60,
+      "weekly_salary_m7_temp": 224000,
+      "opening_duty": "核心一原/总作监与动画检查主力（original_art 76 / animation 72）"
+    },
+    {
+      "slot": 4,
+      "staff_id": "staff_su_mian",
+      "name": "苏眠",
+      "role": "美术",
+      "card_path": "content/staff/su_mian.json",
+      "composite_s": 62.96,
+      "weekly_salary_m7_temp": 207000,
+      "opening_duty": "背景美术主责与色指定锚点，兼顾前期摄影协同（original_art 74 / photography 48）"
+    }
+  ],
+  "team_weaknesses": [
+    "声音维度（sound 最高 38）明显偏弱，声优配音、剧伴与混音阶段必须依赖临时招募（如程曦/宋弦）或外部供应商。",
+    "摄影维度（photography 最高 48）与统筹维度（coordination 最高 45）仅达中游，中后期多线并行或高规格合成需补招摄影/制作进行。"
+  ],
+  "first_project_verification": {
+    "recommended_opening_projects": ["proj_abyss_archive", "proj_alley_bakery"],
+    "sample_project_id": "proj_abyss_archive",
+    "scale_tier": "ova_small",
+    "duration_weeks": 14,
+    "total_work": 2700,
+    "non_outsourceable_work": 1180,
+    "contract_budget": 28000000,
+    "deposit_amount": 1400000,
+    "weekly_core_payroll": 880000,
+    "payroll_14w": 12320000,
+    "estimated_team_capacity_per_week": 92.01,
+    "estimated_14w_internal_capacity": 1288.14,
+    "internal_capacity_surplus_vs_non_outsourceable": 108.14,
+    "outsourced_or_temp_work": 1411.86,
+    "estimated_outsource_cost_at_4600_per_pt": 6494556,
+    "total_direct_cost": 18814556,
+    "net_cash_after_14w_contract_settlement": 23185444,
+    "tuning_note": "M7_TEMP: 薪资与外包单价均标记待 M7 模拟标定；开局现金 14.0M 足以覆盖 14 周核心工资与首作外包垫资。"
+  }
+}

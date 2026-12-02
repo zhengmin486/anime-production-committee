@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "proj_midnight_express_1999",
+  "title": "末班车1999",
+  "source_type": "original",
+  "genre": "scifi",
+  "scale": "ova",
+  "tier": "medium",
+  "blueprint_id": "ova_standard",
+  "episode_count": 2,
+  "contract_budget": 55000000,
+  "duration_weeks": 22,
+  "target_quality": 60,
+  "deposit_rate_permille": 50,
+  "min_reputation": 0,
+  "allowed_cooperation": [
+    "committee"
+  ],
+  "logline": "午夜十二点零七分准时停靠的环线地铁，搭载着在同一场大雨里失去时间的人们。",
+  "selling_points": [
+    "双集高密度悬疑科幻OVA，节奏紧凑无注水",
+    "车厢封闭空间演出张力强，适合话题口碑发酵"
+  ],
+  "production_challenges": [
+    "车厢金属反光与夜景合成工作量大",
+    "双集叙事伏笔密度高，前期分镜与脚本统筹容错率低"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": false,
+    "merchandise": false,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+}

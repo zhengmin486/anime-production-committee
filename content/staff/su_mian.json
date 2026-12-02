@@ -1,0 +1,99 @@
+{
+  "schema_version": 2,
+  "card_id": "character_card_staff_su_mian",
+  "status": "v4_7d_converted_m7_temp",
+  "source": {
+    "space": "Issue #186 原创补齐",
+    "document": "苏眠_美术设计",
+    "author": "Issue #186",
+    "url": "https://github.com/zhengmin486/anime-production-committee/issues/186"
+  },
+  "staff": {
+    "id": "staff_su_mian",
+    "name": "苏眠",
+    "role": "美术",
+    "employment": "core",
+    "abilities": {
+      "planning": 38,
+      "direction": 42,
+      "original_art": 74,
+      "animation": 32,
+      "photography": 48,
+      "sound": 18,
+      "coordination": 44
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 54,
+      "direction": 58,
+      "original_art": 88,
+      "animation": 46,
+      "photography": 66,
+      "sound": 30,
+      "coordination": 60
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "slow_polish",
+    "weekly_salary": 207000,
+    "signing_fee": 296000,
+    "fatigue": 0,
+    "morale": 65,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "dispatch_ability": "",
+    "dispatch_until_week": 0,
+    "release_after_week": null,
+    "rest_until_week": 0
+  },
+  "contract_injection_ready": true,
+  "pending_fields": [],
+  "character_content": {
+    "age": 29,
+    "gender": "女",
+    "one_line": "光影和旧建筑的色调一上手就稳，但色指定表没定死前绝不交稿。",
+    "bio": "美术学院建筑环境设计系毕业，早年在外包背景公司画了四年赛璐珞风实景背景，后来担任两部日常系剧集的美术监督。擅长用低饱和冷暖对比拉出季节感和生活气息，能把摄影合成前的色彩基准提前锁死。",
+    "personality": [
+      "随身带一小本手涂色卡，看到天色变化会停下来记色号。",
+      "平时说话轻声慢气，但背景透视或色指定出错时会直接把色板推回去重调。"
+    ],
+    "quote": "光的方向先定下来，后面的画才不会散。",
+    "visual": "29 岁女性，亚麻色短发别着银色发夹，米白工装衬衫袖口常沾水彩颜料；标志小物件是手涂色卡本。"
+  },
+  "content_proposals": {
+    "talent_type_source": "slow_polish 慢工出细活",
+    "potential_clues": [
+      "长期参与美术视觉核心工作项后，摄影合成与演出协同判断会同步提升。",
+      "在工期极度紧张的赶工周里容易因反复微调色板而累积疲劳。"
+    ],
+    "traits": [
+      {
+        "id": "palette_anchor",
+        "name": "色指定锚点",
+        "proposal": "主责美术视觉类工作项时，阶段质量下限更稳，减少后续摄影合成返工。",
+        "status": "content_proposal"
+      }
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP: 按 DEC-STAFF-011 七维基线新建；薪资为临时标定值",
+    "composite_s": 62.96
+  }
+}

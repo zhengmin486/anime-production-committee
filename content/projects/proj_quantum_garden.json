@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "proj_quantum_garden",
+  "title": "量子花园的回声",
+  "source_type": "original",
+  "genre": "scifi",
+  "scale": "short",
+  "tier": "medium",
+  "blueprint_id": "short_high_spec",
+  "episode_count": 6,
+  "contract_budget": 121000000,
+  "duration_weeks": 50,
+  "target_quality": 62,
+  "deposit_rate_permille": 60,
+  "min_reputation": 15,
+  "allowed_cooperation": [
+    "committee"
+  ],
+  "logline": "在记忆可被种植成植物的未来都市，失忆的园艺师照料着一座濒危记忆温室。",
+  "selling_points": [
+    "六集高概念科幻短篇，美术与配乐辨识度极高",
+    "原创委员会纯分成路线，海外发行估值高"
+  ],
+  "production_challenges": [
+    "植物异变与光影色彩转换需要美术与摄影深度绑定",
+    "原创世界观在前两集需要强脚本建立观众代入感"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": false,
+    "merchandise": true,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+}

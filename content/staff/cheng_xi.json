@@ -1,7 +1,7 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "card_id": "character_card_staff_cheng_xi",
-  "status": "content_proposal_for_review",
+  "status": "v4_7d_converted_m7_temp",
   "source": {
     "space": "共享资料库",
     "document": "程曦_定稿",
@@ -16,63 +16,55 @@
     "abilities": {
       "planning": 15,
       "direction": 15,
-      "drawing": 15,
+      "original_art": 15,
       "animation": 15,
-      "management": 15,
-      "postproduction": 15
+      "photography": 15,
+      "sound": 60,
+      "coordination": 15
     },
     "experience": {
       "planning": 0,
       "direction": 0,
-      "drawing": 0,
+      "original_art": 0,
       "animation": 0,
-      "management": 0,
-      "postproduction": 0
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
     },
     "potential": {
       "planning": 30,
       "direction": 30,
-      "drawing": 30,
+      "original_art": 30,
       "animation": 30,
-      "management": 30,
-      "postproduction": 30
+      "photography": 30,
+      "sound": 84,
+      "coordination": 30
     },
     "revealed_potential": {
       "planning": false,
       "direction": false,
-      "drawing": false,
+      "original_art": false,
       "animation": false,
-      "management": false,
-      "postproduction": false
+      "photography": false,
+      "sound": false,
+      "coordination": false
     },
-    "talent_type": "ordinary",
-    "weekly_salary": null,
-    "signing_fee": null,
+    "talent_type": "team_smooth",
+    "weekly_salary": 183000,
+    "signing_fee": 150000,
     "fatigue": 0,
     "morale": 60,
     "departure_warning": false,
     "assignment_work_id": null,
     "last_participation": null,
-    "temporary_contract": null
+    "temporary_contract": null,
+    "dispatch_ability": "",
+    "dispatch_until_week": 0,
+    "release_after_week": null,
+    "rest_until_week": 0
   },
-  "contract_injection_ready": false,
-  "pending_fields": [
-    {
-      "field": "staff.weekly_salary",
-      "current": null,
-      "reason": "不采用 20000 + 主能力×300 的占位推导。需先确定能力综合值 S 的口径，再套用数值目录的薪酬曲线统一计算。V4 要求该字段为正整数，补齐前不可注入。"
-    },
-    {
-      "field": "staff.signing_fee",
-      "current": null,
-      "reason": "能力总和×1000 同属占位推导，与薪酬曲线尚未统一，不视为正式数值。V4 要求该字段为整数，补齐前不可注入。"
-    },
-    {
-      "field": "staff.talent_type",
-      "current": "ordinary",
-      "reason": "保留内容提案原始值。原文天赋属于旧枚举，与 V4 八类天赋不等价；不为通过 Schema 检查强行映射，等系统负责人决定新增枚举或另行解释。"
-    }
-  ],
+  "contract_injection_ready": true,
+  "pending_fields": [],
   "character_content": {
     "age": 22,
     "gender": "女",
@@ -123,7 +115,7 @@
     "secondary_strength": "声优：强——声音亮，现场表现力强，情绪给得快；前期紧张。V4 六能力无对应键，不写入存档。"
   },
   "tuning": {
-    "status": "[PLACEHOLDER] 待系统负责人标定",
+    "status": "M7_TEMP: 已按 DEC-STAFF-011 转换为七维能力与 V4 完整字段；薪资为临时标定值",
     "ability_key_policy": "存档键固定使用 V4 六字段 planning/direction/drawing/animation/management/postproduction；中文能力名仅作界面显示，不作为存档键。",
     "ability_basis": "候选值沿用已定口径：强主能力 76、其他强 72、中 38~45、弱 15。这是人为映射，不是职业能力分布标定结果，仅作为候选保留，不采用旧版数值。",
     "potential_basis": "潜力只表示成长方向合理，遵循成长系统定义：是成长上限/输入，不是入职即兑现的第二套能力；当前能力不变，revealed_potential 全部保持 false。",
@@ -150,6 +142,8 @@
       ],
       "unit": "沿用数值目录定义，本卡不另行假定单位"
     },
-    "initial_state": "经验 0、疲劳 0、士气 60、潜力未揭示、无项目归属；作为招聘候选/新入职初始快照。"
+    "initial_state": "经验 0、疲劳 0、士气 60、潜力未揭示、无项目归属；作为招聘候选/新入职初始快照。",
+    "composite_s": 42.0,
+    "talent_type_mapped_from": "ordinary"
   }
 }

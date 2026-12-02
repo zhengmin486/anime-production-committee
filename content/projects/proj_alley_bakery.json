@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "proj_alley_bakery",
+  "title": "旧街面包房的星期三",
+  "source_type": "light_novel",
+  "genre": "daily",
+  "scale": "short",
+  "tier": "small",
+  "blueprint_id": "short_standard",
+  "episode_count": 4,
+  "contract_budget": 83000000,
+  "duration_weeks": 46,
+  "target_quality": 58,
+  "deposit_rate_permille": 60,
+  "min_reputation": 0,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "每逢周三只在深夜营业的面包房，为加班族与失眠者烤制记忆里的味道。",
+  "selling_points": [
+    "四集短篇低门槛高完成度，适合小团队精细打磨",
+    "美食与暖色调治愈画面极易在短视频平台破圈"
+  ],
+  "production_challenges": [
+    "食物作画与蒸汽质感摄影合成需要精细色指定",
+    "短篇单集容量有限，需精简轻小说内心独白"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": false,
+    "overseas": false
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+}
