@@ -1541,20 +1541,24 @@ function setAnimationQuality(state, workId, value) {
   return state
 }
 
-test('事件内容：运行时不硬编码，内嵌目录 8 张卡且校验通过', () => {
+test('事件内容：运行时不硬编码，内嵌目录 12 张卡且校验通过', () => {
   const info = ok('event_catalog_info', {})
   assert.equal(info.ok, true)
-  assert.equal(info.count, 8)
+  assert.equal(info.count, 12)
   assert.deepEqual(info.issues, [])
   assert.deepEqual(info.ids, [
     'animator_exhaustion',
     'committee_channel_request',
     'director_illness',
     'key_cut_rework',
+    'key_material_late',
     'schedule_slip',
     'station_visit',
     'storyboard_spark',
-    'supplier_dunning'
+    'supplier_delay',
+    'supplier_dunning',
+    'version_handover_error',
+    'voice_actor_schedule_conflict'
   ])
 })
 
