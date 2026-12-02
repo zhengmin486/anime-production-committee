@@ -632,9 +632,10 @@
       "INV-25",
       "INV-27",
       "INV-29",
-      "INV-30"
+      "INV-30",
+      "INV-31"
     ],
-    "declared_total": 30,
+    "declared_total": 31,
     "source": "packages/game-core/src/v4/runtime.cpp"
   },
   "ledger": {
@@ -1873,8 +1874,11 @@
       "is_gate",
       "key",
       "outsourceable",
+      "polish_weeks",
+      "polish_work_done",
       "quality",
       "quality_weight_permille",
+      "secondary_ability",
       "work_done",
       "work_total"
     ],
@@ -1910,8 +1914,11 @@
       "is_gate",
       "key",
       "outsourceable",
+      "polish_weeks",
+      "polish_work_done",
       "quality",
       "quality_weight_permille",
+      "secondary_ability",
       "work_done",
       "work_total"
     ],

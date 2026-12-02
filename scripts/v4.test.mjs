@@ -39,14 +39,14 @@ const tiny = {
   scale: 'short',
   episode_count: 1,
   work_unit: 'centi_staff_week',
-  common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
+  common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
   episode: [
-    { key: 'script', stage: 'content_design', name: '脚本', ability: 'planning', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 140 },
-    { key: 'storyboard', stage: 'storyboard_key_animation', name: '分镜', ability: 'direction', work_total: 100, deliver_at: 1000, deps: ['script'], quality_weight_permille: 140 },
-    { key: 'inbetween', stage: 'animation', name: '动画', ability: 'animation', work_total: 100, deliver_at: 1000, deps: ['storyboard'], outsourceable: true, quality_weight_permille: 140 },
-    { key: 'background', stage: 'art_visual', name: '背景', ability: 'drawing', work_total: 100, deliver_at: 1000, deps: ['storyboard'], quality_weight_permille: 140 },
-    { key: 'composite', stage: 'photography_editing', name: '摄影', ability: 'postproduction', work_total: 100, deliver_at: 1000, deps: ['inbetween', 'background'], quality_weight_permille: 140 },
-    { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'postproduction', work_total: 100, deliver_at: 1000, is_gate: true, deps: ['composite'], quality_weight_permille: 100 }
+    { key: 'script', stage: 'content_design', name: '脚本', ability: 'planning', secondary_ability: 'direction', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 140 },
+    { key: 'storyboard', stage: 'storyboard_key_animation', name: '分镜', ability: 'direction', secondary_ability: 'planning', work_total: 100, deliver_at: 1000, deps: ['script'], quality_weight_permille: 140 },
+    { key: 'inbetween', stage: 'animation', name: '动画', ability: 'animation', secondary_ability: 'original_art', work_total: 100, deliver_at: 1000, deps: ['storyboard'], outsourceable: true, quality_weight_permille: 140 },
+    { key: 'background', stage: 'art_visual', name: '背景', ability: 'drawing', secondary_ability: 'photography', work_total: 100, deliver_at: 1000, deps: ['storyboard'], quality_weight_permille: 140 },
+    { key: 'composite', stage: 'photography_editing', name: '摄影', ability: 'postproduction', secondary_ability: 'original_art', work_total: 100, deliver_at: 1000, deps: ['inbetween', 'background'], quality_weight_permille: 140 },
+    { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'postproduction', secondary_ability: 'sound', work_total: 100, deliver_at: 1000, is_gate: true, deps: ['composite'], quality_weight_permille: 100 }
   ]
 }
 
@@ -831,7 +831,7 @@ test('门槛优先级高于质量取向（回归：已过门槛的项不得吸�
   const big = {
     ...tiny,
     id: 'test_gate_priority',
-    common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', work_total: 1000, deliver_at: 150, deps: [], quality_weight_permille: 200 }]
+    common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction', work_total: 1000, deliver_at: 150, deps: [], quality_weight_permille: 200 }]
   }
   for (const focus of ['quality', 'schedule', 'cost']) {
     let state = ok('initialize', { seed: 7 }).state
@@ -1201,7 +1201,7 @@ function singleItemBlueprint(workTotal, overrides = {}) {
   return {
     ...tiny,
     id: `single_${workTotal}`,
-    common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', work_total: workTotal, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
+    common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction', work_total: workTotal, deliver_at: 1000, deps: [], quality_weight_permille: 200 }],
     ...overrides
   }
 }
@@ -3868,7 +3868,8 @@ test('sign_outsourcing：产能是供应商级共享池，排满后拒绝', () =
   const work = state.works[0]
   const art = work.episodes[0].stages.find((stage) => stage.key === 'art_visual')
   art.items.push({
-    id: 'work_01.ep01.background_b', key: 'background_b', ability: 'original_art', work_total: 100, work_done: 0,
+    id: 'work_01.ep01.background_b', key: 'background_b', ability: 'original_art', secondary_ability: 'photography',
+    polish_work_done: 0, polish_weeks: 0, work_total: 100, work_done: 0,
     deliver_at: 1000, deps: ['work_01.ep01.storyboard'], is_gate: false, outsourceable: true,
     quality_weight_permille: 0, core_aesthetic: false,
     in_house_points: 0, in_house_ability_centi_sum: 0, external_points: 0,
@@ -5621,6 +5622,7 @@ test('INV-27 监督执行产能五折，与普通成员同条件产量精确为 
     for (const ability of Object.keys(member.potential)) member.potential[ability] = 60
     const blueprint = singleItemBlueprint(1000)
     blueprint.common[0].ability = 'direction'
+    blueprint.common[0].secondary_ability = 'planning'
     state = ok('instantiate_work', {
       state, blueprint, work_id: 'work_01', duration_weeks: 26
     }).state
@@ -7886,4 +7888,78 @@ test('设施扩建：升级不打断项目，新维护费从下次周结算起�
   assert.equal(blocked.error.code, 'CAPACITY_EXCEEDED')
   assert.equal('state' in blocked, false)
   assert.equal(ok('hash_state', { state: overCapacity }).hash, before)
+})
+
+// ==================== M0 §14.20：WorkItem 主辅能力与 polish（#171） ====================
+
+const SEVEN_ABILITIES = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination']
+
+test('WorkItem 主辅能力与 polish：蓝图实例化后写入七维字段且通过 INV-31', () => {
+  const state = ok('initialize', { seed: 7 }).state
+  const blueprint = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
+  const created = ok('instantiate_work', { state, blueprint, work_id: 'work_secondary', duration_weeks: 52 })
+  const work = created.state.works.find((entry) => entry.id === 'work_secondary')
+  const items = [
+    ...work.common.items,
+    ...work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items)),
+  ]
+  for (const item of items) {
+    if (item.secondary_ability !== null) {
+      assert.ok(SEVEN_ABILITIES.includes(item.secondary_ability), `${item.key} 辅能力必须是七维`)
+      assert.notEqual(item.secondary_ability, item.ability)
+    }
+    assert.equal(item.polish_work_done, 0)
+    assert.equal(item.polish_weeks, 0)
+  }
+  assert.equal(items.find((item) => item.key === 'character_design').secondary_ability, 'animation')
+  assert.equal(items.find((item) => item.key === 'inbetween').secondary_ability, 'original_art')
+  assert.equal(items.find((item) => item.key === 'delivery_master').secondary_ability, 'sound')
+  assert.deepEqual(ok('validate_state', { state: created.state }), { valid: true })
+})
+
+test('INV-31：辅能力非法、等于主能力或 polish 未完成时非零都被拒绝', () => {
+  const base = ok('instantiate_work', {
+    state: ok('initialize', { seed: 7 }).state,
+    blueprint: JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8')),
+    work_id: 'work_inv31',
+    duration_weeks: 52,
+  }).state
+
+  const expectInvalid = (mutate, pattern) => {
+    const state = structuredClone(base)
+    mutate(state)
+    const result = call('validate_state', { state })
+    assert.equal(result.error?.code, 'INVALID_STATE')
+    assert.match(result.error.message, pattern)
+  }
+
+  expectInvalid((state) => {
+    const item = state.works[0].common.items[0]
+    item.secondary_ability = item.ability
+  }, /辅能力不得等于主能力/)
+
+  expectInvalid((state) => {
+    const item = state.works[0].common.items[0]
+    item.secondary_ability = 'drawing'
+  }, /secondary_ability 非法/)
+
+  expectInvalid((state) => {
+    const item = state.works[0].common.items[0]
+    item.polish_work_done = 1
+  }, /polish 必须为 0/)
+
+  expectInvalid((state) => {
+    const item = state.works[0].common.items[0]
+    item.polish_weeks = -1
+  }, /polish 字段不能为负/)
+})
+
+test('新蓝图必须显式声明 secondary_ability，缺失字段被拒绝', () => {
+  const state = ok('initialize', { seed: 7 }).state
+  const blueprint = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
+  delete blueprint.common[0].secondary_ability
+  const created = call('instantiate_work', { state, blueprint, work_id: 'work_missing', duration_weeks: 52 })
+  assert.equal(created.error?.code, 'INVALID_INPUT')
+  assert.match(created.error.message, /secondary_ability/)
+  assert.equal('state' in created, false)
 })

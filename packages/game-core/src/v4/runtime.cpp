@@ -286,6 +286,16 @@ bool instantiate(const Json& blueprint, const std::string& work_id, int opened_w
         }
         item.id = work_id + ".common." + item.key;
         item.ability = migrate_blueprint_ability(item.key, raw.value("ability", std::string{}));
+        // M0 §14.20：新蓝图必须显式声明主辅能力（无合理辅助时为 null）。
+        if (!raw.contains("secondary_ability")) {
+            error = "common 项缺少 secondary_ability: " + item.key;
+            return false;
+        }
+        if (raw.at("secondary_ability").is_string()) {
+            item.secondary_ability = raw.at("secondary_ability").get<std::string>();
+        }
+        item.polish_work_done = raw.value("polish_work_done", 0);
+        item.polish_weeks = raw.value("polish_weeks", 0);
         item.work_total = raw.value("work_total", 0);
         item.deliver_at = raw.value("deliver_at", 1000);
         item.outsourceable = raw.value("outsourceable", false);
@@ -324,6 +334,15 @@ bool instantiate(const Json& blueprint, const std::string& work_id, int opened_w
             }
             item.id = work_id + "." + prefix + item.key;
             item.ability = migrate_blueprint_ability(item.key, raw.value("ability", std::string{}));
+            if (!raw.contains("secondary_ability")) {
+                error = "episode 项缺少 secondary_ability: " + item.key;
+                return false;
+            }
+            if (raw.at("secondary_ability").is_string()) {
+                item.secondary_ability = raw.at("secondary_ability").get<std::string>();
+            }
+            item.polish_work_done = raw.value("polish_work_done", 0);
+            item.polish_weeks = raw.value("polish_weeks", 0);
             item.work_total = raw.value("work_total", 0);
             item.deliver_at = raw.value("deliver_at", 1000);
             item.is_gate = raw.value("is_gate", false);
@@ -506,16 +525,24 @@ GameState decode_state(const Json& request) {
         }
     }
     const auto require_item = [&require](const Json& item) {
-        for (const char* key : {"id", "key", "ability", "work_total", "work_done", "deliver_at", "deps",
+        for (const char* key : {"id", "key", "ability", "secondary_ability", "polish_work_done", "polish_weeks",
+                                "work_total", "work_done", "deliver_at", "deps",
                                 "is_gate", "outsourceable", "quality_weight_permille", "core_aesthetic",
                                 "in_house_points", "in_house_ability_centi_sum", "external_points",
                                 "external_quality_milli_sum", "external_min_quality", "quality", "contributors"}) {
             require(item, key, "item");
         }
+        if (!item.at("secondary_ability").is_null() && !item.at("secondary_ability").is_string()) {
+            throw Json::type_error::create(302, "item.secondary_ability 必须是字符串或 null", nullptr);
+        }
+        if (!item.at("polish_work_done").is_number_integer() || !item.at("polish_weeks").is_number_integer()) {
+            throw Json::type_error::create(302, "item.polish_work_done/polish_weeks 必须是整数", nullptr);
+        }
         for (const char* key : {"id", "key", "ability"}) {
             if (!item.at(key).is_string()) throw Json::type_error::create(302, "item." + std::string(key) + " 必须是字符串", nullptr);
         }
-        for (const char* key : {"work_total", "work_done", "deliver_at", "quality_weight_permille", "in_house_points",
+        for (const char* key : {"polish_work_done", "polish_weeks", "work_total", "work_done", "deliver_at",
+                                "quality_weight_permille", "in_house_points",
                                 "in_house_ability_centi_sum", "external_points", "external_quality_milli_sum",
                                 "external_min_quality"}) {
             if (!item.at(key).is_number_integer()) throw Json::type_error::create(302, "item." + std::string(key) + " 必须是整数", nullptr);
@@ -2866,6 +2893,20 @@ std::vector<std::string> validate(const GameState& state) {
             claim_id(item.id, "item");
             if (!item_ids.insert(item.id).second) error("INV-02 工作项 id 重复: " + item.id);
             if (ability_index(item.ability) < 0) error("INV-01 工作项 ability 非法: " + item.id);
+            if (item.secondary_ability) {
+                bool formal = false;
+                for (const char* name : kAbilities) {
+                    if (*item.secondary_ability == name) formal = true;
+                }
+                if (!formal) error("INV-31 工作项 secondary_ability 非法: " + item.id);
+                else if (*item.secondary_ability == item.ability) error("INV-31 工作项辅能力不得等于主能力: " + item.id);
+            }
+            if (item.polish_work_done < 0 || item.polish_weeks < 0) {
+                error("INV-31 polish 字段不能为负: " + item.id);
+            }
+            if (item.work_done < item.work_total && (item.polish_work_done != 0 || item.polish_weeks != 0)) {
+                error("INV-31 未完成工作项的 polish 必须为 0: " + item.id);
+            }
             if (item.work_total <= 0) error("INV-03 work_total 必须为正: " + item.id);
             if (item.work_done < 0 || item.work_done > item.work_total) error("INV-03 work_done 越界: " + item.id);
             if (item.deliver_at < 1 || item.deliver_at > 1000) error("INV-03 deliver_at 越界: " + item.id);

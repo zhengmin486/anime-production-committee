@@ -683,6 +683,7 @@ npm run test:v4 && npm run audit:v4
 | `items[].quality` | advance_week 与事件效果 | 领域 helper | P1-G2 已裁决方案 B；六维取值 0..105 |
 | `items[].outsourceable/quality_weight_permille/core_aesthetic` | 蓝图实例化 | 唯一 | 随 Project 持久化；INV-30 校验权重 |
 | `items[].in_house_*/external_*` 贡献账本 | advance_week 的社内、临时与供应商生产 | 多写累加 | DEC-QUALITY-002；返工不回滚历史贡献 |
+| `items[].secondary_ability/polish_*` | 蓝图实例化、打磨流程（后续） | 唯一/累加 | INV-31；主辅字段随蓝图冻结，polish 未完成时为 0 |
 | `items[].contributors` | advance_week | 唯一 | INV-12 |
 
 ### 10.5 Finance
