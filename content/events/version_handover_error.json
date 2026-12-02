@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "version_handover_error",
+  "name": "版本交接错版",
+  "category": "quality",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "handover",
+  "stages": [
+    "storyboard_key_animation",
+    "animation"
+  ],
+  "priority": 28,
+  "cooldown_weeks": 8,
+  "once_per_project": false,
+  "trigger": {
+    "metric": "work_quality",
+    "op": ">=",
+    "threshold": 62
+  },
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "description": "外包回稿沿用了旧版设定，进入检查才发现镜头与新版分镜不一致。",
+  "foreshadow": "检查师反馈某段镜头的角色服装与最新设定不一致。",
+  "options": [
+    {
+      "id": "rework",
+      "kind": "outsource",
+      "label": "退回外包按新版返修",
+      "cost": 240000,
+      "risk_hint": "交付延期，质量回稳",
+      "effects": [
+        {
+          "scope": "project",
+          "target": "work_done",
+          "value": -70
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "storyboard_key_animation",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "patch_inhouse",
+      "kind": "abandon",
+      "label": "社内局部修补遮掩",
+      "cost": 0,
+      "risk_hint": "关键镜头质量下降",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "storyboard_key_animation",
+          "value": -2
+        },
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 4
+        }
+      ]
+    }
+  ]
+}

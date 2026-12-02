@@ -1,0 +1,71 @@
+name: content assets check
+
+# Issue #186 首发内容资产门禁：人物卡、简历/事件/企划模板库、事件卡、
+# 通用企划基准模板与固定开局配置的六类全量校验，以及模板坐标生成的可复现测试。
+# 依据 docs/status/CONTENT_ASSET_INVENTORY_ISSUE186.md 与 scripts/validate-content-assets.mjs。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "content/staff/**"
+      - "content/events/**"
+      - "content/projects/**"
+      - "content/templates/**"
+      - "content/opening/**"
+      - "scripts/lib/recruit-oracle.mjs"
+      - "scripts/lib/market-oracle.mjs"
+      - "scripts/lib/event-template-oracle.mjs"
+      - "scripts/lib/event-schema.mjs"
+      - "scripts/lib/event-content.mjs"
+      - "scripts/validate-content-assets.mjs"
+      - "scripts/content-assets.test.mjs"
+      - "docs/blueprints/**"
+      - "package.json"
+      - ".github/workflows/content-assets.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "content/staff/**"
+      - "content/events/**"
+      - "content/projects/**"
+      - "content/templates/**"
+      - "content/opening/**"
+      - "scripts/lib/recruit-oracle.mjs"
+      - "scripts/lib/market-oracle.mjs"
+      - "scripts/lib/event-template-oracle.mjs"
+      - "scripts/lib/event-schema.mjs"
+      - "scripts/lib/event-content.mjs"
+      - "scripts/validate-content-assets.mjs"
+      - "scripts/content-assets.test.mjs"
+      - "docs/blueprints/**"
+      - "package.json"
+      - ".github/workflows/content-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  content-assets:
+    name: 首发内容资产全量校验
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate all six content asset categories
+        run: npm run validate:content-assets
+      - name: Run template generation reproducibility tests
+        run: npm run test:content-assets
+      - name: Validate event content schema
+        run: npm run validate:content
+      - name: Validate all production blueprints
+        run: |
+          for f in docs/blueprints/*.blueprint.json; do
+            node scripts/validate-blueprint.mjs "$f"
+          done
