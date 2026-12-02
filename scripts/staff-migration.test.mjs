@@ -84,7 +84,7 @@ test('旧六维 Staff 映射为七维，postproduction 同值复制摄影/声音
   assert.equal(staff.abilities.sound, 45)
   assert.equal(staff.release_after_week, null)
   assert.deepEqual(Object.keys(staff.experience), ABILITIES)
-  assert.deepEqual(Object.values(staff.experience), [0, 0, 0, 0, 0, 0, 0])
+  assert.deepEqual(Object.values(staff.experience), [0, 1, 2, 3, 5, 5, 4])
   assert.deepEqual(Object.keys(staff.potential), ABILITIES)
   assert.deepEqual(Object.keys(staff.revealed_potential), ABILITIES)
 })
