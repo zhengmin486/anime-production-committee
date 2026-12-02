@@ -55,7 +55,22 @@ const oldState = () => ({
     episodes: [],
     contributor_snapshots: [{ id: 'staff_01', name: 'x', role: 'director', abilities: six(40) }],
   }],
-  archive: { works: [{ id: 'archive_01', team: [{ id: 'staff_01', name: 'x', role: 'director', abilities: six(40) }] }] },
+  archive: {
+    works: [{ id: 'archive_01', team: [{ id: 'staff_01', name: 'x', role: 'director', abilities: six(40) }] }],
+    company_result: {
+      team: {
+        core_members: [{
+          id: 'staff_01', name: 'x', role: 'director', abilities: six(40), experience: six(0),
+          revealed_potential: {
+            planning: false, direction: false, drawing: false,
+            animation: false, management: false, postproduction: false,
+          },
+          maxed_dimensions: ['drawing', 'postproduction'],
+        }],
+      },
+      best_work: { team: [{ id: 'staff_01', name: 'x', role: 'director', abilities: six(40) }] },
+    },
+  },
 })
 
 test('旧六维 Staff 映射为七维，postproduction 同值复制摄影/声音', () => {
@@ -85,6 +100,12 @@ test('招聘池、临时候选、在制快照与 Archive 团队同步迁移', ()
   assert.deepEqual(Object.keys(state.temporary_candidates[0].staff.experience), ABILITIES)
   assert.deepEqual(Object.keys(state.works[0].contributor_snapshots[0].abilities), ABILITIES)
   assert.deepEqual(Object.keys(state.archive.works[0].team[0].abilities), ABILITIES)
+  const coreMember = state.archive.company_result.team.core_members[0]
+  assert.deepEqual(Object.keys(coreMember.abilities), ABILITIES)
+  assert.deepEqual(Object.keys(coreMember.experience), ABILITIES)
+  assert.deepEqual(Object.keys(coreMember.revealed_potential), ABILITIES)
+  assert.deepEqual(coreMember.maxed_dimensions, ['original_art', 'photography', 'sound'])
+  assert.deepEqual(Object.keys(state.archive.company_result.best_work.team[0].abilities), ABILITIES)
   assert.deepEqual(result.errors, [])
 })
 
@@ -144,6 +165,8 @@ test('INV-31 覆盖在制贡献快照、Archive 团队快照及旧键残留', ()
   const cases = [
     (state) => { delete state.works[0].contributor_snapshots[0].abilities.sound },
     (state) => { delete state.archive.works[0].team[0].abilities.photography },
+    (state) => { delete state.archive.company_result.team.core_members[0].experience.sound },
+    (state) => { state.archive.company_result.team.core_members[0].maxed_dimensions.push('postproduction') },
     (state) => { state.staff[0].revealed_potential.drawing = false },
     (state) => { state.staff[0].abilities.legacy_alias = 10 },
     (state) => { state.staff[0].revealed_potential.sound = 'false' },
