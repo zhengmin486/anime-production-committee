@@ -19,6 +19,12 @@
 #include "apc/v4/event.hpp"
 #include "apc/v4/kernel.hpp"
 
+// 伙伴名册由 scripts/build-partner-catalog.mjs 从 content/partners/*.json 生成，
+// 定义在 partner_catalog_generated.cpp，故此处按外部符号声明（不能放进匿名命名空间）。
+namespace apc::v4::partner {
+const char* embedded_partners();
+}  // namespace apc::v4::partner
+
 namespace apc::v4 {
 namespace {
 
@@ -1086,51 +1092,233 @@ constexpr int kExpiryMin = 1;                 // [PLACEHOLDER] STATUS-49 确认�
 constexpr int kExpiryMax = 3;
 constexpr int kLockWeeks = 2;                 // Q4 冻结：W/W+1 有效，W+2 开局失效
 constexpr int kDepositRegularPermille = 50;   // 非矩阵企划的既有普通定金
-constexpr int kDepositIpPermille = 100;       // 非矩阵 IP 访问题材的既有定金
-constexpr int kDepositTvSmallPermille = 55;   // DEC-PROD-006：TV-小 5.5%
-constexpr int kFixtureExpiresWeek = 3;        // [PLACEHOLDER] fixture 目录到期周，待 #59 标定
+constexpr int kDepositIpPermille = 100;      // 非矩阵 IP 访问题材的既有定金
+constexpr int kFixtureExpiresWeek = 3;       // [PLACEHOLDER] fixture 目录到期周，待 #59 标定
 // #146：外部提案槽每周生成概率 [PLACEHOLDER]（待 #59/M7 标定）；purpose 见 purpose_proposal_gen。
 constexpr int kProposalChancePercent = 40;
+// issue #6 A（R1）：竞品席位与挤压强度。全部 [M7_TEMP]，只影响"能否立即承接"，不动预算。
+constexpr int kMarketReputationCeiling = 120;        // 随机企划门槛上界（DEC-MARKET-001 同源）
+constexpr int kCompetitorSeats = 2;                  // 每轮最多 2 家竞品
+constexpr int kCompetitorSeatChancePercent = 65;     // 单个席位本季出场的概率
+constexpr int kCompetitorPressureBasePermille = 200;  // 挤压强度基线（‰）
+constexpr int kCompetitorPressureStepPermille = 100;  // 强度步长 → 200/300/400/500‰
+constexpr int kCompetitorPressureVariants = 4;
+constexpr int kReputationSqueezeDivisor = 100;        // ‰ → 声望点（2..5 点/轮）
+constexpr int kCompetitorNameCount = 6;
+
+const char* const kCompetitorNames[kCompetitorNameCount] = {
+    "夜航星工作室", "白栎动画工房", "南十字映像社", "赤松工作室", "石阶动画", "潮騒企画",
+};
 
 const char* const kOfferGenres[6] = {"action", "fantasy", "scifi", "daily", "idol", "sports"};
-// 非 TV 蓝图尚未注册；生成器暂只产出可立项的 TV 企划，规模词表仍保留给其他来源。
-const char* const kGeneratedOfferScales[1] = {"tv"};
+
+// DEC-PROD-006 4×3 矩阵（随机企划候选行）。集数/工期/制作费/Q_min/定金档为矩阵锚点，
+// 工作量口径不在此重复，统一由已注册蓝图推导（blueprint_work_metrics）。
+// [M7_TEMP] 候选行等概率抽取；TV-大与剧场版尚无蓝图，故不进入候选池。
+struct ScaleSpec {
+    const char* cell;
+    const char* scale;
+    const char* size;
+    int episodes;
+    int weeks;
+    std::int64_t budget;
+    int target_quality;
+    int deposit_rate_permille;
+    const char* blueprint_id;
+};
+
+constexpr ScaleSpec kScaleSpecs[] = {
+    {"ova_small", "ova", "small", 1, 14, 28000000, 55, 50, "ova_small"},
+    {"ova_medium", "ova", "medium", 2, 22, 55000000, 60, 50, "ova_medium"},
+    {"ova_large", "ova", "large", 3, 30, 84000000, 68, 50, "ova_large"},
+    {"short_small", "short", "small", 4, 46, 83000000, 58, 60, "short_small"},
+    {"short_medium", "short", "medium", 6, 50, 121000000, 62, 60, "short_medium"},
+    {"short_large", "short", "large", 8, 52, 163000000, 65, 70, "short_large"},
+    {"tv_small", "tv", "small", 10, 52, 170000000, 65, 55, "tv_standard"},
+    {"tv_medium", "tv", "medium", 12, 52, 200000000, 68, 100, "tv_medium"},
+};
+constexpr int kScaleSpecCount = static_cast<int>(sizeof(kScaleSpecs) / sizeof(kScaleSpecs[0]));
+
+// DEC-MARKET-003 坐标微扰范围（±8% / ±10% / ±2 周）与两项写入前硬校验。
+constexpr int kWorkPctBound = 8;
+constexpr int kBudgetPctBound = 10;
+constexpr int kWeeksDeltaBound = 2;
+constexpr int kScaleMinPermille = 1000 - kWorkPctBound * 10;   // 920
+constexpr int kScaleMaxPermille = 1000 + kWorkPctBound * 10;   // 1080
+// [M7_TEMP] 阶段参考编制满载产能：开局 4 人参考编制 92.01 点/周
+// （content/opening/starting_team.json estimated_team_capacity_per_week），按核心编制槽位线性放大。
+// DEC-MARKET-003 明确禁止把开局值当作全游戏固定常数，因此它随 facility 槽位变化。
+constexpr std::int64_t kOpeningCapacityCentiPerWeek = 9201;    // 厘点/周（1 点 = 100 厘点）
+constexpr int kOpeningCoreSlots = 4;
+constexpr int kCapacityBufferPermille = 900;                   // 产能可达缓冲 0.90
+constexpr std::int64_t kCostInternalYenPerPoint = 3000;        // 0.30 万元/点（不可外包）
+constexpr std::int64_t kCostOutsourceYenPerPoint = 4600;       // 0.46 万元/点（可外包）
+constexpr std::int64_t kGrossMarginPermille = 800;             // 毛利率 ≥20% ⇒ 制作费 ≥ 成本/0.8
+constexpr std::int64_t kBudgetRoundYen = 10000;                // 制作费落到万元粒度
+constexpr int kIpVisitChancePercent = 15;                      // [M7_TEMP] IP 上门出现率，待 M7 标定
+
+std::int64_t capacity_centiper_week(int core_slots) {
+    return kOpeningCapacityCentiPerWeek * core_slots / kOpeningCoreSlots;
+}
+
+// 蓝图工作量汇总：矩阵行与工作项拆分不得两处维护，故一律读已注册蓝图。
+struct BlueprintWork {
+    std::int64_t total = 0;
+    std::int64_t non_outsourceable = 0;
+};
+
+std::int64_t sum_item_work(const Json& items, bool core_only) {
+    std::int64_t total = 0;
+    if (!items.is_array()) return total;
+    for (const auto& item : items) {
+        if (!item.is_object()) continue;
+        if (core_only && item.value("outsourceable", false)) continue;
+        total += item.value("work_total", static_cast<std::int64_t>(0));
+    }
+    return total;
+}
+
+BlueprintWork blueprint_work_metrics(const std::string& blueprint_id) {
+    BlueprintWork metrics;
+    const Json* doc = blueprint::find(blueprint_id);
+    if (doc == nullptr) return metrics;
+    const std::int64_t common = sum_item_work(doc->value("common", Json::array()), false);
+    const std::int64_t episode = sum_item_work(doc->value("episode", Json::array()), false);
+    const std::int64_t core = sum_item_work(doc->value("episode", Json::array()), true);
+    const std::int64_t episodes = doc->value("episode_count", 0);
+    metrics.total = common + episodes * episode;
+    metrics.non_outsourceable = common + episodes * core;
+    return metrics;
+}
+
+// 产能可达：不可外包总量 ≤ 工期 × 阶段参考满载产能 × 0.90（厘点整数比较，与 oracle 同式）。
+bool capacity_reachable(const ScaleSpec& spec, int scale_permille, int weeks, std::int64_t capacity_centiper_week) {
+    const std::int64_t non_out =
+        blueprint_work_metrics(spec.blueprint_id).non_outsourceable * scale_permille / 1000;
+    const std::int64_t limit = static_cast<std::int64_t>(weeks) * capacity_centiper_week * kCapacityBufferPermille / 1000;
+    return non_out * 100 <= limit;
+}
+
+// 保底利润：制作费 ≥（不可外包×3000 + 可外包×4600）÷0.80，一次向上取整到万元。
+std::int64_t min_profitable_budget(std::int64_t total_work, std::int64_t non_out) {
+    const std::int64_t cost =
+        non_out * kCostInternalYenPerPoint + (total_work - non_out) * kCostOutsourceYenPerPoint;
+    const std::int64_t step = kGrossMarginPermille * kBudgetRoundYen;
+    return (cost * 1000 + step - 1) / step * kBudgetRoundYen;
+}
+
+int signed_delta(std::uint32_t roll, int bound) {
+    return static_cast<int>(roll % static_cast<std::uint32_t>(bound * 2 + 1)) - bound;
+}
+
+const ScaleSpec* find_scale_spec(const std::string& scale, const std::string& size) {
+    for (const auto& spec : kScaleSpecs) {
+        if (scale == spec.scale && size == spec.size) return &spec;
+    }
+    return nullptr;
+}
+
+const ScaleSpec& require_scale_spec(const char* scale, const char* size) {
+    if (const ScaleSpec* spec = find_scale_spec(scale, size)) return *spec;
+    static constexpr ScaleSpec fallback{"tv_small", "tv", "small", 10, 52, 170000000, 65, 55, "tv_standard"};
+    return fallback;
+}
+
+// 提案/自定草稿的规模 → 已注册蓝图行映射（[M7_TEMP] 档位固定，待规格抽取标定）。
+// start_work 有 episode_count == blueprint.episode_count 的硬门，因此草稿只能挂已注册矩阵行；
+// 剧场版按 DEC-PROD-006「独立建模、不折算集数」尚未注册蓝图，返回 nullptr 由调用方拒绝。
+const ScaleSpec* registered_spec_for_scale(const std::string& scale) {
+    if (scale == "ova") return find_scale_spec("ova", "medium");
+    if (scale == "short") return find_scale_spec("short", "small");
+    if (scale == "tv") return find_scale_spec("tv", "small");
+    return nullptr;
+}
 
 std::uint32_t purpose_offer_gen() { return kernel::hash_text("offer_gen"); }
 // #146：外部提案槽的抽取 purpose，与 scripts/lib/market-oracle.mjs 的 PURPOSE.proposal_gen 同名同值。
 std::uint32_t purpose_proposal_gen() { return kernel::hash_text("proposal_gen"); }
 
-int episode_count_of_scale(const std::string& scale) {
-    if (scale == "short") return 1;
-    if (scale == "ova") return 2;
-    if (scale == "movie") return 1;
-    return 10;
+// 候选行的固定回退顺序：按不可外包总量升序，保证小团队阶段总能产出可行企划。
+std::vector<const ScaleSpec*> cell_ladder(const ScaleSpec& drawn) {
+    std::vector<const ScaleSpec*> ladder{&drawn};
+    for (const auto& spec : kScaleSpecs) {
+        if (&spec != &drawn) ladder.push_back(&spec);
+    }
+    std::stable_sort(ladder.begin() + 1, ladder.end(), [](const ScaleSpec* a, const ScaleSpec* b) {
+        return blueprint_work_metrics(a->blueprint_id).non_outsourceable <
+               blueprint_work_metrics(b->blueprint_id).non_outsourceable;
+    });
+    return ladder;
 }
 
-// 候选内子坐标 index*16+k（k=0..15），与 oracle generateOffer 逐位一致。
-Json generate_offer(std::uint32_t seed, int week, int index, const std::string& source_type,
+// 候选内子坐标 index*16+k，与 scripts/lib/market-oracle.mjs generateOffer 逐位一致：
+// k0 题材、k1 矩阵行、k2 工作量微扰、k3 制作费微扰、k4 工期微扰、k5 IP 上门、
+// k6 受众、k7 商业潜力、k8 声望门槛、k9 有效期、k10+ 渠道潜力。
+Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capacity_centiper_week,
                     int reputation_cap = 120) {
     const auto sub = [&](int k) {
         return kernel::draw(seed, week, kernel::Stream::market, purpose_offer_gen(),
                             static_cast<std::uint32_t>(index * 16 + k));
     };
     const std::string genre = kOfferGenres[sub(0) % 6];
-    const std::string scale = kGeneratedOfferScales[0];
-    const std::int64_t budget = 170000000;
-    const int deposit_rate = source_type == "ip_visit" ? kDepositIpPermille : kDepositTvSmallPermille;
+    const std::string source_type =
+        sub(5) % 100 < static_cast<std::uint32_t>(kIpVisitChancePercent) ? "ip_visit" : "market";
+    const int week_delta = signed_delta(sub(4), kWeeksDeltaBound);
+    const int drawn_scale = 1000 + 10 * signed_delta(sub(2), kWorkPctBound);
+
+    // DEC-MARKET-003 硬校验在写入市场前执行：先把工作量微扰钳到可行上界（不低于 -8% 下界），
+    // 仍不可行则按不可外包总量升序回退到更小矩阵行，最后用工期 +2 周上界重试。
+    // 只消费已抽取坐标、不重抽，保证同 (seed, week, index) 恒定产出且槽位数不受过滤影响。
+    const ScaleSpec& drawn = kScaleSpecs[sub(1) % kScaleSpecCount];
+    const std::vector<const ScaleSpec*> ladder = cell_ladder(drawn);
+    const std::vector<int> duration_passes = week_delta >= kWeeksDeltaBound
+        ? std::vector<int>{week_delta}
+        : std::vector<int>{week_delta, kWeeksDeltaBound};
+    const ScaleSpec* picked_spec = &drawn;
+    int picked_weeks = drawn.weeks + week_delta;
+    int picked_scale = std::min(kScaleMaxPermille, drawn_scale);
+    bool picked = false;
+    for (int duration_delta : duration_passes) {
+        for (const ScaleSpec* spec : ladder) {
+            const int weeks = spec->weeks + duration_delta;
+            for (int scale = std::min(kScaleMaxPermille, drawn_scale); scale >= kScaleMinPermille; scale -= 10) {
+                if (capacity_reachable(*spec, scale, weeks, capacity_centiper_week)) {
+                    picked_spec = spec;
+                    picked_weeks = weeks;
+                    picked_scale = scale;
+                    picked = true;
+                    break;
+                }
+            }
+            if (picked) break;
+        }
+        if (picked) break;
+    }
+
+    const BlueprintWork metrics = blueprint_work_metrics(picked_spec->blueprint_id);
+    const std::int64_t total_work = metrics.total * picked_scale / 1000;
+    const std::int64_t non_out = metrics.non_outsourceable * picked_scale / 1000;
+    const std::int64_t perturbed = picked_spec->budget * (100 + signed_delta(sub(3), kBudgetPctBound)) / 100 /
+                                  kBudgetRoundYen * kBudgetRoundYen;
+    const std::int64_t budget = std::max(perturbed, min_profitable_budget(total_work, non_out));
+    const int deposit_rate = source_type == "ip_visit"
+        ? kDepositIpPermille
+        : picked_spec->deposit_rate_permille;
     const std::string id = "offer_" + hex32(purpose_offer_gen()) + "_" + std::to_string(week) + "_" + std::to_string(index);
     // 渠道比例沿用原创草稿占位基线，待 #59/M7 标定。
     const auto potential = [budget](int permille) { return budget * permille / 1000; };
     return Json{{"id", id},
-                {"name", genre + "_" + scale + "_" + std::to_string(week) + "_" + std::to_string(index)},
+                {"name", genre + "_" + picked_spec->scale + "_" + std::to_string(week) + "_" + std::to_string(index)},
                 {"source", "market"},
                 {"genre", genre},
-                {"scale", scale},
+                {"scale", picked_spec->scale},
+                {"tier", picked_spec->size},
+                {"matrix_cell", picked_spec->cell},
                 {"contract_budget", budget},
-                {"duration_weeks", 52},
-                {"target_quality", 65},
-                {"audience_base", 1000 + static_cast<int>(sub(5) % 9000)},
-                {"commercial_potential", static_cast<int>(sub(6) % 101)},
+                {"duration_weeks", picked_weeks},
+                {"target_quality", picked_spec->target_quality},
+                {"audience_base", 1000 + static_cast<int>(sub(6) % 9000)},
+                {"commercial_potential", static_cast<int>(sub(7) % 101)},
                 {"channel_potentials", Json{{"domestic_streaming", potential(2000)},
                                             {"overseas", potential(1200)},
                                             {"merchandise", potential(1000)},
@@ -1140,18 +1328,20 @@ Json generate_offer(std::uint32_t seed, int week, int index, const std::string& 
                 {"channels_baseline", Json::array({"bd_dvd"})},
                 {"allowed_modes", Json::array({"contract", "committee"})},
                 {"committee_candidates", Json::array({"partner_tv", "partner_stream", "partner_pub"})},
-                {"min_reputation", std::min(static_cast<int>(sub(7) % 120), reputation_cap)},
+                {"min_reputation", std::min(static_cast<int>(sub(8) % 120), reputation_cap)},
                 {"required_works", Json::array()},
-                {"blueprint_id", "tv_standard"},
-                {"episode_count", episode_count_of_scale(scale)},
-                {"workload_scale_permille", 1000},
+                {"blueprint_id", picked_spec->blueprint_id},
+                {"episode_count", picked_spec->episodes},
+                {"workload_scale_permille", picked_scale},
+                {"total_work", total_work},
+                {"non_outsourceable_work", non_out},
                 {"origin", "market"},
                 {"style", "standard"},
                 {"offer_source_type", source_type},
                 {"deposit_basis", budget},
                 {"deposit_rate_permille", deposit_rate},
                 {"deposit_amount", (budget / 1000) * deposit_rate + (budget % 1000) * deposit_rate / 1000},
-                {"expires_week", week + kExpiryMin + static_cast<int>(sub(8) % static_cast<std::uint32_t>(kExpiryMax - kExpiryMin + 1))},
+                {"expires_week", week + kExpiryMin + static_cast<int>(sub(9) % static_cast<std::uint32_t>(kExpiryMax - kExpiryMin + 1))},
                 {"locked_until", nullptr},
                 {"lock_used", false},
                 {"deposit_paid", 0}};
@@ -1165,8 +1355,10 @@ Json generate_proposal(std::uint32_t seed, int week, const Json& partners) {
         return kernel::draw(seed, week, kernel::Stream::market, purpose_proposal_gen(), static_cast<std::uint32_t>(k));
     };
     const std::string genre = kOfferGenres[sub(1) % 6];
-    const char* const kProposalScales[4] = {"ova", "short", "tv", "movie"};
-    const std::string scale = kProposalScales[sub(2) % 4];
+    // 候选规模只保留已注册蓝图的三档；剧场版待 DEC-PROD-006 独立建模裁决。
+    const char* const kProposalScales[3] = {"ova", "short", "tv"};
+    const std::string scale = kProposalScales[sub(2) % 3];
+    const ScaleSpec& spec = *registered_spec_for_scale(scale);
     const char* const kProposalSources[4] = {"manga", "light_novel", "game", "original"};
     const std::string source = kProposalSources[sub(3) % 4];
     const char* const kProposalStyles[3] = {"normal", "meme", "ai"};
@@ -1187,6 +1379,8 @@ Json generate_proposal(std::uint32_t seed, int week, const Json& partners) {
                 {"name", genre + "_proposal_" + std::to_string(week)},
                 {"source", source},
                 {"scale", scale},
+                {"tier", spec.size},
+                {"matrix_cell", spec.cell},
                 {"style", style},
                 {"genre", "original"},
                 {"origin", "custom"},
@@ -1197,9 +1391,11 @@ Json generate_proposal(std::uint32_t seed, int week, const Json& partners) {
                 {"target_quality", 70},
                 {"audience_base", 0},
                 {"commercial_potential", 0},
-                {"blueprint_id", "tv_standard"},
-                {"episode_count", 10},
+                {"blueprint_id", spec.blueprint_id},
+                {"episode_count", spec.episodes},
                 {"workload_scale_permille", 1000},
+                {"total_work", blueprint_work_metrics(spec.blueprint_id).total},
+                {"non_outsourceable_work", blueprint_work_metrics(spec.blueprint_id).non_outsourceable},
                 {"deposit_basis", budget},
                 {"deposit_rate_permille", kDepositRegularPermille},
                 {"deposit_amount", (budget / 1000) * kDepositRegularPermille +
@@ -1267,9 +1463,66 @@ bool offer_in_lock(const Json& offer, int week) {
            week < offer.at("locked_until").get<int>();
 }
 
+// issue #6 A（R1）：市场竞争只做"机会挤压"——竞品不进结算、不改预算/工期/工作量，
+// 只抬高同赛道企划的即时承接门槛（min_reputation），并受 DEC-MARKET-001 下限保护。
+// 坐标复用已冻结的 (stream=market, purpose=offer_gen)，但落在槽位索引域之外
+// （index ≥ kMarketCap*16），既不与任何企划坐标冲突，也不新增 purpose/流。
+// 席位概率与挤压幅度 [M7_TEMP]；规则未冻结，草案决策包见 PR/PROGRESS（拟号 DEC-MARKET-006）。
+Json competitor_roster(std::uint32_t seed, int week) {
+    const auto sub = [&](int seat, int field) {
+        return kernel::draw(seed, week, kernel::Stream::market, purpose_offer_gen(),
+                            static_cast<std::uint32_t>(kMarketCap * 16 + seat * 4 + field));
+    };
+    Json roster = Json::array();
+    for (int seat = 0; seat < kCompetitorSeats; ++seat) {
+        if (static_cast<int>(sub(seat, 0) % 100) >= kCompetitorSeatChancePercent) continue;
+        roster.push_back(Json{
+            {"id", "competitor_" + hex32(purpose_offer_gen()) + "_" + std::to_string(week) + "_" + std::to_string(seat)},
+            {"name", kCompetitorNames[sub(seat, 3) % kCompetitorNameCount]},
+            {"focus_genre", kOfferGenres[sub(seat, 1) % 6]},
+            {"pressure_permille", kCompetitorPressureBasePermille +
+             static_cast<int>(sub(seat, 2) % kCompetitorPressureVariants) * kCompetitorPressureStepPermille}});
+    }
+    return roster;
+}
+
+// 逐槽挤压：只有未锁定、与竞品同赛道、门槛未到上界的企划受影响。
+// 把"已可承接"压成"暂不可承接"前先查 DEC-MARKET-001 下限，守不住就跳过这次挤压；
+// 只消费已抽取坐标、不重抽，保证同 (seed, week) 恒定产出与槽位数不变。
+void apply_competition(Json& slots, Json& next, const Json& roster, int week, int reputation) {
+    int acceptable = 0;
+    for (const auto& offer : slots) {
+        if (offer.is_object() && offer.value("min_reputation", 0) <= reputation) ++acceptable;
+    }
+    for (auto& offer : slots) {
+        if (!offer.is_object()) continue;
+        if (offer_in_lock(offer, week)) continue;  // 已付定金锁定的交易不受竞品挤压 [ASSUMPTION]
+        const int base = offer.value("min_reputation", 0);
+        if (base >= kMarketReputationCeiling) continue;
+        int pressure = 0;
+        for (const auto& rival : roster) {
+            if (rival.value("focus_genre", std::string{}) == offer.value("genre", std::string{})) {
+                pressure = std::max(pressure, rival.value("pressure_permille", 0));
+            }
+        }
+        if (pressure <= 0) continue;
+        const int bumped = std::min(kMarketReputationCeiling,
+                                    base + (pressure + kReputationSqueezeDivisor - 1) / kReputationSqueezeDivisor);
+        if (bumped <= base) continue;
+        if (base <= reputation && bumped > reputation && acceptable - 1 < kMinimumAcceptableOffers) continue;
+        offer["min_reputation"] = bumped;
+        if (base <= reputation) --acceptable;
+    }
+    if (roster.empty()) return;  // 本轮无竞品：名册与轮次游标保持上一轮，前端据此显示"上次竞争"
+    next["competitors"] = roster;
+    next["last_competition_round"] = week;
+}
+
 // 周结算市场步（开局边界）：先释放到期锁定（定金不退），再自然过期（锁定期内受保护），
 // 最后补满空槽——不是清空重抽，存活企划逐字段不变。
-Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int reputation, const Json& partners) {
+// core_slots 决定 DEC-MARKET-003 的产能可达上界，故补位结果随公司阶段变化。
+Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int reputation, const Json& partners,
+                        int core_slots) {
     Json next = market;
     Json slots = Json::array();
     if (market.contains("slots") && market.at("slots").is_array()) {
@@ -1287,10 +1540,13 @@ Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int re
     }
     const int free = std::max(0, kMarketCap - static_cast<int>(slots.size()));
     for (int i = 0; i < free; ++i) {
-        const int cap = acceptable < kMinimumAcceptableOffers ? reputation : 120;
-        slots.push_back(generate_offer(seed, week, i, "market", cap));
+        const int cap = acceptable < kMinimumAcceptableOffers ? reputation : kMarketReputationCeiling;
+        slots.push_back(generate_offer(seed, week, i, capacity_centiper_week(core_slots), cap));
         if (cap <= reputation) ++acceptable;
     }
+    // issue #6 A（R1）：补位完成后注入竞争（同赛道门槛上浮），由 apply_competition 内部
+    // 复核 DEC-MARKET-001 的"至少两槽可立即承接"下限；竞品名册与轮次游标只在本轮有竞品时更新。
+    apply_competition(slots, next, competitor_roster(seed, week), week, reputation);
     next["slots"] = std::move(slots);
     next["refresh_week"] = week;
     // #146：外部提案槽——占用时保留既有提案（不重复堆叠）；空槽按坐标确定性抽取，
@@ -3424,17 +3680,61 @@ std::string state_hash(const GameState& state) {
 
 namespace {
 
-// M2 固定 fixture：企划槽与合作伙伴。M3 的市场刷新/竞争会替换这里的来源，
-// 但字段形状与 start_work 的消费方式保持不变。
-Json make_partner(const char* id, const char* name, const char* type, const char* channel, int prestige) {
-    return Json{{"id", id},
-                {"name", name},
-                {"type", type},
-                {"channels", Json::array({channel})},
-                {"prestige", prestige},
-                {"relationship", 50},
-                {"history", Json::array()},
-                {"status", "known"}};
+// 伙伴名册来自 content/partners/*.json（构建期打包、运行期解析），与事件/蓝图目录同一模式，
+// 名册增删不需要改 C++。state.Partner 只落 M0 §实体表的八个权威字段，
+// catalog_order / unlock / note 属内容编排信息，不进 state、不参与存档校验。
+const Json& partner_catalog() {
+    static const Json kCatalog = [] {
+        try {
+            return Json::parse(apc::v4::partner::embedded_partners());
+        } catch (const Json::exception&) {
+            return Json::object();
+        }
+    }();
+    return kCatalog;
+}
+
+// [M7_TEMP] 解锁门槛按公司声望评估：relationship 处处封顶 0..100（事件效果与交付沉淀均
+// clamp），而交付沉淀只发给已在委员会中的伙伴——未解锁伙伴进不了委员会，门槛建在
+// relationship 上既不可达也自锁，故改用全局可推进的公司声望。
+int partner_unlock_reputation(const std::string& partner_id) {
+    const auto& root = partner_catalog();
+    if (!root.is_object() || !root.contains("partners") || !root.at("partners").is_array()) return 0;
+    for (const auto& doc : root.at("partners")) {
+        if (doc.is_object() && doc.value("id", std::string{}) == partner_id) {
+            if (!doc.contains("unlock") || !doc.at("unlock").is_object()) return 0;
+            return doc.at("unlock").value("min_company_reputation", 0);
+        }
+    }
+    return 0;
+}
+
+Json initial_partners() {
+    Json partners = Json::array();
+    const auto& root = partner_catalog();
+    if (!root.is_object() || !root.contains("partners") || !root.at("partners").is_array()) return partners;
+    for (const auto& doc : root.at("partners")) {
+        if (!doc.is_object()) continue;
+        partners.push_back(Json{{"id", doc.value("id", std::string{})},
+                                {"name", doc.value("name", std::string{})},
+                                {"type", doc.value("type", std::string{})},
+                                {"channels", doc.contains("channels") ? doc.at("channels") : Json::array()},
+                                {"prestige", doc.value("prestige", 0)},
+                                {"relationship", doc.value("relationship", 0)},
+                                {"history", Json::array()},
+                                {"status", doc.value("status", std::string{"unavailable"})}});
+    }
+    return partners;
+}
+
+// 周结算先评估名册解锁：公司声望达到门槛的伙伴由 unavailable 转为 known，
+// 之后才能被 start_work 纳入委员会（守卫与错误码沿用既有 MODE_NOT_ALLOWED）。本批不做流失。
+void unlock_partners(GameState& state) {
+    for (auto& partner : state.partners) {
+        if (!partner.is_object() || partner.value("status", std::string{}) != "unavailable") continue;
+        const int threshold = partner_unlock_reputation(partner.value("id", std::string{}));
+        if (threshold > 0 && state.company.reputation >= threshold) partner["status"] = "known";
+    }
 }
 
 // ---- 基础供应商目录（M3 前置的最小可玩目录）----
@@ -3493,17 +3793,16 @@ constexpr int kOutsourceModeNormalPrice = 100;
 constexpr int kOutsourceModeEmergencySpeed = 135;
 constexpr int kOutsourceModeEmergencyPrice = 140;
 
-Json make_offer(const char* id, const char* name, const char* source, const char* genre, int budget, int weeks,
-                int target_quality, int audience, int commercial, Json potentials, Json channels, Json modes,
-                Json candidates) {
+Json make_offer(const char* id, const char* name, const char* source, const char* genre, const ScaleSpec& spec,
+                int audience, int commercial, Json potentials, Json channels, Json modes, Json candidates) {
     Json offer = Json{{"id", id},
                 {"name", name},
                 {"source", source},
                 {"genre", genre},
-                {"scale", "tv"},
-                {"contract_budget", budget},
-                {"duration_weeks", weeks},
-                {"target_quality", target_quality},
+                {"scale", spec.scale},
+                {"contract_budget", spec.budget},
+                {"duration_weeks", spec.weeks},
+                {"target_quality", spec.target_quality},
                 {"audience_base", audience},
                 {"commercial_potential", commercial},
                 {"channel_potentials", std::move(potentials)},
@@ -3512,18 +3811,22 @@ Json make_offer(const char* id, const char* name, const char* source, const char
                 {"committee_candidates", std::move(candidates)},
                 {"min_reputation", 0},
                 {"required_works", Json::array()},
-                {"blueprint_id", "tv_standard"},
-                {"episode_count", 10},
+                {"blueprint_id", spec.blueprint_id},
+                {"episode_count", spec.episodes},
                 {"workload_scale_permille", 1000},
+                {"tier", spec.size},
+                {"matrix_cell", spec.cell},
+                {"total_work", blueprint_work_metrics(spec.blueprint_id).total},
+                {"non_outsourceable_work", blueprint_work_metrics(spec.blueprint_id).non_outsourceable},
                 {"origin", "publisher"},
                 {"style", "standard"}};
     // §14.13.2 生命周期字段：fixture 目录的到期窗口为 [PLACEHOLDER]，
     // 定金基数按生成时固定的基础立项费用快照。
     offer["offer_source_type"] = "market";
-    offer["deposit_basis"] = budget;
-    offer["deposit_rate_permille"] = kDepositTvSmallPermille;
-    offer["deposit_amount"] = (static_cast<std::int64_t>(budget) / 1000) * kDepositTvSmallPermille +
-                              (static_cast<std::int64_t>(budget) % 1000) * kDepositTvSmallPermille / 1000;
+    offer["deposit_basis"] = spec.budget;
+    offer["deposit_rate_permille"] = spec.deposit_rate_permille;
+    offer["deposit_amount"] = (spec.budget / 1000) * spec.deposit_rate_permille +
+                              (spec.budget % 1000) * spec.deposit_rate_permille / 1000;
     offer["expires_week"] = kFixtureExpiresWeek;
     offer["locked_until"] = nullptr;
     offer["lock_used"] = false;
@@ -3532,23 +3835,29 @@ Json make_offer(const char* id, const char* name, const char* source, const char
 }
 
 Json initial_market() {
+    // DEC-MARKET-005：开局四槽固定为 1 短篇 + 2 OVA + 1 TV-小；TV 使用 TV-小挑战基准。
+    // 具体规格档位是 [M7_TEMP] 固定基线，抽取权重由 M7 校准。
+    const ScaleSpec& tv_small = require_scale_spec("tv", "small");
+    const ScaleSpec& ova_large = require_scale_spec("ova", "large");
+    const ScaleSpec& ova_small = require_scale_spec("ova", "small");
+    const ScaleSpec& short_small = require_scale_spec("short", "small");
     Json slots = Json::array();
-    slots.push_back(make_offer("offer_01", "星海邮差", "publisher", "sf", 170000000, 52, 65, 600, 700,
+    slots.push_back(make_offer("offer_01", "星海邮差", "publisher", "sf", tv_small, 600, 700,
                                Json{{"domestic_streaming", 1800000}, {"overseas", 1400000}, {"merchandise", 1200000},
                                     {"music", 500000}, {"tv", 600000}, {"bd_dvd", 500000}},
                                Json::array({"domestic_streaming", "tv"}),
                                Json::array({"contract", "committee"}), Json::array({"partner_tv", "partner_stream"})));
-    slots.push_back(make_offer("offer_02", "雨夜食堂", "publisher", "drama", 170000000, 52, 65, 520, 620,
+    slots.push_back(make_offer("offer_02", "雨夜食堂", "publisher", "drama", ova_large, 520, 620,
                                Json{{"domestic_streaming", 2000000}, {"overseas", 800000}, {"merchandise", 600000},
                                     {"music", 400000}, {"tv", 500000}, {"bd_dvd", 400000}},
                                Json::array({"domestic_streaming"}),
                                Json::array({"contract", "committee"}), Json::array({"partner_stream", "partner_pub"})));
-    slots.push_back(make_offer("offer_03", "机甲夏令营", "studio", "family", 170000000, 52, 65, 700, 760,
+    slots.push_back(make_offer("offer_03", "机甲夏令营", "studio", "family", ova_small, 700, 760,
                                Json{{"domestic_streaming", 2200000}, {"overseas", 1200000}, {"merchandise", 2000000},
                                     {"music", 700000}, {"tv", 700000}, {"bd_dvd", 600000}},
                                Json::array({"domestic_streaming", "merchandise", "tv"}),
                                Json::array({"committee"}), Json::array({"partner_tv", "partner_pub"})));
-    slots.push_back(make_offer("offer_04", "无声的告白", "publisher", "romance", 170000000, 52, 65, 420, 520,
+    slots.push_back(make_offer("offer_04", "无声的告白", "publisher", "romance", short_small, 420, 520,
                                Json{{"domestic_streaming", 1400000}, {"overseas", 600000}, {"merchandise", 500000},
                                     {"music", 600000}, {"tv", 400000}, {"bd_dvd", 500000}},
                                Json::array({"domestic_streaming"}),
@@ -4848,9 +5157,7 @@ std::string initialize(const std::string& input) {
         state.staff.push_back(make_staff("staff_post", "周摄影", "摄影", {40, 45, 50, 50, 70, 70, 45}, 170000));
 
         state.suppliers = initial_suppliers();
-        state.partners = Json::array({make_partner("partner_tv", "东都电视台", "tv", "tv", 65),
-                                      make_partner("partner_stream", "海流配信", "streaming", "domestic_streaming", 55),
-                                      make_partner("partner_pub", "白鹭出版", "publisher", "publishing", 45)});
+        state.partners = initial_partners();
         state.finance.opening_funds = 14000000;
         state.finance.balance = 14000000;
         state.market = initial_market();
@@ -6038,11 +6345,14 @@ std::string advance_week(const std::string& input) {
         // ---- 阶段 7：下一周开场状态步（先于阶段 8 事件抽取）----
         const int next_week = week + 1;
         // 招聘池进入新周先清理到期 scout 窗口，再部分轮换常规池。
+        // 伙伴名册先按公司声望评估解锁，再进市场步，使同一周的新渠道资格当周可见。
         // 市场释放到期锁定 → 自然过期 → 自然补充；破产路径已在阶段 2 提前返回。
         state.recruitment.pool = rotate_pool(state.recruitment.pool, state.recruitment.free_pool,
                                              state.seed, next_week);
         refresh_temporary_slot(state, next_week);
-        state.market = weekly_market_step(state.market, state.seed, next_week, state.company.reputation, state.partners);
+        unlock_partners(state);
+        state.market = weekly_market_step(state.market, state.seed, next_week, state.company.reputation,
+                                         state.partners, core_staff_capacity(state));
 
         // ---- 阶段 8：随机事件抽取与周数 +1 ----
         // 每个 producing 项目各自至多一条；已有待处理事件的项目不再追加。
@@ -6125,9 +6435,13 @@ std::string create_custom_offer(const std::string& input) {
         if (!one_of_text(source, {"manga", "light_novel", "game", "original"})) {
             return encode(error_body("INVALID_INPUT", "source 非法"));
         }
-        if (!one_of_text(scale, {"ova", "short", "tv", "movie"})) {
+        if (scale == "movie") {
+            return encode(error_body("INVALID_INPUT", "剧场版尚无已注册蓝图（DEC-PROD-006 矩阵无 movie 行）"));
+        }
+        if (!one_of_text(scale, {"ova", "short", "tv"})) {
             return encode(error_body("INVALID_INPUT", "scale 非法"));
         }
+        const ScaleSpec& spec = *registered_spec_for_scale(scale);
         if (!one_of_text(style, {"normal", "meme", "ai"})) {
             return encode(error_body("INVALID_INPUT", "style 非法"));
         }
@@ -6151,6 +6465,8 @@ std::string create_custom_offer(const std::string& input) {
                                             {"name", request.at("name")},
                                             {"source", source},
                                             {"scale", scale},
+                                            {"tier", spec.size},
+                                            {"matrix_cell", spec.cell},
                                             {"style", style},
                                             {"genre", "original"},
                                             {"origin", "custom"},
@@ -6162,9 +6478,11 @@ std::string create_custom_offer(const std::string& input) {
                                             {"target_quality", 70},
                                             {"audience_base", 0},
                                             {"commercial_potential", 0},
-                                            {"blueprint_id", "tv_standard"},
-                                            {"episode_count", 10},
+                                            {"blueprint_id", spec.blueprint_id},
+                                            {"episode_count", spec.episodes},
                                             {"workload_scale_permille", 1000},
+                                            {"total_work", blueprint_work_metrics(spec.blueprint_id).total},
+                                            {"non_outsourceable_work", blueprint_work_metrics(spec.blueprint_id).non_outsourceable},
                                             {"deposit_basis", budget},
                                             {"deposit_rate_permille", kDepositRegularPermille},
                                             {"deposit_amount", (budget / 1000) * kDepositRegularPermille +

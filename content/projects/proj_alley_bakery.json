@@ -6,7 +6,7 @@
   "genre": "daily",
   "scale": "short",
   "tier": "small",
-  "blueprint_id": "short_standard",
+  "blueprint_id": "short_small",
   "episode_count": 4,
   "contract_budget": 83000000,
   "duration_weeks": 46,
@@ -34,5 +34,6 @@
     "music": false,
     "overseas": false
   },
-  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵",
+  "blueprint_status": "registered"
 }

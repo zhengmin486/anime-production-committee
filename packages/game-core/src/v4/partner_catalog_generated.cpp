@@ -1,0 +1,8 @@
+// 由 scripts/build-partner-catalog.mjs 从 content/partners/*.json 生成，请勿手改。
+namespace apc::v4::partner {
+
+const char* embedded_partners() {
+    return R"APC_PARTNERS({"schema_version":1,"partners":[{"schema_version":1,"id":"partner_tv","catalog_order":1,"name":"东都电视台","type":"tv","channels":["tv"],"prestige":65,"relationship":50,"status":"known","unlock":{"min_company_reputation":0},"note":"M2 fixture 原样迁入内容目录，字段形状与数值不变，避免既有委员会用例位移。"},{"schema_version":1,"id":"partner_stream","catalog_order":2,"name":"海流配信","type":"streaming","channels":["domestic_streaming"],"prestige":55,"relationship":50,"status":"known","unlock":{"min_company_reputation":0},"note":"国内配信渠道，开局即可组队。"},{"schema_version":1,"id":"partner_pub","catalog_order":3,"name":"白鹭出版","type":"publisher","channels":["publishing"],"prestige":45,"relationship":50,"status":"known","unlock":{"min_company_reputation":0},"note":"IP 伙伴（出版社），提供原作与周边授权入口。"},{"schema_version":1,"id":"partner_music","catalog_order":4,"name":"潮音音乐","type":"music","channels":["music"],"prestige":58,"relationship":40,"status":"unavailable","unlock":{"min_company_reputation":105},"note":"[M7_TEMP] 门槛取一次 A 级交付即可达到的位置，属阶段推进而非平衡结论。"},{"schema_version":1,"id":"partner_merch","catalog_order":5,"name":"星轨玩具","type":"toy","channels":["merchandise"],"prestige":62,"relationship":40,"status":"unavailable","unlock":{"min_company_reputation":115},"note":"[M7_TEMP] 周边渠道在连续稳定交付后才开放，门槛待标定。"},{"schema_version":1,"id":"partner_overseas","catalog_order":6,"name":"环球配信","type":"streaming","channels":["overseas"],"prestige":70,"relationship":40,"status":"unavailable","unlock":{"min_company_reputation":130},"note":"[M7_TEMP] 海外渠道是最高一档合作面，门槛按多次 S 级交付反推，待标定。"}]})APC_PARTNERS";
+}
+
+}  // namespace apc::v4::partner

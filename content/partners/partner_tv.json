@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "partner_tv",
+  "catalog_order": 1,
+  "name": "东都电视台",
+  "type": "tv",
+  "channels": ["tv"],
+  "prestige": 65,
+  "relationship": 50,
+  "status": "known",
+  "unlock": { "min_company_reputation": 0 },
+  "note": "M2 fixture 原样迁入内容目录，字段形状与数值不变，避免既有委员会用例位移。"
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "partner_merch",
+  "catalog_order": 5,
+  "name": "星轨玩具",
+  "type": "toy",
+  "channels": ["merchandise"],
+  "prestige": 62,
+  "relationship": 40,
+  "status": "unavailable",
+  "unlock": { "min_company_reputation": 115 },
+  "note": "[M7_TEMP] 周边渠道在连续稳定交付后才开放，门槛待标定。"
+}

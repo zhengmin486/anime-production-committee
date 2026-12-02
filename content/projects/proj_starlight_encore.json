@@ -6,7 +6,7 @@
   "genre": "idol",
   "scale": "tv",
   "tier": "medium",
-  "blueprint_id": "tv_standard",
+  "blueprint_id": "tv_medium",
   "episode_count": 12,
   "contract_budget": 200000000,
   "duration_weeks": 52,
@@ -34,5 +34,6 @@
     "music": true,
     "overseas": true
   },
-  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵",
+  "blueprint_status": "registered"
 }

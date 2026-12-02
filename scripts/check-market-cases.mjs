@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs'
 import {
   initialMarket, topUpMarket, expireOffers, releaseExpiredLocks,
   lockOffer, depositAmount, startWorkCash, isIdReuse, generateOffer, heatLevel, HEAT_LEVELS,
+  capacityCentiPerWeek, capacityLimitCenti, minProfitableBudget, OPENING_CORE_SLOTS,
+  competitorRoster, applyCompetition,
 } from './lib/market-oracle.mjs'
 
 const path = process.argv[2] || 'docs/fixtures/market_cases.json'
@@ -36,6 +38,22 @@ function actual(testCase) {
     }
     case 'expire':
       return { remaining_ids: expireOffers(input.slots, input.week).map((o) => o.id) }
+    // issue #6 A（R1）：竞争挤压的机会窗口。只读 genre/min_reputation/locked_until。
+    case 'competition': {
+      const reputation = input.reputation ?? 100
+      const roster = competitorRoster(input.seed, input.week)
+      const out = applyCompetition(input.slots, input.market ?? {}, roster, input.week, reputation)
+      return {
+        seats: roster.length,
+        focus_genres: roster.map((rival) => rival.focus_genre),
+        pressures: roster.map((rival) => rival.pressure_permille),
+        min_reputations: out.slots.map((offer) => offer.min_reputation),
+        acceptable: out.slots.filter((offer) => offer.min_reputation <= reputation).length,
+        // 本轮无竞品时，名册必须原样沿用上一轮（同一引用即未重建）
+        competitors_kept: out.competitors === (roster.length > 0 ? roster : (input.market?.competitors ?? [])),
+        last_competition_round: out.last_competition_round,
+      }
+    }
     case 'release_locks':
       return { remaining_ids: releaseExpiredLocks(input.slots, input.week).map((o) => o.id) }
     case 'lock': {
@@ -68,6 +86,33 @@ function actual(testCase) {
       const a = heatLevel(input.seed, input.week, input.genre)
       const b = heatLevel(input.seed, input.week, input.genre)
       return { deterministic: a === b, valid_level: HEAT_LEVELS.includes(a) }
+    }
+    case 'offer_matrix': {
+      const coreSlots = input.coreStaffSlots ?? OPENING_CORE_SLOTS
+      const offer = generateOffer(input.seed, input.week, input.index, { coreStaffSlots: coreSlots })
+      const capacity = capacityCentiPerWeek(coreSlots)
+      return {
+        matrix_cell: offer.matrix_cell,
+        blueprint_id: offer.blueprint_id,
+        episode_count: offer.episode_count,
+        duration_weeks: offer.duration_weeks,
+        contract_budget: offer.contract_budget,
+        workload_scale_permille: offer.workload_scale_permille,
+        capacity_reachable: offer.non_outsourceable_work * 100 <= capacityLimitCenti(offer.duration_weeks, capacity),
+        above_profit_floor: offer.contract_budget >= minProfitableBudget(offer.total_work, offer.non_outsourceable_work),
+      }
+    }
+    case 'market_stage_coverage': {
+      const collect = (coreSlots) => {
+        const scales = new Set()
+        for (let seed = 1; seed <= (input.seeds ?? 40); seed++) {
+          for (let index = 0; index < 4; index++) {
+            scales.add(generateOffer(seed, input.week, index, { coreStaffSlots: coreSlots }).scale)
+          }
+        }
+        return [...scales].sort()
+      }
+      return { opening_scales: collect(OPENING_CORE_SLOTS), grown_scales: collect(input.grownCoreSlots ?? 12) }
     }
     default:
       throw new Error(`未知 op: ${op}`)

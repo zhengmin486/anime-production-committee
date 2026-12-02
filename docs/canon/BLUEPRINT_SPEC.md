@@ -11,7 +11,7 @@ superseded_by: []
 
 # 制作蓝图规范（Blueprint Spec）
 
-> 状态：v0.5 内容契约与运行时样例；配套样例 [`blueprints/tv_standard.blueprint.json`](../blueprints/tv_standard.blueprint.json)、[`blueprints/tv_medium.blueprint.json`](../blueprints/tv_medium.blueprint.json)
+> 状态：v0.5 内容契约与运行时样例；`docs/blueprints/` 当前注册 9 份蓝图（DEC-PROD-006 矩阵 8 格 + 高规格样例），见 [`blueprints/`](../blueprints/)
 > 上位文档：[领域架构设计](DOMAIN_ARCHITECTURE.md) §7.3；权威玩法：[DECISION_LOG](../decisions/DECISION_LOG.md) DEC-PROD-001/002/003/006
 > 校验命令：`npm run validate:blueprint`
 > **员工字段迁移状态（2026-12-02）：** 本文 v0.5 样例中的单一 `ability` 字段是当前旧蓝图/运行时形状；新目标规则要求 `ability` 表示主能力，并新增 `secondary_ability` 表示辅助能力（见 DEC-STAFF-011、M0 §14.20）。蓝图 Schema、样例与校验器尚未完成迁移前，现有样例只作为旧运行时验收 fixture，不得把它当成七维主辅映射已实现的证明。
@@ -52,7 +52,7 @@ superseded_by: []
 | `schema_version` | 必须为 `1` | 结构变更时升版，不与存档版本混用 |
 | `id` | 小写 snake_case，全局唯一 | 企划通过 `blueprint_id` 引用 |
 | `scale` | `ova` / `short` / `tv` / `movie` | 与企划规模一致；不一致直接拒绝 |
-| `episode_count` | 正整数；`tv_standard` 必须为 10、`tv_medium` 必须为 12 | 其他模板的常见集数范围只给警告，最终以对应企划矩阵为准 |
+| `episode_count` | 正整数；必须等于所属 DEC-PROD-006 矩阵格集数（OVA 1/2/3、短篇 4/6/8、TV 10/12） | `start_work` 以企划 `episode_count == 蓝图 episode_count` 为硬门，矩阵格与蓝图必须同值 |
 | `work_unit` | 固定 `centi_staff_week` | 冻结枚举名；当前 v0.5 runtime 按 **1 人周 = 70 工作点** 换算，不按枚举名字面作 1/100 换算 |
 | `common[]` | 非空 | 项目级公共制作，无阶段，全部不可外包 |
 | `episode[]` | 非空，六阶段全覆盖 | 单集模板，实例化时复制 N 份 |
@@ -105,13 +105,14 @@ unlocked(item)   ⇔  ∀ dep ∈ deps: delivered(dep)
 
 ## 4. 校验器检查什么
 
-`npm run validate:blueprint` 校验 `tv_standard`、`tv_medium` 与 `tv_high_spec` 三份蓝图；构建蓝图目录时也会逐份调用同一校验器。
+`npm run validate:blueprint`（`scripts/validate-all-blueprints.mjs`）逐份校验 `docs/blueprints/` 下全部蓝图；构建蓝图目录时也会逐份调用同一校验器。
 
 | 类别 | 检查 | 级别 |
 | --- | --- | --- |
 | 结构 | 必填字段、类型、取值范围、key 格式与唯一性 | 错误 |
 | 单位 | `work_unit` 必须声明 | 错误 |
 | 外包 | `outsourceable` 必填且为布尔；公共项与 gate 不可外包 | 错误 |
+| DEC-PROD-006 矩阵格锚点 | 八格的集数、公共制作、单集总量、核心 580/480、总工作量与不可外包总量 | 错误 |
 | v0.5 TV-小 `tv_standard` | 10 集、公共 4,800、单集 2,100、核心 580、可外包 1,520 | 错误 |
 | v0.5 TV-中 `tv_medium` | 12 集，工作量与核心/可外包拆分同上 | 错误 |
 | #182 高规格 `tv_high_spec` | 集数/主辅能力映射与标准方案一致；总工作量高于标准且不超过 40%；一原与背景内制且显著加厚；可外包总量低于标准；质量权重仍 200/800 | 错误 |
@@ -166,7 +167,8 @@ unlocked(item)   ⇔  ∀ dep ∈ deps: delivered(dep)
 
 - 不同规模是否共用同一份阶段模板：当前 `movie`/`ova` 复用 episode 模板、`episode_count=1`，暂不为剧场版单独设计公共制作结构。
 - 是否需要“未开工单集”的懒实例化：当前全量实例化，`tv_standard` 为 125 项、`tv_medium` 为 149 项。
-- 非 TV 蓝图的具体阶段工作量拆分尚未冻结，不得从 TV 模板自行推算后宣称已确认。
+- 非 TV 蓝图（OVA-小/中/大、短篇-小/中/大）由 `scripts/derive-scale-blueprints.mjs` 从 `tv_standard` 按 DEC-PROD-006 矩阵总量派生：矩阵只冻结集数与总量，**工作项级拆分是 `[ASSUMPTION]` 候选结构**，按公共项质量权重比例和单集核心/可外包分组用最大余数法分配，可复现再生成（`--check` 比对磁盘）。不得把它当成内容侧已确认的工序拆分。
+- TV-大与剧场版三格尚无蓝图：剧场版按 DEC-PROD-006「独立建模、不折算集数」需要单独裁决，TV-大 是否注册同样待裁决（见 issue #6 决策包）。
 - 工作项命名与数量是内容工作，需与企划样本对齐。
 - 蓝图不承载美术/文案资源，只承载生产结构。
 - `tv_high_spec` 是 DEC-PROD-007 的首张高规格样例，工作量上浮倍率与质量权重调整均为 `[M7_TEMP]` 候选，不是冻结平衡数值；企划侧的预算、`Q_min`、商业回报与题材质量画像不写进蓝图，仍未落地。其他类型的高规格变体尚未迁移。

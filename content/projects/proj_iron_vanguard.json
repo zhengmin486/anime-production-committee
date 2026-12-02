@@ -6,7 +6,7 @@
   "genre": "action",
   "scale": "tv",
   "tier": "large",
-  "blueprint_id": "tv_high_spec",
+  "blueprint_id": "tv_large",
   "episode_count": 16,
   "contract_budget": 269000000,
   "duration_weeks": 64,
@@ -33,5 +33,6 @@
     "music": true,
     "overseas": true
   },
-  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵"
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵",
+  "blueprint_status": "pending"
 }
