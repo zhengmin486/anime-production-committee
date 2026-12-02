@@ -27,7 +27,7 @@ superseded_by: []
 | 通用企划基准模板 | `content/templates/project_templates.json` + `scripts/lib/market-oracle.mjs` | `market-oracle.mjs` 仅有基础词表与单档规模；15 套模板引用未注册蓝图 | **扩展生成器 + 新增模板 + 补蓝图**：按 `DEC-PROD-006` 4×3 矩阵建立 24 套模板（每格 2 套可区分变体）；补齐 7 份蓝图（`ova_standard`、`ova_high_spec`、`short_standard`、`short_high_spec`、`tv_high_spec`、`movie_standard`、`movie_high_spec`），内嵌目录共 9 份 | 24 套（≥ 24，覆盖 4×3 全部 12 格）+ 9 份蓝图 | `npm run validate:market`、`npm run test:market`、`node scripts/validate-blueprint.mjs`、`scripts/content-assets.test.mjs` |
 | 固定初始团队 | `content/opening/starting_team.json` | 无定稿配置 | **新建 + 手算校验**：1 监督（宁世清）+ 1 演出（裴砚）+ 1 作画（童一鸣）+ 1 美术（苏眠） | 1 套完整配置 | `scripts/content-assets.test.mjs` |
 
-> **历史素材去重与分支说明**：当前 `dev` 分支压缩包中未包含 `main` 上的 `docs/reference/japanese_animation_creators_catalog.md`、`content/staff/staff_shantian_xiangzi.json` 及 PR `#20` 实验夹具；本清单已将仓库内现存 12 张人物卡与新增 `su_mian` 去重登记，未发生跨文件重复计数。
+> **历史素材去重与分支说明**：当前 `dev` 分支压缩包中未包含 `main` 上的 `docs/reference/japanese_animation_creators_catalog.md`、`content/staff/staff_shantian_xiangzi.json` 及 PR `#20` 实验夹具；本清单已将仓库内现存人物卡与新增 `su_mian` 去重登记，未发生跨文件重复计数。近期 13 张人物卡中摄影/声音定性已按实际经历拆分；历史人物卡的七维数值仍标记 M7_TEMP。
 
 ## 二、固定初始团队与首作手算闭环校验
 
