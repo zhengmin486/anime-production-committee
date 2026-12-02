@@ -125,3 +125,17 @@ test('INV-31 捕获非法七维形状', () => {
 test('非 v4 存档拒绝迁移', () => {
   assert.throws(() => migrateGameState({ version: 5 }), /不支持的存档版本/)
 })
+
+test('INV-31 覆盖在制贡献快照、Archive 团队快照及旧键残留', () => {
+  const valid = migrateGameState(oldState())
+  const cases = [
+    (state) => { delete state.works[0].contributor_snapshots[0].abilities.sound },
+    (state) => { delete state.archive.works[0].team[0].abilities.photography },
+    (state) => { state.staff[0].revealed_potential.drawing = false },
+  ]
+  for (const mutate of cases) {
+    const broken = structuredClone(valid)
+    mutate(broken)
+    assert.ok(validateSevenDimensionState(broken).length > 0)
+  }
+})
