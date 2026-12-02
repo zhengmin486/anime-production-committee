@@ -97,7 +97,7 @@ test('scout 拒绝未知职业与没有职业映射的能力方向', () => {
   assert.equal(scoutGuard({ ...ctx, role: '未知职业' }).error, 'INVALID_INPUT')
   assert.equal(scoutGuard({ ...ctx, focus_ability: 'animation' }).error, 'INVALID_INPUT')
   assert.equal(scoutGuard({ ...ctx, focus_ability: 'management' }).error, 'INVALID_INPUT')
-  assert.equal(scoutGuard({ ...ctx, focus_ability: 'drawing' }).error, null)
+  assert.equal(scoutGuard({ ...ctx, focus_ability: 'original_art' }).error, null)
 })
 
 test('保底计数：n 递增，sr 重置 sr 计数，ssr 双重重置', () => {

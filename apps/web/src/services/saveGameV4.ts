@@ -127,7 +127,7 @@ function migrateSevenDimensionStaffState(value: unknown): unknown {
     : snapshot
   const migrateMember = (member: unknown) => {
     if (!isRecord(member)) return member
-    const next = isRecord(member.abilities)
+    const next: Record<string, unknown> = isRecord(member.abilities)
       ? { ...member, abilities: migrateAbilityRecord(member.abilities) }
       : { ...member }
     if (isRecord(member.experience)) next.experience = migrateAbilityRecord(member.experience)
@@ -209,19 +209,23 @@ function migrateSevenDimensionStaffState(value: unknown): unknown {
       if (isRecord(result.team) && Array.isArray(result.team.core_members)) {
         const members = result.team.core_members.map(migrateMember)
         const sum = (field: 'abilities' | 'experience', member: unknown) => {
-          if (!isRecord(member) || !isRecord(member[field])) return 0
-          return STAFF_ABILITY_KEYS.reduce((total, ability) => {
-            const amount = member[field][ability]
+          if (!isRecord(member)) return 0
+          const record = member[field]
+          if (!isRecord(record)) return 0
+          return STAFF_ABILITY_KEYS.reduce<number>((total, ability) => {
+            const amount = record[ability]
             return total + (typeof amount === 'number' && Number.isSafeInteger(amount) ? amount : 0)
           }, 0)
         }
-        const abilityTotal = members.reduce((total, member) => total + sum('abilities', member), 0)
-        const experienceTotal = members.reduce((total, member) => total + sum('experience', member), 0)
-        const revealedTotal = members.reduce((total, member) => {
-          if (!isRecord(member) || !isRecord(member.revealed_potential)) return total
-          return total + STAFF_ABILITY_KEYS.filter((ability) => member.revealed_potential[ability] === true).length
+        const abilityTotal = members.reduce<number>((total, member) => total + sum('abilities', member), 0)
+        const experienceTotal = members.reduce<number>((total, member) => total + sum('experience', member), 0)
+        const revealedTotal = members.reduce<number>((total, member) => {
+          if (!isRecord(member)) return total
+          const revealed = member.revealed_potential
+          if (!isRecord(revealed)) return total
+          return total + STAFF_ABILITY_KEYS.filter((ability) => revealed[ability] === true).length
         }, 0)
-        const maxedTotal = members.reduce((total, member) => total
+        const maxedTotal = members.reduce<number>((total, member) => total
           + (isRecord(member) && Array.isArray(member.maxed_dimensions) ? member.maxed_dimensions.length : 0), 0)
         companyResult.team = {
           ...result.team,

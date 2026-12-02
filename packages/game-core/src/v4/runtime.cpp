@@ -5653,7 +5653,7 @@ std::string advance_week(const std::string& input) {
                 Staff* supervisor = find_staff(state, *work->supervisor_staff_id);
                 if (supervisor != nullptr && supervisor->employment != "temporary") {
                     const int gain = kernel::experience_for_participation(true);
-                    for (const char* ability_name : {"direction", "management"}) {
+                    for (const char* ability_name : {"direction", "coordination"}) {
                         const int ability = ability_index(ability_name);
                         if (ability < 0) continue;
                         int& current = experience_gains[supervisor->id][static_cast<std::size_t>(ability)];

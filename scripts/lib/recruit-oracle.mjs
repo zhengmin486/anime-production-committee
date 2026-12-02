@@ -121,6 +121,7 @@ export function generateCandidate(seed, week, index, opts = {}) {
     weekly_salary: params.salary_base + primary * params.salary_per_primary,
     fatigue: 0,
     morale: 60,
+    release_after_week: null,
     departure_warning: false,
     assignment_work_id: null,
     last_participation: null,

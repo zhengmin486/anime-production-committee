@@ -20,6 +20,7 @@ const staff = (id = 'staff_01'): V4Staff => ({
   signing_fee: 0,
   fatigue: 0,
   morale: 80,
+  release_after_week: null,
   departure_warning: false,
   assignment_work_id: null,
   last_participation: null,

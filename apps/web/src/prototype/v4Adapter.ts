@@ -183,7 +183,7 @@ function adaptOutsourcing(state: V4GameState): PrototypeData['outsourcing'] {
     return {
       id: contract.id, supplierId: contract.supplier_id, projectId: contract.work_id,
       episodeIndex: episode?.index ?? null, stage: stage?.key ?? null,
-      itemKey: item?.key ?? contract.item_id, ability: contract.ability,
+      itemKey: item?.key ?? contract.item_id, ability: contract.ability as Ability,
       workTotal: contract.work_total, workDone: contract.work_done,
       rush: contract.mode === 'emergency', feePaid: contract.fee_paid, dueWeek: contract.due_week,
       status: contract.status === 'delivered' ? 'delivered' : 'active',
@@ -223,13 +223,13 @@ export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [])
     facilities,
     staff: state.staff.map((staff) => ({
       id: staff.id, name: staff.name, role: roleName(staff.role) as PrototypeData['staff'][number]['role'], employment: staff.employment,
-      abilities: staff.abilities, specialty: Object.entries(staff.abilities).sort((a, b) => b[1] - a[1])[0][0] as Ability,
+      abilities: staff.abilities as unknown as Record<Ability, number>, specialty: Object.entries(staff.abilities).sort((a, b) => b[1] - a[1])[0][0] as Ability,
       fatigue: staff.fatigue, morale: staff.morale, weeklySalary: staff.weekly_salary, projectFee: staff.signing_fee,
       departureWarning: staff.departure_warning, statusNote: staff.last_participation ? `最近于第 ${staff.last_participation.week} 周参与 ${staff.last_participation.item_id}` : '尚无制作参与记录',
     })),
     allocations: state.staff.map((staff) => ({ staffId: staff.id, projectId: staff.assignment_work_id, previousProjectId: staff.last_participation?.work_id ?? null, focus: Object.entries(staff.abilities).sort((a, b) => b[1] - a[1])[0][0] as Ability })),
     suppliers: state.suppliers.map((supplier) => ({
-      id: supplier.id, name: supplier.name, specialty: supplier.specialties[0],
+      id: supplier.id, name: supplier.name, specialty: supplier.specialties[0] as Ability,
       weeklyCapacity: supplier.capacity_per_week,
       reserved: state.contracts.filter((contract) => contract.supplier_id === supplier.id && contract.status === 'active').reduce((sum, contract) => sum + contract.weekly_cap, 0),
       unitPrice: supplier.price_per_unit, reliability: supplier.reliability,

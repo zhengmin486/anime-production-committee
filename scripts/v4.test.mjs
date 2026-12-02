@@ -313,8 +313,10 @@ function runCapacityAnchor(anchor, fatigue = 0, morale = 100) {
   state = ok('instantiate_work', { state, blueprint, work_id: 'work_anchor', duration_weeks: 26 }).state
   state.staff = state.staff.filter((member) => ['staff_dir', 'staff_anim'].includes(member.id))
   for (const member of state.staff) {
-    member.abilities = Object.fromEntries(Object.keys(member.abilities).map((ability) => [ability, anchor]))
-    member.potential = Object.fromEntries(Object.keys(member.potential).map((ability) => [ability, anchor]))
+    if (member.id === 'staff_anim') {
+      member.abilities = Object.fromEntries(Object.keys(member.abilities).map((ability) => [ability, anchor]))
+      member.potential = Object.fromEntries(Object.keys(member.potential).map((ability) => [ability, anchor]))
+    }
     member.fatigue = fatigue
     member.morale = morale
   }
@@ -393,7 +395,7 @@ test('M5 正产出按主责 100%、协力 60% 获取经验，监督另获方向�
   const reports = Object.fromEntries(advanced.report.staff.map((entry) => [entry.staff_id, entry.growth]))
   assert.deepEqual([reports.staff_dir.experience_gain.planning, reports.staff_ka.experience_gain.planning].sort((a, b) => b - a), [10, 6])
   assert.equal(reports.staff_dir.experience_gain.direction, 10)
-  assert.equal(reports.staff_dir.experience_gain.management, 10)
+  assert.equal(reports.staff_dir.experience_gain.coordination, 10)
   assert.deepEqual(reports.staff_anim, { experience_gain: {}, ability_gain: {}, potential_revealed: [] })
   assert.equal(advanced.state.staff.find((entry) => entry.id === 'staff_dir').experience.planning, reports.staff_dir.experience_gain.planning)
 })
@@ -401,6 +403,8 @@ test('M5 正产出按主责 100%、协力 60% 获取经验，监督另获方向�
 test('M5 升级扣除阈值、保留溢出并允许连续跨级', () => {
   let state = ok('initialize', { seed: 7 }).state
   state = ok('instantiate_work', { state, blueprint: singleItemBlueprint(1000), work_id: 'work_01', duration_weeks: 26 }).state
+  state = addIdleSupervisor(state)
+  state = assign(state, 'staff_pm')
   const member = state.staff.find((entry) => entry.id === 'staff_dir')
   member.abilities.planning = 30
   member.potential.planning = 100
@@ -418,6 +422,8 @@ test('M5 升级扣除阈值、保留溢出并允许连续跨级', () => {
 test('M5 触顶维度停止累计但保留最后升级溢出，其他维度继续成长', () => {
   let state = ok('initialize', { seed: 7 }).state
   state = ok('instantiate_work', { state, blueprint: singleItemBlueprint(1000), work_id: 'work_01', duration_weeks: 26 }).state
+  state = addIdleSupervisor(state)
+  state = assign(state, 'staff_pm')
   const member = state.staff.find((entry) => entry.id === 'staff_dir')
   member.abilities.planning = 50
   member.potential.planning = 50
@@ -441,6 +447,8 @@ test('M5 触顶维度停止累计但保留最后升级溢出，其他维度继�
 test('M5 周结算接近潜力上限时揭示对应维度', () => {
   let state = ok('initialize', { seed: 7 }).state
   state = ok('instantiate_work', { state, blueprint: singleItemBlueprint(1000), work_id: 'work_01', duration_weeks: 26 }).state
+  state = addIdleSupervisor(state)
+  state = assign(state, 'staff_pm')
   const member = state.staff.find((entry) => entry.id === 'staff_dir')
   member.abilities.planning = 95
   member.potential.planning = 100
@@ -575,7 +583,7 @@ test('M5 纯外包正产出同样形成实际监督履职', () => {
   assert.equal(report.produced, 0)
   assert.equal(report.growth.experience_gain.planning, undefined)
   assert.equal(report.growth.experience_gain.direction, 10)
-  assert.equal(report.growth.experience_gain.management, 10)
+  assert.equal(report.growth.experience_gain.coordination, 10)
 })
 
 test('M5 正外包与返工同周抵消仍形成实际监督履职', () => {
@@ -637,11 +645,13 @@ test('M5 正外包与返工同周抵消仍形成实际监督履职', () => {
   assert.equal(report.produced, 0)
   assert.equal(report.growth.experience_gain.animation, undefined)
   assert.equal(report.growth.experience_gain.direction, 10)
-  assert.equal(report.growth.experience_gain.management, 10)
+  assert.equal(report.growth.experience_gain.coordination, 10)
 })
 
 test('M5 int32 经验上界不溢出，越界数值在入口拒绝', () => {
   let state = setupTiny()
+  state = addIdleSupervisor(state)
+  state = assign(state, 'staff_pm')
   const member = state.staff.find((entry) => entry.id === 'staff_dir')
   member.abilities.planning = 30
   member.potential.planning = 31
@@ -1170,7 +1180,7 @@ const assign = (state, staffId, workId = 'work_01') =>
 
 function addIdleSupervisor(state, id = 'staff_pm') {
   const next = JSON.parse(JSON.stringify(state))
-  const member = JSON.parse(JSON.stringify(next.staff.find((entry) => entry.role === 'director')))
+  const member = JSON.parse(JSON.stringify(next.staff.find((entry) => ['director', 'animation_director', 'production_manager', '监督'].includes(entry.role))))
   member.id = id
   member.name = `备用监督 ${id}`
   member.assignment_work_id = null
@@ -3485,13 +3495,13 @@ test('M5 声望剖面：真实 WASM 临时能力分档与冻结阈值一致', ()
     const candidate = state.temporary_candidates.find((entry) => entry.staff.id === candidateId).staff
     for (const ability of [minimum - 1, maximum + 1]) {
       candidate.abilities.original_art = ability
-      candidate.potential.drawing = ability
+      candidate.potential.original_art = ability
       const rejected = call('hire_temporary', { state, work_id: 'work_01', candidate_id: candidateId })
       assert.equal(rejected.error?.code, 'INVALID_INPUT', `reputation=${reputation} ability=${ability}`)
       assert.match(rejected.error.message, /临时候选能力不符合当前声望档位/)
     }
     candidate.abilities.original_art = minimum
-    candidate.potential.drawing = minimum
+    candidate.potential.original_art = minimum
     assert.equal(call('hire_temporary', { state, work_id: 'work_01', candidate_id: candidateId }).error, undefined)
   }
 })
@@ -5620,7 +5630,7 @@ function stateWithTransferCandidate(role, direction, management) {
   candidate.abilities.direction = direction
   candidate.abilities.coordination = management
   candidate.potential.direction = Math.max(candidate.potential.direction, direction)
-  candidate.potential.management = Math.max(candidate.potential.management, management)
+  candidate.potential.coordination = Math.max(candidate.potential.coordination, management)
   candidate.assignment_work_id = null
   candidate.last_participation = null
   state.staff.push(candidate)
@@ -5748,7 +5758,7 @@ test('INV-27 有合格替补时调离即原子换岗，回执里不留监督空�
   assert.equal(supervisorOf(swapped.state, 'work_01'), 'staff_pm')
   assert.equal(swapped.state.staff.find((member) => member.id === 'staff_dir').assignment_work_id, null)
   // 岗位不改变职业身份（DEC-STAFF-008）
-  assert.equal(swapped.state.staff.find((member) => member.id === 'staff_pm').role, 'production_manager')
+  assert.equal(swapped.state.staff.find((member) => member.id === 'staff_pm').role, '监督')
 })
 
 test('INV-27 非法监督空缺不得借调人命令洗白，已有监督时不静默换岗', () => {
