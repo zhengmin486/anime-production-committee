@@ -3694,8 +3694,9 @@ const Json& partner_catalog() {
     return kCatalog;
 }
 
-// [M7_TEMP] 解锁门槛按公司声望评估：M0 规定事件里的 relationship 变化只作用于该项目
-// 有效委员会成员，未解锁伙伴拿不到关系事件来源，门槛不能建立在 relationship 上。
+// [M7_TEMP] 解锁门槛按公司声望评估：relationship 处处封顶 0..100（事件效果与交付沉淀均
+// clamp），而交付沉淀只发给已在委员会中的伙伴——未解锁伙伴进不了委员会，门槛建在
+// relationship 上既不可达也自锁，故改用全局可推进的公司声望。
 int partner_unlock_reputation(const std::string& partner_id) {
     const auto& root = partner_catalog();
     if (!root.is_object() || !root.contains("partners") || !root.at("partners").is_array()) return 0;
