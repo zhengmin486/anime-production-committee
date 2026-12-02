@@ -1,6 +1,7 @@
 import { EPISODE_STAGES, sumWork } from './model'
 import type { Ability, CompanyClosing, EpisodeStage, Facility, LedgerCategory, LedgerEntry, MarketOffer, Mode, PartnerRelationship, Project, ProjectWeekLine, PrototypeData, RiskLevel, RiskSignal, StaffWeekLine, WeeklyReceipt, WorkItem, WorkRecord, WorkState } from './model'
 import type { V4GameState, V4OutsourcingContract, V4PendingEvent, V4Project, V4WeekReport, V4WorkItem, V4WorkPlan } from './v4Types'
+import { V4_FACILITY_EXPANSION_MAINTENANCE, facilityExpansionLevel } from '../types/gameV4State'
 
 const itemNames: Record<string, string> = {
   series_composition: '系列构成', character_design: '角色设定', art_setting: '美术设定', color_design: '色彩设计', music: '音乐', op_ed: 'OP/ED',
@@ -34,6 +35,7 @@ function adaptItem(item: V4WorkItem, stage: EpisodeStage | null, allItems: V4Wor
     workTotal: item.work_total, workDone: item.work_done, deliverAt: item.deliver_at,
     deliverPoints: Math.ceil(item.work_total * item.deliver_at / 1000), isGate: item.is_gate,
     deps: item.deps.map((id) => byIdName(allItems, id)), state: itemState(item, allItems),
+    contributors: [...(item.contributors ?? [])],
   }
 }
 
@@ -143,7 +145,12 @@ function adaptReceipt(state: V4GameState, report?: V4WeekReport): WeeklyReceipt 
   })) ?? []
   const staffLines: StaffWeekLine[] = report?.staff.map((line) => {
     const staff = state.staff.find((candidate) => candidate.id === line.staff_id)
-    return { staffId: line.staff_id, name: staff?.name ?? line.staff_id, fatigueDelta: line.fatigue - (previous.staff.find((candidate) => candidate.id === line.staff_id)?.fatigue ?? line.fatigue), moraleDelta: line.morale - (previous.staff.find((candidate) => candidate.id === line.staff_id)?.morale ?? line.morale), note: line.produced > 0 ? `本周产出 ${line.produced} 工作点` : '本周休息' }
+    const growth = line.growth ?? { experience_gain: {}, ability_gain: {}, potential_revealed: [] }
+    const experience = Object.values(growth.experience_gain).reduce((sum, value) => sum + value, 0)
+    const upgrades = Object.keys(growth.ability_gain).length
+    const reveals = growth.potential_revealed.length
+    const growthNote = [experience > 0 ? `经验 +${experience}` : '', upgrades > 0 ? `能力提升 ${upgrades} 项` : '', reveals > 0 ? `潜力揭示 ${reveals} 项` : ''].filter(Boolean).join(' · ')
+    return { staffId: line.staff_id, name: staff?.name ?? line.staff_id, fatigueDelta: line.fatigue - (previous.staff.find((candidate) => candidate.id === line.staff_id)?.fatigue ?? line.fatigue), moraleDelta: line.morale - (previous.staff.find((candidate) => candidate.id === line.staff_id)?.morale ?? line.morale), note: `${line.produced > 0 ? `本周产出 ${line.produced} 工作点` : '本周休息'}${growthNote ? ` · ${growthNote}` : ''}` }
   }) ?? []
   const companyClosing: CompanyClosing | null = closing ? {
     reason: state.company.end_reason === 'bankrupt' ? 'bankrupt' : 'voluntary', cash: state.finance.balance,
@@ -160,6 +167,20 @@ function adaptReceipt(state: V4GameState, report?: V4WeekReport): WeeklyReceipt 
     const net = typeof entry.net_received === 'number' ? `净到账 ¥${entry.net_received.toLocaleString('zh-CN')}` : '净到账 —'
     return `${archived?.name ?? workId}：${status}，${rating}，${revenue}，${net}。`
   }) ?? []
+  const outsourceResultNames: Record<string, string> = { delivered: '正常交付', delay: '延误', rework: '返工' }
+  const supplierName = (id: string) => state.suppliers.find((supplier) => supplier.id === id)?.name ?? id
+  const itemLabel = (itemId: string) => {
+    const key = itemId.split('.').pop() ?? itemId
+    return itemNames[key] ?? key
+  }
+  const outsourcingLines = report ? [
+    ...(report.outsourcing ?? []).map((entry) => {
+      const contract = state.contracts.find((candidate) => candidate.id === entry.id)
+      const points = entry.points ?? 0
+      return `${supplierName(contract?.supplier_id ?? '—')} · ${itemLabel(contract?.item_id ?? '—')}：${outsourceResultNames[entry.result ?? ''] ?? entry.result ?? '结果未知'} ${points > 0 ? '+' : ''}${points} 点`
+    }),
+    ...(report.outsourcing_plan ?? []).map((entry) => `自动签约（${entry.strategy}）：${supplierName(entry.supplier_id)} · ${itemLabel(entry.item_id)} · ${entry.work_total} 点 / 周预留 ${entry.weekly_cap} · 预付 ¥${entry.fee_total.toLocaleString('zh-CN')}`),
+  ] : []
   return {
     week: state.company.week, state: report?.bankrupt ? 'settlement_rejected' : closing ? 'closing' : event ? 'event_pending' : 'normal',
     stateNote: closing ? `核心状态：${state.company.status}${state.company.end_reason ? `（${state.company.end_reason}）` : ''}` : event ? '事件由 v4 核心按项目维护；查看与处理是两个独立动作。' : '核心状态正常。',
@@ -168,9 +189,11 @@ function adaptReceipt(state: V4GameState, report?: V4WeekReport): WeeklyReceipt 
     costLines: report ? ([
       { category: 'salary', label: '工资', amount: -(report.funds.costs?.salary ?? 0) }, { category: 'operations', label: '运营', amount: -(report.funds.costs?.operations ?? 0) },
       { category: 'production', label: '制作费', amount: -(report.funds.costs?.production ?? 0) },
+      { category: 'temporary', label: '临时员工', amount: -(report.funds.costs?.temporary ?? 0) },
+      { category: 'production', label: '加班', amount: -(report.funds.costs?.overtime ?? 0) },
     ] satisfies WeeklyReceipt['costLines']).filter((line) => line.amount !== 0) : [],
     projectLines, staffLines, mustDecide: [], autoExecuted: ['持续计划按核心冻结快照执行', '人员每周严格归属一个项目'],
-    reportOnly: ['流水与 Archive 只展示核心事实'], nextFocus: closing ? ['逐部结清作品并生成核心经营总结'] : report?.settlements.length ? ['查看核心交付结算与 Archive'] : event ? ['处理待议事件'] : ['检查计划与人员归属后推进一周'], event, eventOutcomes, settlements: settlementLines,
+    reportOnly: ['流水与 Archive 只展示核心事实'], nextFocus: closing ? ['逐部结清作品并生成核心经营总结'] : report?.settlements.length ? ['查看核心交付结算与 Archive'] : event ? ['处理待议事件'] : ['检查计划与人员归属后推进一周'], event, eventOutcomes, settlements: settlementLines, outsourcingLines,
   }
 }
 
@@ -217,7 +240,10 @@ export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [])
   return {
     company: {
       name: state.company.name, week: state.company.week, totalWeeks: 520, cash: state.finance.balance, committedNextWeek: null,
-      weeklyFixed: { salary: state.staff.reduce((sum, staff) => sum + staff.weekly_salary, 0), operations: 30_000 }, reputation: state.company.reputation,
+      weeklyFixed: {
+        salary: state.staff.reduce((sum, staff) => sum + staff.weekly_salary, 0),
+        operations: V4_FACILITY_EXPANSION_MAINTENANCE[facilityExpansionLevel(state.company)],
+      }, reputation: state.company.reputation,
       runwayWeeks: null, headline: state.company.status === 'running' ? '公司由 v4 核心持续经营。' : `公司${state.company.status === 'ended' ? '已结束' : '关闭中'}。`,
     },
     facilities,

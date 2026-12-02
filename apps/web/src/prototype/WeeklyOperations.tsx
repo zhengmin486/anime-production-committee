@@ -132,6 +132,10 @@ export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWe
       {receipt.costLines.length > 0 && <ul className="cost-lines">{receipt.costLines.map((line) => <li key={line.category}>
         <span className="cost-cat">{ledgerNames[line.category]}</span><span className="cost-label">{line.label}</span><span className={line.amount < 0 ? 'cost-out' : 'cost-in'}>{signedYuan(line.amount)}</span>
       </li>)}</ul>}
+      {(receipt.outsourcingLines?.length ?? 0) > 0 && <>
+        <h3 className="sub-heading">外包周结果与自动签约</h3>
+        <ul className="quiet-list">{receipt.outsourcingLines?.map((line) => <li key={line}>{line}</li>)}</ul>
+      </>}
     </Panel>
 
     {((receipt.eventOutcomes?.length ?? 0) > 0 || (receipt.settlements?.length ?? 0) > 0) && <Panel eyebrow="CORE OUTCOME / 核心自动结果" title="本周自动执行与交付结算" marks={['confirmed']}
