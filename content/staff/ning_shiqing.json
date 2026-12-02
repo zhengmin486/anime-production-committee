@@ -82,10 +82,11 @@
     "ability_qualitative": {
       "planning": "强：动画艺术学博士，长期研究类型、受众与改编边界，能判断原作可改与不可碰的边界",
       "direction": "强：AC 社监督经历，分镜与整集节奏都实际做过，作品质量高",
-      "drawing": "中：理论覆盖原画与关键帧，能改构图与表演，不是速度型原画",
       "animation": "中：懂运动规律与中间帧衔接，做过检查，不靠她赶中间帧",
-      "management": "中：现场能压进度、统筹质量，不擅长跨部门人情协调",
-      "postproduction": "中：摄影合成理论熟，能提意见，现场调色与特效经验少"
+      "original_art": "中：理论覆盖原画与关键帧，能改构图与表演，不是速度型原画",
+      "coordination": "中：现场能压进度、统筹质量，不擅长跨部门人情协调",
+      "photography": "中：摄影合成理论熟，能提意见，现场调色与特效经验少",
+      "sound": "中：摄影合成理论熟，能提意见，现场调色与特效经验少"
     },
     "talent_type_source": "generalist 均衡",
     "talent_type_mapping": "不映射。保留内容提案原始值 generalist（多维能力均衡）；V4 当前天赋枚举没有该值，需系统负责人决定是否新增枚举，不得为通过校验强行替换为 steady_floor（稳定发挥）。",
@@ -108,40 +109,16 @@
       }
     ],
     "integration_gaps": [
-      "V4 Staff 契约没有 clues / traits / 简历文本字段；本文件把这些内容放在 content_proposals 下，不注入存档，避免破坏严格字段校验。",
-      "特性效果与幅度、潜力线索的揭示时机由系统负责人决定，当前仅为内容提案。",
-      "原卡中 AC 社内部恩怨已压缩为一句话背景，不引入个人剧情、固定关系或复杂人际系统。",
-      "潜力是成长系统的上限/输入，不是入职即兑现的第二套能力；当前能力仍为 72/76/42/40/45/38，潜力字段不参与入职能力计算。"
+      "V4 Staff 契约不含 clues / traits / 简历文本字段；相关风味与提案内容保存在 content_proposals 下，不直接注入运行时存档。",
+      "特性效果与幅度、潜力线索揭示时机由系统侧统一实现；当前数值标记 M7_TEMP。"
     ]
   },
   "tuning": {
     "status": "M7_TEMP: 已按 DEC-STAFF-011 转换为七维能力与 V4 完整字段；薪资为临时标定值",
-    "ability_key_policy": "存档键固定使用 V4 六字段 planning/direction/drawing/animation/management/postproduction；中文能力名仅作界面显示，不作为存档键。",
-    "ability_basis": "保留本稿候选值 72/76/42/40/45/38，不再改回上一版 82/88/62 等数值。原‘强→72/76，中→38~45’是人为映射，不是职业能力分布标定结果，仅作为候选保留。",
+    "ability_key_policy": "存档键固定使用 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination；中文能力名仅作界面显示，不作为存档键。",
+    "ability_basis": "已按 DEC-STAFF-011 转换为七维能力（planning/direction/original_art/animation/photography/sound/coordination），仅作当前内容与开局验证基准。",
     "potential_basis": "84/88/55/52/62/50 只表示成长方向合理。潜力遵循成长系统定义：它是成长上限/输入，不是第二套当前能力，员工入职时不会拥有潜力对应的能力；revealed_potential 全部保持 false。",
-    "salary_status": "待计算。不采用 20000 + 主能力×300 的占位推导，也不把推导出的 42800 或能力总和×1000 得到的 313000 当作正式数值。需先统一能力综合值 S 的口径，再按数值目录薪酬曲线计算；两个薪资字段暂置 null，contract_injection_ready=false。",
-    "salary_curve_pending": {
-      "status": "待标定：确定能力综合值 S 的口径后套用",
-      "formula": [
-        {
-          "range": "30 <= S <= 45",
-          "value": "3 + floor((S-30)/8)"
-        },
-        {
-          "range": "46 <= S <= 69",
-          "value": "5 + floor((S-46)/5)"
-        },
-        {
-          "range": "70 <= S <= 84",
-          "value": "10 + floor((S-70)/2)"
-        },
-        {
-          "range": "85 <= S <= 100",
-          "value": "18 + (S-85)"
-        }
-      ],
-      "unit": "沿用数值目录定义，本卡不另行假定单位"
-    },
+    "salary_status": "M7_TEMP: 已按临时标定公式填入正整数周薪与签约费，contract_injection_ready=true（最终数值待 M7 模拟标定）。",
     "initial_state": "经验 0、疲劳 0、士气 60、潜力未揭示、无项目归属；作为招聘候选/新入职初始快照。",
     "composite_s": 70.08,
     "talent_type_mapped_from": "generalist"

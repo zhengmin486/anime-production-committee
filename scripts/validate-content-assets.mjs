@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Issue #186 首发内容资产全量校验脚本
+// Issue #186 首发内容资产全量校验脚本（含一致性、旧六维残留、开局逐周现金流与全模板边界校验）
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -11,8 +11,9 @@ import { GENRES, SCALES, generateOfferFromMatrix } from './lib/market-oracle.mjs
 
 const errors = []
 const fail = (scope, msg) => errors.push(`[${scope}] ${msg}`)
+const LEGACY_KEYS = ['drawing', 'management', 'postproduction']
 
-// 1. 人物卡校验 (>= 12 张合法八职业卡)
+// 1. 人物卡校验 (>= 12 张合法八职业卡 + 一致性与无旧六维残留)
 const staffFiles = readdirSync('content/staff').filter((f) => f.endsWith('.json')).sort()
 const staffIds = new Set()
 let valid8ProfCount = 0
@@ -41,6 +42,32 @@ for (const file of staffFiles) {
   if (!TALENT_ARCHETYPES.includes(s.talent_type)) {
     fail(path, `talent_type 不在 V4 枚举内: ${s.talent_type}`)
   }
+
+  // 一致性检查：contract_injection_ready vs 薪资与 pending_fields
+  const hasSalary = Number.isInteger(s.weekly_salary) && s.weekly_salary > 0 && Number.isInteger(s.signing_fee) && s.signing_fee >= 0
+  if (doc.contract_injection_ready === true) {
+    if (!hasSalary) fail(path, 'contract_injection_ready=true 但薪资字段未填正整数')
+    if (Array.isArray(doc.pending_fields) && doc.pending_fields.length > 0) {
+      fail(path, 'contract_injection_ready=true 但 pending_fields 非空')
+    }
+    if (typeof doc.tuning?.salary_status === 'string' && doc.tuning.salary_status.includes('置 null')) {
+      fail(path, 'contract_injection_ready=true 但 tuning.salary_status 仍写置 null')
+    }
+  }
+
+  // 旧六维说明残留检查
+  const policyText = [
+    doc.tuning?.ability_key_policy ?? '',
+    doc.content_proposals?.secondary_strength ?? '',
+    ...(doc.content_proposals?.integration_gaps ?? []),
+  ].join(' ')
+  for (const lk of LEGACY_KEYS) {
+    if (policyText.includes(lk)) fail(path, `说明字段残留旧六维键名: ${lk}`)
+  }
+  if (policyText.includes('六字段') || policyText.includes('六能力')) {
+    fail(path, '说明字段残留“六字段/六能力”过期口径')
+  }
+
   if (PROFESSIONS.includes(s.role)) {
     valid8ProfCount += 1
   } else if (doc.status !== 'pending_role_adjudication') {
@@ -49,7 +76,7 @@ for (const file of staffFiles) {
 }
 if (valid8ProfCount < 12) fail('content/staff', `合法八职业人物卡不足 12 张（当前 ${valid8ProfCount}）`)
 
-// 2. 通用简历模板校验 (>= 20 套)
+// 2. 通用简历模板校验 (>= 20 套，多种子边界检查)
 const resumeTplDoc = JSON.parse(readFileSync('content/templates/resume_templates.json', 'utf8'))
 const resumeTemplates = resumeTplDoc.templates ?? []
 if (resumeTemplates.length < 20) fail('resume_templates', `不足 20 套（当前 ${resumeTemplates.length}）`)
@@ -58,8 +85,10 @@ for (const tpl of resumeTemplates) {
   if (!PROFESSIONS.includes(tpl.profession)) fail(tpl.template_id, `非法职业 ${tpl.profession}`)
   resumeProfs.add(tpl.profession)
   if (!TALENT_ARCHETYPES.includes(tpl.talent_archetype)) fail(tpl.template_id, `非法天赋 ${tpl.talent_archetype}`)
-  const cand = generateCandidateFromTemplate(1001, 1, 0, tpl)
-  if (Object.keys(cand.staff.abilities).length !== 7) fail(tpl.template_id, '生成结果非七维')
+  for (const seed of [1001, 4096]) {
+    const cand = generateCandidateFromTemplate(seed, 1, 0, tpl)
+    if (Object.keys(cand.staff.abilities).length !== 7) fail(tpl.template_id, '生成结果非七维')
+  }
 }
 if (resumeProfs.size !== 8) fail('resume_templates', '未覆盖全部 8 个职业')
 
@@ -70,27 +99,40 @@ if (eventIssues.length > 0) {
 }
 if (eventCards.length < 12) fail('content/events', `事件卡不足 12 张（当前 ${eventCards.length}）`)
 
-// 4. 通用事件模板校验 (>= 30 套)
+// 4. 通用事件模板校验 (>= 30 套，多种子校验)
 const evtTplDoc = JSON.parse(readFileSync('content/templates/event_templates.json', 'utf8'))
 const eventTemplates = evtTplDoc.templates ?? []
 if (eventTemplates.length < 30) fail('event_templates', `不足 30 套（当前 ${eventTemplates.length}）`)
 eventTemplates.forEach((tpl, idx) => {
-  const inst = instantiateEventFromTemplate(2026, 4, idx, tpl)
-  const issues = validateCard(inst, `event_templates[${tpl.template_id}]`)
-  for (const iss of issues) fail(tpl.template_id, formatIssue(iss))
+  for (const seed of [2026, 8888]) {
+    const inst = instantiateEventFromTemplate(seed, 4, idx, tpl)
+    const issues = validateCard(inst, `event_templates[${tpl.template_id}]`)
+    for (const iss of issues) fail(tpl.template_id, formatIssue(iss))
+  }
 })
 
-// 5. 企划卡校验 (>= 12 张)
+// 5. 企划卡完整字段校验 (>= 12 张)
 const projectFiles = readdirSync('content/projects').filter((f) => f.endsWith('.json')).sort()
 if (projectFiles.length < 12) fail('content/projects', `企划卡不足 12 张（当前 ${projectFiles.length}）`)
 const projectIds = new Set()
+const VALID_SOURCES = ['original', 'manga', 'light_novel', 'game']
 for (const file of projectFiles) {
   const path = join('content/projects', file)
   const p = JSON.parse(readFileSync(path, 'utf8'))
   if (projectIds.has(p.id)) fail(path, `重复企划 id: ${p.id}`)
   projectIds.add(p.id)
+  if (!VALID_SOURCES.includes(p.source_type)) fail(path, `未知来源: ${p.source_type}`)
   if (!GENRES.includes(p.genre)) fail(path, `未知题材: ${p.genre}`)
   if (!SCALES.includes(p.scale)) fail(path, `未知规模: ${p.scale}`)
+  if (!Number.isInteger(p.episode_count) || p.episode_count <= 0) fail(path, 'episode_count 必须为正整数')
+  if (!Number.isInteger(p.contract_budget) || p.contract_budget <= 0) fail(path, 'contract_budget 必须为正整数')
+  if (!Number.isInteger(p.duration_weeks) || p.duration_weeks <= 0) fail(path, 'duration_weeks 必须为正整数')
+  if (!Number.isInteger(p.deposit_rate_permille) || p.deposit_rate_permille < 0 || p.deposit_rate_permille > 200) {
+    fail(path, 'deposit_rate_permille 必须在 0..200')
+  }
+  if (!Array.isArray(p.allowed_cooperation) || p.allowed_cooperation.length === 0) {
+    fail(path, 'allowed_cooperation 必须为非空数组')
+  }
   if (!existsSync(`docs/blueprints/${p.blueprint_id}.blueprint.json`)) {
     fail(path, `引用蓝图不存在: ${p.blueprint_id}`)
   }
@@ -118,17 +160,21 @@ if (Object.keys(cellCounts).length !== 12 || Object.values(cellCounts).some((c) 
   fail('project_templates', `4x3 矩阵覆盖不足: ${JSON.stringify(cellCounts)}`)
 }
 
-// 7. 固定初始团队配置校验
+// 7. 固定初始团队配置校验（恰好 1 监督 + 1 演出 + 逐周现金流 > 0）
 const opening = JSON.parse(readFileSync('content/opening/starting_team.json', 'utf8'))
 if ((opening.members ?? []).length !== 4) fail('starting_team', '初始团队人数必须为 4')
 const roles = opening.members.map((m) => m.role)
-if (!roles.includes('监督') || !roles.includes('演出')) fail('starting_team', '必须包含 1 名监督与 1 名演出')
+if (roles.filter((r) => r === '监督').length !== 1) fail('starting_team', '监督必须恰好 1 人')
+if (roles.filter((r) => r === '演出').length !== 1) fail('starting_team', '演出必须恰好 1 人')
 for (const m of opening.members) {
   if (!existsSync(m.card_path)) fail('starting_team', `成员卡片不存在: ${m.card_path}`)
 }
 const fv = opening.first_project_verification
 if (fv.estimated_14w_internal_capacity < fv.non_outsourceable_work) {
   fail('starting_team', '首作社内产能不足以覆盖不可外包工作量')
+}
+if (!(fv.weekly_cashflow_contract_mode?.min_balance > 0) || !(fv.weekly_cashflow_committee_10pct_mode?.min_balance > 0)) {
+  fail('starting_team', '首作逐周现金流存在负余额风险')
 }
 
 if (errors.length > 0) {
@@ -138,10 +184,10 @@ if (errors.length > 0) {
 }
 
 console.log('Issue #186 内容资产全量校验通过：')
-console.log(`  - 人物卡: ${staffFiles.length} 张（合法八职业 ${valid8ProfCount} 张 + 1 张待裁决）`)
+console.log(`  - 人物卡: ${staffFiles.length} 张（合法八职业 ${valid8ProfCount} 张 + 1 张待裁决，一致性与七维口径通过）`)
 console.log(`  - 通用简历模板: ${resumeTemplates.length} 套（覆盖 ${resumeProfs.size} 职业）`)
 console.log(`  - 事件卡: ${eventCards.length} 张`)
 console.log(`  - 通用事件模板: ${eventTemplates.length} 套`)
 console.log(`  - 企划卡: ${projectFiles.length} 张`)
 console.log(`  - 通用企划基准模板: ${projectTemplates.length} 套（4x3 矩阵 12 格全覆盖）`)
-console.log(`  - 固定初始团队: ${opening.members.length} 人（${roles.join(' / ')}）`)
+console.log(`  - 固定初始团队: ${opening.members.length} 人（${roles.join(' / ')}，承制与 10% 委员会逐周现金流均 > 0）`)

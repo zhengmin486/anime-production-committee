@@ -5,8 +5,16 @@
   "rules": {
     "team_size": 4,
     "random_start": false,
-    "required_roles": ["监督", "演出"],
-    "actual_roles": ["监督", "演出", "作画", "美术"],
+    "required_roles": [
+      "监督",
+      "演出"
+    ],
+    "actual_roles": [
+      "监督",
+      "演出",
+      "作画",
+      "美术"
+    ],
     "ability_dimensions": 7
   },
   "initial_company_state": {
@@ -31,7 +39,7 @@
       "name": "裴砚",
       "role": "演出",
       "card_path": "content/staff/pei_yan.json",
-      "composite_s": 69.60,
+      "composite_s": 69.6,
       "weekly_salary_m7_temp": 224000,
       "opening_duty": "主力分镜演出与双开时短篇/OVA 备选监督（演出通道 S=69.60）"
     },
@@ -41,7 +49,7 @@
       "name": "童一鸣",
       "role": "作画",
       "card_path": "content/staff/tong_yiming.json",
-      "composite_s": 69.60,
+      "composite_s": 69.6,
       "weekly_salary_m7_temp": 224000,
       "opening_duty": "核心一原/总作监与动画检查主力（original_art 76 / animation 72）"
     },
@@ -61,7 +69,10 @@
     "摄影维度（photography 最高 48）与统筹维度（coordination 最高 45）仅达中游，中后期多线并行或高规格合成需补招摄影/制作进行。"
   ],
   "first_project_verification": {
-    "recommended_opening_projects": ["proj_abyss_archive", "proj_alley_bakery"],
+    "recommended_opening_projects": [
+      "proj_abyss_archive",
+      "proj_alley_bakery"
+    ],
     "sample_project_id": "proj_abyss_archive",
     "scale_tier": "ova_small",
     "duration_weeks": 14,
@@ -78,6 +89,211 @@
     "estimated_outsource_cost_at_4600_per_pt": 6494556,
     "total_direct_cost": 18814556,
     "net_cash_after_14w_contract_settlement": 23185444,
-    "tuning_note": "M7_TEMP: 薪资与外包单价均标记待 M7 模拟标定；开局现金 14.0M 足以覆盖 14 周核心工资与首作外包垫资。"
+    "tuning_note": "M7_TEMP: 薪资与外包单价均标记待 M7 模拟标定；开局现金 14.0M 足以覆盖 14 周核心工资与首作外包垫资。",
+    "cashflow_model_note": "依据 packages/game-core/src/v4/runtime.cpp:6331-6343，sign_project 立项当周即入账 contract_budget（contract_received），lock_offer 预扣定金，周结算按周扣除核心工资，外包签约时扣除对应合同款。若假设无立项预付且全额垫资（14M - 1.4M - 12.32M - 6.49M），则会产生 -6.21M 现金缺口；在 V4 真实结算时点下，承制与 10% 委员会模式第 0-14 周逐周余额均为正，100% 委员会模式（需实付 54.6M）则在立项时因 INSUFFICIENT_FUNDS 被正常拦截。",
+    "weekly_cashflow_contract_mode": {
+      "min_balance": 12600000,
+      "end_balance_w14": 21785444,
+      "weeks": [
+        {
+          "week": 0,
+          "event": "lock_offer 支付定金",
+          "delta": -1400000,
+          "balance": 12600000
+        },
+        {
+          "week": 1,
+          "event": "sign_project(承制) 合同预算入账 +28,000,000",
+          "delta": 28000000,
+          "balance": 40600000
+        },
+        {
+          "week": 1,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 39720000
+        },
+        {
+          "week": 2,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 38840000
+        },
+        {
+          "week": 3,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 37960000
+        },
+        {
+          "week": 4,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 37080000
+        },
+        {
+          "week": 5,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 36200000
+        },
+        {
+          "week": 6,
+          "event": "核心4人周薪 + 外包首期",
+          "delta": -4127278,
+          "balance": 32072722
+        },
+        {
+          "week": 7,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 31192722
+        },
+        {
+          "week": 8,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 30312722
+        },
+        {
+          "week": 9,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 29432722
+        },
+        {
+          "week": 10,
+          "event": "核心4人周薪 + 外包尾款",
+          "delta": -4127278,
+          "balance": 25305444
+        },
+        {
+          "week": 11,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 24425444
+        },
+        {
+          "week": 12,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 23545444
+        },
+        {
+          "week": 13,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 22665444
+        },
+        {
+          "week": 14,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 21785444
+        }
+      ]
+    },
+    "weekly_cashflow_committee_10pct_mode": {
+      "min_balance": 12600000,
+      "end_balance_w14": 17585444,
+      "weeks": [
+        {
+          "week": 0,
+          "event": "lock_offer 支付定金",
+          "delta": -1400000,
+          "balance": 12600000
+        },
+        {
+          "week": 1,
+          "event": "sign_project(10%委员会) 合同预算 +28,000,000 扣除实付投资 4,200,000",
+          "delta": 23800000,
+          "balance": 36400000
+        },
+        {
+          "week": 1,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 35520000
+        },
+        {
+          "week": 2,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 34640000
+        },
+        {
+          "week": 3,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 33760000
+        },
+        {
+          "week": 4,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 32880000
+        },
+        {
+          "week": 5,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 32000000
+        },
+        {
+          "week": 6,
+          "event": "核心4人周薪 + 外包首期",
+          "delta": -4127278,
+          "balance": 27872722
+        },
+        {
+          "week": 7,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 26992722
+        },
+        {
+          "week": 8,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 26112722
+        },
+        {
+          "week": 9,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 25232722
+        },
+        {
+          "week": 10,
+          "event": "核心4人周薪 + 外包尾款",
+          "delta": -4127278,
+          "balance": 21105444
+        },
+        {
+          "week": 11,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 20225444
+        },
+        {
+          "week": 12,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 19345444
+        },
+        {
+          "week": 13,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 18465444
+        },
+        {
+          "week": 14,
+          "event": "核心4人周薪",
+          "delta": -880000,
+          "balance": 17585444
+        }
+      ]
+    }
   }
 }
