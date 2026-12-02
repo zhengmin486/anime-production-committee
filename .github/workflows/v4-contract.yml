@@ -6,6 +6,7 @@ name: v4 contract tests
 
 on:
   push:
+    branches: [main]
     paths:
       - "content/events/**"
       - "packages/game-core/**"
@@ -29,6 +30,7 @@ on:
       - "scripts/validate-event-content.mjs"
       - ".github/workflows/v4-contract.yml"
   pull_request:
+    branches: [main]
     paths:
       - "content/events/**"
       - "packages/game-core/**"
