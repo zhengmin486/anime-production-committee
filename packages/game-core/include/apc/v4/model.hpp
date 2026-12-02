@@ -263,7 +263,10 @@ struct EscalationView {
 struct PendingEvent {
     std::string event_id;
     std::string name;         // 快照：结算回执不依赖可能变化的内容目录
+    std::string description;  // 诉求正文快照；旧事件缺省为空
     std::string work_id;
+    std::string source_partner_id;  // 委员会诉求来源；旧事件缺省为空
+    std::string source_channel;
     int triggered_week = 0;
     std::optional<int> expires_week;
     int cooldown_weeks = 0;

@@ -62,6 +62,18 @@ export const DEFAULT_PARAMS = Object.freeze({
   salary_per_primary: 300,         // [PLACEHOLDER]
 })
 
+// 声望 Tier 边界与 runtime.cpp 的 reputation_tier 保持一致（T0–T7）。
+export function reputationTier(reputation) {
+  if (reputation < 100) return 0
+  if (reputation < 250) return 1
+  if (reputation < 600) return 2
+  if (reputation < 2000) return 3
+  if (reputation < 10000) return 4
+  if (reputation < 60000) return 5
+  if (reputation < 300000) return 6
+  return 7
+}
+
 // ---- 坐标式随机（共享 kernel.cpp 参考实现）----
 
 export const PURPOSE = Object.freeze({

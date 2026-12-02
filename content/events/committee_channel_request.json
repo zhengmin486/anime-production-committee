@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "committee_channel_request",
+  "name": "委员会成员的渠道诉求",
+  "category": "schedule",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "committee_channel_request",
+  "stages": [],
+  "priority": 35,
+  "cooldown_weeks": 0,
+  "once_per_project": true,
+  "committee_only": true,
+  "source_channel": "tv",
+  "trigger": {
+    "metric": "weeks_in_project",
+    "op": ">=",
+    "threshold": 6
+  },
+  "probability_trigger": true,
+  "random_weight": 35,
+  "expires_weeks": 2,
+  "description": "电视台成员希望增加一集面向播出时段的宣传短片，并希望尽快确认制作安排。",
+  "foreshadow": "委员会成员开始询问作品在播出档期的展示方式。",
+  "options": [
+    {
+      "id": "compromise",
+      "kind": "accept",
+      "label": "妥协，追加宣传短片",
+      "cost": 80000,
+      "risk_hint": "增加团队疲劳，但维护渠道关系",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 8
+        },
+        {
+          "scope": "instant",
+          "target": "relationship",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "refuse",
+      "kind": "abandon",
+      "label": "拒绝追加，保留创作安排",
+      "cost": 0,
+      "risk_hint": "渠道关系下降，当前动画质量更专注",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "animation",
+          "value": 1
+        },
+        {
+          "scope": "instant",
+          "target": "relationship",
+          "value": -3
+        }
+      ]
+    }
+  ],
+  "timeout_option_id": "refuse"
+}

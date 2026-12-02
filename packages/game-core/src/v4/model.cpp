@@ -660,18 +660,24 @@ void to_json(Json& j, const EventState& value) {
                               {"options", options_to_json(event.escalation->options)},
                               {"timeout_option_id", event.escalation->timeout_option_id}};
         }
-        pending.push_back(Json{{"event_id", event.event_id},
-                               {"name", event.name},
-                               {"work_id", event.work_id},
-                               {"triggered_week", event.triggered_week},
-                               {"expires_week", event.expires_week ? Json(*event.expires_week) : Json(nullptr)},
-                               {"cooldown_weeks", event.cooldown_weeks},
-                               {"once_per_project", event.once_per_project},
-                               {"viewed", event.viewed},
-                               {"options", options},
-                               {"timeout_option_id", event.timeout_option_id},
-                               {"escalated", event.escalated},
-                               {"escalation", escalation}});
+        Json record = Json{{"event_id", event.event_id},
+                           {"name", event.name},
+                           {"work_id", event.work_id},
+                           {"triggered_week", event.triggered_week},
+                           {"expires_week", event.expires_week ? Json(*event.expires_week) : Json(nullptr)},
+                           {"cooldown_weeks", event.cooldown_weeks},
+                           {"once_per_project", event.once_per_project},
+                           {"viewed", event.viewed},
+                           {"options", options},
+                           {"timeout_option_id", event.timeout_option_id},
+                           {"escalated", event.escalated},
+                           {"escalation", escalation}};
+        if (!event.description.empty()) record["description"] = event.description;
+        if (!event.source_partner_id.empty()) {
+            record["source_partner_id"] = event.source_partner_id;
+            record["source_channel"] = event.source_channel;
+        }
+        pending.push_back(std::move(record));
     }
     Json per_work = Json::object();
     for (const auto& [work_id, entry] : value.per_work) {
@@ -727,7 +733,10 @@ void from_json(const Json& j, EventState& value) {
             PendingEvent event;
             event.event_id = raw.value("event_id", std::string{});
             event.name = raw.value("name", std::string{});
+            event.description = raw.value("description", std::string{});
             event.work_id = raw.value("work_id", std::string{});
+            event.source_partner_id = raw.value("source_partner_id", std::string{});
+            event.source_channel = raw.value("source_channel", std::string{});
             event.triggered_week = raw.value("triggered_week", 0);
             event.cooldown_weeks = raw.value("cooldown_weeks", 0);
             event.once_per_project = raw.value("once_per_project", false);

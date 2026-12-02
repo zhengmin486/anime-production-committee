@@ -231,7 +231,7 @@ GameState {
 
 实测键：`pending[], last_event_week, per_work`；`per_work[<work_id>] = {cooldowns: {<event_id>: until_week}, major_seen: [<event_id>]}`。`per_work` 与 `cooldowns` 的键是业务 id，审计归一化为 `*`。
 
-`pending[]` 实测键：`event_id, name, work_id, triggered_week, expires_week, cooldown_weeks, once_per_project, viewed, timeout_option_id, escalated, escalation, options[]`；`options[] = {id, label, kind, risk_hint, cost, effects[]}`；`effects[] = {scope, target, stage, value}`；`escalation=null | {description, expires_weeks, triggered_week, options[], timeout_option_id}`。`scope=instant` 的即时效果允许 `stage=""`。
+`pending[]` 必需键：`event_id, name, work_id, triggered_week, expires_week, cooldown_weeks, once_per_project, viewed, timeout_option_id, escalated, escalation, options[]`；委员会诉求事件可选携带 `description`、`source_partner_id`、`source_channel`，其中来源伙伴与渠道必须成对出现，且关系效果事件必须有来源。`options[] = {id, label, kind, risk_hint, cost, effects[]}`；`effects[] = {scope, target, stage, value}`；`escalation=null | {description, expires_weeks, triggered_week, options[], timeout_option_id}`。有来源的 pending 只能属于委员会模式项目，来源伙伴/渠道必须匹配该项目仍有效的委员会成员。`scope=instant` 的即时效果允许 `stage=""`。
 
 | 项 | 状态 | 说明 |
 | --- | --- | --- |
@@ -240,7 +240,7 @@ GameState {
 | `expires_week` / `timeout_option_id` | `实现` | 首次到期执行冻结的轻罚分支，再原地升级；二次到期执行升级快照的硬罚分支并移除事件 |
 | `escalated` / `escalation` | `实现` | 最多升级一次；升级后沿用身份与 `triggered_week/viewed`，`escalation.expires_weeks=2`；载荷与选项形状已冻结，见 `EVENT_ESCALATION.md` |
 | `episode_id` / `stage` / `item_id` | 不属于当前 pending 根契约 | 当前精确键树不包含这些字段；不得自行扩展 pending |
-| 展示字段 `description/foreshadow/category/polarity/tier` | `待实现` | 快照只有 `name`；升级描述仅在 `escalation.description` |
+| `description` | `实现` | 委员会诉求正文在 pending 中冻结；普通事件可缺省。`source_partner_id` 与 `source_channel` 是委员会诉求的可选成对来源快照；`foreshadow/category/polarity/tier` 尚未进入 pending 快照 |
 | 内容目录 `event_catalog_info` | `实现` | 卡片 schema 见 EVENT_CONTENT_PIPELINE §2 |
 
 ### 3.9 `Archive`

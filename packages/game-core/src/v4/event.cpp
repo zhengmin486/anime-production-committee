@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -127,7 +128,7 @@ std::vector<OptionSpec> parse_options(const Json& raw, const char* key, const st
                     if (!one_of(effect.scope, {"instant", "stage", "project"})) {
                         checker.fail(id, ep + ".scope", "scope 只能是 instant/stage/project");
                     }
-                    if (!one_of(effect.target, {"quality", "work_done", "fatigue", "morale", "funds"})) {
+                    if (!one_of(effect.target, {"quality", "work_done", "fatigue", "morale", "funds", "relationship"})) {
                         checker.fail(id, ep + ".target", "未知效果类型");
                         continue;
                     }
@@ -140,9 +141,12 @@ std::vector<OptionSpec> parse_options(const Json& raw, const char* key, const st
                         std::find(stages.begin(), stages.end(), effect.stage) == stages.end()) {
                         checker.fail(id, ep + ".stage", "效果阶段不在卡片适用阶段内");
                     }
-                    if ((effect.target == "fatigue" || effect.target == "morale" || effect.target == "funds") &&
-                        effect.scope != "instant") {
+                    if ((effect.target == "fatigue" || effect.target == "morale" || effect.target == "funds"
+                         || effect.target == "relationship") && effect.scope != "instant") {
                         checker.fail(id, ep + ".scope", effect.target + " 只能即时结算");
+                    }
+                    if (effect.target == "relationship" && (effect.value < -20 || effect.value > 20)) {
+                        checker.fail(id, ep + ".value", "relationship 单次变化必须在 -20..20");
                     }
                     if (effect.target == "funds" && effect.value > 0) {
                         checker.fail(id, ep + ".value", "事件收入分类未定：funds 只能为负");
@@ -265,9 +269,21 @@ bool parse_card(const Json& raw, Checker& checker, std::set<std::string>& ids, E
     const int cooldown = int_field(raw, "cooldown_weeks", 0);
     if (cooldown < 0 || cooldown > 52) checker.fail(id, "cooldown_weeks", "cooldown_weeks 必须在 0..52");
     const bool once = bool_field(raw, "once_per_project", false);
+    const bool committee_only = bool_field(raw, "committee_only", false);
+    const std::string source_channel = text_field(raw, "source_channel");
+    if (committee_only && !one_of(source_channel, {"domestic_streaming", "overseas", "merchandise", "music", "tv", "bd_dvd", "publishing"})) {
+        checker.fail(id, "source_channel", "委员会诉求必须指定有效来源渠道");
+    }
+    if (!committee_only && !source_channel.empty()) {
+        checker.fail(id, "source_channel", "只有委员会诉求可指定来源渠道");
+    }
+    const bool probability_trigger = bool_field(raw, "probability_trigger", false);
     const int random_weight = int_field(raw, "random_weight", 0);
     if (random_weight < 0 || random_weight > 1000) {
         checker.fail(id, "random_weight", "random_weight 必须在 0..1000");
+    }
+    if (probability_trigger && random_weight <= 0) {
+        checker.fail(id, "probability_trigger", "概率触发必须配置正 random_weight");
     }
     const int expires = int_field(raw, "expires_weeks", 0);
     if (expires < 0 || expires > 8) checker.fail(id, "expires_weeks", "expires_weeks 必须在 0..8");
@@ -295,6 +311,13 @@ bool parse_card(const Json& raw, Checker& checker, std::set<std::string>& ids, E
     if (text_field(raw, "description").empty()) checker.fail(id, "description", "缺少 description");
 
     std::vector<OptionSpec> options = parse_options(raw, "options", id, "options", checker, stages);
+    for (const auto& option : options) {
+        for (const auto& effect : option.effects) {
+            if (effect.target == "relationship" && !committee_only) {
+                checker.fail(id, "options.effects", "relationship 效果仅限委员会诉求");
+            }
+        }
+    }
 
     const bool has_abandon = std::any_of(options.begin(), options.end(),
                                          [](const OptionSpec& option) { return option.kind == "abandon"; });
@@ -336,6 +359,9 @@ bool parse_card(const Json& raw, Checker& checker, std::set<std::string>& ids, E
                     priority,
                     cooldown,
                     once,
+                    committee_only,
+                    source_channel,
+                    probability_trigger,
                     metric,
                     op,
                     threshold,
@@ -511,11 +537,45 @@ bool candidate_before(const EventSpec* left, const EventSpec* right) {
     return left->id < right->id;
 }
 
-PendingEvent build_instance(const EventSpec& spec, const std::string& work_id, int week) {
+std::string committee_source_partner(const GameState& state, const Project& work, const EventSpec& spec, int week) {
+    if (work.mode != "committee" || !work.committee_id.has_value()) return {};
+    const Json* committee = nullptr;
+    for (const auto& candidate : state.committees) {
+        if (candidate.is_object() && candidate.value("id", std::string{}) == *work.committee_id
+            && candidate.value("status", std::string{}) == "active"
+            && candidate.value("work_id", std::string{}) == work.id) {
+            committee = &candidate;
+            break;
+        }
+    }
+    if (committee == nullptr || !committee->contains("members") || !committee->at("members").is_array()) return {};
+    std::vector<std::string> partners;
+    for (const auto& member : committee->at("members")) {
+        if (!member.is_object() || member.value("channel", std::string{}) != spec.source_channel) continue;
+        const std::string partner_id = member.value("partner_id", std::string{});
+        const bool exists = std::any_of(state.partners.begin(), state.partners.end(), [&](const Json& partner) {
+            return partner.is_object() && partner.value("id", std::string{}) == partner_id;
+        });
+        if (!partner_id.empty() && exists) partners.push_back(partner_id);
+    }
+    if (partners.empty()) return {};
+    std::sort(partners.begin(), partners.end());
+    partners.erase(std::unique(partners.begin(), partners.end()), partners.end());
+    const auto index = kernel::draw_below(state.seed, week, kernel::Stream::event,
+                                          fnv1a(work.id + "|" + spec.id + "|source"), 0,
+                                          static_cast<std::uint32_t>(partners.size()));
+    return partners[index];
+}
+
+PendingEvent build_instance(const EventSpec& spec, const std::string& work_id, int week,
+                            const std::string& source_partner_id) {
     PendingEvent event;
     event.event_id = spec.id;
     event.name = spec.name;
+    event.description = spec.description;
     event.work_id = work_id;
+    event.source_partner_id = source_partner_id;
+    event.source_channel = spec.source_channel;
     event.triggered_week = week;
     event.cooldown_weeks = spec.cooldown_weeks;
     event.once_per_project = spec.once_per_project;
@@ -578,14 +638,23 @@ Json draw(GameState& state, int week) {
 
     for (const Project* work : ordered) {
         if (has_pending(state, work->id)) continue;   // 同一项目同时最多一条待处理
+        std::map<const EventSpec*, std::string> sources;
         std::vector<const EventSpec*> performance;
         std::vector<const EventSpec*> random_pool;
         for (const auto& spec : catalog().events) {
             if (!stage_open(*work, spec.stages)) continue;
             if (on_cooldown(state, work->id, spec, week)) continue;
             if (major_seen(state, work->id, spec)) continue;
+            if (spec.committee_only) {
+                const auto source = committee_source_partner(state, *work, spec, week);
+                if (source.empty()) continue;
+                sources[&spec] = source;
+            }
             int value = 0;
-            if (metric_value(state, *work, spec, week, value) && condition_met(value, spec.op, spec.threshold)) {
+            const bool threshold_met = metric_value(state, *work, spec, week, value)
+                && condition_met(value, spec.op, spec.threshold);
+            if (spec.probability_trigger && !threshold_met) continue;
+            if (threshold_met && !spec.probability_trigger) {
                 performance.push_back(&spec);
                 continue;
             }
@@ -599,8 +668,16 @@ Json draw(GameState& state, int week) {
         if (pool.empty()) continue;
         std::vector<const EventSpec*> sorted = pool;
         std::sort(sorted.begin(), sorted.end(), candidate_before);
-        state.events.pending.push_back(build_instance(*sorted.front(), work->id, week));
-        drawn.push_back(Json{{"event_id", sorted.front()->id}, {"work_id", work->id}});
+        const auto& selected = *sorted.front();
+        const auto source = sources.find(&selected);
+        const std::string source_partner = source == sources.end() ? std::string{} : source->second;
+        state.events.pending.push_back(build_instance(selected, work->id, week, source_partner));
+        Json receipt = Json{{"event_id", selected.id}, {"work_id", work->id}};
+        if (!source_partner.empty()) {
+            receipt["source_partner_id"] = source_partner;
+            receipt["source_channel"] = selected.source_channel;
+        }
+        drawn.push_back(std::move(receipt));
     }
 
     if (!drawn.empty()) state.events.last_event_week = week;

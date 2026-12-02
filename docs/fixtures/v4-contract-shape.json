@@ -1334,6 +1334,11 @@
       "abilities",
       "employment",
       "is_supervisor"
+    ],
+    "state.events.pending[]": [
+      "description",
+      "source_channel",
+      "source_partner_id"
     ]
   },
   "paths": {
