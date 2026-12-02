@@ -2607,6 +2607,24 @@ std::vector<std::string> validate(const GameState& state) {
         if (member.employment != "core" && member.employment != "temporary") {
             error("INV-01 staff.employment 非法: " + member.id);
         }
+        if (member.release_after_week) {
+            if (member.employment != "core") {
+                error("INV-01 临时员工不得设置 release_after_week: " + member.id);
+            }
+            if (*member.release_after_week != state.company.week) {
+                error("INV-01 release_after_week 必须等于当前周: " + member.id);
+            }
+            if (!member.assignment_work_id) {
+                error("INV-01 release_after_week 要求员工仍归属项目: " + member.id);
+            }
+            for (const auto& work : state.works) {
+                if (work.status == "producing" && work.supervisor_staff_id
+                    && *work.supervisor_staff_id == member.id) {
+                    error("INV-01 在任监督必须先完成替补交接，不能设置 release_after_week: " + member.id);
+                    break;
+                }
+            }
+        }
         if (member.employment == "temporary") {
             // 临时员工只能来自独立临时供给源：职业必须是 DEC-STAFF-006 的八职业之一，
             // 否则 profession_ability 无法定主能力，薪资公式也就无从校验。
@@ -2691,6 +2709,9 @@ std::vector<std::string> validate(const GameState& state) {
         }
         if (member.assignment_work_id) {
             error("INV-01 池中候选不得有项目归属: " + member.id);
+        }
+        if (member.release_after_week) {
+            error("INV-01 候选不得带 release_after_week: " + member.id);
         }
     };
     for (const auto& candidate : state.recruitment.pool) {
