@@ -4889,6 +4889,55 @@ std::string set_plan(const std::string& input) {
     }
 }
 
+std::string change_staff_profession(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        if (!request.contains("staff_id") || !request.at("staff_id").is_string() ||
+            !request.contains("profession") || !request.at("profession").is_string()) {
+            return encode(error_body("INVALID_INPUT", "staff_id 与 profession 必须是字符串"));
+        }
+        const std::string staff_id = request.at("staff_id").get<std::string>();
+        const std::string profession = request.at("profession").get<std::string>();
+        if (profession != "监督") {
+            return encode(error_body("INVALID_INPUT", "当前员工系统只开放转职为监督"));
+        }
+        if (state.company.status != "running") {
+            return encode(error_body("INVALID_PHASE", "只有经营中的公司可以转职"));
+        }
+        Staff* member = find_staff(state, staff_id);
+        if (member == nullptr) return encode(error_body("NOT_FOUND", "员工不存在"));
+        if (member->employment != "core") {
+            return encode(error_body("INVALID_PHASE", "临时员工不得转职为监督"));
+        }
+        if (member->role == "演出") {
+            return encode(error_body("INVALID_PHASE", "演出职业保留短篇/OVA 特别监督通道，无需转职"));
+        }
+        if (!one_of_text(member->role, {"作画", "脚本", "摄影", "音乐", "声优", "美术"})) {
+            return encode(error_body("INVALID_PHASE", "只有作画、脚本、摄影、音乐、声优、美术六个职业可以转职为监督"));
+        }
+        const int score = kernel::composite_s_centi(*member);
+        const int threshold = kernel::supervisor_transfer_threshold_centi();
+        if (score < threshold) {
+            return encode(error_body("GATE_UNMET", "综合 S 未达到监督转职门槛（当前 S=" +
+                std::to_string(score / 100) + "，要求 S≥" + std::to_string(threshold / 100) + "）"));
+        }
+
+        // 转职只改变职业身份；七维能力、经验、潜力、薪资与项目归属均保持不变。
+        member->role = "监督";
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
+        return encode(Json{{"state", state}, {"staff_id", staff_id}, {"profession", profession},
+                           {"supervisor_s_centi", score}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
 std::string assign_staff(const std::string& input) {
     try {
         const Json request = Json::parse(input);
