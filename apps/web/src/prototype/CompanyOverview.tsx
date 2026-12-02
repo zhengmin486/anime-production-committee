@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { abilityNames, channelNames, heatNames, markNames, modeNames, offerOriginNames, roleNames, scaleNames, sourceNames } from './model'
+import { ABILITIES, abilityNames, channelNames, heatNames, markNames, modeNames, offerOriginNames, roleNames, scaleNames, sourceNames } from './model'
 import type { Facility, PrototypeData, RiskLevel, Staff } from './model'
 import type { MainScene } from './AssetScenes'
 import { Bar, Panel, RiskTag, Stat, yuan } from './bits'
@@ -118,6 +118,16 @@ export function CompanyOverview({ data, state, busy, execute, onOpen, selection,
             <div><dt>疲劳 / 士气</dt><dd>{selectedStaff.fatigue} / {selectedStaff.morale}</dd></div>
             <div><dt>薪酬</dt><dd>{selectedStaff.employment === 'temporary' ? `项目费 ${yuan(selectedStaff.projectFee)}` : `周薪 ${yuan(selectedStaff.weeklySalary)}`}</dd></div>
           </dl>
+          <p className="eyebrow">ABILITY / 七维能力与成长</p>
+          <dl className="portfolio-facts">
+            {ABILITIES.map((ability) => <div key={ability}>
+              <dt>{abilityNames[ability]}</dt>
+              <dd>{selectedStaff.abilities[ability]} · {selectedStaff.employment === 'core'
+                ? `经验 ${selectedStaff.experience[ability]} · 潜力 ${selectedStaff.revealedPotential[ability] ? selectedStaff.potential[ability] : '未揭示'}`
+                : '临时员工不累计长期成长'}</dd>
+            </div>)}
+          </dl>
+          <p className="proto-footnote">潜力仅在对应维度揭示后显示；临时员工不参与长期能力成长。</p>
           <p>{selectedStaff.statusNote}</p>
           <p className="proto-footnote">调配调用核心 assign_staff；调走监督时核心会原子要求合格替补，失败保留原归属。</p>
           {selectedStaff.employment === 'core' && <div className="closing-actions">

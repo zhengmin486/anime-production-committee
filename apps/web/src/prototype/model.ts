@@ -2,8 +2,8 @@
    依据 docs/archive/reviews/CORE_GAMEPLAY_REBUILD_FRAMEWORK_2026-11-24.md 第 5/11/12 节、docs/decisions/DECISION_LOG.md 与 docs/blueprints/tv_standard.blueprint.json。 */
 
 export type EpisodeStage = 'content_design' | 'storyboard_key_animation' | 'animation' | 'art_visual' | 'photography_editing' | 'sound_delivery'
-export type Role = 'director' | 'scriptwriter' | 'animation_director' | 'key_animator' | 'animator' | 'production_manager' | 'postproduction'
-export type Ability = 'planning' | 'direction' | 'drawing' | 'animation' | 'management' | 'postproduction'
+export type Role = '作画' | '演出' | '脚本' | '摄影' | '监督' | '音乐' | '声优' | '美术'
+export type Ability = 'planning' | 'direction' | 'original_art' | 'animation' | 'photography' | 'sound' | 'coordination'
 export type Source = 'manga' | 'light_novel' | 'game' | 'original' | 'publisher' | 'studio' | 'market'
 export type Scale = 'ova' | 'short' | 'tv' | 'movie'
 export type Mode = 'contract' | 'committee'
@@ -15,7 +15,7 @@ export type RiskLevel = 'low' | 'medium' | 'high'
 export type Mark = 'confirmed' | 'proposal' | 'pending' | 'sample'
 
 export const EPISODE_STAGES: EpisodeStage[] = ['content_design', 'storyboard_key_animation', 'animation', 'art_visual', 'photography_editing', 'sound_delivery']
-export const ABILITIES: Ability[] = ['planning', 'direction', 'drawing', 'animation', 'management', 'postproduction']
+export const ABILITIES: Ability[] = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination']
 
 /* DEC-PROD-002：六阶段属于单集制作，名称与顺序已由负责人冻结；它不是整部作品共用的一条阶段进度。 */
 export const episodeStageNames: Record<EpisodeStage, string> = {
@@ -27,10 +27,10 @@ export const episodeStageShortNames: Record<EpisodeStage, string> = {
   art_visual: '美术视觉', photography_editing: '摄影剪辑', sound_delivery: '声音交付',
 }
 export const roleNames: Record<Role, string> = {
-  director: '导演', scriptwriter: '编剧', animation_director: '作画监督', key_animator: '原画', animator: '动画', production_manager: '制作进行', postproduction: '摄影',
+  作画: '作画', 演出: '演出', 脚本: '脚本', 摄影: '摄影', 监督: '监督', 音乐: '音乐', 声优: '声优', 美术: '美术',
 }
 export const abilityNames: Record<Ability, string> = {
-  planning: '企划', direction: '演出', drawing: '作画', animation: '动画', management: '管理', postproduction: '后期',
+  planning: '企划', direction: '演出', original_art: '原画', animation: '动画', photography: '摄影', sound: '声音', coordination: '统筹',
 }
 export const sourceNames: Record<Source, string> = { manga: '漫画改编', light_novel: '轻小说改编', game: '游戏改编', original: '原创', publisher: '出版委托', studio: '制作所企划', market: '市场企划' }
 export const scaleNames: Record<Scale, string> = { ova: 'OVA', short: '短篇', tv: '电视动画', movie: '剧场版' }
@@ -60,6 +60,9 @@ export interface Staff {
   role: Role
   employment: 'core' | 'temporary'
   abilities: Record<Ability, number>
+  experience: Record<Ability, number>
+  potential: Record<Ability, number>
+  revealedPotential: Record<Ability, boolean>
   specialty: Ability
   fatigue: number
   morale: number
