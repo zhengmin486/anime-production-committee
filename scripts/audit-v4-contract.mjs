@@ -31,16 +31,16 @@ const tinyBlueprint = {
     { key: 'script', stage: 'content_design', name: '脚本', ability: 'planning', work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 140 },
     { key: 'storyboard', stage: 'storyboard_key_animation', name: '分镜', ability: 'direction', work_total: 100, deliver_at: 1000, deps: ['script'], quality_weight_permille: 140 },
     { key: 'inbetween', stage: 'animation', name: '动画', ability: 'animation', work_total: 100, deliver_at: 1000, deps: ['storyboard'], outsourceable: true, quality_weight_permille: 140 },
-    { key: 'background', stage: 'art_visual', name: '背景', ability: 'drawing', work_total: 100, deliver_at: 1000, deps: ['storyboard'], quality_weight_permille: 140 },
-    { key: 'composite', stage: 'photography_editing', name: '摄影', ability: 'postproduction', work_total: 100, deliver_at: 1000, deps: ['inbetween', 'background'], quality_weight_permille: 140 },
-    { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'postproduction', work_total: 100, deliver_at: 1000, is_gate: true, deps: ['composite'], quality_weight_permille: 100 }
+    { key: 'background', stage: 'art_visual', name: '背景', ability: 'original_art', work_total: 100, deliver_at: 1000, deps: ['storyboard'], quality_weight_permille: 140 },
+    { key: 'composite', stage: 'photography_editing', name: '摄影', ability: 'photography', work_total: 100, deliver_at: 1000, deps: ['inbetween', 'background'], quality_weight_permille: 140 },
+    { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'sound', work_total: 100, deliver_at: 1000, is_gate: true, deps: ['composite'], quality_weight_permille: 100 }
   ]
 }
 const init = unwrap('initialize_game', { seed: 20261126 })
 const created = unwrap('instantiate_work', { state: init.state, blueprint: tinyBlueprint, work_id: 'work_audit', duration_weeks: 26 })
 const assigned = unwrap('assign_staff', {
   state: created.state,
-  staff_id: created.state.staff.find((person) => person.role === 'director').id,
+  staff_id: created.state.staff.find((person) => person.id === 'staff_dir').id,
   work_id: 'work_audit'
 })
 const vendorBase = unwrap('assign_staff', {
@@ -90,7 +90,7 @@ const contributorSnapshot = contributorDismissal.state.works.find((work) => work
   ?.contributor_snapshots.find((member) => member.id === 'staff_anim')
 if (!contributorSnapshot?.employment || !contributorSnapshot.abilities
     || typeof contributorSnapshot.is_supervisor !== 'boolean') {
-  fail('离岗 contributor_snapshots 未持久化雇佣形态、六维能力与监督标记')
+  fail('离岗 contributor_snapshots 未持久化雇佣形态、七维能力与监督标记')
 }
 const contributorTeamMember = contributorDelivery.state.archive.works[0].team.find((member) => member.id === 'staff_anim')
 if (!contributorTeamMember || contributorTeamMember.employment !== contributorSnapshot?.employment
@@ -1070,7 +1070,7 @@ const heavyBlueprint = JSON.parse(readFileSync(join(root, 'docs', 'blueprints', 
 let heavy = unwrap('instantiate_work', { state: structuredClone(init.state), blueprint: heavyBlueprint, work_id: 'work_heavy', duration_weeks: 26 }).state
 heavy = unwrap('assign_staff', {
   state: heavy,
-  staff_id: heavy.staff.find((person) => person.role === 'director').id,
+  staff_id: heavy.staff.find((person) => person.id === 'staff_dir').id,
   work_id: 'work_heavy'
 }).state
 let precheckOutcome = null
