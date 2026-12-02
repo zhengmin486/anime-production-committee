@@ -354,7 +354,7 @@ describe('v4 终局结果契约', () => {
     capped.company_result!.overall.base_ending = 'A'
     capped.company_result!.overall.ending = 'A'
     capped.company_result!.team.average_ability = 100
-    capped.company_result!.team.current_experience = 1200
+    capped.company_result!.team.current_experience = 1400
     capped.company_result!.evaluations = [{ code: 'team_growth', label: '核心团队仍有成长积累', polarity: 'positive' }]
     for (const ability of Object.keys(capped.company_result!.team.core_members[0].abilities) as (keyof V4CompanyResult['team']['core_members'][number]['abilities'])[]) {
       capped.company_result!.team.core_members[0].abilities[ability] = 100

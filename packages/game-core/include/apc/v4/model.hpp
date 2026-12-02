@@ -108,9 +108,14 @@ struct Quality {
 struct WorkItem {
     std::string id;
     std::string key;
-    std::string ability;
+    std::string ability;                          // 主能力（七维之一）
+    // M0 §14.20：主辅能力；无合理辅助能力时为 null，且不得与主能力相同。
+    std::optional<std::string> secondary_ability;
     int work_total = 0;
     int work_done = 0;
+    // M0 §14.20：完成 100% 后的额外有效打磨投入与有效打磨周数（不改变正常完成语义）。
+    int polish_work_done = 0;
+    int polish_weeks = 0;
     int deliver_at = 1000;
     std::vector<std::string> deps;
     bool is_gate = false;

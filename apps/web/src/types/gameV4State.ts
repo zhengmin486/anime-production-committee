@@ -113,6 +113,9 @@ export interface V4WorkItem {
   id: string
   key: string
   ability: V4Ability
+  secondary_ability?: V4Ability | null
+  polish_work_done?: number
+  polish_weeks?: number
   work_total: number
   work_done: number
   deliver_at: number
@@ -131,7 +134,8 @@ export interface V4WorkItem {
 }
 
 export type V4PersistedWorkItem = V4WorkItem & Required<Pick<V4WorkItem,
-  'outsourceable' | 'quality_weight_permille' | 'core_aesthetic' | 'in_house_points' | 'in_house_ability_centi_sum'
+  'secondary_ability' | 'polish_work_done' | 'polish_weeks'
+  | 'outsourceable' | 'quality_weight_permille' | 'core_aesthetic' | 'in_house_points' | 'in_house_ability_centi_sum'
   | 'external_points' | 'external_quality_milli_sum' | 'external_min_quality'>>
 
 export interface V4EpisodeStage {
@@ -509,10 +513,13 @@ export const isV4WeekReport = (value: unknown): value is V4WeekReport => isRecor
   && integer(value.week, 0, 520) && arrayOf(value.staff, isV4StaffWeekReport)
 
 const isV4WorkItem = (value: unknown): value is V4PersistedWorkItem => exactFields(value,
-  ['id', 'key', 'ability', 'work_total', 'work_done', 'deliver_at', 'deps', 'is_gate', 'outsourceable',
-    'quality_weight_permille', 'core_aesthetic', 'in_house_points', 'in_house_ability_centi_sum', 'external_points',
-    'external_quality_milli_sum', 'external_min_quality', 'quality', 'contributors'])
+  ['id', 'key', 'ability', 'secondary_ability', 'polish_work_done', 'polish_weeks', 'work_total', 'work_done',
+    'deliver_at', 'deps', 'is_gate', 'outsourceable', 'quality_weight_permille', 'core_aesthetic',
+    'in_house_points', 'in_house_ability_centi_sum', 'external_points', 'external_quality_milli_sum',
+    'external_min_quality', 'quality', 'contributors'])
   && isText(value.id) && isText(value.key) && choice(value.ability, V4_ABILITIES)
+  && (value.secondary_ability === null || (choice(value.secondary_ability, V4_ABILITIES) && value.secondary_ability !== value.ability))
+  && integer(value.polish_work_done, 0) && integer(value.polish_weeks, 0)
   && integer(value.work_total, 1) && integer(value.work_done, 0, value.work_total as number) && integer(value.deliver_at, 1, 1000)
   && arrayOf(value.deps, isText) && typeof value.is_gate === 'boolean' && typeof value.outsourceable === 'boolean'
   && integer(value.quality_weight_permille, 0, 1000) && typeof value.core_aesthetic === 'boolean'

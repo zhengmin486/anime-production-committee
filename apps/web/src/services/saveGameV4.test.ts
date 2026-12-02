@@ -25,7 +25,8 @@ const state = (week: number): V4GameState => ({
 })
 
 const workItem = (): V4WorkItem => ({
-  id: 'work_01.common.series_comp', key: 'series_comp', ability: 'planning', work_total: 100, work_done: 0,
+  id: 'work_01.common.series_comp', key: 'series_comp', ability: 'planning', secondary_ability: null,
+  polish_work_done: 0, polish_weeks: 0, work_total: 100, work_done: 0,
   deliver_at: 1000, deps: [], is_gate: false, outsourceable: false, quality_weight_permille: 200, core_aesthetic: false,
   in_house_points: 0, in_house_ability_centi_sum: 0, external_points: 0, external_quality_milli_sum: 0,
   external_min_quality: 0,

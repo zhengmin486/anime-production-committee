@@ -11,7 +11,10 @@
       "key": "series_composition",
       "name": "企划与系列构成",
       "ability": "planning",
+      "secondary_ability": "direction",
       "work_total": 1500,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 850,
       "deps": [],
       "outsourceable": false,
@@ -22,7 +25,10 @@
       "key": "character_design",
       "name": "角色设定",
       "ability": "original_art",
+      "secondary_ability": "animation",
       "work_total": 1000,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 900,
       "deps": [],
       "outsourceable": false,
@@ -33,7 +39,10 @@
       "key": "art_setting",
       "name": "世界观美术与色彩设定",
       "ability": "original_art",
+      "secondary_ability": "photography",
       "work_total": 500,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 850,
       "deps": [
         "common:character_design"
@@ -46,7 +55,10 @@
       "key": "op_ed",
       "name": "OP/ED 分镜演出",
       "ability": "direction",
+      "secondary_ability": "sound",
       "work_total": 900,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 800,
       "deps": [],
       "outsourceable": false,
@@ -57,7 +69,10 @@
       "key": "music",
       "name": "主题曲与主音效库",
       "ability": "sound",
+      "secondary_ability": "planning",
       "work_total": 900,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 800,
       "deps": [],
       "outsourceable": false,
@@ -71,7 +86,10 @@
       "stage": "content_design",
       "name": "单集脚本",
       "ability": "planning",
+      "secondary_ability": "direction",
       "work_total": 100,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 900,
       "deps": [
         "common:series_composition"
@@ -85,7 +103,10 @@
       "stage": "content_design",
       "name": "分镜与演出构想",
       "ability": "direction",
+      "secondary_ability": "planning",
       "work_total": 100,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 850,
       "deps": [
         "script"
@@ -99,7 +120,10 @@
       "stage": "storyboard_key_animation",
       "name": "构图与 Layout",
       "ability": "original_art",
+      "secondary_ability": "direction",
       "work_total": 260,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 850,
       "deps": [
         "episode_direction_plan",
@@ -114,7 +138,10 @@
       "stage": "storyboard_key_animation",
       "name": "一原外包",
       "ability": "original_art",
+      "secondary_ability": "animation",
       "work_total": 220,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 900,
       "deps": [
         "layout"
@@ -128,7 +155,10 @@
       "stage": "animation",
       "name": "二原与中割动画外包",
       "ability": "animation",
+      "secondary_ability": "original_art",
       "work_total": 650,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 900,
       "deps": [
         "key_animation"
@@ -142,7 +172,10 @@
       "stage": "art_visual",
       "name": "背景美术外包",
       "ability": "original_art",
+      "secondary_ability": "photography",
       "work_total": 300,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 850,
       "deps": [
         "layout",
@@ -157,7 +190,10 @@
       "stage": "art_visual",
       "name": "上色与色彩指定外包",
       "ability": "original_art",
+      "secondary_ability": "photography",
       "work_total": 230,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 900,
       "deps": [
         "inbetween",
@@ -172,7 +208,10 @@
       "stage": "photography_editing",
       "name": "摄影合成",
       "ability": "photography",
+      "secondary_ability": "original_art",
       "work_total": 80,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 900,
       "deps": [
         "coloring"
@@ -186,7 +225,10 @@
       "stage": "photography_editing",
       "name": "音控与试片",
       "ability": "sound",
+      "secondary_ability": "coordination",
       "work_total": 20,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 900,
       "deps": [
         "composite"
@@ -200,7 +242,10 @@
       "stage": "sound_delivery",
       "name": "剪辑协力",
       "ability": "photography",
+      "secondary_ability": "original_art",
       "work_total": 20,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 900,
       "deps": [
         "composite"
@@ -214,7 +259,10 @@
       "stage": "sound_delivery",
       "name": "音响调整协力",
       "ability": "sound",
+      "secondary_ability": "coordination",
       "work_total": 100,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 900,
       "deps": [
         "editing",
@@ -230,7 +278,10 @@
       "stage": "sound_delivery",
       "name": "完成母版",
       "ability": "coordination",
+      "secondary_ability": "sound",
       "work_total": 20,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
       "deliver_at": 1000,
       "deps": [
         "sound_control",

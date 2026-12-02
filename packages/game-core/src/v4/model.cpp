@@ -404,8 +404,11 @@ void to_json(Json& j, const WorkItem& value) {
     j = Json{{"id", value.id},
              {"key", value.key},
              {"ability", value.ability},
+             {"secondary_ability", value.secondary_ability ? Json(*value.secondary_ability) : Json(nullptr)},
              {"work_total", value.work_total},
              {"work_done", value.work_done},
+             {"polish_work_done", value.polish_work_done},
+             {"polish_weeks", value.polish_weeks},
              {"deliver_at", value.deliver_at},
              {"deps", value.deps},
              {"is_gate", value.is_gate},
@@ -437,8 +440,15 @@ void from_json(const Json& j, WorkItem& value) {
     } else if (value.key == "editing" && value.ability == "direction") {
         value.ability = "photography";
     }
+    if (j.contains("secondary_ability") && j.at("secondary_ability").is_string()) {
+        value.secondary_ability = j.at("secondary_ability").get<std::string>();
+    } else {
+        value.secondary_ability.reset();
+    }
     value.work_total = j.at("work_total").get<int>();
     value.work_done = j.at("work_done").get<int>();
+    value.polish_work_done = j.value("polish_work_done", 0);
+    value.polish_weeks = j.value("polish_weeks", 0);
     value.deliver_at = j.at("deliver_at").get<int>();
     value.deps = strings_from_json(j.at("deps"));
     value.is_gate = j.at("is_gate").get<bool>();

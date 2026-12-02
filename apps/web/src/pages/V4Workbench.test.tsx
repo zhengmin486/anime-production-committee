@@ -518,7 +518,7 @@ it('Archive 团队表展示交付能力与监督标记，并兼容旧档缺字�
   expect(within(current).getByText('65')).toBeInTheDocument()
   const old = screen.getByRole('table', { name: '旧档作品 · 交付时团队快照' })
   expect(within(old).getAllByText('旧档未记录')).toHaveLength(2)
-  expect(within(old).getAllByText('—')).toHaveLength(6)
+  expect(within(old).getAllByText('—')).toHaveLength(7)
   expect(mocks.store.command).not.toHaveBeenCalled()
 })
 

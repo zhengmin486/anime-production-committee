@@ -416,7 +416,15 @@ describe('v4Adapter 核心事实映射', () => {
 describe('周报项目计数', () => {
   it('同一作品的多个工作项只计为一部有产出项目', () => {
     let state = structuredClone(projectState)
-    for (const staffId of ['staff_ka', 'staff_anim']) {
+    const items = [...state.works[0].common.items, ...state.works[0].episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
+    const byId = new Map(items.map((entry) => [entry.id, entry]))
+    const completeWithDeps = (entry: typeof items[number]) => {
+      for (const id of entry.deps) completeWithDeps(byId.get(id)!)
+      entry.work_done = entry.work_total
+    }
+    // 推进到 composite 的前置链，使公共项与单集项同周都有产出。
+    completeWithDeps(items.find((entry) => entry.key === 'composite')!)
+    for (const staffId of ['staff_ka', 'staff_anim', 'staff_post']) {
       const assigned = invoke('assign_staff', { state, staff_id: staffId, work_id: state.works[0].id })
       if (assigned.error) throw new Error(assigned.error.message)
       state = assigned.state

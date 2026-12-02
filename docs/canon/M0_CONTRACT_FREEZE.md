@@ -26,7 +26,7 @@ superseded_by: []
 | 类别 | 内容 | 变更成本 |
 | --- | --- | --- |
 | 状态形状 | `GameState v4` 的聚合、字段、可空规则 | 高：影响校验器、存档、全部读模型 |
-| 不变式 | INV-01 – INV-30 | 高：每条都要有对应断言 |
+| 不变式 | INV-01 – INV-31 | 高：每条都要有对应断言 |
 | 命令面 | 25 个命令的输入、守卫、错误码 | 中：影响 UI 与测试 |
 | 回执形状 | 命令返回键与 `advance_week.report` 键树 | 中：UI 按回执渲染（字段级见数据字典 §5） |
 | 错误码 | 16 个稳定码 | 中：UI 按码分支 |
@@ -143,6 +143,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | INV-28 | forced_rest 员工保留原项目归属与岗位占位但不贡献产能；满期次周开局恢复原岗位；监督已被替补时原监督回归不得顶替现任监督 | INVALID_STATE |
 | INV-29 | 限时事件触发周计入有效期；仅已查看且仍未处理的限时事件可随周推进倒计时，阶段 7 到期执行默认分支或一次性升级；升级事件再次超时执行违约分支；未查看事件阻塞推进；超时处理不得丢失其他项目 pending | INVALID_STATE |
 | INV-30 | 每个工作项 `quality_weight_permille ∈ [0,1000]`；`Σcommon + Σepisode = 1000‰`，且各单集的权重和必须相同（DEC-STAFF-008 的全片质量权重） | INVALID_STATE |
+| INV-31 | WorkItem.secondary_ability 为 null 或合法七维且不等于 ability；polish_work_done/polish_weeks 非负，work_done<work_total 时两者必须为 0；Staff.release_after_week 仅核心员工可用，非空时等于当前周且 assignment_work_id 非空 | INVALID_STATE |
 
 ---
 
