@@ -68,6 +68,7 @@ function migrateAbilityMap(source, kind) {
       const valid = kind === 'revealed_potential'
         ? typeof entry === 'boolean'
         : Number.isInteger(entry) && entry >= 0
+          && (kind === 'experience' ? entry <= 2_147_483_647 : entry <= 100)
       if (!valid) throw new Error(`${kind}.${key} 类型或数值非法`)
     }
     return Object.fromEntries(ABILITIES.map((key) => [key, source[key]]))
@@ -80,6 +81,7 @@ function migrateAbilityMap(source, kind) {
     const valid = kind === 'revealed_potential'
       ? typeof entry === 'boolean'
       : Number.isInteger(entry) && entry >= 0
+        && (kind === 'experience' ? entry <= 2_147_483_647 : entry <= 100)
     if (!valid) throw new Error(`旧${kind}.${key} 类型或数值非法`)
     for (const target of ABILITY_MAP[key]) converted[target] = entry
   }
@@ -94,6 +96,7 @@ function migrateStaffCard(staff) {
   return {
     ...staff,
     abilities: migrateAbilityMap(staff.abilities, 'abilities'),
+    experience: migrateAbilityMap(staff.experience, 'experience'),
     potential: migrateAbilityMap(staff.potential, 'potential'),
     revealed_potential: migrateAbilityMap(staff.revealed_potential, 'revealed_potential'),
     release_after_week: Object.prototype.hasOwnProperty.call(staff, 'release_after_week') ? staff.release_after_week : null,
