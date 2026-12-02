@@ -849,7 +849,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 
 #### 14.20 2026-12-02 员工系统七维目标契约（DEC-STAFF-011）
 
-本节是员工系统目标 Schema 与迁移契约，覆盖 §3 中旧六维能力键、旧单能力工作项字段语义、旧监督资格双门槛，以及 §14.16 中相冲突的六维工作项/监督计算规则。玩法权威见 [DECISION_LOG.md](../decisions/DECISION_LOG.md) DEC-STAFF-011；完整定义见 [员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)。
+本节是员工系统当前 Schema 与规则契约，覆盖 §3 中历史六维能力键、旧单能力工作项字段语义、旧监督资格双门槛，以及 §14.16 中相冲突的旧计算规则。玩法权威见 [DECISION_LOG.md](../decisions/DECISION_LOG.md) DEC-STAFF-011；存档边界同时遵循 DEC-STAFF-012；完整设计见 [员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)。
 
 **七维能力字段**
 - `Staff.abilities`、`Staff.potential`、`Staff.revealed_potential` 均固定使用七键：`planning/direction/original_art/animation/photography/sound/coordination`。
@@ -878,17 +878,16 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 质量六维、作品质量权重和已结算历史质量不因七维员工迁移而重算。
 - 打磨具体算法、有效工作量与递减参数由 M7 标定。
 
-**旧 V4 存档迁移（同版本规则迁移）**
-- 继续保持 GameState version=4；加载旧 v4 时先执行确定性迁移，再按新七维 Schema 严格校验。v1/v2/v3 与未知版本仍按 §8 拒绝。
-- 旧能力映射：planning→planning；direction→direction；drawing→original_art；animation→animation；management→coordination；postproduction→photography 与 sound 同值复制。旧 postproduction 不能推导摄影/声音差异，复制是中性兼容值，之后两维独立成长。
-- potential/revealed_potential 使用同一映射；Recruitment.pool/free_pool、temporary_candidates、Project.contributor_snapshots、Archive.team 全部迁移。历史作品质量、贡献与评级不重算。
-- 旧 WorkItem.ability 映射：planning→企划、direction→演出、drawing→原画、animation→动画、management→统筹；postproduction 按工作项 key/阶段拆分，画面合成/特效/剪辑映射摄影，配音/音乐/音响映射声音，无法拆分的混合旧项以摄影为主、声音为辅。再按语义补 secondary_ability；无法可靠判断的历史项保留主能力映射、secondary_ability=null，不重算历史质量。
-- 旧 WorkItem 的 polish 字段初始化为 0；Staff.release_after_week 初始化为 null。
-- 迁移完成后新存档只写七维字段，不再写旧六维键；不增加平行别名字段。迁移必须确定性、幂等，并通过保存-读取-再保存、Archive 与 hash/replay 回归；加载并迁移后更新 SaveRecord.rules_version，以便回放与诊断识别新规则版本。
+**当前格式与存档边界（DEC-STAFF-012）**
+- 当前七维员工模型是唯一正式 V4 员工数据格式。Staff 的 abilities、experience、potential、revealed_potential 及员工历史快照中的 abilities 均使用七维字段；WorkItem 使用主能力与 secondary_ability。
+- 不保证读取当前格式以外的旧存档。读取必须按当前 Schema 严格校验；缺失、未知或类型不符的字段按既有错误边界拒绝，不猜测、不补默认、不静默修复。
+- 不再新增旧六维能力映射、旧职业别名、旧 Archive/历史团队快照转换或旧快照汇总重算。已有兼容代码保留，不要求专门清理；不得为其新增迁移步骤、专门测试、扩展或维护工作。若既有兼容逻辑与当前功能冲突，只修复当前格式与功能。
+- 新建、保存和运行时状态始终使用七维字段，不写入 drawing、management、postproduction 等旧能力键；历史决策与历史文档中的旧字段仅作追溯，不构成当前格式支持承诺。
+- 新蓝图工作项必须提供主能力与合法辅能力；无法确定辅能力的工作项可明确使用 null。质量六维、作品质量权重和已结算历史质量不因员工模型变化重算。
 
 **新增不变式（INV-31）**
 - Staff abilities/potential/revealed_potential 必须且只允许七个正式键；能力与潜力范围 0–100 且 potential≥ability；WorkItem.secondary_ability 为 null 或合法七维且不等于 ability；polish_work_done/polish_weeks 非负，work_done<work_total 时两者必须为 0；Staff.release_after_week 仅核心员工可用，非空时等于当前周且 assignment_work_id 非空。违反返回 INVALID_STATE。
 
 **实现边界**
-- 本节冻结目标规则和迁移目标，不代表 Runtime、TS 类型、Oracle、蓝图、Archive、前端或测试已经完成。实现应按七维能力 → 工作项主辅 → 监督资格/S → 成长潜力 → 招聘与组织 → 质量打磨/自动流转顺序拆分，避免一次性重构全部生产系统。
-- 既有 DEC-STAFF-010 的交付团队快照语义保留；其能力详情字段由六维改为七维，旧快照按本节迁移。
+- 本节冻结当前员工 Schema 与规则边界。七维能力、工作项主辅能力、职业与监督资格、成长及招聘组织的已实现范围以 Runtime、TS 类型、蓝图、Archive、前端和回归测试为准；后续未实现机制按专项议题增量推进。
+- 既有 DEC-STAFF-010 的交付团队快照语义保留；当前格式的能力详情字段为七维。旧快照不作兼容承诺，不新增迁移或专门维护。
