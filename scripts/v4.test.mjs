@@ -84,7 +84,7 @@ function funded(state, extra = 400_000_000) {
 function forceTemporary(member, patch = {}) {
   member.role = '作画'
   member.employment = 'temporary'
-  const primary = member.abilities.drawing
+  const primary = member.abilities.original_art
   member.weekly_salary = Math.floor((20000 + primary * 300) * 120 / 100)
   member.signing_fee = member.weekly_salary * 2
   Object.assign(member, patch)
@@ -114,8 +114,8 @@ function addTemporaryCandidate(state, id = 'temp_candidate_01') {
   member.experience = Object.fromEntries(Object.keys(member.experience).map((ability) => [ability, 0]))
   // 临时员工报价必须与 validate 的公式一致：(base + 主能力x系数) x120%，签约费 = 两周薪资
   const professionAbility = {
-    作画: 'drawing', 演出: 'direction', 脚本: 'planning', 摄影: 'postproduction',
-    监督: 'direction', 音乐: 'postproduction', 声优: 'postproduction', 美术: 'drawing'
+    作画: 'original_art', 演出: 'direction', 脚本: 'planning', 摄影: 'photography',
+    监督: 'direction', 音乐: 'sound', 声优: 'sound', 美术: 'original_art'
   }
   const primaryAbility = professionAbility[member.role]
   const primaryValue = primaryAbility ? member.abilities[primaryAbility] : 0
@@ -5943,8 +5943,8 @@ test('临时候选：能力按声望档、单点补位、周薪 1.2 倍与两周
     state.company.reputation = reputation
     const card = refreshTemporary(state.recruitment.pool, 42, 0, reputation)
       .find((candidate) => candidate.origin === 'temporary')
-    const primaryAbility = { 作画: 'drawing', 演出: 'direction', 脚本: 'planning', 摄影: 'postproduction',
-      监督: 'direction', 音乐: 'postproduction', 声优: 'postproduction', 美术: 'drawing' }[card.staff.role]
+    const primaryAbility = { 作画: 'original_art', 演出: 'direction', 脚本: 'planning', 摄影: 'photography',
+      监督: 'direction', 音乐: 'sound', 声优: 'sound', 美术: 'original_art' }[card.staff.role]
     const primary = card.staff.abilities[primaryAbility]
     assert.ok(primary >= low && primary <= high, `声望 ${reputation} 主能力应在 ${low}–${high}：${primary}`)
     for (const [ability, value] of Object.entries(card.staff.abilities)) {
