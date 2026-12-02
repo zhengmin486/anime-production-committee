@@ -36,7 +36,10 @@ const oldState = () => ({
   version: 4,
   company: { week: 12 },
   staff: [oldStaff()],
-  recruitment: { pool: [{ staff: oldStaff('staff_pool'), origin: 'regular', expires_week: null }], free_pool: [] },
+  recruitment: {
+    pool: [{ staff: oldStaff('staff_pool'), origin: 'regular', expires_week: null }],
+    free_pool: [{ staff: oldStaff('staff_free_pool'), origin: 'regular', expires_week: 14 }],
+  },
   temporary_candidates: [{ staff: { ...oldStaff('staff_temp'), employment: 'temporary' }, expires_week: null, origin: 'temporary' }],
   works: [{
     id: 'work_01',
@@ -74,6 +77,9 @@ test('招聘池、临时候选、在制快照与 Archive 团队同步迁移', ()
   const result = migrateAndValidate(oldState())
   const { state } = result
   assert.deepEqual(Object.keys(state.recruitment.pool[0].staff.abilities), ABILITIES)
+  assert.deepEqual(Object.keys(state.recruitment.pool[0].staff.experience), ABILITIES)
+  assert.deepEqual(Object.keys(state.recruitment.free_pool[0].staff.abilities), ABILITIES)
+  assert.deepEqual(Object.keys(state.recruitment.free_pool[0].staff.experience), ABILITIES)
   assert.deepEqual(Object.keys(state.temporary_candidates[0].staff.abilities), ABILITIES)
   assert.deepEqual(Object.keys(state.temporary_candidates[0].staff.experience), ABILITIES)
   assert.deepEqual(Object.keys(state.works[0].contributor_snapshots[0].abilities), ABILITIES)
