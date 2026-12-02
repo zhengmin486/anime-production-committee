@@ -1,4 +1,4 @@
-export type V4Ability = 'planning' | 'direction' | 'drawing' | 'animation' | 'management' | 'postproduction'
+export type V4Ability = 'planning' | 'direction' | 'original_art' | 'animation' | 'photography' | 'sound' | 'coordination'
 export type V4Dimension = 'story' | 'direction' | 'drawing' | 'animation' | 'art' | 'sound'
 export type V4Stage = 'content_design' | 'storyboard_key_animation' | 'animation' | 'art_visual' | 'photography_editing' | 'sound_delivery'
 export type V4Mode = 'contract' | 'committee'
@@ -127,6 +127,7 @@ export interface V4Staff {
   signing_fee: number
   fatigue: number
   morale: number
+  release_after_week: number | null
   departure_warning: boolean
   assignment_work_id: string | null
   last_participation: { work_id: string; item_id: string; week: number } | null
