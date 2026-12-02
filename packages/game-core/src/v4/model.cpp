@@ -359,6 +359,11 @@ void from_json(const Json& j, Staff& value) {
     value.id = j.value("id", std::string{});
     value.name = j.value("name", std::string{});
     value.role = j.value("role", std::string{});
+    // 旧 V4 英文岗位别名迁移到当前八职业；能力与经验等七维数据不受影响。
+    if (value.role == "director" || value.role == "animation_director" || value.role == "production_manager") value.role = "监督";
+    else if (value.role == "scriptwriter") value.role = "脚本";
+    else if (value.role == "key_animator" || value.role == "animator") value.role = "作画";
+    else if (value.role == "postproduction") value.role = "摄影";
     value.employment = j.value("employment", std::string{"core"});
     value.abilities = abilities_from_json(j.value("abilities", Json::object()));
     value.experience = abilities_from_json(j.value("experience", Json::object()));
