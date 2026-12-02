@@ -157,6 +157,10 @@ export function generateCandidate(seed, week, index, opts = {}) {
     assignment_work_id: null,
     last_participation: null,
     temporary_contract: null,
+    dispatch_ability: '',
+    dispatch_until_week: 0,
+    release_after_week: null,
+    rest_until_week: 0,
   }
   return { staff, tier }
 }
