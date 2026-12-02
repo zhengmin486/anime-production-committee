@@ -163,8 +163,50 @@ const migrateWork = (work) => {
   }
 }
 
+function migrateAbilityList(values, kind) {
+  if (!Array.isArray(values)) return values
+  const mapped = new Set()
+  for (const value of values) {
+    if (ABILITIES.includes(value)) mapped.add(value)
+    else if (value === 'drawing') mapped.add('original_art')
+    else if (value === 'management') mapped.add('coordination')
+    else if (value === 'postproduction') {
+      mapped.add('photography')
+      mapped.add('sound')
+    } else if (OLD_ABILITIES.includes(value)) mapped.add(value)
+    else throw new Error(`${kind} 含未知能力键: ${value}`)
+  }
+  return ABILITIES.filter((ability) => mapped.has(ability))
+}
+
+function migrateCompanyResult(result) {
+  if (!isObject(result)) return result
+  const next = { ...result }
+  if (isObject(result.team) && Array.isArray(result.team.core_members)) {
+    next.team = {
+      ...result.team,
+      core_members: result.team.core_members.map((member) => isObject(member) ? {
+        ...member,
+        abilities: migrateAbilityMap(member.abilities, 'company_result abilities'),
+        experience: migrateAbilityMap(member.experience, 'company_result experience'),
+        revealed_potential: migrateAbilityMap(member.revealed_potential, 'company_result revealed_potential'),
+        maxed_dimensions: migrateAbilityList(member.maxed_dimensions, 'company_result maxed_dimensions'),
+      } : member),
+    }
+  }
+  if (isObject(result.best_work) && Array.isArray(result.best_work.team)) {
+    next.best_work = {
+      ...result.best_work,
+      team: result.best_work.team.map((member) => isObject(member) && isObject(member.abilities)
+        ? { ...member, abilities: migrateAbilityMap(member.abilities, 'company_result best_work abilities') }
+        : member),
+    }
+  }
+  return next
+}
+
 /**
- * 旧 v4 → 七维 v4 迁移。输入不被修改；仅 version=4 可迁移。
+ * 旧 v4 → 七维 v4 迁移。输入不被修改；仅 version=4 可迁移.
  * 覆盖 Staff、招聘池、临时候选、在制项目工作项、交付团队快照与 Archive 团队快照。
  */
 export function migrateGameState(state) {
@@ -183,15 +225,20 @@ export function migrateGameState(state) {
       isObject(entry) && isObject(entry.staff) ? { ...entry, staff: migrateStaffCard(entry.staff) } : entry)
   }
   next.works = Array.isArray(next.works) ? next.works.map(migrateWork) : next.works
-  if (isObject(next.archive) && Array.isArray(next.archive.works)) {
-    next.archive.works = next.archive.works.map((record) => isObject(record) && Array.isArray(record.team)
-      ? {
-        ...record,
-        team: record.team.map((member) => isObject(member) && isObject(member.abilities)
-          ? { ...member, abilities: migrateAbilityMap(member.abilities, 'Archive abilities') }
-          : member),
-      }
-      : record)
+  if (isObject(next.archive)) {
+    if (Array.isArray(next.archive.works)) {
+      next.archive.works = next.archive.works.map((record) => isObject(record) && Array.isArray(record.team)
+        ? {
+          ...record,
+          team: record.team.map((member) => isObject(member) && isObject(member.abilities)
+            ? { ...member, abilities: migrateAbilityMap(member.abilities, 'Archive abilities') }
+            : member),
+        }
+        : record)
+    }
+    if (isObject(next.archive.company_result)) {
+      next.archive.company_result = migrateCompanyResult(next.archive.company_result)
+    }
   }
   return next
 }
@@ -312,6 +359,28 @@ export function validateSevenDimensionState(state) {
     record.team?.forEach((member, memberIndex) =>
       checkSnapshot(member, `archive.works[${recordIndex}].team[${memberIndex}]`))
   })
+  const companyResult = state.archive?.company_result
+  if (isObject(companyResult)) {
+    companyResult.team?.core_members?.forEach((member, index) => {
+      const where = `archive.company_result.team.core_members[${index}]`
+      checkAbilityMap(member.abilities, `${where}.abilities`)
+      checkAbilityMap(member.experience, `${where}.experience`)
+      const flags = member.revealed_potential
+      if (!isObject(flags) || Object.keys(flags).length !== ABILITIES.length
+        || ABILITIES.some((ability) => typeof flags[ability] !== 'boolean')) {
+        errors.push(`${where}.revealed_potential: 必须为七维布尔值`)
+      }
+      if (!Array.isArray(member.maxed_dimensions)
+        || member.maxed_dimensions.some((ability) => !ABILITIES.includes(ability))) {
+        errors.push(`${where}.maxed_dimensions: 必须只包含七维能力`)
+      }
+    })
+    companyResult.best_work?.team?.forEach((member, index) => {
+      if (isObject(member) && Object.prototype.hasOwnProperty.call(member, 'abilities')) {
+        checkAbilityMap(member.abilities, `archive.company_result.best_work.team[${index}].abilities`)
+      }
+    })
+  }
   return errors
 }
 
