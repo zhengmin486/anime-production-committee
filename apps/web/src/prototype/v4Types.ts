@@ -231,6 +231,7 @@ export interface V4ChannelRevenue {
   reputation_factor: number
   tv_multiplier: number
   agency_fee_permille: number
+  series_factor?: number
   channel_fee_permille?: number
   channel_fee?: number
   gross: number

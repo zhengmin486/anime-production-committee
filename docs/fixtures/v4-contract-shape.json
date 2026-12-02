@@ -769,6 +769,7 @@
       "quality_factor",
       "reputation_factor",
       "revenue",
+      "series_factor",
       "tv_multiplier",
       "window"
     ],
@@ -950,6 +951,7 @@
       "quality_factor",
       "reputation_factor",
       "revenue",
+      "series_factor",
       "tv_multiplier",
       "window"
     ],
@@ -2358,6 +2360,20 @@
       "min": 200,
       "max": 1040,
       "formula": "clamp(200 + quality_score * 8, 200, 1040)"
+    },
+    "channel_series_factor_permille": {
+      "paths": [
+        "state.archive.works[].channel_breakdown[].series_factor",
+        "report.settlements[].channels[].series_factor"
+      ],
+      "type": "integer",
+      "min": 880,
+      "max": 1300,
+      "optional": true,
+      "allowed_values": [880, 1000, 1080, 1180, 1300],
+      "validation_range": "0-2000",
+      "absent_semantics": "缺省视为 1000（无系列继承），旧 Archive 记录不迁移",
+      "formula": "series_tier_permille[tier]，tier 由同系列最近三部前作的 BD 兑现率区间积累值按 600/300/100 加权映射为 -1/0/1/2/3，更换主要题材降一档且不低于 -1；M7_TEMP 待 #65 标定"
     }
   },
   "legacy_save_policy": {

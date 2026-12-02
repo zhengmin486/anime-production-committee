@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { companyReputationProfile, isCompanyResult, isV4Archive, isV4CommercialRecords, isV4CompanyResult, isV4WorkRecord, isWorkRecord, V4_STAFF_ROLES } from './gameV4'
+import { companyReputationProfile, isCompanyResult, isV4Archive, isV4CommercialRecords, isV4CompanyResult, isV4WorkRecord, isWorkRecord, seriesAccumulation, seriesBaseFactor, V4_STAFF_ROLES } from './gameV4'
 import type { V4Archive, V4CommercialRecords, V4CompanyResult, V4WorkRecord } from './gameV4'
 import { isV4Market, isV4Offer, type V4Market } from './gameV4State'
 import { isCompanyResult as isV3CompanyResult, isWorkRecord as isV3WorkRecord } from './gameV3'
@@ -626,6 +626,75 @@ describe('v4 Archive 与系列引用契约', () => {
     value.series = [{ ip_id: 'ip_01', title: '星海邮差', works: ['work_01'], last_week: 26 }]
     expect(isV4Archive(value)).toBe(true)
     expect(isV4Archive(JSON.parse(JSON.stringify(value)))).toBe(true)
+  })
+
+  it('续作商业基数按前作 BD 积累档位派生，缺省视为中性且支持旧档', () => {
+    const bdRecord = (id: string, endWeek: number, ratioPermille: number, genre = 'sf'): V4WorkRecord => {
+      const value = work()
+      value.id = id
+      value.end_week = endWeek
+      value.genre = genre
+      const line = value.channel_breakdown[0]
+      line.gross = Math.floor((line.potential * ratioPermille) / 1000)
+      line.net = Math.floor(line.gross / 2)
+      line.revenue = line.gross
+      line.company_received = line.net
+      value.bd_gross = line.gross
+      value.bd_revenue = line.net
+      value.commercial_revenue = line.revenue
+      value.company_received = line.net
+      value.finance_summary.commercial_share = line.net
+      value.finance_summary.bd_revenue = line.net
+      value.finance_summary.profit = value.finance_summary.contract_received - value.finance_summary.contract_refund
+        + value.finance_summary.commercial_share + value.finance_summary.success_reward
+        - value.finance_summary.investment_paid - value.finance_summary.total_costs
+      return value
+    }
+
+    // 与 C++ Runtime 同一口径：兑现率区间 → 0-4 积累值 → 三部加权 → 五档 -1..3
+    expect(seriesAccumulation(bdRecord('work_01', 26, 299))).toBe(0)
+    expect(seriesAccumulation(bdRecord('work_01', 26, 300))).toBe(1)
+    expect(seriesAccumulation(bdRecord('work_01', 26, 750))).toBe(3)
+    expect(seriesAccumulation(bdRecord('work_01', 26, 1000))).toBe(4)
+    expect(seriesBaseFactor([], 'sf')).toBe(1000)
+    expect(seriesBaseFactor([bdRecord('work_01', 26, 1000)], 'sf')).toBe(1300)
+    expect(seriesBaseFactor([bdRecord('work_01', 26, 1000)], 'daily')).toBe(1180)
+    expect(seriesBaseFactor([bdRecord('work_01', 26, 400)], 'sf')).toBe(1000)
+    expect(seriesBaseFactor([bdRecord('work_01', 26, 100)], 'sf')).toBe(880)
+
+    const first = bdRecord('work_01', 26, 1000)
+    first.ip_id = 'ip_01'
+    const sequel = bdRecord('work_02', 30, 500)
+    sequel.ip_id = 'ip_01'
+    const expected = seriesBaseFactor([first], sequel.genre)
+    expect(expected).toBe(1300)
+    sequel.channel_breakdown = sequel.channel_breakdown.map((line) => ({ ...line, series_factor: expected }))
+    const base: V4Archive = {
+      works: [first, sequel],
+      series: [{ ip_id: 'ip_01', title: '星海邮差', works: ['work_01', 'work_02'], last_week: 30 }],
+      company_result: null,
+    }
+    expect(isV4Archive(structuredClone(base))).toBe(true)
+    expect(isV4Archive(JSON.parse(JSON.stringify(base)))).toBe(true)
+
+    const mismatched = structuredClone(base)
+    mismatched.works[1].channel_breakdown[0].series_factor = expected - 1
+    expect(isV4Archive(mismatched)).toBe(false)
+
+    const legacy = structuredClone(base)
+    for (const line of legacy.works[1].channel_breakdown) delete line.series_factor
+    expect(isV4Archive(legacy)).toBe(true)
+
+    // 多渠道明细必须整组一致，越界值直接由渠道守卫拒绝
+    const multi = m4Work()
+    multi.channel_breakdown = multi.channel_breakdown.map((line) => ({ ...line, series_factor: 1000 }))
+    expect(isV4Archive({ works: [multi], series: [], company_result: null })).toBe(true)
+    const halfMissing = structuredClone(multi)
+    delete halfMissing.channel_breakdown[1].series_factor
+    expect(isV4Archive({ works: [halfMissing], series: [], company_result: null })).toBe(false)
+    const outOfRange = structuredClone(multi)
+    outOfRange.channel_breakdown[0].series_factor = 2001
+    expect(isV4Archive({ works: [outOfRange], series: [], company_result: null })).toBe(false)
   })
 
   it('保留中止履历但拒绝将其写入系列', () => {
