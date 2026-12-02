@@ -205,8 +205,17 @@ export function validateSevenDimensionState(state) {
       }
     }
     const revealed = staff.revealed_potential
-    if (!isObject(revealed) || ABILITIES.some((key) => typeof revealed[key] !== 'boolean')) {
+    if (!isObject(revealed)) {
       errors.push(`${where}.revealed_potential: 必须为七维布尔值`)
+    } else {
+      const revealedKeys = Object.keys(revealed)
+      const extra = revealedKeys.filter((key) => !ABILITIES.includes(key))
+      const missing = ABILITIES.filter((key) => !revealedKeys.includes(key))
+      if (extra.length) errors.push(`${where}.revealed_potential: 非法能力键 ${extra.join(',')}`)
+      if (missing.length) errors.push(`${where}.revealed_potential: 缺能力键 ${missing.join(',')}`)
+      for (const key of ABILITIES) {
+        if (typeof revealed[key] !== 'boolean') errors.push(`${where}.revealed_potential.${key}: 必须为布尔值`)
+      }
     }
     if (!Object.prototype.hasOwnProperty.call(staff, 'release_after_week')) errors.push(`${where}: 缺 release_after_week`)
     const release = staff.release_after_week
@@ -243,6 +252,16 @@ export function validateSevenDimensionState(state) {
       if (item.polish_work_done !== 0 || item.polish_weeks !== 0) errors.push(`${where}: 未完成工作时 polish 字段必须为 0`)
     }
   }
+  const checkSnapshot = (snapshot, where) => {
+    if (!isObject(snapshot)) {
+      errors.push(`${where}: 快照必须是对象`)
+      return
+    }
+    if (Object.prototype.hasOwnProperty.call(snapshot, 'abilities')) {
+      checkAbilityMap(snapshot.abilities, `${where}.abilities`)
+    }
+  }
+
   const works = Array.isArray(state.works) ? state.works : []
   works.forEach((work, workIndex) => {
     work.common?.items?.forEach((item, index) => checkItem(item, `works[${workIndex}].common.items[${index}]`))
@@ -251,6 +270,12 @@ export function validateSevenDimensionState(state) {
         stage.items?.forEach((item, index) => checkItem(item, `works[${workIndex}].episodes[${epIndex}].stages[${stageIndex}].items[${index}]`))
       })
     })
+    work.contributor_snapshots?.forEach((snapshot, index) =>
+      checkSnapshot(snapshot, `works[${workIndex}].contributor_snapshots[${index}]`))
+  })
+  state.archive?.works?.forEach((record, recordIndex) => {
+    record.team?.forEach((member, memberIndex) =>
+      checkSnapshot(member, `archive.works[${recordIndex}].team[${memberIndex}]`))
   })
   return errors
 }
