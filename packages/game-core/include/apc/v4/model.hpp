@@ -27,12 +27,13 @@ using Json = nlohmann::json;
 
 inline constexpr int kContractVersion = 4;
 inline constexpr int kMaxWeek = 520;
-inline constexpr int kAbilityCount = 6;
+// 员工能力七维；作品质量展示仍独立保持六维。
+inline constexpr int kAbilityCount = 7;
 inline constexpr int kDimensionCount = 6;
 inline constexpr int kStageCount = 6;
 inline constexpr int kFacilityExpansionMaxLevel = 6;
 
-// 能力顺序与 game_rules 一致：planning/direction/drawing/animation/management/postproduction
+// 员工能力顺序：planning/direction/original_art/animation/photography/sound/coordination
 extern const std::array<const char*, kAbilityCount> kAbilities;
 // 质量维度：story/direction/drawing/animation/art/sound
 extern const std::array<const char*, kDimensionCount> kDimensions;
@@ -92,6 +93,8 @@ struct Staff {
     int64_t signing_fee = 0;    // 一次性签约费；project_fee 已由 M0 §14.6 废弃
     int fatigue = 0;
     int morale = 0;
+    // M0 §14.20：周末撤回计划；仅核心员工可设置，空值表示不撤回。
+    std::optional<int> release_after_week;
     bool departure_warning = false;
     std::optional<std::string> assignment_work_id;
     std::optional<Participation> last_participation;
