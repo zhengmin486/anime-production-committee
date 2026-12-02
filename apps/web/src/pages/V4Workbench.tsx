@@ -27,6 +27,47 @@ function itemsOf(work: V4Project): V4WorkItem[] {
   return [...work.common.items, ...work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
 }
 
+const signedMoney = (value: number) => `${value < 0 ? '-' : '+'}${money(Math.abs(value))}`
+
+function WeekReceiptPanel({ game, report }: { game: V4GameState; report: V4WeekReport | null }) {
+  if (!report) return null
+  const funds = (report.funds ?? {}) as V4JsonObject
+  const costs = (funds.costs ?? {}) as V4JsonObject
+  const works = Array.isArray(report.works) ? report.works as V4JsonObject[] : []
+  const outsourcing = Array.isArray(report.outsourcing) ? report.outsourcing as V4JsonObject[] : []
+  const workName = (id: unknown) => text(game.works.find((work) => work.id === id)?.offer.name, text(id))
+  const supplierName = (id: unknown) => text(game.suppliers.find((supplier) => supplier.id === id)?.name, text(id))
+  const resultLabel: Record<string, string> = { normal: '正常交付', delivered: '正常交付', delay: '延误', rework: '返工' }
+  return <section className="v4-subsection" aria-labelledby="week-receipt-title" data-testid="week-receipt">
+    <div className="v4-subheading"><h3 id="week-receipt-title">本周结算</h3><span>第 {number(report.week)} 周核心回执</span></div>
+    <p className="v4-fineprint">现金变化、五类支出、本周制作点数与外包结果都来自核心回执；界面不另算预测。</p>
+    <div className="v4-dashboard">
+      <div className="v4-metric"><span>现金变化</span><strong className={number(funds.delta) < 0 ? 'v4-negative' : 'v4-positive'}>{signedMoney(number(funds.delta))}</strong><small>周结算后余额 {money(number(funds.balance))}</small></div>
+      {([['salary', '工资'], ['temporary', '临时员工'], ['operations', '运营'], ['production', '制作费'], ['overtime', '加班']] as const).map(([key, label]) =>
+        <div className="v4-metric" key={key}><span>{label}</span><strong>{money(number(costs[key]))}</strong><small>本周支出</small></div>)}
+    </div>
+    <div className="v4-project-columns">
+      <section aria-labelledby="week-works-title">
+        <div className="v4-subheading"><h4 id="week-works-title">本周制作</h4><span>{works.length} 个项目有产出</span></div>
+        {works.length === 0 ? <p className="v4-empty">本周没有项目产出。</p> : <div className="v4-item-list">{works.map((line) => {
+          const quality = (line.quality ?? {}) as V4JsonObject
+          return <div key={text(line.work_id)}><span>{workName(line.work_id)}<small>核心结算工作点</small></span><strong>{number(line.total_points)} 点 · 质量 {number(quality.mean)}</strong></div>
+        })}</div>}
+      </section>
+      <section aria-labelledby="week-outsourcing-title">
+        <div className="v4-subheading"><h4 id="week-outsourcing-title">外包周结果</h4><span>{outsourcing.length} 份合同有结果</span></div>
+        {outsourcing.length === 0 ? <p className="v4-empty">本周没有外包交付或异常。</p> : <div className="v4-item-list">{outsourcing.map((line) => {
+          const contract = game.contracts.find((entry) => entry.id === line.id)
+          return <div key={text(line.id)}>
+            <span>{supplierName(contract?.supplier_id)}<small>{text(line.id)}</small></span>
+            <strong>{resultLabel[text(line.result, '')] ?? text(line.result)} · {number(line.points)} 点</strong>
+          </div>
+        })}</div>}
+      </section>
+    </div>
+  </section>
+}
+
 function TeamSnapshotTable({ team, caption }: { team: V4TeamMember[]; caption: string }) {
   return <div className="v4-table-wrap v4-team-snapshot"><table>
     <caption>{caption}</caption>
@@ -247,6 +288,7 @@ export default function V4Workbench() {
 
     {tab === 'ledger' && <section className="v4-section" aria-labelledby="ledger-title">
       <div className="v4-section-title"><div><p className="v4-index">05 / RECONCILIATION</p><h2 id="ledger-title">公司账本</h2></div><p>按周追加的公司现金流水；项目字段仅用于归因。</p></div>
+      <WeekReceiptPanel game={game} report={lastReport} />
       <div className="v4-ledger-summary"><div><span>期初资金</span><strong>{money(game.finance.opening_funds)}</strong></div><span aria-hidden="true">＋</span><div><span>流水合计</span><strong>{money(ledgerTotal)}</strong></div><span aria-hidden="true">＝</span><div><span>当前现金</span><strong>{money(game.finance.balance)}</strong></div><b className={reconciled ? 'v4-ok' : 'v4-error'}>{reconciled ? '对账通过' : '对账失败'}</b></div>
       <div className="v4-supplier-strip">{reserved.map((supplier) => <div key={text(supplier.id)}><span>{text(supplier.name)}</span><strong>{supplier.used} / {number(supplier.capacity_per_week)}</strong><small>周产能预留</small></div>)}</div>
       <div className="v4-table-wrap"><table><caption>最近 80 笔公司现金流水</caption><thead><tr><th>周</th><th>类目</th><th>项目归因</th><th>对方</th><th>摘要</th><th>金额</th></tr></thead><tbody>{[...game.finance.entries].reverse().slice(0, 80).map((entry) => <tr key={entry.id}><th>W{entry.week}</th><td>{entry.category}</td><td>{entry.work_id ?? '公司'}</td><td>{entry.counterparty ?? '—'}</td><td>{entry.memo}</td><td className={entry.amount < 0 ? 'v4-negative' : 'v4-positive'}>{entry.amount > 0 ? '+' : ''}{money(entry.amount)}</td></tr>)}</tbody></table>{game.finance.entries.length === 0 && <p className="v4-empty">尚无现金流水。</p>}</div>
@@ -528,7 +570,7 @@ function ProjectPanel({ game, work, busy, run }: { game: V4GameState; work: V4Pr
     <div className="v4-project-columns"><section aria-labelledby={`staff-${work.id}`}><div className="v4-subheading"><h4 id={`staff-${work.id}`}>人员归属</h4><span>专属占用</span></div>{game.staff.map((member) => {
       const supervisor = work.supervisor_staff_id === member.id
       return <label className="v4-staff-row" key={member.id}><span><strong>{member.name}</strong><small>{member.role} · 疲劳 {member.fatigue} · {money(member.weekly_salary)}/周</small></span><select aria-label={`${member.name} 所属项目`} value={member.assignment_work_id ?? ''} disabled={busy || supervisor || work.status !== 'producing'} onChange={(event) => run('assign_staff', { staff_id: member.id, work_id: event.target.value || null })}><option value="">公司空闲</option>{game.works.filter((entry) => entry.status === 'producing').map((entry) => <option value={entry.id} key={entry.id}>{entry.offer.name}</option>)}</select>{supervisor && <small className="v4-fineprint">监督岗位需先补位才能调离</small>}</label>
-    })}</section><section aria-labelledby={`items-${work.id}`}><div className="v4-subheading"><h4 id={`items-${work.id}`}>工作项</h4><span>{gates.filter((item) => item.work_done * 1000 >= item.deliver_at * item.work_total).length}/{gates.length} 门槛</span></div><div className="v4-item-list">{itemsOf(work).map((item) => <div key={item.id} className={item.is_gate ? 'is-gate' : ''}><span>{item.key}{item.is_gate ? ' / 门槛' : ''}<small>{abilityLabel[item.ability]} · {item.deliver_at / 10}% 交付阈值</small></span><strong>{item.work_done}/{item.work_total}</strong></div>)}</div></section></div>
+    })}</section><section aria-labelledby={`items-${work.id}`}><div className="v4-subheading"><h4 id={`items-${work.id}`}>工作项</h4><span>{gates.filter((item) => item.work_done * 1000 >= item.deliver_at * item.work_total).length}/{gates.length} 门槛</span></div><div className="v4-item-list">{itemsOf(work).map((item) => <div key={item.id} className={item.is_gate ? 'is-gate' : ''}><span>{item.key}{item.is_gate ? ' / 门槛' : ''}<small>{abilityLabel[item.ability]} · {item.deliver_at / 10}% 交付阈值</small>{item.contributors.length > 0 && <small>参与：{item.contributors.map((id) => game.staff.find((member) => member.id === id)?.name ?? id).join("、")}</small>}</span><strong>{item.work_done}/{item.work_total}</strong></div>)}</div></section></div>
     {work.status === 'producing' && <div className="v4-project-actions">
       <button className="v4-button v4-primary" disabled={busy || !ready || game.company.status !== 'running'} onClick={() => run('deliver_work', { work_id: work.id })}>交付作品<small>{ready ? '门槛已达成' : '仍有门槛未达成'}</small></button>
       <button className="v4-button v4-abort" disabled={busy || game.company.status !== 'running' || game.company.week > work.deadline_week} onClick={() => setConfirmAbort(true)}>中止项目</button>

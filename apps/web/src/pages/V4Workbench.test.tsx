@@ -319,6 +319,29 @@ it('临时候选独立空态，无在制项目时禁止签约', async () => {
   expect(within(screen.getByRole('region', { name: '临时候选' })).getByText('暂无临时候选。核心会从独立供给源补充。')).toBeInTheDocument()
 })
 
+it('工作项展示参与员工，便于追溯主责与协力', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.staff = [staff()]
+  state.works = [{
+    id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差' },
+    opened_week: 0, deadline_week: 26, supervisor_staff_id: null,
+    plan: { intensity: 'standard', focus: 'quality', outsourcing: 'none', overtime: false },
+    common: {
+      id: 'work_01.common',
+      items: [{
+        id: 'work_01.common.character_design', key: 'character_design', ability: 'drawing',
+        work_total: 100, work_done: 40, deliver_at: 900, deps: [], is_gate: false, contributors: ['staff_01'],
+      }],
+    },
+    episodes: [],
+  } as unknown as V4Project]
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+  expect(screen.getByText(/参与：测试员工/)).toBeInTheDocument()
+})
+
 it('制作中项目可中止且必须二次确认', async () => {
   const user = userEvent.setup()
   const state = game()
@@ -337,6 +360,35 @@ it('制作中项目可中止且必须二次确认', async () => {
   await user.click(screen.getByRole('button', { name: '中止项目' }))
   await user.click(screen.getByRole('button', { name: '确认中止' }))
   expect(mocks.store.command).toHaveBeenCalledWith('abort_work', { work_id: 'work_01' })
+})
+
+it('本周结算面板展示五类支出、制作点数与外包结果', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 1
+  mocks.store.game = state
+  mocks.store.lastReport = {
+    week: 0,
+    staff: [],
+    funds: {
+      delta: -1046000,
+      balance: 8954000,
+      costs: { salary: 786000, temporary: 120000, operations: 200000, production: 60000, overtime: 30000 },
+    },
+    works: [{ work_id: 'work_01', total_points: 265, quality: { mean: 4 }, items: [] }],
+    outsourcing: [{ id: 'outsource_01', result: 'delay', points: 0 }],
+  }
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '公司账本' }))
+  const receipt = screen.getByTestId('week-receipt')
+  expect(within(receipt).getByRole('heading', { name: '本周结算' })).toBeInTheDocument()
+  expect(within(receipt).getByText('-¥1,046,000')).toBeInTheDocument()
+  expect(within(receipt).getByText('¥786,000')).toBeInTheDocument()
+  expect(within(receipt).getByText('临时员工')).toBeInTheDocument()
+  expect(within(receipt).getByText('¥120,000')).toBeInTheDocument()
+  expect(within(receipt).getByText('¥30,000')).toBeInTheDocument()
+  expect(within(receipt).getByText('265 点 · 质量 4')).toBeInTheDocument()
+  expect(within(receipt).getByText(/延误/)).toBeInTheDocument()
 })
 
 it('员工成长面板展示经验、升级与潜力揭示，未揭示上限保持隐藏', async () => {
