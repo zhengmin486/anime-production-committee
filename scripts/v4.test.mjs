@@ -109,7 +109,7 @@ function addTemporaryCandidate(state, id = 'temp_candidate_01') {
   const primary = state.company.reputation >= 10000 ? 70 : (state.company.reputation >= 250 ? 60 : 50)
   const low = state.company.reputation >= 10000 ? 66 : (state.company.reputation >= 250 ? 56 : 42)
   for (const key of Object.keys(member.abilities)) member.abilities[key] = low
-  member.abilities.drawing = primary
+  member.abilities.original_art = primary
   for (const key of Object.keys(member.potential)) member.potential[key] = member.abilities[key]
   member.experience = Object.fromEntries(Object.keys(member.experience).map((ability) => [ability, 0]))
   // 临时员工报价必须与 validate 的公式一致：(base + 主能力x系数) x120%，签约费 = 两周薪资
@@ -2422,9 +2422,9 @@ test('DEC-STAFF-008：核心审美奖励按 min(S_sup,Q_item) 计算，Q_final �
     if (supervisor) {
       const director = state.staff.find((member) => member.id === 'staff_dir')
       director.abilities.direction = supervisor
-      director.abilities.management = supervisor
+      director.abilities.coordination = supervisor
       director.potential.direction = supervisor
-      director.potential.management = supervisor
+      director.potential.coordination = supervisor
     }
     for (const item of allItems(state, 'work_01')) item.core_aesthetic = markCore
     state = completeWork(state, 'work_01', 100)
@@ -2457,9 +2457,9 @@ test('DEC-STAFF-008 四段修型：Q_base→Q_sup→Q_cap→Q_ext_cap 取最小'
     state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
     const director = state.staff.find((member) => member.id === 'staff_dir')
     director.abilities.direction = supervisor
-    director.abilities.management = supervisor
+    director.abilities.coordination = supervisor
     director.potential.direction = supervisor
-    director.potential.management = supervisor
+    director.potential.coordination = supervisor
     for (const item of allItems(state, 'work_01')) {
       for (const dim of Object.keys(item.quality)) item.quality[dim] = 0
       if (item.is_gate) item.work_done = item.work_total
@@ -2504,7 +2504,7 @@ test('DEC-STAFF-008：Q_final 的 C++ 实现与 TS Oracle 逐位一致', () => {
     state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
     const director = state.staff.find((member) => member.id === 'staff_dir')
     director.abilities.direction = 88
-    director.abilities.management = 74
+    director.abilities.coordination = 74
     const items = allItems(state, 'work_01')
     items.forEach((item, index) => {
       const points = 40 + (index * 7) % 60
@@ -3239,7 +3239,7 @@ function prepareTemporaryCandidate(state, index = 0) {
   candidate.staff.employment = 'temporary'
   candidate.staff.role = '作画'
   for (const key of Object.keys(candidate.staff.abilities)) candidate.staff.abilities[key] = 42
-  candidate.staff.abilities.drawing = 50
+  candidate.staff.abilities.original_art = 50
   for (const key of Object.keys(candidate.staff.potential)) candidate.staff.potential[key] = candidate.staff.abilities[key]
   for (const key of Object.keys(candidate.staff.experience)) candidate.staff.experience[key] = 0
   candidate.staff.signing_fee = 1
@@ -3484,13 +3484,13 @@ test('M5 声望剖面：真实 WASM 临时能力分档与冻结阈值一致', ()
     const candidateId = prepareTemporaryCandidate(state)
     const candidate = state.temporary_candidates.find((entry) => entry.staff.id === candidateId).staff
     for (const ability of [minimum - 1, maximum + 1]) {
-      candidate.abilities.drawing = ability
+      candidate.abilities.original_art = ability
       candidate.potential.drawing = ability
       const rejected = call('hire_temporary', { state, work_id: 'work_01', candidate_id: candidateId })
       assert.equal(rejected.error?.code, 'INVALID_INPUT', `reputation=${reputation} ability=${ability}`)
       assert.match(rejected.error.message, /临时候选能力不符合当前声望档位/)
     }
-    candidate.abilities.drawing = minimum
+    candidate.abilities.original_art = minimum
     candidate.potential.drawing = minimum
     assert.equal(call('hire_temporary', { state, work_id: 'work_01', candidate_id: candidateId }).error, undefined)
   }
@@ -3795,7 +3795,7 @@ test('sign_outsourcing：产能是供应商级共享池，排满后拒绝', () =
   const work = state.works[0]
   const art = work.episodes[0].stages.find((stage) => stage.key === 'art_visual')
   art.items.push({
-    id: 'work_01.ep01.background_b', key: 'background_b', ability: 'drawing', work_total: 100, work_done: 0,
+    id: 'work_01.ep01.background_b', key: 'background_b', ability: 'original_art', work_total: 100, work_done: 0,
     deliver_at: 1000, deps: ['work_01.ep01.storyboard'], is_gate: false, outsourceable: true,
     quality_weight_permille: 0, core_aesthetic: false,
     in_house_points: 0, in_house_ability_centi_sum: 0, external_points: 0,
@@ -4712,7 +4712,7 @@ test('M5 公司结局：空归档生成候选综合评价与核心员工终局�
   for (const member of result.team.core_members) {
     assert.deepEqual(member.works, [])
     assert.equal(member.representative_work_id, null)
-    assert.deepEqual(Object.keys(member.abilities).sort(), ['animation', 'direction', 'drawing', 'management', 'planning', 'postproduction'])
+    assert.deepEqual(Object.keys(member.abilities).sort(), ['animation', 'coordination', 'direction', 'original_art', 'photography', 'planning', 'sound'])
   }
 })
 
@@ -5618,7 +5618,7 @@ function stateWithTransferCandidate(role, direction, management) {
   candidate.name = '转任监督'
   candidate.role = role
   candidate.abilities.direction = direction
-  candidate.abilities.management = management
+  candidate.abilities.coordination = management
   candidate.potential.direction = Math.max(candidate.potential.direction, direction)
   candidate.potential.management = Math.max(candidate.potential.management, management)
   candidate.assignment_work_id = null
@@ -5651,14 +5651,14 @@ test('D-03：任职后能力下降不撤销监督资格，基础监督职业仍�
   state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: null }).state
   const transfer = state.staff.find((member) => member.id === 'staff_transfer')
   transfer.abilities.direction = 0
-  transfer.abilities.management = 0
+  transfer.abilities.coordination = 0
   const advanced = ok('advance_week', { state })
   assert.equal(supervisorOf(advanced.state, 'work_01'), 'staff_transfer')
 
   let initial = ok('initialize', { seed: 7 }).state
   const director = initial.staff.find((member) => member.id === 'staff_dir')
   director.abilities.direction = 0
-  director.abilities.management = 0
+  director.abilities.coordination = 0
   const natural = ok('start_work', { state: initial, offer_id: 'offer_01', mode: 'contract' }).state
   assert.equal(supervisorOf(natural, 'work_01'), 'staff_dir')
 })
@@ -5668,7 +5668,7 @@ test('D-03：在任转任监督能力下降后仍按监督身份执行团队与�
     let state = stateWithTransferCandidate('脚本', 70, 70)
     state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: null }).state
     state.staff.find((member) => member.id === 'staff_transfer').abilities.direction = 0
-    state.staff.find((member) => member.id === 'staff_transfer').abilities.management = 0
+    state.staff.find((member) => member.id === 'staff_transfer').abilities.coordination = 0
     return state
   }
   const points = (result) => result.report.works[0].items.reduce((sum, item) => sum + item.points, 0)
@@ -5858,14 +5858,14 @@ test('scout 定向：role 与 focus_ability 的强制职业与 oracle 一致', (
   const state = ok('initialize', { seed: 42 }).state
   const byRole = ok('scout', { state, role: '脚本' })
   assert.deepEqual(byRole.state.recruitment.pool, oracleScout(scoutCtx(state, { role: '脚本' }), state.recruitment.pool).pool)
-  const byFocus = ok('scout', { state, focus_ability: 'drawing' })
-  assert.deepEqual(byFocus.state.recruitment.pool, oracleScout(scoutCtx(state, { focus_ability: 'drawing' }), state.recruitment.pool).pool)
+  const byFocus = ok('scout', { state, focus_ability: 'original_art' })
+  assert.deepEqual(byFocus.state.recruitment.pool, oracleScout(scoutCtx(state, { focus_ability: 'original_art' }), state.recruitment.pool).pool)
   assert.equal(byFocus.state.recruitment.pool.at(-1).staff.role, '作画')
-  assert.equal(call('scout', { state, role: '作画', focus_ability: 'drawing' }).error.code, 'INVALID_INPUT')
+  assert.equal(call('scout', { state, role: '作画', focus_ability: 'original_art' }).error.code, 'INVALID_INPUT')
   assert.equal(call('scout', { state, role: 'nope' }).error.code, 'INVALID_INPUT')
   assert.equal(call('scout', { state, focus_ability: 'nope' }).error.code, 'INVALID_INPUT')
   assert.equal(call('scout', { state, focus_ability: 'animation' }).error.code, 'INVALID_INPUT')
-  assert.equal(call('scout', { state, focus_ability: 'management' }).error.code, 'INVALID_INPUT')
+  assert.equal(call('scout', { state, focus_ability: 'coordination' }).error.code, 'INVALID_INPUT')
 })
 
 test('scout 守卫：pending 事件与资金不足', () => {
@@ -6811,12 +6811,12 @@ test('validate：槽位超 4 与生命周期快照篡改被拒绝', () => {
 })
 
 const tvOutsourceSuppliers = [
-  { key: 'key_animation', ability: 'drawing', points: 220 },
+  { key: 'key_animation', ability: 'original_art', points: 220 },
   { key: 'inbetween', ability: 'animation', points: 650 },
-  { key: 'background', ability: 'drawing', points: 300 },
-  { key: 'coloring', ability: 'drawing', points: 230 },
+  { key: 'background', ability: 'original_art', points: 300 },
+  { key: 'coloring', ability: 'original_art', points: 230 },
   { key: 'editing', ability: 'direction', points: 20 },
-  { key: 'sound_control', ability: 'postproduction', points: 100 }
+  { key: 'sound_control', ability: 'sound', points: 100 }
 ]
 
 function itemDelivered(item) {
