@@ -5,12 +5,13 @@
   "scale": "ova",
   "episode_count": 1,
   "work_unit": "centi_staff_week",
-  "notes": "首版 OVA 结构样例；工作量与经济参数待 M7 标定。",
+  "notes": "六阶段 12 项拆解（#182）：单集 1800 点、权重 600‰ 与旧 6 项结构守恒。背景美术在 Layout 与角色设定后解锁，与动画制作并行；一原可外包、背景美术内制以保留核心审美门槛。工作量与经济参数待 M7 标定。",
   "common": [
     {
       "key": "series_composition",
       "name": "企划与系列构成",
       "ability": "planning",
+      "secondary_ability": "direction",
       "work_total": 400,
       "deliver_at": 850,
       "deps": [],
@@ -21,7 +22,8 @@
     {
       "key": "character_design",
       "name": "角色设定",
-      "ability": "drawing",
+      "ability": "original_art",
+      "secondary_ability": "planning",
       "work_total": 300,
       "deliver_at": 900,
       "deps": [],
@@ -36,73 +38,186 @@
       "stage": "content_design",
       "name": "单集脚本",
       "ability": "planning",
-      "work_total": 150,
+      "secondary_ability": "direction",
+      "work_total": 90,
       "deliver_at": 900,
-      "deps": ["common:series_composition"],
+      "deps": [
+        "common:series_composition"
+      ],
       "outsourceable": false,
-      "quality_weight_permille": 100,
+      "quality_weight_permille": 80,
       "core_aesthetic": true
     },
     {
-      "key": "storyboard",
-      "stage": "storyboard_key_animation",
+      "key": "episode_direction_plan",
+      "stage": "content_design",
       "name": "分镜与演出构想",
       "ability": "direction",
-      "work_total": 200,
+      "secondary_ability": "planning",
+      "work_total": 90,
       "deliver_at": 850,
-      "deps": ["script"],
+      "deps": [
+        "script"
+      ],
       "outsourceable": false,
-      "quality_weight_permille": 100,
+      "quality_weight_permille": 80,
       "core_aesthetic": true
     },
     {
-      "key": "animation",
-      "stage": "animation",
-      "name": "动画制作",
-      "ability": "animation",
-      "work_total": 600,
+      "key": "layout",
+      "stage": "storyboard_key_animation",
+      "name": "构图与 Layout",
+      "ability": "original_art",
+      "secondary_ability": "animation",
+      "work_total": 260,
+      "deliver_at": 850,
+      "deps": [
+        "episode_direction_plan",
+        "common:character_design"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 90,
+      "core_aesthetic": true
+    },
+    {
+      "key": "key_animation",
+      "stage": "storyboard_key_animation",
+      "name": "一原",
+      "ability": "original_art",
+      "secondary_ability": "animation",
+      "work_total": 190,
       "deliver_at": 900,
-      "deps": ["storyboard"],
+      "deps": [
+        "layout"
+      ],
       "outsourceable": true,
-      "quality_weight_permille": 150,
+      "quality_weight_permille": 80,
+      "core_aesthetic": true
+    },
+    {
+      "key": "inbetween",
+      "stage": "animation",
+      "name": "二原与中割",
+      "ability": "animation",
+      "secondary_ability": "original_art",
+      "work_total": 480,
+      "deliver_at": 900,
+      "deps": [
+        "key_animation"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 80,
       "core_aesthetic": false
     },
     {
-      "key": "art",
+      "key": "background",
       "stage": "art_visual",
-      "name": "背景美术与上色",
-      "ability": "drawing",
-      "work_total": 400,
+      "name": "背景美术",
+      "ability": "original_art",
+      "secondary_ability": "coordination",
+      "work_total": 250,
       "deliver_at": 850,
-      "deps": ["storyboard", "common:character_design"],
-      "outsourceable": true,
+      "deps": [
+        "layout",
+        "common:character_design"
+      ],
+      "outsourceable": false,
       "quality_weight_permille": 100,
       "core_aesthetic": true
+    },
+    {
+      "key": "coloring",
+      "stage": "art_visual",
+      "name": "上色与色彩指定",
+      "ability": "original_art",
+      "secondary_ability": "coordination",
+      "work_total": 200,
+      "deliver_at": 900,
+      "deps": [
+        "inbetween",
+        "background"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 40,
+      "core_aesthetic": false
     },
     {
       "key": "composite",
       "stage": "photography_editing",
-      "name": "摄影合成与剪辑",
-      "ability": "postproduction",
-      "work_total": 300,
+      "name": "摄影合成",
+      "ability": "photography",
+      "secondary_ability": "direction",
+      "work_total": 90,
       "deliver_at": 900,
-      "deps": ["animation", "art"],
+      "deps": [
+        "coloring"
+      ],
       "outsourceable": false,
-      "quality_weight_permille": 100,
+      "quality_weight_permille": 30,
+      "core_aesthetic": false
+    },
+    {
+      "key": "sound_mix",
+      "stage": "photography_editing",
+      "name": "音控与试片",
+      "ability": "sound",
+      "secondary_ability": "direction",
+      "work_total": 20,
+      "deliver_at": 900,
+      "deps": [
+        "composite"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 5,
+      "core_aesthetic": false
+    },
+    {
+      "key": "editing",
+      "stage": "sound_delivery",
+      "name": "剪辑",
+      "ability": "photography",
+      "secondary_ability": "direction",
+      "work_total": 20,
+      "deliver_at": 900,
+      "deps": [
+        "composite"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 5,
+      "core_aesthetic": false
+    },
+    {
+      "key": "sound_control",
+      "stage": "sound_delivery",
+      "name": "音响调整",
+      "ability": "sound",
+      "secondary_ability": "direction",
+      "work_total": 90,
+      "deliver_at": 900,
+      "deps": [
+        "editing",
+        "sound_mix"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 5,
       "core_aesthetic": false
     },
     {
       "key": "delivery_master",
       "stage": "sound_delivery",
-      "name": "声音调整与完成母版",
-      "ability": "postproduction",
-      "work_total": 150,
+      "name": "完成母版",
+      "ability": "coordination",
+      "secondary_ability": "photography",
+      "work_total": 20,
       "deliver_at": 1000,
-      "deps": ["composite"],
-      "is_gate": true,
+      "deps": [
+        "sound_control",
+        "sound_mix"
+      ],
       "outsourceable": false,
-      "quality_weight_permille": 50,
-      "core_aesthetic": false
+      "quality_weight_permille": 5,
+      "core_aesthetic": false,
+      "is_gate": true
     }
   ]
 }

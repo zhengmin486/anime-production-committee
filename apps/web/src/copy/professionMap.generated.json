@@ -41,6 +41,7 @@
       "美术"
     ],
     "coloring": [
+      "作画",
       "美术"
     ],
     "composite": [
@@ -48,12 +49,11 @@
       "后期"
     ],
     "delivery_master": [
-      "摄影",
-      "后期"
+      "监督"
     ],
     "editing": [
-      "演出",
-      "监督"
+      "摄影",
+      "后期"
     ],
     "episode_direction_plan": [
       "演出",

@@ -15,7 +15,8 @@ const STAGES = [
   'photography_editing',
   'sound_delivery',
 ]
-const ABILITIES = ['planning', 'direction', 'drawing', 'animation', 'management', 'postproduction']
+// DEC-STAFF-011：员工能力七维。工作项用主能力 + 至多一个辅能力。
+const ABILITIES = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination']
 const SCALES = ['ova', 'short', 'tv', 'movie']
 const EPISODE_RANGE = { ova: [1, 1], short: [1, 3], tv: [1, 13], movie: [1, 1] }
 const KEY = /^[a-z][a-z0-9_]{1,39}$/
@@ -74,6 +75,17 @@ for (const [i, item] of doc.common.entries()) {
   if (common.has(item.key)) fail(where, `key 重复: ${item.key}`)
   if (!isText(item.name)) fail(where, 'name 必须是非空字符串')
   if (!ABILITIES.includes(item.ability)) fail(where, `ability 必须是 ${ABILITIES.join('/')}`)
+  if (!('secondary_ability' in item)) {
+    fail(where, 'secondary_ability 必填：七维之一，或 null 表示该工序确实没有合理辅能力')
+  } else if (item.secondary_ability !== null) {
+    if (!ABILITIES.includes(item.secondary_ability)) {
+      fail(where, `secondary_ability 必须是 ${ABILITIES.join('/')} 或 null`)
+    } else if (item.secondary_ability === item.ability) {
+      fail(where, 'secondary_ability 不得等于 ability')
+    }
+  } else {
+    warn(where, 'secondary_ability=null：确认该工序确实没有合理辅能力')
+  }
   if (!isInt(item.work_total) || item.work_total <= 0) fail(where, 'work_total 必须是正整数')
   if (!isInt(item.deliver_at) || item.deliver_at < 1 || item.deliver_at > 1000) {
     fail(where, 'deliver_at 必须是 1–1000 的整数（占 work_total 的千分比）')
@@ -98,6 +110,17 @@ for (const [i, item] of doc.episode.entries()) {
   if (!STAGES.includes(item.stage)) fail(where, `stage 必须是 ${STAGES.join('/')}`)
   if (!isText(item.name)) fail(where, 'name 必须是非空字符串')
   if (!ABILITIES.includes(item.ability)) fail(where, `ability 必须是 ${ABILITIES.join('/')}`)
+  if (!('secondary_ability' in item)) {
+    fail(where, 'secondary_ability 必填：七维之一，或 null 表示该工序确实没有合理辅能力')
+  } else if (item.secondary_ability !== null) {
+    if (!ABILITIES.includes(item.secondary_ability)) {
+      fail(where, `secondary_ability 必须是 ${ABILITIES.join('/')} 或 null`)
+    } else if (item.secondary_ability === item.ability) {
+      fail(where, 'secondary_ability 不得等于 ability')
+    }
+  } else {
+    warn(where, 'secondary_ability=null：确认该工序确实没有合理辅能力')
+  }
   if (!isInt(item.work_total) || item.work_total <= 0) fail(where, 'work_total 必须是正整数')
   if (!isInt(item.deliver_at) || item.deliver_at < 1 || item.deliver_at > 1000) {
     fail(where, 'deliver_at 必须是 1–1000 的整数')
@@ -136,8 +159,8 @@ if (doc.id === 'tv_standard') {
   if (doc.episode_count !== 10) fail('root.episode_count', 'v0.5 tv_standard 必须为 10 集')
   if (commonTotal !== 4800) fail('common', `v0.5 公共制作必须为 4800 点，当前 ${commonTotal}`)
   if (episodeTotal !== 2100) fail('episode', `v0.5 单集必须为 2100 点，当前 ${episodeTotal}`)
-  if (coreTotal !== 580) fail('episode', `v0.5 单集不可外包必须为 580 点，当前 ${coreTotal}`)
-  if (outsourceTotal !== 1520) fail('episode', `v0.5 单集可外包必须为 1520 点，当前 ${outsourceTotal}`)
+  if (coreTotal !== 640) fail('episode', `v0.5 单集不可外包必须为 640 点，当前 ${coreTotal}`)
+  if (outsourceTotal !== 1460) fail('episode', `v0.5 单集可外包必须为 1460 点，当前 ${outsourceTotal}`)
   if (commonWeight !== 200) fail('common', `v0.5 公共层质量权重必须为 200‰，当前 ${commonWeight}‰`)
   if (episodeWeight !== 800) fail('episode', `v0.5 单集质量权重必须为 800‰，当前 ${episodeWeight}‰`)
 }
@@ -350,9 +373,16 @@ for (const row of perStage) {
 console.log('')
 
 // ---------- 量级体检（只报警，不判定平衡） ----------
+// #182：高规格方案按定义就是把核心审美工序加厚，所以单集人周与公共占比的上限比标准方案宽，
+// 否则"合规的高规格"会一直被当成量级写错。
+const HIGH_SPEC = /_high_spec$/.test(doc.id)
+const episodeWeekCeiling = HIGH_SPEC ? 45 : 30
+const commonShareCeiling = HIGH_SPEC ? 0.5 : 0.3
 if (episodeWork < POINTS_PER_STAFF_WEEK) warn('scale', '单集工作量低于 1 人周，可能是量级写错或工作项过粗')
-if (episodeWork > 30 * POINTS_PER_STAFF_WEEK) warn('scale', '单集工作量超过 30 人周，请确认工作点是否按当前 70 点/人周口径填写')
-if (commonWork / perInstance > 0.3) {
+if (episodeWork > episodeWeekCeiling * POINTS_PER_STAFF_WEEK) {
+  warn('scale', `单集工作量超过 ${episodeWeekCeiling} 人周，请确认工作点是否按当前 70 点/人周口径填写`)
+}
+if (commonWork / perInstance > commonShareCeiling) {
   warn('scale', `公共制作占比 ${((commonWork / perInstance) * 100).toFixed(1)}% 偏高，公共项通常应少于单集总量`)
 }
 if (commonCriticalPath > commonWork) fail('graph', '公共制作关键路径工作量超过公共总工作量，依赖链可能有环或重复计数')

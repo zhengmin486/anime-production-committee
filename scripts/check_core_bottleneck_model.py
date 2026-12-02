@@ -21,7 +21,7 @@ from dataclasses import dataclass
 SHARED_WORKLOAD = 4_800
 EPISODE_WORKLOAD = 2_100
 WEEKLY_CAPACITY_UTILIZATION = 0.85
-SUPERVISOR_EXECUTION_FACTOR = 0.5
+SUPERVISOR_EXECUTION_FACTOR = 0.7  # DEC-STAFF-012：兼任减免 30%
 BASE_WEEKLY_WP = 70.0
 OUTSOURCE_COST_PER_WP = 0.40
 PRODUCTION_FEE = 20000  # 万日元 = 200M
@@ -29,7 +29,7 @@ PRODUCTION_FEE = 20000  # 万日元 = 200M
 ABILITIES = (75, 70, 60, 60)  # A, B, C, D working assumption
 TV_SUPERVISOR_INDEX = 0
 SHORT_SUPERVISOR_INDEX = 1
-CORE_WORK_PER_EPISODE = 580   # verified inside (543.74, 652.49]
+CORE_WORK_PER_EPISODE = 640   # DEC-STAFF-012 后重标，待模拟验证
 OLD_CORE_WORK_PER_EPISODE = 350
 DEADLINE_WEEKS = 52
 
@@ -271,10 +271,10 @@ def v05_curve_checks() -> list[Check]:
               and quality_factor(100) == 1000
               and quality_factor(105) == QUALITY_FACTOR_MAX,
               f"quality(100)={quality_score(100):.0f}, qf(100)={quality_factor(100)}, qf(105)={quality_factor(105)}"),
-        Check(120, "开局周薪 78.60 万 / 10 集毛利 9832.8 万（49.2%）",
+        Check(120, "开局周薪 78.60 万 / 10 集毛利 10,072.8 万（50.4%）",
               math.isclose(opening_total, 78.60, abs_tol=0.02)
-              and math.isclose(gross_margin, 9832.8, abs_tol=1.0)
-              and math.isclose(gross_margin / PRODUCTION_FEE, 0.492, abs_tol=0.001),
+              and math.isclose(gross_margin, 10072.8, abs_tol=1.0)
+              and math.isclose(gross_margin / PRODUCTION_FEE, 0.504, abs_tol=0.001),
               f"{opening_total:.2f} 万/周, 毛利 {gross_margin:,.1f} 万 ({gross_margin/PRODUCTION_FEE:.1%})"),
     ]
 
@@ -313,8 +313,8 @@ def checks() -> list[Check]:
               meets_short_supervisor(ABILITIES[SHORT_SUPERVISOR_INDEX])
               and not meets_tv_supervisor(ABILITIES[SHORT_SUPERVISOR_INDEX]),
               f"B={ABILITIES[1]} 达短篇门槛，未达 TV 门槛"),
-        Check(7, "谁做监督谁打 5 折",
-              SUPERVISOR_EXECUTION_FACTOR == 0.5 and tv_weekly_capacity() < short_cap,
+        Check(7, "谁做监督谁保留 70% 执行产能",
+              SUPERVISOR_EXECUTION_FACTOR == 0.7 and tv_weekly_capacity() < short_cap,
               f"A 监督 {tv_weekly_capacity():.1f} < B 监督 {short_cap:.1f} 点/周"),
         Check(8, "4 人不能双开两个标准 TV",
               not can_double_open("tv", "tv"), "只有 A 达 TV 监督门槛"),
@@ -323,7 +323,7 @@ def checks() -> list[Check]:
               f"A+B 监督，合计 {dual_capacity:.1f} 点/周"),
         Check(10, "旧候选 350 点/集不满足锚点",
               OLD_CORE_WORK_PER_EPISODE <= lower, f"旧值 350 ≤ 下界 {lower:.0f}"),
-        Check(11, "工作假设 580 点/集落在新锚点区间",
+        Check(11, "工作假设 640 点/集落在新锚点区间",
               lower < CORE_WORK_PER_EPISODE <= upper, f"({lower:.2f}, {upper:.2f}]"),
         Check(12, "单集可外包层 o = 2100 - w ≥ 0",
               EPISODE_WORKLOAD - CORE_WORK_PER_EPISODE > 0,
