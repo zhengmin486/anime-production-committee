@@ -9,6 +9,10 @@ on:
     branches: [main]
     paths:
       - "content/events/**"
+      - "content/opportunities.json"
+      - "scripts/supplier.test.mjs"
+      - "scripts/opportunity.test.mjs"
+      - "scripts/validate-opportunity-catalog.mjs"
       - "packages/game-core/**"
       - "scripts/lib/**"
       - "scripts/market.test.mjs"
@@ -33,6 +37,10 @@ on:
     branches: [main]
     paths:
       - "content/events/**"
+      - "content/opportunities.json"
+      - "scripts/supplier.test.mjs"
+      - "scripts/opportunity.test.mjs"
+      - "scripts/validate-opportunity-catalog.mjs"
       - "packages/game-core/**"
       - "scripts/lib/**"
       - "scripts/market.test.mjs"
@@ -90,6 +98,10 @@ jobs:
           node-version: "22"
       - name: Validate market contract cases
         run: npm run validate:market
+      - name: Validate opportunity catalog
+        run: npm run validate:opportunities
+      - name: Run supplier and opportunity Oracle tests
+        run: npm run test:suppliers && npm run test:opportunities
       - name: Run market oracle and shared random tests
         run: npm run test:market
 
