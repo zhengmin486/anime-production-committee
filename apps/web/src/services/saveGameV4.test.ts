@@ -288,6 +288,22 @@ it('新存档严格拒绝核心池混放临时候选', async () => {
   expect(await rawRecord()).toEqual(record)
 })
 
+it.each([
+  ['risk', (value: Record<string, any>) => { value.risk = { score: 1 } }],
+  ['preview', (value: Record<string, any>) => { value.archive.works.push({ id: 'old', preview: {} }) }],
+  ['company_overview', (value: Record<string, any>) => { value.company.company_overview = {} }],
+  ['week_receipt', (value: Record<string, any>) => { value.events.week_receipt = {} }],
+  ['target_effective', (value: Record<string, any>) => { value.works[0].common.items[0].target_effective = 100 }],
+])('保存与加载均拒绝任意嵌套位置的派生字段 %s', async (_field, inject) => {
+  const invalid = stateWithWorkItem() as unknown as Record<string, any>
+  inject(invalid)
+  await expect(saveGameV4(invalid)).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
+  const record = { version: 4, savedAt: new Date().toISOString(), rules_version: 'v4', state: invalid }
+  await putRawRecord(record)
+  await expect(loadGameV4()).rejects.toMatchObject({ code: 'SAVE_CORRUPT' })
+  expect(await rawRecord()).toEqual(record)
+})
+
 it('严格校验 WorkItem 数值边界与外包贡献账本', async () => {
   const invalidStates = [
     (value: V4GameState) => { value.works[0].common.items[0].work_total = 0 },
