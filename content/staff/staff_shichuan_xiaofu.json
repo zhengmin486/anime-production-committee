@@ -1,7 +1,7 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "card_id": "staff_shichuan_xiaofu",
-  "status": "content_proposal_for_review",
+  "status": "v4_7d_converted_m7_temp",
   "contract_injection_ready": true,
   "staff": {
     "id": "staff_shichuan_xiaofu",
@@ -11,34 +11,38 @@
     "abilities": {
       "planning": 55,
       "direction": 85,
-      "drawing": 70,
+      "original_art": 70,
       "animation": 55,
-      "management": 70,
-      "postproduction": 85
+      "photography": 85,
+      "sound": 55,
+      "coordination": 70
     },
     "experience": {
       "planning": 0,
       "direction": 0,
-      "drawing": 0,
+      "original_art": 0,
       "animation": 0,
-      "management": 0,
-      "postproduction": 0
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
     },
     "potential": {
       "planning": 70,
       "direction": 100,
-      "drawing": 85,
+      "original_art": 85,
       "animation": 70,
-      "management": 85,
-      "postproduction": 100
+      "photography": 100,
+      "sound": 75,
+      "coordination": 85
     },
     "revealed_potential": {
       "planning": false,
       "direction": false,
-      "drawing": false,
+      "original_art": false,
       "animation": false,
-      "management": false,
-      "postproduction": false
+      "photography": false,
+      "sound": false,
+      "coordination": false
     },
     "talent_type": "steady_floor",
     "signing_fee": 420000,
@@ -48,7 +52,11 @@
     "departure_warning": false,
     "assignment_work_id": null,
     "last_participation": null,
-    "temporary_contract": null
+    "temporary_contract": null,
+    "dispatch_ability": "",
+    "dispatch_until_week": 0,
+    "release_after_week": null,
+    "rest_until_week": 0
   },
   "grade_sheet": {
     "scale": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30",
@@ -102,13 +110,12 @@
     ]
   },
   "tuning": {
-    "status": "[PLACEHOLDER]",
-    "grade_mapping": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30；该映射为生成运行时数值的临时假设。",
-    "salary_basis": "[PLACEHOLDER] 原稿周薪档 B；当前运行时暂按主能力 direction=85 计算：20000+85×300=45500。A–F 档到薪酬的正式换算待确认。",
-    "signing_basis": "[PLACEHOLDER] 六维映射值为 55+85+70+55+70+85=420，signing_fee=420×1000=420000；原稿签约费档 C 保留在 grade_sheet。",
-    "ability_basis": "[PLACEHOLDER] 原稿能力档 D/B/C/D/C/B；映射后六维均在 30..100，潜力均不低于当前能力。",
-    "initial_state": "[PLACEHOLDER] fatigue=0、morale=55、departure_warning=false，未揭示潜力且无工作项归属。",
-    "locked_core": "“3DCG出身、以空间感和预演能力见长、纯手绘演技是短板”这一核心设定；性格“流程、兜底”不可替换；天赋固定为“稳定兜底型”。",
-    "notes": "A–F 到运行时数值的映射为临时占位假设；成长线索中的自动暴露隐患、效率与作画自由度调整属于尚未接入运行时的机制提案。"
-  }
+    "status": "M7_TEMP: 历史六维人物卡按 DEC-STAFF-011 转换为 V4 七维；薪资沿用旧稿候选值，待统一薪酬曲线标定。",
+    "ability_key_policy": "存档键固定为 V4 七维 planning/direction/original_art/animation/photography/sound/coordination；旧六维 drawing→original_art、management→coordination、postproduction→photography。",
+    "sound_basis": "旧六维无独立声音维度；sound 按角色定位补候选值（音乐职业高、监督/演出中、作画低），潜力不低于能力，均为 M7_TEMP，不参与规则裁决。",
+    "potential_basis": "旧六维 potential 同口径映射；revealed_potential 全 false。",
+    "salary_status": "旧稿 weekly_salary/signing_fee 为历史候选值，未套用统一薪酬曲线，标记 M7_TEMP。",
+    "source_note": "保留原人物内容与旧六维定性描述作 content_proposals，仅机械字段按七维基线转换。"
+  },
+  "pending_fields": []
 }
