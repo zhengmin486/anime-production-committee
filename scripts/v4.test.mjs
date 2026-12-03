@@ -2569,9 +2569,11 @@ test('DEC-PROJECT-001：超过 50% 按未完成进度退款且不收违约金', 
 
   assert.equal(result.report.penalty, 0)
   assert.equal(result.report.contract_refund, expectedRefund)
-  assert.equal(result.state.finance.balance, balance + expectedRefund)
+  assert.equal(result.state.finance.balance, balance - expectedRefund,
+    '退款必须减少现金（#227 F-1 裁决方案②）')
   assert.equal(result.state.archive.works[0].finance_summary.contract_refund, expectedRefund)
-  assert.equal(result.state.finance.entries.find((entry) => entry.category === 'contract_refund').amount, expectedRefund)
+  assert.equal(result.state.finance.entries.find((entry) => entry.category === 'contract_refund').amount, -expectedRefund,
+    '退款必须按现金流出入账（#227 F-1 裁决方案②）')
 })
 
 test('DEC-PROJECT-001：委员会中止只核销沉没成本并零增量关闭合作', () => {
@@ -5638,7 +5640,7 @@ test('#51 手算对账 fixture：真实 WASM 逐笔复现 v4_finance_cases', () 
     }
     return progress
   }
-  const assertAbortLedger = (state, label, expect) => {
+  const assertAbortLedger = (state, label) => {
     const refunds = state.finance.entries.filter((entry) => entry.category === 'contract_refund')
     const penalties = state.finance.entries.filter((entry) => entry.category === 'penalty')
     assert.equal(financeLedgerBalance(state), state.finance.balance, `${label} INV-16`)
@@ -5652,15 +5654,12 @@ test('#51 手算对账 fixture：真实 WASM 逐笔复现 v4_finance_cases', () 
       summary.contract_received - summary.contract_refund + summary.commercial_share + summary.success_reward
       - summary.investment_paid - summary.total_costs,
       `${label}：Archive 利润沿用 M0 冻结公式`)
-    if (expect.attribution_matches_archive) {
-      assert.equal(attribution, summary.profit, `${label}：违约金分支的归因视图与总账一致（DA §7.5 不变式 4）`)
-    } else {
-      assert.notEqual(attribution, summary.profit, `${label}：退款分支两视图必须不同`)
+    // #227 F-1 裁决（方案②）：退款流水为负数出账，因此项目流水净额与 Archive 利润是同一口径，
+    // 不再存在两套读数；Archive 的 contract_refund 字段仍为非负金额。
+    assert.equal(attribution, summary.profit, `${label}：归因视图必须与 Archive 结算视图相等（DA §7.5 不变式 4）`)
+    for (const entry of refunds) {
+      assert.ok(entry.amount < 0, `${label}：contract_refund 必须是现金流出 ${entry.id}=${entry.amount}`)
     }
-    // 退款在总账里是流入、在冻结利润公式里是被减数，两个视图必然相差 2×退款。
-    // 该差值属于「改变经济结算语义」，未经 zm 裁决不得单方面改成其中一种。
-    assert.equal(attribution - summary.profit, 2 * (refunds.reduce((sum, entry) => sum + entry.amount, 0)),
-      `${label}：退款符号口径差异必须精确等于 2×contract_refund`)
     return { refunds, penalties }
   }
   const c06 = financeCases.get('FN-06')
@@ -5671,7 +5670,7 @@ test('#51 手算对账 fixture：真实 WASM 逐笔复现 v4_finance_cases', () 
     category: 'penalty', amount: c06.expect.penalty_amount, work_id: K.work_id, id_suffix: `.${K.work_id}`, memo: 'abort penalty'
   }, 'FN-06')
   assert.equal(penalised.state.finance.balance, c06.expect.balance, 'FN-06 余额')
-  const lowLedger = assertAbortLedger(penalised.state, 'FN-06', c06.expect)
+  const lowLedger = assertAbortLedger(penalised.state, 'FN-06')
   assert.equal(lowLedger.refunds.length, c06.expect.refund_entry_count, 'FN-06：低进度不退款')
   assert.equal(lowLedger.penalties.length, c06.expect.penalty_entry_count)
 
@@ -5683,12 +5682,12 @@ test('#51 手算对账 fixture：真实 WASM 逐笔复现 v4_finance_cases', () 
   assert.ok(progress.done * 2 > progress.total, 'FN-07：必须落在 >50% 分支')
   const refunded = ok('abort_work', { state: refunding, work_id: K.work_id })
   expectEntry(refunded.state, {
-    category: 'contract_refund', amount: c07.expect.refund_amount, work_id: K.work_id, id_suffix: `.${K.work_id}`
+    category: 'contract_refund', amount: c07.expect.refund_entry_amount, work_id: K.work_id, id_suffix: `.${K.work_id}`
   }, 'FN-07')
   assert.equal(Math.floor(K.offer_01_contract_budget * (progress.total - progress.done) / progress.total),
     c07.expect.refund_amount, 'FN-07：退款公式手算')
   assert.equal(refunded.state.finance.balance, c07.expect.balance, 'FN-07 余额')
-  const highLedger = assertAbortLedger(refunded.state, 'FN-07', c07.expect)
+  const highLedger = assertAbortLedger(refunded.state, 'FN-07')
   assert.equal(highLedger.refunds.length, c07.expect.refund_entry_count)
   assert.equal(highLedger.penalties.length, c07.expect.penalty_entry_count, 'FN-07：退款分支不再叠加违约金')
 
