@@ -75,6 +75,20 @@ async function startFirstProject(user: ReturnType<typeof userEvent.setup>) {
   await user.click(within(drawer).getByRole('button', { name: '关闭详情' }))
 }
 
+// #232 把内容事件接入 Runtime 后，种子 20261127 的第 1 周就会抽到随机事件，而 M0 §14.1 的
+// 「未查看事件不得推进」挡住了原来「6 个干净周 + 第 6 周电视台探班」的剧本前提。这里只按核心
+// 流程把中途事件查看并处理掉，使剧本回到事件接入前的等价路径，不改规则也不改数值。
+async function clearMidStoryEvents(user: ReturnType<typeof userEvent.setup>, drawer: HTMLElement) {
+  const view = within(drawer).queryByRole('button', { name: '查看事件（核心）' })
+  if (!view) return
+  await user.click(view)
+  const option = within(drawer).getAllByRole('radio')[0]
+  await waitFor(() => expect(option).toBeEnabled())
+  await user.click(option)
+  await user.click(within(drawer).getByRole('button', { name: '确认处理（核心）' }))
+  await waitFor(() => expect(within(drawer).getByRole('button', { name: '推进本周' })).toBeEnabled())
+}
+
 beforeEach(async () => {
   vi.clearAllMocks()
   await new Promise<void>((resolve, reject) => {
@@ -321,7 +335,8 @@ describe('v4 四场景接入', () => {
     expect(advance).toBeEnabled()
     await user.click(advance)
     await waitFor(() => expect(screen.getByRole('button', { name: '查看经营周' })).toHaveTextContent('1'))
-    expect(within(drawer).getByRole('button', { name: /第 1 周.*正常经营/ })).toHaveAttribute('aria-pressed', 'true')
+    // 第 1 周核心周报的真实状态是「事件待处理」（#232 内容事件接入后本局第 1 周即有事件）。
+    expect(within(drawer).getByRole('button', { name: /第 1 周.*事件待处理/ })).toHaveAttribute('aria-pressed', 'true')
     expect(within(drawer).getByText(/第 0 周核心结算/)).toBeVisible()
     expect(within(drawer).getAllByText(/工资/).length).toBeGreaterThan(0)
     expect(within(drawer).getAllByText(/运营/).length).toBeGreaterThan(0)
@@ -339,6 +354,7 @@ describe('v4 四场景接入', () => {
     for (let week = 1; week <= 6; week += 1) {
       await user.click(within(drawer).getByRole('button', { name: '推进本周' }))
       await waitFor(() => expect(screen.getByRole('button', { name: '查看经营周' })).toHaveTextContent(String(week)))
+      if (week < 6) await clearMidStoryEvents(user, drawer)
     }
     expect(within(drawer).getByRole('heading', { name: /电视台探班/ })).toBeVisible()
     expect(within(drawer).getByRole('button', { name: '推进本周' })).toBeDisabled()

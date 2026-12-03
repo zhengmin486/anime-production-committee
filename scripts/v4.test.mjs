@@ -9578,8 +9578,29 @@ test('#171 专项打磨上界：修复不超过主责基准线、拔高封顶 +5
   assert.deepEqual(ok('validate_state', { state }), { valid: true })
   const totals = new Map()
   let uplift = null
+  // #232 之后开局资金与事件触发窗口变化，本夹具的 16 周里会出现 pending 事件；
+  // 按 §14.1 先查看再处理，否则 advance_week 会被未查看事件守卫拦下（与 7783 同一剧本）。
+  const drainEvents = (value) => {
+    let current = value
+    for (const pending of [...current.events.pending]) {
+      if (!pending.viewed) {
+        current = ok('view_event', { state: current, work_id: pending.work_id, event_id: pending.event_id }).state
+      }
+      const live = current.events.pending.find((event) =>
+        event.work_id === pending.work_id && event.event_id === pending.event_id)
+      if (!live) continue
+      const option = [...live.options]
+        .filter((entry) => entry.cost <= current.finance.balance)
+        .sort((a, b) => a.cost - b.cost || a.id.localeCompare(b.id))[0]
+      if (!option) continue
+      current = ok('resolve_event', {
+        state: current, work_id: live.work_id, event_id: live.event_id, option_id: option.id,
+      }).state
+    }
+    return current
+  }
   for (let week = 0; week < 16 && !uplift; week += 1) {
-    state.events.pending = []   // 用例测的是打磨上界，不是事件仲裁：未查看事件会挡住下一次推进，这里等价于本周没有事件
+    state = drainEvents(state)
     const advanced = ok('advance_week', { state })
     state = advanced.state
     for (const item of allItems(state, 'work_cap')) {
@@ -9600,8 +9621,7 @@ test('#171 专项打磨上界：修复不超过主责基准线、拔高封顶 +5
   const ceiling = baseline + 5000
 
   // 把拔高额度只留 1‰，下一周必须精确补到 +5 分封顶且不越界。
-  const seeded = structuredClone(state)
-  seeded.events.pending = []   // 同上：上一周抽到的事件与本用例无关，留着会让这次推进被 INV-23 挡住
+  const seeded = drainEvents(structuredClone(state))
   findItem(seeded, 'work_cap', uplift).polish_quality_milli = 4999
   const next = ok('advance_week', { state: seeded }).state
   const after = findItem(next, 'work_cap', uplift)
