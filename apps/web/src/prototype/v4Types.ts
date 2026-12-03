@@ -372,10 +372,15 @@ export interface V4WeekReport {
   bankrupt?: boolean
   skipped?: boolean
   gap?: number
-  funds: { delta: number; balance: number; costs?: { salary: number; operations: number; production: number; temporary: number } }
+  funds: { delta: number; balance: number; costs?: { salary: number; operations: number; production: number; temporary: number; overtime?: number } }
   works: { work_id: string; total_points: number; quality: { mean: number }; items: { item_id: string; points: number; quality_gain: number }[] }[]
-  staff: { staff_id: string; produced: number; fatigue: number; morale: number }[]
+  staff: {
+    staff_id: string; produced: number; fatigue: number; morale: number
+    growth?: { experience_gain: Record<string, number>; ability_gain: Record<string, number>; potential_revealed: string[] }
+  }[]
   settlements: Record<string, unknown>[]
+  outsourcing?: { id: string; result?: string; kind?: string; points?: number }[]
+  outsourcing_plan?: { work_id: string; item_id: string; strategy: string; supplier_id: string; contract_id: string; work_total: number; weekly_cap: number; fee_total: number }[]
   events: { drawn: number | boolean; reason?: string; events?: unknown[]; count?: number; expired?: { work_id: string; event_id: string; option_id: string; automatic: boolean }[] }
 }
 
