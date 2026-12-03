@@ -3,7 +3,7 @@ title: "《动画制作委员会》核心决策登记册"
 kind: decision-log
 status: active
 owner: project
-updated: 2026-12-02
+updated: 2026-12-04
 canonical_for: decision-log
 supersedes: []
 superseded_by: []
