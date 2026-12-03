@@ -3247,7 +3247,7 @@ TEST(V4MultiProject, WeeklySettlementIsIndependentOfArrayOrder) {
         }
         EXPECT_EQ(seen, std::set<std::string>{expected});
     }
-    // 周结算不得改写员工归属（DA §22.5）：归属只由玩家命令与立项监督绑定决定。
+    // 未登记 request_release 撤回计划时，周结算不得改写员工归属（DA §22.5）：归属只由玩家命令与立项监督绑定决定。
     for (const auto& before_member : base.at("staff")) {
         for (const auto& after_member : settled.at("staff")) {
             if (after_member.at("id") != before_member.at("id")) continue;

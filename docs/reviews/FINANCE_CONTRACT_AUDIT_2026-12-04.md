@@ -54,9 +54,9 @@ superseded_by: []
 2026-12-04 在本机实跑（合并最新 main 之后重跑）：
 
 ```text
-npm run test:v4        → tests 330 / pass 330 / fail 0
-node scripts/build-core.mjs test → 100% tests passed, 0 tests failed out of 134
-npm run audit:v4       → 通过：80 条形状、27 条可观测成功回执、25 条命令、2 个 reserved 字段、26/31 条不变式有断言、9 个错误码在用
+npm run test:v4        → tests 335 / pass 335 / fail 0
+node scripts/build-core.mjs test → 100% tests passed, 0 tests failed out of 141
+npm run audit:v4       → 通过：80 条形状、29 条可观测成功回执、27 条命令（含 #219 的 request_release）、M7 场景命令 10 条、26/31 条不变式有断言、9 个错误码在用
 npm run test:ledger-audit → tests 14 / pass 14 / fail 0
 npm run typecheck      → 无错误
 npm run check:docs     → 通过（127 篇 Markdown）
