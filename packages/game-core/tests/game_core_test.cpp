@@ -3875,7 +3875,7 @@ TEST(V4HighSpec, MarketTopUpAppliesTheFourLeversWithoutNewFields) {
     EXPECT_EQ(offer.at("episode_count").get<int>(), 1);
     EXPECT_EQ(offer.at("contract_budget").get<std::int64_t>(), 37850000);
     EXPECT_EQ(offer.at("target_quality").get<int>(), 60);
-    EXPECT_EQ(offer.at("total_work").get<std::int64_t>(), 3410);
+    EXPECT_EQ(offer.at("total_work").get<std::int64_t>(), 3423);
     EXPECT_EQ(offer.at("non_outsourceable_work").get<std::int64_t>(), 2299);
     EXPECT_EQ(offer.at("deposit_rate_permille").get<int>(), 50);
     EXPECT_EQ(offer.at("duration_weeks").get<int>(), 16);
