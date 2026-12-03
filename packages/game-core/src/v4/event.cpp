@@ -585,6 +585,8 @@ PendingEvent build_instance(const EventSpec& spec, const std::string& work_id, i
     event.work_id = work_id;
     event.source_partner_id = source_partner_id;
     event.source_channel = spec.source_channel;
+    // 裁决三：作用范围与效果一起冻结，执行时不再回读目录。
+    event.scope = spec.scope;
     event.triggered_week = week;
     event.cooldown_weeks = spec.cooldown_weeks;
     event.once_per_project = spec.once_per_project;

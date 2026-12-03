@@ -297,6 +297,9 @@ struct PendingEvent {
     std::string work_id;
     std::string source_partner_id;  // 委员会诉求来源；旧事件缺省为空
     std::string source_channel;
+    // 裁决三：卡片级作用范围随快照冻结，目录以后改名或改范围都不影响在途事件。
+    // 旧存档缺该键按 "project" 处理，且 project 不回写此键，保持既有存档形状。
+    std::string scope = "project";   // project / company
     int triggered_week = 0;
     std::optional<int> expires_week;
     int cooldown_weeks = 0;

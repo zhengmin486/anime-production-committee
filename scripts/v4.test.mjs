@@ -6009,6 +6009,112 @@ function vendorEvent(state, workId, item, supplierId = 'supplier_douga', workTot
   })
   return state
 }
+// 裁决三（2026-12-04）：事件卡片 scope 随 pending 冻结并真实决定选人范围。
+function scopeFixtureState({ scope, assign = 'supervisor', seed = 7 } = {}) {
+  let state = ok('initialize', { seed }).state
+  state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_01', duration_weeks: 26 }).state
+  // INV-27 要求开工项目自带合格监督：默认只保留监督在册，其余核心员工处于「公司内但未归属该项目」状态，
+  // 正是 project / company 两种作用范围能区分开的合法形状。
+  for (const member of state.staff) {
+    if (assign === 'supervisor' ? member.id !== 'staff_dir' : true) {
+      if (member.assignment_work_id === 'work_01') member.assignment_work_id = null
+    }
+    member.morale = 60
+  }
+  const pending = {
+    event_id: 'scope_fixture',
+    name: '作用范围夹具',
+    work_id: 'work_01',
+    triggered_week: state.company.week,
+    expires_week: null,
+    cooldown_weeks: 0,
+    once_per_project: false,
+    viewed: true,
+    options: [{
+      id: 'accept', label: '接受', kind: 'accept', risk_hint: '', cost: 0,
+      effects: [{ scope: 'instant', target: 'morale', stage: '', value: 5 }]
+    }]
+  }
+  if (scope !== undefined) pending.scope = scope
+  state.events.pending = [pending]
+  return state
+}
+
+test('裁决三：scope=company 作用于公司名册全员，含未归属该项目的员工', () => {
+  const state = scopeFixtureState({ scope: 'company' })
+  assert.equal(state.staff.filter((member) => member.assignment_work_id === 'work_01').length, 1)
+  const resolved = ok('resolve_event', { state, work_id: 'work_01', event_id: 'scope_fixture', option_id: 'accept' }).state
+  assert.deepEqual(resolved.staff.map((member) => member.morale), state.staff.map(() => 65))
+})
+
+test('裁决三：scope=project 只作用该项目在册员工，公司同事不受影响', () => {
+  const state = scopeFixtureState({ scope: 'project' })
+  const resolved = ok('resolve_event', { state, work_id: 'work_01', event_id: 'scope_fixture', option_id: 'accept' }).state
+  assert.equal(resolved.staff.find((member) => member.id === 'staff_dir').morale, 65)
+  assert.deepEqual(resolved.staff.filter((member) => member.id !== 'staff_dir').map((m) => m.morale),
+    state.staff.filter((member) => member.id !== 'staff_dir').map(() => 60))
+  assert.equal(resolved.events.pending.length, 0)
+})
+
+test('裁决三：项目无人在册不再被当作「对公司全员生效」的暗号', () => {
+  const state = scopeFixtureState({ scope: 'project', assign: 'none' })
+  const rejected = call('resolve_event', { state, event_id: 'scope_fixture', option_id: 'accept' })
+  assert.equal(rejected.error?.code, 'INVALID_STATE')
+  assert.ok(rejected.error.message.includes('INV-27'), rejected.error.message)
+  // 旧行为会在非法形状上回落应用全体 core，把非法状态洗成一次全员士气变化；现在整份拒绝、零副作用。
+  assert.deepEqual(rejected.state?.staff?.map((member) => member.morale) ?? state.staff.map(() => 60),
+    state.staff.map(() => 60))
+})
+
+test('裁决三：pending 缺 scope 键按 project 解码且哈希稳定', () => {
+  const state = scopeFixtureState()
+  const roundTrip = JSON.parse(JSON.stringify(state))
+  assert.equal(ok('hash_state', { state: roundTrip }).hash, ok('hash_state', { state }).hash)
+  assert.equal(Object.hasOwn(roundTrip.events.pending[0], 'scope'), false, 'project 不回写 scope，旧存档形状不变')
+  const resolved = ok('resolve_event', { state: roundTrip, work_id: 'work_01', event_id: 'scope_fixture', option_id: 'accept' }).state
+  assert.equal(resolved.staff.find((member) => member.id === 'staff_dir').morale, 65)
+  assert.equal(resolved.staff.filter((member) => member.id !== 'staff_dir').every((m) => m.morale === 60), true)
+})
+
+test('裁决三：company 快照 round-trip 保留作用范围，非法取值整份拒绝', () => {
+  const state = scopeFixtureState({ scope: 'company' })
+  const roundTrip = JSON.parse(JSON.stringify(state))
+  assert.equal(roundTrip.events.pending[0].scope, 'company')
+  assert.equal(ok('hash_state', { state: roundTrip }).hash, ok('hash_state', { state }).hash)
+
+  const broken = scopeFixtureState({ scope: 'company' })
+  broken.events.pending[0].scope = 'nation'
+  const rejected = call('resolve_event', { state: broken, work_id: 'work_01', event_id: 'scope_fixture', option_id: 'accept' })
+  assert.ok(rejected.error, '非法 scope 必须被拒绝')
+  assert.equal(broken.events.pending[0].scope, 'nation')
+
+  const typed = scopeFixtureState({ scope: 'company' })
+  typed.events.pending[0].scope = 2
+  assert.ok(call('view_event', { state: typed, work_id: 'work_01', event_id: 'scope_fixture' }).error, '非字符串 scope 必须被拒绝')
+})
+
+test('裁决三：到期默认分支同样按冻结的 scope 选人', () => {
+  const build = (effects) => {
+    const state = scopeFixtureState({ scope: 'company' })
+    state.events.pending[0].options[0].kind = 'abandon'
+    state.events.pending[0].options[0].effects = effects
+    state.events.pending[0].expires_week = state.company.week   // 本周末到期，阶段 7 自动执行保守分支
+    return state
+  }
+  const scored = ok('advance_week', { state: build([{ scope: 'instant', target: 'morale', stage: '', value: 5 }]) })
+  assert.equal(scored.error, undefined, JSON.stringify(scored.error))
+  const control = ok('advance_week', { state: build([{ scope: 'instant', target: 'morale', stage: '', value: 0 }]) })
+  assert.equal(control.error, undefined, JSON.stringify(control.error))
+  // 周结算本身会按项目归属改动士气，所以对齐口径是「同名成员两次结算的差值」而不是绝对值。
+  const before = build([{ scope: 'instant', target: 'morale', stage: '', value: 0 }]).staff
+  assert.equal(scored.state.events.pending.length, 0, '到期后应已自动结清')
+  for (const member of scored.state.staff) {
+    const baseline = control.state.staff.find((entry) => entry.id === member.id).morale
+    assert.equal(member.morale - baseline, 5, `${member.id} 未按公司范围吃到 +5`)
+    assert.notEqual(member.morale, before.find((entry) => entry.id === member.id).morale)
+  }
+})
+
 test('#122 内容校验：vendor_request 只允许 outsource 且字段齐全，旧卡无载荷仍合法', () => {
   const card = {
     schema_version: 1, id: 'fixture_vendor', name: '夹具', category: 'quality',
@@ -9392,6 +9498,7 @@ test('#171 专项打磨上界：修复不超过主责基准线、拔高封顶 +5
   const totals = new Map()
   let uplift = null
   for (let week = 0; week < 16 && !uplift; week += 1) {
+    state.events.pending = []   // 用例测的是打磨上界，不是事件仲裁：未查看事件会挡住下一次推进，这里等价于本周没有事件
     const advanced = ok('advance_week', { state })
     state = advanced.state
     for (const item of allItems(state, 'work_cap')) {
@@ -9413,6 +9520,7 @@ test('#171 专项打磨上界：修复不超过主责基准线、拔高封顶 +5
 
   // 把拔高额度只留 1‰，下一周必须精确补到 +5 分封顶且不越界。
   const seeded = structuredClone(state)
+  seeded.events.pending = []   // 同上：上一周抽到的事件与本用例无关，留着会让这次推进被 INV-23 挡住
   findItem(seeded, 'work_cap', uplift).polish_quality_milli = 4999
   const next = ok('advance_week', { state: seeded }).state
   const after = findItem(next, 'work_cap', uplift)
