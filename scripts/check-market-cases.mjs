@@ -9,7 +9,7 @@ import {
   initialMarket, topUpMarket, expireOffers, releaseExpiredLocks,
   lockOffer, depositAmount, startWorkCash, isIdReuse, generateOffer, heatLevel, HEAT_LEVELS,
   capacityCentiPerWeek, capacityLimitCenti, minProfitableBudget, OPENING_CORE_SLOTS,
-  competitorRoster, applyCompetition,
+  competitorRoster, applyCompetition, MATRIX_CELLS,
 } from './lib/market-oracle.mjs'
 
 const path = process.argv[2] || 'docs/fixtures/market_cases.json'
@@ -100,6 +100,58 @@ function actual(testCase) {
         workload_scale_permille: offer.workload_scale_permille,
         capacity_reachable: offer.non_outsourceable_work * 100 <= capacityLimitCenti(offer.duration_weeks, capacity),
         above_profit_floor: offer.contract_budget >= minProfitableBudget(offer.total_work, offer.non_outsourceable_work),
+      }
+    }
+    // #182 高规格企划变体（DEC-PROD-007）：钉住同一坐标在 oracle 与运行时必须给出的字段值。
+    case 'offer_high_spec': {
+      const coreSlots = input.coreStaffSlots ?? OPENING_CORE_SLOTS
+      const offer = generateOffer(input.seed, input.week, input.index, {
+        coreStaffSlots: coreSlots,
+        ...(input.productionSpec ? { productionSpec: input.productionSpec } : {}),
+        ...(input.cell ? { cell: input.cell, workPct: 0, budgetPct: 0, weekDelta: 0, sourceType: 'market' } : {}),
+      })
+      const cell = MATRIX_CELLS.find((row) => row.cell === offer.matrix_cell)
+      return {
+        matrix_cell: offer.matrix_cell,
+        blueprint_id: offer.blueprint_id,
+        is_high_spec: offer.blueprint_id === cell.high_spec_blueprint_id,
+        contract_budget: offer.contract_budget,
+        target_quality: offer.target_quality,
+        total_work: offer.total_work,
+        non_outsourceable_work: offer.non_outsourceable_work,
+        deposit_rate_permille: offer.deposit_rate_permille,
+        deposit_amount: depositAmount(offer),
+        channel_domestic_streaming: offer.channel_potentials.domestic_streaming,
+        capacity_reachable:
+          offer.non_outsourceable_work * 100 <= capacityLimitCenti(offer.duration_weeks, capacityCentiPerWeek(coreSlots)),
+      }
+    }
+    case 'high_spec_rate': {
+      // 出现率只以自然抽取测量：不得越过 15% 参数上限，且蓝图只能是本格普通基准或高规格变体。
+      const sweep = (coreSlots) => {
+        let high = 0
+        let total = 0
+        let offRoster = 0
+        for (let seed = 1; seed <= (input.seeds ?? 40); seed++) {
+          for (let index = 0; index < 4; index++) {
+            const offer = generateOffer(seed, input.week, index, { coreStaffSlots: coreSlots })
+            const cell = MATRIX_CELLS.find((row) => row.cell === offer.matrix_cell)
+            total += 1
+            if (offer.blueprint_id !== cell.blueprint_id &&
+                offer.blueprint_id !== cell.high_spec_blueprint_id) offRoster += 1
+            if (offer.blueprint_id === cell.high_spec_blueprint_id) high += 1
+          }
+        }
+        return { high, total, offRoster }
+      }
+      const opening = sweep(OPENING_CORE_SLOTS)
+      const grown = sweep(input.grownCoreSlots ?? 24)
+      return {
+        opening_high_spec: opening.high,
+        grown_high_spec: grown.high,
+        grown_total: grown.total,
+        grown_rate_permille: Math.floor(grown.high * 1000 / grown.total),
+        off_roster: opening.offRoster + grown.offRoster,
       }
     }
     case 'market_stage_coverage': {

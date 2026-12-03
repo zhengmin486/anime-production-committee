@@ -3084,3 +3084,123 @@ TEST(V4StaffFlow, PreviewOutsourcingGapUsesSettlementFormulaAndIsReadOnly) {
     }
     EXPECT_LE(signed_total, total) << advanced.at("report").at("outsourcing_plan").dump();
 }
+
+// #182 高规格企划变体（DEC-PROD-007）：原生侧必须与 JS oracle / 真实 WASM 给出同一批字段值。
+// 同坐标普通基准（scripts/lib/market-oracle.mjs, seed=42 week=1 index=1, 24 核心工位）：
+// ova_small 制作费 29,120,000 / Q_min 55 / 总量 2,727 / 内制 1,191 / 渠道流媒体 58,240,000。
+TEST(V4HighSpec, MarketTopUpAppliesTheFourLeversWithoutNewFields) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 42}}).at("state");
+    state.at("company")["facility_expansion_level"] = 5;
+    state["market"]["slots"] = Json::array();
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+
+    std::vector<std::string> drawn;
+    for (const auto& offer : advanced.at("state").at("market").at("slots")) {
+        const std::string blueprint = offer.at("blueprint_id").get<std::string>();
+        if (blueprint.find("_high_spec") != std::string::npos) drawn.push_back(blueprint);
+    }
+    EXPECT_EQ(drawn, (std::vector<std::string>{"ova_small_high_spec", "ova_large_high_spec"}));
+
+    const auto& offer = advanced.at("state").at("market").at("slots").at(1);
+    EXPECT_EQ(offer.at("matrix_cell").get<std::string>(), std::string("ova_small"));
+    EXPECT_EQ(offer.at("blueprint_id").get<std::string>(), std::string("ova_small_high_spec"));
+    EXPECT_EQ(offer.at("scale").get<std::string>(), std::string("ova"));
+    EXPECT_EQ(offer.at("episode_count").get<int>(), 1);
+    EXPECT_EQ(offer.at("contract_budget").get<std::int64_t>(), 37850000);
+    EXPECT_EQ(offer.at("target_quality").get<int>(), 60);
+    EXPECT_EQ(offer.at("total_work").get<std::int64_t>(), 3410);
+    EXPECT_EQ(offer.at("non_outsourceable_work").get<std::int64_t>(), 2299);
+    EXPECT_EQ(offer.at("deposit_rate_permille").get<int>(), 50);
+    EXPECT_EQ(offer.at("duration_weeks").get<int>(), 16);
+    EXPECT_EQ(offer.at("workload_scale_permille").get<int>(), 1010);
+    EXPECT_EQ(offer.at("channel_potentials").at("domestic_streaming").get<std::int64_t>(), 87055000);
+}
+
+// 高规格把一原与背景美术收归内制：实例化后 outsourceable=false，签约命令必须拒绝，其余可外包工序不受影响。
+TEST(V4HighSpec, InternalizedKeyAnimationAndBackgroundRejectOutsourcing) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 42}}).at("state");
+    state.at("company")["facility_expansion_level"] = 5;
+    state["market"]["slots"] = Json::array();
+    state = v4_call(apc::v4::advance_week, Json{{"state", state}}).at("state");
+    Json offer = state.at("market").at("slots").at(1);
+    ASSERT_EQ(offer.at("blueprint_id").get<std::string>(), std::string("ova_small_high_spec"));
+    const std::string offer_id = offer.at("id").get<std::string>();
+    state["market"]["slots"] = Json::array({offer});
+
+    const auto started = v4_call(apc::v4::start_work,
+        Json{{"state", state}, {"offer_id", offer_id}, {"mode", "contract"}});
+    ASSERT_FALSE(started.contains("error")) << started.dump();
+    auto work = started.at("state").at("works").at(0);
+    const std::string work_id = work.at("id").get<std::string>();
+
+    std::string key_animation_id;
+    std::string background_id;
+    std::string inbetween_id;
+    for (auto& episode : work.at("episodes")) {
+        for (auto& stage : episode.at("stages")) {
+            for (const auto& item : stage.at("items")) {
+                const std::string key = item.at("key").get<std::string>();
+                if (key == "key_animation" && key_animation_id.empty()) key_animation_id = item.at("id").get<std::string>();
+                if (key == "background" && background_id.empty()) background_id = item.at("id").get<std::string>();
+                if (key == "inbetween" && inbetween_id.empty()) inbetween_id = item.at("id").get<std::string>();
+            }
+        }
+    }
+    ASSERT_FALSE(key_animation_id.empty());
+    ASSERT_FALSE(background_id.empty());
+    ASSERT_FALSE(inbetween_id.empty());
+
+    for (auto& item : work.at("common").at("items")) item["work_done"] = item.at("work_total");
+    for (auto& episode : work.at("episodes")) {
+        for (auto& stage : episode.at("stages")) {
+            for (auto& item : stage.at("items")) {
+                const std::string key = item.at("key").get<std::string>();
+                if (key == "key_animation" || key == "background") {
+                    EXPECT_EQ(item.at("outsourceable").get<bool>(), false) << "高规格必须内制: " << key;
+                }
+                if (key == "inbetween") {
+                    EXPECT_EQ(item.at("outsourceable").get<bool>(), true) << "动画仍应可外包（正对照）";
+                }
+                item["work_done"] = item.at("work_total");
+            }
+        }
+    }
+    auto patched = started.at("state");
+    patched["works"][0] = work;
+    patched["suppliers"] = Json::array({
+        Json{{"id", "supplier_highspec"}, {"name", "HighSpec Supplier"},
+            {"specialties", Json::array({"original_art", "animation"})}, {"capacity_per_week", 400},
+            {"quality", 70}, {"speed", 100}, {"price_per_unit", 40},
+            {"reliability", 100}, {"unlocked_week", 0}}
+    });
+
+    // 逐项单独留缺口：上游门槛只在该项上未达，避免用一原的缺口去解释动画的被拒。
+    const auto open_item = [&](const std::string& item_id, std::int64_t remaining) {
+        auto target = patched;
+        for (auto& episode : target.at("works").at(0).at("episodes")) {
+            for (auto& stage : episode.at("stages")) {
+                for (auto& item : stage.at("items")) {
+                    if (item.at("id").get<std::string>() == item_id) {
+                        item["work_total"] = remaining;
+                        item["work_done"] = 0;
+                    }
+                }
+            }
+        }
+        return target;
+    };
+    for (const std::string& internal_id : {key_animation_id, background_id}) {
+        const auto rejected = v4_call(apc::v4::sign_outsourcing,
+            Json{{"state", open_item(internal_id, 60)}, {"work_id", work_id}, {"item_id", internal_id},
+                 {"supplier_id", "supplier_highspec"}, {"work_total", 10}, {"mode", "normal"}});
+        ASSERT_TRUE(rejected.contains("error")) << internal_id;
+        EXPECT_EQ(rejected.at("error").at("code").get<std::string>(), std::string("INVALID_INPUT"));
+    }
+    const auto signed_contract = v4_call(apc::v4::sign_outsourcing,
+        Json{{"state", open_item(inbetween_id, 60)}, {"work_id", work_id}, {"item_id", inbetween_id},
+             {"supplier_id", "supplier_highspec"}, {"work_total", 40}, {"mode", "normal"}});
+    ASSERT_FALSE(signed_contract.contains("error")) << signed_contract.dump();
+    EXPECT_EQ(v4_call(apc::v4::validate_state, Json{{"state", signed_contract.at("state")}}).at("valid").get<bool>(), true);
+}
+
