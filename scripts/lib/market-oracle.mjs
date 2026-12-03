@@ -594,7 +594,7 @@ export function generateOfferFromMatrix(seed, week, index, template, opts = {}) 
 
   const minReputation = Math.min(subBelow(9, 100), opts.reputationCap ?? 100)
   const commercialPotential = subBelow(10, 101)
-  const highSpec = template.blueprint_id.endsWith('_high_spec')
+  const highSpec = template.blueprint_status === 'registered' && template.blueprint_id.endsWith('_high_spec')
   const potential = (permille) => Math.floor(budget * permille * (highSpec ? 1150 : 1000) / 1000000)
 
   // DEC-MARKET-003 保底利润校验（万元单位折算：1 点不可外包=3000元，可外包=4600元，毛利率>=20%）
