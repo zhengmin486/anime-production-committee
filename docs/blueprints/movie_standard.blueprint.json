@@ -170,7 +170,7 @@
     {
       "key": "coloring",
       "stage": "animation",
-      "name": "上色与色彩指定外包",
+      "name": "上色外包",
       "ability": "animation",
       "secondary_ability": "original_art",
       "work_total": 394,

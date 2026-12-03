@@ -376,7 +376,8 @@ superseded_by: []
 ## Issue #182：六阶段工序映射修正与色彩指定拆分（2026-12-04，本批）
 
 - 依据 [STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02](../canon/STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) §3 的主辅映射基线修正蓝图里的三处阶段错位：`coloring` 原挂 art_visual 且主能力写作 `original_art`、`editing` 原挂 sound_delivery、`sound_mix` 原挂 photography_editing。
-- 拆出独立的「色彩指定」：从 `coloring` 的 230 点与 50‰ 权重里拆 20%，得到单集 `color_design`（46 点 / 10‰，stage=art_visual，主 `original_art`、协力 `coordination`、核心审美工序，依赖公共角色设计与美术设定）与剩余 `coloring`（184 点 / 40‰，stage=animation，主 `animation`、协力 `original_art`，依赖 `inbetween` 与 `color_design`）。`composite` 改为同时依赖 `coloring` 与 `background`；`editing` 移入 photography_editing；`sound_mix` 移入 sound_delivery 并依赖 `editing` 与 `common:music`；`delivery_master` 仍是唯一门槛项。
+- 拆出独立的「色彩指定」：从 `coloring` 的 230 点与 50‰ 权重里拆 20%，得到单集 `color_design`（46 点 / 10‰，stage=art_visual，主 `original_art`、协力 `coordination`、核心审美工序，依赖公共角色设计与美术设定）与剩余 `coloring`（184 点 / 40‰，stage=animation，主 `animation`、协力 `original_art`，依赖 `inbetween` 与 `color_design`）。
+- 工作项显示名随拆分收窄：`coloring` 由「上色与色彩指定外包」改为「上色外包」，避免色彩指定独立成项后名称仍捆绑两项工序。`composite` 改为同时依赖 `coloring` 与 `background`；`editing` 移入 photography_editing；`sound_mix` 移入 sound_delivery 并依赖 `editing` 与 `common:music`；`delivery_master` 仍是唯一门槛项。
 - 锚点全部守住：单集 2,100 点、不可外包 580 点、可外包 1,520 点、单集质量权重 800‰、实例化总量 25,800（TV-小）与 30,000（TV-中）不变；单集工作项由 12 增至 13，实例化工作项由 125/149 增至 135/161，单集关键路径由 1,780 点变为 1,754 点。`color_design` 特意保持可外包，否则会抬高 DEC-PROD-006 的不可外包总量锚点。
 - 派生链按新结构重生成并复现：`derive-scale-blueprints`（OVA/短篇六份）、`derive-remaining-blueprints`（TV-大/剧场版三份）、`derive-high-spec-blueprints`（八份变体）三份脚本 `--check` 均无差异，蓝图目录重新打包为 19 份。高规格变体因 `color_design` 进入核心审美 ×1.4 而总量刷新（如 `ova_small_high_spec` 3,377→3,390、`tv_high_spec` 32,220→32,350、`tv_medium_high_spec` 37,428→37,584），不可外包总量不变。
 - 顺带修掉一条既有派生漂移：`derive-remaining-blueprints.mjs` 的剧场版 `core` 原为 0，会把内制六项清零并被校验器拒绝，磁盘上的两份剧场版文件因此与脚本输出不一致；现改为内容侧定稿的 1,243 / 2,320 点，脚本与文件自洽，`--check` 通过。

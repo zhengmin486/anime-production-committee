@@ -141,7 +141,8 @@ unlocked(item)   ⇔  ∀ dep ∈ deps: delivered(dep)
 
 阶段分布：内容设计 2 项 / 分镜与原画 2 项 / 动画 2 项 / 美术与视觉 2 项 / 摄影与剪辑 2 项 / 声音交付 3 项。
 
-工序归属按 [STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) §3 的主辅映射基线对齐（#182）：上色归入动画阶段（主能力 `animation`、协力 `original_art`），色彩指定从上色拆出 20% 独立成项并归入美术视觉阶段（主能力 `original_art`、协力 `coordination`、核心审美工序），剪辑归入摄影与剪辑阶段，音控与试片归入声音交付阶段并依赖剪辑与公共音乐。主辅能力字段同样按 §3 收口：完成母版（`delivery_master`）辅能力由 `sound` 改为 `photography`，音控与试片（`sound_mix`）辅能力由 `coordination` 改为 `direction`。拆分只在工作项内部进行：单集总量 2,100、不可外包 580、可外包 1,520 与单集质量权重 800‰ 全部不变；色彩指定保持可外包，以免抬高 DEC-PROD-006 的不可外包总量锚点。依赖关系（而非阶段编号）决定推进顺序：`color_design → coloring → composite`，且 `composite` 同时依赖 `background`。
+工序归属按 [STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) §3 的主辅映射基线对齐（#182）：上色归入动画阶段（主能力 `animation`、协力 `original_art`），色彩指定从上色拆出 20% 独立成项并归入美术视觉阶段（主能力 `original_art`、协力 `coordination`、核心审美工序），剪辑归入摄影与剪辑阶段，音控与试片归入声音交付阶段并依赖剪辑与公共音乐。主辅能力字段同样按 §3 收口：完成母版（`delivery_master`）辅能力由 `sound` 改为 `photography`，音控与试片（`sound_mix`）辅能力由 `coordination` 改为 `direction`。拆分只在工作项内部进行：单集总量 2,100、不可外包 580、可外包 1,520 与单集质量权重 800‰ 全部不变；色彩指定保持可外包，以免抬高 DEC-PROD-006 的不可外包总量锚点。依赖关系（而非阶段编号）决定推进顺序：`color_design → coloring → composite`，
+`coloring` 的显示名同步收窄为「上色外包」，因为色彩指定已独立成项；`sound_mix`、`sound_control` 的既有名称与 §3 一致，保持不变。且 `composite` 同时依赖 `background`。
 
 公共制作包含系列构成 1,500、角色设计 1,000、美术设定 500、片头片尾 900、音乐 900 点。单集核心 580 点覆盖脚本、演出、分镜 Layout、摄影合成、音控试片与最终母版把关；可外包 1,520 点覆盖原画、二原与中割、背景、色彩指定、上色、剪辑与声音控制。
 
