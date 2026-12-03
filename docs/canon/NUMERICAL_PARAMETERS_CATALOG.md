@@ -98,13 +98,13 @@ superseded_by: []
 
 **M5 当前接入假设（ASSUMPTION，2026-11-28）**：创始员工六维潜力统一为 `min(100, 当前能力 + 15)`，避免开局即触顶；该值仅用于让成长链路可运行，不代表正式创始人优势或潜力分布。标定后可改生成函数与初始化测试回退，现有员工存档不做自动迁移。
 
-- 各工作项的主责职业映射表。**待细化**。
-- 各工作项的协力职业映射表。**待细化**。
+- 各工作项的主责职业映射表。**待细化，且当前无数据模型可承载**：`WorkItem` 无职业字段，`allocate()`（[v4 内核](../../packages/game-core/src/v4/kernel.cpp)）全程不读 `staff.role`，见 [M7 前置体系核对](../evidence/NUMERICAL_CALIBRATION_PREM7_AUDIT_2026-12-04.md) §3。
+- 各工作项的协力职业映射表。**待细化**，同上。
 - 主责职业对产能的适配系数。**已确认锚点：100%**；其余配套公式待标定。
-- 协力职业对产能的适配系数。**已确认锚点：60%**。
-- 不具备职业资格时的参与限制。**规则边界已确认，具体映射待细化**。
+- 协力职业对产能的适配系数。**当前实现不存在独立协力产能系数**：产能一律由 `S_eff` 曲线决定，能力按 DEC-STAFF-011 的有辅 80/20、无辅 85/15 合成（`kernel.cpp` 的 `kPrimaryWithSecondaryPermille` 等）。旧「协力 60%」属 DEC-STAFF-011 之前的历史值，不得再作为已确认锚点引用。
+- 不具备职业资格时的参与限制。**DEC-STAFF-011 已废止「不适配」第三档**，工作适配只有主责、协力两档；契约与架构文档中的残留措辞按 [体系核对](../evidence/NUMERICAL_CALIBRATION_PREM7_AUDIT_2026-12-04.md) §12 C-16 提交裁决，本清单不再登记第三档。
 - 六项专业能力分别对工作量、质量和监督统筹的贡献函数。**待标定**。
-- 监督岗位所需的 direction、management 资格阈值（适用于演出/作画/脚本职业；监督职业天然具备资格）。**首版已实施**：两项分别 `>=70`，集中配置标记 `[M7_TEMP]`；M7 根据完整经营模拟校准，见 #53 D-03 裁决与 #55。
+- 监督岗位资格阈值。**现行口径已改**：不再使用 direction/management 双 `>=70` 门槛，而按「职业通道 + 项目类型×规模 S 矩阵」判定，候选值 short{25,40,50}/ova{0,45,55}/tv{45,55,65}/movie{50,62,72}（`kernel.cpp` 的 `supervisor_threshold_centi`），标记 `[M7_TEMP]`；规模分桶为 <900‰ / ≤1100‰ / >1100‰。旧双门槛见 DEC-STAFF-011 覆盖说明。
 - 主责与协力的质量贡献基准、协力质量上限及按实际完成工作量加权的参数。**待标定**。
 - 监督统筹占用员工本周精力的比例。**待标定**。
 - 监督剩余精力折算为本项目普通工作项产能的方式。**待标定**。
@@ -409,6 +409,24 @@ superseded_by: []
 
 **已确认边界：** 企划市场固定 4 槽、初始生成 4 个，每周只补空槽且至少 2 个可立即承接；未过期企划保留，锁定企划继续占原槽。普通企划有效期等细节应以最新正式决策与 Market 契约为准，不直接照搬历史提案。招聘市场的四个候选人展示槽与企划市场独立。
 
+**当前实现值登记（2026-12-04）：** 下列数值已在运行时生效但本节此前未登记取值，位置见 `runtime.cpp:1113-1195`。
+
+| 参数 | 实现值 | 单位 | 标记 |
+|---|---|---|---|
+| `kExpiryMin` / `kExpiryMax` | 1–3 | 周 | `[PLACEHOLDER]`（STATUS-49 确认范围） |
+| `kFixtureExpiresWeek` | 3 | 周 | `[PLACEHOLDER]`；**与上一条并存两套到期口径**，见体系核对 C-11 |
+| `kProposalChancePercent` | 40 | % | `[PLACEHOLDER]`（#146 外部提案槽每周生成概率） |
+| `kOfferGenres` | action/fantasy/scifi/daily/idol/sports 六题材**等概率** `sub%6` | — | 未标；题材权重分布从未登记 |
+| `kCompetitorSeats` / `kCompetitorSeatChancePercent` | 2 / 65 | 家 / % | `[M7_TEMP]`（DEC-MARKET-006） |
+| `kCompetitorPressureBase/StepPermille` | 200 + 100k，k<4 → 200..500 | ‰ | `[M7_TEMP]` |
+| `kReputationSqueezeDivisor` / `kMarketReputationCeiling` | 100（2..5 点/轮）/ 120 | 声望点 | `[M7_TEMP]` |
+| `kCompetitorNames` | 6 个名称硬编码于 .cpp | — | 未标，与 DEC-PARTNER-001 目录化取向不一致 |
+| 热度档 `heat_factor` | boom 1200 / high 1100 / mid 1000 / low 900（`runtime.cpp:4296-4305`） | ‰ | 未标 |
+| 市场热度刷新 | **无实现且当前不可达**：`market.heat` 仅在初始化写入（`runtime.cpp:4086-4089`，`changed_week` 恒 0），键集 `sf/drama/family/romance` 与企划题材 `kOfferGenres`（`action/fantasy/scifi/daily/idol/sports`）无交集 → `heat_factor()` 对随机企划恒返回 1000‰ | — | M0 声明的 `"market/heat"` 坐标落空，见体系核对 C-17 |
+| 应急外包 `kOutsourceModeEmergency` | 速度 135‰、价格 140‰ | ‰ | 未标；`supplier.test.mjs:75` 断言的是 40% 加价 |
+| 整集打包 | 单价 1200‰、供应商周产能门槛 40 点、覆盖率阈值 700‰ | ‰ / 点 | 仅 700‰ 已登记为 `[M7_TEMP]`，前两项未登记 |
+| 不可外包比例 ±5% 微扰 | **无实现** | — | DEC-MARKET-003 唯一未接入轴，DECISION_LOG 已点名移交 #59 |
+
 **决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)。
 
 ### 11.2 招聘池与 Scout
@@ -429,6 +447,24 @@ superseded_by: []
 - 员工提案与常规招聘池之间的候选人重复控制。
 
 **已确认边界：** 常规招聘池每周部分轮换；Scout 为付费即时服务，首版每周最多一次，候选人有 1–2 周限时签约窗口；员工提案不成为免费人才生成渠道。具体池容量、概率和费用待标定。
+
+**当前实现值登记（2026-12-04，全部 `[PLACEHOLDER]`，未冻结）：** 下列数值已在 `runtime.cpp:828-840` 集中配置并已进运行时，但本节此前只写「待标定」而无任何取值，按 §24 第 1/2/5 条补登。标定只改代码与本文，不代表已获批准。
+
+| 参数 | 实现值 | 单位 | 生效位置 |
+|---|---|---|---|
+| `kScoutFee` | 50,000 | 元/次 | `scout` |
+| `kScoutCount` | 1 | 人/次 | `scout` |
+| `kScoutWindowWeeks` | 2（取「1–2 周」讨论范围上限） | 周 | `scout` 签约窗口 |
+| `kPoolCap` | 6 | 人 | 常规池上限 |
+| `kRotateCount` | 2 | 人/周 | 每周部分轮换 |
+| `kReappearCooldownWeeks` | 2 | 周 | 被换下后回自由池冷却 |
+| `kFreePoolCap` | 8 | 人 | 自由池写回上限，超出丢最旧 |
+| `kSsrRate` / `kSrRate` | 30 / 150 | ‰ | 稀有度概率 |
+| `kPitySr` / `kPitySsr` | 10 / 50 | 次 | 保底计数；只存 `recruitment.pity`，无计数器入档 |
+| `kSigningFeePerAbility` | 1,000 × 能力值 | 元 | 签约费 |
+| `kSalaryBase` / `kSalaryPerPrimary` | 20,000 基础 + 300 × 主能力 | 元/周 | 周薪 |
+
+**未收口项**：Scout 窗口只取了上限常数，「1–2 周」的范围未落地为可调参数；上述 15 个值使用 `[PLACEHOLDER]` 而非 `[M7_TEMP]` 标记，因此**未进入** [M7 场景输入包](../evidence/M7_SCENARIO_INPUT_PREP_2026-12-03.md) 的已登记区间，见 [体系核对](../evidence/NUMERICAL_CALIBRATION_PREM7_AUDIT_2026-12-04.md) §12 C-10。
 
 **决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)。
 
@@ -893,8 +929,8 @@ superseded_by: []
 | 监督切换损失 | 当前 M1 实现 10% | [v4 内核](../../packages/game-core/src/v4/kernel.cpp) |
 | 疲劳变化 | 有产出 +8、无产出 -4 | [M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp) |
 | 士气变化 | 有产出 -2、无产出 +1 | 同上 |
-| 周运营成本 | 30,000 | [M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、v4 费用实现 |
-| 周制作费 | 60,000 × 强度系数 | 同上 |
+| 周运营成本 | 按扩编等级计提：Lv.0–Lv.6 = 200,000 / 350,000 / 550,000 / 850,000 / 1,250,000 / 1,750,000 / 2,450,000 元/周（`kernel.cpp` 的 `weekly_operations_cost`）。**旧记录「30,000」为 M1 占位值，已废止** | [v4 内核](../../packages/game-core/src/v4/kernel.cpp)、[DECISION_LOG](../decisions/DECISION_LOG.md) DEC-COMPANY-004 |
+| 周制作费 | 60,000 × 强度系数（`kernel.cpp` 的 `weekly_production_cost`）；**只影响费用，不影响产能与疲劳** | 同上、[体系核对](../evidence/NUMERICAL_CALIBRATION_PREM7_AUDIT_2026-12-04.md) §5 |
 | 投入强度系数 | low 0.8 / standard 1.0 / high 1.3 | 同上 |
 
 **重要核验事项：**
@@ -925,6 +961,8 @@ superseded_by: []
 | [#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) | 工期 | 工作量、产能、集数、阶段/工作项参数、交付门槛、工期和延期 |
 | [#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) | 经济 | 薪资、项目成本、外包价格、投资、六窗口收入、现金流和融资参数；代理费率已冻结，仅核对实现 |
 | [#65 IP](https://github.com/zhengmin486/anime-production-committee/issues/65) | IP | IP 受众、商业潜力、改编难度、授权条件、系列继承系数 |
+
+**逐参数核对结果（2026-12-04）：** #54–#59、#61–#62、#65 的 M7 前置体系核对已按代码逐值登记于 [数值标定议题 M7 前置体系核对](../evidence/NUMERICAL_CALIBRATION_PREM7_AUDIT_2026-12-04.md)，含「文档有代码无」「代码有文档无」「语义或单位缺失」三类差异、同一公式的多份实现登记册与提交 zm 裁决清单。本清单中标为「待标定」但运行时已有取值的参数，以该文档与 §3.2/§11.1/§11.2/§22/§25.1 的新登记为准。
 
 目前明确需要跨议题协作的内容：
 
@@ -989,8 +1027,8 @@ BaseWP(S)=
 
 参考点：S=30→52、45→61、60→70、65→76、70→82、75→88、80→95、90→107、100→120。
 
-- 工作项主责适配率：100%；协力适配率：60%；不适配不得分配。具体职业—工作项映射由 #55 给出。
-- 监督兼任执行时，执行产能候选折算为60%；专职监督不计执行产能。
+- 工作项主责适配率：100%。**协力不再有独立适配率、也不存在「不适配」档**：DEC-STAFF-011 只保留主责/协力两档，产能统一由上文的 `BaseWP(S)` 曲线给出，能力按有辅 80/20、无辅 85/15 合成。旧「协力 60%」与「不适配不得分配」是 DEC-STAFF-011 之前的口径，本节路线样例中的 60% 折算随之作废，仅作历史推算留档。具体职业—工作项映射由 #55 给出，**当前无数据模型承载**。
+- 监督兼任执行时，执行产能折算为 **50%**（DEC-STAFF-008：监督统筹固定占用该员工本周 50% 可用执行产能；实现为 `kernel.cpp` 的 `budget / 2`）；专职监督不计执行产能。旧「60%」表述作废。
 - 路线测算采用全周期综合有效利用率85%，暂含爬坡、磨合和疲劳损耗。**模拟实现不得在85%之外再次重复扣除已经包含在该综合系数中的同一类损耗**；若改为逐周模拟疲劳/磨合，则应拆解或取消综合折算。
 - 路线A样例：1专职监督+13执行人员（8人S=65、5人S=60），理论958点/周，85%后814点/周，40周累计32,560点；按总量计算约37周完成30,000点。
 - 路线B样例：1名兼任监督（S=75，执行折算60%）+6名执行人员，理论564点/周，85%后479点/周，40周累计19,160点；标准TV剩余10,840点由外包承担。
