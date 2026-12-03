@@ -9,7 +9,7 @@ supersedes: []
 superseded_by: []
 ---
 
-# 当前进度与方向（2026-12-02）
+# 当前进度与方向（2026-12-04）
 
 > 玩法规则以 [DECISION_LOG.md](../decisions/DECISION_LOG.md) 为唯一权威；目标领域架构以 [DOMAIN_ARCHITECTURE.md](../canon/DOMAIN_ARCHITECTURE.md) 为准；M0 工程契约及其 2026-11-25 修订见 [M0_CONTRACT_FREEZE.md](../canon/M0_CONTRACT_FREEZE.md)。规则确认、契约冻结、代码实现和验收是不同状态，不得混写。
 
@@ -34,17 +34,25 @@ superseded_by: []
 
 ## 专项打磨、监督替补交接与 #171 收尾（issue #171，2026-12-04）
 
-- 本节是 #171「员工系统重新设计」在 M7 模拟前的最后一批，按负责人同日三条裁决落地：打磨入口＝项目级开关 + 核心自动留人；打磨收益＝按设计基线候选全做、数值一律 `[M7_TEMP]`；撤回前置＝新增指定交接命令。决策记 DEC-STAFF-014，工程契约记 M0 §14.22。
+- 本节是 #171「员工系统重新设计」在 M7 模拟前的最后一批，按负责人同日四条裁决落地：打磨入口＝项目级开关 + 核心自动留人；打磨收益＝按设计基线候选全做、数值一律 `[M7_TEMP]`；撤回前置＝新增指定交接命令；统筹稳态＝视为既有机制已覆盖、只把数值留给 M7。决策记 DEC-STAFF-014，工程契约记 M0 §14.22。
 - 专项打磨（设计基线 §10.3 / §11.1 第 3 档）：`works[].plan.polish: bool`（缺省 `false`，旧档不改语义）开启后，做完本职仍有剩余周产能的核心员工把额外工时投入已完结工作项；关闭时任一员工本周闲置并进入预览的 `releasable` 名单。`auto_flow=false` 时打磨不生效，玩家控制权优先。
 - 新增 WorkItem 运行时账本 `polish_recovery_milli` / `polish_uplift_weeks` / `polish_quality_milli`（蓝图不声明、旧档缺省 0、出现即校验）：先修复赶工/低质协力/外包造成的质量稀释，最多恢复到实际打磨者的应有基准线（只进不退、不越线）；补齐后的下一周起才产生基准线以上拔高，按拔高周次 1000‰/500‰/100‰ 递减，单项累计封顶 +5000‰（+5 分）；两者与 `Q_item` 一起参与全片合成，仍受 105 硬上限 clamp，六维展示账本不被打磨改写。INV-31 扩充为五条账本非负、`polish_uplift_weeks ≤ polish_weeks`、`polish_quality_milli ≤ 5000`、未完成项必须全为 0。
 - 成本与疲劳：打磨工时按本周制作费 `kPolishCostPermille`（300‰，`[M7_TEMP]`）计提，与刚性支出一起在阶段 2 预检、阶段 3 以 `category=production` 单独立账（流水 id 以 `.polish` 结尾，保持 INV-22 归因口径）；打磨者按「本周有产出」计入疲劳/士气，不另造惩罚；§12 未授权前不改动薪资与 Finance 分类。
 - 只读投影与界面：`preview_next_week` 的 work 节点新增 `polish` 与 `releasable[]`，assignments 行新增 `polish` 与 `polish_preview{eligibility_permille,points,recovery_milli,uplift_milli,recovered}`，预估在状态副本上调用与结算同一份 `kernel::apply_polish`，不写状态；周回执 `report.works[].items[]` 对打磨行追加 `polish{points,recovery_milli,uplift_milli,staff[]}` 且 `points` 仍只统计正常产出。工作台新增「专项打磨」开关（含与自动流转冲突的提示）、预览表把打磨行标为「专项打磨 · 修复/拔高 +X 分」、已完结工作项显示打磨工时与质量增益、并列出「本职已完结，可申请撤回」名单。
 - 监督替补交接（§11.3）：新增 M0 §5 命令 28 `appoint_supervisor(work_id, staff_id)`，命令面由 27 条增至 28 条（锚点仍保持 `view_event=22 / lock_offer=23 / upgrade_facility_expansion=24 / assign_work_item=26 / request_release=27`，新命令追加末尾）。资格判定复用开工定岗与 INV-27 的同一份 `supervisor_candidate_eligible`（职业通道 + 项目类型×规模 S 门槛，临时员工一律拒绝），不另立第二套准入表；交接原子写 `supervisor_staff_id` 与替补的 `assignment_work_id` 并清除该替补的 `item_locks`，失败只返回错误不写状态；旧监督降为普通成员后才可 `request_release`，在任监督仍受「不能直接撤空」保护。开启打磨且有有效安排时按 §11.3 视为「本周仍有有效工作」，撤回被拒。
 - 统筹稳态（§10.1）按裁决「视为既有机制已覆盖，只留数值给 M7」：现行由监督岗半产能、主责带协力的统筹经验、团队默契降低接手磨合损失与 `S_sup` 参与质量修型表达，本批不新增独立的统筹波动字段。
-- 既有缺陷 #224 收口（按 2026-12-04 负责人裁决的执行要求）：`scripts/browser-v4.test.mjs` 的双项目用例原先「先 detach 唯一监督再招替补」违反 M0 §14.8 的岗位锁定守卫，属测试剧本过期而非运行时缺陷，守卫语义保持不变。现已改为裁决要求的顺序——先断言无合格替补时调离在任监督被 `INVALID_PHASE 监督关键岗位锁定` 拒绝（保留独立反面场景），再按命令 25 转职 + 命令 28 `appoint_supervisor` 完成 work_01 的合格替补补位，之后才 `assign_staff(null)` + `dismiss_staff` 调走并解雇原监督，随后从招聘池补一名监督并开工承制企划；命令失败信息统一附带周次、公司状态、各项目 `status/监督` 与员工 `职业/雇佣/归属` 的状态摘要。浏览器状态里没有现成满足 tv 门槛的第二名监督，夹具把转职候选的七维抬到 75、潜力 100 作为「高能力候选」的等价前提，职业通道与 S 门槛判定仍由核心执行（与原生/WASM 用例同一做法）。该套件由长期 7/8 恢复为 8/8。
-- #224 的第二条裁决已落地：`npm run test:browser:v4` 接入现有浏览器 CI（`.github/workflows/asset-browser.yml` 新增 `v4 浏览器端到端（Chromium）` job），复用 Emscripten + `playwright@1.65.1 install --with-deps chromium` 步骤，通过 `BROWSER_CHANNEL=chromium` 显式走 Playwright 自带内核而不回落本机 Edge 默认通道，触发路径补齐 `packages/game-core/**`、`scripts/browser-v4.test.mjs`、`scripts/build-v4.mjs` 与本 workflow，并单独上传 `v4-browser-verification-screenshots` 产物。与本批无关的 #225（`INSUFFICIENT_FUNDS` 的 `gap` 与前端严格错误 Schema 不兼容）已由 main 的 `96579d7`（PR #231 / DEC-CONTRACT-001）收口，本批合并后自动继承。
-- 验证（合并 main 至 `e7cf433`（含 #226 六阶段映射与 #229 `package_episode`）后的最终计数）：原生 `npm run test:native` 151/151（新增 `V4StaffPolish` 8 条 + `V4StaffHandover` 2 条）；真实 em++ 构建后 `npm run test:v4` 344/344 通过（含新增 4 条 WASM 用例：开关与撤回前提、上界与封顶、存档边界与畸形输入、命令 28 原子性）；`npm run audit:v4` 通过（80 形状 / 30 条可观测成功回执 / 28 条命令，新增 `appoint_supervisor=28` 编号断言与打磨样本；§5 仍 28 条，绑定入口因 #229 的 `package_episode` 兼容增量增至 38 个）；`npm run typecheck` 无错；`npm run test:unit` 通过（`gameV4.test.ts` 新增 2 条真实 WASM 走前端严格 Schema 的用例、`V4Workbench.test.tsx` 新增 3 条界面用例）；`npm run check:docs` 通过；`npm run test:browser:v4` 8/8。
+- 既有缺陷 #224 收口（按 2026-12-04 负责人裁决的两条执行要求）：`scripts/browser-v4.test.mjs` 的双项目用例原先「先 detach 唯一监督再招替补」违反 M0 §14.8 的岗位锁定守卫，属测试剧本过期而非运行时缺陷，守卫语义保持不变。现已改为裁决要求的顺序——先断言无合格替补时调离在任监督被 `INVALID_PHASE 监督关键岗位锁定` 拒绝（保留独立反面场景），再按命令 25 转职 + 命令 28 `appoint_supervisor` 完成 work_01 的合格替补补位，之后才 `assign_staff(null)` + `dismiss_staff` 调走并解雇原监督，随后从招聘池补一名监督并开工承制企划；命令失败信息统一附带周次、公司状态、各项目 `status/监督` 与员工 `职业/雇佣/归属` 的状态摘要。浏览器状态里没有现成满足 tv 门槛的第二名监督，夹具把转职候选的七维抬到 75、潜力 100 作为「高能力候选」的等价前提，职业通道与 S 门槛判定仍由核心执行（与原生/WASM 用例同一做法）；创始监督在解雇前真实参与一周制作，交付团队快照才会留名。该套件由长期 7/8 恢复为 8/8，第二条裁决（接入 CI、显式 Chromium）见下一节「Finance、多项目契约与资金错误信封收口」的 #224 条目。
+- 验证（合并 main 至 `359ba83`，含 #226 六阶段映射、#229 `package_episode`、#230 `grade_cap` 与 #231 契约裁决后的最终计数；最后两个 main 提交仅改文档）：原生 `npm run test:native` 151/151（新增 `V4StaffPolish` 8 条 + `V4StaffHandover` 2 条）；真实 em++ 构建后 `npm run test:v4` 346/346 通过（含新增 4 条 WASM 用例：开关与撤回前提、上界与封顶、存档边界与畸形输入、命令 28 原子性）；`npm run audit:v4` 通过（80 形状 / 30 条可观测成功回执 / 28 条命令，新增 `appoint_supervisor=28` 编号断言与打磨样本；§5 仍 28 条，绑定入口因 #229 的 `package_episode` 兼容增量增至 38 个）；`npm run typecheck` 无错；`npm run test:unit` 451/451、17 个文件（`gameV4.test.ts` 新增 2 条真实 WASM 走前端严格 Schema 的用例、`V4Workbench.test.tsx` 新增 3 条界面用例）；`npm run check:docs` 通过；`npm run test:browser:v4` 8/8（Edge 与 `BROWSER_CHANNEL=chromium` 各跑一次）。本机未跑 `npm run build` / `verify:dist` / `test:browser`（v3）—— 本机 `.tools/emsdk` 缺 `scripts/build-core.mjs` 期望的 Emscripten 4.0.23，本批未改 v3 核心与素材，由 CI 的 `browser-verification` job 覆盖。
 - 留给 M7（不得对外宣称已定稿）：每周有效工时换算、修复每点系数、拔高递减与尾部值、外岗折扣、费用千分比、单项封顶、§11.1 流转优先级权重等全部 `[M7_TEMP]` 数值，以及四名单独的设计（§13「四名初始员工继续按 #171 原边界暂缓」的其余项）。模拟器运行与调参须待负责人明确「开启 M7 模拟器验证」。
+
+## Finance、多项目契约与资金错误信封收口（#225、#227，2026-12-04）
+
+- **#225 已关闭**：PR [#231](https://github.com/zhengmin486/anime-production-committee/pull/231)（合并提交 `96579d7`）将 `INSUFFICIENT_FUNDS.gap` 正式登记为失败信封唯一可选键。前端现在透传缺口金额并显示于工作台；`audit:v4` 校验合法 `gap` 及非法额外键，避免合法业务失败被误报为 `INVALID_RESPONSE`。
+- **#227 已关闭**：同一 PR 将七项 Finance / 多项目裁决落地。退款流水改为负数现金流出，项目流水净额与 Archive profit 对齐；延播费继续归入 `production`，事件不产生正向现金，商业分成共用类目，首版不建跨周应收状态；`Staff` 继续作为员工项目归属唯一所有者，撤回仍在本周结算末尾生效。
+- 权威文档、fixture、Runtime、WASM/原生测试及审计脚本已同步；决策登记见 DECISION_LOG §26（`DEC-FINANCE-001`、`DEC-CONTRACT-001`）。合并后实测：`test:v4` 342/342、原生 C++ 141/141、`audit:v4` 通过、`test:ledger-audit` 14/14、`typecheck` 无错、`check:docs` 通过（129 篇）。
+- 旧存档影响：带正数 `contract_refund` 流水的存档会被新 INV-17 方向校验拒绝；按 DEC-STAFF-012，不新增兼容迁移。
+- **#224 已收口（PR #233，同日）**：M0 §14.8 监督补位守卫保持不变；`scripts/browser-v4.test.mjs` 改为「先断言无合格替补时调离被拒 → 转职 + 命令 28 安排合格替补 → 再调走/解雇原监督」并保留正反两面用例，命令失败附状态摘要；`npm run test:browser:v4` 已接入 `.github/workflows/asset-browser.yml` 的新 job，通过 `BROWSER_CHANNEL=chromium` 显式使用 Playwright Chromium。本地 Edge 与 Chromium 两种内核均 8/8，待 CI 结果后关闭议题。
+- 本批未启动 520 周正式模拟，继续遵守 M7 停止线。
 
 ## 工作项级人工指派、自动流转开关与玩家侧撤回（issue #171，2026-12-04）
 
@@ -57,7 +65,7 @@ superseded_by: []
 - 当时仍未实现，不得对外宣称完成：专项打磨与下游协力对撤回判定的完整影响、监督替补交接流程、§11.1 流转优先级权重与各类产能/成长数值——数值继续标 `[M7_TEMP]`，留待 M7 标定。其中前两项已在同日的「专项打磨、监督替补交接与 #171 收尾（issue #171，2026-12-04）」一节补齐。
 - 验证（合并 main 后的最终计数）：原生 C++ 用例新增 7 条，`npm run test:native` 141/141 通过；用 `.tools/emsdk` 的真实 em++ 构建 v4 WASM 后，`npm run test:v4` 335/335 通过（含本批 5 条新用例）、`npm run audit:v4` 通过（80 形状 / 27 命令 / 29 条可观测成功回执 / M7 场景命令 10 条 / 26 条不变式有断言，命令编号断言含 `assign_work_item=26 / request_release=27`）；`npm run typecheck` 无错、`npm run test:unit` 434/434（`V4Workbench.test.tsx` 31 条，新增指派下拉、自动流转开关与撤回状态 3 条界面用例）、`npm run check:docs` 通过。
 - 界面实机验证（Edge headless + `build:v4 web` 真实 WASM 包）：委员会立项后 4 名在册员工均出现「工作项指派」下拉与「申请撤回」按钮；关闭自动流转后预览面板标注「人工指派 N 人 · 自动流转已关闭…」，指派后预览表把该员工的流转原因显示为「人工指派」；对未指派员工点撤回出现「已登记撤回」，存档回读 `plan.auto_flow=false`、`item_locks=[staff_ka → work_01.common.series_composition]`、`staff_anim.release_after_week=0`；推进一周后 `released_staff_ids=["staff_anim"]`、该员工回到公司空闲且指派保留，控制台无报错。
-- 本批发现两处与 #171 无关的既有缺陷，已分别开 Issue 跟踪：① Issue #224 —— `npm run test:browser:v4` 的「委员会＋承制双项目…」用例在 `assign_staff` 处命中「监督关键岗位锁定：无合格替补」，在基线 `abf8c6c` 同样失败（该套件不在 CI），已在本批按该 Issue 的建议修法收口（见上一节「既有缺陷 #224 收口」）；② Issue #225 —— 核心 `INSUFFICIENT_FUNDS` 错误体带额外 `gap` 字段，而前端 `isV4CommandErrorResponse` 只接受 `{code,message}`，导致资金不足被界面报成「C++ 返回的经营数据不符合 v4 契约。」，本批未修改；该缺陷后由 main 的 `96579d7`（PR #231 / DEC-CONTRACT-001）裁决并收口。
+- 本批发现的两项既有缺陷后续分别跟踪：① `npm run test:browser:v4` 的监督补位用例过期，已拆为 Issue #224，其测试重排与 CI 接入随同日的「专项打磨、监督替补交接与 #171 收尾（issue #171，2026-12-04）」一节（PR #233）落地收口；② `INSUFFICIENT_FUNDS.gap` 错误体与前端 Schema 不兼容，已由 Issue #225 / PR #231 修复并关闭，不再作为当前缺陷。
 
 ## 企划市场矩阵驱动生成（issue #6，2026-12-03）
 
