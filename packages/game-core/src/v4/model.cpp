@@ -482,6 +482,10 @@ void to_json(Json& j, const Project& value) {
 
     Json target = nullptr;
     if (value.plan.target) target = Json{{"kind", value.plan.target->kind}, {"id", value.plan.target->id}};
+    Json item_locks = Json::array();
+    for (const auto& lock : value.plan.item_locks) {
+        item_locks.push_back(Json{{"staff_id", lock.staff_id}, {"item_id", lock.item_id}});
+    }
     Json contributor_snapshots = Json::array();
     for (const auto& snapshot : value.contributor_snapshots) {
         Json entry = Json{{"id", snapshot.id}, {"name", snapshot.name}, {"role", snapshot.role}};
@@ -511,7 +515,10 @@ void to_json(Json& j, const Project& value) {
                            {"focus", value.plan.focus},
                            {"outsourcing", value.plan.outsourcing},
                            {"overtime", value.plan.overtime},
-                           {"target", target}}},
+                           {"target", target},
+                           {"auto_flow", value.plan.auto_flow},
+                           {"item_locks", item_locks}}},
+             {"released_staff_ids", value.released_staff_ids},
              {"delivery", value.delivery}};
 }
 
@@ -578,6 +585,33 @@ void from_json(const Json& j, Project& value) {
         value.plan.target = Target{plan.at("target").value("kind", std::string{}), plan.at("target").value("id", std::string{})};
     } else {
         value.plan.target.reset();
+    }
+    // §11.2 玩家覆盖权：字段缺省沿用默认（自动流转开、无指派锁），类型不符直接拒绝，不猜测。
+    if (plan.contains("auto_flow")) {
+        if (!plan.at("auto_flow").is_boolean()) throw Json::type_error::create(302, "plan.auto_flow 必须是布尔值", nullptr);
+        value.plan.auto_flow = plan.at("auto_flow").get<bool>();
+    } else {
+        value.plan.auto_flow = true;
+    }
+    value.plan.item_locks.clear();
+    if (plan.contains("item_locks")) {
+        if (!plan.at("item_locks").is_array()) throw Json::type_error::create(302, "plan.item_locks 必须是数组", nullptr);
+        for (const auto& lock : plan.at("item_locks")) {
+            if (!lock.is_object() || !lock.contains("staff_id") || !lock.contains("item_id") ||
+                !lock.at("staff_id").is_string() || !lock.at("item_id").is_string()) {
+                throw Json::type_error::create(302, "plan.item_locks 每项必须含字符串 staff_id 与 item_id", nullptr);
+            }
+            value.plan.item_locks.push_back(AssignmentLock{lock.at("staff_id").get<std::string>(),
+                                                           lock.at("item_id").get<std::string>()});
+        }
+    }
+    value.released_staff_ids.clear();
+    if (j.contains("released_staff_ids")) {
+        if (!j.at("released_staff_ids").is_array()) throw Json::type_error::create(302, "released_staff_ids 必须是数组", nullptr);
+        for (const auto& id : j.at("released_staff_ids")) {
+            if (!id.is_string()) throw Json::type_error::create(302, "released_staff_ids 必须是字符串数组", nullptr);
+            value.released_staff_ids.push_back(id.get<std::string>());
+        }
     }
 }
 

@@ -3425,6 +3425,30 @@ std::vector<std::string> validate(const GameState& state) {
             if (!valid) error("INV-01 plan.target 未指向本项目单集或合法阶段: " + work.id);
         }
 
+        // §11.2 人工指派锁：只允许指向本项目工作项、每名员工至多一条。
+        // 员工被调离本项目时锁保持惰性（分派只遍历在册归属该项目的员工），不额外制造非法态。
+        std::set<std::string> locked_staff;
+        for (const auto& lock : work.plan.item_locks) {
+            if (lock.staff_id.empty() || lock.item_id.empty()) {
+                error("INV-01 plan.item_locks 不能有空 id: " + work.id);
+                continue;
+            }
+            if (!locked_staff.insert(lock.staff_id).second) {
+                error("INV-01 同一员工不能有两条人工指派: " + work.id + "/" + lock.staff_id);
+            }
+            bool member_exists = false;
+            for (const auto& member : state.staff) {
+                if (member.id == lock.staff_id) member_exists = true;
+            }
+            if (!member_exists) error("INV-01 人工指派指向不存在的员工: " + work.id + "/" + lock.staff_id);
+            if (find_item(work, lock.item_id) == nullptr) {
+                error("INV-01 人工指派指向非本项目工作项: " + work.id + "/" + lock.item_id);
+            }
+        }
+        for (const auto& staff_id : work.released_staff_ids) {
+            if (staff_id.empty()) error("INV-01 released_staff_ids 不能为空 id: " + work.id);
+        }
+
         // INV-22：系列来源只在 start_work 从企划快照复制，存档不得另行改写。
         if (work.ip_id && work.ip_id->empty()) error("INV-22 project.ip_id 不能为空: " + work.id);
         if (work.offer.is_object() && work.offer.contains("ip_id")) {
@@ -5169,6 +5193,16 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     for (auto& member : state.staff) {
         if (member.assignment_work_id && *member.assignment_work_id == work_id) member.assignment_work_id.reset();
     }
+    // §11.2：临时员工随项目退出名册后，别处留下的指派锁会变成悬空引用，必须在同一次提交里清掉。
+    for (auto& other : state.works) {
+        auto& locks = other.plan.item_locks;
+        locks.erase(std::remove_if(locks.begin(), locks.end(), [&state](const AssignmentLock& lock) {
+            for (const auto& member : state.staff) {
+                if (member.id == lock.staff_id) return false;
+            }
+            return true;
+        }), locks.end());
+    }
     state.works.erase(std::remove_if(state.works.begin(), state.works.end(),
                                      [&work_id](const Project& item) { return item.id == work_id; }),
                       state.works.end());
@@ -5420,6 +5454,12 @@ std::string set_plan(const std::string& input) {
             if (!plan.at("overtime").is_boolean()) return encode(error_body("INVALID_INPUT", "overtime 必须是布尔值"));
             overtime = plan.at("overtime").get<bool>();
         }
+        // §11.2：自动流转可以整体关闭，与人工指派锁配合使用；指派锁本身走 assign_work_item 命令。
+        bool auto_flow = work->plan.auto_flow;
+        if (plan.contains("auto_flow")) {
+            if (!plan.at("auto_flow").is_boolean()) return encode(error_body("INVALID_INPUT", "auto_flow 必须是布尔值"));
+            auto_flow = plan.at("auto_flow").get<bool>();
+        }
 
         // 定向目标：字段缺省时保持原值（改 focus 不应该顺手把目标清掉），显式 null 才清除。
         std::optional<Target> target = work->plan.target;
@@ -5448,6 +5488,7 @@ std::string set_plan(const std::string& input) {
         work->plan.focus = focus;
         work->plan.outsourcing = outsourcing;
         work->plan.overtime = overtime;
+        work->plan.auto_flow = auto_flow;
         work->plan.target = target;
 
         const auto errors = validate(state);
@@ -5460,6 +5501,16 @@ std::string set_plan(const std::string& input) {
     }
 }
 
+
+// 清空一名员工在所有项目上的人工指派锁。调动/离岗时旧指派不得跟到新归属下静默生效。
+void clear_item_locks(GameState& state, const std::string& staff_id) {
+    for (auto& work : state.works) {
+        auto& locks = work.plan.item_locks;
+        locks.erase(std::remove_if(locks.begin(), locks.end(),
+                                   [&staff_id](const AssignmentLock& lock) { return lock.staff_id == staff_id; }),
+                    locks.end());
+    }
+}
 
 std::string assign_staff(const std::string& input) {
     try {
@@ -5507,6 +5558,9 @@ std::string assign_staff(const std::string& input) {
             return encode(error_body("INVALID_PHASE", "监督关键岗位锁定：同项目与公司空闲名册中无合格替补"));
         }
 
+        // §11.2：跨项目调动即视为玩家改了主意，旧的工作项指派不得跟到新归属下继续生效。
+        if (origin != destination.value_or("")) clear_item_locks(state, staff_id);
+
         if (destination) {
             member->assignment_work_id = destination;
             // 调入项目若监督空缺，合格员工到位即补位（§5 命令 4 的 Swap/Replace 入口）。
@@ -5522,6 +5576,133 @@ std::string assign_staff(const std::string& input) {
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
         return encode(Json{{"state", state}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
+// M0 命令 26：assign_work_item(staff_id, item_id|null)。
+// 设计基线 §11.2「自动流转是默认省微操行为，玩家可以关闭、调整或覆盖」的覆盖入口：
+// 把员工的工作项指派锁在项目计划上，压过 order_candidates 的默认排序。与 assign_staff 一样
+// 只改计划态——不写入工作量、经验、质量或磨合扣减，提交边界仍是 advance_week（§5 命令 4 同期规则）。
+std::string assign_work_item(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        if (!request.contains("staff_id") || !request.at("staff_id").is_string()) {
+            return encode(error_body("INVALID_INPUT", "staff_id 必须是字符串"));
+        }
+        if (!request.contains("item_id")) {
+            return encode(error_body("INVALID_INPUT", "item_id 必填；取消指派请显式传 null"));
+        }
+        const std::string staff_id = request.at("staff_id").get<std::string>();
+        Staff* member = find_staff(state, staff_id);
+        if (member == nullptr) return encode(error_body("NOT_FOUND", "员工不存在"));
+
+        // 取消指派是幂等的：未指派过也成功返回，玩家不需要先探测状态。
+        if (request.at("item_id").is_null()) {
+            clear_item_locks(state, staff_id);
+            const auto errors = validate(state);
+            if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
+            return encode(Json{{"state", state}, {"staff_id", staff_id}, {"item_id", Json(nullptr)}});
+        }
+        if (!request.at("item_id").is_string()) {
+            return encode(error_body("INVALID_INPUT", "item_id 必须是字符串或 null"));
+        }
+        const std::string item_id = request.at("item_id").get<std::string>();
+        if (item_id.empty()) return encode(error_body("INVALID_INPUT", "item_id 不能为空字符串"));
+        if (!member->assignment_work_id) {
+            return encode(error_body("INVALID_PHASE", "员工尚未归属项目，无法指派工作项"));
+        }
+        Project* work = find_work(state, *member->assignment_work_id);
+        if (work == nullptr) return encode(error_body("INVALID_PHASE", "员工归属的项目不存在"));
+        if (work->status != "producing") return encode(error_body("INVALID_PHASE", "只有制作中的项目可以指派工作项"));
+        WorkItem* item = find_item(*work, item_id);
+        if (item == nullptr) return encode(error_body("NOT_FOUND", "工作项不属于该员工当前项目"));
+        // §11.2：不能把未来尚未解锁的工作项当作本周已可分配工作。
+        if (!kernel::is_unlocked(*work, *item)) {
+            return encode(error_body("INVALID_PHASE", "工作项依赖未交付，本周尚不可分配"));
+        }
+        if (item->complete()) return encode(error_body("INVALID_PHASE", "工作项已完成，无需指派"));
+
+        clear_item_locks(state, staff_id);
+        work->plan.item_locks.push_back(AssignmentLock{staff_id, item_id});
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
+        return encode(Json{{"state", state},
+                           {"work_id", work->id},
+                           {"staff_id", staff_id},
+                           {"item_id", item_id},
+                           {"item_key", item->key},
+                           {"auto_flow", work->plan.auto_flow}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
+// M0 命令 27：request_release(staff_id)。设计基线 §11.3 的玩家侧撤回申请入口。
+// 只写入 release_after_week（本周仍按原归属结算产能、成长与工资），周末结算才清空归属；
+// 有效性判定复用与周结算同一套 kernel::allocate：本周已无有效工作可投，才允许撤回。
+std::string request_release(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        if (request.size() != 2 || !request.contains("staff_id") || !request.at("staff_id").is_string()) {
+            return encode(error_body("INVALID_INPUT", "request_release 只接受 state 与字符串 staff_id"));
+        }
+        const std::string staff_id = request.at("staff_id").get<std::string>();
+        Staff* member = find_staff(state, staff_id);
+        if (member == nullptr) return encode(error_body("NOT_FOUND", "员工不存在"));
+        if (state.company.status != "running") return encode(error_body("INVALID_PHASE", "只有经营中的公司可以申请撤回"));
+        // §14.20：release_after_week 仅核心员工可设置；临时员工随合同项目退出。
+        if (member->employment != "core") return encode(error_body("INVALID_INPUT", "仅核心员工可以申请撤回"));
+        if (!member->assignment_work_id) return encode(error_body("INVALID_PHASE", "员工不在任何项目上，无需撤回"));
+        Project* work = find_work(state, *member->assignment_work_id);
+        if (work == nullptr) return encode(error_body("INVALID_PHASE", "员工归属的项目不存在"));
+        if (work->status != "producing") return encode(error_body("INVALID_PHASE", "只有制作中的项目可以申请撤回"));
+        if (member->release_after_week) return encode(error_body("INVALID_PHASE", "本周已经登记撤回计划"));
+        if (work->supervisor_staff_id && *work->supervisor_staff_id == staff_id) {
+            return encode(error_body("INVALID_PHASE", "在任监督不能直接撤空，需先完成替补交接"));
+        }
+        // §11.3：同一员工在同一作品内最多成功撤回一次，重新加入同一作品不重置该次数。
+        if (std::find(work->released_staff_ids.begin(), work->released_staff_ids.end(), staff_id) !=
+            work->released_staff_ids.end()) {
+            return encode(error_body("INVALID_PHASE", "该员工在本作品已撤回过一次，不能再次撤回"));
+        }
+
+        std::vector<const Staff*> assigned;
+        bool supervisor_switch = false;
+        for (const auto& other : state.staff) {
+            if (!other.assignment_work_id || *other.assignment_work_id != work->id) continue;
+            assigned.push_back(&other);
+            const bool appointed = work->supervisor_staff_id && *work->supervisor_staff_id == other.id;
+            if (kernel::supervisor_switched(other, work->id, appointed)) supervisor_switch = true;
+        }
+        int team_permille = kernel::team_capacity_permille(supervisor_switch);
+        if (work->plan.overtime) team_permille = team_permille * (1000 + kOvertimeBoostPermille) / 1000;
+        // §11.3「已无未完成的本职工作项，且没有有效打磨/下游协力安排」——自动流转仍能为他排到工作就不算空闲。
+        for (const auto& assignment : kernel::allocate(*work, assigned, team_permille)) {
+            if (assignment.staff_id == staff_id && assignment.points > 0) {
+                return encode(error_body("INVALID_PHASE", "员工本周仍有有效工作，完成或改派后才可申请撤回"));
+            }
+        }
+
+        member->release_after_week = state.company.week;
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
+        return encode(Json{{"state", state},
+                           {"staff_id", staff_id},
+                           {"work_id", work->id},
+                           {"release_after_week", state.company.week},
+                           {"message", "本周仍按原归属结算产能、成长与工资，周结算后进入公司空闲池"}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
     } catch (...) {
@@ -5939,6 +6120,7 @@ std::string dismiss_staff(const std::string& input) {
         roster.erase(std::remove_if(roster.begin(), roster.end(),
                                     [&staff_id](const Staff& entry) { return entry.id == staff_id; }),
                      roster.end());
+        clear_item_locks(state, staff_id);
 
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
@@ -6375,6 +6557,15 @@ std::string advance_week(const std::string& input) {
             // 校验已保证：核心员工、值等于当前周、仍归属项目、在任监督不得携带，
             // 因此这里可以安全地清空归属并消费字段，下周起员工进入待分配状态。
             if (member->release_after_week && *member->release_after_week == state.company.week) {
+                // §11.3：同一员工在同一作品内最多成功撤回一次。事实记在作品侧，
+                // 员工之后重新加入同一作品不会重置这个次数。
+                Project* released_from = member->assignment_work_id ? find_work(state, *member->assignment_work_id) : nullptr;
+                if (released_from != nullptr &&
+                    std::find(released_from->released_staff_ids.begin(), released_from->released_staff_ids.end(), member->id) ==
+                        released_from->released_staff_ids.end()) {
+                    released_from->released_staff_ids.push_back(member->id);
+                }
+                clear_item_locks(state, member->id);
                 member->assignment_work_id.reset();
                 member->release_after_week.reset();
             }
@@ -7582,8 +7773,10 @@ std::string commercial_records(const std::string& input) {
     }
 }
 // 员工自动流转的用户可读原因：只解释核心分派结果，不新增规则。
-// 判定顺序与 DEC-STAFF-013 的流转优先级一致：继续本职 → 跨集同岗 → 同阶段补位 → 下游协力 → 回补上游。
-const char* flow_reason(const Staff& member, const Project& work, const WorkItem& item, const std::string& stage_key) {
+// 判定顺序与 DEC-STAFF-013 的流转优先级一致：人工指派 → 继续本职 → 跨集同岗 → 同阶段补位 → 下游协力 → 回补上游。
+const char* flow_reason(const Staff& member, const Project& work, const WorkItem& item, const std::string& stage_key,
+                        bool locked) {
+    if (locked) return "人工指派";
     if (!member.last_participation.has_value()) return "首次投入";
     const Participation& last = *member.last_participation;
     if (last.work_id != work.id) return "转入本项目";
@@ -7628,6 +7821,9 @@ std::string preview_next_week(const std::string& input) {
             std::map<std::string, const kernel::ItemCandidate*> candidates;
             const auto ordered_candidates = kernel::order_candidates(work);
             for (const auto& candidate : ordered_candidates) candidates[candidate.item_id] = &candidate;
+            // 指派锁只在被指派的项上标记，被指派员工溢出的其余产能仍按自动流转原因显示。
+            std::map<std::string, std::string> locked_items;
+            for (const auto& lock : work.plan.item_locks) locked_items[lock.staff_id] = lock.item_id;
             Json lines = Json::array();
             if (!assigned.empty()) {
                 for (const auto& assignment : kernel::allocate(work, assigned, team_permille)) {
@@ -7659,6 +7855,8 @@ std::string preview_next_week(const std::string& input) {
                     const int gain = std::min(std::max(effective, 0), remaining_now);
                     predicted_gain[item->id] += gain;
                     simulated_remaining[item->id] = remaining_now - gain;
+                    const auto locked_it = locked_items.find(member->id);
+                    const bool locked = locked_it != locked_items.end() && locked_it->second == assignment.item_id;
                     lines.push_back(Json{{"staff_id", member->id},
                                          {"staff_name", member->name},
                                          {"item_id", assignment.item_id},
@@ -7668,7 +7866,8 @@ std::string preview_next_week(const std::string& input) {
                                          {"stage", assignment.stage_key},
                                          {"ability", assignment.ability},
                                          {"points", assignment.points},
-                                         {"reason", flow_reason(*member, work, *item, assignment.stage_key)},
+                                         {"locked", locked},
+                                         {"reason", flow_reason(*member, work, *item, assignment.stage_key, locked)},
                                          {"priority", target_hit ? "定向目标" : delivered ? "阶段推进" : "未达门槛"}});
                 }
             }
@@ -7707,9 +7906,18 @@ std::string preview_next_week(const std::string& input) {
                     gap_total += need.want;
                 }
             }
+            Json lock_lines = Json::array();
+            for (const auto& lock : work.plan.item_locks) {
+                const WorkItem* locked_item = find_item(work, lock.item_id);
+                lock_lines.push_back(Json{{"staff_id", lock.staff_id},
+                                          {"item_id", lock.item_id},
+                                          {"item_key", locked_item ? locked_item->key : ""}});
+            }
             works.push_back(Json{{"work_id", work.id},
                                  {"title", work.offer.is_object() ? work.offer.value("name", work.id) : work.id},
                                  {"overtime", work.plan.overtime},
+                                 {"auto_flow", work.plan.auto_flow},
+                                 {"item_locks", lock_lines},
                                  {"supervisor_switch", supervisor_switch},
                                  {"team_capacity_permille", team_permille},
                                  {"synergy_permille", team_synergy},

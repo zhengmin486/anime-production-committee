@@ -1,10 +1,10 @@
 ---
-title: "全新原创内容扩展包（人物 / 事件 / 企划，2026-12-04）"
-kind: content
+title: "《动画制作委员会》全新原创内容扩展包（人物 / 事件 / 企划）"
+kind: content-submission
 status: draft
 owner: project
 updated: 2026-12-04
-canonical_for: null
+canonical_for: []
 supersedes: []
 superseded_by: []
 ---

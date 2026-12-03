@@ -163,6 +163,12 @@ struct Target {
     std::string id;     // episode_id 或 stage_key
 };
 
+// 设计基线 §11.2 的玩家覆盖权：把某名员工本周投向指定工作项，压过自动流转的默认排序。
+struct AssignmentLock {
+    std::string staff_id;
+    std::string item_id;
+};
+
 struct WorkPlan {
     // 生效状态（M1）：
     // - intensity：已生效，决定每周制作费；
@@ -175,6 +181,10 @@ struct WorkPlan {
     std::string outsourcing = "gap_fill"; // none / gap_fill / aggressive（M3）
     bool overtime = false;                // M2
     std::optional<Target> target;
+    // §11.2：自动流转是默认省微操行为，玩家可以关闭、调整或覆盖。
+    // 关闭后只有被 item_locks 指派的员工本周投入，其余员工本周不产出（工资照计提）。
+    bool auto_flow = true;
+    std::vector<AssignmentLock> item_locks;
 };
 
 struct Project {
@@ -197,6 +207,9 @@ struct Project {
     CommonProduction common;
     std::vector<Episode> episodes;
     WorkPlan plan;
+    // §11.3：同一员工在同一作品内最多成功撤回一次，重新加入同一作品不重置该次数。
+    // 记录在作品侧而不是员工侧，员工离岗或后续回归都改不掉这份事实。
+    std::vector<std::string> released_staff_ids;
     Json delivery = nullptr;
 
     // 派生：作品是否可交付（全部门槛项 delivered）
