@@ -40,6 +40,7 @@ export const DEFAULT_PARAMS = Object.freeze({
   deposit_rate_ip_permille: 100,       // §14.13.2 已冻结：IP 上门企划 10%
   deposit_rate_tv_small_permille: 55,  // DEC-PROD-006：TV-小 5.5%
   ip_visit_chance_percent: 15,         // [M7_TEMP] IP 上门企划出现率，规则未冻结，待 M7 标定
+  high_spec_chance_percent: 15,       // [M7_TEMP] 高规格候选出现率，待 M7 标定
   tv_small_budget: 170000000,
   tv_small_weeks: 52,
   tv_small_target_quality: 65,
@@ -47,17 +48,17 @@ export const DEFAULT_PARAMS = Object.freeze({
 
 // ---- DEC-PROD-006 矩阵行（与 runtime.cpp kScaleSpecs 同序同值）----
 // 集数/工期/制作费/Q_min/定金档取自 DECISION_LOG 矩阵表；工作量口径由已注册蓝图推导，
-// 不在本表重复。TV-大与剧场版尚无蓝图，故不进入随机候选池。
+// 不在本表重复。TV-大与剧场版蓝图仍 pending，故不进入随机候选池。
 // [M7_TEMP] 候选行等概率抽取，规格权重由 M7 标定。
 export const MATRIX_CELLS = Object.freeze([
-  { cell: 'ova_small', scale: 'ova', size: 'small', episodes: 1, weeks: 14, budget: 28000000, target_quality: 55, deposit_rate_permille: 50, blueprint_id: 'ova_small' },
-  { cell: 'ova_medium', scale: 'ova', size: 'medium', episodes: 2, weeks: 22, budget: 55000000, target_quality: 60, deposit_rate_permille: 50, blueprint_id: 'ova_medium' },
-  { cell: 'ova_large', scale: 'ova', size: 'large', episodes: 3, weeks: 30, budget: 84000000, target_quality: 68, deposit_rate_permille: 50, blueprint_id: 'ova_large' },
-  { cell: 'short_small', scale: 'short', size: 'small', episodes: 4, weeks: 46, budget: 83000000, target_quality: 58, deposit_rate_permille: 60, blueprint_id: 'short_small' },
-  { cell: 'short_medium', scale: 'short', size: 'medium', episodes: 6, weeks: 50, budget: 121000000, target_quality: 62, deposit_rate_permille: 60, blueprint_id: 'short_medium' },
-  { cell: 'short_large', scale: 'short', size: 'large', episodes: 8, weeks: 52, budget: 163000000, target_quality: 65, deposit_rate_permille: 70, blueprint_id: 'short_large' },
-  { cell: 'tv_small', scale: 'tv', size: 'small', episodes: 10, weeks: 52, budget: 170000000, target_quality: 65, deposit_rate_permille: 55, blueprint_id: 'tv_standard' },
-  { cell: 'tv_medium', scale: 'tv', size: 'medium', episodes: 12, weeks: 52, budget: 200000000, target_quality: 68, deposit_rate_permille: 100, blueprint_id: 'tv_medium' },
+  { cell: 'ova_small', scale: 'ova', size: 'small', episodes: 1, weeks: 14, budget: 28000000, target_quality: 55, deposit_rate_permille: 50, blueprint_id: 'ova_small', high_spec_blueprint_id: 'ova_small_high_spec' },
+  { cell: 'ova_medium', scale: 'ova', size: 'medium', episodes: 2, weeks: 22, budget: 55000000, target_quality: 60, deposit_rate_permille: 50, blueprint_id: 'ova_medium', high_spec_blueprint_id: 'ova_medium_high_spec' },
+  { cell: 'ova_large', scale: 'ova', size: 'large', episodes: 3, weeks: 30, budget: 84000000, target_quality: 68, deposit_rate_permille: 50, blueprint_id: 'ova_large', high_spec_blueprint_id: 'ova_large_high_spec' },
+  { cell: 'short_small', scale: 'short', size: 'small', episodes: 4, weeks: 46, budget: 83000000, target_quality: 58, deposit_rate_permille: 60, blueprint_id: 'short_small', high_spec_blueprint_id: 'short_small_high_spec' },
+  { cell: 'short_medium', scale: 'short', size: 'medium', episodes: 6, weeks: 50, budget: 121000000, target_quality: 62, deposit_rate_permille: 60, blueprint_id: 'short_medium', high_spec_blueprint_id: 'short_medium_high_spec' },
+  { cell: 'short_large', scale: 'short', size: 'large', episodes: 8, weeks: 52, budget: 163000000, target_quality: 65, deposit_rate_permille: 70, blueprint_id: 'short_large', high_spec_blueprint_id: 'short_large_high_spec' },
+  { cell: 'tv_small', scale: 'tv', size: 'small', episodes: 10, weeks: 52, budget: 170000000, target_quality: 65, deposit_rate_permille: 55, blueprint_id: 'tv_standard', high_spec_blueprint_id: 'tv_high_spec' },
+  { cell: 'tv_medium', scale: 'tv', size: 'medium', episodes: 12, weeks: 52, budget: 200000000, target_quality: 68, deposit_rate_permille: 100, blueprint_id: 'tv_medium', high_spec_blueprint_id: 'tv_medium_high_spec' },
 ])
 
 // ---- DEC-MARKET-003 坐标微扰与两项硬校验 ----
@@ -134,13 +135,20 @@ export function generateOffer(seed, week, index, opts = {}) {
   // DEC-MARKET-003 两项硬校验在写入市场前执行：先把工作量微扰钳到可行上界（不低于 -8% 下界），
   // 仍不可行则按不可外包总量升序回退到更小矩阵行，最后用工期 +2 周上界重试。
   // 只消费已抽取坐标、不重抽，保证同 (seed, week, index) 恒定产出且槽位数不受过滤影响。
-  // 只消费已抽取坐标、不重抽，保证同 (seed, week, index) 恒定产出且槽位数不受过滤影响。
   // 开局目录槽（DEC-MARKET-005 的 TV-小挑战路线）不是随机企划，可显式关闭产能过滤。
   const forced = opts.cell ? MATRIX_CELLS.find((cell) => cell.cell === opts.cell) : null
   if (opts.cell && !forced) throw new Error(`未知矩阵行 ${opts.cell}`)
   const drawn = forced ?? MATRIX_CELLS[subBelow(1, MATRIX_CELLS.length)]
-  const ladder = [drawn, ...MATRIX_CELLS.filter((cell) => cell !== drawn).sort((a, b) =>
-    blueprintMetrics(a.blueprint_id).non_outsourceable_work - blueprintMetrics(b.blueprint_id).non_outsourceable_work)]
+  const highSpecRequested = opts.productionSpec === 'high_spec' ||
+    (!opts.cell && subBelow(10, 100) < params.high_spec_chance_percent)
+  const highSpecCandidate = highSpecRequested && drawn.high_spec_blueprint_id
+    ? { ...drawn, blueprint_id: drawn.high_spec_blueprint_id,
+      budget: Math.round(drawn.budget * 1.30 / 100000) * 100000,
+      target_quality: Math.min(100, drawn.target_quality + 5) }
+    : drawn
+  const ladder = [highSpecCandidate, ...(highSpecCandidate === drawn ? [] : [drawn]),
+    ...MATRIX_CELLS.filter((cell) => cell !== drawn).sort((a, b) =>
+      blueprintMetrics(a.blueprint_id).non_outsourceable_work - blueprintMetrics(b.blueprint_id).non_outsourceable_work)]
   const applyCapacity = opts.applyCapacityFilter !== false
   const durationPasses = !applyCapacity || weekDelta >= WEEKS_DELTA_BOUND ? [weekDelta] : [weekDelta, WEEKS_DELTA_BOUND]
   let picked = null
@@ -175,7 +183,8 @@ export function generateOffer(seed, week, index, opts = {}) {
     : cell.deposit_rate_permille
   const depositAmount = Math.floor(budget / 1000) * depositRate + Math.floor((budget % 1000) * depositRate / 1000)
   const minReputation = Math.min(subBelow(8, 120), opts.reputationCap ?? 120)
-  const potential = (permille) => Math.floor(budget * permille / 1000)
+  const highSpec = cell.blueprint_id.endsWith('_high_spec')
+  const potential = (permille) => Math.floor(budget * permille * (highSpec ? 1150 : 1000) / 1000000)
 
   return {
     id: `offer_${PURPOSE.offer_gen.toString(16)}_${week}_${index}`,
@@ -585,7 +594,8 @@ export function generateOfferFromMatrix(seed, week, index, template, opts = {}) 
 
   const minReputation = Math.min(subBelow(9, 100), opts.reputationCap ?? 100)
   const commercialPotential = subBelow(10, 101)
-  const potential = (permille) => Math.floor(budget * permille / 1000)
+  const highSpec = template.blueprint_status === 'registered' && template.blueprint_id.endsWith('_high_spec')
+  const potential = (permille) => Math.floor(budget * permille * (highSpec ? 1150 : 1000) / 1000000)
 
   // DEC-MARKET-003 保底利润校验（万元单位折算：1 点不可外包=3000元，可外包=4600元，毛利率>=20%）
   const outsourceableWork = Math.max(0, totalWork - nonOutWork)

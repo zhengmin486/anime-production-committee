@@ -909,3 +909,32 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
   - 跨项目调动、解雇、项目中止与撤回结算都会清除该员工的指派锁；旧锁不得跟到新归属下静默生效。
   - `request_release` 落实 §11.3 玩家侧撤回入口：只写 `staff[].release_after_week=company.week`，本周仍按原归属结算产能、成长与工资，周结算后清空归属并记入 `works[].released_staff_ids`（同一员工同一作品最多成功一次）。有效性判定复用同一份 `kernel::allocate`，本周仍能排到工作即拒绝。
   - 仍未实现：专项打磨的撤回/指派判定细节、监督替补交接的完整流程，以及 §11.1 流转优先级权重、候选排序倍率等数值——全部按设计基线 §12 留待 M7 标定，本次不冻结任何参数。
+
+### 14.21 2026-12-03 M7 长期经营模拟的场景命令范围（#8 负责人裁决）
+
+负责人 2026-12-03 在议题 #8 裁决：允许为满足 #8 的真实长期经营模拟要求，按 §13 正式修订命令契约，将 `start_work`、`deliver_work`、`upgrade_facility_expansion` 纳入必要的命令范围；只扩充这三个经核实确属正常经营操作的命令，同步更新 M0、命令校验、模拟器和相关契约测试；若某条不属于正式玩家操作则单独论证是否由模拟器内部流程承担，不得直接作为玩家命令放行，也不得借此扩大其他调试或管理权限。
+
+**命令归属核实**
+
+三条命令均为 §5 已冻结的正式玩家命令，本节不新增任何玩家权限，只把 #8 §6.1 的场景白名单补齐到"路线可达成"所需的最小集合：
+
+- 命令 2 `start_work(offer_id, mode, percent, committee_partner_ids)`——开工，正常经营操作；
+- 命令 10 `deliver_work(work_id)`——交付，正常经营操作；
+- 命令 24 `upgrade_facility_expansion()`——设施扩建，语义与阶梯见 §14.9，正常经营操作。
+
+**场景命令契约**
+
+- M7 场景输入包的命令范围 = #8 §6.1 的七条（`initialize`、`assign_staff`、`hire_core`、`hire_temporary`、`sign_outsourcing`、`advance_week`、`resolve_event`）+ 上述三条，共十条。
+- 三条补齐命令只能用于正常经营路径，且每次调用仍必须通过 Runtime 原有守卫与错误边界；越权必须表现为被拒绝，而不是被模拟器绕过。
+- `hash_state`、`validate_state`、`commercial_records` 等只读入口仅用于快照对照与证据采集，不构成策略选择，也不得用于推进路线。
+- §5 其余命令与任何调试/管理入口（含注资、强制收尾、中止等）不在本范围内；新的命令需求必须回到 #8 由负责人裁决，模拟器不得自行放行。
+- 机器校验：`docs/fixtures/v4-contract-shape.json` 的 `m7_scenario_commands` 是本节的期望表，`scripts/audit-v4-contract.mjs` 据此比对模拟器注册表；三者不一致即审计失败。
+
+**§13.2 变更说明**
+
+1. 需求与证据：#8 §6.1 的白名单无法表达"开工/交付/扩建"，而同一节要求双开/三开路线、Archive 追加序列与设施阶梯；2026-12-03 的预演（见 `docs/evidence/M7_SCENARIO_INPUT_PREP_2026-12-03.md`）显示 12 条路线全部只能完成单次开工，路线可达成性无法验证。
+2. 现有契约为什么不足与更小方案：曾评估只登记单开路线、或让模拟器直接调用 Runtime 内部函数绕过命令层；前者牺牲 §6.2 的多开指标，后者会让模拟路径脱离玩家真实可达状态，两者都不足以支撑 #8 的长期模拟要求。补齐三条既有命令是最小充分改动。
+3. 影响范围：仅 M0 本节、`docs/fixtures/v4-contract-shape.json` 的 `m7_scenario_commands`、`scripts/audit-v4-contract.mjs` 的比对项、`scripts/lib/m7-scenarios.mjs` 与其测试、`docs/evidence/M7_SCENARIO_INPUT_PREP_2026-12-03.md` 的登记说明；不触及 Runtime、存档字段、UI、内容资产与结算顺序。
+4. 兼容性：完全向后兼容。§5 既有命令的编号、签名、错误码与 GameState 均未变化，既有合法存档与调用方按原语义工作。
+5. 测试与验收：`node --test scripts/m7-scenarios.test.mjs` 断言命令范围恰为十条、越权命令仍被 `M7_WHITELIST` 拒绝；`npm run audit:v4` 断言 M0、期望表与模拟器注册表三方一致。
+6. 决策状态：本节是负责人 2026-12-03 裁决的直接落地，属于对已确认决策的执行细化，不改变 §5 玩家命令集合，也不构成新的玩家权限。

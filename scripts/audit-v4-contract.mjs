@@ -177,7 +177,9 @@ const m0RootShape = m0Source.match(/GameState \{([\s\S]*?)\n\}/)?.[1] || ''
 if (!/recruitment:\s*Recruitment/.test(m0RootShape)) {
   fail('docs/canon/M0_CONTRACT_FREEZE.md §2 根结构未登记 recruitment')
 }
-const documentedRows = [...m0Source.matchAll(/^\|\s*(\d+)\s*\|\s*`([^`]+)`/gm)]
+const m0CommandSection = m0Source.match(/^## 5\. 命令契约[\s\S]*?(?=\n## )/m)?.[0] || ''
+if (!m0CommandSection) fail('docs/canon/M0_CONTRACT_FREEZE.md 缺少 §5 命令契约小节')
+const documentedRows = [...m0CommandSection.matchAll(/^\|\s*(\d+)\s*\|\s*`([^`]+)`/gm)]
   .map((match) => ({ number: Number(match[1]), command: match[2].replace(/\(.*$/, '') }))
 const documentedNumbers = documentedRows.map((row) => row.number)
 const expectedNumbers = Array.from({ length: shape.commands.documented_total }, (_, index) => index + 1)
@@ -188,6 +190,50 @@ const documentedNames = documentedRows.map((row) => row.command).sort()
 if (documentedNames.join(',') !== shape.commands.documented.slice().sort().join(',')) {
   fail('docs/canon/M0_CONTRACT_FREEZE.md §5 命令清单与 docs/fixtures/v4-contract-shape.json 不一致')
 }
+// ---- 1b. M7 场景命令范围（M0 §14.21，负责人 2026-12-03 在 #8 裁决批准） ----
+const m7Shape = shape.m7_scenario_commands
+if (!m7Shape) {
+  fail('docs/fixtures/v4-contract-shape.json 缺少 m7_scenario_commands（M0 §14.21 的期望表）')
+} else {
+  const m0Section = m0Source.match(/### 14\.21[\s\S]*?(?=\n#{2,3} |$)/)?.[0] || ''
+  if (!m0Section) fail('docs/canon/M0_CONTRACT_FREEZE.md 缺少 §14.21 场景命令范围修订')
+  const scenarioModule = await import(pathToFileURL(join(root, 'scripts', 'lib', 'm7-scenarios.mjs')).href)
+  const moduleContract = [...scenarioModule.M7_SCENARIO_COMMAND_CONTRACT]
+  const expectedContract = [...m7Shape.whitelist, ...m7Shape.ratified_extension]
+  if (moduleContract.join(',') !== expectedContract.join(',')) {
+    fail(`M7 场景命令范围与期望表不一致：${moduleContract.join(', ')}`)
+  }
+  if ([...scenarioModule.M7_COMMAND_WHITELIST].join(',') !== m7Shape.whitelist.join(',')) {
+    fail('scripts/lib/m7-scenarios.mjs 的 #8 §6.1 白名单与期望表不一致')
+  }
+  if ([...scenarioModule.M7_SCENARIO_EXTENSION_COMMANDS].join(',') !== m7Shape.ratified_extension.join(',')) {
+    fail('scripts/lib/m7-scenarios.mjs 的补齐命令与 M0 §14.21 批准集不一致')
+  }
+  if (moduleContract.length !== m7Shape.total_scenario_commands) {
+    fail('M7 场景命令总数必须与期望表一致（§6.1 七条 + 批准的三条）')
+  }
+  if (new Set(moduleContract).size !== moduleContract.length) fail('M7 场景命令范围存在重复项')
+  for (const [name, position] of Object.entries(m7Shape.extension_positions)) {
+    const row = documentedRows.find((entry) => entry.command === name)
+    if (!row) fail(`M7 补齐命令 ${name} 不是 M0 §5 玩家命令`)
+    else if (row.number !== position) fail(`M7 补齐命令 ${name} 的 §5 编号应为 ${position}，实际 ${row.number}`)
+    if (!m0Section.includes(name)) fail(`M0 §14.21 未登记补齐命令 ${name}`)
+  }
+  for (const name of m7Shape.read_only_observations) {
+    if (moduleContract.includes(name)) fail(`只读命令 ${name} 不得作为 M7 策略命令`)
+    if (typeof core[name] !== 'function') fail(`M7 只读观测命令 ${name} 在 v4 核心不存在`)
+  }
+  for (const name of m7Shape.forbidden_examples) {
+    if (moduleContract.includes(name)) fail(`M7 场景命令范围越权包含 ${name}`)
+  }
+  for (const route of scenarioModule.M7_ROUTES) {
+    for (const variant of route.variants) {
+      const outside = scenarioModule.variantCommands(variant).filter((name) => !moduleContract.includes(name))
+      if (outside.length) fail(`${route.id}/${variant.id} 使用了批准范围之外的命令：${outside.join(', ')}`)
+    }
+  }
+}
+
 const dictionaryCommandRows = [...dictionarySource.matchAll(/^\|\s*(\d+)\s*\|\s*`([^`]+)`/gm)]
   .map((match) => ({ number: Number(match[1]), command: match[2].replace(/\(.*$/, '') }))
 if (dictionaryCommandRows.length !== shape.commands.documented_total ||
@@ -1225,6 +1271,7 @@ console.log(
   `v4 契约形状审计通过：${Object.keys(shape.paths).length} 条形状、` +
     `${Object.keys(shape.receipt_keys).length} 条可观测成功回执、` +
     `${shape.commands.documented_total} 条命令（view_event=22 / lock_offer=23）、` +
+    `M7 场景命令 ${shape.m7_scenario_commands.total_scenario_commands} 条（M0 §14.21）、` +
     `${shape.reserved_fields.length} 个 reserved 字段、` +
     `${shape.invariants.asserted_in_validate.length}/${shape.invariants.declared_total} 条不变式有断言、` +
     `${produced.length} 个错误码在用、账本类目 ${[...categories].sort().join('/')}`

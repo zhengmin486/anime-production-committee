@@ -39,6 +39,7 @@ export interface V4ChannelRevenue {
   reputation_factor: number
   tv_multiplier: number
   agency_fee_permille: number
+  series_factor?: number
   channel_fee_permille?: number
   channel_fee?: number
   gross: number
@@ -390,13 +391,14 @@ export const isV4Quality = (value: unknown): value is V4Quality => {
 const isV4ChannelRevenue = (value: unknown): value is V4ChannelRevenue => {
   if (!exactFieldsWithOptional(value,
     ['window', 'potential', 'quality_factor', 'heat_factor', 'reputation_factor', 'tv_multiplier', 'agency_fee_permille', 'gross', 'net', 'revenue', 'company_received', 'owner'],
-    ['channel_fee_permille', 'channel_fee'])) return false
+    ['channel_fee_permille', 'channel_fee', 'series_factor'])) return false
   const hasFeeRate = Object.hasOwn(value, 'channel_fee_permille')
   const hasFee = Object.hasOwn(value, 'channel_fee')
   return hasFeeRate === hasFee
     && choice(value.window, V4_WINDOWS) && integer(value.potential)
     && integer(value.quality_factor, 0, 1040) && integer(value.heat_factor, 0, 2000)
     && integer(value.reputation_factor, 0, 2000) && integer(value.tv_multiplier, 0, 2000)
+    && (!Object.hasOwn(value, 'series_factor') || integer(value.series_factor, 0, 2000))
     && integer(value.agency_fee_permille, 0, 1000) && integer(value.gross) && integer(value.net, 0, value.gross as number)
     && integer(value.revenue) && value.revenue === value.gross && integer(value.company_received, 0, value.net as number)
     && (value.window === 'bd_dvd' ? value.owner === 'company' : value.owner === 'committee_pool')
@@ -930,6 +932,40 @@ const companyResultMatchesArchive = (archive: V4Archive, state?: V4CompanyResult
 
 export const companyResultMatchesState = (archive: V4Archive, state: V4CompanyResultState): boolean => companyResultMatchesArchive(archive, state)
 
+// 续作商业基础继承：与 C++ Runtime 的 series_factor 同一公式（M7_TEMP，待 #65 IP 标定）。
+// 每部前作按只受质量影响的 BD 兑现程度（bd_dvd 渠道的 quality_factor）区间换算固定积累值，
+// 不用毛收入除以潜力，以免题材热度/公司声望/前作系数被复利进续作（GAME_RULES 前作积累条目）；
+// 最近三部固定比例加权后映射为 -1/0/1/2/3 五档；
+// 更换主要题材降一档且不低于 -1，作品形式变化不影响，差评不清零积累，无市场疲劳。
+const SERIES_NEUTRAL_FACTOR = 1000
+const SERIES_TIER_PERMILLE = [880, 1000, 1080, 1180, 1300]
+const SERIES_ACC_WEIGHTS = [600, 300, 100]
+const SERIES_BAND_RATIO_PERMILLE = [300, 550, 750, 900]
+const SERIES_TIER_BOUNDARIES = [800, 1600, 2400, 3200]
+
+export const seriesAccumulation = (work: V4WorkRecord): number => {
+  const realization = work.channel_breakdown.find((line) => line.window === 'bd_dvd')?.quality_factor ?? 0
+  if (realization <= 0) return 0
+  return SERIES_BAND_RATIO_PERMILLE.filter((threshold) => realization >= threshold).length
+}
+
+// priorWorks 按交付先后给出同系列已完成作品，最后一项是最近一部；genre 是本部主要题材。
+export const seriesBaseFactor = (priorWorks: V4WorkRecord[], genre: string): number => {
+  if (priorWorks.length === 0) return SERIES_NEUTRAL_FACTOR
+  let weighted = 0
+  let weightSum = 0
+  for (let offset = 0; offset < priorWorks.length && offset < SERIES_ACC_WEIGHTS.length; ++offset) {
+    weighted += seriesAccumulation(priorWorks[priorWorks.length - 1 - offset]) * SERIES_ACC_WEIGHTS[offset]
+    weightSum += SERIES_ACC_WEIGHTS[offset]
+  }
+  const averageMilli = Math.floor((weighted * 1000 + Math.floor(weightSum / 2)) / weightSum)
+  let tier = -1
+  for (const boundary of SERIES_TIER_BOUNDARIES) if (averageMilli >= boundary) ++tier
+  const priorGenre = priorWorks[priorWorks.length - 1].genre
+  if (priorGenre && genre && priorGenre !== genre) tier = Math.max(-1, tier - 1)
+  return SERIES_TIER_PERMILLE[tier + 1]
+}
+
 export const isV4Archive = (value: unknown): value is V4Archive => {
   if (!exactFields(value, ['works', 'series', 'company_result']) || !arrayOf(value.works, isV4WorkRecord)
     || !unique(value.works.map(({ id }) => id)) || !arrayOf(value.series, isV4Series)
@@ -956,6 +992,19 @@ export const isV4Archive = (value: unknown): value is V4Archive => {
   }
   for (const work of value.works) {
     if (work.end_reason !== 'aborted' && work.ip_id !== null && !listedWorks.has(work.id)) return false
+  }
+  for (const work of value.works) {
+    const withFactor = work.channel_breakdown.filter((line) => Object.hasOwn(line, 'series_factor'))
+    if (withFactor.length === 0) continue
+    if (withFactor.length !== work.channel_breakdown.length) return false
+    const priorWorks: V4WorkRecord[] = []
+    for (const id of seriesByIp.get(work.ip_id ?? '')?.works ?? []) {
+      if (id === work.id) break
+      const prior = works.get(id)
+      if (prior) priorWorks.push(prior)
+    }
+    const expected = seriesBaseFactor(priorWorks, work.genre)
+    if (withFactor.some((line) => line.series_factor !== expected)) return false
   }
   if (value.company_result === null) return true
   return companyResultMatchesArchive(value as unknown as V4Archive)

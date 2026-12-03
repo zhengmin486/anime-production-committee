@@ -25,6 +25,7 @@ const stageLabel: Record<string, string> = {
 const strategyLabel: Record<string, string> = { none: '不外包', gap_fill: '补缺', aggressive: '积极' }
 const heatLabel: Record<string, string> = { boom: '火爆', high: '高热', mid: '平稳', low: '低迷' }
 const settlementLabel: Record<string, string> = { completed: '正常完成', deadline: '到期强制交付', aborted: '主动中止', company_closed: '关闭结清' }
+const productionSpecTag = (blueprintId: string) => blueprintId.endsWith('_high_spec') ? '高规格制作' : null
 const objectsOf = (value: unknown): V4JsonObject[] => Array.isArray(value)
   ? value.filter((entry): entry is V4JsonObject => typeof entry === 'object' && entry !== null)
   : []
@@ -342,7 +343,7 @@ export default function V4Workbench() {
       <div className="v4-offer-layout">
         <div className="v4-offer-list">{game.market.slots.length === 0 ? <p className="v4-empty">本周没有可接企划。推进周次以刷新市场。</p> : game.market.slots.map((offer) =>
           <article className={`v4-offer ${selectedOfferId === offer.id ? 'is-selected' : ''}`} key={offer.id}>
-            <div><span className="v4-tag">{offer.offer_source_type === 'market' || offer.source === 'market' ? '市场企划' : offer.origin}</span><h3>{offer.name}</h3><p>{offer.genre} · {offer.episode_count} 集 · {offer.duration_weeks} 周</p>
+            <div><span className="v4-tag">{offer.offer_source_type === 'market' || offer.source === 'market' ? '市场企划' : offer.origin}</span>{productionSpecTag(offer.blueprint_id) && <span className="v4-tag">{productionSpecTag(offer.blueprint_id)}</span>}<h3>{offer.name}</h3><p>{offer.genre} · {offer.episode_count} 集 · {offer.duration_weeks} 周</p>
               <p className="v4-fineprint">声望门槛 {offer.min_reputation}{game.company.reputation < offer.min_reputation ? `（当前 ${game.company.reputation}，未达标）` : ''} · 热度 {heatLabel[game.market.heat[offer.genre]?.level] ?? '—'}{offer.locked_until ? ` · 锁定期至 W${offer.locked_until}` : ''}{offer.deposit_paid > 0 ? ` · 已付定金 ${money(offer.deposit_paid)}` : ''}</p>
             </div>
             <dl><div><dt>合同预算</dt><dd>{money(offer.contract_budget)}</dd></div><div><dt>目标质量</dt><dd>{offer.target_quality}</dd></div><div><dt>到期</dt><dd>W{offer.expires_week}</dd></div></dl>
@@ -768,7 +769,7 @@ function ProjectPanel({ game, work, busy, run }: { game: V4GameState; work: V4Pr
   const lockableItems = work.status === 'producing' ? lockableItemsOf(work) : []
   useEffect(() => setConfirmAbort(false), [work.id])
   return <article className="v4-project-panel">
-    <header className="v4-project-heading"><div><span className="v4-tag">{modeLabel(work.mode)} · {work.id}</span><h3>{work.offer.name}</h3><p>W{work.opened_week} 开工 · W{work.deadline_week} 截止 · 监督 {game.staff.find((member) => member.id === work.supervisor_staff_id)?.name ?? '空缺'}</p></div><div className="v4-progress"><strong>{progress.percent}%</strong><span>{progress.done} / {progress.total} 工作点</span></div></header>
+    <header className="v4-project-heading"><div><span className="v4-tag">{modeLabel(work.mode)} · {work.id}</span>{productionSpecTag(work.offer.blueprint_id) && <span className="v4-tag">{productionSpecTag(work.offer.blueprint_id)}</span>}<h3>{work.offer.name}</h3><p>W{work.opened_week} 开工 · W{work.deadline_week} 截止 · 监督 {game.staff.find((member) => member.id === work.supervisor_staff_id)?.name ?? '空缺'}</p></div><div className="v4-progress"><strong>{progress.percent}%</strong><span>{progress.done} / {progress.total} 工作点</span></div></header>
     <progress max={100} value={progress.percent} aria-label={`${work.offer.name} 制作进度`} />
     <div className="v4-plan-grid"><label>强度<select value={work.plan.intensity} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ intensity: event.target.value })}><option value="low">低</option><option value="standard">标准</option><option value="high">高</option></select></label><label>取向<select value={work.plan.focus} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ focus: event.target.value })}><option value="quality">质量</option><option value="schedule">进度</option><option value="cost">成本</option></select></label><label>外包方针<select value={work.plan.outsourcing} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ outsourcing: event.target.value })}><option value="none">不外包</option><option value="gap_fill">补缺</option><option value="aggressive">积极</option></select></label><label className="v4-check"><input type="checkbox" checked={work.plan.overtime} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ overtime: event.target.checked })} />允许加班</label><label className="v4-check"><input type="checkbox" checked={work.plan.auto_flow !== false} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ auto_flow: event.target.checked })} />自动流转</label></div>
     {work.plan.auto_flow === false && <p className="v4-fineprint">自动流转已关闭：只有下方手工指派的工作项本周会投入产能，未指派员工本周闲置但工资照发。</p>}

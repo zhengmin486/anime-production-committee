@@ -29,6 +29,7 @@ vi.mock('../services/gameV4', () => ({ commercialRecordsV4: mocks.commercialReco
 
 const offer = {
   id: 'offer_01', name: '星海邮差', source: 'publisher', origin: 'publisher', genre: '科幻', scale: 'tv',
+  blueprint_id: 'tv_standard',
   contract_budget: 1200000, duration_weeks: 26, target_quality: 70, episode_count: 12,
   commercial_potential: 600, allowed_modes: ['contract', 'committee'], expires_week: 6, style: '清爽',
   committee_candidates: ['partner_tv', 'partner_stream'],
@@ -283,7 +284,7 @@ it('核心与临时候选分区展示，并分别调用 hire_core 与 hire_tempo
   const user = userEvent.setup()
   const state = game()
   state.works = [{
-    id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差' },
+    id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差', blueprint_id: 'tv_standard' },
     opened_week: 0, deadline_week: 26, supervisor_staff_id: null,
     plan: { intensity: 'standard', focus: 'quality', outsourcing: 'none', overtime: false },
     common: { id: 'work_01.common', items: [] }, episodes: [],
@@ -328,7 +329,7 @@ it('工作项展示参与员工，便于追溯主责与协力', async () => {
   const state = game()
   state.staff = [staff()]
   state.works = [{
-    id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差' },
+    id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差', blueprint_id: 'tv_standard' },
     opened_week: 0, deadline_week: 26, supervisor_staff_id: null,
     plan: { intensity: 'standard', focus: 'quality', outsourcing: 'none', overtime: false },
     common: {
@@ -350,7 +351,7 @@ it('制作中项目可中止且必须二次确认', async () => {
   const user = userEvent.setup()
   const state = game()
   state.works = [{
-    id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差' },
+    id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差', blueprint_id: 'tv_standard' },
     opened_week: 0, deadline_week: 26, supervisor_staff_id: null,
     plan: { intensity: 'standard', focus: 'quality', outsourcing: 'none', overtime: false },
     common: { id: 'work_01.common', items: [] }, episodes: [],
@@ -602,7 +603,7 @@ it('员工成长面板说明临时员工不进入长期成长', async () => {
 })
 
 const producingWork = (): V4Project => ({
-  id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差' },
+  id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差', blueprint_id: 'tv_standard' },
   opened_week: 0, deadline_week: 26, supervisor_staff_id: null,
   plan: { intensity: 'standard', focus: 'quality', outsourcing: 'gap_fill', overtime: false },
   common: {

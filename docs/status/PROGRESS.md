@@ -41,7 +41,7 @@ superseded_by: []
 - 撤回按 §11.3 只做「登记」：命令当周仅写 `release_after_week`，产能/成长/工资仍按原归属结算，周末结算清空归属并写入 `works[].released_staff_ids`；在任监督、临时员工、未归属、本周仍有有效工作、同作品已撤回过均拒绝。
 - 前端工作台：制作中项目的员工行新增工作项下拉（含「自动流转」即清除指派）与「申请撤回」按钮，计划行新增「自动流转」开关；关闭后给出「未指派员工本周闲置但工资照发」的说明，下周预览同步显示指派人数与锁状态。
 - 仍未实现，不得对外宣称完成：专项打磨与下游协力对撤回判定的完整影响、监督替补交接流程、§11.1 流转优先级权重与各类产能/成长数值——数值继续标 `[M7_TEMP]`，留待 M7 标定。
-- 验证：原生 C++ 用例新增 7 条，`npm run test:native` 134/134 通过；用 `.tools/emsdk` 的真实 em++ 构建 v4 WASM 后，`npm run test:v4` 323/323 通过（含本批 5 条新用例）、`npm run audit:v4` 通过（80 形状 / 27 命令 / 29 条可观测成功回执，命令编号断言含 `assign_work_item=26 / request_release=27`）；`npm run typecheck` 无错、`npm run test:unit` 433/433（`V4Workbench.test.tsx` 31 条，新增指派下拉、自动流转开关与撤回状态 3 条界面用例）、`npm run check:docs` 通过。
+- 验证：原生 C++ 用例新增 7 条，`npm run test:native` 135/135 通过（合并 main 后计数）；用 `.tools/emsdk` 的真实 em++ 构建 v4 WASM 后，`npm run test:v4` 329/329 通过（含本批 5 条新用例）、`npm run audit:v4` 通过（80 形状 / 27 命令 / 29 条可观测成功回执 / M7 场景命令 10 条，命令编号断言含 `assign_work_item=26 / request_release=27`）；`npm run typecheck` 无错、`npm run test:unit` 434/434（`V4Workbench.test.tsx` 31 条，新增指派下拉、自动流转开关与撤回状态 3 条界面用例）、`npm run check:docs` 通过。
 - 界面实机验证（Edge headless + `build:v4 web` 真实 WASM 包）：委员会立项后 4 名在册员工均出现「工作项指派」下拉与「申请撤回」按钮；关闭自动流转后预览面板标注「人工指派 N 人 · 自动流转已关闭…」，指派后预览表把该员工的流转原因显示为「人工指派」；对未指派员工点撤回出现「已登记撤回」，存档回读 `plan.auto_flow=false`、`item_locks=[staff_ka → work_01.common.series_composition]`、`staff_anim.release_after_week=0`；推进一周后 `released_staff_ids=["staff_anim"]`、该员工回到公司空闲且指派保留，控制台无报错。
 - 本批发现两处与 #171 无关的既有缺陷，未在此批修改：① `npm run test:browser:v4` 的「委员会＋承制双项目…」用例在 `assign_staff` 处命中「监督关键岗位锁定：无合格替补」，在基线 `abf8c6c` 同样失败（该套件不在 CI）；② 核心 `INSUFFICIENT_FUNDS` 错误体带额外 `gap` 字段，而前端 `isV4CommandErrorResponse` 只接受 `{code,message}`，导致资金不足被界面报成「C++ 返回的经营数据不符合 v4 契约。」。
 
@@ -123,6 +123,22 @@ superseded_by: []
 - 成长经验算法暂不冻结（DEC-STAFF-013）：设计方向为实际投入工时为主，较高难度工作未来可能带来额外成长；难度量化与公式留待后续。当前先沿用 Runtime 已实现的经验结算逻辑，作为阶段性候选，不反向推导为最终规则。
 - 本次只修正既有测试预期与撤回状态断言，不新增测试断言：原生 C++ 协力经验预期同步为当前实现值；JS 撤回测试直接核对空闲归属值。
 - PR #200 已于 2026-12-03 合并（合并提交 `5b0613c7f248ef878bd7c2fd22deef8103fee306`）。同步最新 main 后本次未重新运行全量测试；此前验证记录不作为本次合并后的新验证。主辅产能/质量的完整标定、高规格排产工期与最终质量平衡仍留待 #171/#182 与 M7 后续验收。
+
+## 议题 #8：续作商业基础继承与 M7 场景输入包（2026-12-03，分支待验收）
+
+- 按 GAME_RULES「前作积累与续作系数」与 DEC-SERIES-001 落地续作继承：前作 BD 质量兑现率（`bd_dvd` 渠道 `quality_factor`，只受质量影响）分档（300/550/750/900‰）→ 最近三部按 600/300/100 加权 → 五档系数 880/1000/1080/1180/1300‰，题材变更降一档且下限 -1；**只继承商业/受众基础，质量与评级仍由本作独立计算**，热度/声望/前作系数不进入积累以免复利，分支关系不改写历史 Archive 记录。
+- 同一套档位逻辑三侧同表：C++ `runtime.cpp`、TS 只读投影 `apps/web/src/types/gameV4.ts`、测试 oracle `scripts/lib/series-oracle.mjs`，原生用例另按冻结口径独立重写；`archive.works[].channel_breakdown[].series_factor` 为可选字段，整组存在或整体缺省，INV-22 只对已带该字段的记录重算核对，旧档按 1000‰ 中性处理且不迁移。
+- 参数候选区间登记在 [NUMERICAL_PARAMETERS_CATALOG.md §17.2.1](../canon/NUMERICAL_PARAMETERS_CATALOG.md)（`M7_TEMP`），改动必须同步四侧并同时通过真实 WASM 与原生验证，单侧通过不算验收。
+- M7 场景输入包按 §6.1/§6.2 登记（三条路线、四个变体、12 条固定 seed 运行、指标口径与运行前 `M7_TEMP` 区间），并硬编码 §7.5 停止线：未显式设置 `APC_M7_FULL_RUN=1` 时拒绝 >24 周运行。**本分支未启动 520 周正式模拟，未据预演结果调参**；预演暴露的多开/外包/临时席位前置与仍依赖 #6/#65 的 `ip_id` 缺口见 [M7_SCENARIO_INPUT_PREP_2026-12-03.md](../evidence/M7_SCENARIO_INPUT_PREP_2026-12-03.md)。
+- 场景命令范围按负责人 2026-12-03 在 #8 的裁决正式落地为 [M0 §14.21](../canon/M0_CONTRACT_FREEZE.md)：#8 §6.1 的七条 + §5 既有玩家命令 `start_work`(2)/`deliver_work`(10)/`upgrade_facility_expansion`(24)，共十条，不新增调试或管理权限。期望表登记在 `docs/fixtures/v4-contract-shape.json` 的 `m7_scenario_commands`，由 `npm run audit:v4` 的 1b 节与 M7 用例双向比对 M0、期望表和模拟器。
+- main 侧既有红灯已按 2026-12-03 评审意见单独登记与归因，本分支不顺手扩大修复范围，见 [main 既有回归红灯分账](../reviews/MAIN_REGRESSION_TRIAGE_2026-12-03.md)：oracle 导出缺失（A）、12 例市场/招聘一致性（B）、压力用例第 0 周 `INVALID_PHASE`（C）、原生 3 例 INV-22（D）、`check_docs.py` 因 `docs/` 根两个 #186 文档失败（E）、`V4Workbench.test.tsx` 27 例 `blueprint_id` 夹具缺字段（F，合并 `4d825e6` 时新暴露）。
+- 合并 `origin/main@0a5d332`（PR #202 = 议题 #6 交付）后，A/B/E 三类由 main 修复并在本分支复验转绿：早先的临时 oracle 补回已被 main 版本取代（两文件与 main 逐字节一致，PR 差异不再包含它们），`docs/` 根文件已归位。再合并 `origin/main@4d825e6`（#205–#216）后 D 类由 `0e0b6da`（PR #213）修复，本分支复验为原生 128/128；C 与 F 仍开放，本分支不改。
+- 本轮验证（合并 `origin/main@4d825e6` 后重跑，`npm run build:v4` 重新生成 WASM）：真实 v4 WASM `scripts/v4.test.mjs` **324/324 全通过**（含本分支新增的系列继承/Archive 用例）、`npm run audit:v4` 通过（含 M7 场景命令十条比对）、`python scripts/check_docs.py` 通过（124 篇 / 3 ADR / 33 canonical）、M7 场景用例 **9/9**、`node --test scripts/opportunity.test.mjs` 7/7、`npm run typecheck` 通过、原生 `npm run test:native` **128/128**。前端单元 **404/431**，27 例失败集中在 `src/pages/V4Workbench.test.tsx`，即分账表 F 的 main 侧既有红灯（两个涉事文件与 main 逐字节一致），不记在本 PR 头上，也不声称 Web 全绿。
+- 合并后的重跑同时刷新了 M7 预演事实：#202 的矩阵生成让市场槽位不再只有 `tv_standard`，短档企划（`ova_small` 28M/15 周）使双开在 12 周窗口内可达，多开路线期末现金约 254M（单开约 170.8M）；三开变体仍为 `INVALID_STATE`×12 加 `hire_core:CAPACITY_EXCEEDED`。**预登记区间未据此调整**；#202 的「IP 上门」以 `offer_source_type="ip_visit"` 表达但企划不带 `ip_id`，续作继承仍需 #65。合并 #205–#216 后 12 条预演数值逐项不变，证据表已按新口径补上 IP 观测列。
+- `scripts/v4-pressure.test.mjs`（520 周双项目压力）在两次合并后仍于第 0 周失败：`assign_staff INVALID_PHASE 监督关键岗位锁定：同项目与公司空闲名册中无合格替补`，#202 与 `abf8c6c` 的员工 Schema 对齐都未消除，属员工卡七维规范化后的既有回归（分账表 C）。此前的真实 520 周压力通过记录属于 `5b0613c` 基线，不能沿用为本次结论。
+- 原生 `npm run test:native`：合并 `4d825e6` 后为 **128/128 全通过**，早先的 3 条 `INV-22 archive.works[].costs.distribution` 失败由 #213 的归档投影夹具修正解决（分账表 D）；本分支新增的 `V4SeriesInheritance` 与 `v4_series_accumulation` 用例通过。
+- PR #203 自查评审已修：系列积累改为直接读 `bd_dvd` 渠道的 `quality_factor`（原先用 `bd_gross / potential` 毛利比，与 GAME_RULES「BD 销量只受作品质量影响」冲突，会让热度/声望复利进续作系数），四侧实现、两处测试与三份规范文档同步；M7 模拟器补上登记表深冻结、`planWeek` 自带命令守卫、分叉周独立计数上下文、周数与分叉周越界拒绝、IP 观测按周逐槽计数；`audit-v4-contract.mjs` 的 M0 命令行扫描限定在 §5，§14.21 的登记检查真正读到该小节；证据文档撤掉不可复现的点状结论，并把「存档往返」改写为内存态 JSON 往返（真实三种存档格式仍是缺口 1）。
+- 状态：功能与证据在分支 `feat/issue8-m5-archive-20261203`，等待负责人验收；Issue #8 不因此关闭，M5 的设施效果、办公场地经济、完整声望校准、排名、竞争公司结算与终局平衡仍未收口，520 周经营路线比较与数值标定归 M7。
 
 ## WorkItem 主辅能力与 polish 字段（2026-12-02，PR #196/#200 已合并）
 
@@ -337,3 +353,11 @@ superseded_by: []
 - 19 张人物卡清除旧字段 `dispatch_ability`、`dispatch_until_week`、`rest_until_week`；保留正式字段 `release_after_week`。简历模板 Oracle 同步移除上述旧字段。
 - 本修复不改变人物能力值、薪酬、人物定性、招聘随机坐标或 #202 之后的主线市场/招聘行为；不扩展旧存档兼容。
 - 验证以本 PR 的 CI 为准；#186 仍开放，初始团队现金流须等待 #64 统一固定运营费、设施维护和真实供应商合同口径后验收。
+
+## Issue #182：高规格企划与蓝图变体迁移（2026-12-04，分支实现完成，待 CI）
+
+- 基于 DEC-PROD-007，将高规格限定为同一类型×规模的企划变体；不增加 Offer/Project 存档字段、不增加玩家命令，不改变员工监督资格。
+- 现有 `tv_high_spec` 变换已验证可复用：核心审美工序工作量 ×1.4、其他 ×1.1；一原与背景改为内制；核心审美权重 ×1.15 后分别归一到公共 200‰ / 单集 800‰。
+- 已为其余 7 个已注册市场格补齐高规格蓝图，连同原有 TV-小样例共 8 份；普通/高规格企划模板共 40 套，其中 16 套为已注册矩阵格的高规格模板。TV-大与剧场版仍 pending，不进入随机候选池。
+- 企划侧候选参数已接入 Runtime/Oracle：制作费 ×1.30、Q_min +5、渠道收入潜力 ×1.15、候选出现率 15%；均标记 `[M7_TEMP]`，高规格产能过滤不通过时优先回落同矩阵格普通方案。
+- 工作台市场卡与在制项目面板标记「高规格制作」；本轮不启动 520 周模拟，市场出现率、预算与回报仍需 M7 标定。
