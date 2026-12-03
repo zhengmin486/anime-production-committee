@@ -13,6 +13,11 @@ import { loadPartnerCatalog } from './lib/partner-oracle.mjs'
 const errors = []
 const fail = (scope, msg) => errors.push(`[${scope}] ${msg}`)
 const LEGACY_KEYS = ['drawing', 'management', 'postproduction']
+const V4_STAFF_KEYS = [
+  'id', 'name', 'role', 'employment', 'abilities', 'experience', 'potential', 'revealed_potential',
+  'talent_type', 'weekly_salary', 'signing_fee', 'fatigue', 'morale', 'release_after_week',
+  'departure_warning', 'assignment_work_id', 'last_participation', 'temporary_contract',
+]
 
 // DEC-PROD-006 矩阵中尚无对应蓝图的格（剧场版独立建模、TV-大 待裁决）：
 // 内容目录允许引用，但必须显式标 blueprint_status="pending"，不得伪装成已注册。
@@ -57,9 +62,10 @@ for (const file of staffFiles) {
   if (staffIds.has(s.id)) fail(path, `重复 id: ${s.id}`)
   staffIds.add(s.id)
 
-  for (const field of ['dispatch_ability', 'dispatch_until_week', 'release_after_week', 'rest_until_week']) {
-    if (!(field in s)) fail(path, `缺少 V4 字段: ${field}`)
-  }
+  const missingStaffKeys = V4_STAFF_KEYS.filter((field) => !(field in s))
+  const unknownStaffKeys = Object.keys(s).filter((field) => !V4_STAFF_KEYS.includes(field))
+  if (missingStaffKeys.length > 0) fail(path, `缺少当前 V4 Staff 字段: ${missingStaffKeys.join(', ')}`)
+  if (unknownStaffKeys.length > 0) fail(path, `包含当前 V4 Staff Schema 未定义字段: ${unknownStaffKeys.join(', ')}`)
   const abKeys = Object.keys(s.abilities ?? {})
   if (abKeys.length !== 7 || !ABILITIES.every((k) => abKeys.includes(k))) {
     fail(path, `abilities 必须为七维: ${ABILITIES.join(',')}`)
@@ -120,6 +126,10 @@ for (const tpl of resumeTemplates) {
   for (const seed of [1001, 4096]) {
     const cand = generateCandidateFromTemplate(seed, 1, 0, tpl)
     if (Object.keys(cand.staff.abilities).length !== 7) fail(tpl.template_id, '生成结果非七维')
+    const missingGeneratedKeys = V4_STAFF_KEYS.filter((field) => !(field in cand.staff))
+    const unknownGeneratedKeys = Object.keys(cand.staff).filter((field) => !V4_STAFF_KEYS.includes(field))
+    if (missingGeneratedKeys.length > 0) fail(tpl.template_id, `生成 Staff 缺少 V4 字段: ${missingGeneratedKeys.join(', ')}`)
+    if (unknownGeneratedKeys.length > 0) fail(tpl.template_id, `生成 Staff 包含未知字段: ${unknownGeneratedKeys.join(', ')}`)
   }
 }
 if (resumeProfs.size !== 8) fail('resume_templates', '未覆盖全部 8 个职业')
