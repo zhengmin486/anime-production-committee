@@ -63,5 +63,6 @@
         }
       ]
     }
-  ]
+  ],
+  "content_note": "来源 2026-12-04 原创扩展包。weeks_in_project>=10 与 cooldown 20 用于避免长周期反复挤压其他事件；grade_dark 扣减 -4 取负面包络内 [M7_TEMP]"
 }

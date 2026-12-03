@@ -64,5 +64,6 @@
         }
       ]
     }
-  ]
+  ],
+  "content_note": "来源 2026-12-04 原创扩展包。work_quality<=50 表示成片质量未立住的窗口；once_per_project + cooldown 12 控制同片复现频次 [M7_TEMP]"
 }

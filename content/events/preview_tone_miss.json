@@ -63,5 +63,6 @@
         }
       ]
     }
-  ]
+  ],
+  "content_note": "来源 2026-12-04 原创扩展包。stage_quality<=55 与 cooldown 20、trust_context 扣减 -2 均取现有负面卡的下沿 [M7_TEMP]"
 }

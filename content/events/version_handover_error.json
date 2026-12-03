@@ -64,5 +64,6 @@
         }
       ]
     }
-  ]
+  ],
+  "content_note": "本批改写：rework 分支原写负向 work_done，kernel::apply_project_effect 拒绝负值，改为 instant fatigue+5 表达返工占用工时"
 }
