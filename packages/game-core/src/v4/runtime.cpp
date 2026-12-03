@@ -7376,6 +7376,95 @@ std::string commercial_records(const std::string& input) {
         return encode(error_body("INTERNAL_ERROR", "内部错误"));
     }
 }
+// 员工自动流转的用户可读原因：只解释核心分派结果，不新增规则。
+// 判定顺序与 DEC-STAFF-013 的流转优先级一致：继续本职 → 跨集同岗 → 同阶段补位 → 下游协力 → 回补上游。
+const char* flow_reason(const Staff& member, const Project& work, const WorkItem& item, const std::string& stage_key) {
+    if (!member.last_participation.has_value()) return "首次投入";
+    const Participation& last = *member.last_participation;
+    if (last.work_id != work.id) return "转入本项目";
+    if (last.item_id == item.id) return "继续本职";
+    const WorkItem* previous = find_item(work, last.item_id);
+    if (previous == nullptr) return "补位";
+    const int previous_order = stage_index(stage_key_of(work, previous->id));
+    const int current_order = stage_index(stage_key);
+    if (previous_order == current_order) {
+        return previous->key == item.key ? "跨集同岗" : "同阶段补位";
+    }
+    return current_order > previous_order ? "下游协力" : "回补上游";
+}
+
+std::string preview_next_week(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        if (!request.is_object() || request.size() != 1) {
+            return encode(error_body("INVALID_INPUT", "preview_next_week 只接受 state 参数"));
+        }
+        const GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        Json works = Json::array();
+        for (const auto& work : state.works) {
+            if (work.status != "producing") continue;
+            std::vector<const Staff*> assigned;
+            bool supervisor_switch = false;
+            for (const auto& member : state.staff) {
+                if (!member.assignment_work_id || *member.assignment_work_id != work.id) continue;
+                assigned.push_back(&member);
+                const bool appointed = work.supervisor_staff_id.has_value() && *work.supervisor_staff_id == member.id;
+                if (kernel::supervisor_switched(member, work.id, appointed)) supervisor_switch = true;
+            }
+            // 与周结算阶段 5 同一套口径：团队协作系数 × 加班加成；无人投入时不给产能。
+            int team_permille = kernel::team_capacity_permille(supervisor_switch);
+            if (work.plan.overtime) team_permille = team_permille * (1000 + kOvertimeBoostPermille) / 1000;
+            std::map<std::string, const kernel::ItemCandidate*> candidates;
+            const auto ordered_candidates = kernel::order_candidates(work);
+            for (const auto& candidate : ordered_candidates) candidates[candidate.item_id] = &candidate;
+            Json lines = Json::array();
+            if (!assigned.empty()) {
+                for (const auto& assignment : kernel::allocate(work, assigned, team_permille)) {
+                    const Staff* member = nullptr;
+                    for (const auto& entry : state.staff) {
+                        if (entry.id == assignment.staff_id) member = &entry;
+                    }
+                    const WorkItem* item = find_item(work, assignment.item_id);
+                    if (member == nullptr || item == nullptr) continue;
+                    const auto candidate = candidates.find(assignment.item_id);
+                    const bool target_hit = candidate != candidates.end() && candidate->second->target_hit;
+                    const bool delivered = candidate != candidates.end() && candidate->second->delivered;
+                    int episode_index = 0;
+                    for (const auto& episode : work.episodes) {
+                        if (episode.id == assignment.episode_id) episode_index = episode.index;
+                    }
+                    lines.push_back(Json{{"staff_id", member->id},
+                                         {"staff_name", member->name},
+                                         {"item_id", assignment.item_id},
+                                         {"item_key", item->key},
+                                         {"episode_id", assignment.episode_id},
+                                         {"episode_index", episode_index},
+                                         {"stage", assignment.stage_key},
+                                         {"ability", assignment.ability},
+                                         {"points", assignment.points},
+                                         {"reason", flow_reason(*member, work, *item, assignment.stage_key)},
+                                         {"priority", target_hit ? "定向目标" : delivered ? "阶段推进" : "未达门槛"}});
+                }
+            }
+            works.push_back(Json{{"work_id", work.id},
+                                 {"title", work.offer.is_object() ? work.offer.value("name", work.id) : work.id},
+                                 {"overtime", work.plan.overtime},
+                                 {"supervisor_switch", supervisor_switch},
+                                 {"team_capacity_permille", team_permille},
+                                 {"assignments", lines}});
+        }
+        return encode(Json{{"week", state.company.week},
+                           {"next_week", state.company.week + 1},
+                           {"basis", "按当前进度预演，实际以周结算为准"},
+                           {"works", works}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
 std::string validate_state(const std::string& input) {
     try {
         const Json request = Json::parse(input);

@@ -8267,6 +8267,62 @@ test('#171 撤回边界：撤回当周产能与结算不变，周结算后才清
   assert.deepEqual(ok('validate_state', { state: reassigned.state }), { valid: true })
 })
 
+test('#171 下周安排预览：只读、与周结算同源并给出流转原因', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_preview', duration_weeks: 26 }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_preview' }).state
+  const before = ok('hash_state', { state }).hash
+  const preview = ok('preview_next_week', { state })
+  assert.equal(ok('hash_state', { state }).hash, before, '预览不得修改状态')
+  assert.equal(preview.week, state.company.week)
+  assert.equal(preview.next_week, state.company.week + 1)
+  assert.equal(preview.works.length, 1)
+  const line = preview.works[0]
+  assert.equal(line.work_id, 'work_preview')
+  assert.ok(line.assignments.length > 0, '在制项目应给出下周分派')
+  const reasons = new Set(['首次投入', '转入本项目', '继续本职', '补位', '跨集同岗', '同阶段补位', '下游协力', '回补上游'])
+  const priorities = new Set(['定向目标', '未达门槛', '阶段推进'])
+  for (const item of line.assignments) {
+    assert.ok(reasons.has(item.reason), `未知流转原因：${item.reason}`)
+    assert.ok(priorities.has(item.priority), `未知排序档位：${item.priority}`)
+    assert.ok(item.points > 0)
+  }
+  // 与真实结算同源：单人投入、未换人时预览点数应等于当周实际结算点数。
+  const advanced = ok('advance_week', { state })
+  const actual = new Map()
+  for (const work of advanced.report.works) {
+    if (work.work_id !== 'work_preview') continue
+    for (const item of work.items) actual.set(item.item_id, (actual.get(item.item_id) ?? 0) + item.points)
+  }
+  for (const item of line.assignments) {
+    assert.equal(actual.get(item.item_id) ?? 0, item.points, `预览与结算点数不一致：${item.item_id}`)
+  }
+})
+
+test('#171 下周安排预览：完成本集同岗后优先跨集同岗，并标注原因', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  const started = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' })
+  state = started.state
+  const workId = started.work_id
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: workId }).state
+  const work = state.works.find((entry) => entry.id === workId)
+  const firstEpisodeScript = work.episodes[0].stages[0].items.find((item) => item.key === 'script')
+  assert.ok(firstEpisodeScript, '首集应有脚本工作项')
+  // 直接把第 1 集脚本标记为完成，并把员工上一项参与设为它：下一个同岗应顺延到第 2 集。
+  firstEpisodeScript.work_done = firstEpisodeScript.work_total
+  state.staff.find((entry) => entry.id === 'staff_ka').last_participation = {
+    work_id: workId, item_id: firstEpisodeScript.id, week: state.company.week,
+  }
+  assert.deepEqual(ok('validate_state', { state }), { valid: true })
+  const preview = ok('preview_next_week', { state })
+  const line = preview.works.find((entry) => entry.work_id === workId)
+  assert.ok(line, '应包含在制项目')
+  const next = line.assignments.find((item) => item.episode_index === 2 && item.item_key === 'script')
+  assert.ok(next, '第 2 集同岗应出现在下周安排中')
+  assert.equal(next.reason, '跨集同岗')
+  assert.equal(next.priority, '未达门槛')
+})
+
 test('#182 高规格 TV 蓝图：工作量上浮、关键项内制、可实例化且可推进', () => {
   const std = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
   const high = JSON.parse(readFileSync('docs/blueprints/tv_high_spec.blueprint.json', 'utf8'))

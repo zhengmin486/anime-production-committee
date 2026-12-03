@@ -318,6 +318,16 @@ v4 `CompanyResult` 固定 15 个根字段：`reason/weeks/final_funds/net_cash_c
 - `net_cash_change = finance.balance - finance.opening_funds`，只是全周期公司现金指标，不虚构逐作品现金余额。Archive 仍是项目归因，Finance 仍是唯一现金权威。
 - 查询结果与 `finalize_company.result.commercial` 共用同一累计 helper；TypeScript 严格校验根字段、逐作品字段、完成分类、唯一作品 id、累计链、总数和最终对账。工作台在委员会与 Archive 区展示时间线，不产生玩家命令。
 
+#### 3.9.5 下周安排只读预览
+
+`preview_next_week(state)` 是独立只读查询，不是 M0 §5 玩家命令，不进入 `V4_METHODS`，不修改 `GameState`、不消耗随机数。输入必须只有 `state`；非法状态返回 `INVALID_STATE`，额外参数返回 `INVALID_INPUT`。
+
+返回根固定为 `{week, next_week, basis, works}`；`works[]` 固定 6 字段 `work_id/title/overtime/supervisor_switch/team_capacity_permille/assignments`，`assignments[]` 固定 11 字段 `staff_id/staff_name/item_id/item_key/episode_id/episode_index/stage/ability/points/reason/priority`。
+
+- 分派口径与周结算阶段 5 完全同源：`team_capacity_permille(supervisor_switch)`、加班 `×1.3`、`kernel::order_candidates` 排序、`kernel::allocate` 分配；不另写预测公式。
+- `reason` 只解释既有分派结果：继续本职 / 跨集同岗 / 同阶段补位 / 下游协力 / 回补上游 / 转入本项目 / 首次投入 / 补位；`priority` 取定向目标 / 未达门槛 / 阶段推进。
+- `basis` 固定提示这是预测值；界面必须同时展示「实际以周结算为准」。终局或已结束公司没有在制项目，`works` 为空数组。
+
 ### 3.10 `Supplier` / `OutsourceContract` / `Partner` / `Committee` / `MarketState`
 
 `initialize_game` 实测输出：`suppliers` 含东云作画/三河作画/白鲸中割/音匠 Studio/剪辑工房/御影动画六家供应商，其中前四家开局可用，剪辑工房第 8 周、御影动画第 16 周解锁；`contracts=[]`、`committees=[]`、`market` 含 4 个初始槽位与四类热度、`partners` 含 `content/partners/` 目录的六家合作方（电视台/配信/出版开局 `known`，音乐/周边/海外为 `unavailable`，随公司声望门槛解锁）。
@@ -401,7 +411,7 @@ Offer 矩阵字段：tier, matrix_cell, blueprint_id, episode_count, workload_sc
 
 ## 4. 命令矩阵
 
-M0 §5 冻结 **25 条命令**。核心实际导出 **33 个绑定入口**：25 个 §5 命令均已接入、3 个测试/内部别名、5 个状态/内容工具（含 `commercial_records` 只读查询与 `validate_state` 存档校验）。临时员工由 §3.12 的根 `state.temporary_candidates` 提供正常候选来源，不再使用 pool 内固定用工卡。文档命令数与实现覆盖度必须分开，不能继续使用旧的 22/23 条基线；只读查询与存档校验不得计入 §5 玩家命令面。
+M0 §5 冻结 **25 条命令**。核心实际导出 **34 个绑定入口**：25 个 §5 命令均已接入、3 个测试/内部别名、6 个状态/内容工具（含 `commercial_records`、`preview_next_week` 只读查询与 `validate_state` 存档校验）。临时员工由 §3.12 的根 `state.temporary_candidates` 提供正常候选来源，不再使用 pool 内固定用工卡。文档命令数与实现覆盖度必须分开，不能继续使用旧的 22/23 条基线；只读查询与存档校验不得计入 §5 玩家命令面。
 
 | # | 命令 | 入口 | 输入（实测必填） | 主要错误码（实测） | 回执（实测） | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -523,6 +533,7 @@ report {
 | `instantiate_work`（别名） | `state, work_id` | 当前别名入口 |
 | `hash_state` | `hash` | §4.4 |
 | `commercial_records`（只读查询） | `as_of_week, records, totals, net_cash_change` | §3.9.4；不是玩家命令，不返回 `state` |
+| `preview_next_week`（只读查询） | `week, next_week, basis, works` | §3.9.5；不是玩家命令，不返回 `state` |
 | `validate_state` | `valid` | §4.5；只读内部工具，不是玩家命令 |
 
 ### 5.3 原子性与失败后状态
