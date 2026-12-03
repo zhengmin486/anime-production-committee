@@ -55,6 +55,15 @@ superseded_by: []
 - CI（PR #202，merge commit `5996f92` = `f807eb8` 合入 `3b79773`）与本机一致：`test-and-simulate`、事件内容校验、招聘 Oracle 测试 pass；`v4 契约测试（WASM）` 报 `# tests 313 / # pass 306 / # fail 7`，7 条即 `not ok 225/226/227/229/256/257/258` 招聘池既有漂移，本批 4 条用例 `ok 310~313` 全绿；`市场规则 Oracle 与契约用例` 在 `validate:market` 27 条全 PASS 后挂于 `validate:opportunities`（`scripts/lib/opportunity-oracle.mjs:2` 导入 main 未导出的 `reputationTier`，main 同一步骤同样红）；`文档结构与链接` 为上述 #186 两份文档的 3 条既有违规。main 侧对照：`v4 contract tests` 在 `3b79773` 的推送运行里是 `not ok 1 - scripts/v4.test.mjs / # tests 1 / # fail 1`（套件无法加载），`docs check` 同样失败。`d9b747e` 的重跑仍是同样 3 项红（`v4 契约测试（WASM）`、`市场规则 Oracle 与契约用例`、`文档结构与链接`）/ 3 项绿，确认与那条 docs-only 提交无关；三条红已按上一节修复并转为本 PR 绿灯，合并前以新一轮 CI 为准。
 - 议题 #6 已按"分支 + PR + 议题评论"交付：<https://github.com/zhengmin486/anime-production-committee/issues/6#issuecomment-7356648170>（含 A/R1、B/R1 实现要点、竞品坐标域与企划域不相交论证、门槛轴由 relationship 改公司声望的实测依据、真实验证结果与第④类残留裁决包）。
 
+## 默认工作台与原型差异审查（issue #170，2026-12-03）
+
+- 审查报告 `docs/reviews/WORKBENCH_PROTOTYPE_DIFF_2026-12-03.md` 完成默认 V4 工作台与原型逐面差异对照，基线 `main@af50a37`，只做反馈可见性与读模型衔接。
+- 补齐 8 项核心已有但工作台未消费的字段：工作项周产出明细（`works[].items`）、自动外包签约（`outsourcing_plan`）、员工周结算（`staff`）、交付结算（`settlements`）、到期事件自动执行（`events.expired`）、破产预检缺口（`bankrupt`/`gap`）、供应商目录字段、市场卡片声望门槛/热度/锁定期/定金。
+- 明确不实现 8 项占位字段：`runwayWeeks`、`committedNextWeek`、`plannedCompletion`、`audienceExpectation`、`planGaps`、`conflicts`、`risks`、`departure_warning`（恒为 null/[]，或核心从未置真）。
+- 修正原型一处缺陷：员工周回执的疲劳/士气增量用当前状态自减恒为 0；工作台改为展示核心结算后的绝对值并标注口径。
+- D 类 4 项（瓶颈预测阈值、现金可支撑周数明细、外包质量上限展示、冲突提示优先级）仍需先统一口径，裁决前不实现前端派生预测，避免另造公式。
+- 验证：`npm run typecheck` 通过；`V4Workbench.test.tsx` 25/25 通过（新增 3 条）。
+
 ## V4 模块耦合度审查补正与验收（issue #189，2026-12-03）
 
 - 审查报告 `docs/reviews/ARCHITECTURE_COUPLING_REVIEW_2026-12-02.md` 已按复核意见补正，结论维持：Runtime 继续承担应用层编排、GameState 继续作为组合根、Kernel 保持纯计算边界；不因 JSON 字段、命令样板或单点写入提前抽象模块，不拆分 Runtime、不重构 GameState。
