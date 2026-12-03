@@ -1,7 +1,7 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "card_id": "staff_shantian_xiangzi",
-  "status": "content_proposal_for_review",
+  "status": "v4_7d_converted_m7_temp",
   "contract_injection_ready": true,
   "staff": {
     "id": "staff_shantian_xiangzi",
@@ -11,34 +11,38 @@
     "abilities": {
       "planning": 58,
       "direction": 88,
-      "drawing": 46,
+      "original_art": 46,
       "animation": 42,
-      "management": 72,
-      "postproduction": 54
+      "photography": 54,
+      "sound": 42,
+      "coordination": 72
     },
     "experience": {
       "planning": 0,
       "direction": 0,
-      "drawing": 0,
+      "original_art": 0,
       "animation": 0,
-      "management": 0,
-      "postproduction": 0
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
     },
     "potential": {
       "planning": 68,
       "direction": 96,
-      "drawing": 58,
+      "original_art": 58,
       "animation": 54,
-      "management": 84,
-      "postproduction": 68
+      "photography": 68,
+      "sound": 55,
+      "coordination": 84
     },
     "revealed_potential": {
       "planning": false,
       "direction": false,
-      "drawing": false,
+      "original_art": false,
       "animation": false,
-      "management": false,
-      "postproduction": false
+      "photography": false,
+      "sound": false,
+      "coordination": false
     },
     "talent_type": "slow_polish",
     "signing_fee": 360000,
@@ -48,7 +52,11 @@
     "departure_warning": false,
     "assignment_work_id": null,
     "last_participation": null,
-    "temporary_contract": null
+    "temporary_contract": null,
+    "dispatch_ability": "",
+    "dispatch_until_week": 0,
+    "release_after_week": null,
+    "rest_until_week": 0
   },
   "character_content": {
     "age": 29,
@@ -78,10 +86,12 @@
     ]
   },
   "tuning": {
-    "status": "[PLACEHOLDER]",
-    "salary_basis": "[PLACEHOLDER] 主能力 direction=88，weekly_salary=20000+88×300=46400；六维总和=360，signing_fee=360×1000=360000。",
-    "ability_basis": "[PLACEHOLDER] 方向能力突出，作画与动画作为理解演出的辅助能力；潜力均不低于当前能力，全部处于 30..100。",
-    "initial_state": "[PLACEHOLDER] fatigue=0、morale=60、departure_warning=false，未揭示潜力且无工作项归属。",
-    "notes": "姓名按用户要求保留；作品名均为虚构。人物内容不会自动改变运行时数值，员工目录加载或存档注入仍需另行接入。"
-  }
+    "status": "M7_TEMP: 历史六维人物卡按 DEC-STAFF-011 转换为 V4 七维；薪资沿用旧稿候选值，待统一薪酬曲线标定。",
+    "ability_key_policy": "存档键固定为 V4 七维；旧稿以定性描述保留在 content_proposals，不作规则字段。",
+    "sound_basis": "旧稿无独立听觉维度；听觉按角色定位补候选值（音乐职业高、监督/演出中、作画低），潜力不低于能力，均为 M7_TEMP。",
+    "potential_basis": "旧稿潜力同口径映射；revealed_potential 全 false。",
+    "salary_status": "M7_TEMP: 已按历史候选值填入正整数周薪与签约费，contract_injection_ready=true。",
+    "source_note": "保留原人物内容与旧稿定性描述作 content_proposals，仅机械字段按七维基线转换。"
+  },
+  "pending_fields": []
 }

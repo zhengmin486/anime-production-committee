@@ -1,0 +1,70 @@
+name: content assets validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "content/**"
+      - "docs/blueprints/**"
+      - "scripts/validate-content-assets.mjs"
+      - "scripts/validate-event-content.mjs"
+      - "scripts/validate-blueprint.mjs"
+      - "scripts/validate-all-blueprints.mjs"
+      - "scripts/build-blueprint-catalog.mjs"
+      - "scripts/build-event-catalog.mjs"
+      - "scripts/lib/event-schema.mjs"
+      - "scripts/lib/event-content.mjs"
+      - "scripts/lib/event-template-oracle.mjs"
+      - "scripts/lib/market-oracle.mjs"
+      - "scripts/lib/recruit-oracle.mjs"
+      - "scripts/content-assets.test.mjs"
+      - "packages/game-core/src/v4/blueprint_catalog_generated.cpp"
+      - "packages/game-core/src/v4/event_catalog_generated.cpp"
+      - "package.json"
+      - ".github/workflows/content-assets.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "content/**"
+      - "docs/blueprints/**"
+      - "scripts/validate-content-assets.mjs"
+      - "scripts/validate-event-content.mjs"
+      - "scripts/validate-blueprint.mjs"
+      - "scripts/validate-all-blueprints.mjs"
+      - "scripts/build-blueprint-catalog.mjs"
+      - "scripts/build-event-catalog.mjs"
+      - "scripts/lib/event-schema.mjs"
+      - "scripts/lib/event-content.mjs"
+      - "scripts/lib/event-template-oracle.mjs"
+      - "scripts/lib/market-oracle.mjs"
+      - "scripts/lib/recruit-oracle.mjs"
+      - "scripts/content-assets.test.mjs"
+      - "packages/game-core/src/v4/blueprint_catalog_generated.cpp"
+      - "packages/game-core/src/v4/event_catalog_generated.cpp"
+      - "package.json"
+      - ".github/workflows/content-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  content-assets:
+    name: 内容资产全量校验
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate content assets
+        run: npm run validate:content-assets
+      - name: Validate event content
+        run: npm run validate:content
+      - name: Validate all blueprints
+        run: npm run validate:blueprint
+      - name: Run content asset tests
+        run: npm run test:content-assets
