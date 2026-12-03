@@ -1168,6 +1168,9 @@ constexpr int kHighSpecChancePercent = 15;       // [M7_TEMP] 高规格市场候
 constexpr int kHighSpecBudgetPermille = 1300;    // [M7_TEMP] 制作费 ×1.30
 constexpr int kHighSpecQualityBonus = 5;         // [M7_TEMP] Q_min +5
 constexpr int kHighSpecReturnPermille = 1150;    // [M7_TEMP] 渠道收入潜力 ×1.15
+// DEC-Q10-001：整集协力打包命令参数（覆盖率封顶的 Archive 标注为后续独立 PR）。
+constexpr int kPackagePricePermille = 1200;                 // 打包单价＝逐项 normal 的 1200‰
+constexpr std::int64_t kPackageMinCapacity = 40;            // 打包供应商周产能门槛
 constexpr std::int64_t kBudgetRoundYen = 10000;                // 制作费落到万元粒度
 constexpr int kIpVisitChancePercent = 15;                      // [M7_TEMP] IP 上门出现率，待 M7 标定
 
@@ -5913,7 +5916,8 @@ std::string hire_temporary(const std::string& input) {
 
 Json sign_outsource_internal(GameState& state, const std::string& work_id, const std::string& item_id,
                              const std::string& supplier_id, std::int64_t requested, const std::string& mode,
-                             bool validate_after = true) {
+                             bool validate_after = true, int premium_permille = 1000,
+                             const std::set<std::string>* batch_item_ids = nullptr) {
     // validate_after=false：周结算中途（阶段 5.5）使用。此时公司 week 尚未 +1，
     // INV-11 等跨周 invariant 会把合法的中间态判红；跳过中途校验，
     // 整周由 advance_week 的 post-validate 统一守护（失败整体回滚）。
@@ -5931,8 +5935,19 @@ Json sign_outsource_internal(GameState& state, const std::string& work_id, const
     if (requested <= 0 || requested > item->remaining()) {
         return error_body("INVALID_INPUT", "work_total 必须在 1..剩余工作量之间");
     }
-    if (!kernel::is_unlocked(*work, *item)) {
-        return error_body("DEPENDENCY_UNMET", "上游工作项尚未达到交付门槛");
+    if (batch_item_ids == nullptr) {
+        if (!kernel::is_unlocked(*work, *item)) {
+            return error_body("DEPENDENCY_UNMET", "上游工作项尚未达到交付门槛");
+        }
+    } else {
+        // DEC-Q10-001：整包内依赖视为同批并行推进；批次外依赖仍须已交付。
+        for (const auto& dep_id : item->deps) {
+            if (batch_item_ids->count(dep_id) > 0) continue;
+            const WorkItem* dep = find_item(*work, dep_id);
+            if (dep == nullptr || !dep->delivered()) {
+                return error_body("DEPENDENCY_UNMET", "上游工作项尚未达到交付门槛");
+            }
+        }
     }
     const Json* supplier = find_supplier(state, supplier_id);
     if (supplier == nullptr) return error_body("NOT_FOUND", "供应商不存在");
@@ -5980,6 +5995,11 @@ Json sign_outsource_internal(GameState& state, const std::string& work_id, const
         !checked_multiply_divide(requested, supplier->at("price_per_unit").get<std::int64_t>(), 1, fee_total) ||
         !checked_multiply_divide(fee_total, price_mult, 100, fee_total)) {
         return error_body("INVALID_INPUT", "外包报价或产能计算溢出");
+    }
+    // DEC-Q10-001：整集打包在 normal 单价上按 premium_permille 溢价（默认 1000＝逐项常规不变）。
+    if (premium_permille != 1000 &&
+        !checked_multiply_divide(fee_total, premium_permille, 1000, fee_total)) {
+        return error_body("INVALID_INPUT", "整集打包溢价计算溢出");
     }
     const std::int64_t weekly_cap = std::min({available, requested, std::max<std::int64_t>(1, mode_cap)});
     if (weekly_cap <= 0) return error_body("CAPACITY_EXCEEDED", "供应商本周产能不足一份合同");
@@ -6068,6 +6088,90 @@ std::string sign_outsourcing(const std::string& input) {
         if (result.contains("error")) return encode(result);
         result["state"] = state;
         return encode(result);
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+// DEC-Q10-001：整集协力打包（M0 命令面增量，向后兼容）。单价为逐项 normal 的 1200‰，
+// 供应商周产能门槛 40；仅覆盖单集第 2–5 阶段的可外包非门槛项，第 1/6 阶段留社内。
+std::string package_episode(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        if (state.company.status != "running") return encode(error_body("COMPANY_ENDED", "公司已结束"));
+        for (const char* key : {"work_id", "episode_id", "supplier_id"}) {
+            if (!request.contains(key) || !request.at(key).is_string() || request.at(key).get<std::string>().empty()) {
+                return encode(error_body("INVALID_INPUT", std::string(key) + " 必须是非空字符串"));
+            }
+        }
+        const std::string work_id = request.at("work_id").get<std::string>();
+        const std::string episode_id = request.at("episode_id").get<std::string>();
+        const std::string supplier_id = request.at("supplier_id").get<std::string>();
+
+        Project* work = find_work(state, work_id);
+        if (work == nullptr) return encode(error_body("NOT_FOUND", "项目不存在"));
+        if (work->status != "producing") return encode(error_body("INVALID_PHASE", "项目必须处于 producing"));
+        const Episode* episode = nullptr;
+        for (const auto& candidate : work->episodes) {
+            if (candidate.id == episode_id) { episode = &candidate; break; }
+        }
+        if (episode == nullptr) return encode(error_body("NOT_FOUND", "单集不存在"));
+
+        std::vector<std::string> targets;
+        for (const auto& stage : episode->stages) {
+            const int order = stage_index(stage.key);
+            if (order < 1 || order >= static_cast<int>(kStageCount) - 1) continue;  // 第 2–5 阶段
+            for (const auto& item : stage.items) {
+                if (item.outsourceable && !item.is_gate && !item.complete()) targets.push_back(item.id);
+            }
+        }
+        if (targets.empty()) return encode(error_body("INVALID_INPUT", "该集打包范围内没有可外包工作项"));
+        const std::set<std::string> batch_items(targets.begin(), targets.end());
+
+        const Json* supplier = find_supplier(state, supplier_id);
+        if (supplier == nullptr) return encode(error_body("NOT_FOUND", "供应商不存在"));
+        if (state.company.week < supplier->at("unlocked_week").get<int>()) {
+            return encode(error_body("NOT_FOUND", "供应商尚未解锁"));
+        }
+        std::set<std::string> specialties;
+        for (const auto& entry : supplier->at("specialties")) {
+            if (entry.is_string()) specialties.insert(entry.get<std::string>());
+        }
+        for (const auto& item_id : targets) {
+            const WorkItem* item = find_item(*work, item_id);
+            if (item == nullptr || specialties.count(item->ability) == 0) {
+                return encode(error_body("INVALID_INPUT", "供应商专业不能覆盖该集全部工种"));
+            }
+        }
+        if (supplier->at("capacity_per_week").get<std::int64_t>() < kPackageMinCapacity) {
+            return encode(error_body("INVALID_INPUT", "供应商产能不足以承接整集打包"));
+        }
+
+        // 在副本上逐项签约；任一项失败直接返回错误，原 state 从未被写入（原子、零副作用）。
+        GameState draft = state;
+        Json contracts = Json::array();
+        std::int64_t fee_total = 0;
+        for (const auto& item_id : targets) {
+            Project* draft_work = find_work(draft, work_id);
+            WorkItem* item = find_item(*draft_work, item_id);
+            const std::int64_t requested = item->remaining();
+            if (requested <= 0) return encode(error_body("INVALID_INPUT", "工作项已在这批签约中完成"));
+            Json contract = sign_outsource_internal(draft, work_id, item_id, supplier_id, requested, "normal",
+                                                    false, kPackagePricePermille, &batch_items);
+            if (contract.contains("error")) return encode(contract);
+            if (!archive_add(fee_total, contract.at("fee_total").get<std::int64_t>())) {
+                return encode(error_body("INVALID_INPUT", "整集打包总价溢出"));
+            }
+            contracts.push_back(std::move(contract));
+        }
+        const auto draft_errors = validate(draft);
+        if (!draft_errors.empty()) return encode(error_body("INTERNAL_ERROR", "打包后状态非法: " + draft_errors.front()));
+        return encode(Json{{"state", draft}, {"contracts", contracts}, {"episode_id", episode_id},
+                           {"item_count", static_cast<int>(targets.size())}, {"fee_total", fee_total}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
     } catch (...) {
