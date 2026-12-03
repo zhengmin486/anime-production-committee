@@ -9,7 +9,7 @@ supersedes: []
 superseded_by: []
 ---
 
-# 当前进度与方向（2026-12-02）
+# 当前进度与方向（2026-12-04）
 
 > 玩法规则以 [DECISION_LOG.md](../decisions/DECISION_LOG.md) 为唯一权威；目标领域架构以 [DOMAIN_ARCHITECTURE.md](../canon/DOMAIN_ARCHITECTURE.md) 为准；M0 工程契约及其 2026-11-25 修订见 [M0_CONTRACT_FREEZE.md](../canon/M0_CONTRACT_FREEZE.md)。规则确认、契约冻结、代码实现和验收是不同状态，不得混写。
 
@@ -32,6 +32,15 @@ superseded_by: []
 - M7 继续覆盖策略支配性、随机体验、每周操作负担、长期成长和终局差异；模拟、自动化回归与人工试玩共同构成验收证据。不得用旧估算或 Mock 冒充真实经营结果，也不得暗改 DECISION_LOG / M0 已确认规则。
 - M3 的 520 周压力测试证明长跑稳定性与状态不变量；M7 的 520 周模拟验证经营策略、经济和成长节奏，两者不可互相替代。限时资金危机周仍为独立未来候选，不因 M7 恢复自动纳入。
 
+## Finance、多项目契约与资金错误信封收口（#225、#227，2026-12-04）
+
+- **#225 已关闭**：PR [#231](https://github.com/zhengmin486/anime-production-committee/pull/231)（合并提交 `96579d7`）将 `INSUFFICIENT_FUNDS.gap` 正式登记为失败信封唯一可选键。前端现在透传缺口金额并显示于工作台；`audit:v4` 校验合法 `gap` 及非法额外键，避免合法业务失败被误报为 `INVALID_RESPONSE`。
+- **#227 已关闭**：同一 PR 将七项 Finance / 多项目裁决落地。退款流水改为负数现金流出，项目流水净额与 Archive profit 对齐；延播费继续归入 `production`，事件不产生正向现金，商业分成共用类目，首版不建跨周应收状态；`Staff` 继续作为员工项目归属唯一所有者，撤回仍在本周结算末尾生效。
+- 权威文档、fixture、Runtime、WASM/原生测试及审计脚本已同步；决策登记见 DECISION_LOG §26（`DEC-FINANCE-001`、`DEC-CONTRACT-001`）。合并后实测：`test:v4` 342/342、原生 C++ 141/141、`audit:v4` 通过、`test:ledger-audit` 14/14、`typecheck` 无错、`check:docs` 通过（129 篇）。
+- 旧存档影响：带正数 `contract_refund` 流水的存档会被新 INV-17 方向校验拒绝；按 DEC-STAFF-012，不新增兼容迁移。
+- **#224 仍开放**：仅完成负责人裁决，未完成代码与 CI 实施。保持 M0 §14.8 监督补位守卫；先招聘并安排合格替补，再调走/解雇原监督；保留守卫正反路径用例，将 `test:browser:v4` 接入 CI 并显式配置 Chromium。完成本地和 CI 验证后再关闭。
+- 本批未启动 520 周正式模拟，继续遵守 M7 停止线。
+
 ## 工作项级人工指派、自动流转开关与玩家侧撤回（issue #171，2026-12-04）
 
 - 按员工系统设计基线 §11.2/§11.3 补齐此前唯一登记的运行时缺口：新增 M0 §5 命令 26 `assign_work_item(staff_id, item_id|null)` 与命令 27 `request_release(staff_id)`，命令面由 25 条增至 27 条（编号锚点 `view_event=22 / lock_offer=23 / upgrade_facility_expansion=24` 不变，新命令追加在末尾以免重排既有行）。
@@ -43,7 +52,7 @@ superseded_by: []
 - 仍未实现，不得对外宣称完成：专项打磨与下游协力对撤回判定的完整影响、监督替补交接流程、§11.1 流转优先级权重与各类产能/成长数值——数值继续标 `[M7_TEMP]`，留待 M7 标定。
 - 验证（合并 main 后的最终计数）：原生 C++ 用例新增 7 条，`npm run test:native` 141/141 通过；用 `.tools/emsdk` 的真实 em++ 构建 v4 WASM 后，`npm run test:v4` 335/335 通过（含本批 5 条新用例）、`npm run audit:v4` 通过（80 形状 / 27 命令 / 29 条可观测成功回执 / M7 场景命令 10 条 / 26 条不变式有断言，命令编号断言含 `assign_work_item=26 / request_release=27`）；`npm run typecheck` 无错、`npm run test:unit` 434/434（`V4Workbench.test.tsx` 31 条，新增指派下拉、自动流转开关与撤回状态 3 条界面用例）、`npm run check:docs` 通过。
 - 界面实机验证（Edge headless + `build:v4 web` 真实 WASM 包）：委员会立项后 4 名在册员工均出现「工作项指派」下拉与「申请撤回」按钮；关闭自动流转后预览面板标注「人工指派 N 人 · 自动流转已关闭…」，指派后预览表把该员工的流转原因显示为「人工指派」；对未指派员工点撤回出现「已登记撤回」，存档回读 `plan.auto_flow=false`、`item_locks=[staff_ka → work_01.common.series_composition]`、`staff_anim.release_after_week=0`；推进一周后 `released_staff_ids=["staff_anim"]`、该员工回到公司空闲且指派保留，控制台无报错。
-- 本批发现两处与 #171 无关的既有缺陷，未在此批修改：① `npm run test:browser:v4` 的「委员会＋承制双项目…」用例在 `assign_staff` 处命中「监督关键岗位锁定：无合格替补」，在基线 `abf8c6c` 同样失败（该套件不在 CI）；② 核心 `INSUFFICIENT_FUNDS` 错误体带额外 `gap` 字段，而前端 `isV4CommandErrorResponse` 只接受 `{code,message}`，导致资金不足被界面报成「C++ 返回的经营数据不符合 v4 契约。」。
+- 本批发现的两项既有缺陷后续分别跟踪：① `npm run test:browser:v4` 的监督补位用例过期，已拆为 #224，规则裁决已完成，测试与 CI 接入仍待实施；② `INSUFFICIENT_FUNDS.gap` 错误体与前端 Schema 不兼容，已由 #225 / PR #231 修复并关闭，不再作为当前缺陷。
 
 ## 企划市场矩阵驱动生成（issue #6，2026-12-03）
 
