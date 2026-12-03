@@ -1961,10 +1961,9 @@ Json v4_series_deliveries(int rounds, const char* ip_id, const char* genre) {
 Json v4_funded_facility_state(int level, std::int64_t balance) {
     auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
     state["company"]["facility_expansion_level"] = level;
-    state["finance"]["opening_funds"] = 0;
+    state["finance"]["opening_funds"] = balance;
     state["finance"]["balance"] = balance;
-    state["finance"]["entries"] = Json::array({{{"id", "fixture.facility.funding"}, {"week", 0}, {"work_id", nullptr},
-        {"category", "operations"}, {"amount", balance}, {"counterparty", nullptr}, {"memo", "fixture"}}});
+    state["finance"]["entries"] = Json::array();
     return state;
 }
 }
@@ -1998,6 +1997,54 @@ TEST(V4CompanyContract, RequiredCompanyFieldsCannotBeSilentlyDefaulted) {
         bad.at("company")["reputation"] = invalid;
         expect_invalid(bad, "INVALID_INPUT", "reputation");
     }
+}
+
+// #51：INV-17 把流水类目锁在 DA §7.5 冻结的 15 类内，并要求现金方向与类目一致。
+TEST(V4FinanceContract, LedgerCategoryAndCashDirectionAreFrozen) {
+    const auto initialized = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    const auto expect_rejected = [&initialized](const char* category, std::int64_t amount, const char* tag) {
+        auto state = initialized;
+        std::int64_t expected = state.at("finance").at("opening_funds").get<std::int64_t>();
+        for (const auto& entry : state.at("finance").at("entries")) expected += entry.at("amount").get<std::int64_t>();
+        state["finance"]["entries"].push_back({{"id", std::string("fixture.inv17.") + category},
+            {"week", 0}, {"work_id", nullptr}, {"category", category}, {"amount", amount},
+            {"counterparty", nullptr}, {"memo", "fixture"}});
+        state["finance"]["balance"] = expected + amount;
+        const auto response = v4_call(apc::v4::validate_state, Json{{"state", state}});
+        ASSERT_TRUE(response.contains("error")) << category << '/' << amount << " 应以 INV-17 拒绝：" << response.dump();
+        EXPECT_EQ(response.at("error").at("code"), "INVALID_STATE");
+        EXPECT_NE(response.at("error").at("message").get<std::string>().find(tag), std::string::npos)
+            << response.at("error").at("message").get<std::string>();
+    };
+    expect_rejected("financing_in", 1000, "INV-17 流水类目不在冻结账本分类内");
+    expect_rejected("loan_interest", -1000, "INV-17 流水类目不在冻结账本分类内");
+    expect_rejected("success_reward", 1000, "INV-17 流水类目不在冻结账本分类内");
+    expect_rejected("salary", 1000, "INV-17 流水方向与类目不符");
+    expect_rejected("production", 1000, "INV-17 流水方向与类目不符");
+    expect_rejected("contract_received", -1000, "INV-17 流水方向与类目不符");
+
+    auto legal = initialized;
+    std::int64_t baseline = legal.at("finance").at("opening_funds").get<std::int64_t>();
+    for (const auto& entry : legal.at("finance").at("entries")) baseline += entry.at("amount").get<std::int64_t>();
+    legal["finance"]["entries"].push_back({{"id", "fixture.inv17.legal"}, {"week", 0}, {"work_id", nullptr},
+        {"category", "contract_received"}, {"amount", 1000}, {"counterparty", nullptr}, {"memo", "fixture"}});
+    legal["finance"]["balance"] = baseline + 1000;
+    const auto accepted = v4_call(apc::v4::validate_state, Json{{"state", legal}});
+    EXPECT_FALSE(accepted.contains("error")) << accepted.dump();
+}
+
+// #51：INV-14 的合作模式与投资口径必须由 Runtime 断言，而不只靠命令入口守卫。
+TEST(V4FinanceContract, ModeAndInvestmentOwnershipStayConsistent) {
+    const auto started = v4_call(apc::v4::start_work, Json{
+        {"state", v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state")},
+        {"offer_id", "offer_01"}, {"mode", "contract"}}).at("state");
+    auto bad = started;
+    bad["works"][0]["investment"]["percent"] = 30;
+    const auto response = v4_call(apc::v4::validate_state, Json{{"state", bad}});
+    ASSERT_TRUE(response.contains("error")) << response.dump();
+    EXPECT_EQ(response.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(response.at("error").at("message").get<std::string>().find("INV-14 承制项目投资必须为 0"), std::string::npos)
+        << response.at("error").at("message").get<std::string>();
 }
 
 TEST(V4CompanyContract, ReputationLogShapeAndBalancesAreStrictlyValidated) {
@@ -2853,7 +2900,7 @@ TEST(V4CompanyEnding, CashRatioHandlesInt64BoundariesWithoutOverflow) {
     gain["finance"]["opening_funds"] = 1;
     gain["finance"]["balance"] = maximum;
     gain["finance"]["entries"] = Json::array({{{"id", "fixture_native_gain"}, {"week", 0}, {"work_id", nullptr},
-        {"category", "success_reward"}, {"amount", maximum - 1}, {"counterparty", nullptr}, {"memo", "fixture"}}});
+        {"category", "success_reward_received"}, {"amount", maximum - 1}, {"counterparty", nullptr}, {"memo", "fixture"}}});
     const auto gain_result = v4_call(apc::v4::finalize_company, Json{{"state", gain}});
     ASSERT_FALSE(gain_result.contains("error")) << gain_result.dump();
     EXPECT_EQ(gain_result.at("result").at("overall").at("finance"), 20);
@@ -2934,8 +2981,8 @@ TEST(V4CompanyEnding, FinanceLedgerRejectsInt64Overflow) {
     sum_overflow["finance"]["opening_funds"] = 0;
     sum_overflow["finance"]["balance"] = -2;
     sum_overflow["finance"]["entries"] = Json::array({
-        {{"id", "fixture_native_overflow_a"}, {"week", 0}, {"work_id", nullptr}, {"category", "penalty"}, {"amount", maximum}, {"counterparty", nullptr}, {"memo", "fixture"}},
-        {{"id", "fixture_native_overflow_b"}, {"week", 0}, {"work_id", nullptr}, {"category", "penalty"}, {"amount", maximum}, {"counterparty", nullptr}, {"memo", "fixture"}}
+        {{"id", "fixture_native_overflow_a"}, {"week", 0}, {"work_id", nullptr}, {"category", "contract_received"}, {"amount", maximum}, {"counterparty", nullptr}, {"memo", "fixture"}},
+        {{"id", "fixture_native_overflow_b"}, {"week", 0}, {"work_id", nullptr}, {"category", "contract_received"}, {"amount", maximum}, {"counterparty", nullptr}, {"memo", "fixture"}}
     });
     const auto sum_response = v4_call(apc::v4::finalize_company, Json{{"state", sum_overflow}});
     ASSERT_TRUE(sum_response.contains("error"));
@@ -2947,7 +2994,7 @@ TEST(V4CompanyEnding, FinanceLedgerRejectsInt64Overflow) {
     balance_overflow["finance"]["opening_funds"] = maximum;
     balance_overflow["finance"]["balance"] = minimum;
     balance_overflow["finance"]["entries"] = Json::array({
-        {{"id", "fixture_native_balance_overflow"}, {"week", 0}, {"work_id", nullptr}, {"category", "success_reward"}, {"amount", 1}, {"counterparty", nullptr}, {"memo", "fixture"}}
+        {{"id", "fixture_native_balance_overflow"}, {"week", 0}, {"work_id", nullptr}, {"category", "success_reward_received"}, {"amount", 1}, {"counterparty", nullptr}, {"memo", "fixture"}}
     });
     const auto balance_response = v4_call(apc::v4::finalize_company, Json{{"state", balance_overflow}});
     ASSERT_TRUE(balance_response.contains("error"));
@@ -3028,6 +3075,65 @@ Json m3_contention_state(const char* winner) {
     state = v4_ok(apc::v4::assign_staff, {{"state", state}, {"staff_id", "staff_ka"}, {"work_id", first}}).at("state");
     return v4_ok(apc::v4::assign_staff, {{"state", state}, {"staff_id", "staff_ka"}, {"work_id", winner}}).at("state");
 }
+
+// #52 多项目并行/状态隔离：与 docs/fixtures/v4_multi_project_cases.json 的 MP-01…MP-06 同口径，
+// 让 DA §22.5 的遍历序与结项隔离在原生 C++ 核心上也被验证，而不只跑 WASM。
+Json mp_pair_state() {
+    auto state = v4_ok(apc::v4::initialize, {{"seed", 3}}).at("state");
+    state = v4_ok(apc::v4::instantiate_work, {{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_a"}, {"duration_weeks", 26}}).at("state");
+    Json supervisor = Json::object();
+    for (const auto& member : state.at("staff")) {
+        if (member.at("role") == "监督") { supervisor = member; break; }
+    }
+    EXPECT_FALSE(supervisor.empty());
+    supervisor["id"] = "staff_pm";
+    supervisor["name"] = "Spare supervisor";
+    supervisor["assignment_work_id"] = nullptr;
+    supervisor["last_participation"] = nullptr;
+    state.at("staff").push_back(supervisor);
+    state = v4_ok(apc::v4::instantiate_work, {{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_b"}, {"duration_weeks", 26}}).at("state");
+    state = v4_ok(apc::v4::assign_staff, {{"state", state}, {"staff_id", "staff_dir"}, {"work_id", "work_a"}}).at("state");
+    return v4_ok(apc::v4::assign_staff, {{"state", state}, {"staff_id", "staff_anim"}, {"work_id", "work_b"}}).at("state");
+}
+
+// 与 scripts/v4.test.mjs 的 injectedEvent 同形：两个项目挂同一条 event_id。
+Json mp_pending_event(const std::string& work_id) {
+    return Json{
+        {"event_id", "schedule_slip"}, {"name", "作画进度落后"}, {"work_id", work_id},
+        {"triggered_week", 0}, {"expires_week", nullptr}, {"cooldown_weeks", 4},
+        {"once_per_project", false}, {"viewed", false},
+        {"options", Json::array({Json{
+            {"id", "accept"}, {"label", "维持原计划"}, {"kind", "abandon"}, {"risk_hint", ""}, {"cost", 0},
+            {"effects", Json::array({Json{{"scope", "stage"}, {"target", "quality"}, {"stage", "animation"}, {"value", -3}}})}}})}
+    };
+}
+
+// DEC-EVENT-001：只有未查看事件阻塞周推进，查看不等于结清。
+Json mp_view_pending(Json state) {
+    for (const auto& pending : state.at("events").at("pending")) {
+        if (pending.at("viewed").get<bool>()) continue;
+        state = v4_ok(apc::v4::view_event, {{"state", state}, {"work_id", pending.at("work_id")},
+            {"event_id", pending.at("event_id")}}).at("state");
+    }
+    return state;
+}
+
+Json mp_work(const Json& state, const std::string& work_id) {
+    for (const auto& work : state.at("works")) {
+        if (work.at("id").get<std::string>() == work_id) return work;
+    }
+    return nullptr;
+}
+
+// INV-16：现金余额必须等于期初资金加全部流水净额。
+bool mp_cash_identity(const Json& state) {
+    const auto& finance = state.at("finance");
+    std::int64_t ledger = finance.at("opening_funds").get<std::int64_t>();
+    for (const auto& entry : finance.at("entries")) ledger += entry.at("amount").get<std::int64_t>();
+    return finance.at("balance").get<std::int64_t>() == ledger;
+}
 }
 
 TEST(V4M3, SameStaffContentionIsUniqueAndOrderIndependent) {
@@ -3077,6 +3183,117 @@ TEST(V4M3, SameStaffContentionIsUniqueAndOrderIndependent) {
         for (const auto& entry : finance.at("entries")) balance += entry.at("amount").get<std::int64_t>();
         EXPECT_EQ(finance.at("balance"), balance);
     }
+}
+
+TEST(V4MultiProject, WeeklySettlementIsIndependentOfArrayOrder) {
+    const auto base = mp_pair_state();
+    const auto straight = v4_ok(apc::v4::advance_week, {{"state", mp_view_pending(base)}});
+    const auto straight_hash = v4_ok(apc::v4::hash_state, {{"state", straight.at("state")}}).at("hash");
+    const auto by_id = [](const Json& left, const Json& right) {
+        return left.at("id").get<std::string>() < right.at("id").get<std::string>();
+    };
+    for (int mode = 0; mode < 4; ++mode) {
+        SCOPED_TRACE(mode);
+        auto variant_state = base;
+        if (mode == 0) std::reverse(variant_state["works"].begin(), variant_state["works"].end());
+        else if (mode == 1) std::reverse(variant_state["staff"].begin(), variant_state["staff"].end());
+        else if (mode == 2) std::sort(variant_state["works"].begin(), variant_state["works"].end(), by_id);
+        else {
+            std::sort(variant_state["works"].begin(), variant_state["works"].end(), by_id);
+            std::sort(variant_state["staff"].begin(), variant_state["staff"].end(), by_id);
+        }
+        const auto variant = v4_ok(apc::v4::advance_week, {{"state", mp_view_pending(variant_state)}});
+        EXPECT_EQ(variant.at("report"), straight.at("report"));
+        EXPECT_EQ(v4_ok(apc::v4::hash_state, {{"state", variant.at("state")}}).at("hash"), straight_hash);
+    }
+
+    // 并行推进互不串写：两名员工的贡献者集合必须只出现在自己的项目里。
+    const auto settled = straight.at("state");
+    for (const char* work_id : {"work_a", "work_b"}) {
+        SCOPED_TRACE(work_id);
+        const auto work = mp_work(settled, work_id);
+        ASSERT_FALSE(work.is_null());
+        std::int64_t done = 0;
+        for (const auto& item : work.at("common").at("items")) done += item.at("work_done").get<std::int64_t>();
+        for (const auto& episode : work.at("episodes")) {
+            for (const auto& stage : episode.at("stages")) {
+                for (const auto& item : stage.at("items")) done += item.at("work_done").get<std::int64_t>();
+            }
+        }
+        EXPECT_GT(done, 0) << "两个项目都必须真实推进，否则顺序无关断言形同虚设";
+    }
+    for (const char* staff_id : {"staff_dir", "staff_anim"}) {
+        SCOPED_TRACE(staff_id);
+        const std::string expected = std::string(staff_id) == "staff_dir" ? "work_a" : "work_b";
+        std::set<std::string> seen;
+        for (const char* work_id : {"work_a", "work_b"}) {
+            const auto work = mp_work(settled, work_id);
+            ASSERT_FALSE(work.is_null());
+            const auto& items = work.at("common").at("items");
+            for (const auto& item : items) {
+                for (const auto& contributor : item.at("contributors")) {
+                    if (contributor == staff_id) seen.insert(work_id);
+                }
+            }
+            for (const auto& episode : work.at("episodes")) {
+                for (const auto& stage : episode.at("stages")) {
+                    for (const auto& item : stage.at("items")) {
+                        for (const auto& contributor : item.at("contributors")) {
+                            if (contributor == staff_id) seen.insert(work_id);
+                        }
+                    }
+                }
+            }
+        }
+        EXPECT_EQ(seen, std::set<std::string>{expected});
+    }
+    // 周结算不得改写员工归属（DA §22.5）：归属只由玩家命令与立项监督绑定决定。
+    for (const auto& before_member : base.at("staff")) {
+        for (const auto& after_member : settled.at("staff")) {
+            if (after_member.at("id") != before_member.at("id")) continue;
+            EXPECT_EQ(after_member.at("assignment_work_id"), before_member.at("assignment_work_id"))
+                << "员工 " << before_member.at("id").get<std::string>() << " 的归属被周结算改写";
+        }
+    }
+    EXPECT_TRUE(mp_cash_identity(settled));
+}
+
+TEST(V4MultiProject, SettlementIsolationKeepsOtherProjectsAndPendingEvents) {
+    auto state = mp_pair_state();
+    state["events"]["pending"].push_back(mp_pending_event("work_a"));
+    state["events"]["pending"].push_back(mp_pending_event("work_b"));
+
+    // DEC-EVENT-001 + DA §22.2：本项目的待处理事件阻塞结项，且失败不回传被改写的状态。
+    const auto blocked = v4_call(apc::v4::abort_work, {{"state", state}, {"work_id", "work_a"}});
+    ASSERT_TRUE(blocked.contains("error")) << blocked.dump();
+    EXPECT_EQ(blocked.at("error").at("code"), "INVALID_PHASE");
+    EXPECT_NE(blocked.at("error").at("message").get<std::string>().find("该项目仍有待处理事件"), std::string::npos);
+    EXPECT_FALSE(blocked.contains("state")) << "预检失败必须整笔回滚，不得返回半结算状态";
+
+    // 按 (work_id,event_id) 结清只清本项目，同 event_id 的别项目事件必须保留。
+    state = v4_ok(apc::v4::resolve_event, {{"state", state}, {"work_id", "work_a"},
+        {"event_id", "schedule_slip"}, {"option_id", "accept"}}).at("state");
+    ASSERT_EQ(state.at("events").at("pending").size(), 1U);
+    EXPECT_EQ(state.at("events").at("pending").at(0).at("work_id"), "work_b");
+
+    const auto before = state;
+    state = v4_ok(apc::v4::abort_work, {{"state", state}, {"work_id", "work_a"}}).at("state");
+
+    EXPECT_TRUE(mp_work(state, "work_a").is_null());
+    ASSERT_FALSE(mp_work(state, "work_b").is_null());
+    EXPECT_EQ(mp_work(state, "work_b"), mp_work(before, "work_b"));
+    EXPECT_EQ(state.at("works").size(), 1U);
+    EXPECT_EQ(state.at("archive").at("works").size(), 1U);
+    bool director_released = false;
+    for (const auto& member : state.at("staff")) {
+        if (member.at("id") != "staff_dir") continue;
+        director_released = member.at("assignment_work_id").is_null();
+    }
+    EXPECT_TRUE(director_released);
+    // 别项目事件在结项后仍完整保留，不被静默丢弃。
+    ASSERT_EQ(state.at("events").at("pending").size(), 1U);
+    EXPECT_EQ(state.at("events").at("pending").at(0).at("work_id"), "work_b");
+    EXPECT_TRUE(mp_cash_identity(state));
 }
 
 TEST(V4StaffFlow, PreviewNextWeekIsReadOnlyAndMatchesSettlement) {

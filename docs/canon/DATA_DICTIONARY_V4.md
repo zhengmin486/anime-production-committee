@@ -210,23 +210,43 @@ GameState {
 
 **周回执 `report.funds.costs` 口径**：固定五桶 `{salary, temporary, operations, production, overtime}`；前四桶与账本类目一一对应——核心员工周薪进 `salary`，项目临时员工周薪进 `temporary`，不再把临时工资并进 `salary`；第五桶 `overtime` 是 #147 加班开关带来的制作费加成 [PLACEHOLDER]（同走 `production` 账本类目，仅供回拆展示）。刚性预检用的合计数是五桶之和；`delta` 仍取余额差，因此与五桶之和的差额只能来自结算、事件等非刚性收支。
 
-### 3.7 `LedgerEntry.id` 与 `category` 约定
+### 3.7 `LedgerEntry.id` 与 `category` 约定（记账命令责任矩阵）
 
-| 来源 | id 模式 | category | work_id | memo |
-| --- | --- | --- | --- | --- |
-| 周薪 | `w{week}.salary.{staff_id}` | `salary` | null | 员工名 |
-| 签约费（hire_core） | `w{week}.salary.{staff_id}.signing` | `salary` | null | signing_fee |
-| 公司运营 | `w{week}.operations` | `operations` | null | 公司运营 |
-| 设施付费升级 | `w{week}.operations.facility_expansion.lv{next_level}` | `operations` | null | facility_expansion |
-| Scout 费用 | `w{week}.operations.scout` | `operations` | null | scout |
-| 项目制作 | `w{week}.production.{work_id}` | `production` | work_id | 强度值 |
-| 定金锁定（lock_offer） | `w{week}.production.{offer_id}.deposit` | `production` | null | 定金锁定（到期不退） |
-| 事件选项 `cost` | `w{week}.event.{event_id}.{work_id}` | `events` | work_id | 事件 id |
-| 事件 `funds` 效果 | `w{week}.event.{event_id}.{work_id}.e{effectIndex}` | `events` | work_id | 事件 id |
+机器可读版本见 `docs/fixtures/v4-contract-shape.json` 的 `ledger.bookings`，由 `npm run audit:v4` 逐条断言（id 模式、类目、现金方向、归因所有权，以及冻结集合与 `runtime.cpp` 的 `kLedgerCategories`/`kInflowCategories` 一致）。下表 `work_id` 列即 fixture 的 `attribution` 字段：`work_id` = `work`（必须归因项目）、`null` = `null`（必须留在公司级）、`归属项目或 null` = `nullable`。审计同时要求闭环里至少各出现一条 `work` 与 `null` 流水，避免断言空转。
+
+| 来源命令 | id 模式 | category | 方向 | work_id | memo |
+| --- | --- | --- | --- | --- | --- |
+| `start_work` 契约金 | `w{week}.contract.{work_id}` | `contract_received` | 流入 | work_id | offer_id |
+| `start_work` 投资款（抵扣定金后的差额） | `w{week}.investment.{work_id}` | `investment_paid` | 流出 | work_id | offer_id |
+| `abort_work` 未完成退款 | `w{week}.refund.{work_id}` | `contract_refund` | 流入 | work_id | abort refund for incomplete work |
+| 交付结算 BD 公司所得 | `w{week}.bd.{work_id}` | `commercial_share_received` | 流入 | work_id | bd_dvd (company 50% share) |
+| 交付结算委员会净池份额 | `w{week}.commercial.{work_id}` | `commercial_share_received` | 流入 | work_id | committee net pool share |
+| 交付结算承制成功奖励 | `w{week}.reward.{work_id}` | `success_reward_received` | 流入 | work_id | contract success reward |
+| 交付/中止扣罚 | `w{week}.penalty.{work_id}` | `penalty` | 流出 | work_id | abort/forced/plain penalty |
+| 交付结算固定前置成本实付 | `w{week}.distribution.{work_id}.prelaunch` | `distribution` | 流出 | work_id | fixed prelaunch cost |
+| `buy_tv_service` | `w{week}.tv_service.{work_id}` | `distribution` | 流出 | work_id | tv_service |
+| 核心员工周薪 | `w{week}.salary.{staff_id}` | `salary` | 流出 | 归属项目或 null | staff_id |
+| 核心签约费（`hire_core`） | `w{week}.salary.{staff_id}.signing` | `salary` | 流出 | null | signing_fee |
+| 临时员工周薪 | `w{week}.temporary.{staff_id}.salary` | `temporary` | 流出 | 签约项目 | staff_id |
+| 临时签约费（`hire_temporary`） | `w{week}.temporary.{staff_id}.signing` | `temporary` | 流出 | 签约项目 | signing_fee |
+| 公司运营 | `w{week}.operations` | `operations` | 流出 | null | 公司运营 |
+| 设施付费升级 | `w{week}.operations.facility_expansion.lv{level}` | `operations` | 流出 | null | facility_expansion |
+| Scout 费用 | `w{week}.operations.scout` | `operations` | 流出 | null | scout |
+| 项目制作费 | `w{week}.production.{work_id}` | `production` | 流出 | work_id | 强度值 |
+| 加班补贴 | `w{week}.production.{work_id}.overtime` | `production` | 流出 | work_id | 加班补贴 [PLACEHOLDER #147] |
+| 定金锁定（`lock_offer`） | `w{week}.production.{offer_id}.deposit` | `production` | 流出 | null | 定金锁定（到期不退） |
+| 延播费（`request_extension`） | `w{week}.extension.{work_id}` | `production` | 流出 | work_id | extension |
+| 外包预付（`sign_outsourcing`） | `w{week}.outsourcing.{contract_id}` | `outsourcing` | 流出 | work_id | outsourcing_prepaid |
+| 事件选项 `cost` | `w{week}.event.{event_id}.{work_id}` | `events` | 流出 | work_id | 事件 id |
+| 事件 `funds` 效果 | `w{week}.event.{event_id}.{work_id}.e{index}` | `events` | 流出 | work_id | 事件 id |
 
 - 同一命令内所有 id 全局唯一（INV-02，`claim_id`）。
 - 路径段用单数 `event`，category 用复数 `events`，登记 D-08。
-- DA §7.5 冻结 14 个当前 category；当前 v4 已产出 `salary/operations/production/temporary/events/contract_received/investment_paid/commercial_share_received/success_reward_received/penalty/distribution`。临时员工签约费与周薪走 `temporary` 并通过 `work_id` 归因合同项目，不复用核心 `salary`。BD 公司所得与委员会净池份额均记 `commercial_share_received`，靠 `memo` 区分。
+- DA §7.5 冻结 **15** 个当前 category：4 个流入（`contract_received`/`contract_refund`/`commercial_share_received`/`success_reward_received`）+ 11 个流出。INV-17 断言每条流水的类目落在这 15 个内，且符号与方向一致（流入 `amount>0`、流出 `amount<0`）；`financing_in`/`loan_repayment`/`loan_interest` 属未来机制候选，出现即拒绝。
+- 当前 v4 实际产出 13 个类目；`extension` 与 `development` 已冻结但尚无产出：延播费走 id `w{week}.extension.{work_id}` 但 category 记 `production`（为保持周回执 `report.funds.costs` 的五桶口径，见 §3.6），改记 `extension` 需要同时调整回执分桶、Archive `costs` 归因与 TS 读模型，属 #51 提交 zm 的待裁决项；`development` 只在 Archive `costs` 允许类目中占位，当前无记账命令。
+- 临时员工签约费与周薪走 `temporary` 并通过 `work_id` 归因合同项目，不复用核心 `salary`。BD 公司所得与委员会净池份额均记 `commercial_share_received`，靠 id 段 `bd`/`commercial` 与 `memo` 区分。
+- 事件正向现金收入无冻结类目：内容目录校验拒绝 `funds>0`（`event.cpp`），运行时也只对 `funds<0` 记账，因此不存在无流水的现金增加（INV-16）。事件收入若要做成玩法，须先定类目与归属，属 #51 待裁决项。
+- `contract_refund` 的符号在冻结文档内自相矛盾：DA §7.5 把它列为流入（`amount>0`），同一节的符号约定又写「`finance_summary.profit` = 该项目全部 entry 之和」，而 M0 §Archive 与 DA §7.6 把 profit 冻结为 `contract_received − contract_refund + …`。运行时按后一种公式实现，因此退款发生时 `Σ(work_id 流水) − profit = 2 × contract_refund`，两视图不可能同时成立（FN-07 实测差 85,131,782）。这属于经济结算语义变更，不在 #51 的可逆决策范围内，登记为 T4 待裁决项；在此之前 `docs/fixtures/v4_finance_cases.json` FN-07 与真实 WASM 测试同时锁定两条公式，任何一种口径被单方面改动都会破坏断言。
 - 定金锁定与签约抵扣必须继续使用 `investment_paid` 与 `contract_received` 两笔立项账，`deposit_paid` 只是 Market 对账快照，不是第二本账。定金在 `lock_offer` 时以 `production` 流水一次性入账；锁定期内 `start_work` 的 `investment_paid` 流水按抵扣后差额入账，不重复计支出、不新增退款流水。
 
 ### 3.8 `EventState`
@@ -657,9 +677,12 @@ npm run test:v4 && npm run audit:v4
 5. **初始化形状**：锁定初始化时各聚合的实际形状；`suppliers/partners/market.slots` 非空，`contracts/committees/finance.entries` 为空。
 6. **字段分类**：`reserved_fields` 必须存在；`historical_fields` 不得进入 V4；`contract_required_missing` 与 `future_contract` 不得悄悄实现。
 7. **当前行为**：reserved 默认值、非空 loans、crisis、非默认 solvency 子字段、负余额、未来融资类目与 `arrange_financing` 边界。
-8. **账本**：产出类目、冻结类目、id 前缀与 INV-02 唯一性。
-9. **源码口径**：INV 标签与错误码登记。
-10. **资金预检路径**：`report.mode="bankrupt"`、非负 `report.gap`、无流水/扣款/周推进、公司进入 bankrupt 终局。
+8. **账本**：产出类目、冻结类目、INV-02 唯一性，以及 §3.7 记账命令责任矩阵——闭环内每条流水的 id 必须匹配矩阵中的某个模式、类目与现金方向逐条一致；`kLedgerCategories`/`kInflowCategories` 与 fixture 的冻结集合逐项相等；已冻结但无产出的类目若被产出即红。
+9. **手算对账**：`npm run test:v4` 内的 `docs/fixtures/v4_finance_cases.json` 用例逐笔复现立项、委员会出资、定金抵扣、延播费、周结算五桶、中止违约金/退款与交付奖励的期望金额与余额。
+10. **多项目场景表**：`docs/fixtures/v4_multi_project_cases.json` 由同一测试用真实 WASM 复现 MP-01…MP-06，覆盖归属唯一性、并行贡献集合、五种数组顺序的周回执与哈希一致、结项后别项目零扰动，以及待处理事件只阻塞本项目结项；断言口径见领域架构 §22.5。
+11. **fixture 自洽性**：两张场景表的 op、变体、断言键必须都有实现，权威引用的 `§章节` 与 `INV/DEC` 编号必须在 DOMAIN_ARCHITECTURE、M0、DECISION_LOG 中真实存在（由 `npm run audit:v4` 校验）。
+12. **源码口径**：INV 标签与错误码登记。
+13. **资金预检路径**：`report.mode="bankrupt"`、非负 `report.gap`、无流水/扣款/周推进、公司进入 bankrupt 终局。
 
 审计失败必须指出字段、文件或命令以及原因。不得通过删除 reserved fields、恢复 22/23 条基线或放宽危机边界来消除真实冲突。
 

@@ -1,0 +1,217 @@
+{
+  "description": "#52 多项目并行、周结算与状态隔离的场景声明表。期望值全部来自 docs/canon/DOMAIN_ARCHITECTURE.md 的所有权矩阵、生命周期处置与八阶段结算，由 scripts/v4.test.mjs 用真实 v4 WASM 逐步复现；本文件只声明场景与断言，不重复实现规则。",
+  "authority": {
+    "issue": "#52 [工程契约][Multi-Project] 多项目并行、周结算与状态隔离契约",
+    "rules": [
+      "docs/canon/DOMAIN_ARCHITECTURE.md §6.1 所有权矩阵",
+      "docs/canon/DOMAIN_ARCHITECTURE.md §6.2 项目生命周期与结算后处置",
+      "docs/canon/DOMAIN_ARCHITECTURE.md §11.2 坐标式无状态随机",
+      "docs/canon/DOMAIN_ARCHITECTURE.md §22.1 八阶段正常结算",
+      "docs/canon/DOMAIN_ARCHITECTURE.md §22.2 预检失败与事务提交",
+      "docs/canon/DOMAIN_ARCHITECTURE.md §22.5 多项目遍历与顺序无关性",
+      "docs/canon/M0_CONTRACT_FREEZE.md INV-09/INV-10/INV-11/INV-16/INV-25"
+    ]
+  },
+  "primitives": {
+    "blueprint": {
+      "test_tiny": "scripts/v4.test.mjs 的手算蓝图（7 个工作项，含 1 个 is_gate 母版项）"
+    },
+    "injected_event": {
+      "schedule_slip": "测试内置的注入事件，option accept 为无成本放弃"
+    },
+    "ops": {
+      "instantiate_work": "立项（无契约的空项目，用于状态形状与隔离断言）；INV-27 会消耗一名在岗且未归属的监督并自动写入其归属，因此每个新项目前需要先 add_idle_supervisor",
+      "add_idle_supervisor": "补一名在岗但无项目归属的监督（可选 staff_id，默认 staff_pm），覆盖公司级人员结算分支",
+      "assign_staff": "玩家命令：设置员工唯一归属",
+      "advance_week": "整周结算（times 次）；驱动在每次结算前查看未读 pending 事件以解除 INV-09 的硬阻塞，但不结清事件",
+      "complete_work": "把工作项按质量伪造到已完成（等价于跑满工期，避免 fixture 依赖长循环）",
+      "deliver_work": "交付结算（同样先查看未读事件，保证 pending 不被事件阻塞）",
+      "abort_work": "中止结算（同样先查看未读事件）",
+      "inject_event": "向 state.events.pending 追加一条归属指定项目的事件",
+      "resolve_event": "按 (work_id,event_id,option_id) 结清指定项目的指定事件",
+      "blocked_settlement": "以 call 方式发起被契约拒绝的结项命令，断言错误码与说明，并断言核心没有回传被改写的状态（DA §22.2 整笔回滚）",
+      "snapshot": "深拷贝当前状态，键名供 unchanged_work 对照",
+      "variants": "对同一状态生成数组顺序变体后重复后续步骤，用于顺序无关性断言"
+    }
+  },
+  "variants": {
+    "as_is": "保持命令产生顺序",
+    "works_reverse": "state.works 数组反转",
+    "staff_reverse": "state.staff 数组反转",
+    "works_sorted": "state.works 按 id 字典序",
+    "staff_sorted": "state.staff 按 id 字典序"
+  },
+  "notes": [
+    "salary/temporary 的现金归因是 nullable（闲置员工工资留在公司级，DEC-ECON-001），因此不写进 project_scoped 白名单。",
+    "instantiate_work 立项的项目没有契约金与委员会，只验证状态形状、产能归属与引用清理；带契约的财务口径见 docs/fixtures/v4_finance_cases.json。",
+    "MP-02 的 staff_assignment 是在一次整周结算之后断言的：归属只由玩家命令与立项监督绑定（INV-27）决定，周结算不得改写 assignment_work_id（DA §22.5）。",
+    "监督绑定发生在立项而非周结算：备用监督一旦立项即被绑到该项目，因此并行项目再多也不存在“结算把闲置员工拖进别的项目”的口径。"
+  ],
+  "cases": [
+    {
+      "id": "MP-01",
+      "title": "两项目并行：归属、产能与贡献集合互不串写",
+      "seed": 3,
+      "setup": [
+        { "op": "instantiate_work", "work_id": "work_a", "duration_weeks": 26 },
+        { "op": "assign_staff", "staff_id": "staff_dir", "work_id": "work_a" },
+        { "op": "add_idle_supervisor" },
+        { "op": "instantiate_work", "work_id": "work_b", "duration_weeks": 26 },
+        { "op": "assign_staff", "staff_id": "staff_anim", "work_id": "work_b" }
+      ],
+      "run": [
+        { "op": "advance_week", "times": 2 }
+      ],
+      "expect": {
+        "active_works": ["work_a", "work_b"],
+        "advanced_works": ["work_a", "work_b"],
+        "staff_assignment": { "staff_dir": "work_a", "staff_anim": "work_b" },
+        "disjoint_contributors": true,
+        "company_scoped_only": ["operations"],
+        "project_scoped": { "production": ["work_a", "work_b"] },
+        "finance_identity": true,
+        "no_dangling_references": true
+      }
+    },
+    {
+      "id": "MP-02",
+      "title": "遍历顺序无关：五种数组顺序下的周回执与状态哈希完全一致",
+      "seed": 3,
+      "setup": [
+        { "op": "instantiate_work", "work_id": "work_a", "duration_weeks": 26 },
+        { "op": "add_idle_supervisor" },
+        { "op": "instantiate_work", "work_id": "work_b", "duration_weeks": 26 },
+        { "op": "assign_staff", "staff_id": "staff_dir", "work_id": "work_a" },
+        { "op": "assign_staff", "staff_id": "staff_ka", "work_id": "work_b" },
+        { "op": "assign_staff", "staff_id": "staff_anim", "work_id": "work_b" }
+      ],
+      "run": [
+        { "op": "variants", "list": ["as_is", "works_reverse", "staff_reverse", "works_sorted", "staff_sorted"] },
+        { "op": "advance_week", "times": 1 }
+      ],
+      "expect": {
+        "order_independent": { "reports_equal": true, "state_hash_equal": true },
+        "staff_assignment": { "staff_dir": "work_a", "staff_ka": "work_b", "staff_anim": "work_b", "staff_pm": "work_b" },
+        "finance_identity": true
+      }
+    },
+    {
+      "id": "MP-03",
+      "title": "员工唯一归属：改派是移动而非共享，原项目不再出现该贡献者",
+      "seed": 3,
+      "setup": [
+        { "op": "instantiate_work", "work_id": "work_a", "duration_weeks": 26 },
+        { "op": "add_idle_supervisor" },
+        { "op": "instantiate_work", "work_id": "work_b", "duration_weeks": 26 },
+        { "op": "assign_staff", "staff_id": "staff_ka", "work_id": "work_a" },
+        { "op": "assign_staff", "staff_id": "staff_pm", "work_id": "work_b" }
+      ],
+      "run": [
+        { "op": "assign_staff", "staff_id": "staff_ka", "work_id": "work_b" },
+        { "op": "advance_week", "times": 2 }
+      ],
+      "expect": {
+        "staff_assignment": { "staff_ka": "work_b", "staff_pm": "work_b" },
+        "advanced_works": ["work_b"],
+        "contributors_absent": { "work_a": ["staff_ka", "staff_pm"] },
+        "disjoint_contributors": true,
+        "finance_identity": true,
+        "no_dangling_references": true
+      }
+    },
+    {
+      "id": "MP-04",
+      "title": "三项目并行：公司级支出仍只有 operations 一条口径",
+      "seed": 3,
+      "setup": [
+        { "op": "instantiate_work", "work_id": "work_a", "duration_weeks": 26 },
+        { "op": "add_idle_supervisor" },
+        { "op": "instantiate_work", "work_id": "work_b", "duration_weeks": 26 },
+        { "op": "add_idle_supervisor", "staff_id": "staff_pm2" },
+        { "op": "instantiate_work", "work_id": "work_c", "duration_weeks": 26 },
+        { "op": "assign_staff", "staff_id": "staff_dir", "work_id": "work_a" },
+        { "op": "assign_staff", "staff_id": "staff_ka", "work_id": "work_b" },
+        { "op": "assign_staff", "staff_id": "staff_anim", "work_id": "work_c" }
+      ],
+      "run": [
+        { "op": "advance_week", "times": 1 }
+      ],
+      "expect": {
+        "active_works": ["work_a", "work_b", "work_c"],
+        "advanced_works": ["work_a", "work_b", "work_c"],
+        "disjoint_contributors": true,
+        "company_scoped_only": ["operations"],
+        "project_scoped": { "production": ["work_a", "work_b", "work_c"] },
+        "finance_identity": true,
+        "no_dangling_references": true
+      }
+    },
+    {
+      "id": "MP-05",
+      "title": "交付一个项目：活动集合与归属被清理，另一项目零扰动",
+      "seed": 3,
+      "setup": [
+        { "op": "instantiate_work", "work_id": "work_a", "duration_weeks": 26 },
+        { "op": "assign_staff", "staff_id": "staff_dir", "work_id": "work_a" },
+        { "op": "add_idle_supervisor" },
+        { "op": "instantiate_work", "work_id": "work_b", "duration_weeks": 26 },
+        { "op": "assign_staff", "staff_id": "staff_anim", "work_id": "work_b" },
+        { "op": "advance_week", "times": 1 },
+        { "op": "snapshot", "as": "pre" },
+        { "op": "complete_work", "work_id": "work_a", "quality": 70 }
+      ],
+      "run": [
+        { "op": "deliver_work", "work_id": "work_a" }
+      ],
+      "expect": {
+        "active_works": ["work_b"],
+        "archive_works": 1,
+        "staff_assignment": { "staff_dir": null },
+        "unchanged_work": { "snapshot": "pre", "work_id": "work_b" },
+        "no_dangling_references": true,
+        "finance_identity": true
+      }
+    },
+    {
+      "id": "MP-06",
+      "title": "跨项目事件独立：待处理事件只阻塞本项目结项，别项目事件与进度零扰动",
+      "seed": 3,
+      "setup": [
+        { "op": "instantiate_work", "work_id": "work_a", "duration_weeks": 26 },
+        { "op": "assign_staff", "staff_id": "staff_dir", "work_id": "work_a" },
+        { "op": "add_idle_supervisor" },
+        { "op": "instantiate_work", "work_id": "work_b", "duration_weeks": 26 },
+        { "op": "assign_staff", "staff_id": "staff_anim", "work_id": "work_b" },
+        { "op": "inject_event", "work_id": "work_a" },
+        { "op": "inject_event", "work_id": "work_b" },
+        { "op": "snapshot", "as": "pre" }
+      ],
+      "run": [
+        {
+          "op": "blocked_settlement",
+          "command": "abort_work",
+          "work_id": "work_a",
+          "error_code": "INVALID_PHASE",
+          "error_contains": "该项目仍有待处理事件"
+        },
+        { "op": "resolve_event", "work_id": "work_a", "event_id": "schedule_slip", "option_id": "accept" },
+        { "op": "abort_work", "work_id": "work_a" }
+      ],
+      "expect": {
+        "active_works": ["work_b"],
+        "archive_works": 1,
+        "pending_events_works": ["work_b"],
+        "pending_event_ids": { "work_b": ["schedule_slip"] },
+        "staff_assignment": { "staff_dir": null },
+        "unchanged_work": { "snapshot": "pre", "work_id": "work_b" },
+        "no_dangling_references": true,
+        "finance_identity": true
+      }
+    }
+  ],
+  "not_covered": [
+    "供应商共享产能与外包失败原子性：由 scripts/v4.test.mjs 的 Vendor 用例覆盖，需要真实供应商目录，不进本声明表。",
+    "委员会跨项目分账：属 #6 与 #51 范围。",
+    "520 周长期并行：受 M7 停止线约束，本轮不执行。"
+  ]
+}
