@@ -199,7 +199,7 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
           <div><dt>外包策略</dt><dd>{outsourceNames[project.plan.outsource]}（核心已按策略自动签外包：补足缺口产能，同时产生合同费用并占用供应商周产能）</dd></div>
           <div><dt>加班</dt><dd>{rushNames[project.plan.rush]}（核心已生效：提升本周团队产能，同时增加制作费与产出员工疲劳）</dd></div>
         </dl>
-        <p className="proto-footnote">计划变更调用核心 set_work_plan；失败时不会采用界面选择。外包与加班已由核心明确标记为仅保存。</p>
+        <p className="proto-footnote">计划变更调用核心 set_work_plan；失败时不会采用界面选择。外包与加班均在周结算中实际生效：外包产生合同费用并占用供应商周产能，加班提升产能、增加制作费与疲劳。</p>
       </Panel>
 
       <section className="proto-focus-target" data-work-focus="resources" tabIndex={-1} aria-label="资源占用定位">
