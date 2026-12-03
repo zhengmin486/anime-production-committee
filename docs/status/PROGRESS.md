@@ -55,6 +55,14 @@ superseded_by: []
 - CI（PR #202，merge commit `5996f92` = `f807eb8` 合入 `3b79773`）与本机一致：`test-and-simulate`、事件内容校验、招聘 Oracle 测试 pass；`v4 契约测试（WASM）` 报 `# tests 313 / # pass 306 / # fail 7`，7 条即 `not ok 225/226/227/229/256/257/258` 招聘池既有漂移，本批 4 条用例 `ok 310~313` 全绿；`市场规则 Oracle 与契约用例` 在 `validate:market` 27 条全 PASS 后挂于 `validate:opportunities`（`scripts/lib/opportunity-oracle.mjs:2` 导入 main 未导出的 `reputationTier`，main 同一步骤同样红）；`文档结构与链接` 为上述 #186 两份文档的 3 条既有违规。main 侧对照：`v4 contract tests` 在 `3b79773` 的推送运行里是 `not ok 1 - scripts/v4.test.mjs / # tests 1 / # fail 1`（套件无法加载），`docs check` 同样失败。`d9b747e` 的重跑仍是同样 3 项红（`v4 契约测试（WASM）`、`市场规则 Oracle 与契约用例`、`文档结构与链接`）/ 3 项绿，确认与那条 docs-only 提交无关；三条红已按上一节修复并转为本 PR 绿灯，合并前以新一轮 CI 为准。
 - 议题 #6 已按"分支 + PR + 议题评论"交付：<https://github.com/zhengmin486/anime-production-committee/issues/6#issuecomment-7356648170>（含 A/R1、B/R1 实现要点、竞品坐标域与企划域不相交论证、门槛轴由 relationship 改公司声望的实测依据、真实验证结果与第④类残留裁决包）。
 
+## 原生 C++ 测试夹具修正与 CI 接入（2026-12-03）
+
+- 修复长期红色的 3 条 native 用例：`V4CommercialRecords.TimelineUsesArchiveOrderAndExcludesSuccessRewardFromCompanyRevenue`、`V4CommercialRecords.RejectsMalformedArchiveAndAtomicOverflow`、`V4ArchiveTeamSnapshot.AcceptsLegacyShapeAndRejectsMalformedDetails`。
+- 根因是夹具自身不自洽：它们把真实交付产生的 Archive 记录搬进 `v4_empty_ended()`，而该状态没有对应的 Finance 发行成本流水；INV-22 要求 `archive.works[].costs.distribution` 与流水逐笔对应并校验 M4 分账/渠道形状，因此拒绝读取。运行时校验本身没有问题。
+- 改法：投影与快照类用例改为用真实交付/中止 + `end_company` 构造状态；需要多条归档时用 `v4_clone_archive_record` 连同发行成本流水一起克隆并同步余额；溢出用例改用自洽的「bd 渠道 + 合同模式」记录推到 int64 上限，保持 `costs.distribution` 与账本一致。
+- 结果：`npm run test:native` **124/124** 通过（修正前 121/124）。
+- 新增 `.github/workflows/native-tests.yml`（Ubuntu + g++ + Ninja），把这套原生用例接入 CI。此前 CI 只跑 WASM 契约，原生套件无人执行，夹具与新增 INV-22 校验脱节后长期未被发现。
+
 ## 默认工作台与原型差异审查（issue #170，2026-12-03）
 
 - 审查报告 `docs/reviews/WORKBENCH_PROTOTYPE_DIFF_2026-12-03.md` 完成默认 V4 工作台与原型逐面差异对照，基线 `main@af50a37`，只做反馈可见性与读模型衔接。
