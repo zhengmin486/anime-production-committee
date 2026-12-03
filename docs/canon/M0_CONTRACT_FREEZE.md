@@ -189,7 +189,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 
 **通用幂等性**：命令不保证幂等；重复提交同一命令按新一次业务动作校验（例如重复 `deliver_work` 因项目已 settled 而失败）。
 
-**内部只读工具**：`validate_state({state})` 不属于上述 27 条玩家命令；它严格解码存档并校验不变量，成功返回 `{valid: true}`，失败返回既有错误信封，不修改状态或产生经营效果。
+**内部只读工具**：`validate_state({state})` 不属于上述 28 条玩家命令；它严格解码存档并校验不变量，成功返回 `{valid: true}`，失败返回既有错误信封，不修改状态或产生经营效果。
 
 ---
 

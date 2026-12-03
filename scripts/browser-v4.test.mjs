@@ -291,6 +291,20 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
     await page.getByRole('button', { name: /^制作与外包/ }).click()
     assert.equal(await page.locator('.v4-work-tabs [role="tab"]').count(), 2)
 
+    // #171 §10.3 界面闭环：真实 WASM 下勾选「专项打磨」提交 set_work_plan，存档回读 plan.polish。
+    // 勾选框是核心回执驱动的受控状态，点击后需等命令返回，故用 click 而非 check 的即时状态断言。
+    await page.getByRole('tab', { name: /星海邮差/ }).click()
+    const polishBox = page.getByRole('checkbox', { name: '专项打磨' }).first()
+    await polishBox.click()
+    await page.getByTestId('plan-polish-note').waitFor()
+    const polished = await save(page)
+    assert.equal(polished.state.works.find((work) => work.id === 'work_01')?.plan?.polish, true)
+    assert.notEqual(polished.state.works.find((work) => work.id === 'work_01')?.plan?.auto_flow, false)
+    await page.screenshot({ path: resolve(screenshots, 'v4-polish-plan-desktop.png'), fullPage: true })
+    await polishBox.click()
+    const reverted = await save(page)
+    assert.notEqual(reverted.state.works.find((work) => work.id === 'work_01')?.plan?.polish, true)
+
     await settleClosing(page)
     await page.getByRole('button', { name: '委员会与 Archive', exact: true }).click()
     assert.equal(await page.locator('.v4-archive-card').count(), 2)

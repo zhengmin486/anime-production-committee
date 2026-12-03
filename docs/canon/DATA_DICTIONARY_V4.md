@@ -443,7 +443,7 @@ Offer 矩阵字段：tier, matrix_cell, blueprint_id, episode_count, workload_sc
 
 ## 4. 命令矩阵
 
-M0 §5 冻结 **28 条命令**。核心实际导出 **37 个绑定入口**：28 个 §5 命令均已接入、3 个测试/内部别名、6 个状态/内容工具（含 `commercial_records`、`preview_next_week` 只读查询与 `validate_state` 存档校验）。临时员工由 §3.12 的根 `state.temporary_candidates` 提供正常候选来源，不再使用 pool 内固定用工卡。文档命令数与实现覆盖度必须分开，不能继续使用旧的 22/23 条基线；只读查询与存档校验不得计入 §5 玩家命令面。
+M0 §5 冻结 **28 条命令**。核心实际导出 **38 个绑定入口**：28 个 §5 命令均已接入、3 个测试/内部别名、6 个状态/内容工具（含 `commercial_records`、`preview_next_week` 只读查询与 `validate_state` 存档校验）、1 个 §14.5 命令面向后兼容增量 `package_episode`（非 §5 编号玩家命令）。临时员工由 §3.12 的根 `state.temporary_candidates` 提供正常候选来源，不再使用 pool 内固定用工卡。文档命令数与实现覆盖度必须分开，不能继续使用旧的 22/23 条基线；只读查询与存档校验不得计入 §5 玩家命令面。
 
 | # | 命令 | 入口 | 输入（实测必填） | 主要错误码（实测） | 回执（实测） | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -509,7 +509,7 @@ M0 §5 的 28 条命令均已有入口。`NOT_IMPLEMENTED` 不再用于非整除
 
 ### 4.5 `validate_state`
 
-`{state}`：只读校验工具，不属于 §5 的 27 条玩家命令。先按存档结构严格 `decode_state`，再执行 `validate` 不变量校验；成功返回 `{valid: true}`，结构/类型错误返回 `INVALID_INPUT`，不变量错误返回 `INVALID_STATE`。不修改输入状态，不返回新状态，不推进周次，不产生经营效果。
+`{state}`：只读校验工具，不属于 §5 的 28 条玩家命令。先按存档结构严格 `decode_state`，再执行 `validate` 不变量校验；成功返回 `{valid: true}`，结构/类型错误返回 `INVALID_INPUT`，不变量错误返回 `INVALID_STATE`。不修改输入状态，不返回新状态，不推进周次，不产生经营效果。
 
 ---
 
