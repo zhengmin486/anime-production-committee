@@ -63,7 +63,7 @@ superseded_by: []
 
 ## 闸门结果
 
-基线 = `origin/main@28c33ab`（含 #231/#232/#233 等主线更新）。
+基线 = `origin/main@28c33ab`（含 #231/#232/#233 等主线更新）。本批次随后已合并 `origin/main@3c8b627`（#238 决策登记、#241 M7 前置体系核对、#243 路径修正，均为文档改动），合并后重跑文档与契约审计闸门通过。
 
 | 闸门 | 命令 | 结果 |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ superseded_by: []
 | C++ 原生 | `npm run test:native` | **151/151 通过** |
 | 契约形状审计 | `npm run audit:v4` | 通过（80 形状、30 回执、28 命令、M7 场景命令 10 条、26/31 不变式有断言） |
 | 类型检查 | `npm run typecheck` | 通过 |
-| 文档闸门 | `python scripts/check_docs.py` | 通过（129→130 篇 / 3 ADR / 33 canonical） |
+| 文档闸门 | `python scripts/check_docs.py` | 通过（合并 `origin/main@3c8b627` 后 131 篇 / 3 ADR / 33 canonical） |
 | M7 场景输入包 | `node --test scripts/m7-scenarios.test.mjs` | **9/9 通过**（未启动 520 周正式运行） |
 | Web 单测 | `npm run test:unit` | **459/459**：含新增 `saveGameV4.wasm.test.ts` 7 例、`V4Workbench.test.tsx` 35 例，以及修复 H 后转绿的 `PrototypeApp.test.tsx` 19 例 |
 | v4 浏览器端到端 | `npm run test:browser:v4` | **8/8 通过**（Chromium） |
@@ -94,5 +94,6 @@ superseded_by: []
 - §7.3 的 5 条模拟标准**未在本议题评估**：M7 停止线仍然有效，场景输入包、12 条固定 seed 运行登记、指标口径与运行前 `M7_TEMP` 区间见 [M7_SCENARIO_INPUT_PREP_2026-12-03.md](M7_SCENARIO_INPUT_PREP_2026-12-03.md)；正式 520 周运行需显式设置 `APC_M7_FULL_RUN=1` 才放行，未据此调参。
 - 续作继承的**数值标定**全部留给 M7：分档阈值 300/550/750/900‰、权重 600/300/100、系数 880/1000/1080/1180/1300‰ 均为 `[M7_TEMP]` 候选档位。
 - 系列谱系仍依赖 #65 的 `ip_id`：#202 的「IP 上门」只以 `offer_source_type="ip_visit"` 表达，企划不带 `ip_id`，故长期模拟中续作场景尚未真实出现。
+- main 的 [M7 前置体系核对](NUMERICAL_CALIBRATION_PREM7_AUDIT_2026-12-04.md) §10（PR #241，2026-12-04 合并）独立复核了本批继承参数：`kSeriesAccWeights`、`kSeriesBandRatioPermille`、`kSeriesTierBoundaries` 与换题材降档四项与代码**一致**且都标 `[M7_TEMP]`，同时登记 DEC-SERIES-001 的「继承系数仍未接入商业公式」为**决策条目滞后**。本批次据此在 [DECISION_LOG.md](../decisions/DECISION_LOG.md) 补 2026-12-04 接入状态更新取代该句，不改决策内容。同一核对也确认 IP 名册与 `ip_id` 填充仍未接入，与上一条边界一致。
 - `forced_rest`（红灯强制休养）的 Runtime 状态转换与前端 1–2 周计划预览是独立缺口，按其登记归属后续处理，不由 #8 关闭动作消解。
 - 10 张事件卡仍停在 `content/events/incoming/`（#232 交付），接入与否属内容线。
