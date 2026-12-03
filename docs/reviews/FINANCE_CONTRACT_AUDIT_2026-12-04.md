@@ -24,7 +24,7 @@ superseded_by: []
 
 1. **运行时**：`INV-17`（类目在冻结集合内 + 现金方向与类目一致）与 `INV-14`（合作模式与投资归属一致）从“只写在文档”变成 `validate()` 真断言。
 2. **原生 C++**：`packages/game-core/tests/game_core_test.cpp:2003`、`:2037` 两个 `V4FinanceContract` 用例正/负向各打一遍。
-3. **真实 v4 WASM + 契约形状审计**：`scripts/v4.test.mjs:5405`、`:5440`、`:5450`、`:2347` 四条用例，加上 `scripts/audit-v4-contract.mjs:1196` 起的记账责任矩阵审计。
+3. **真实 v4 WASM + 契约形状审计**：`scripts/v4.test.mjs:5466`、`:5501`、`:5511`、`:2406` 四条用例，加上 `scripts/audit-v4-contract.mjs:1313` 起的记账责任矩阵审计。
 
 ## 2. 验收逐条回读
 
@@ -35,7 +35,7 @@ superseded_by: []
 | 同一业务结果不会被多个领域重复记账 | 已闭环 | `assertNoDuplicateCategory` 对 `contract_received`/`contract_refund`/`investment_paid` 按 `(category, work_id)` 断言唯一；FN-03 断言恰好三笔；INV-17 拒绝矩阵外类目，杜绝旁路记账。 |
 | 项目归因汇总与公司总流水可核对 | 已闭环（F-1 裁决后单一口径） | FN-06/FN-07/FN-08 一律断言 `Σ(该项目流水 amount) == archive.finance_summary.profit`。F-1（方案②）落地后 `contract_refund` 流水为负数出账，退款分支不再产生两套读数；FN-07 余额由 226,565,891 改为 141,434,109。断言见 `scripts/v4.test.mjs` 的 `#51 手算对账 fixture` 与 `DEC-PROJECT-001：超过 50% 按未完成进度退款且不收违约金`。 |
 | 投资本金、制作费、制作成本与商业分账互不混淆 | 已闭环 | 24 条记账矩阵把 `investment_paid`／`production`（含加班、定金、延播）／`salary`/`temporary`/`outsourcing`／`commercial_share_received`/`success_reward_received` 分属不同类目与不同来源命令；审计逐条比对方向符号，并断言归因所有权（`work`/`null`/`nullable`）：核心签约费、scout、公司运营、设施升级、定金锁定必须留在公司级，项目周薪/临时周薪按 `assignment_work_id` 可空归因（DEC-ECON-001、STATUS-66）。 |
-| STATUS-18 及 STATUS-60 至 STATUS-66 口径一致 | 已核对，边界已登记 | `test('M4 交付：委员会按投资比例分账…')`（`scripts/v4.test.mjs:2369`）断言净池 Pro-rata、BD 不入池、无本金优先回收，对应 STATUS-18/STATUS-56；STATUS-60/61/62/63 对应 FN-01/FN-02 的“立项一次性全额到账 + 制作费与成本分开核算”；STATUS-64 对应 FN-06/FN-07 允许中止后余额上升或下降且不设盈利保证；STATUS-65 对应 FN-01/FN-03 的应收与现金分离。**未实现**：STATUS-56 的特殊商业机会（前置费用即时扣除、签约收益不提前进现金池）目前只有 TS Oracle 与内容目录，`packages/game-core/src/v4/runtime.cpp` 无 `opportunit` 记账入口，属后续议题范围，本轮不伪造覆盖。 |
+| STATUS-18 及 STATUS-60 至 STATUS-66 口径一致 | 已核对，边界已登记 | `test('M4 交付：委员会按投资比例分账…')`（`scripts/v4.test.mjs:2428`）断言净池 Pro-rata、BD 不入池、无本金优先回收，对应 STATUS-18/STATUS-56；STATUS-60/61/62/63 对应 FN-01/FN-02 的“立项一次性全额到账 + 制作费与成本分开核算”；STATUS-64 对应 FN-06/FN-07 允许中止后余额上升或下降且不设盈利保证；STATUS-65 对应 FN-01/FN-03 的应收与现金分离。**未实现**：STATUS-56 的特殊商业机会（前置费用即时扣除、签约收益不提前进现金池）目前只有 TS Oracle 与内容目录，`packages/game-core/src/v4/runtime.cpp` 无 `opportunit` 记账入口，属后续议题范围，本轮不伪造覆盖。 |
 
 ## 3. 本轮变更与实测数字
 
@@ -51,7 +51,7 @@ superseded_by: []
 - `package.json` + `.github/workflows/economic-simulator.yml`：把此前没有任何 runner 执行的 `scripts/tests/test_audit_ledger_consistency.mjs`（14 个 node:test 用例）接入 `npm run test:ledger-audit` 与 CI。
 - `.github/workflows/v4-contract.yml`：路径过滤补 `docs/fixtures/v4_finance_cases.json`，避免只改手算表不触发门禁。
 
-2026-12-04 在本机实跑（合并最新 main 之后重跑）：
+2026-12-04 在本机实跑（合并最新 main 之后、#227/#225 裁决落地之前的基线运行）：
 
 ```text
 npm run test:v4        → tests 335 / pass 335 / fail 0
@@ -64,7 +64,7 @@ npm run check:docs     → 通过（127 篇 Markdown）
 
 未执行：`npm run test:v4:pressure`（520 周压力）。按 M7 停止线，模拟器输入与场景已准备，但本轮不启动 520 周模拟、不据模拟结果调参。
 
-F-1 裁决落地后（合并最新 main 并重建 v4）重跑：`test:v4` 335/335、`build-core test` 141/141、`audit:v4` 通过、`test:ledger-audit` 14/14、`npm run test:unit`（web）446/446、`typecheck` 无错误、`check:docs` 通过（129 篇）。FN-07 余额断言随 F-1 改为 141,434,109。
+F-1 与 #225 落地后（2026-12-04 再次合并最新 main 并重建 v4 重跑）：`test:v4` 340/340、`build-core test` 141/141、`audit:v4` 通过（80 条形状、29 条可观测成功回执、27 条命令、M7 场景命令 10 条、2 个 reserved 字段、26/31 条不变式有断言、9 个错误码在用）、`test:ledger-audit` 14/14、`npm run test:unit`（web）446/446（含新增 `apps/web/src/services/gameCoreV4.test.ts` 3 条真实 WASM 用例与 `apps/web/src/types/gameV4State.test.ts` 的 #225 信封用例，两文件单跑 48/48）、`typecheck` 无错误、`check:docs` 通过（129 篇 Markdown、3 ADR、33 条 active canonical）。FN-07 余额断言随 F-1 改为 141,434,109，`contract_refund` 流水符号改为负数出账。
 
 ## 4. 第 4 类事项：#227 裁决结论与落地状态
 
