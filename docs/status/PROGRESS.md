@@ -55,6 +55,14 @@ superseded_by: []
 - CI（PR #202，merge commit `5996f92` = `f807eb8` 合入 `3b79773`）与本机一致：`test-and-simulate`、事件内容校验、招聘 Oracle 测试 pass；`v4 契约测试（WASM）` 报 `# tests 313 / # pass 306 / # fail 7`，7 条即 `not ok 225/226/227/229/256/257/258` 招聘池既有漂移，本批 4 条用例 `ok 310~313` 全绿；`市场规则 Oracle 与契约用例` 在 `validate:market` 27 条全 PASS 后挂于 `validate:opportunities`（`scripts/lib/opportunity-oracle.mjs:2` 导入 main 未导出的 `reputationTier`，main 同一步骤同样红）；`文档结构与链接` 为上述 #186 两份文档的 3 条既有违规。main 侧对照：`v4 contract tests` 在 `3b79773` 的推送运行里是 `not ok 1 - scripts/v4.test.mjs / # tests 1 / # fail 1`（套件无法加载），`docs check` 同样失败。`d9b747e` 的重跑仍是同样 3 项红（`v4 契约测试（WASM）`、`市场规则 Oracle 与契约用例`、`文档结构与链接`）/ 3 项绿，确认与那条 docs-only 提交无关；三条红已按上一节修复并转为本 PR 绿灯，合并前以新一轮 CI 为准。
 - 议题 #6 已按"分支 + PR + 议题评论"交付：<https://github.com/zhengmin486/anime-production-committee/issues/6#issuecomment-7356648170>（含 A/R1、B/R1 实现要点、竞品坐标域与企划域不相交论证、门槛轴由 relationship 改公司声望的实测依据、真实验证结果与第④类残留裁决包）。
 
+## V4 模块耦合度审查补正与验收（issue #189，2026-12-03）
+
+- 审查报告 `docs/reviews/ARCHITECTURE_COUPLING_REVIEW_2026-12-02.md` 已按复核意见补正，结论维持：Runtime 继续承担应用层编排、GameState 继续作为组合根、Kernel 保持纯计算边界；不因 JSON 字段、命令样板或单点写入提前抽象模块，不拆分 Runtime、不重构 GameState。
+- 补正一（Y5）：按 DEC-TIME-003 八阶段基准核对 `advance_week`，将实际执行顺序更正为 5(项目生产) → 6(人员) → 5.5(WorkPlan 自动外包，#147 插入子步骤) → 6(商业) → 7(倒计时) → 7(开场) → 8(事件)；此前版本把 5.5 误置于 6(人员) 之前。只更正报告表述，不改代码、不改实际执行顺序与结算行为。
+- 补正二（Y6）：删除"旧档迁移登记为待清理候选、冲突时优先删除迁移链"建议。DEC-STAFF-012 的准确要求是已有兼容代码保留、不要求专门删除，不新增/扩展/专门维护旧格式迁移；现有迁移代码不构成架构缺陷，不列入重构计划。
+- 补正三（§6）：六类后续更新接入评估明确标注为当前代码基础上的暂定估算，不是已裁决的字段、接口、领域归属或实现方案，后续按对应议题与现行规则裁决。
+- 黄色项由 6 项调整为 5 项（移除旧档迁移冲突项）；绿色 6、红色 0 与其余结论不变。报告本次为文档级补正，不涉及代码改动与规则裁决。
+
 ## 员工主辅能力、成长候选与高规格 TV 蓝图（2026-12-03，PR #200 已合并）
 
 - PR #200 在 #196 基线上补齐主辅能力有效值计算、周末消费 `release_after_week`、主辅成长候选接入，以及首张 `tv_high_spec` 高规格 TV 蓝图；高规格蓝图的工作量倍率、质量权重和内制范围均为 `[M7_TEMP]`，不是最终平衡结论。
