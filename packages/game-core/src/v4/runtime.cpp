@@ -1169,9 +1169,10 @@ constexpr int kHighSpecChancePercent = 15;       // [M7_TEMP] 高规格市场候
 constexpr int kHighSpecBudgetPermille = 1300;    // [M7_TEMP] 制作费 ×1.30
 constexpr int kHighSpecQualityBonus = 5;         // [M7_TEMP] Q_min +5
 constexpr int kHighSpecReturnPermille = 1150;    // [M7_TEMP] 渠道收入潜力 ×1.15
-// DEC-Q10-001：整集协力打包命令参数（覆盖率封顶的 Archive 标注为后续独立 PR）。
+// DEC-Q10-001：整集协力打包命令参数（含单集覆盖率封顶的 Archive 标注）。
 constexpr int kPackagePricePermille = 1200;                 // 打包单价＝逐项 normal 的 1200‰
 constexpr std::int64_t kPackageMinCapacity = 40;            // 打包供应商周产能门槛
+constexpr int kPackageCoverageThresholdPermille = 700;      // [M7_TEMP] R_ext 达此阈值 ⇒ 单集封顶 B
 constexpr std::int64_t kBudgetRoundYen = 10000;                // 制作费落到万元粒度
 constexpr int kIpVisitChancePercent = 15;                      // [M7_TEMP] IP 上门出现率，待 M7 标定
 
@@ -2084,7 +2085,18 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
     if (!episodes.is_array() || episodes.empty()) { error("INV-22 archive.works[].episodes 必须是非空数组"); return false; }
     std::set<std::string> episode_ids;
     for (const auto& episode : episodes) {
-        if (!archive_exact_fields(episode, {"id", "quality"}) || !archive_text(episode.at("id"))
+        // DEC-Q10-001：id/quality 必备；external_coverage_permille / grade_cap 为可选外包覆盖标注。
+        static const std::set<std::string> kEpisodeAllowed{"id", "quality", "external_coverage_permille", "grade_cap"};
+        const bool episode_keys = std::all_of(episode.items().begin(), episode.items().end(),
+            [](const auto& field) { return kEpisodeAllowed.count(field.key()) > 0; });
+        const bool cov_ok = !episode.contains("external_coverage_permille")
+            || (episode.at("external_coverage_permille").is_number_integer()
+                && episode.at("external_coverage_permille").get<int>() >= 0
+                && episode.at("external_coverage_permille").get<int>() <= 1000);
+        const bool cap_ok = !episode.contains("grade_cap")
+            || (episode.at("grade_cap").is_string() && episode.at("grade_cap").get<std::string>() == "B");
+        if (!episode.is_object() || !episode_keys || !episode.contains("id") || !episode.contains("quality")
+            || !archive_text(episode.at("id")) || !cov_ok || !cap_ok
             || !episode_ids.insert(episode.at("id").get<std::string>()).second
             || !archive_quality(episode.at("quality"), path + ".episodes[].quality", error)) {
             error("INV-22 archive.works[].episodes[] 非法或重复: " + id);
@@ -4993,7 +5005,24 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
         const auto ep = kernel::aggregate_episode(episode);
         Json dims = Json::object();
         for (int i = 0; i < kDimensionCount; ++i) dims[kDimensions[static_cast<std::size_t>(i)]] = ep.dims[static_cast<std::size_t>(i)];
-        episode_records.push_back(Json{{"id", episode.id}, {"quality", Json{{"dims", dims}, {"mean", ep.mean}}}});
+        Json record{{"id", episode.id}, {"quality", Json{{"dims", dims}, {"mean", ep.mean}}}};
+        // DEC-Q10-001：单集第 2–5 阶段可外包项的实际外包覆盖率 R_ext；仅在确有外部交付点数时
+        // 记录（可选字段，未外包集仍为 {id, quality}）。达阈值 700‰ [M7_TEMP] ⇒ 该集封顶 B。
+        std::int64_t elig = 0;
+        std::int64_t ext = 0;
+        for (std::size_t s = 1; s + 1 < episode.stages.size(); ++s) {  // 第 2–5 阶段
+            for (const auto& item : episode.stages[s].items) {
+                if (!item.outsourceable) continue;
+                elig += item.work_total;
+                ext += item.external_points;
+            }
+        }
+        if (elig > 0 && ext > 0) {
+            const int coverage_permille = static_cast<int>(ext * 1000 / elig);
+            record["external_coverage_permille"] = coverage_permille;
+            if (coverage_permille >= kPackageCoverageThresholdPermille) record["grade_cap"] = std::string("B");
+        }
+        episode_records.push_back(std::move(record));
     }
     Json team = Json::array();
     std::set<std::string> contributors;

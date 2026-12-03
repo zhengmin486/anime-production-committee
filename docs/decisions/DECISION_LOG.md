@@ -993,7 +993,7 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 
 - **打包命令（本 PR 已实现）**：新增 M0 命令面**向后兼容增量** `package_episode({state, work_id, episode_id, supplier_id}) -> {state, contracts, episode_id, item_count, fee_total}`。在状态副本上复用 `sign_outsource_internal`，对单集第 2–5 阶段"可外包、非门槛、未完成"的工作项逐项签约，**全成功才提交、任一失败零副作用**（不得把多次独立签约伪装成原子批量）。打包单价＝逐项 normal 的 **1200‰**；供应商须 `specialties` 覆盖该集全部所需工种、`capacity_per_week ≥ 40`；**批内依赖视为同批并行推进，批外依赖仍须已交付**（拆单不得规避）。既有 `sign_outsourcing` 命令/字段/错误码/合同 15 字段形状不变（仅新增带默认值的内部参数）。v4 契约测试覆盖成功/窄专业/弱产能/未知供应商/原子回滚。
 - **经济质量上限（既有）**：逐工作项 `Q_ext_cap`（kernel，按实际 `r_ext` 与最低有效交付供应商质量）已在 main 生效，构成外包过度对质量的连续抑制；打包命令**不新增第二套质量公式**。
-- **单集"该集封顶 B"的归档标注（后续独立 PR）**：Archive 单集记录计划新增可选 `external_coverage_permille` / `grade_cap`（达 `R_ext ≥ 700‰ [M7_TEMP]` 记 `'B'`）。因该字段须先让共享契约审计夹具实际产出一段超阈值外包集才可观测，故与命令解耦、随后续小 PR 落地；不改非打包集 `{id, quality}` 形状。
+- **单集"该集封顶 B"的归档标注（本 PR 已实现）**：Archive 单集记录新增可选 `external_coverage_permille` / `grade_cap`（达 `R_ext ≥ 700‰ [M7_TEMP]` 记 `'B'`）。交付时在单集第 2–5 阶段可外包项上按实际交付点数计算 `R_ext`，仅在确有外部交付（`elig > 0 && ext > 0`）时写入 `external_coverage_permille`，达阈值再追加 `grade_cap='B'`；未外包单集仍为 `{id, quality}` 不变。共享契约审计夹具已新增一段全覆盖外包集产出该标注以通过死字段检查，前端 `V4EpisodeRecord` 类型与严格归档校验同步放行这两个可选字段。
 - **协同损耗（synergy loss）**：Q10 标注幅度待标定。M7 标定前运行时**不施加未标定惩罚**（协同损耗取 0、不阻塞打包），oracle 以 `M7_TEMP` 报告口径；候选映射（如每额外供应商 −2、上限 −6）留待 M7。
 - **触发阈值**：沿用 70% 作为 `[M7_TEMP]` 候选并集中配置管理；覆盖率分母/分子口径与"所有可外包工作项均由外部完成即直接封顶 B"不变。
 
