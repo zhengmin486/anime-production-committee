@@ -215,6 +215,86 @@ if (!(fv.weekly_cashflow_contract_mode?.min_balance > 0) || !(fv.weekly_cashflow
   fail('starting_team', '首作逐周现金流存在负余额风险')
 }
 
+// 7b. 现金流必须由 cashflow_inputs 重算，并与 Runtime 源码里的成本常量对齐。
+// 目的：#186 的「首作现金闭环可手算」不能只是一段手抄数字——Runtime 改了口径，这里就得红。
+{
+  const ci = fv.cashflow_inputs
+  const basis = fv.runtime_cost_basis
+  if (!ci || !basis) {
+    fail('starting_team', '缺少 cashflow_inputs / runtime_cost_basis，逐周现金流无法复核')
+  } else {
+    const kernel = readFileSync('packages/game-core/src/v4/kernel.cpp', 'utf8')
+    const cppArray = (name) => {
+      const m = kernel.match(new RegExp(`constexpr\\s+\\w+\\s+${name}\\[\\]\\s*=\\s*\\{([^}]*)\\}`))
+      return m ? m[1].split(',').map((s) => Number(s.trim())).filter(Number.isFinite) : null
+    }
+    const maintenance = cppArray('maintenance')
+    const capacities = cppArray('capacities')
+    const productionBase = Number(kernel.match(/weekly_production_cost[\s\S]{0,160}?base\s*=\s*(\d+)/)?.[1])
+    if (!maintenance || !capacities || !Number.isFinite(productionBase)) {
+      fail('starting_team', '无法从 kernel.cpp 读出运营/编制/制作费常量，现金流口径校验失效')
+    } else {
+      for (const level of [0, 1, 2]) {
+        if (basis.operations_per_week[`level_${level}`] !== maintenance[level]) {
+          fail('starting_team', `运营费与 Runtime 不一致: Lv.${level} 卡片 ${basis.operations_per_week[`level_${level}`]} vs kernel ${maintenance[level]}`)
+        }
+      }
+      if (basis.core_staff_capacity.level_0 !== capacities[0]) {
+        fail('starting_team', `Lv.0 核心编制上限与 Runtime 不一致: ${basis.core_staff_capacity.level_0} vs ${capacities[0]}`)
+      }
+      if (basis.production_per_week.normal !== productionBase) {
+        fail('starting_team', `周制作费与 Runtime 不一致: ${basis.production_per_week.normal} vs ${productionBase}`)
+      }
+      if (opening.initial_company_state.facility_level !== ci.facility_level) {
+        fail('starting_team', '开局设施等级与现金流模型使用的等级不一致')
+      }
+      const payroll = opening.members.reduce((sum, m) => sum + m.weekly_salary_m7_temp, 0)
+      if (payroll !== ci.weekly_core_payroll) fail('starting_team', `周薪合计与成员卡不一致: ${ci.weekly_core_payroll} vs ${payroll}`)
+      const deposit = Math.floor(ci.contract_budget / 1000) * ci.deposit_rate_permille
+        + Math.floor((ci.contract_budget % 1000) * ci.deposit_rate_permille / 1000)
+      if (deposit !== ci.deposit_amount) fail('starting_team', `定金与 Runtime 公式不一致: ${ci.deposit_amount} vs ${deposit}`)
+      if (Math.round(fv.outsourced_or_temp_work * basis.outsourcing.price_per_unit_range[1]) !== ci.outsourcing_total) {
+        fail('starting_team', `外包全额预付与点数×单价不一致: ${ci.outsourcing_total}`)
+      }
+
+      const weeklyFixed = ci.operations_per_week + ci.production_per_week + ci.weekly_core_payroll
+      const schedule = (mode) => {
+        const rows = []
+        let balance = ci.opening_funds
+        const push = (week, delta) => { balance += delta; if (delta !== 0) rows.push({ week, delta, balance }) }
+        push(0, -ci.deposit_amount)
+        push(1, ci.contract_budget)
+        if (mode === 'committee_10pct') {
+          const gross = (ci.contract_budget * 2 * ci.committee_investment_percent) / 100
+          push(1, -(gross - ci.deposit_amount))   // 锁定期内定金全额抵扣应付投资
+        }
+        push(ci.outsourcing_sign_week, -ci.outsourcing_total)
+        for (let week = 1; week <= ci.duration_weeks; week += 1) push(week, -weeklyFixed)
+        return rows
+      }
+      for (const [key, mode] of [['weekly_cashflow_contract_mode', 'contract'], ['weekly_cashflow_committee_10pct_mode', 'committee_10pct']]) {
+        const expected = schedule(mode)
+        const actual = fv[key]?.weeks ?? []
+        if (actual.length !== expected.length) fail('starting_team', `${key} 行数与重算结果不一致: ${actual.length} vs ${expected.length}`)
+        expected.forEach((row, i) => {
+          const got = actual[i]
+          if (!got || got.week !== row.week || got.delta !== row.delta || got.balance !== row.balance) {
+            fail('starting_team', `${key} 第 ${i} 行与重算不一致: ${JSON.stringify(got)} vs ${JSON.stringify(row)}`)
+          }
+        })
+        if (fv[key].min_balance !== Math.min(...expected.map((r) => r.balance))) fail('starting_team', `${key}.min_balance 过期`)
+        if (fv[key].end_balance_w14 !== expected[expected.length - 1].balance) fail('starting_team', `${key}.end_balance_w14 过期`)
+      }
+      const totalCost = ci.deposit_amount + ci.weekly_core_payroll * ci.duration_weeks
+        + (ci.operations_per_week + ci.production_per_week) * ci.duration_weeks + ci.outsourcing_total
+      if (fv.total_direct_cost !== totalCost) fail('starting_team', `总直接成本重算不一致: ${totalCost} vs ${fv.total_direct_cost}`)
+      if (fv.net_cash_after_14w_contract_settlement !== ci.opening_funds + ci.contract_budget - totalCost) {
+        fail('starting_team', '净现金与总直接成本不自洽')
+      }
+    }
+  }
+}
+
 // issue #6 B：伙伴目录（content/partners）——结构与可达成性口径。
 // 字段合法性由 scripts/build-partner-catalog.mjs 在打包前把关，这里补跨文件与数值可达性检查。
 const partnerDocs = loadPartnerCatalog()
