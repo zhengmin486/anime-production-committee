@@ -1,7 +1,7 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "card_id": "staff_shankou_xiangzi",
-  "status": "content_proposal_for_review",
+  "status": "v4_7d_converted_m7_temp",
   "contract_injection_ready": true,
   "staff": {
     "id": "staff_shankou_xiangzi",
@@ -11,34 +11,38 @@
     "abilities": {
       "planning": 70,
       "direction": 55,
-      "drawing": 55,
+      "original_art": 55,
       "animation": 55,
-      "management": 55,
-      "postproduction": 55
+      "photography": 55,
+      "sound": 45,
+      "coordination": 55
     },
     "experience": {
       "planning": 0,
       "direction": 0,
-      "drawing": 0,
+      "original_art": 0,
       "animation": 0,
-      "management": 0,
-      "postproduction": 0
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
     },
     "potential": {
       "planning": 85,
       "direction": 100,
-      "drawing": 100,
+      "original_art": 100,
       "animation": 100,
-      "management": 85,
-      "postproduction": 70
+      "photography": 70,
+      "sound": 60,
+      "coordination": 85
     },
     "revealed_potential": {
       "planning": false,
       "direction": false,
-      "drawing": false,
+      "original_art": false,
       "animation": false,
-      "management": false,
-      "postproduction": false
+      "photography": false,
+      "sound": false,
+      "coordination": false
     },
     "talent_type": "slow_polish",
     "signing_fee": 345000,
@@ -48,7 +52,11 @@
     "departure_warning": false,
     "assignment_work_id": null,
     "last_participation": null,
-    "temporary_contract": null
+    "temporary_contract": null,
+    "dispatch_ability": "",
+    "dispatch_until_week": 0,
+    "release_after_week": null,
+    "rest_until_week": 0
   },
   "grade_sheet": {
     "scale": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30",
@@ -103,13 +111,12 @@
     ]
   },
   "tuning": {
-    "status": "[PLACEHOLDER]",
-    "grade_mapping": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30；该映射为生成运行时数值的临时假设。",
-    "salary_basis": "[PLACEHOLDER] 原稿周薪档 C；当前运行时暂按主能力 direction=55 计算：20000+55×300=36500。A–F 档到薪酬的正式换算待确认。",
-    "signing_basis": "[PLACEHOLDER] 原稿签约费档 C；六维映射值为 70+55+55+55+55+55=345，当前运行时暂按 ×1000 得到 345000。",
-    "ability_basis": "[PLACEHOLDER] 原稿能力档 C/D/D/D/D/D；映射后六维均在 30..100，潜力均不低于当前能力。",
-    "initial_state": "[PLACEHOLDER] fatigue=0、morale=60、departure_warning=false，未揭示潜力且无工作项归属。",
-    "locked_content": "人物 ID、姓名、职业、天赋、性格、能力与潜力档位、薪酬档位、虚构代表作、一句话、小传、人物钩子、代表台词、外形与成长线索均按本次填写保留。",
-    "notes": "“爆慢工细作型”按明显笔误处理为 slow_polish；原始输入保留在 grade_sheet.talent_input。运行时数值使用临时 A–F 映射，正式档位换算确认后需重算。"
-  }
+    "status": "M7_TEMP: 历史六维人物卡按 DEC-STAFF-011 转换为 V4 七维；薪资沿用旧稿候选值，待统一薪酬曲线标定。",
+    "ability_key_policy": "存档键固定为 V4 七维；旧稿以定性描述保留在 content_proposals，不作规则字段。",
+    "sound_basis": "旧稿无独立听觉维度；听觉按角色定位补候选值（音乐职业高、监督/演出中、作画低），潜力不低于能力，均为 M7_TEMP。",
+    "potential_basis": "旧稿潜力同口径映射；revealed_potential 全 false。",
+    "salary_status": "M7_TEMP: 已按历史候选值填入正整数周薪与签约费，contract_injection_ready=true。",
+    "source_note": "保留原人物内容与旧稿定性描述作 content_proposals，仅机械字段按七维基线转换。"
+  },
+  "pending_fields": []
 }

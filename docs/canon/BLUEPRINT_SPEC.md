@@ -11,7 +11,7 @@ superseded_by: []
 
 # 制作蓝图规范（Blueprint Spec）
 
-> 状态：v0.5 内容契约与运行时样例；`docs/blueprints/` 当前注册 9 份蓝图（DEC-PROD-006 矩阵 8 格 + 高规格样例），见 [`blueprints/`](../blueprints/)
+> 状态：v0.5 内容契约与运行时样例；`docs/blueprints/` 当前注册 12 份蓝图（DEC-PROD-006 矩阵格 + 高规格样例，含 TV-大与剧场版补齐文件），见 [`blueprints/`](../blueprints/)
 > 上位文档：[领域架构设计](DOMAIN_ARCHITECTURE.md) §7.3；权威玩法：[DECISION_LOG](../decisions/DECISION_LOG.md) DEC-PROD-001/002/003/006
 > 校验命令：`npm run validate:blueprint`
 > **员工字段迁移状态（2026-12-02）：** 本文 v0.5 样例中的单一 `ability` 字段是当前旧蓝图/运行时形状；新目标规则要求 `ability` 表示主能力，并新增 `secondary_ability` 表示辅助能力（见 DEC-STAFF-011、M0 §14.20）。蓝图 Schema、样例与校验器尚未完成迁移前，现有样例只作为旧运行时验收 fixture，不得把它当成七维主辅映射已实现的证明。
@@ -168,7 +168,7 @@ unlocked(item)   ⇔  ∀ dep ∈ deps: delivered(dep)
 - 不同规模是否共用同一份阶段模板：当前 `movie`/`ova` 复用 episode 模板、`episode_count=1`，暂不为剧场版单独设计公共制作结构。
 - 是否需要“未开工单集”的懒实例化：当前全量实例化，`tv_standard` 为 125 项、`tv_medium` 为 149 项。
 - 非 TV 蓝图（OVA-小/中/大、短篇-小/中/大）由 `scripts/derive-scale-blueprints.mjs` 从 `tv_standard` 按 DEC-PROD-006 矩阵总量派生：矩阵只冻结集数与总量，**工作项级拆分是 `[ASSUMPTION]` 候选结构**，按公共项质量权重比例和单集核心/可外包分组用最大余数法分配，可复现再生成（`--check` 比对磁盘）。不得把它当成内容侧已确认的工序拆分。
-- TV-大与剧场版三格尚无蓝图：剧场版按 DEC-PROD-006「独立建模、不折算集数」需要单独裁决，TV-大 是否注册同样待裁决（见 issue #6 决策包）。
+- TV-大与剧场版三格已补齐蓝图文件（2026-12-03，#186 裁决）：`tv_large` 按 DEC-PROD-006 矩阵锚点从 `tv_standard` 派生（4800 + 16×2100，核心 580）；`movie_standard` / `movie_high_spec` 按剧场版「独立建模、不折算集数」保留不可外包 gate 结构（矩阵 baseline 的 `non_outsourceable_total=公共` 与 gate 必选约束冲突，故内容侧仍标 `blueprint_status=pending`，不进入随机候选池）。市场随机候选池仍为 8 格（DEC-PROD-006 既有裁决），补齐文件不改变市场基线。
 - 工作项命名与数量是内容工作，需与企划样本对齐。
 - 蓝图不承载美术/文案资源，只承载生产结构。
 - `tv_high_spec` 是 DEC-PROD-007 的首张高规格样例，工作量上浮倍率与质量权重调整均为 `[M7_TEMP]` 候选，不是冻结平衡数值；企划侧的预算、`Q_min`、商业回报与题材质量画像不写进蓝图，仍未落地。其他类型的高规格变体尚未迁移。
