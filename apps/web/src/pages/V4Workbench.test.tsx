@@ -696,3 +696,27 @@ it('外包签约展示供应商目录的速度、质量、可靠性与单价', a
   expect(screen.getByTestId('supplier-profile')).toHaveTextContent('速度 30 · 质量 72 · 可靠性 90 · 单价 ¥4,200/点')
 })
 
+it('交付结算使用 Archive 作品名，不因作品移出在制列表退化成 id', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 26
+  state.archive.works = [endedWork()]
+  mocks.store.game = state
+  mocks.store.lastReport = {
+    week: 26,
+    staff: [],
+    funds: { delta: 470000, balance: 2470000, costs: {} },
+    works: [],
+    outsourcing: [],
+    settlements: [{
+      work_id: 'work_01', end_reason: 'completed', forced: false, rating: 'B',
+      commercial_revenue: 500000, penalty: 0, net_received: 470000,
+    }],
+  }
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '公司账本' }))
+  const table = within(screen.getByTestId('week-receipt-settlements'))
+  expect(table.getByText('星海邮差')).toBeInTheDocument()
+  expect(table.queryByText('work_01')).not.toBeInTheDocument()
+})
+
