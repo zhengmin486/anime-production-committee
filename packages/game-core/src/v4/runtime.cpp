@@ -5785,6 +5785,25 @@ std::string dismiss_staff(const std::string& input) {
     }
 }
 
+// 团队默契（DEC-STAFF-013 §9.3）：只统计"共同交付过"的履历，不新增存档字段。
+// 同一部 Archive 作品里出现 >=2 名当前团队成员，记一次共同交付。
+int shared_deliveries_for(const GameState& state, const std::vector<const Staff*>& team) {
+    if (team.size() < 2) return 0;
+    std::set<std::string> ids;
+    for (const Staff* member : team) ids.insert(member->id);
+    if (!state.archive.is_object() || !state.archive.contains("works") || !state.archive.at("works").is_array()) return 0;
+    int shared = 0;
+    for (const auto& record : state.archive.at("works")) {
+        if (!record.is_object() || !record.contains("team") || !record.at("team").is_array()) continue;
+        int together = 0;
+        for (const auto& member : record.at("team")) {
+            if (member.is_object() && ids.count(member.value("id", std::string{})) > 0) ++together;
+        }
+        if (together >= 2) ++shared;
+    }
+    return shared;
+}
+
 std::string advance_week(const std::string& input) {
     try {
         const Json request = Json::parse(input);
@@ -5997,6 +6016,9 @@ std::string advance_week(const std::string& input) {
                     team_permille = team_permille * (1000 + kOvertimeBoostPermille) / 1000;
                     for (const Staff* member : assigned) overtime_staff.insert(member->id);
                 }
+                // 默契只降低接手磨合损失；不改变产能系数、质量上限或能力值。
+                const int team_synergy = kernel::synergy_permille(shared_deliveries_for(state, assigned));
+                const int handover_loss = kernel::handover_loss_permille(team_synergy);
                 const auto assignments = kernel::allocate(*work, assigned, team_permille);
 
                 for (const auto& assignment : assignments) {
@@ -6017,7 +6039,7 @@ std::string advance_week(const std::string& input) {
                                                                    prior_contributed, *member, appointed);
                     const auto caps = kernel::quality_caps(*work, *item);
                     const auto result = kernel::apply_production(*item, *member, assignment.points, hands_over, state.seed,
-                                                                 week, assignment.stage_key, caps);
+                                                                 week, assignment.stage_key, caps, handover_loss);
                     produced_by_staff[member->id] += result.points;
                     if (item_reports.find(item->id) == item_reports.end()) {
                         order.push_back(item->id);
@@ -7416,6 +7438,7 @@ std::string preview_next_week(const std::string& input) {
             // 与周结算阶段 5 同一套口径：团队协作系数 × 加班加成；无人投入时不给产能。
             int team_permille = kernel::team_capacity_permille(supervisor_switch);
             if (work.plan.overtime) team_permille = team_permille * (1000 + kOvertimeBoostPermille) / 1000;
+            const int team_synergy = kernel::synergy_permille(shared_deliveries_for(state, assigned));
             std::map<std::string, const kernel::ItemCandidate*> candidates;
             const auto ordered_candidates = kernel::order_candidates(work);
             for (const auto& candidate : ordered_candidates) candidates[candidate.item_id] = &candidate;
@@ -7453,6 +7476,7 @@ std::string preview_next_week(const std::string& input) {
                                  {"overtime", work.plan.overtime},
                                  {"supervisor_switch", supervisor_switch},
                                  {"team_capacity_permille", team_permille},
+                                 {"synergy_permille", team_synergy},
                                  {"assignments", lines}});
         }
         return encode(Json{{"week", state.company.week},

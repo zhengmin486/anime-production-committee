@@ -138,7 +138,7 @@ superseded_by: []
 | 带新加速 | 带新加速型特性对新人的经验倍率 | **临时参考**：135% | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
 | 监督专项经验 | 实际履职带来的 direction、management 经验 | **规则已确认**：项目实际正产出且监督为核心员工时获得；当前按主责 1.0 EXP/周接入，空挂不成长，倍率待标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 成长触顶后的处理 | 单项能力触顶是否停止累计经验、其他能力是否继续成长 | **规则已确认**；实现细节核验 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 老搭档磨合减免 | 共同成功交付 A 级以上作品的关键主创带来的减免值 | **待标定**；受普通磨合总减免上限约束 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#57 加班/状态](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 老搭档磨合减免 | 共同成功交付作品的关键主创带来的减免值 | **首版已接入候选**：按 Archive 共同交付履历派生，每部 +5%、统一上限 20%（`[M7_TEMP]`）；首版暂不按作品评级过滤，A 级门槛、关键主创判定与逐对计算待标定；合计不得超过普通磨合 50% 减免上限 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#57 加班/状态](https://github.com/zhengmin486/anime-production-committee/issues/57) |
 | 代表作履历背书 | A/S 级委员会作品署名对谈判或伙伴匹配的权重 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60) |
 | 后天领悟特性数量 | 员工里程碑后可领悟的特性上限 | **已确认**：至多 2 个 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
 
@@ -169,6 +169,8 @@ superseded_by: []
 | management 磨合减免 | management 能力如何缩放普通人员磨合损失 | **待标定** | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
 | 团队润滑特性减免 | 团队润滑型特性带来的磨合减免 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
 | 磨合总减免上限 | management、团队特性、老搭档减免的合计上限 | **已确认**：普通人员磨合合计最多减免 50% | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) |
+| 团队默契每部加成 | 每多一部共同交付作品带来的磨合减免 | **`[M7_TEMP]` 候选**：50‰/部 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[STAFF_SYSTEM_DESIGN_BASELINE](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) |
+| 团队默契统一上限 | 默契对磨合损失的合计减免上限 | **`[M7_TEMP]` 候选**：200‰，低于普通磨合 50% 总上限 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[STAFF_SYSTEM_DESIGN_BASELINE](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) |
 | 外派收入 | 外派一周为公司带来多少现金 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
 | 外派经验 | 外派工作对应的能力经验增量 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 外派持续时间 | 每个外派机会的合同周数 | **临时参考**：约 1–2 周 | [DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[DECISION_LOG](../decisions/DECISION_LOG.md) |

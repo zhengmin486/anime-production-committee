@@ -8280,6 +8280,7 @@ test('#171 下周安排预览：只读、与周结算同源并给出流转原因
   const line = preview.works[0]
   assert.equal(line.work_id, 'work_preview')
   assert.ok(line.assignments.length > 0, '在制项目应给出下周分派')
+  assert.equal(line.synergy_permille, 0, '没有 Archive 履历时默契为 0')
   const reasons = new Set(['首次投入', '转入本项目', '继续本职', '补位', '跨集同岗', '同阶段补位', '下游协力', '回补上游'])
   const priorities = new Set(['定向目标', '未达门槛', '阶段推进'])
   for (const item of line.assignments) {

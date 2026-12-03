@@ -704,7 +704,7 @@ function WeekPreviewPanel({ game, work }: { game: V4GameState; work: V4Project }
   return <section className="v4-subsection" aria-labelledby={`preview-${work.id}`} data-testid="week-preview">
     <div className="v4-subheading">
       <h4 id={`preview-${work.id}`}>下周安排预览</h4>
-      <span>{preview ? `预演 W${preview.next_week} · 团队产能 ${(line?.team_capacity_permille ?? 0) / 10}%${line?.overtime ? ' · 含加班' : ''}` : '核心计算中'}</span>
+      <span>{preview ? `预演 W${preview.next_week} · 团队产能 ${(line?.team_capacity_permille ?? 0) / 10}%${line?.overtime ? ' · 含加班' : ''} · 团队默契 ${(line?.synergy_permille ?? 0) / 10}%` : '核心计算中'}</span>
       <button className="v4-text-button" disabled={loading} onClick={() => setNonce((value) => value + 1)}>重算</button>
     </div>
     <p className="v4-fineprint">{preview?.basis ?? '按当前进度预演下一周分派；实际以周结算为准。'}</p>

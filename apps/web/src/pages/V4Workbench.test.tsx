@@ -736,7 +736,7 @@ it('下周安排预览展示核心分派、点数与流转原因，且不发出�
     next_week: 4,
     basis: '按当前进度预演，实际以周结算为准',
     works: [{
-      work_id: 'work_01', title: '星海邮差', overtime: false, supervisor_switch: false, team_capacity_permille: 1000,
+      work_id: 'work_01', title: '星海邮差', overtime: false, supervisor_switch: false, team_capacity_permille: 1000, synergy_permille: 150,
       assignments: [{
         staff_id: 'staff_01', staff_name: '测试员工', item_id: 'work_01.common.character_design',
         item_key: 'character_design', episode_id: '', episode_index: 0, stage: '', ability: 'original_art',
@@ -751,5 +751,6 @@ it('下周安排预览展示核心分派、点数与流转原因，且不发出�
   expect(within(panel).getByText('测试员工')).toBeInTheDocument()
   expect(within(panel).getByText('45')).toBeInTheDocument()
   expect(within(panel).getByText(/预演 W4/)).toBeInTheDocument()
+  expect(within(panel).getByText(/团队默契 15%/)).toBeInTheDocument()
   expect(mocks.store.command).not.toHaveBeenCalled()
 })
