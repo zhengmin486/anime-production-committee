@@ -44,7 +44,7 @@
   "notes": [
     "salary/temporary 的现金归因是 nullable（闲置员工工资留在公司级，DEC-ECON-001），因此不写进 project_scoped 白名单。",
     "instantiate_work 立项的项目没有契约金与委员会，只验证状态形状、产能归属与引用清理；带契约的财务口径见 docs/fixtures/v4_finance_cases.json。",
-    "MP-02 的 staff_assignment 是在一次整周结算之后断言的：归属只由玩家命令与立项监督绑定（INV-27）决定，周结算不得改写 assignment_work_id（DA §22.5）。",
+    "MP-02 的 staff_assignment 是在一次整周结算之后断言的：该状态未登记 request_release 撤回计划，因此归属仍等于玩家命令与立项监督绑定（INV-27）的结果；周结算只在消费本周 release_after_week 时清空归属（DA §22.5、M0 §14.20）。",
     "监督绑定发生在立项而非周结算：备用监督一旦立项即被绑到该项目，因此并行项目再多也不存在“结算把闲置员工拖进别的项目”的口径。"
   ],
   "cases": [
