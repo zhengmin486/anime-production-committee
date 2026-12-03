@@ -9660,3 +9660,86 @@ test('#52 多项目 fixture：真实 WASM 复现 v4_multi_project_cases', () => 
     mpExpect(entry, state, ctx, runs)
   }
 })
+
+// ---- DEC-Q10-001 整集协力打包 package_episode ----
+{
+  const PKG_STAGE_ORDER = ['content_design', 'storyboard_key_animation', 'animation', 'art_visual', 'photography_editing', 'sound_delivery']
+  const pkgSupplier = (specialties, capacityPerWeek) => ({
+    id: 'supplier_pkg', name: '综合协力大厂', specialties, capacity_per_week: capacityPerWeek,
+    quality: 70, speed: 60, price_per_unit: 40, reliability: 80, unlocked_week: 0,
+  })
+  const pkgTargets = (episode) => {
+    const out = []
+    episode.stages.forEach((st, i) => {
+      if (i >= 1 && i < PKG_STAGE_ORDER.length - 1) {
+        for (const it of st.items) if (it.outsourceable && !it.is_gate && it.work_done < it.work_total) out.push({ id: it.id, ability: it.ability })
+      }
+    })
+    return out
+  }
+  // 交付所有非目标项，确保批次外依赖已满足；目标项保持未开工。
+  const pkgDeliverNonTargets = (work, targetSet) => {
+    for (const it of work.common.items) if (!targetSet.has(it.id)) it.work_done = it.work_total
+    for (const ep of work.episodes) for (const st of ep.stages) for (const it of st.items) if (!targetSet.has(it.id)) it.work_done = it.work_total
+  }
+  const pkgBase = (specialties, capacityPerWeek = 5000) => {
+    const state = twoProjectsNearDeadline()
+    state.contracts = []
+    const work = state.works[0]
+    const episode = work.episodes[0]
+    const targets = pkgTargets(episode)
+    const abilities = [...new Set(targets.map((t) => t.ability))]
+    pkgDeliverNonTargets(work, new Set(targets.map((t) => t.id)))
+    state.suppliers = [pkgSupplier(specialties ?? abilities, capacityPerWeek)]
+    return { state, workId: work.id, episodeId: episode.id, targets, abilities }
+  }
+
+  test('package_episode：整集原子签约全部第 2–5 阶段可外包项，单价为逐项 normal 的 1200‰', () => {
+    const { state, workId, episodeId, targets } = pkgBase()
+    assert.ok(targets.length >= 1, 'fixture 应含可外包工作项')
+    const res = ok('package_episode', { state, work_id: workId, episode_id: episodeId, supplier_id: 'supplier_pkg' })
+    assert.equal(res.episode_id, episodeId)
+    assert.equal(res.item_count, targets.length)
+    assert.equal(res.contracts.length, targets.length)
+    assert.ok(res.fee_total > 0)
+    const signed = res.state.contracts
+    assert.equal(signed.length, targets.length)
+    for (const c of signed) {
+      assert.equal(c.mode, 'normal')
+      assert.equal(c.status, 'active')
+      const expected = Math.floor(Math.floor(c.work_total * 40) * 1200 / 1000)
+      assert.equal(c.fee_total, expected, `合同 ${c.item_id} 应为 normal 单价的 1200‰`)
+    }
+    assert.equal(res.fee_total, signed.reduce((sum, c) => sum + c.fee_total, 0))
+    assert.ok(signed.reduce((sum, c) => sum + c.weekly_cap, 0) <= 5000, '共享池不超卖')
+    const signedIds = new Set(signed.map((c) => c.item_id))
+    for (const t of targets) assert.ok(signedIds.has(t.id))
+  })
+
+  test('package_episode：供应商专业不能覆盖全部所需工种时整体拒绝，不留任何合同', () => {
+    const probe = pkgBase()
+    const narrow = probe.abilities.slice(0, Math.max(0, probe.abilities.length - 1))
+    const { state, workId, episodeId } = pkgBase(narrow.length ? narrow : ['coordination'])
+    const before = JSON.stringify(state.contracts)
+    const res = call('package_episode', { state, work_id: workId, episode_id: episodeId, supplier_id: 'supplier_pkg' })
+    assert.equal(res.error?.code, 'INVALID_INPUT', `期望 INVALID_INPUT，实为 ${JSON.stringify(res).slice(0, 160)}`)
+    assert.match(res.error.message, /工种|专业/)
+    assert.ok(!('state' in res), '失败回执不返回新 state')
+    assert.equal(JSON.stringify(state.contracts), before)
+  })
+
+  test('package_episode：供应商周产能门槛 40，不足则拒绝', () => {
+    const { state, workId, episodeId } = pkgBase(undefined, 20)
+    const res = call('package_episode', { state, work_id: workId, episode_id: episodeId, supplier_id: 'supplier_pkg' })
+    assert.equal(res.error?.code, 'INVALID_INPUT')
+    assert.match(res.error.message, /产能/)
+  })
+
+  test('package_episode：未知供应商/未知单集分别返回 NOT_FOUND', () => {
+    const { state, workId, episodeId } = pkgBase()
+    const badSupplier = call('package_episode', { state, work_id: workId, episode_id: episodeId, supplier_id: 'nope' })
+    assert.equal(badSupplier.error?.code, 'NOT_FOUND')
+    const badEpisode = call('package_episode', { state, work_id: workId, episode_id: 'nope_ep', supplier_id: 'supplier_pkg' })
+    assert.equal(badEpisode.error?.code, 'NOT_FOUND')
+  })
+}
