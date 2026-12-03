@@ -24,16 +24,28 @@ if (json.includes(')APC_EVENT_CARDS"')) {
 }
 
 const target = 'packages/game-core/src/v4/event_catalog_generated.cpp'
+// MSVC 对单个字符串字面量有隐式长度上限（超出即 C2026 截断尾部字符），
+// 22 张卡的体量已越界，故按码点切分为相邻字面量拼接，内容本身不变。
+const CHUNK_LIMIT = 8000
+const chunks = []
+for (let i = 0; i < json.length;) {
+  let end = Math.min(i + CHUNK_LIMIT, json.length)
+  const code = json.charCodeAt(end - 1)
+  if (end < json.length && code >= 0xD800 && code <= 0xDBFF) end -= 1   // 不切断代理对
+  chunks.push(json.slice(i, end))
+  i = end
+}
+const literal = chunks.map((c) => `R"APC_EVENT_CARDS(${c})APC_EVENT_CARDS"`).join('\n           ')
 const output = `// 由 scripts/build-event-catalog.mjs 从 content/events/*.json 生成，请勿手改。
 #include "apc/v4/event.hpp"
 
 namespace apc::v4::event {
 
 const char* embedded_event_cards() {
-    return R"APC_EVENT_CARDS(${json})APC_EVENT_CARDS";
+    return ${literal};
 }
 
 }  // namespace apc::v4::event
 `
 writeFileSync(target, output)
-console.log(`事件内容已打包：${sorted.length} 张卡 -> ${target}`)
+console.log(`事件内容已打包：${sorted.length} 张卡 -> ${target}（${chunks.length} 段字面量）`)
