@@ -8211,6 +8211,62 @@ test('DEC-STAFF-011：release_after_week 在周末结算消费，下一周员工
   assert.deepEqual(ok('validate_state', { state: advanced.state }), { valid: true })
 })
 
+test('#171 撤回边界：临时员工、非当前周、未归属项目与在任监督都拒绝 release_after_week', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_release_guard', duration_weeks: 26 }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_release_guard' }).state
+  const expectInvalid = (mutate, message) => {
+    const invalid = structuredClone(state)
+    mutate(invalid)
+    const result = call('validate_state', { state: invalid })
+    assert.equal(result.error?.code, 'INVALID_STATE')
+    assert.match(result.error.message, message)
+  }
+
+  expectInvalid((draft) => {
+    const member = draft.staff.find((entry) => entry.id === 'staff_ka')
+    member.employment = 'temporary'
+    member.release_after_week = draft.company.week
+  }, /临时员工不得设置 release_after_week/)
+  expectInvalid((draft) => {
+    draft.staff.find((entry) => entry.id === 'staff_ka').release_after_week = draft.company.week + 1
+  }, /release_after_week 必须等于当前周/)
+  expectInvalid((draft) => {
+    const member = draft.staff.find((entry) => entry.id === 'staff_ka')
+    member.assignment_work_id = null
+    member.release_after_week = draft.company.week
+  }, /release_after_week 要求员工仍归属项目/)
+  expectInvalid((draft) => {
+    const member = draft.staff.find((entry) => entry.id === 'staff_ka')
+    member.release_after_week = draft.company.week
+    draft.works.find((entry) => entry.id === 'work_release_guard').supervisor_staff_id = member.id
+  }, /在任监督必须先完成替补交接/)
+})
+
+test('#171 撤回边界：撤回当周产能与结算不变，周结算后才清空归属', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_release_week', duration_weeks: 26 }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_release_week' }).state
+  const control = structuredClone(state)
+  const released = structuredClone(state)
+  released.staff.find((entry) => entry.id === 'staff_ka').release_after_week = released.company.week
+
+  const base = ok('advance_week', { state: control })
+  const after = ok('advance_week', { state: released })
+  const producedOf = (result) => result.report.staff.find((row) => row.staff_id === 'staff_ka').produced
+  assert.equal(producedOf(after), producedOf(base), '撤回当周仍按原归属结算产能与成长')
+  assert.equal(base.state.staff.find((entry) => entry.id === 'staff_ka').assignment_work_id, 'work_release_week',
+    '未设置撤回时归属保持')
+
+  const member = after.state.staff.find((entry) => entry.id === 'staff_ka')
+  assert.equal(member.assignment_work_id, null, '周结算完成后才清空归属')
+  assert.equal(member.release_after_week, null, '撤回计划在周末消费')
+  const reassigned = ok('assign_staff', { state: after.state, staff_id: 'staff_ka', work_id: 'work_release_week' })
+  assert.equal(reassigned.state.staff.find((entry) => entry.id === 'staff_ka').assignment_work_id, 'work_release_week',
+    '下一周开局后可以重新分配')
+  assert.deepEqual(ok('validate_state', { state: reassigned.state }), { valid: true })
+})
+
 test('#182 高规格 TV 蓝图：工作量上浮、关键项内制、可实例化且可推进', () => {
   const std = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
   const high = JSON.parse(readFileSync('docs/blueprints/tv_high_spec.blueprint.json', 'utf8'))
