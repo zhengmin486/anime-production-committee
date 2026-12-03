@@ -3020,3 +3020,67 @@ TEST(V4StaffFlow, SynergyFromSharedDeliveriesLowersHandoverLoss) {
     ASSERT_EQ(preview.at("works").size(), 1U);
     EXPECT_EQ(preview.at("works").at(0).at("synergy_permille").get<int>(), 50);
 }
+
+TEST(V4StaffFlow, PreviewOutsourcingGapUsesSettlementFormulaAndIsReadOnly) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    // 把唯一可外包工作项放大到 400 点、周期压到 2 周：本周剩余 1 周，需求远高于单人周产能。
+    auto blueprint = m3_blueprint();
+    blueprint["episode"][0]["inbetween"]["work_total"] = 400;
+    state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", blueprint},
+        {"work_id", "work_gap"}, {"duration_weeks", 2}}).at("state");
+    std::string staff_id;
+    for (const auto& member : state.at("staff")) {
+        if (member.at("employment") == "core") { staff_id = member.at("id").get<std::string>(); break; }
+    }
+    ASSERT_FALSE(staff_id.empty());
+    state = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", staff_id},
+        {"work_id", "work_gap"}}).at("state");
+    state = v4_call(apc::v4::set_work_plan, Json{{"state", state}, {"work_id", "work_gap"},
+        {"plan", Json{{"outsourcing", "gap_fill"}}}}).at("state");
+    // 解锁 inbetween：脚本与分镜完成即可，其余工作项保持未开工。
+    for (auto& item : state["works"][0]["common"]["items"]) item["work_done"] = item["work_total"];
+    for (auto& item : state["works"][0]["episodes"][0]["stages"][0]["items"]) item["work_done"] = item["work_total"];
+    ASSERT_EQ(state["works"][0]["episodes"][0]["stages"][0]["items"][0]["key"], "script");
+    for (auto& item : state["works"][0]["episodes"][0]["stages"][1]["items"]) item["work_done"] = item["work_total"];
+    ASSERT_EQ(state["works"][0]["episodes"][0]["stages"][1]["items"][0]["key"], "storyboard");
+
+    const auto before = apc::v4::state_hash(state);
+    const auto preview = v4_call(apc::v4::preview_next_week, Json{{"state", state}});
+    ASSERT_FALSE(preview.contains("error")) << preview.dump();
+    EXPECT_EQ(apc::v4::state_hash(state), before) << "预览不得写入状态";
+
+    ASSERT_EQ(preview.at("works").size(), 1U);
+    const auto& line = preview.at("works").at(0);
+    const auto& outsourcing = line.at("outsourcing");
+    EXPECT_EQ(outsourcing.at("strategy"), "gap_fill");
+    EXPECT_TRUE(outsourcing.at("staffed").get<bool>());
+    const int weeks = outsourcing.at("remaining_weeks").get<int>();
+    EXPECT_GT(weeks, 0);
+    ASSERT_FALSE(outsourcing.at("items").empty()) << outsourcing.dump();
+
+    std::int64_t total = 0;
+    bool has_gap = false;
+    for (const auto& item : outsourcing.at("items")) {
+        const std::int64_t remaining = item.at("remaining").get<std::int64_t>();
+        const std::int64_t pace = (remaining + weeks - 1) / weeks;
+        std::int64_t expected = pace - item.at("inhouse_points").get<std::int64_t>() -
+                                item.at("committed_per_week").get<std::int64_t>();
+        if (expected < 0) expected = 0;
+        expected = std::min(expected, remaining);
+        EXPECT_EQ(item.at("gap").get<std::int64_t>(), expected) << item.dump();
+        EXPECT_EQ(item.at("demand_per_week").get<std::int64_t>(), pace) << item.dump();
+        if (item.at("gap").get<std::int64_t>() > 0) has_gap = true;
+        total += item.at("gap").get<std::int64_t>();
+    }
+    EXPECT_TRUE(has_gap) << outsourcing.dump();
+    EXPECT_EQ(outsourcing.at("gap_total").get<std::int64_t>(), total);
+
+    // 与周结算对照：实际签约只会因资金/供应商产能而少于预览计划量，不能超过。
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    std::int64_t signed_total = 0;
+    for (const auto& plan : advanced.at("report").at("outsourcing_plan")) {
+        signed_total += plan.at("work_total").get<std::int64_t>();
+    }
+    EXPECT_LE(signed_total, total) << advanced.at("report").at("outsourcing_plan").dump();
+}
