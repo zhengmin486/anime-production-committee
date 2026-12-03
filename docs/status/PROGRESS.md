@@ -171,7 +171,8 @@ superseded_by: []
 - main 侧红灯按「一起修」处理：C（压力夹具第 0 周 `INVALID_PHASE`）与 G（`#171 专项打磨上界` 撞 §14.1 未查看事件守卫）在本批次改夹具/用例，不动核心规则与数值；F（工作台 27 例缺 `blueprint_id`）已由 main 自行修复并在本基线复验转绿。归因与处理见 [main 既有回归红灯分账](../reviews/MAIN_REGRESSION_TRIAGE_2026-12-03.md) 的 2026-12-04 复验小节。
 - 数据字典口径修正：`DATA_DICTIONARY_V4.md` 中「`grade_cap`/外部覆盖率尚未接入校验器与前端」一句已被 #230 落地推翻，改为指向 §3.2 `episodes[]` 行并标注 700‰ 阈值为 `[M7_TEMP]`，避免文档超前于代码。
 - 收口基线（`origin/main@28c33ab`，含 #231/#232/#233）复验：真实 v4 WASM **346/346**、C++ 原生 **151/151**、M7 场景 **9/9**、`npm run audit:v4`、`npm run typecheck`、`python scripts/check_docs.py`（130 篇）全通过；`node --test scripts/v4-pressure.test.mjs` 520 周双项目长跑**通过**（约 918s，`starts=34 / contracts=24 / resolved=568 / archive=34 / saveReplayVerified=true`），属**状态不变量回归**，不作为 M7 平衡证据，也不改变 §7.3 移交口径。
-- Web 单测在收口批次为 **457/459**：新增的 `saveGameV4.wasm.test.ts` 7 例与 `V4Workbench.test.tsx` 35 例全通过，剩余 2 例失败是新登记的 main 侧红灯 H（#232 接入 `reference_bg_misuse` 事件后，四场景剧本第 1 周即被 §14.1 未查看事件守卫拦住），归因与不修理由见 [main 既有回归红灯分账](../reviews/MAIN_REGRESSION_TRIAGE_2026-12-03.md)；该套件不在 CI 中，故不阻塞 PR 检查，但不得对外声称 Web 全绿。
+- Web 单测在收口批次为 **459/459**：新增的 `saveGameV4.wasm.test.ts` 7 例与 `V4Workbench.test.tsx` 35 例全通过；`src/prototype/PrototypeApp.test.tsx` 的 2 例失败（main 侧新红灯 H）已随测试剧本同步转绿。
+- H 与 I 同根因（均登记于 [main 既有回归红灯分账](../reviews/MAIN_REGRESSION_TRIAGE_2026-12-03.md)）：#232 把 `content/events/reference_bg_misuse.json` 接入 Runtime 事件 catalog 后，种子 `20261127` 的开局剧本第 1 周即出现未查看事件，被 M0 §14.1 挡住推进，「连续 6 个干净周 + 第 6 周电视台探班」的剧本前提失效；`asset-browser.yml` 的 `browser-verification` job 自 #232 合并起在 main 上就是 X（PR #236 同样失败）。本批次只在 `PrototypeApp.test.tsx` 与 `scripts/browser.test.mjs` 的测试剧本里按真实按钮补事件清理，探班断言、核心规则、事件目录与数值一律不动。v3 用例本机缺 Emscripten 4.0.23 无法构建 dist，故由 PR #240 的 CI job 验证，不声称本地已跑。
 - 仍未收口且不由 #8 关闭动作消解：`forced_rest` 的 Runtime 状态转换（按 2026-12-02 章节登记为独立缺口）、续作场景所需的 #65 `ip_id`、10 张待接入事件卡（#232 停在 `content/events/incoming/`）、以及 M5 的设施效果/办公场地经济/完整声望校准/排名/竞争公司结算与全部数值标定（归 M7）。
 
 ## WorkItem 主辅能力与 polish 字段（2026-12-02，PR #196/#200 已合并）

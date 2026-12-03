@@ -413,6 +413,22 @@ test('四场景入口加载真实 v4 WASM，侧栏切换不推进周次且无资
   } finally { await context.close() }
 })
 
+// #232 把内容事件接入 Runtime 后，种子 20261127 的开局剧本在第 1 周就会抽到待查看事件，
+// 而 M0 §14.1 规定未查看事件锁住推进，原剧本「连续 6 个干净周 + 第 6 周电视台探班」的前提不再成立。
+// 这里只按核心流程把中途事件查看并处理掉（真实按钮、真实命令），让剧本回到事件接入前的等价路径：
+// 不改规则、不改数值，也不改动第 6 周探班本身的断言。
+async function clearMidStoryEvents(page, drawer) {
+  for (let guard = 0; guard < 3; guard += 1) {
+    const view = drawer.getByRole('button', { name: '查看事件（核心）' })
+    if (await view.count() === 0) return
+    await view.click()
+    await drawer.getByRole('radio').first().check()
+    await drawer.getByRole('button', { name: '确认处理（核心）' }).click()
+    await page.waitForFunction(() => [...document.querySelectorAll('button')]
+      .some((button) => button.textContent === '推进本周' && !button.disabled))
+  }
+}
+
 test('真实 v4 招聘、锁定承接、周推进与事件确认均提交核心状态', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
   try {
@@ -460,6 +476,7 @@ test('真实 v4 招聘、锁定承接、周推进与事件确认均提交核心�
     for (let week = 1; week <= 6; week += 1) {
       await drawer.getByRole('button', { name: '推进本周', exact: true }).click()
       await waitForPrototypeWeek(page, week)
+      if (week < 6) await clearMidStoryEvents(page, drawer)
     }
     await drawer.getByRole('heading', { name: /电视台探班/ }).waitFor()
     const advance = drawer.getByRole('button', { name: '推进本周', exact: true })

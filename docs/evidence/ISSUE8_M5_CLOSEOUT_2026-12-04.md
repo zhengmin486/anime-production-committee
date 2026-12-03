@@ -73,7 +73,9 @@ superseded_by: []
 | 类型检查 | `npm run typecheck` | 通过 |
 | 文档闸门 | `python scripts/check_docs.py` | 通过（129→130 篇 / 3 ADR / 33 canonical） |
 | M7 场景输入包 | `node --test scripts/m7-scenarios.test.mjs` | **9/9 通过**（未启动 520 周正式运行） |
-| Web 单测 | `npm run test:unit` | **457/459**：`saveGameV4.wasm.test.ts` 7 例与 `V4Workbench.test.tsx` 35 例全通过；2 例失败在 `src/prototype/PrototypeApp.test.tsx`，属分账表新增的 H 类 main 侧红灯（#232 事件接入后四场景剧本第 1 周即撞到未查看事件），与本批次改动无关（prototype 与核心文件与 main 逐字节一致） |
+| Web 单测 | `npm run test:unit` | **459/459**：含新增 `saveGameV4.wasm.test.ts` 7 例、`V4Workbench.test.tsx` 35 例，以及修复 H 后转绿的 `PrototypeApp.test.tsx` 19 例 |
+| v4 浏览器端到端 | `npm run test:browser:v4` | **8/8 通过**（Chromium） |
+| v3 浏览器用例 | `npm run test:browser` | 本机不可跑：`scripts/build-core.mjs` 需要 Emscripten 4.0.23，本地 `.tools/emsdk` 未装该版本，v3 核心与 dist 无法本地构建；由 CI 的 `browser-verification` job 验证（见分账表 I） |
 | 520 周压力 | `node --test scripts/v4-pressure.test.mjs` | **通过**（918s）：`week=520`、`reason=time_limit`、`starts=34`、`contracts=24`、`resolved=568`、`archive=34`、`saveReplayVerified=true`；周 260 的存档 JSON 往返重放与连续运行同哈希。属**状态不变量回归**，不是 M7 经营平衡证据 |
 
 ## main 侧红灯在本批次的处理
@@ -84,7 +86,8 @@ superseded_by: []
 - **压力夹具的外包筛选**：`signDrawingContract` 的能力键从 `drawing` 跟随 DEC-STAFF-011/#226 改为 `original_art`（`content/vendors` 的 `supplier_genga.specialties` 已用新键），否则 520 周内一条外包合同都签不出去，`shared supplier contracts were reused` 断言失去意义。
 - **G（`#171 专项打磨上界` 与事件 pending 守卫互锁）**：[v4.test.mjs](../../scripts/v4.test.mjs) 该用例的 16 周循环先按 M0 §14.1 查看并处理 pending 事件再推进，与同文件 `resolveTvEvents` 同一写法；不改核心。
 - **F（`V4Workbench.test.tsx` 27 例缺 `blueprint_id`）**：已由 main 自行修复，本批次在 `28c33ab` 基线上复验该文件不再失败。
-- **H（四场景 `PrototypeApp.test.tsx` 2 例，本批次新登记且不修）**：#232 把 `content/events/reference_bg_misuse.json` 接入 Runtime 事件 catalog 后，种子 `20261127` 的剧本在第 1 周就有未查看事件，`advance_week` 被 §14.1 守卫拦住，「连续 6 个干净周 + 第 6 周探班」的前提失效。修它要么改变被断言的剧本，要么对「开局若干周是否抽随机内容事件」作新手节奏裁决，属 #13/#232 线，不由 #8 收口顺手定，故仅登记归因与复现证据。
+- **H（四场景 `PrototypeApp.test.tsx` 2 例，本批次修复）**：#232 把 `content/events/reference_bg_misuse.json` 接入 Runtime 事件 catalog 后，种子 `20261127` 的剧本第 1 周就有未查看事件，`推进本周` 置灰、周标签变为「事件待处理」，「连续 6 个干净周 + 第 6 周探班」的前提失效。用真实命令序列探针确认：把第 1 周事件按核心流程查看并处理后，`station_visit` 仍在第 6 周出现。故只在测试里加 `clearMidStoryEvents()` 走真实按钮清理中途事件，探班本身的断言原样保留，周标签期望改为真实状态；**不改核心、事件目录与数值**。修后 `npm run test:unit` 459/459。
+- **I（CI `browser-verification` 的 v3 用例，本批次同步修复）**：同一根因让 `scripts/browser.test.mjs:416` 的 6 周剧本卡在同一处；main 自 #232 合并起该 job 即为 X（PR #236 同样失败）。本批次在循环里加入等价的 `clearMidStoryEvents(page, drawer)`。本机缺 Emscripten 4.0.23，v3 核心与 dist 无法本地构建，故该修复**由 PR #240 的 CI job 验证**，不声称本地已跑。
 
 ## §7.3 与遗留边界
 
