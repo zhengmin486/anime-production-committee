@@ -676,7 +676,24 @@
       "INVALID_STATE",
       "MODE_NOT_ALLOWED",
       "NOT_FOUND"
-    ]
+    ],
+    "error_envelope": {
+      "required": [
+        "code",
+        "message"
+      ],
+      "optional_by_code": {
+        "INSUFFICIENT_FUNDS": [
+          "gap"
+        ]
+      },
+      "gap_type": "int>=0",
+      "gap_returned_by": [
+        "start_work",
+        "lock_offer"
+      ],
+      "note": "#225 裁决：带合法 gap 的错误体必须按合法失败信封解析；其他错误码带额外键、gap 为负数或非整数都属于契约违规。advance_week 破产预检的缺口在成功回执 report.gap（M0 §14.2/§14.7），不是错误信封，两条路径不得混用。"
+    }
   },
   "invariants": {
     "asserted_in_validate": [
@@ -899,7 +916,7 @@
       {
         "command": "abort_work",
         "category": "contract_refund",
-        "direction": "inflow",
+        "direction": "outflow",
         "id_pattern": "w{week}.refund.{work_id}",
         "attribution": "work"
       },

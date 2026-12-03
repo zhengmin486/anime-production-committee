@@ -625,6 +625,53 @@ if (lockedFacility.error?.code !== 'INVALID_PHASE' || 'state' in lockedFacility)
   fail('设施 Lv.0 未完成首作时未锁定付费升级')
 }
 
+// ---- #225 错误体信封形状：必填 code/message，仅 INSUFFICIENT_FUNDS 允许已登记的 gap ----
+const envelope = shape.error_codes.error_envelope
+if (!envelope || JSON.stringify(envelope.required) !== JSON.stringify(['code', 'message'])
+    || envelope.gap_type !== 'int>=0'
+    || JSON.stringify(envelope.optional_by_code) !== JSON.stringify({ INSUFFICIENT_FUNDS: ['gap'] })) {
+  fail('docs/fixtures/v4-contract-shape.json 的 error_codes.error_envelope 未登记 M0 §6 的信封口径')
+} else {
+  const checkEnvelope = (result, label, { requireGap = false } = {}) => {
+    const error = result.error
+    if (!error || typeof error.code !== 'string' || typeof error.message !== 'string') {
+      fail(`${label}：失败信封缺少必填 code/message`)
+      return
+    }
+    if ('state' in result) fail(`${label}：失败信封不得同时回传 state`)
+    const allowed = [...envelope.required, ...(envelope.optional_by_code[error.code] ?? [])]
+    const extra = Object.keys(error).filter((key) => !allowed.includes(key))
+    if (extra.length) fail(`${label}：错误体含 M0 §6 未登记的键 ${extra.join(',')}`)
+    const hasGap = Object.hasOwn(error, 'gap')
+    if (requireGap && !hasGap) fail(`${label}：核心未按 M0 §6 返回缺口金额 gap`)
+    if (hasGap && (!Number.isInteger(error.gap) || error.gap < 0)) {
+      fail(`${label}：gap 必须是非负整数，实际 ${JSON.stringify(error.gap)}`)
+    }
+    return hasGap
+  }
+  const brokeState = () => {
+    const draft = structuredClone(init.state)
+    draft.finance.balance = 1
+    draft.finance.opening_funds = 1 - draft.finance.entries.reduce((sum, entry) => sum + entry.amount, 0)
+    return draft
+  }
+  if (!checkEnvelope(call('start_work', { state: brokeState(), offer_id: 'offer_01', mode: 'committee', percent: 50, committee_partner_ids: ['partner_stream'] }),
+    'start_work 投资额不足', { requireGap: true })) {
+    fail('start_work 的 INSUFFICIENT_FUNDS 未携带 gap')
+  }
+  if (!checkEnvelope(call('lock_offer', { state: brokeState(), offer_id: 'offer_01' }),
+    'lock_offer 定金不足', { requireGap: true })) {
+    fail('lock_offer 的 INSUFFICIENT_FUNDS 未携带 gap')
+  }
+  checkEnvelope(lockedFacility, 'INVALID_PHASE 信封')
+  checkEnvelope(poorResult, 'upgrade_facility_expansion 现金不足')
+  for (const [invalidLevel, expectedCode] of [[-1, 'INVALID_STATE'], [1.5, 'INVALID_INPUT']]) {
+    const probe = structuredClone(init.state)
+    probe.company.facility_expansion_level = invalidLevel
+    checkEnvelope(call('validate_state', { state: probe }), `${expectedCode}（设施等级 ${invalidLevel}）`)
+  }
+}
+
 const abortBase = fundedInitialize()
 abortBase.market.slots[0].ip_id = 'ip_abort'
 const abortStart = unwrap('start_work', { state: abortBase, offer_id: 'offer_01', mode: 'contract' })
@@ -645,7 +692,7 @@ if (abortedRecord.status !== 'ABORTED' || abortedRecord.end_reason !== 'aborted'
 if (abortReceipt.state.archive.series.length !== 0) {
   fail('DEC-PROJECT-001 aborted 作品不得写入 Archive.series')
 }
-if (!abortReceipt.state.finance.entries.some((entry) => entry.category === 'contract_refund' && entry.amount > 0)) {
+if (!abortReceipt.state.finance.entries.some((entry) => entry.category === 'contract_refund' && entry.amount < 0)) {
   fail('DEC-PROJECT-001 中止退款未进入 Finance 流水')
 }
 if (abortedRecord.finance_summary.profit !== abortedRecord.finance_summary.contract_received
@@ -1287,9 +1334,9 @@ for (const booking of bookings) {
       fail(`同一 id 模式在矩阵中的类目/方向/归因不一致：${booking.id_pattern}`)
     }
   }
-  if (inflow && !['contract_received', 'contract_refund', 'commercial_share_received', 'success_reward_received']
+  if (inflow && !['contract_received', 'commercial_share_received', 'success_reward_received']
     .includes(booking.category)) {
-    fail(`矩阵把 ${booking.category} 记成流入，超出 DA §7.5 的四个流入类目`)
+    fail(`矩阵把 ${booking.category} 记成流入，超出 DA §7.5 的三个流入类目（#227 F-1 裁决后 contract_refund 归入流出）`)
   }
 }
 const ledgerSourceSet = (name) => {

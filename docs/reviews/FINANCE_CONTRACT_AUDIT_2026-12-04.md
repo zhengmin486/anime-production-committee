@@ -18,7 +18,7 @@ superseded_by: []
 
 ## 1. 结论摘要
 
-议题的工程工作 1–7 与四项交付物本轮全部落地，六条验收**全部具备可重跑的实测证据**。验收第 4 条“归因汇总与公司总流水可核对”通过显式桥接恒等式闭合；`contract_refund` 的符号矛盾本身属冻结文档内部冲突，已连同其余四项口径差异转移到独立跟踪议题，等待负责人裁决，不再构成 #51 的验收阻塞。
+议题的工程工作 1–7 与四项交付物全部落地，六条验收**全部具备可重跑的实测证据**。#51 提出的五项第 4 类口径差异已由负责人在 [#227](https://github.com/zhengmin486/anime-production-committee/issues/227) 裁决并全部落地（F-1 采方案②：退款按现金流出入账，见 DEC-FINANCE-001；F-2…F-5 维持首版口径）。归因视图与 Archive 结算视图自 F-1 起是同一个数，过渡期的桥接恒等式已删除。
 
 新增的强制点有三层，缺一层都挡不住回归：
 
@@ -33,7 +33,7 @@ superseded_by: []
 | 任意现金变动均可追溯到唯一流水 | 已闭环 | 运行时唯一入口 `spend()` 与逐条 `entries.push_back`；`INV-16 balance == opening_funds + Σ amount` 在 `validate()` 断言；`INV-02` 由 `claim_id` 保证 id 全局唯一。审计对闭环采集的每条流水比对矩阵 id 模式（`npm run audit:v4`）。 |
 | 应收款不会增加可用现金 | 已闭环（首版口径） | FN-01：`start_work` 前 `finance.entries` 为空、余额等于期初 14,000,000；企划 `contract_budget` 只是契约金额，只有 `start_work` 才产生 `contract_received` 现金。FN-03：`lock_offer` 定金单独入账，锁定期内 `start_work` 按抵扣后差额记 `investment_paid`，断言“现金净变化为 0”且“定金抵扣不新增退款流水”。跨周分期应收按议题冻结口径不实现。 |
 | 同一业务结果不会被多个领域重复记账 | 已闭环 | `assertNoDuplicateCategory` 对 `contract_received`/`contract_refund`/`investment_paid` 按 `(category, work_id)` 断言唯一；FN-03 断言恰好三笔；INV-17 拒绝矩阵外类目，杜绝旁路记账。 |
-| 项目归因汇总与公司总流水可核对 | 已闭环（换算口径显式化，符号矛盾另案跟踪） | FN-06（违约金分支）与 FN-08（交付）断言 `Σ(work_id 流水) == archive.finance_summary.profit`。FN-07（退款分支）两视图相差 `2 × contract_refund`，测试把它写成**桥接恒等式断言** `Σ(该项目流水) == profit + 2×contract_refund`，并断言无退款项目第二项恒为 0——归因视图（现金净变化，与 INV-16 同口径）与 Archive 视图（M0 结算利润公式）由此唯一换算，可核对性不再依赖未裁决的符号口径。§3.7 已登记该桥接口径；`contract_refund` 符号本身的矛盾仍按 §4 T4-A 提交裁决，任何单方面改动都会变红。 |
+| 项目归因汇总与公司总流水可核对 | 已闭环（F-1 裁决后单一口径） | FN-06/FN-07/FN-08 一律断言 `Σ(该项目流水 amount) == archive.finance_summary.profit`。F-1（方案②）落地后 `contract_refund` 流水为负数出账，退款分支不再产生两套读数；FN-07 余额由 226,565,891 改为 141,434,109。断言见 `scripts/v4.test.mjs` 的 `#51 手算对账 fixture` 与 `DEC-PROJECT-001：超过 50% 按未完成进度退款且不收违约金`。 |
 | 投资本金、制作费、制作成本与商业分账互不混淆 | 已闭环 | 24 条记账矩阵把 `investment_paid`／`production`（含加班、定金、延播）／`salary`/`temporary`/`outsourcing`／`commercial_share_received`/`success_reward_received` 分属不同类目与不同来源命令；审计逐条比对方向符号，并断言归因所有权（`work`/`null`/`nullable`）：核心签约费、scout、公司运营、设施升级、定金锁定必须留在公司级，项目周薪/临时周薪按 `assignment_work_id` 可空归因（DEC-ECON-001、STATUS-66）。 |
 | STATUS-18 及 STATUS-60 至 STATUS-66 口径一致 | 已核对，边界已登记 | `test('M4 交付：委员会按投资比例分账…')`（`scripts/v4.test.mjs:2369`）断言净池 Pro-rata、BD 不入池、无本金优先回收，对应 STATUS-18/STATUS-56；STATUS-60/61/62/63 对应 FN-01/FN-02 的“立项一次性全额到账 + 制作费与成本分开核算”；STATUS-64 对应 FN-06/FN-07 允许中止后余额上升或下降且不设盈利保证；STATUS-65 对应 FN-01/FN-03 的应收与现金分离。**未实现**：STATUS-56 的特殊商业机会（前置费用即时扣除、签约收益不提前进现金池）目前只有 TS Oracle 与内容目录，`packages/game-core/src/v4/runtime.cpp` 无 `opportunit` 记账入口，属后续议题范围，本轮不伪造覆盖。 |
 
@@ -64,18 +64,20 @@ npm run check:docs     → 通过（127 篇 Markdown）
 
 未执行：`npm run test:v4:pressure`（520 周压力）。按 M7 停止线，模拟器输入与场景已准备，但本轮不启动 520 周模拟、不据模拟结果调参。
 
-## 4. T4 待裁决项（改变经济结算语义 / M0 契约，不在可自决范围）
+F-1 裁决落地后（合并最新 main 并重建 v4）重跑：`test:v4` 335/335、`build-core test` 141/141、`audit:v4` 通过、`test:ledger-audit` 14/14、`npm run test:unit`（web）446/446、`typecheck` 无错误、`check:docs` 通过（129 篇）。FN-07 余额断言随 F-1 改为 141,434,109。
+
+## 4. 第 4 类事项：#227 裁决结论与落地状态
 
 | 编号 | 事项 | 现状 | 若裁决变更的影响面 |
 | --- | --- | --- | --- |
-| T4-A | `contract_refund` 符号口径自相矛盾 | DA §7.5 把它列为流入（`amount>0`），同节符号约定又写“`finance_summary.profit` = 该项目全部 entry 之和”，而 M0 §Archive 与 DA §7.6 把 profit 冻结为 `contract_received − contract_refund + …`。FN-07 实测两视图相差 85,131,782 = 2×退款。 | 现金流、INV-16/INV-22 对账、Archive 利润、TS 读模型、FN-06/FN-07 手算表 |
-| T4-B | 延播费记 `production` 而非冻结类目 `extension` | id 走 `w{week}.extension.{work_id}`，类目为 `production`，为保持周回执五桶口径 | 回执分桶、Archive `costs` 归因、`categories_frozen_but_unproduced` 登记 |
-| T4-C | 事件正向现金无冻结类目 | 内容层禁止 `funds>0`，运行时只对 `funds<0` 记账，故当前无未捕获现金流入 | 若开放事件收入须先定类目与归属 |
-| T4-D | BD 公司所得与委员会净池份额共用 `commercial_share_received` | 靠 id 段 `bd`/`commercial` 与 `memo` 区分 | 类目拆分将改变 INV-17 集合与归因视图 |
-| T4-E | 应收款三态实体 / STATUS-66 回执桶只读视图 | 首版按约定时点直接到账，不实现跨周挂账；`report.funds` 仍是唯一周现金视图 | 属新增状态语义，须与 M0 命令表一并裁决 |
+| F-1 | `contract_refund` 符号口径自相矛盾 | **已裁决并落地（方案②）**：流水改记负数出账，`finance_summary.contract_refund`/`report.contract_refund` 仍为非负规模值；DA §7.5 流入集合收窄为三类，INV-17 同步；桥接恒等式删除。落地点：`runtime.cpp` 类目常量与 `settle_project`、`v4_finance_cases.json` FN-07、`v4-contract-shape.json` 矩阵方向、`audit-v4-contract.mjs`、`scripts/v4.test.mjs`、DEC-FINANCE-001 | 带正数退款流水的旧存档会被 INV-17 拒绝，按 DEC-STAFF-012 不做兼容迁移 |
+| F-2 | 延播费记 `production` 而非冻结类目 `extension` | **已裁决维持现状（方案①）**：延播产生的是继续生产的成本，`extension` 保留为“已冻结但未产出”类目；id 段的 `extension` 只是业务来源标识 | 无改动 |
+| F-3 | 事件正向现金无冻结类目 | **已裁决维持现状**：继续禁止 `funds>0`，不新增事件收入类目 | 无改动；未来做事件收入须另立规则 |
+| F-4 | BD 公司所得与委员会净池份额共用 `commercial_share_received` | **已裁决维持现状（方案①）**：靠流水 id 段与 memo 区分来源，不拆桶 | 无改动 |
+| F-5 | 应收款三态实体 / STATUS-66 回执桶只读视图 | **已裁决维持首版直接结算**：不建跨周应收状态，`report.funds` 仍是唯一周现金视图 | 无改动；未来分期应收须连同 M0 命令表另行裁决 |
 
 ## 5. 下一步
 
-1. 负责人裁决 T4-A 的符号口径（唯一会影响既有存档数值解释的项）。
+1. ~~负责人裁决 T4-A 的符号口径~~ 已由 #227 F-1 裁决（方案②）并落地为 DEC-FINANCE-001：退款按负数流水出账、profit 公式不变、桥接恒等式删除；带正数退款流水的旧存档按 DEC-STAFF-012 不保证读取。
 2. 特殊商业机会的记账入口若进入实现范围，须先补类目与 `work_id` 归因，再接入 `ledger.bookings` 与手算表。
 3. v3 WASM 面与 #51 无关但已无人把关：根 `test:wasm` 会先 `build:wasm` 再跑 `scripts/wasm.test.mjs`，而 `packages/game-core` 同名脚本不构建、直接导入 `apps/web/public/wasm/game-core.*`（在未跑过 v3 构建的检出里必然 `ERR_MODULE_NOT_FOUND`）；任何 workflow 都不跑根 `test`/`test:wasm`。本轮未执行 v3 构建，故只登记事实、不断言其通过。
