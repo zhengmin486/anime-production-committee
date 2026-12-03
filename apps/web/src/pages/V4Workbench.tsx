@@ -26,6 +26,19 @@ const strategyLabel: Record<string, string> = { none: '不外包', gap_fill: '�
 const heatLabel: Record<string, string> = { boom: '火爆', high: '高热', mid: '平稳', low: '低迷' }
 const settlementLabel: Record<string, string> = { completed: '正常完成', deadline: '到期强制交付', aborted: '主动中止', company_closed: '关闭结清' }
 const productionSpecTag = (blueprintId: string) => blueprintId.endsWith('_high_spec') ? '高规格制作' : null
+// 续作继承读的是 BD 渠道明细里的候选档位结果；旧档缺字段按 1000‰ 中性显示，不反推补齐。
+const bdLine = (work: V4WorkRecord) => work.channel_breakdown.find((line) => line.window === 'bd_dvd')
+const seriesFactorLabel = (work: V4WorkRecord) => {
+  const line = bdLine(work)
+  if (!line) return '—'
+  const factor = line.series_factor ?? 1000
+  return `${factor === 1000 ? '中性' : '继承'} ×${(factor / 1000).toFixed(3)}`
+}
+const BdInheritanceNote = ({ work }: { work: V4WorkRecord }) => {
+  const line = bdLine(work)
+  if (!line || typeof line.quality_factor !== 'number') return null
+  return <p className="v4-fineprint">{`BD 质量兑现率 ${line.quality_factor}‰ · 前作继承系数 ${line.series_factor ?? 1000}‰（候选档位，正式标定留给 M7）`}</p>
+}
 const objectsOf = (value: unknown): V4JsonObject[] => Array.isArray(value)
   ? value.filter((entry): entry is V4JsonObject => typeof entry === 'object' && entry !== null)
   : []
@@ -412,7 +425,7 @@ export default function V4Workbench() {
       <div className="v4-archive-list">{game.archive.works.length === 0 ? <p className="v4-empty">交付后，作品报告、团队与逐渠道分账会归档在这里。</p> : [...game.archive.works].reverse().map((work) => <article className="v4-archive-card" key={work.id}>
         <header><div><span className="v4-tag">{modeLabel(work.mode)} · {work.source}</span><h3>{work.name}</h3></div><div className="v4-rating"><span>评级</span><strong>{work.rating}</strong></div></header>
         <dl><div><dt>结束周 / 原因</dt><dd>W{work.end_week} · {work.end_reason}</dd></div><div><dt>质量</dt><dd>{work.quality_score}</dd></div><div><dt>BD/DVD 公司净收</dt><dd>{money(work.bd_revenue)}</dd></div><div><dt>委员会池</dt><dd>{money(work.committee_pool)}</dd></div><div><dt>商业应收合计</dt><dd>{money(work.finance_summary.commercial_share)}</dd></div><div><dt>项目归因利润</dt><dd>{money(work.finance_summary.profit)}</dd></div></dl>
-        <div className="v4-table-wrap"><table><caption>逐渠道结算对账</caption><thead><tr><th>渠道</th><th>总票房</th><th>净额</th><th>归属</th><th>公司实收</th></tr></thead><tbody>{work.channel_breakdown.map((channel) => <tr key={channel.window}><th>{windowLabel[channel.window]}</th><td>{money(channel.gross)}</td><td>{money(channel.net)}</td><td>{channel.owner === 'company' ? '公司' : '委员会池'}</td><td>{money(channel.company_received)}</td></tr>)}</tbody><tfoot><tr><th>合计</th><td>{money(work.commercial_revenue)}</td><td>{money(work.committee_pool + work.bd_revenue)}</td><td>—</td><td>{money(work.finance_summary.commercial_share)}</td></tr></tfoot></table></div>
+        <div className="v4-table-wrap"><table><caption>逐渠道结算对账</caption><thead><tr><th>渠道</th><th>总票房</th><th>净额</th><th>归属</th><th>公司实收</th></tr></thead><tbody>{work.channel_breakdown.map((channel) => <tr key={channel.window}><th>{windowLabel[channel.window]}</th><td>{money(channel.gross)}</td><td>{money(channel.net)}</td><td>{channel.owner === 'company' ? '公司' : '委员会池'}</td><td>{money(channel.company_received)}</td></tr>)}</tbody><tfoot><tr><th>合计</th><td>{money(work.commercial_revenue)}</td><td>{money(work.committee_pool + work.bd_revenue)}</td><td>—</td><td>{money(work.finance_summary.commercial_share)}</td></tr></tfoot></table></div><BdInheritanceNote work={work} />
         <p className="v4-fineprint">Archive 为公司应收归因，不另设项目现金池。团队：{work.team.map((member) => member.name).join('、') || '无'}。</p>
         <TeamSnapshotTable team={work.team} caption={`${work.name} · 交付时团队快照`} />
       </article>)}</div>
@@ -436,12 +449,12 @@ function SeriesPanel({ game }: { game: V4GameState }) {
   const works = new Map(game.archive.works.map((work) => [work.id, work]))
   return <section className="v4-subsection" aria-labelledby="series-title" data-testid="series-panel">
     <div className="v4-subheading"><h3 id="series-title">系列谱系</h3><span>{game.archive.series.length} 个 IP</span></div>
-    <p className="v4-fineprint">仅展示核心已归档的 IP 关系；不按标题猜测续作，也不应用尚未标定的继承系数。</p>
+    <p className="v4-fineprint">仅展示核心已归档的 IP 关系；不按标题猜测续作。同系列续作按已实现的候选档位继承商业基础，数值正式标定留给 M7。</p>
     {game.archive.series.length === 0 ? <p className="v4-empty">尚无已交付 IP 系列。无 IP 或已中止作品不会进入系列。</p> : <div className="v4-series-list">{game.archive.series.map((series) => <article className="v4-series-card" key={series.ip_id} data-testid="series-card">
       <header><div><span className="v4-tag">{series.ip_id}</span><h4>{series.title}</h4></div><p>{series.works.length} 部 · 最后交付 W{series.last_week}</p></header>
-      <div className="v4-table-wrap"><table><caption>按 Archive 交付顺序排列</caption><thead><tr><th>作品</th><th>结束周</th><th>评级</th><th>质量</th><th>公司商业所得</th><th>项目归因利润</th></tr></thead><tbody>{series.works.map((id) => {
+      <div className="v4-table-wrap"><table><caption>按 Archive 交付顺序排列</caption><thead><tr><th>作品</th><th>结束周</th><th>评级</th><th>质量</th><th>公司商业所得</th><th>项目归因利润</th><th>续作继承系数</th></tr></thead><tbody>{series.works.map((id) => {
         const work = works.get(id)
-        return work ? <tr key={id}><th>{work.name}</th><td>W{work.end_week}</td><td>{work.rating}</td><td>{work.quality_score}</td><td>{money(work.finance_summary.commercial_share)}</td><td>{money(work.finance_summary.profit)}</td></tr> : null
+        return work ? <tr key={id}><th>{work.name}</th><td>W{work.end_week}</td><td>{work.rating}</td><td>{work.quality_score}</td><td>{money(work.finance_summary.commercial_share)}</td><td>{money(work.finance_summary.profit)}</td><td>{seriesFactorLabel(work)}</td></tr> : null
       })}</tbody></table></div>
     </article>)}</div>}
   </section>

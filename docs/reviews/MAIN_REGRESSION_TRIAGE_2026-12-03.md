@@ -42,6 +42,20 @@ superseded_by: []
 | F | 工作台用例 27 例失败，首条 `TypeError: Cannot read properties of undefined (reading 'endsWith')` | `npm run test --workspace @anime/web` | 未登记（`30bb44d` 晚于本表首版基线） | 合并 `4d825e6` 后复现，两个涉事文件与 main 逐字节一致 | `30bb44d` 给市场卡与项目页头加了 `productionSpecTag(offer.blueprint_id)`，但 `V4Workbench.test.tsx` 的企划夹具没有 `blueprint_id` 键 | 高规格企划变体 / 工作台用例线（#171·#216 后续），不在 PR #203 修 |
 
 
+## 收口批次复验（2026-12-04，基线 `origin/main@28c33ab`）
+
+负责人 2026-12-04 就 #8 收口给出「一起修」口径：挡住 #8 验收证据的 main 侧红灯在同一批次修复，其余仍按归属议题分开处理。
+
+| 编号 | 收口批次状态 | 证据与处理方式 |
+| --- | --- | --- |
+| C | **本批次修复** | [scripts/v4-pressure.test.mjs](../../scripts/v4-pressure.test.mjs) 的开局剧本按 #233 收口后的 `browser-v4` 同一剧本重写：先断言临时员工即使职业为监督也不得接管在制项目，再断言空补位被 `INVALID_PHASE 监督关键岗位锁定` 拒绝，随后用命令 25 `change_staff_profession` + 命令 28 `appoint_supervisor` 交接替补监督（并核对 `previous_supervisor_staff_id` 与归属原子写入），才调离并解雇创始监督。夹具只改测试数据与命令序列，**不改核心监督资格规则**。同时 `signDrawingContract` 的能力键跟随 DEC-STAFF-011/#226 从 `drawing` 改为 `original_art`，否则 520 周内签不出任何外包合同、`shared supplier contracts were reused` 断言失去意义。 |
+| F | **已由 main 修复** | 在 `28c33ab` 基线上复验 `npm run test:unit`：`src/pages/V4Workbench.test.tsx` 35 例不再出现 `blueprint_id` 失败，main 已补齐工作台用例夹具。本批次不再另修。 |
+| G | **新增并本批次修复** | `node --test scripts/v4.test.mjs` 在 `28c33ab` 基线为 345/346，唯一失败是 `#171 专项打磨上界`：其 16 周循环直接 `advance_week`，撞上 §14.1「有未查看事件不得推进」守卫。属既有测试与新守卫未同步，非核心缺陷。修复方式是循环内先 `view_event` 再 `resolve_event`，与同文件 `resolveTvEvents` 的既有写法一致，不改核心。登记为 G 而非并入 C，因其归因是 #171 打磨用例。 |
+
+| H | **新增，未在本批次修** | `npm run test:unit` 在 `28c33ab` 基线为 **457/459**，2 例失败集中在 `apps/web/src/prototype/PrototypeApp.test.tsx` 的「周推进由核心原子结算并生成真实周报」与「未查看事件阻塞推进…」。归因证据：`content/events/reference_bg_misuse.json` 由 `17d4515`（PR #232 = 议题 #13 内容接入运行时 + #186 开局现金流口径）首次进入 Runtime 事件 catalog，四场景剧本在种子 `20261127` 的第 1 周就撞到「参考素材滥用」待处理事件，于是 `advance_week` 被 §14.1 未查看事件守卫拦住，剧本里「连续 6 个干净周 + 第 6 周电视台探班」的前提不再成立；失败渲染里可直接看到 `name="event-reference_bg_misuse"` 与选项「立即退回美术与作画重描 ¥240,000」。本分支与 main 在 `apps/web/src/prototype/`、`packages/game-core/src/` 逐字节一致（`git diff --stat origin/main` 只含 7 个测试/文档文件），故该红灯可在 main 复现。**不在本批次修**：修法要么是给四场景剧本补事件清理（改变被断言的对象），要么是决定开局若干周是否应抽到随机内容事件（属 #13/#232 内容线与新手节奏规则），后一种需负责人裁决，不宜由 #8 收口顺手定。 |
+
+复验后的闸门数字见 [议题 #8 M5 收口证据](../evidence/ISSUE8_M5_CLOSEOUT_2026-12-04.md)。
+
 ## 与 PR #203 的关系
 
 - 合并 #202 之后，PR #203 的两条 CI 检查（真实 WASM 契约测试、文档结构与链接）均已转绿；A/B/E 三类红灯的修复归属 main，不由本 PR 记账。

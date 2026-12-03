@@ -6,6 +6,7 @@ const factory = (await import('../build/v4/v4.mjs')).default
 const core = await factory()
 
 const call = (name, payload) => JSON.parse(core[name](JSON.stringify(payload)))
+const SUPERVISOR_ROLES = ['director', 'animation_director', 'production_manager', '监督']
 const ok = (name, payload) => {
   const result = call(name, payload)
   if (result.error) throw new Error(`${name} week=${payload.state?.company?.week}: ${result.error.code} ${result.error.message}`)
@@ -64,7 +65,9 @@ function signDrawingContract(state, work, amount) {
   const supplier = state.suppliers.find((entry) => entry.id === 'supplier_genga')
   const all = work.common.items.concat(work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items)))
   const byId = new Map(all.map((item) => [item.id, item]))
-  const item = all.find((entry) => entry.outsourceable && !entry.is_gate && entry.ability === 'drawing' &&
+  // DEC-STAFF-011 七维基线把原画能力键从 drawing 改名为 original_art（#226 的六阶段映射
+  // 与 content/vendors 的 supplier_genga.specialties 都用新键），夹具跟随改名。
+  const item = all.find((entry) => entry.outsourceable && !entry.is_gate && entry.ability === 'original_art' &&
     entry.work_done < entry.work_total && entry.deps.every((id) => {
       const dependency = byId.get(id)
       return dependency && dependency.work_done * 1000 >= dependency.deliver_at * dependency.work_total
@@ -94,17 +97,42 @@ test('M3/M4：真实命令双项目 520 周压力、存档重放与终局不变�
     state, offer_id: 'offer_01', mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_tv', 'partner_stream']
   }).state
+  // 现行监督资格（M0 §14.8 + kernel.cpp 的 has_supervisor_channel/can_supervise_project）：
+  // 临时员工一律不得担任监督，只有监督职业可监 TV，演出保留短片/OVA 通道。
+  // 旧剧本「雇一名临时监督就直接调走创始监督」在此规则下不成立，故按 #233 收口
+  // browser-v4 的同一剧本重写：先断言守卫拒绝，再用命令 25 转职 + 命令 28 交接补位。
   const temporarySupervisor = state.temporary_candidates.find((entry) =>
-    ['director', 'animation_director', 'production_manager', '监督'].includes(entry.staff.role))
-  assert.ok(temporarySupervisor, 'seed 3 must provide a temporary supervisor')
+    SUPERVISOR_ROLES.includes(entry.staff.role))
+  assert.ok(temporarySupervisor, 'seed 3 must provide a temporary supervisor-role candidate')
   state = ok('hire_temporary', {
     state, work_id: 'work_01', candidate_id: temporarySupervisor.staff.id
   }).state
+  assert.equal(state.works[0].supervisor_staff_id, 'staff_dir',
+    '临时员工即使职业为监督也不得接管在制项目的监督岗位')
+  const blocked = call('assign_staff', { state, staff_id: 'staff_dir', work_id: null })
+  assert.equal(blocked.error?.code, 'INVALID_PHASE', `空补位调离未被岗位锁定守卫拒绝：${JSON.stringify(blocked.error ?? blocked.state)}`)
+  assert.match(blocked.error.message, /监督关键岗位锁定/)
+  // 正面补位：把项目外的摄影员工按命令 25 转职为监督。夹具把该员工七维抬到 75、潜力 100
+  // 作为「高能力候选」的等价前提，职业通道与综合 S 门槛的实际判定仍由核心执行。
+  const successor = state.staff.find((entry) => entry.id === 'staff_post')
+  assert.ok(successor, '开局名册缺少转职候选 staff_post')
+  for (const ability of Object.keys(successor.abilities)) {
+    successor.abilities[ability] = 75
+    successor.potential[ability] = 100
+  }
+  state = ok('change_staff_profession', { state, staff_id: successor.id, profession: '监督' }).state
+  const handed = ok('appoint_supervisor', { state, work_id: 'work_01', staff_id: successor.id })
+  assert.equal(handed.previous_supervisor_staff_id, 'staff_dir', '命令 28 必须回显被交接的旧监督')
+  state = handed.state
+  assert.equal(state.works[0].supervisor_staff_id, successor.id, '交接后监督必须已换成替补')
+  assert.equal(state.staff.find((entry) => entry.id === successor.id).assignment_work_id,
+    'work_01', '替补的项目归属必须随交接原子写入')
   state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: null }).state
   state = ok('dismiss_staff', { state, staff_id: 'staff_dir' }).state
+  assert.ok(!state.staff.some((member) => member.id === 'staff_dir'), '解雇后名册不得保留创始监督')
   const supervisor = state.recruitment.pool.find((entry) =>
-    entry.origin === 'regular' && ['director', 'animation_director', 'production_manager', '监督'].includes(entry.staff.role))
-  assert.ok(supervisor)
+    entry.origin === 'regular' && SUPERVISOR_ROLES.includes(entry.staff.role))
+  assert.ok(supervisor, '招聘池应有监督职业候选')
   state = ok('hire_core', { state, staff_id: supervisor.staff.id }).state
   state = ok('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
   state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_01' }).state
