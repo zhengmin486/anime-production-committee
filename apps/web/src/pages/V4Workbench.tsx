@@ -52,7 +52,12 @@ function WeekReceiptPanel({ game, report }: { game: V4GameState; report: V4WeekR
   const expiredEvents = objectsOf(((report.events ?? {}) as V4JsonObject).expired)
   const bankrupt = report.bankrupt === true
   const gap = number(report.gap)
-  const workName = (id: unknown) => text(game.works.find((work) => work.id === id)?.offer.name, text(id))
+  // 交付结算发生在作品移出在制列表之后：先查在制，再查 Archive，避免结算表退化成显示 work_id。
+  const workName = (id: unknown) => text(
+    game.works.find((work) => work.id === id)?.offer.name
+      ?? game.archive.works.find((work) => work.id === id)?.name,
+    text(id),
+  )
   const supplierName = (id: unknown) => text(game.suppliers.find((supplier) => supplier.id === id)?.name, text(id))
   const resultLabel: Record<string, string> = { normal: '正常交付', delivered: '正常交付', delay: '延误', rework: '返工' }
 
@@ -71,7 +76,7 @@ function WeekReceiptPanel({ game, report }: { game: V4GameState; report: V4WeekR
     const meta = itemMeta.get(id)
     return {
       id, work: meta?.work ?? workName(line.work_id), episode: meta?.episode ?? null,
-      stage: meta?.stage ?? null, key: meta?.key ?? id, points: number(item.points), qualityGain: number(item.quality_gain),
+      stage: meta?.stage ?? null, key: meta?.key ?? id.split('.').pop() ?? id, points: number(item.points), qualityGain: number(item.quality_gain),
     }
   })).filter((line) => line.points !== 0 || line.qualityGain !== 0)
   const expiredLines = expiredEvents.map((entry) => {
