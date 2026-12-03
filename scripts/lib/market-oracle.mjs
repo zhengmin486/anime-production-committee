@@ -135,7 +135,6 @@ export function generateOffer(seed, week, index, opts = {}) {
   // DEC-MARKET-003 两项硬校验在写入市场前执行：先把工作量微扰钳到可行上界（不低于 -8% 下界），
   // 仍不可行则按不可外包总量升序回退到更小矩阵行，最后用工期 +2 周上界重试。
   // 只消费已抽取坐标、不重抽，保证同 (seed, week, index) 恒定产出且槽位数不受过滤影响。
-  // 只消费已抽取坐标、不重抽，保证同 (seed, week, index) 恒定产出且槽位数不受过滤影响。
   // 开局目录槽（DEC-MARKET-005 的 TV-小挑战路线）不是随机企划，可显式关闭产能过滤。
   const forced = opts.cell ? MATRIX_CELLS.find((cell) => cell.cell === opts.cell) : null
   if (opts.cell && !forced) throw new Error(`未知矩阵行 ${opts.cell}`)

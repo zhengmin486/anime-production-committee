@@ -40,7 +40,7 @@ test('通用事件模板：同坐标复现且 32 套跨多种子全部通过 eve
 
 test('通用企划模板：40 套覆盖 4x3 普通/高规格方案，同坐标复现且扰动在 DEC-MARKET-003 边界内', () => {
   assert.equal(projectDoc.templates.length, 40)
-  assert.equal(projectDoc.templates.filter((tpl) => tpl.blueprint_id.endsWith('_high_spec')).length, 16)
+  assert.equal(projectDoc.templates.filter((tpl) => tpl.blueprint_status === 'registered' && tpl.blueprint_id.endsWith('_high_spec')).length, 16)
   const cells = new Set()
   for (let i = 0; i < projectDoc.templates.length; i++) {
     const tpl = projectDoc.templates[i]
