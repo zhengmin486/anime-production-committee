@@ -22,7 +22,7 @@ const stageLabel: Record<string, string> = {
   content_design: '内容设计', storyboard_key_animation: '分镜与原画', animation: '动画',
   art_visual: '美术与视觉', photography_editing: '摄影与剪辑', sound_delivery: '音响与交付',
 }
-const strategyLabel: Record<string, string> = { gap_fill: '补缺', aggressive: '积极' }
+const strategyLabel: Record<string, string> = { none: '不外包', gap_fill: '补缺', aggressive: '积极' }
 const heatLabel: Record<string, string> = { boom: '火爆', high: '高热', mid: '平稳', low: '低迷' }
 const settlementLabel: Record<string, string> = { completed: '正常完成', deadline: '到期强制交付', aborted: '主动中止', company_closed: '关闭结清' }
 const objectsOf = (value: unknown): V4JsonObject[] => Array.isArray(value)
@@ -701,6 +701,14 @@ function WeekPreviewPanel({ game, work }: { game: V4GameState; work: V4Project }
     return () => { cancelled = true }
   }, [game, work.id, nonce])
   const line = preview?.works.find((entry) => entry.work_id === work.id) ?? null
+  const outsourcing = line?.outsourcing ?? null
+  const gapRows = (outsourcing?.items ?? []).filter((item) => item.gap > 0)
+  const gapNote = outsourcing === null ? null
+    : outsourcing.strategy === 'none' ? '外包方针为「不外包」，核心不会为该项目自动外购；缺口只表示进度压力。'
+      : !outsourcing.staffed ? '本周没有员工归属本项目，核心不会自动外包；缺口只表示进度压力。'
+        : outsourcing.remaining_weeks <= 0 ? '已达截止周，核心不再自动外包，本周按阶段 6 结算。'
+          : gapRows.length === 0 ? '按当前安排与已签合同，下周没有需要外购的缺口。'
+            : null
   return <section className="v4-subsection" aria-labelledby={`preview-${work.id}`} data-testid="week-preview">
     <div className="v4-subheading">
       <h4 id={`preview-${work.id}`}>下周安排预览</h4>
@@ -722,6 +730,23 @@ function WeekPreviewPanel({ game, work }: { game: V4GameState; work: V4Project }
             <td>{item.points}</td><td>{item.reason}</td><td>{item.priority}</td>
           </tr>)}</tbody>
         </table></div>}
+    {outsourcing !== null && <div className="v4-gap-block" data-testid="week-preview-gap">
+      <div className="v4-subheading">
+        <h5>产能缺口</h5>
+        <span>{`外包方针 ${strategyLabel[outsourcing.strategy] ?? outsourcing.strategy} · 剩余 ${outsourcing.remaining_weeks} 周 · 计划外购 ${outsourcing.gap_total} 点`}</span>
+      </div>
+      {gapNote !== null
+        ? <p className="v4-empty">{gapNote}</p>
+        : <div className="v4-table-wrap"><table data-testid="week-preview-gap-table">
+          <caption>缺口 = 需求 pace × 策略倍率 − 预计社内投入 − 已签合同周覆盖；实际签约与交付以周结算为准</caption>
+          <thead><tr><th>工作项</th><th>剩余</th><th>需求·周</th><th>预计社内</th><th>已签覆盖</th><th>计划外购</th></tr></thead>
+          <tbody>{gapRows.map((item) => <tr key={item.item_id}>
+            <th>{item.episode_index > 0 ? `第 ${item.episode_index} 集 · ` : '公共制作 · '}{stageLabel[item.stage] ?? (item.stage || '—')} · {item.item_key}</th>
+            <td>{item.remaining}</td><td>{item.demand_per_week}</td><td>{item.inhouse_points}</td>
+            <td>{item.committed_per_week}</td><td>{item.gap}</td>
+          </tr>)}</tbody>
+        </table></div>}
+    </div>}
   </section>
 }
 

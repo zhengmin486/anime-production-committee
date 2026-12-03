@@ -737,6 +737,12 @@ it('下周安排预览展示核心分派、点数与流转原因，且不发出�
     basis: '按当前进度预演，实际以周结算为准',
     works: [{
       work_id: 'work_01', title: '星海邮差', overtime: false, supervisor_switch: false, team_capacity_permille: 1000, synergy_permille: 150,
+      outsourcing: {
+        strategy: 'gap_fill', remaining_weeks: 7, staffed: true, gap_total: 30,
+        items: [{ item_id: 'work_01.common.character_design', item_key: 'character_design', episode_id: '',
+          episode_index: 0, stage: '', ability: 'original_art', remaining: 120, inhouse_points: 45,
+          committed_per_week: 0, demand_per_week: 75, gap: 30 }],
+      },
       assignments: [{
         staff_id: 'staff_01', staff_name: '测试员工', item_id: 'work_01.common.character_design',
         item_key: 'character_design', episode_id: '', episode_index: 0, stage: '', ability: 'original_art',
@@ -749,8 +755,35 @@ it('下周安排预览展示核心分派、点数与流转原因，且不发出�
   const panel = screen.getByTestId('week-preview')
   expect(await within(panel).findByText('跨集同岗')).toBeInTheDocument()
   expect(within(panel).getByText('测试员工')).toBeInTheDocument()
-  expect(within(panel).getByText('45')).toBeInTheDocument()
+  expect(within(within(panel).getByTestId('week-preview-table')).getByText('45')).toBeInTheDocument()
   expect(within(panel).getByText(/预演 W4/)).toBeInTheDocument()
   expect(within(panel).getByText(/团队默契 15%/)).toBeInTheDocument()
+  const gap = within(panel).getByTestId('week-preview-gap')
+  expect(within(gap).getByText(/外包方针 补缺 · 剩余 7 周 · 计划外购 30 点/)).toBeInTheDocument()
+  expect(within(gap).getByText('75')).toBeInTheDocument()
+  expect(within(gap).getByText('30')).toBeInTheDocument()
+  expect(mocks.store.command).not.toHaveBeenCalled()
+})
+
+it('产能缺口在未启用外包时给出口径说明，不伪造缺口表', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 3
+  state.works = [producingWork()]
+  mocks.store.game = state
+  mocks.previewNextWeekV4.mockResolvedValue({
+    week: 3, next_week: 4, basis: '按当前进度预演，实际以周结算为准',
+    works: [{
+      work_id: 'work_01', title: '星海邮差', overtime: false, supervisor_switch: false,
+      team_capacity_permille: 1000, synergy_permille: 0,
+      outsourcing: { strategy: 'none', remaining_weeks: 7, staffed: true, gap_total: 0, items: [] },
+      assignments: [],
+    }],
+  })
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+  const gap = await screen.findByTestId('week-preview-gap')
+  expect(within(gap).getByText(/外包方针为「不外包」/)).toBeInTheDocument()
+  expect(within(gap).queryByTestId('week-preview-gap-table')).not.toBeInTheDocument()
   expect(mocks.store.command).not.toHaveBeenCalled()
 })
