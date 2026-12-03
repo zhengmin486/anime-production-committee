@@ -275,7 +275,7 @@ superseded_by: []
 | 4 | 特性枚举 | runtime.cpp:843 | recruit-oracle.mjs:53-55 | 否 | 同上 |
 | 5 | 候选生成 | runtime.cpp:871-911 | recruit-oracle.mjs:120-150 | **是**（v4.test.mjs:6530/6554/6573/6600/7137） | 正面样本 |
 | 6 | 默契/磨合派生 | runtime.cpp:6654-6655（结算） | runtime.cpp:8092-8093（预览） | 否 | 同文件两份 |
-| 7 | 公司三张表 | kernel.cpp:1099-1111 | apps/web/src/services/gameV4State.ts:22-24 | 否 | 值一致，第二权威源；`gameV4.ts:758-785` 又用 tier 独立重写弹性工位 |
+| 7 | 公司三张表 | kernel.cpp:1099-1111 | apps/web/src/types/gameV4State.ts:21-25 | 否 | 值一致，第二权威源；`apps/web/src/types/gameV4.ts:758-785` 又用 tier 独立重写弹性工位（`flexible_staff_capacity` 与 `runtime.cpp:1077` 语义一致而实现独立） |
 | 8 | purpose 哈希 | kernel.cpp:100-109 `hash_text` | event.cpp:18 `fnv1a()` | 否 | 任一改动即事件流漂移 |
 
 **对拍粒度不足（关键）**：v4.test.mjs:2703 的「逐位一致」只比 `floor(/1000)` 的整数分。以 staff_dir 基线 {60,80,45,40,40,40,70}（runtime.cpp:5407）为例，把 direction 改为 88/coordination 改为 74 后，C++ `S_sup=6100` centi 而 oracle `=6160` centi，差 600 milli 落在三个低能力工作项上，**被取整合并吞掉——用例通过 ≠ 规则一致**。
