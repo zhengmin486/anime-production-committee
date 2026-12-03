@@ -168,6 +168,24 @@
       "core_aesthetic": false
     },
     {
+      "key": "coloring",
+      "stage": "animation",
+      "name": "上色与色彩指定外包",
+      "ability": "animation",
+      "secondary_ability": "original_art",
+      "work_total": 184,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 900,
+      "deps": [
+        "inbetween",
+        "color_design"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 40,
+      "core_aesthetic": false
+    },
+    {
       "key": "background",
       "stage": "art_visual",
       "name": "背景美术外包",
@@ -186,22 +204,22 @@
       "core_aesthetic": true
     },
     {
-      "key": "coloring",
+      "key": "color_design",
       "stage": "art_visual",
-      "name": "上色与色彩指定外包",
+      "name": "色彩指定",
       "ability": "original_art",
-      "secondary_ability": "photography",
-      "work_total": 230,
+      "secondary_ability": "coordination",
+      "work_total": 46,
       "polish_work_done": 0,
       "polish_weeks": 0,
       "deliver_at": 900,
       "deps": [
-        "inbetween",
-        "background"
+        "common:character_design",
+        "common:art_setting"
       ],
       "outsourceable": true,
-      "quality_weight_permille": 50,
-      "core_aesthetic": false
+      "quality_weight_permille": 10,
+      "core_aesthetic": true
     },
     {
       "key": "composite",
@@ -214,32 +232,16 @@
       "polish_weeks": 0,
       "deliver_at": 900,
       "deps": [
-        "coloring"
+        "coloring",
+        "background"
       ],
       "outsourceable": false,
       "quality_weight_permille": 34,
       "core_aesthetic": false
     },
     {
-      "key": "sound_mix",
-      "stage": "photography_editing",
-      "name": "音控与试片",
-      "ability": "sound",
-      "secondary_ability": "coordination",
-      "work_total": 20,
-      "polish_work_done": 0,
-      "polish_weeks": 0,
-      "deliver_at": 900,
-      "deps": [
-        "composite"
-      ],
-      "outsourceable": false,
-      "quality_weight_permille": 8,
-      "core_aesthetic": false
-    },
-    {
       "key": "editing",
-      "stage": "sound_delivery",
+      "stage": "photography_editing",
       "name": "剪辑协力",
       "ability": "photography",
       "secondary_ability": "original_art",
@@ -251,6 +253,24 @@
         "composite"
       ],
       "outsourceable": true,
+      "quality_weight_permille": 8,
+      "core_aesthetic": false
+    },
+    {
+      "key": "sound_mix",
+      "stage": "sound_delivery",
+      "name": "音控与试片",
+      "ability": "sound",
+      "secondary_ability": "direction",
+      "work_total": 20,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 900,
+      "deps": [
+        "editing",
+        "common:music"
+      ],
+      "outsourceable": false,
       "quality_weight_permille": 8,
       "core_aesthetic": false
     },
@@ -278,7 +298,7 @@
       "stage": "sound_delivery",
       "name": "完成母版",
       "ability": "coordination",
-      "secondary_ability": "sound",
+      "secondary_ability": "photography",
       "work_total": 20,
       "polish_work_done": 0,
       "polish_weeks": 0,
