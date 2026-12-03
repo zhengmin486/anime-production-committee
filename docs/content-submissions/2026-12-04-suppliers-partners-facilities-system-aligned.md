@@ -1,3 +1,13 @@
+---
+title: "供应商、合作方与场地设施设定集（系统对齐版，2026-12-04）"
+kind: content-submission
+status: draft
+owner: project
+updated: 2026-12-04
+canonical_for: []
+supersedes: []
+superseded_by: []
+---
 # 《动画制作委员会》供应商、合作方与场地设施设定集（系统适配修订版）
 
 > 来源：2026-12-04 原稿《供应商、合作方与场地设施设定集》。
