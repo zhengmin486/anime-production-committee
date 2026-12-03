@@ -435,7 +435,7 @@ v1.0 只给了骨架，并把"公共制作 + 单集 + 工作项"和"资金预检
 | 公司状态/结束原因 | Company | Company | 全部 | running→closing→ended |
 | 员工档案与能力/潜力 | Staff | Staff | 结算快照、UI | 全公司，永久 |
 | 疲劳/士气/经验 | Staff | Staff（周结算） | 结算快照 | 每周变化 |
-| 员工唯一项目归属 | Staff | Staff（玩家命令） | 分配求解 | 每周有效；周结算后可重新分配 |
+| 员工唯一项目归属 | Staff | Staff（`assign_staff`；临时员工签约即归属合同项目；立项/替补按 INV-27 绑定监督）+ 周结算消费本周 `release_after_week`（§14.20）+ 结项/关闭清理 | 分配求解 | 每周有效；除上述时机外不变，结项时清空 |
 | 员工上次参与记录（用于磨合判定） | Staff | Staff（周结算） | 分配求解 | 每周覆盖一次 |
 | 招聘池/保底计数 | Staff | Staff | UI | 全公司 |
 | 项目身份与企划快照 | Project | Project（立项时写入，此后冻结） | UI、交付结算 | 立项→结算 |
@@ -1842,15 +1842,16 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version, state: GameState }
 | 1 | Company | 计划冻结与整周快照 | 全局 |
 | 2–3 | Finance | 刚性支出预检与分类流水（salary/temporary/operations/production/overtime） | 项目内人员记 `work_id`，闲置人员工资与公司级支出记 `work_id=null`（DEC-ECON-001） |
 | 4 | Project | 工作项进度、`contributors`、阶段切换、外包进度 | 仅该项目 |
-| 4–5 | Staff | 经验、疲劳、磨合与 `last_participation` | 仅本周实际参与的员工 |
+| 4–5 | Staff | 经验、疲劳、磨合与 `last_participation`；阶段 5 末尾消费本周 `release_after_week` 并清空该员工归属 | 仅本周实际参与的员工，以及玩家已登记撤回的员工 |
 | 6 | Finance + Company + Archive | 交付收入、分账、声望、WorkRecord/Series 追加 | 仅被结算项目 |
 | 7 | Event + Staff + Market | 到期事件、临时候选刷新、延迟倒计时 | 逐条按 `(work_id, event_id)` |
 | 8 | Event + Company | 下一周事件抽取与 `week + 1` | 全局 |
 
 每个域只允许表内写入方改动；其余阶段读别域一律走只读值，不得在结算中改写别域的权威字段（§6.1 唯一所有者不变）。
 
-- 周结算自身**不得**改写 `Staff.assignment_work_id`：归属只在三种时机变化——玩家 `assign_staff`、立项时按 INV-27 绑定监督、以及结项清理（本节末）。结算内的“补位/跨集同岗/下游协力”等分派只影响本周产能流向与 `last_participation`，不落到归属字段。
-- 上述边界由 `V4MultiProject.WeeklySettlementIsIndependentOfArrayOrder`（`packages/game-core/tests/game_core_test.cpp`）与 `docs/fixtures/v4_multi_project_cases.json` 的 MP-01…MP-06 分别在原生与 WASM 两侧钉住。立项绑定监督这一写入时机与 §6.1 该行登记的写入方尚有口径差异，已按 #52 待裁决项登记，不在本文擅自扩写。
+- 周结算**不会凭空**改写 `Staff.assignment_work_id`：归属只在四类时机变化——玩家 `assign_staff`、`request_release` 登记的撤回计划在本周结算末尾被消费（§14.20／INV-31：只写 `release_after_week=当前周`，本周仍按原归属结算产能、成长与工资）、立项与监督替补按 INV-27 绑定、以及结项/公司关闭清理。结算内的“补位/跨集同岗/下游协力/工作项人工指派”等分派只影响本周产能流向、指派锁与 `last_participation`，不落到归属字段。
+- 跨项目调走正在任职的监督必须在同一次命令内完成原子替补（`replace_supervisor_post`），否则整笔作废；这是 §6.2「监督撤回仍须原子替补」在多项目下的约束，也是归属写入与监督字段写入必须同批提交的原因。
+- 上述边界由 `V4MultiProject.*`（`packages/game-core/tests/game_core_test.cpp`）、`docs/fixtures/v4_multi_project_cases.json` 的 MP-01…MP-06，以及 `DEC-STAFF-011：release_after_week 在周末结算消费…`、`#171 撤回边界…` 两侧用例共同钉住（MP-02 的归属断言发生在整周结算之后，且该状态未登记撤回计划）。
 
 **结项隔离**
 

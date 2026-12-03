@@ -45,9 +45,9 @@ ALLOWED_DOC_DIRS = {
     "archive",
     "reference",
     "fixtures",
+    "content-submissions",
     "blueprints",
     "evidence",
-    "content-submissions",
 }
 REQUIRED_DOC_DIRS = ALLOWED_DOC_DIRS
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
@@ -215,3 +215,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

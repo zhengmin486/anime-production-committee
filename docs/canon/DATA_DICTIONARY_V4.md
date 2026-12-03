@@ -250,6 +250,7 @@ GameState {
 - 临时员工签约费与周薪走 `temporary` 并通过 `work_id` 归因合同项目，不复用核心 `salary`。BD 公司所得与委员会净池份额均记 `commercial_share_received`，靠 id 段 `bd`/`commercial` 与 `memo` 区分。
 - 事件正向现金收入无冻结类目：内容目录校验拒绝 `funds>0`（`event.cpp`），运行时也只对 `funds<0` 记账，因此不存在无流水的现金增加（INV-16）。事件收入若要做成玩法，须先定类目与归属，属 #51 待裁决项。
 - `contract_refund` 的符号在冻结文档内自相矛盾：DA §7.5 把它列为流入（`amount>0`），同一节的符号约定又写「`finance_summary.profit` = 该项目全部 entry 之和」，而 M0 §Archive 与 DA §7.6 把 profit 冻结为 `contract_received − contract_refund + …`。运行时按后一种公式实现，因此退款发生时 `Σ(work_id 流水) − profit = 2 × contract_refund`，两视图不可能同时成立（FN-07 实测差 85,131,782）。这属于经济结算语义变更，不在 #51 的可逆决策范围内，登记为 T4 待裁决项；在此之前 `docs/fixtures/v4_finance_cases.json` FN-07 与真实 WASM 测试同时锁定两条公式，任何一种口径被单方面改动都会破坏断言。
+- 两视图在裁决前的**桥接恒等式**（#51 验收第 4 条“归因汇总与公司总流水可核对”的口径）：`Σ(该项目全部流水 amount) = finance_summary.profit + 2 × finance_summary.contract_refund`，且等式右侧第二项在无退款项目上恒为 0，故只有中止退款分支会出现差异。归因视图回答“这个项目让现金净变化多少”（与 INV-16 的公司余额同口径），Archive 视图回答“这部作品的结算利润是多少”（与 M0 §Archive 冻结公式同口径）；两者由上式唯一换算，不存在第三种读数。该测试断言见 `scripts/v4.test.mjs` 的 `#51 手算对账 fixture` 用例。
 - 定金锁定与签约抵扣必须继续使用 `investment_paid` 与 `contract_received` 两笔立项账，`deposit_paid` 只是 Market 对账快照，不是第二本账。定金在 `lock_offer` 时以 `production` 流水一次性入账；锁定期内 `start_work` 的 `investment_paid` 流水按抵扣后差额入账，不重复计支出、不新增退款流水。
 
 ### 3.8 `EventState`
