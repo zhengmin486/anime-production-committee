@@ -3,7 +3,7 @@ title: "M7 长期模拟输入包与有界预演证据（2026-12-03）"
 kind: evidence
 status: snapshot
 owner: project
-updated: 2026-12-03
+updated: 2026-12-04
 canonical_for: m7-scenario-input-prep-2026-12-03
 supersedes: []
 superseded_by: []
@@ -51,7 +51,7 @@ superseded_by: []
 | steady_normal/steady/seed=20261247 | 2 | 254,080,720 | 221.60 | 0 | 4 | running | 无 | 0 | 3 | 0 |
 | steady_normal/steady/seed=20261253 | 2 | 253,952,640 | 221.07 | 0 | 4 | running | 无 | 0 | 5 | 0 |
 
-上表是 PR #203 评审修复之后重跑 `node --test scripts/m7-scenarios.test.mjs` 的结果（9 个用例全绿，表由该用例的 `console.log` 直接打印，含新增的 IP 观测列）。此前版本基于合并 `origin/main@0a5d332`（PR #202，#6 的市场矩阵生成/IP 上门/竞品挤压/伙伴目录化交付）的早期代码登记，差异集中在拒绝计数的计数点与新增列，现金与覆盖率结论未变（`254,071,360` / `221.46` 等逐值相同）。市场槽位不再只有 `tv_standard`（170M/52 周），开始出现 `ova_small`（28M/15 周）等短档企划，因此双开在 12 周预演窗口内即可达成。**预登记区间未据新数字调整**（§7.5 停止线）：`started_projects` 等仍保持原 `min/max` 与 `M7_TEMP` 标记。
+上表是 PR #203 评审修复之后重跑 `node --test scripts/m7-scenarios.test.mjs` 的结果（9 个用例全绿，表由该用例的 `console.log` 直接打印，含新增的 IP 观测列）。此前版本基于合并 `origin/main@0a5d332`（PR #202，#6 的市场矩阵生成/IP 上门/竞品挤压/伙伴目录化交付）的早期代码登记，差异集中在拒绝计数的计数点与新增列，现金与覆盖率结论未变（`254,071,360` / `221.46` 等逐值相同）。再合并 `origin/main@4d825e6`（#205–#216）并重建 WASM 后重跑，12 行数值逐项不变，说明这批 main 改动（下周预览、团队默契、高规格变体、员工 Schema 对齐）未触及预演输入。市场槽位不再只有 `tv_standard`（170M/52 周），开始出现 `ova_small`（28M/15 周）等短档企划，因此双开在 12 周预演窗口内即可达成。**预登记区间未据新数字调整**（§7.5 停止线）：`started_projects` 等仍保持原 `min/max` 与 `M7_TEMP` 标记。
 
 预演用例断言并全部通过：12 条运行终局 `validate_state` 合法；出现的命令全部在登记表内；起始资金恒为 Runtime 的 14,000,000（无注资）；预演期内最低现金 > 0；推进周数跑满 12 周；第 8 周把状态做一次内存态 JSON 往返（`JSON.parse(JSON.stringify(state))`），从该副本继续推进与连续运行在同一周得到相同 `hash_state`；每条路线首个固定 seed 的同 seed 重放快照逐项相等。此处验证的是**状态内存往返后推进结果可复现**，不是 M0 §8 存档信封的写入/读取，三种存档格式的往返一致性仍是缺口 1。
 
@@ -69,14 +69,15 @@ superseded_by: []
 1. **§6.1 七命令白名单跑不通 §6.1 自己的路线——已裁决并落地。** 负责人 2026-12-03 在 #8 批准按 M0 §13 正式修订命令契约，将 `start_work`（§5 命令 2）、`deliver_work`（命令 10）、`upgrade_facility_expansion`（命令 24）纳入 M7 场景命令范围，并同步更新 M0 §14.21、`docs/fixtures/v4-contract-shape.json`、`scripts/audit-v4-contract.mjs`、模拟器与契约测试。裁决同时要求不得借此扩大其他调试或管理权限：用例逐条遍历 `shape.commands.exported`，凡不在十条范围内的入口（含注资、强制收尾、中止等）都必须被 `assertStrategyCommand` 拒绝。
 2. **市场企划仍无 `ip_id`，续作继承在长局暂不可达——依赖 #65。** #202 已交付「IP 上门」（`offer_source_type = "ip_visit"`），但上门企划不带 `ip_id`，Runtime 的 `archive.series[].ip_id` 与续作系数无法被命中，因此本次实现的续作商业基础继承只能在 M5 单测/原生用例中验证，520 周运行的 `series_inherited_works` 预期仍为 0。该区间已按 `M7_TEMP` 登记为 `min: 0`，不作为路线门槛，也不由本 PR 伪造 IP 资源。
 
-## 与 main 侧回归的关系（合并 `0a5d332` 后的现状）
+## 与 main 侧回归的关系（合并 `4d825e6` 后的现状）
 
-本分支早期为了让真实 WASM 套件能加载，曾按 `5b0613c` 原样补回 `origin/main@3b79773` 在 #186 v2 导入中丢失的 `market-oracle` 的 `generateProposal`/`weeklyProposalSlot`/`PURPOSE.proposal_gen` 与 `recruit-oracle` 的 `reputationTier`。PR #202 已经把这三条 main 回归正式修好（矩阵生成与 oracle 同步、招聘池逐位一致、`docs/` 根文件归位），因此合并 `0a5d332` 后本分支的 `scripts/lib/market-oracle.mjs` 与 `scripts/lib/recruit-oracle.mjs` 与 main 逐字节一致，早先的补回不再出现在 PR 差异中。
+本分支早期为了让真实 WASM 套件能加载，曾按 `5b0613c` 原样补回 `origin/main@3b79773` 在 #186 v2 导入中丢失的 `market-oracle` 的 `generateProposal`/`weeklyProposalSlot`/`PURPOSE.proposal_gen` 与 `recruit-oracle` 的 `reputationTier`。PR #202 已经把这三条 main 回归正式修好（矩阵生成与 oracle 同步、招聘池逐位一致、`docs/` 根文件归位），因此合并后本分支的 `scripts/lib/market-oracle.mjs` 与 `scripts/lib/recruit-oracle.mjs` 与 main 逐字节一致，早先的补回不再出现在 PR 差异中。
 
 合并后的重跑结果：
 
-- 真实 v4 WASM `node --test scripts/v4.test.mjs`：**319/319 全通过**，首版登记的 12 例市场/招聘 oracle 一致性失败已由 #202 消除，本分支新增的系列继承/Archive 用例包含在内。
-- `python scripts/check_docs.py`：**通过**（123 篇文档、3 条 ADR、33 条 active 规范项）。
-- `npm run audit:v4`、`node --test scripts/m7-scenarios.test.mjs` 6/6、`node --test scripts/opportunity.test.mjs` 7/7、`npm run typecheck`：通过。
-- 原生 `npm run test:native`：**125 例中 122 通过、3 失败**（`V4CommercialRecords.TimelineUsesArchiveOrderAndExcludesSuccessRewardFromCompanyRevenue`、`V4CommercialRecords.RejectsMalformedArchiveAndAtomicOverflow`、`V4ArchiveTeamSnapshot.AcceptsLegacyShapeAndRejectsMalformedDetails`，均为 `INV-22 archive.works[].costs.distribution 与流水不一致`），与合并前一致，属 main 侧遗留，登记在 [main 既有回归红灯分账](../reviews/MAIN_REGRESSION_TRIAGE_2026-12-03.md)。
-- `scripts/v4-pressure.test.mjs`（520 周双项目压力）仍在第 0 周失败：`assign_staff INVALID_PHASE 监督关键岗位锁定：同项目与公司空闲名册中无合格替补`，#202 未触及该用例；因此 `5b0613c` 基线的 520 周压力记录不能沿用为当前证据。
+- 真实 v4 WASM `node --test scripts/v4.test.mjs`：**324/324 全通过**，首版登记的 12 例市场/招聘 oracle 一致性失败已由 #202 消除，本分支新增的系列继承/Archive 用例包含在内。
+- `python scripts/check_docs.py`：**通过**（124 篇文档、3 条 ADR、33 条 active 规范项）。
+- `npm run audit:v4`、`node --test scripts/m7-scenarios.test.mjs` 9/9、`node --test scripts/opportunity.test.mjs` 7/7、`npm run typecheck`：通过。
+- 原生 `npm run test:native`：**128/128 全通过**。首版登记的 3 条 `INV-22 archive.works[].costs.distribution` 失败（分账表 D）由 `0e0b6da`（PR #213「修正归档投影夹具并让原生测试进入 CI」）解决，本分支不再持有该红灯。
+- `scripts/v4-pressure.test.mjs`（520 周双项目压力）仍在第 0 周失败：`assign_staff INVALID_PHASE 监督关键岗位锁定：同项目与公司空闲名册中无合格替补`，#202 与 `abf8c6c` 的员工 Schema 对齐都未消除（分账表 C）；因此 `5b0613c` 基线的 520 周压力记录不能沿用为当前证据。
+- 前端 `npm run test --workspace @anime/web`：404/431，27 例失败全在 `apps/web/src/pages/V4Workbench.test.tsx`（分账表 F）。`V4Workbench.tsx` 与 `V4Workbench.test.tsx` 在本分支与 main 逐字节一致，失败源自 `30bb44d` 新增的 `productionSpecTag(offer.blueprint_id)` 未同步测试夹具，与 M7 输入包无关，按 2026-12-03 裁决不在本 PR 修。
