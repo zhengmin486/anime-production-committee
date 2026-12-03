@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "cooldown_weeks": 6,
+  "cooldown_weeks": 20,
   "once_per_project": false,
   "random_weight": 0,
   "expires_weeks": 0,
-  "priority": 16,
+  "priority": 46,
   "id": "preview_tone_miss",
   "name": "先行上映会笑点错位",
   "category": "quality",
@@ -18,7 +18,7 @@
   "trigger": {
     "metric": "stage_quality",
     "op": "<=",
-    "threshold": 62
+    "threshold": 55
   },
   "description": "试映室里最悲痛的那句独白因为留白过长、配乐进点过突，引来后排两声笑。",
   "foreshadow": "粗剪版本里这段的留白比脚本标注多了一倍。",
@@ -39,7 +39,7 @@
           "scope": "stage",
           "target": "quality",
           "stage": "photography_editing",
-          "value": 5
+          "value": 4
         }
       ]
     },
@@ -59,7 +59,7 @@
           "scope": "stage",
           "target": "quality",
           "stage": "sound_delivery",
-          "value": -3
+          "value": -2
         }
       ]
     }

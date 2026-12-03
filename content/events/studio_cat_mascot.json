@@ -4,7 +4,7 @@
   "once_per_project": false,
   "random_weight": 0,
   "expires_weeks": 0,
-  "priority": 30,
+  "priority": 50,
   "id": "studio_cat_mascot",
   "name": "门口的流浪猫成了名誉社长",
   "category": "personnel",
@@ -31,7 +31,7 @@
         {
           "scope": "instant",
           "target": "morale",
-          "value": 7
+          "value": 6
         },
         {
           "scope": "instant",

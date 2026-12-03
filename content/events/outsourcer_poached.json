@@ -4,7 +4,7 @@
   "once_per_project": true,
   "random_weight": 0,
   "expires_weeks": 0,
-  "priority": 6,
+  "priority": 42,
   "id": "outsourcer_poached",
   "name": "外包公司接了国民级大作",
   "category": "schedule",
@@ -15,11 +15,11 @@
     "animation"
   ],
   "trigger": {
-    "metric": "weeks_to_deadline",
-    "op": "<=",
-    "threshold": 6
+    "metric": "work_quality",
+    "op": ">=",
+    "threshold": 80
   },
-  "description": "谈好档期的外包作画公司发来道歉信：临时接到国民级续作剧场版的急救单，本周中割与返修产能砍半。",
+  "description": "番剧口碑传开后，谈好档期的外包作画公司临时接到国民级续作剧场版的急救单，本周中割与返修产能砍半。",
   "foreshadow": "上周交回的卡里有三张被标注「档期待确认」。",
   "options": [
     {
@@ -32,7 +32,7 @@
         {
           "scope": "instant",
           "target": "fatigue",
-          "value": 14
+          "value": 9
         },
         {
           "scope": "instant",
@@ -43,7 +43,7 @@
           "scope": "stage",
           "target": "work_done",
           "stage": "animation",
-          "value": 150
+          "value": 120
         }
       ]
     },
@@ -52,13 +52,13 @@
       "kind": "abandon",
       "label": "接受延误并顺延合成排期",
       "cost": 0,
-      "risk_hint": "已完成进度与士气双损失",
+      "risk_hint": "动画阶段质量与士气双损失",
       "effects": [
         {
           "scope": "stage",
-          "target": "work_done",
+          "target": "quality",
           "stage": "animation",
-          "value": -220
+          "value": -5
         },
         {
           "scope": "instant",

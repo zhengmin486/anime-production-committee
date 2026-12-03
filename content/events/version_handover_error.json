@@ -29,12 +29,12 @@
       "kind": "outsource",
       "label": "退回外包按新版返修",
       "cost": 240000,
-      "risk_hint": "交付延期，质量回稳",
+      "risk_hint": "返工占用工时，质量回稳",
       "effects": [
         {
-          "scope": "project",
-          "target": "work_done",
-          "value": -70
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 5
         },
         {
           "scope": "stage",

@@ -154,6 +154,15 @@ std::vector<OptionSpec> parse_options(const Json& raw, const char* key, const st
                     if (effect.target == "funds" && effect.value < -2000000) {
                         checker.fail(id, ep + ".value", "单次扣款不能超过 2,000,000");
                     }
+                    // 领域 owner 的拒绝条件必须在目录期就挡住，否则玩家选中后只能得到
+                    // INVALID_STATE，pending 既清不掉也交付不了（kernel::apply_project_effect）。
+                    if (effect.target == "work_done" && effect.value < 0) {
+                        checker.fail(id, ep + ".value", "work_done 只能正向补进度：领域层拒绝负值");
+                    }
+                    if (effect.target == "quality"
+                        && (effect.value < -kernel::kQualityMax || effect.value > kernel::kQualityMax)) {
+                        checker.fail(id, ep + ".value", "quality 单次变化必须在 -105..105");
+                    }
                     option.effects.push_back(effect);
                 }
             }

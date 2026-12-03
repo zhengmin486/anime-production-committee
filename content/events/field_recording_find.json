@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "cooldown_weeks": 6,
+  "cooldown_weeks": 8,
   "once_per_project": false,
   "random_weight": 0,
   "expires_weeks": 0,
-  "priority": 24,
+  "priority": 49,
   "id": "field_recording_find",
   "name": "旧厂房采到绝佳环境音",
   "category": "quality",
@@ -17,7 +17,7 @@
   "trigger": {
     "metric": "stage_quality",
     "op": ">=",
-    "threshold": 68
+    "threshold": 72
   },
   "description": "音响团队周末在郊区旧厂房录到铁皮屋顶被暴雨敲出的极佳混响，正好贴合第 10 集的回忆戏。",
   "foreshadow": "音响监督把便携录音机的素材清单发到了项目群里。",
@@ -33,12 +33,12 @@
           "scope": "stage",
           "target": "quality",
           "stage": "sound_delivery",
-          "value": 6
+          "value": 4
         },
         {
           "scope": "instant",
           "target": "fatigue",
-          "value": 3
+          "value": 4
         }
       ]
     },

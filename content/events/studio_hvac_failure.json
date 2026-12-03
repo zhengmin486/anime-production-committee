@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "cooldown_weeks": 6,
+  "cooldown_weeks": 8,
   "once_per_project": false,
   "random_weight": 0,
   "expires_weeks": 0,
-  "priority": 18,
+  "priority": 47,
   "id": "studio_hvac_failure",
   "name": "配音棚空调故障",
   "category": "schedule",
@@ -33,7 +33,7 @@
           "scope": "stage",
           "target": "work_done",
           "stage": "sound_delivery",
-          "value": 90
+          "value": 110
         },
         {
           "scope": "instant",
@@ -47,13 +47,13 @@
       "kind": "abandon",
       "label": "放大家回去休息，下周补录",
       "cost": 0,
-      "risk_hint": "声音阶段进度受损，全员疲劳缓解",
+      "risk_hint": "声音阶段质量承压，全员疲劳缓解",
       "effects": [
         {
           "scope": "stage",
-          "target": "work_done",
+          "target": "quality",
           "stage": "sound_delivery",
-          "value": -70
+          "value": -3
         },
         {
           "scope": "instant",

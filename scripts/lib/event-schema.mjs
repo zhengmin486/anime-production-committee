@@ -32,6 +32,8 @@ const PARTNERSHIP_CHANNELS = ['domestic_streaming', 'overseas', 'merchandise', '
 // #121 / DEC-EVENT-003：一次升级字段已冻结。null/undefined 表示不升级；
 // 非空配置必须满足下方全部约束，否则整卡拒绝加载（fail-closed）。
 const TIMEOUT_KINDS = ['abandon', 'decline']
+// kernel.hpp kQualityMax：质量维度的硬上界，单次效果不得超过它。
+export const QUALITY_MAX = 105
 
 const isInt = (value) => Number.isInteger(value)
 const isText = (value) => typeof value === 'string' && value.length > 0
@@ -74,6 +76,12 @@ function validateOptionList(options, prefix, card, fail) {
       }
       if (effect.target === 'funds' && effect.value > 0) fail(`${ep}.value`, '事件收入分类未定：funds 只能为负')
       if (effect.target === 'funds' && effect.value < -2000000) fail(`${ep}.value`, '单次扣款不能超过 2,000,000')
+      // 与 C++ event::parse_catalog 同步：领域 owner 会拒绝的形状，目录期就要挡住，
+      // 否则玩家选中后只剩 INVALID_STATE，pending 清不掉也交付不了。
+      if (effect.target === 'work_done' && effect.value < 0) fail(`${ep}.value`, 'work_done 只能正向补进度：领域层拒绝负值')
+      if (effect.target === 'quality' && (effect.value < -QUALITY_MAX || effect.value > QUALITY_MAX)) {
+        fail(`${ep}.value`, `quality 单次变化必须在 -${QUALITY_MAX}..${QUALITY_MAX}`)
+      }
     })
     // #122：vendor_request 只允许 kind=outsource，三项齐全；悬空引用在运行时按 Vendor 错误码拒绝。
     if (option.vendor_request !== undefined && option.vendor_request !== null) {

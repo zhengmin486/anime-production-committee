@@ -4,7 +4,7 @@
   "once_per_project": true,
   "random_weight": 0,
   "expires_weeks": 0,
-  "priority": 4,
+  "priority": 43,
   "id": "theme_song_viral",
   "name": "主题曲试听版意外破圈",
   "category": "budget",
@@ -33,7 +33,7 @@
         {
           "scope": "instant",
           "target": "morale",
-          "value": 8
+          "value": 6
         },
         {
           "scope": "instant",

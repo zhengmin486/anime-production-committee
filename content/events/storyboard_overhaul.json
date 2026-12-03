@@ -4,7 +4,7 @@
   "once_per_project": true,
   "random_weight": 0,
   "expires_weeks": 2,
-  "priority": 3,
+  "priority": 41,
   "id": "storyboard_overhaul",
   "name": "关键回次分镜推翻重画",
   "category": "schedule",
@@ -16,11 +16,11 @@
   ],
   "timeout_option_id": "hold_original",
   "trigger": {
-    "metric": "weeks_to_deadline",
-    "op": "<=",
-    "threshold": 4
+    "metric": "max_fatigue",
+    "op": ">=",
+    "threshold": 92
   },
-  "description": "第 8 集的高潮冲突前面铺得太散，监督要求三天内把 B Part 分镜全部推翻重画。",
+  "description": "分镜组连续多周贴着体力上限运转，主笔在动态分镜评审上承认第 8 集 B Part 的节奏铺不开，要求整段推翻重画。",
   "foreshadow": "动态分镜内审时，监督已经在时间轴上连画了三个问号。",
   "escalation_note": "两周期限内没有处理，B Part 只能按现有分镜进入原画，返修压力顺延到摄影阶段。",
   "escalation": {
@@ -76,7 +76,7 @@
       "kind": "overtime",
       "label": "支持推翻重画并加派演出协力",
       "cost": 620000,
-      "risk_hint": "花现金、吃掉已完成进度、疲劳上升",
+      "risk_hint": "花现金、疲劳大幅上升，只换回本阶段质量",
       "effects": [
         {
           "scope": "instant",
@@ -87,13 +87,7 @@
           "scope": "stage",
           "target": "quality",
           "stage": "storyboard_key_animation",
-          "value": 7
-        },
-        {
-          "scope": "stage",
-          "target": "work_done",
-          "stage": "storyboard_key_animation",
-          "value": -140
+          "value": 4
         }
       ]
     },
@@ -107,7 +101,7 @@
         {
           "scope": "instant",
           "target": "fatigue",
-          "value": 15
+          "value": 9
         },
         {
           "scope": "instant",
@@ -133,7 +127,7 @@
           "scope": "stage",
           "target": "quality",
           "stage": "storyboard_key_animation",
-          "value": -6
+          "value": -5
         },
         {
           "scope": "instant",

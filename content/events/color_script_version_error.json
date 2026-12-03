@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "cooldown_weeks": 5,
+  "cooldown_weeks": 20,
   "once_per_project": false,
   "random_weight": 0,
   "expires_weeks": 0,
-  "priority": 15,
+  "priority": 45,
   "id": "color_script_version_error",
   "name": "色指定表版本错发",
   "category": "quality",
@@ -28,19 +28,18 @@
       "kind": "overtime",
       "label": "全集退回重新上色",
       "cost": 460000,
-      "risk_hint": "返修费不低，且吃掉美术阶段进度",
+      "risk_hint": "返修费不低，且要全员加班重上色",
       "effects": [
         {
           "scope": "stage",
           "target": "quality",
           "stage": "art_visual",
-          "value": 6
+          "value": 4
         },
         {
-          "scope": "stage",
-          "target": "work_done",
-          "stage": "art_visual",
-          "value": -90
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 5
         }
       ]
     },
@@ -55,12 +54,12 @@
           "scope": "stage",
           "target": "quality",
           "stage": "photography_editing",
-          "value": -6
+          "value": -4
         },
         {
           "scope": "instant",
           "target": "fatigue",
-          "value": 3
+          "value": 4
         }
       ]
     }

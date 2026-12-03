@@ -293,16 +293,8 @@
               "scope": "instant",
               "target": "fatigue",
               "value_range": [
-                6,
-                12
-              ]
-            },
-            {
-              "scope": "project",
-              "target": "work_done",
-              "value_range": [
-                -60,
-                -25
+                9,
+                18
               ]
             }
           ]
@@ -1893,13 +1885,12 @@
           ],
           "effects": [
             {
-              "scope": "stage",
-              "target": "work_done",
+              "scope": "instant",
+              "target": "fatigue",
               "value_range": [
-                -80,
-                -35
-              ],
-              "stage": "storyboard_key_animation"
+                4,
+                8
+              ]
             }
           ]
         }
@@ -2038,11 +2029,11 @@
           ],
           "effects": [
             {
-              "scope": "project",
-              "target": "work_done",
+              "scope": "instant",
+              "target": "fatigue",
               "value_range": [
-                -75,
-                -30
+                3,
+                8
               ]
             }
           ]
@@ -2110,13 +2101,12 @@
           ],
           "effects": [
             {
-              "scope": "stage",
-              "target": "work_done",
+              "scope": "instant",
+              "target": "fatigue",
               "value_range": [
-                -60,
-                -25
-              ],
-              "stage": "sound_delivery"
+                3,
+                6
+              ]
             }
           ]
         }
@@ -2433,11 +2423,11 @@
           ],
           "effects": [
             {
-              "scope": "project",
-              "target": "work_done",
+              "scope": "instant",
+              "target": "fatigue",
               "value_range": [
-                -65,
-                -30
+                3,
+                7
               ]
             }
           ]

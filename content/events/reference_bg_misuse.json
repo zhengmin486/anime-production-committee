@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "cooldown_weeks": 3,
-  "once_per_project": false,
+  "cooldown_weeks": 12,
+  "once_per_project": true,
   "random_weight": 0,
   "expires_weeks": 0,
-  "priority": 14,
+  "priority": 44,
   "id": "reference_bg_misuse",
   "name": "实拍参考误当背景底图",
   "category": "quality",
@@ -19,7 +19,7 @@
   "trigger": {
     "metric": "work_quality",
     "op": "<=",
-    "threshold": 58
+    "threshold": 50
   },
   "description": "合成预览里两卡重要过场留着手机实拍参考图的阴影轮廓和日期水印。",
   "foreshadow": "美术交接单上有两卡没有标注色指定版本号。",
@@ -29,7 +29,7 @@
       "kind": "overtime",
       "label": "立即退回美术与作画重描",
       "cost": 240000,
-      "risk_hint": "花加急返修费，占用工时",
+      "risk_hint": "花加急返修费，工时占用",
       "effects": [
         {
           "scope": "stage",
@@ -38,15 +38,9 @@
           "value": 4
         },
         {
-          "scope": "stage",
-          "target": "work_done",
-          "stage": "art_visual",
-          "value": -60
-        },
-        {
           "scope": "instant",
           "target": "fatigue",
-          "value": 4
+          "value": 7
         }
       ]
     },
