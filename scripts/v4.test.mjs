@@ -9981,4 +9981,62 @@ test('#52 多项目 fixture：真实 WASM 复现 v4_multi_project_cases', () => 
     const badEpisode = call('package_episode', { state, work_id: workId, episode_id: 'nope_ep', supplier_id: 'supplier_pkg' })
     assert.equal(badEpisode.error?.code, 'NOT_FOUND')
   })
+
+  // DEC-Q10-001：单集第 2–5 阶段可外包项的实际外包覆盖率写入归档；达 700‰ ⇒ 该集封顶 B。
+  const forceExternal = (work, permille) => {
+    let elig = 0
+    let ext = 0
+    for (const ep of work.episodes) {
+      for (let s = 1; s + 1 < ep.stages.length; ++s) {
+        for (const it of ep.stages[s].items) {
+          if (!it.outsourceable) continue
+          const e = Math.floor(it.work_total * permille / 1000)
+          it.external_points = e
+          it.in_house_points = it.work_total - e
+          it.external_min_quality = 70
+          it.external_quality_milli_sum = e * 70000
+          elig += it.work_total
+          ext += e
+        }
+      }
+    }
+    return { elig, ext }
+  }
+
+  test('归档标注：单集外包覆盖 ≥700‰ 记录 external_coverage_permille 且 grade_cap=B', () => {
+    const state = m4Fixture()
+    keepChannels(state, [])
+    completeWork(state, 'work_01', 80)
+    const { elig, ext } = forceExternal(state.works[0], 1000)
+    assert.ok(elig > 0 && ext === elig, 'fixture 应含第 2–5 阶段可外包项且全覆盖')
+    const record = ok('deliver_work', { state, work_id: 'work_01' }).state.archive.works[0]
+    const capped = record.episodes.filter((e) => 'grade_cap' in e)
+    assert.ok(capped.length >= 1, '全覆盖单集应产生 grade_cap')
+    for (const ep of capped) {
+      assert.equal(ep.grade_cap, 'B')
+      assert.ok(ep.external_coverage_permille >= 700 && ep.external_coverage_permille <= 1000)
+    }
+  })
+
+  test('归档标注：未外包单集仅 {id, quality}，低于阈值的覆盖只记 permille 不封顶', () => {
+    const clean = m4Fixture()
+    keepChannels(clean, [])
+    completeWork(clean, 'work_01', 80)
+    const cleanRecord = ok('deliver_work', { state: clean, work_id: 'work_01' }).state.archive.works[0]
+    for (const ep of cleanRecord.episodes) {
+      assert.deepEqual(Object.keys(ep).sort(), ['id', 'quality'], '未外包单集不得出现外包标注字段')
+    }
+    const partial = m4Fixture()
+    keepChannels(partial, [])
+    completeWork(partial, 'work_01', 80)
+    const { elig } = forceExternal(partial.works[0], 500)
+    assert.ok(elig > 0)
+    const partialRecord = ok('deliver_work', { state: partial, work_id: 'work_01' }).state.archive.works[0]
+    const marked = partialRecord.episodes.filter((e) => 'external_coverage_permille' in e)
+    assert.ok(marked.length >= 1, '500‰ 覆盖应记录 external_coverage_permille')
+    for (const ep of marked) {
+      assert.equal(ep.external_coverage_permille, 500)
+      assert.equal('grade_cap' in ep, false, '500‰ < 700‰ 不得封顶 B')
+    }
+  })
 }

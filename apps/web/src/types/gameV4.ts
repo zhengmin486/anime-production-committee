@@ -65,6 +65,9 @@ export interface V4FinanceSummary {
 export interface V4EpisodeRecord {
   id: string
   quality: V4Quality
+  // DEC-Q10-001：单集外包覆盖标注，仅在该集确有外部交付点数时出现（可选）。
+  external_coverage_permille?: number
+  grade_cap?: 'B'
 }
 
 export interface V4TeamMember {
@@ -446,7 +449,16 @@ const isV4FinanceSummary = (value: unknown): value is V4FinanceSummary => exactF
   && signed(value.profit) && value.profit === safeIntegerFromBigInt(BigInt(value.contract_received) - BigInt(value.contract_refund)
     + BigInt(value.commercial_share) + BigInt(value.success_reward) - BigInt(value.investment_paid) - BigInt(value.total_costs))
 
-const isV4EpisodeRecord = (value: unknown): value is V4EpisodeRecord => exactFields(value, ['id', 'quality']) && isText(value.id) && isV4Quality(value.quality)
+const isV4EpisodeRecord = (value: unknown): value is V4EpisodeRecord => {
+  if (!isRecord(value) || !isText(value.id) || !isV4Quality(value.quality)) return false
+  const keys = Object.keys(value)
+  if (keys.every((key) => key === 'id' || key === 'quality')) return true
+  // DEC-Q10-001：允许可选外包覆盖标注，其余键仍严格拒绝。
+  if (!keys.every((key) => key === 'id' || key === 'quality' || key === 'external_coverage_permille' || key === 'grade_cap')) return false
+  if ('external_coverage_permille' in value && !(integer(value.external_coverage_permille) && value.external_coverage_permille >= 0 && value.external_coverage_permille <= 1000)) return false
+  if ('grade_cap' in value && value.grade_cap !== 'B') return false
+  return true
+}
 const isV4TeamMember = (value: unknown): value is V4TeamMember => {
   if (!isRecord(value) || !isText(value.id) || !isText(value.name) || !choice(value.role, V4_STAFF_ROLES)) return false
   const keys = Object.keys(value)

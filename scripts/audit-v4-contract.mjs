@@ -461,6 +461,29 @@ completeGates(extensionReceipt.state, startReceipt.work_id)
 deliveryReceipt = unwrap('deliver_work', { state: extensionReceipt.state, work_id: startReceipt.work_id })
 collect(deliveryReceipt.state, 'state', observed)
 collect([deliveryReceipt.report], 'report.settlements', observed)
+// DEC-Q10-001：采集单集外包覆盖封顶标注（external_coverage_permille / grade_cap），
+// 否则形状声明的可选归档字段因未被任何场景产出而被判“字段消失”。
+{
+  const capped = JSON.parse(JSON.stringify(startReceipt.state))
+  const cw = capped.works.find((x) => x.id === startReceipt.work_id)
+  for (const ep of cw.episodes) for (const st of ep.stages) for (const it of st.items) {
+    it.work_done = it.work_total
+    if (it.outsourceable) {
+      it.external_points = it.work_total
+      it.external_min_quality = 70
+      it.external_quality_milli_sum = it.work_total * 70000
+      it.in_house_points = 0
+    }
+  }
+  const cappedGates = completeGates(capped, startReceipt.work_id)
+  const cappedDelivery = unwrap('deliver_work', { state: cappedGates, work_id: startReceipt.work_id })
+  collect(cappedDelivery.state, 'state', observed)
+  const cappedRec = cappedDelivery.state.archive.works.find((x) => x.id === startReceipt.work_id)
+  const cappedEp = cappedRec?.episodes?.find((e) => e.external_coverage_permille !== undefined)
+  if (!cappedEp || cappedEp.external_coverage_permille < 700 || cappedEp.grade_cap !== 'B') {
+    fail('DEC-Q10-001：整集外包覆盖未产出 external_coverage_permille / grade_cap="B" 标注')
+  }
+}
 const archived = deliveryReceipt.state.archive.works[0]
 if (Object.keys(archived).length !== shape.archive_contract.work_record_root_field_count) {
   fail(`Archive WorkRecord 根字段数应为 ${shape.archive_contract.work_record_root_field_count}，实际 ${Object.keys(archived).length}`)

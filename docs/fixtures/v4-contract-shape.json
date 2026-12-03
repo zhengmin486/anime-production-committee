@@ -1239,6 +1239,8 @@
       "share_bps"
     ],
     "state.archive.works[].episodes[]": [
+      "external_coverage_permille",
+      "grade_cap",
       "id",
       "quality"
     ],
