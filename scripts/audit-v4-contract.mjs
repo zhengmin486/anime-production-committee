@@ -159,12 +159,14 @@ const leakedCommands = documentedNotExported.filter((name) => typeof core[name] 
 if (missingExports.length) fail(`核心缺少已登记入口：${missingExports.join(', ')}`)
 if (leakedCommands.length) fail(`M0 §5 未实现命令已出现入口，请同步数据字典 §4：${leakedCommands.join(', ')}`)
 const expectedCommandCount = shape.commands.documented_total
-if (expectedCommandCount !== 25) fail('M0 §5 当前冻结命令总数必须为 25')
+if (expectedCommandCount !== 27) fail('M0 §5 当前冻结命令总数必须为 27')
 if (shape.commands.documented_total !== shape.commands.documented.length) fail('M0 §5 命令总数与命令清单不一致')
 if (new Set(shape.commands.documented).size !== shape.commands.documented.length) fail('M0 §5 命令清单存在重复项')
 if (shape.commands.positions.view_event !== 22 || shape.commands.positions.lock_offer !== 23 ||
-    shape.commands.positions.upgrade_facility_expansion !== 24) {
-  fail('M0 §5 命令编号必须保持 view_event=22、lock_offer=23、upgrade_facility_expansion=24')
+    shape.commands.positions.upgrade_facility_expansion !== 24 ||
+    shape.commands.positions.assign_work_item !== 26 || shape.commands.positions.request_release !== 27) {
+  fail('M0 §5 命令编号必须保持 view_event=22、lock_offer=23、upgrade_facility_expansion=24、' +
+    'assign_work_item=26、request_release=27')
 }
 
 const m0Source = readText('docs', 'canon', 'M0_CONTRACT_FREEZE.md')
@@ -273,6 +275,11 @@ for (const term of ['100% 抵扣', '定金不退', '锁定一次', '每周至多
 for (const term of ['facility_expansion_level', 'upgrade_facility_expansion', 'ASSUMPTION']) {
   if (![m0Source, dictionarySource, architectureSource, decisionSource].every((source) => source.includes(term))) {
     fail(`设施扩建字段、命令或首作触发假设未在四份权威文档同步：${term}`)
+  }
+}
+for (const term of ['auto_flow', 'item_locks', 'released_staff_ids', 'assign_work_item', 'request_release']) {
+  if (![m0Source, dictionarySource].every((source) => source.includes(term))) {
+    fail(`§11.2/§11.3 人工指派与撤回命令字段未在 M0 §5 与数据字典 §4 同步：${term}`)
   }
 }
 if (shape.future_contract.market_slots.initial !== 4 || shape.future_contract.market_slots.maximum !== 4) {
@@ -756,6 +763,67 @@ collect(lockedStartReceipt.state, 'state', observed)
 const marketWeekReceipt = unwrap('advance_week', { state: marketBase })
 collect(marketWeekReceipt.state, 'state', observed)
 
+// §11.2/§11.3：plan.item_locks 为空数组时不产生子路径，必须另走一条带人工指派与撤回登记的状态，
+// 否则锁键形状（staff_id/item_id）会脱离契约形状审计。
+const controlBase = fundedInitialize()
+const controlStart = unwrap('start_work', { state: controlBase, offer_id: 'offer_01', mode: 'contract' })
+const controlWorkId = controlStart.work_id
+let controlState = controlStart.state
+for (const person of controlState.staff
+  .filter((entry) => entry.employment === 'core' && !entry.assignment_work_id)
+  .slice(0, 2)) {
+  controlState = unwrap('assign_staff', { state: controlState, staff_id: person.id, work_id: controlWorkId }).state
+}
+const controlWork = controlState.works.find((work) => work.id === controlWorkId)
+const controlItems = [...controlWork.common.items,
+  ...controlWork.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
+const lockTarget = controlItems.find((item) => item.deps.length === 0 && item.work_done < item.work_total)
+const controlMembers = controlState.staff.filter((person) =>
+  person.employment === 'core' && person.assignment_work_id === controlWorkId &&
+  person.id !== controlWork.supervisor_staff_id)
+if (!lockTarget) fail('§11.2 人工指派样例缺少未锁定且未完成的工作项，item_locks 形状无法审计')
+if (controlMembers.length < 2) fail('§11.2/§11.3 样例缺少两名非监督归属员工，指派与撤回形状无法审计')
+const planOffReceipt = unwrap('set_work_plan', { state: controlState, work_id: controlWorkId, plan: { auto_flow: false } })
+const itemLockReceipt = unwrap('assign_work_item', {
+  state: planOffReceipt.state, staff_id: controlMembers[0].id, item_id: lockTarget.id
+})
+const lockedWork = itemLockReceipt.state.works.find((work) => work.id === controlWorkId)
+if (itemLockReceipt.work_id !== controlWorkId || itemLockReceipt.item_key !== lockTarget.key ||
+    itemLockReceipt.auto_flow !== false) {
+  fail('assign_work_item 回执未回显所属作品、工作项键或自动流转开关')
+}
+if (!lockedWork.plan.item_locks.some((lock) =>
+  lock.staff_id === controlMembers[0].id && lock.item_id === lockTarget.id)) {
+  fail('assign_work_item 未把指派锁写入 plan.item_locks')
+}
+if (lockedWork.plan.auto_flow !== false || lockedWork.plan.intensity !== controlWork.plan.intensity ||
+    lockedWork.plan.focus !== controlWork.plan.focus ||
+    lockedWork.plan.outsourcing !== controlWork.plan.outsourcing ||
+    lockedWork.plan.overtime !== controlWork.plan.overtime ||
+    JSON.stringify(lockedWork.plan.target) !== JSON.stringify(controlWork.plan.target)) {
+  fail('set_work_plan 只传 auto_flow 时必须保留其余计划字段')
+}
+const releaseReceipt = unwrap('request_release', { state: itemLockReceipt.state, staff_id: controlMembers[1].id })
+if (releaseReceipt.work_id !== controlWorkId ||
+    releaseReceipt.release_after_week !== itemLockReceipt.state.company.week) {
+  fail('request_release 未回显作品与本周期 release_after_week')
+}
+if (releaseReceipt.state.staff.find((person) => person.id === controlMembers[1].id).assignment_work_id !== controlWorkId) {
+  fail('§11.3 撤回登记当周不得提前清空项目归属')
+}
+collect(releaseReceipt.state, 'state', observed)
+const clearLockReceipt = unwrap('assign_work_item', {
+  state: itemLockReceipt.state, staff_id: controlMembers[0].id, item_id: null
+})
+const lockReceiptSurface = [...shape.receipt_keys.assign_work_item,
+  ...(shape.optional_receipt_keys?.assign_work_item ?? [])]
+const surpriseLockKeys = Object.keys(clearLockReceipt)
+  .filter((key) => key !== 'error' && !lockReceiptSurface.includes(key))
+if (surpriseLockKeys.length) fail(`assign_work_item 取消分支出现未登记回执键：${surpriseLockKeys.sort().join(', ')}`)
+if (clearLockReceipt.state.works.find((work) => work.id === controlWorkId).plan.item_locks.length !== 0) {
+  fail('assign_work_item 传 null 未清除人工指派锁')
+}
+
 collect(state, 'state', observed)
 collect(vendorState, 'state', observed)
 collect(vendorAdvanced.state, 'state', observed)
@@ -860,6 +928,8 @@ const receipts = {
     plan: { intensity: 'standard', focus: 'quality', outsourcing: 'gap_fill', overtime: false, target: null }
   })).filter((key) => key !== 'error'),
   assign_staff: Object.keys(assigned).filter((key) => key !== 'error'),
+  assign_work_item: Object.keys(itemLockReceipt).filter((key) => key !== 'error'),
+  request_release: Object.keys(releaseReceipt).filter((key) => key !== 'error'),
   advance_week: Object.keys(weekReceipt).filter((key) => key !== 'error'),
   start_work: Object.keys(startReceipt).filter((key) => key !== 'error'),
   request_extension: Object.keys(extensionReceipt).filter((key) => key !== 'error'),

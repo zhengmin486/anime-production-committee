@@ -8886,7 +8886,7 @@ test('#171 下周安排预览：只读、与周结算同源并给出流转原因
   assert.equal(line.work_id, 'work_preview')
   assert.ok(line.assignments.length > 0, '在制项目应给出下周分派')
   assert.equal(line.synergy_permille, 0, '没有 Archive 履历时默契为 0')
-  const reasons = new Set(['首次投入', '转入本项目', '继续本职', '补位', '跨集同岗', '同阶段补位', '下游协力', '回补上游'])
+  const reasons = new Set(['人工指派', '首次投入', '转入本项目', '继续本职', '补位', '跨集同岗', '同阶段补位', '下游协力', '回补上游'])
   const priorities = new Set(['定向目标', '未达门槛', '阶段推进'])
   for (const item of line.assignments) {
     assert.ok(reasons.has(item.reason), `未知流转原因：${item.reason}`)
@@ -8986,6 +8986,236 @@ test('#171 产能缺口预览：沿用结算缺口口径、只读且不伪造外
   const advanced = ok('advance_week', { state })
   const signed = advanced.report.outsourcing_plan.reduce((total, plan) => total + plan.work_total, 0)
   assert.ok(signed <= outsourcing.gap_total, `签约量 ${signed} 不应超过预览缺口 ${outsourcing.gap_total}`)
+})
+
+// ---- #171 §11.2/§11.3：工作项级人工指派、自动流转开关与玩家侧撤回命令（M0 §5 命令 26/27） ----
+
+function staffControlFixture(workId) {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('instantiate_work', { state, blueprint: tiny, work_id: workId, duration_weeks: 26 }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: workId }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: workId }).state
+  return state
+}
+
+function unlockedItems(state, workId) {
+  const items = allItems(state, workId)
+  const delivered = (id) => {
+    const item = items.find((entry) => entry.id === id)
+    return Boolean(item && item.work_done >= item.work_total)
+  }
+  return items.filter((item) => item.work_done < item.work_total && item.deps.every(delivered))
+}
+
+test('#171 工作项级人工指派：压过自动流转默认顺序，只改计划态并与结算同源', () => {
+  const state = staffControlFixture('work_pin')
+  const baseline = ok('preview_next_week', { state }).works.find((entry) => entry.work_id === 'work_pin')
+  const autoRow = baseline.assignments.find((row) => row.staff_id === 'staff_ka')
+  assert.ok(autoRow, '自动流转应给在册员工排到工作')
+  assert.equal(autoRow.locked, false)
+  const alternative = unlockedItems(state, 'work_pin').find((item) => item.id !== autoRow.item_id)
+  assert.ok(alternative, '夹具需要第二个本周可分配的工作项')
+
+  const pinned = ok('assign_work_item', { state, staff_id: 'staff_ka', item_id: alternative.id })
+  assert.equal(pinned.work_id, 'work_pin')
+  assert.equal(pinned.item_key, alternative.key)
+  assert.equal(pinned.auto_flow, true, '指派回执必须回显当前自动流转开关')
+  const pinnedWork = pinned.state.works.find((entry) => entry.id === 'work_pin')
+  assert.deepEqual(pinnedWork.plan.item_locks, [{ staff_id: 'staff_ka', item_id: alternative.id }])
+  const target = findItem(pinned.state, 'work_pin', alternative.id)
+  assert.equal(target.work_done, 0, '指派只写计划态，不得提前推进工作量')
+  assert.deepEqual(target.contributors, [], '指派不得提前写入贡献者')
+
+  const line = ok('preview_next_week', { state: pinned.state }).works.find((entry) => entry.work_id === 'work_pin')
+  assert.equal(line.auto_flow, true)
+  assert.deepEqual(line.item_locks, [{ staff_id: 'staff_ka', item_id: alternative.id, item_key: alternative.key }])
+  const row = line.assignments.find((entry) => entry.staff_id === 'staff_ka')
+  assert.equal(row.item_id, alternative.id, '人工指派必须压过默认排序')
+  assert.equal(row.locked, true)
+  assert.equal(row.reason, '人工指派')
+
+  const advanced = ok('advance_week', { state: pinned.state })
+  const settled = advanced.report.works.find((entry) => entry.work_id === 'work_pin')
+  const points = settled.items.filter((item) => item.item_id === alternative.id)
+    .reduce((total, item) => total + item.points, 0)
+  assert.equal(points, row.points, '预览点数必须与实际结算一致')
+  assert.deepEqual(advanced.state.works.find((entry) => entry.id === 'work_pin').plan.item_locks,
+    [{ staff_id: 'staff_ka', item_id: alternative.id }], '指派锁是常驻计划，周结算不静默清除')
+  assert.deepEqual(ok('validate_state', { state: advanced.state }), { valid: true })
+})
+
+test('#171 关闭自动流转：只投人工指派的工作项，未指派员工本周闲置但工资照结', () => {
+  const base = staffControlFixture('work_manual')
+  const defaults = base.works.find((entry) => entry.id === 'work_manual').plan
+  // 顺手关掉自动外购，让「没有指派就没有社内产出」这条边界可单独观测。
+  const off = ok('set_work_plan', {
+    state: base, work_id: 'work_manual', plan: { auto_flow: false, outsourcing: 'none' }
+  }).state
+  const offWork = off.works.find((entry) => entry.id === 'work_manual')
+  assert.equal(offWork.plan.auto_flow, false)
+  assert.equal(offWork.plan.intensity, defaults.intensity, 'set_work_plan 是 patch，不得清空其余计划字段')
+  assert.equal(offWork.plan.focus, defaults.focus)
+  assert.equal(offWork.plan.overtime, defaults.overtime)
+  assert.deepEqual(offWork.plan.target, defaults.target)
+  assert.deepEqual(offWork.plan.item_locks, [], '关开关不得伪造指派锁')
+
+  const emptyLine = ok('preview_next_week', { state: off }).works.find((entry) => entry.work_id === 'work_manual')
+  assert.equal(emptyLine.auto_flow, false)
+  assert.deepEqual(emptyLine.assignments, [], '关闭自动流转且无指派时不得排到任何工作')
+
+  const idle = ok('advance_week', { state: off })
+  const idleWork = idle.report.works.find((entry) => entry.work_id === 'work_manual')
+  assert.ok(idleWork, '在制项目即使零投入也要出现在周回执里')
+  assert.equal(idleWork.total_points, 0, '未指派的员工本周不产出')
+  assert.deepEqual(idleWork.items, [])
+  assert.ok(idle.report.funds.costs.salary > 0, '本周闲置仍照结核心周薪')
+  assert.equal(idle.state.staff.filter((entry) => entry.assignment_work_id === 'work_manual').length, 2,
+    '关闭自动流转只影响本周投放，不得把员工踢出项目')
+
+  const first = unlockedItems(off, 'work_manual')[0]
+  assert.ok(first, '仍有本周可指派的工作项')
+  const locked = ok('assign_work_item', { state: off, staff_id: 'staff_ka', item_id: first.id }).state
+  const lockedLine = ok('preview_next_week', { state: locked }).works.find((entry) => entry.work_id === 'work_manual')
+  assert.equal(lockedLine.auto_flow, false)
+  assert.equal(lockedLine.assignments.length, 1, '关闭自动流转后只有被指派的那名员工投入')
+  assert.equal(lockedLine.assignments[0].staff_id, 'staff_ka')
+  assert.equal(lockedLine.assignments[0].item_id, first.id)
+  assert.equal(lockedLine.assignments[0].reason, '人工指派')
+  assert.ok(lockedLine.assignments[0].points > 0)
+})
+
+test('#171 assign_work_item 守卫：非法请求逐条拒绝且不携带状态，取消指派幂等且只留一条锁', () => {
+  const state = staffControlFixture('work_guard')
+  const open = unlockedItems(state, 'work_guard')
+  const target = open[0]
+  const idleMember = state.staff.find((entry) => entry.employment === 'core' && !entry.assignment_work_id)
+  assert.ok(idleMember, '夹具应有未归属项目的核心员工')
+  const blocked = allItems(state, 'work_guard')
+    .find((item) => item.deps.length > 0 && !open.some((entry) => entry.id === item.id))
+  assert.ok(blocked, '夹具应有依赖未交付的工作项')
+
+  const expectError = (payload, code, message) => {
+    const result = call('assign_work_item', { state, ...payload })
+    assert.equal(result.error?.code, code, `期望 ${code}：${JSON.stringify(result.error)}`)
+    assert.match(result.error.message, message)
+    assert.ok(!('state' in result), '失败信封不得携带状态')
+  }
+  expectError({ item_id: target.id, staff_id: 'staff_ghost' }, 'NOT_FOUND', /员工不存在/)
+  expectError({ staff_id: idleMember.id }, 'INVALID_INPUT', /item_id 必填/)
+  expectError({ staff_id: idleMember.id, item_id: target.id }, 'INVALID_PHASE', /尚未归属项目/)
+  expectError({ staff_id: 'staff_ka', item_id: '' }, 'INVALID_INPUT', /不能为空字符串/)
+  expectError({ staff_id: 'staff_ka', item_id: 42 }, 'INVALID_INPUT', /字符串或 null/)
+  expectError({ staff_id: 'staff_ka', item_id: 'work_other.common.series_comp' }, 'NOT_FOUND', /不属于该员工当前项目/)
+  expectError({ staff_id: 'staff_ka', item_id: blocked.id }, 'INVALID_PHASE', /尚不可分配/)
+
+  const done = structuredClone(state)
+  const doneItem = findItem(done, 'work_guard', target.id)
+  doneItem.work_done = doneItem.work_total
+  const completed = call('assign_work_item', { state: done, staff_id: 'staff_ka', item_id: target.id })
+  assert.equal(completed.error?.code, 'INVALID_PHASE')
+  assert.match(completed.error.message, /已完成/)
+
+  const second = open.find((item) => item.id !== target.id)
+  const relock = ok('assign_work_item', { state: ok('assign_work_item', {
+    state, staff_id: 'staff_ka', item_id: target.id
+  }).state, staff_id: 'staff_ka', item_id: second.id })
+  assert.deepEqual(relock.state.works.find((entry) => entry.id === 'work_guard').plan.item_locks,
+    [{ staff_id: 'staff_ka', item_id: second.id }], '每名员工同一项目只能留一条锁')
+
+  const cleared = ok('assign_work_item', { state: relock.state, staff_id: 'staff_ka', item_id: null })
+  assert.deepEqual(cleared.state.works.find((entry) => entry.id === 'work_guard').plan.item_locks, [])
+  assert.equal(cleared.item_id, null)
+  const again = ok('assign_work_item', { state: cleared.state, staff_id: 'staff_ka', item_id: null })
+  assert.deepEqual(again.state.works.find((entry) => entry.id === 'work_guard').plan.item_locks, [],
+    '取消指派必须幂等')
+})
+
+test('#171 玩家侧撤回命令：本周仍结算，周结算后进入公司空闲池且同一作品最多一次', () => {
+  const state = staffControlFixture('work_release_cmd')
+  const supervisorId = state.works.find((entry) => entry.id === 'work_release_cmd').supervisor_staff_id
+  assert.ok(supervisorId, '在制项目应有在任监督')
+  const idleMember = state.staff.find((entry) => entry.employment === 'core' && !entry.assignment_work_id)
+  assert.ok(idleMember, '夹具应有未归属项目的核心员工')
+  const member = (snapshot, id) => snapshot.staff.find((entry) => entry.id === id)
+
+  const busy = call('request_release', { state, staff_id: 'staff_ka' })
+  assert.equal(busy.error?.code, 'INVALID_PHASE', '本周仍能排到工作时不得撤回')
+  assert.match(busy.error.message, /仍有有效工作/)
+  assert.equal(call('request_release', { state, staff_id: supervisorId }).error?.code, 'INVALID_PHASE')
+  assert.match(call('request_release', { state, staff_id: supervisorId }).error.message, /在任监督/)
+  assert.match(call('request_release', { state, staff_id: idleMember.id }).error.message, /不在任何项目上/)
+  assert.equal(call('request_release', { state, staff_id: 'staff_ka', extra: 1 }).error?.code, 'INVALID_INPUT')
+
+  // 关掉自动流转让 staff_ka 本周真的排不到工作，才符合 §11.3 的撤回前提。
+  const quiet = ok('set_work_plan', { state, work_id: 'work_release_cmd', plan: { auto_flow: false } }).state
+  const released = ok('request_release', { state: quiet, staff_id: 'staff_ka' })
+  assert.equal(released.work_id, 'work_release_cmd')
+  assert.equal(released.release_after_week, quiet.company.week)
+  assert.ok(released.message.length > 0, '回执要给出玩家可读说明')
+  assert.equal(member(released.state, 'staff_ka').release_after_week, quiet.company.week)
+  assert.equal(member(released.state, 'staff_ka').assignment_work_id, 'work_release_cmd',
+    '§11.3：撤回登记当周不得提前清空归属')
+  assert.deepEqual(released.state.works.find((entry) => entry.id === 'work_release_cmd').released_staff_ids, [])
+  assert.match(call('request_release', { state: released.state, staff_id: 'staff_ka' }).error.message,
+    /已经登记撤回计划/)
+
+  const settled = ok('advance_week', { state: released.state })
+  assert.equal(member(settled.state, 'staff_ka').release_after_week, null, '撤回计划应在周末消费')
+  assert.equal(member(settled.state, 'staff_ka').assignment_work_id, null, '周结算后进入公司空闲池')
+  assert.deepEqual(settled.state.works.find((entry) => entry.id === 'work_release_cmd').released_staff_ids,
+    ['staff_ka'], '同一作品撤回上限要落到作品台账')
+  assert.ok(settled.report.funds.costs.salary > 0, '撤回当周仍照结工资')
+  assert.deepEqual(ok('validate_state', { state: settled.state }), { valid: true })
+
+  const rejoined = ok('assign_staff', { state: settled.state, staff_id: 'staff_ka', work_id: 'work_release_cmd' })
+  assert.equal(member(rejoined.state, 'staff_ka').assignment_work_id, 'work_release_cmd')
+  const secondWeek = ok('advance_week', { state: rejoined.state })
+  const rejected = call('request_release', { state: secondWeek.state, staff_id: 'staff_ka' })
+  assert.equal(rejected.error?.code, 'INVALID_PHASE')
+  assert.match(rejected.error.message, /已撤回过一次/, '重新加入同一作品不重置撤回次数')
+})
+
+test('#171 指派锁与撤回台账的存档边界：缺省补默认，畸形键 fail-closed', () => {
+  const state = staffControlFixture('work_legacy')
+  const locked = ok('assign_work_item', {
+    state, staff_id: 'staff_ka', item_id: unlockedItems(state, 'work_legacy')[0].id
+  }).state
+
+  const legacy = structuredClone(locked)
+  delete legacy.works[0].plan.auto_flow
+  delete legacy.works[0].plan.item_locks
+  delete legacy.works[0].released_staff_ids
+  assert.deepEqual(ok('validate_state', { state: legacy }), { valid: true }, '旧 v4 存档缺省必须仍可读')
+  const restored = ok('advance_week', { state: legacy })
+  assert.equal(restored.state.works[0].plan.auto_flow, true, '缺省按自动流转开启解释')
+  assert.deepEqual(restored.state.works[0].plan.item_locks, [])
+  assert.deepEqual(restored.state.works[0].released_staff_ids, [])
+  const legacyLine = ok('preview_next_week', { state: restored.state }).works
+    .find((entry) => entry.work_id === 'work_legacy')
+  assert.ok(legacyLine.assignments.length > 0, '缺省存档的自动流转仍要排到工作')
+
+  const expectStateRejected = (mutate, message) => {
+    const broken = structuredClone(locked)
+    mutate(broken)
+    const result = call('validate_state', { state: broken })
+    assert.equal(result.error?.code, 'INVALID_STATE', `期望拒绝：${JSON.stringify(result)}`)
+    assert.match(result.error.message, message)
+  }
+  expectStateRejected((draft) => { draft.works[0].plan.item_locks = [
+    { staff_id: 'staff_ka', item_id: 'work_legacy.common.series_comp' },
+    { staff_id: 'staff_ka', item_id: 'work_legacy.common.series_comp' }
+  ] }, /同一员工不能有两条人工指派/)
+  expectStateRejected((draft) => { draft.works[0].plan.item_locks = [{ staff_id: '', item_id: 'x' }] },
+    /不能有空 id/)
+  expectStateRejected((draft) => { draft.works[0].plan.item_locks = [
+    { staff_id: 'staff_ghost', item_id: 'work_legacy.common.series_comp' }] }, /指向不存在的员工/)
+  expectStateRejected((draft) => { draft.works[0].plan.item_locks = [
+    { staff_id: 'staff_ka', item_id: 'work_other.common.series_comp' }] }, /非本项目工作项/)
+  expectStateRejected((draft) => { draft.works[0].released_staff_ids = [''] }, /released_staff_ids 不能为空 id/)
+  assert.equal(call('set_work_plan', { state, work_id: 'work_legacy', plan: { auto_flow: 'no' } }).error?.code,
+    'INVALID_INPUT')
+  assert.equal(call('set_work_plan', { state, work_id: 'work_legacy', plan: { auto_flow: 1 } }).error?.code,
+    'INVALID_INPUT')
 })
 
 test('#182 高规格 TV 蓝图：工作量上浮、关键项内制、可实例化且可推进', () => {

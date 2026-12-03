@@ -27,6 +27,8 @@ std::string create_custom_offer(const std::string& input); // M0 命令 12：{st
 std::string adopt_proposal(const std::string& input);     // M0 命令 13：{state}
 std::string reject_proposal(const std::string& input);    // M0 命令 14：{state}
 std::string assign_staff(const std::string& input);      // M0 命令 4：{state, staff_id, work_id|null}
+std::string assign_work_item(const std::string& input);  // M0 命令 26：{state, staff_id, item_id|null}
+std::string request_release(const std::string& input);   // M0 命令 27：{state, staff_id}
 std::string change_staff_profession(const std::string& input); // {state, staff_id, profession:"监督"}
 std::string hire_core(const std::string& input);         // M0 命令 5：{state, staff_id}（池中候选 id）
 std::string hire_temporary(const std::string& input);    // M0 命令 8：{state, work_id, candidate_id}

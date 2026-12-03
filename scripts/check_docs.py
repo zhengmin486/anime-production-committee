@@ -47,6 +47,7 @@ ALLOWED_DOC_DIRS = {
     "fixtures",
     "blueprints",
     "evidence",
+    "content-submissions",
 }
 REQUIRED_DOC_DIRS = ALLOWED_DOC_DIRS
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
