@@ -4,14 +4,14 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const VARIANTS = [
-  ['tv_standard', 'tv_high_spec', '高规格 TV 季番（10 集）'],
-  ['ova_small', 'ova_small_high_spec', '高规格 OVA 短篇（1 集）'],
-  ['ova_medium', 'ova_medium_high_spec', '高规格 OVA 中篇（2 集）'],
-  ['ova_large', 'ova_large_high_spec', '高规格 OVA 长篇（3 集）'],
-  ['short_small', 'short_small_high_spec', '高规格短篇动画（4 集）'],
-  ['short_medium', 'short_medium_high_spec', '高规格短篇动画（6 集）'],
-  ['short_large', 'short_large_high_spec', '高规格短篇动画（8 集）'],
-  ['tv_medium', 'tv_medium_high_spec', '高规格 TV 季番（12 集）'],
+  ['tv_standard', 'tv_high_spec'],
+  ['ova_small', 'ova_small_high_spec'],
+  ['ova_medium', 'ova_medium_high_spec'],
+  ['ova_large', 'ova_large_high_spec'],
+  ['short_small', 'short_small_high_spec'],
+  ['short_medium', 'short_medium_high_spec'],
+  ['short_large', 'short_large_high_spec'],
+  ['tv_medium', 'tv_medium_high_spec'],
 ]
 const TARGET = 'docs/blueprints'
 const check = process.argv.includes('--check')
@@ -26,11 +26,11 @@ function normalizeWeights(items, total) {
   items.forEach((item, index) => { item.quality_weight_permille = values[index] })
 }
 
-function build(baseId, id, name) {
+function build(baseId, id) {
   const base = JSON.parse(readFileSync(TARGET + '/' + baseId + '.blueprint.json', 'utf8'))
   const doc = JSON.parse(JSON.stringify(base))
   doc.id = id
-  doc.name = name
+  doc.name = '高规格 ' + base.name.replace(/^常规\s*/, '')
   const label = base.scale === 'tv' ? 'TV' : base.scale === 'ova' ? 'OVA' : '短篇'
   doc.notes = '#182 高规格 ' + label + '：[M7_TEMP] 核心审美工序工作量 ×1.4、其他 ×1.1；一原与背景美术改为内制；核心审美质量权重按 1.15 上浮并在公共 200‰ / 单集 800‰ 内归一。企划侧制作费 ×1.30、Q_min +5、渠道收入潜力 ×1.15；不改监督资格或项目类型。'
   for (const group of ['common', 'episode']) {
@@ -45,8 +45,8 @@ function build(baseId, id, name) {
 }
 
 let changed = 0
-for (const [baseId, id, name] of VARIANTS) {
-  const doc = build(baseId, id, name)
+for (const [baseId, id] of VARIANTS) {
+  const doc = build(baseId, id)
   const path = TARGET + '/' + id + '.blueprint.json'
   const content = JSON.stringify(doc, null, 2) + '\n'
   let current = null
