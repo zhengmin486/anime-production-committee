@@ -283,7 +283,7 @@ GameState {
 
 **105 分边界已实现**：`quality_score=Q_final∈[0,105]` 与 `quality_factor≤1040` 在 Runtime、Archive 校验、TypeScript exactFields 和浏览器读模型中一致；`CompanyResult.best_work.quality_score` 使用同一标尺，超过 105 拒绝。Archive 展示分按契约截顶 100，内部质量分不截断。
 
-`channel_breakdown[]` 固定包含 `window/potential/quality_factor/heat_factor/reputation_factor/tv_multiplier/agency_fee_permille/gross/net/revenue/company_received/owner`；M4 新结算还同时包含 `channel_fee_permille/channel_fee`，旧 Archive 可缺省。窗口为 domestic_streaming/overseas/merchandise/music/tv/bd_dvd；BD 的 owner=company，其余 owner=committee_pool。`quality_factor=clamp(200+quality_score×8,200,1040)`，即 `quality_score=105` 时允许 1040‰；`revenue=gross`、`0≤net≤gross`、`0≤company_received≤net`，且：
+`channel_breakdown[]` 固定包含 `window/potential/quality_factor/heat_factor/reputation_factor/tv_multiplier/agency_fee_permille/gross/net/revenue/company_received/owner`；M4 新结算还同时包含 `channel_fee_permille/channel_fee`，M5 新结算还包含 `series_factor`（续作商业基数，‰），两者在旧 Archive 里可整组缺省。窗口为 domestic_streaming/overseas/merchandise/music/tv/bd_dvd；BD 的 owner=company，其余 owner=committee_pool。`quality_factor=clamp(200+quality_score×8,200,1040)`，即 `quality_score=105` 时允许 1040‰；`series_factor` 缺省视为 1000‰ 中性，存在时等于该作品之前同系列作品的 BD 质量兑现率（`bd_dvd` 渠道 `quality_factor`）加权档位派生值，不使用评级也不使用毛收入，取值 880–1300（校验范围 0–2000）；`revenue=gross`、`0≤net≤gross`、`0≤company_received≤net`，且：
 
 - `Σrevenue = commercial_revenue`，`Σcompany_received = finance_summary.commercial_share`。
 - BD 的 `Σgross=bd_gross`、`Σnet=bd_revenue`；非 BD 的 `Σnet=committee_pool`。
@@ -304,7 +304,8 @@ GameState {
 - 后续同 IP 交付只向 `works` 追加并推进 `last_week`，不改标题和既有 WorkRecord；不同 IP 即使同名也各自成系列。
 - 系列 ip_id 唯一；works 引用必须存在、IP 一致、按交付周追加且不重复归属；last_week 等于系列最后交付周。无 IP 作品不创建系列。
 - 单状态校验不能证明历史前缀从未被改写；命令前后快照回归测试负责证明既有 WorkRecord 与系列标题不变。
-- 工作台“委员会与 Archive”按 `Archive.series` 顺序提供只读系列谱系，展示冻结标题、IP、作品引用、结束周、评级、质量、公司商业所得、项目归因利润与 `last_week`；不新增命令或状态字段，不按标题推断续作，也不应用继承系数。
+- 续作商业基础只读冻结事实：交付结算时按同系列**前缀**（该作品之前的作品引用顺序）取每部前作 `bd_dvd` 渠道的 `quality_factor`（只受质量影响的兑现程度，符合 GAME_RULES「BD 销量独立计算，只受作品质量影响」），按“最近一部权重最大、更早作品权重递减、只取最近三部”加权成档位，再乘入渠道毛收入；题材热度、公司声望、评级与此前的系列系数都不进入积累，避免复利。制作质量、评级、成本与市场疲劳不受影响。首作或无系列作品为 1000‰ 中性，差评只降低派生值不清零积累。档位与权重是 M7_TEMP 候选，正式数值由 #65 IP 标定；旧 Archive 记录不迁移，缺省按 1000‰ 读取。INV-22 对存在该字段的记录精确重算并要求整组一致。
+- 工作台“委员会与 Archive”按 `Archive.series` 顺序提供只读系列谱系，展示冻结标题、IP、作品引用、结束周、评级、质量、公司商业所得、项目归因利润与 `last_week`；不新增命令或状态字段，不按标题推断续作，也不在只读投影里重算继承系数。
 
 #### 3.9.3 `CompanyResult` 与 v3 隔离
 

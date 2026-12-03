@@ -111,6 +111,22 @@ superseded_by: []
 - 本次只修正既有测试预期与撤回状态断言，不新增测试断言：原生 C++ 协力经验预期同步为当前实现值；JS 撤回测试直接核对空闲归属值。
 - PR #200 已于 2026-12-03 合并（合并提交 `5b0613c7f248ef878bd7c2fd22deef8103fee306`）。同步最新 main 后本次未重新运行全量测试；此前验证记录不作为本次合并后的新验证。主辅产能/质量的完整标定、高规格排产工期与最终质量平衡仍留待 #171/#182 与 M7 后续验收。
 
+## 议题 #8：续作商业基础继承与 M7 场景输入包（2026-12-03，分支待验收）
+
+- 按 GAME_RULES「前作积累与续作系数」与 DEC-SERIES-001 落地续作继承：前作 BD 质量兑现率（`bd_dvd` 渠道 `quality_factor`，只受质量影响）分档（300/550/750/900‰）→ 最近三部按 600/300/100 加权 → 五档系数 880/1000/1080/1180/1300‰，题材变更降一档且下限 -1；**只继承商业/受众基础，质量与评级仍由本作独立计算**，热度/声望/前作系数不进入积累以免复利，分支关系不改写历史 Archive 记录。
+- 同一套档位逻辑三侧同表：C++ `runtime.cpp`、TS 只读投影 `apps/web/src/types/gameV4.ts`、测试 oracle `scripts/lib/series-oracle.mjs`，原生用例另按冻结口径独立重写；`archive.works[].channel_breakdown[].series_factor` 为可选字段，整组存在或整体缺省，INV-22 只对已带该字段的记录重算核对，旧档按 1000‰ 中性处理且不迁移。
+- 参数候选区间登记在 [NUMERICAL_PARAMETERS_CATALOG.md §17.2.1](../canon/NUMERICAL_PARAMETERS_CATALOG.md)（`M7_TEMP`），改动必须同步四侧并同时通过真实 WASM 与原生验证，单侧通过不算验收。
+- M7 场景输入包按 §6.1/§6.2 登记（三条路线、四个变体、12 条固定 seed 运行、指标口径与运行前 `M7_TEMP` 区间），并硬编码 §7.5 停止线：未显式设置 `APC_M7_FULL_RUN=1` 时拒绝 >24 周运行。**本分支未启动 520 周正式模拟，未据预演结果调参**；预演暴露的多开/外包/临时席位前置与仍依赖 #6/#65 的 `ip_id` 缺口见 [M7_SCENARIO_INPUT_PREP_2026-12-03.md](../evidence/M7_SCENARIO_INPUT_PREP_2026-12-03.md)。
+- 场景命令范围按负责人 2026-12-03 在 #8 的裁决正式落地为 [M0 §14.21](../canon/M0_CONTRACT_FREEZE.md)：#8 §6.1 的七条 + §5 既有玩家命令 `start_work`(2)/`deliver_work`(10)/`upgrade_facility_expansion`(24)，共十条，不新增调试或管理权限。期望表登记在 `docs/fixtures/v4-contract-shape.json` 的 `m7_scenario_commands`，由 `npm run audit:v4` 的 1b 节与 M7 用例双向比对 M0、期望表和模拟器。
+- main 侧既有红灯已按 2026-12-03 评审意见单独登记与归因，本分支不顺手扩大修复范围，见 [main 既有回归红灯分账](../reviews/MAIN_REGRESSION_TRIAGE_2026-12-03.md)：oracle 导出缺失（A）、12 例市场/招聘一致性（B）、压力用例第 0 周 `INVALID_PHASE`（C）、原生 3 例 INV-22（D）、`check_docs.py` 因 `docs/` 根两个 #186 文档失败（E）、`V4Workbench.test.tsx` 27 例 `blueprint_id` 夹具缺字段（F，合并 `4d825e6` 时新暴露）。
+- 合并 `origin/main@0a5d332`（PR #202 = 议题 #6 交付）后，A/B/E 三类由 main 修复并在本分支复验转绿：早先的临时 oracle 补回已被 main 版本取代（两文件与 main 逐字节一致，PR 差异不再包含它们），`docs/` 根文件已归位。再合并 `origin/main@4d825e6`（#205–#216）后 D 类由 `0e0b6da`（PR #213）修复，本分支复验为原生 128/128；C 与 F 仍开放，本分支不改。
+- 本轮验证（合并 `origin/main@4d825e6` 后重跑，`npm run build:v4` 重新生成 WASM）：真实 v4 WASM `scripts/v4.test.mjs` **324/324 全通过**（含本分支新增的系列继承/Archive 用例）、`npm run audit:v4` 通过（含 M7 场景命令十条比对）、`python scripts/check_docs.py` 通过（124 篇 / 3 ADR / 33 canonical）、M7 场景用例 **9/9**、`node --test scripts/opportunity.test.mjs` 7/7、`npm run typecheck` 通过、原生 `npm run test:native` **128/128**。前端单元 **404/431**，27 例失败集中在 `src/pages/V4Workbench.test.tsx`，即分账表 F 的 main 侧既有红灯（两个涉事文件与 main 逐字节一致），不记在本 PR 头上，也不声称 Web 全绿。
+- 合并后的重跑同时刷新了 M7 预演事实：#202 的矩阵生成让市场槽位不再只有 `tv_standard`，短档企划（`ova_small` 28M/15 周）使双开在 12 周窗口内可达，多开路线期末现金约 254M（单开约 170.8M）；三开变体仍为 `INVALID_STATE`×12 加 `hire_core:CAPACITY_EXCEEDED`。**预登记区间未据此调整**；#202 的「IP 上门」以 `offer_source_type="ip_visit"` 表达但企划不带 `ip_id`，续作继承仍需 #65。合并 #205–#216 后 12 条预演数值逐项不变，证据表已按新口径补上 IP 观测列。
+- `scripts/v4-pressure.test.mjs`（520 周双项目压力）在两次合并后仍于第 0 周失败：`assign_staff INVALID_PHASE 监督关键岗位锁定：同项目与公司空闲名册中无合格替补`，#202 与 `abf8c6c` 的员工 Schema 对齐都未消除，属员工卡七维规范化后的既有回归（分账表 C）。此前的真实 520 周压力通过记录属于 `5b0613c` 基线，不能沿用为本次结论。
+- 原生 `npm run test:native`：合并 `4d825e6` 后为 **128/128 全通过**，早先的 3 条 `INV-22 archive.works[].costs.distribution` 失败由 #213 的归档投影夹具修正解决（分账表 D）；本分支新增的 `V4SeriesInheritance` 与 `v4_series_accumulation` 用例通过。
+- PR #203 自查评审已修：系列积累改为直接读 `bd_dvd` 渠道的 `quality_factor`（原先用 `bd_gross / potential` 毛利比，与 GAME_RULES「BD 销量只受作品质量影响」冲突，会让热度/声望复利进续作系数），四侧实现、两处测试与三份规范文档同步；M7 模拟器补上登记表深冻结、`planWeek` 自带命令守卫、分叉周独立计数上下文、周数与分叉周越界拒绝、IP 观测按周逐槽计数；`audit-v4-contract.mjs` 的 M0 命令行扫描限定在 §5，§14.21 的登记检查真正读到该小节；证据文档撤掉不可复现的点状结论，并把「存档往返」改写为内存态 JSON 往返（真实三种存档格式仍是缺口 1）。
+- 状态：功能与证据在分支 `feat/issue8-m5-archive-20261203`，等待负责人验收；Issue #8 不因此关闭，M5 的设施效果、办公场地经济、完整声望校准、排名、竞争公司结算与终局平衡仍未收口，520 周经营路线比较与数值标定归 M7。
+
 ## WorkItem 主辅能力与 polish 字段（2026-12-02，PR #196/#200 已合并）
 
 - 按 M0 §14.20 落地 WorkItem 主辅 Schema：`ability`（主能力）、`secondary_ability`（七维或 null，不得等于主能力）、`polish_work_done`/`polish_weeks`（完成后的有效打磨投入与周数，未完成时必须为 0）。
@@ -325,10 +341,21 @@ superseded_by: []
 - 本修复不改变人物能力值、薪酬、人物定性、招聘随机坐标或 #202 之后的主线市场/招聘行为；不扩展旧存档兼容。
 - 验证以本 PR 的 CI 为准；#186 仍开放，初始团队现金流须等待 #64 统一固定运营费、设施维护和真实供应商合同口径后验收。
 
-## Issue #182：高规格企划与蓝图变体迁移（2026-12-04，分支实现完成，待 CI）
+## Issue #182：高规格企划与蓝图变体迁移（2026-12-04，实现已合入 `30bb44d`，本批补双运行时校验与排产读数）
 
 - 基于 DEC-PROD-007，将高规格限定为同一类型×规模的企划变体；不增加 Offer/Project 存档字段、不增加玩家命令，不改变员工监督资格。
 - 现有 `tv_high_spec` 变换已验证可复用：核心审美工序工作量 ×1.4、其他 ×1.1；一原与背景改为内制；核心审美权重 ×1.15 后分别归一到公共 200‰ / 单集 800‰。
 - 已为其余 7 个已注册市场格补齐高规格蓝图，连同原有 TV-小样例共 8 份；普通/高规格企划模板共 40 套，其中 16 套为已注册矩阵格的高规格模板。TV-大与剧场版仍 pending，不进入随机候选池。
 - 企划侧候选参数已接入 Runtime/Oracle：制作费 ×1.30、Q_min +5、渠道收入潜力 ×1.15、候选出现率 15%；均标记 `[M7_TEMP]`，高规格产能过滤不通过时优先回落同矩阵格普通方案。
 - 工作台市场卡与在制项目面板标记「高规格制作」；本轮不启动 520 周模拟，市场出现率、预算与回报仍需 M7 标定。
+- 双运行时校验资产（本批新增，生成实现沿用 `30bb44d`，未改任何规则数值）：
+  - 市场夹具 `docs/fixtures/market_cases.json` 新增 MC-28～MC-35，配套 `scripts/check-market-cases.mjs` 两个用例 op `offer_high_spec` / `high_spec_rate`：钉住自然抽取命中的高规格字段值（(2,6,2)@24 → `short_small_high_spec` 102,500,000 / Q_min 63 / 11,957 点 / 内制 7,985）、同坐标 4 工位回落普通方案、TV-中 10% 定金档沿用、无微扰基准值（28,000,000→36,400,000、55→60、渠道 56,000,000→83,720,000）、普通对照、强制高规格但开局排不下去时绝不产出高规格蓝图、以及出现率 0/150‰ 与候选池蓝图零泄漏。
+  - `scripts/market.test.mjs` 新增 2 条不变式：k10 出现率参数是唯一开关（0% 全普通、100% 只在可达格切换且矩阵行/定金档不变、默认档不越过 `floor(样本×15%)` 上限）；跨编制（4/6/8/12/16/20/24 工位）市场内出现的每个高规格企划都必须通过 DEC-MARKET-003 可达门与 80% 毛利保底门，开局 4 工位出现率恒为 0。
+  - `scripts/v4.test.mjs` 新增 1 条真实 WASM 用例：seed 42 设施 5 级的周补位结果与 oracle 逐字段 `deepEqual`，命中 `ova_small_high_spec` / `ova_large_high_spec` 后逐条核四杠杆，再 `start_work` 实例化并断言一原与背景美术 `outsourceable=false`、`sign_outsourcing` 返回 `INVALID_INPUT`、动画工序仍可外包作正对照。
+  - `packages/game-core/tests/game_core_test.cpp` 新增 2 条 MSVC 原生用例 `V4HighSpec.*`，与 WASM 侧同坐标同字段值（37,850,000 / Q_min 60 / 3,410 / 2,299 / 50‰ / 渠道 87,055,000）并复现外包拒绝，满足 M0 的 C++ 原生 + 真实 WASM 双运行时验收要求。
+- 排产与经济回报对照读数（真实 WASM `build/v4`，seed 42、同一固定六家协力、`gap_fill` 外包策略、各自跑到企划截止周；单点采样，是 M7 标定输入而非验收结论）：
+  - `ova_small`（工期 14/16 周）：开局 4 人下普通按期交付（进度 955‰、门槛完成 1000‰、质量 60 ≥ Q_min 55、无扣罚、项目利润 1,574 万），高规格同团队只能到期强制结算（进度 830‰、门槛完成 0‰、质量 46 < Q_min 60、扣罚 1,383 万、利润 855 万）；设施 5 级并雇满临时候选（峰值 5 人）后普通 992‰ 仍按期，高规格 921‰ 依旧超期——OVA-小 高规格在这一编制下排不下去，与生成侧开局出现率 0 一致。
+  - `short_small`（工期 46/48 周）：开局 4 人下普通第 38 周集齐门槛、无扣罚、利润 4,433 万；高规格同样按期（门槛完成 1000‰）但质量 60 低于上浮后的 Q_min 63，触发质量扣罚 647 万，靠 `×1.30` 制作费仍把项目利润抬到 6,518 万（+47%）。成长编制下同样成立（普通 32 周 / 扣罚 166 万 / 利润 4,107 万，高规格 39 周 / 扣罚 1,295 万 / 利润 5,768 万）。
+  - `tv_small`（工期 52/53 周）：4–5 人编制两档都超期（普通 732‰/792‰、高规格 440‰/605‰），高规格扣罚 13,260 万 vs 普通 9,180 万——TV-小 本就不该由开局编制承接，生成侧同样被产能门挡住。
+  - 结论倾向：`×1.30` 预算足以覆盖加厚后的内制成本并提高利润，前提是排产窗口够用；`Q_min +5` 会把"质量刚好过线"的普通方案变成扣分方案，是当前的主要风险项。出现率实测（week 7、seeds 1–40×4 槽，本批 MC-35 与不变式用例钉住）：4 工位 0、8 工位 5.0%、12 工位 10.6%、16 工位 11.8%、20 工位 13.7%、24 工位 15.0%（=参数上限）。
+- 本批验证：`npm run validate:blueprint` 19/19、`npm run test:market` 35/35、`npm run validate:market` 35/35、`npm run test:v4`（真实 WASM）319/319、`npm run test:native` 129/129、`npm run derive:high-spec-blueprints -- --check` 无差异、`npm run audit:v4` 与 `npm run check:docs` 通过。

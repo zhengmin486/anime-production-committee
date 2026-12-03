@@ -243,6 +243,84 @@
       "op": "competition",
       "input": {"seed": 42, "week": 3, "reputation": 100, "market": {"competitors": [{"id": "prev"}], "last_competition_round": 2}, "slots": [{"id": "g1", "genre": "scifi", "min_reputation": 0, "locked_until": null}]},
       "expect": {"seats": 0, "focus_genres": [], "pressures": [], "min_reputations": [0], "acceptable": 1, "competitors_kept": true, "last_competition_round": 2}
+    },
+    {
+      "id": "MC-28",
+      "desc": "#182 DEC-PROD-007：坐标 (2,6,2) 在 24 核心工位下自然命中高规格，四个杠杆同批生效",
+      "op": "offer_high_spec",
+      "input": { "seed": 2, "week": 6, "index": 2, "coreStaffSlots": 24 },
+      "expect": {"matrix_cell": "short_small", "blueprint_id": "short_small_high_spec", "is_high_spec": true,
+        "contract_budget": 102500000, "target_quality": 63, "total_work": 11957, "non_outsourceable_work": 7985,
+        "deposit_rate_permille": 60, "deposit_amount": 6150000, "channel_domestic_streaming": 235750000,
+        "capacity_reachable": true}
+    },
+    {
+      "id": "MC-29",
+      "desc": "#182：同坐标在开局 4 工位产能下排不下去，回落同矩阵格普通方案（格与定金档不变）",
+      "op": "offer_high_spec",
+      "input": { "seed": 2, "week": 6, "index": 2, "coreStaffSlots": 4 },
+      "expect": {"matrix_cell": "short_small", "blueprint_id": "short_small", "is_high_spec": false,
+        "contract_budget": 78850000, "target_quality": 58, "total_work": 9292, "non_outsourceable_work": 3959,
+        "deposit_rate_permille": 60, "deposit_amount": 4731000, "channel_domestic_streaming": 157700000,
+        "capacity_reachable": true}
+    },
+    {
+      "id": "MC-30",
+      "desc": "#182：TV-中 高规格（坐标 (1,4,2)@24），10% 定金档沿用同格普通基准",
+      "op": "offer_high_spec",
+      "input": { "seed": 1, "week": 4, "index": 2, "coreStaffSlots": 24 },
+      "expect": {"matrix_cell": "tv_medium", "blueprint_id": "tv_medium_high_spec", "is_high_spec": true,
+        "contract_budget": 241800000, "target_quality": 73, "total_work": 35556, "non_outsourceable_work": 23016,
+        "deposit_rate_permille": 100, "deposit_amount": 24180000, "channel_domestic_streaming": 556140000,
+        "capacity_reachable": true}
+    },
+    {
+      "id": "MC-31",
+      "desc": "#182：短篇-中 高规格（坐标 (2,2,2)@24），不可外包量约为普通方案两倍",
+      "op": "offer_high_spec",
+      "input": { "seed": 2, "week": 2, "index": 2, "coreStaffSlots": 24 },
+      "expect": {"matrix_cell": "short_medium", "blueprint_id": "short_medium_high_spec", "is_high_spec": true,
+        "contract_budget": 171450000, "target_quality": 67, "total_work": 16802, "non_outsourceable_work": 10957,
+        "deposit_rate_permille": 60, "deposit_amount": 10287000, "channel_domestic_streaming": 394335000,
+        "capacity_reachable": true}
+    },
+    {
+      "id": "MC-32",
+      "desc": "#182：OVA-小 无微扰高规格基准值（制作费 28,000,000→36,400,000、Q_min 55→60、渠道 ×1.15、定金档 50‰ 不变）",
+      "op": "offer_high_spec",
+      "input": { "cell": "ova_small", "seed": 42, "week": 0, "index": 0, "coreStaffSlots": 24, "productionSpec": "high_spec" },
+      "expect": {"matrix_cell": "ova_small", "blueprint_id": "ova_small_high_spec", "is_high_spec": true,
+        "contract_budget": 36400000, "target_quality": 60, "total_work": 3377, "non_outsourceable_work": 2277,
+        "deposit_rate_permille": 50, "deposit_amount": 1820000, "channel_domestic_streaming": 83720000,
+        "capacity_reachable": true}
+    },
+    {
+      "id": "MC-33",
+      "desc": "#182：同格同坐标的普通基准对照，证明高规格只在企划侧调杠杆、不改矩阵行",
+      "op": "offer_high_spec",
+      "input": { "cell": "ova_small", "seed": 42, "week": 0, "index": 0, "coreStaffSlots": 24 },
+      "expect": {"matrix_cell": "ova_small", "blueprint_id": "ova_small", "is_high_spec": false,
+        "contract_budget": 28000000, "target_quality": 55, "total_work": 2700, "non_outsourceable_work": 1180,
+        "deposit_rate_permille": 50, "deposit_amount": 1400000, "channel_domestic_streaming": 56000000,
+        "capacity_reachable": true}
+    },
+    {
+      "id": "MC-34",
+      "desc": "#182：强制高规格但开局产能排不下去时，绝不产出高规格蓝图（DEC-MARKET-003 优先于候选偏好）",
+      "op": "offer_high_spec",
+      "input": { "cell": "tv_small", "seed": 42, "week": 0, "index": 0, "coreStaffSlots": 4, "productionSpec": "high_spec" },
+      "expect": {"matrix_cell": "ova_small", "blueprint_id": "ova_small", "is_high_spec": false,
+        "contract_budget": 28000000, "target_quality": 55, "total_work": 2646, "non_outsourceable_work": 1156,
+        "deposit_rate_permille": 50, "deposit_amount": 1400000, "channel_domestic_streaming": 56000000,
+        "capacity_reachable": true}
+    },
+    {
+      "id": "MC-35",
+      "desc": "#182：出现率以 15% 参数为上限且随编制增长（week 7、seeds 1–40×4 槽），候选池蓝图不泄漏其它蓝图",
+      "op": "high_spec_rate",
+      "input": { "week": 7, "seeds": 40, "grownCoreSlots": 24 },
+      "expect": {"opening_high_spec": 0, "grown_high_spec": 24, "grown_total": 160,
+        "grown_rate_permille": 150, "off_roster": 0}
     }
   ]
 }

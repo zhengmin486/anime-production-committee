@@ -5,9 +5,11 @@ import { validateCard } from './lib/event-schema.mjs'
 import { generateCandidate, generateTemporary, refreshTemporary, scout as oracleScout, rotatePool, PURPOSE } from './lib/recruit-oracle.mjs'
 import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount, generateProposal,
   MATRIX_CELLS, OPENING_CORE_SLOTS, capacityCentiPerWeek, capacityLimitCenti,
+  blueprintMetrics, minProfitableBudget,
   SCALE_MIN_PERMILLE, SCALE_MAX_PERMILLE, WEEKS_DELTA_BOUND } from './lib/market-oracle.mjs'
 import { draw, hashText, Stream } from './lib/coordinate-random.mjs'
 import { finalQualityMilli } from './lib/quality-oracle.mjs'
+import { SERIES_NEUTRAL_FACTOR, SERIES_TIER_PERMILLE, seriesAccumulation, seriesBaseFactor, seriesTierFrom, syntheticPrior } from './lib/series-oracle.mjs'
 import { PARTNER_FIELDS, PARTNER_TYPES, PARTNER_CHANNELS, initialPartners, unlockPartners,
   partnerUnlockReputation } from './lib/partner-oracle.mjs'
 
@@ -3329,6 +3331,249 @@ test('INV-22：Archive 载荷、系列引用和追加顺序损坏时整周拒绝
   const rejected = call('advance_week', { state: started })
   assert.equal(rejected.error?.code, 'INVALID_STATE')
   assert.match(rejected.error.message, /INV-22 project.ip_id/)
+})
+
+// ---- M5 系列商业基础继承（#8、DEC-SERIES-001、GAME_RULES「前作积累与续作系数」）----
+
+// 按当前市场首个企划立项，可选绑定 IP 与主要题材，伪造质量后交付并返回归档条目。
+function deliverSeriesWork(state, quality, ipId, genre = null) {
+  for (const slot of state.market.slots) {
+    slot.allowed_modes = ['contract']
+    if (ipId) slot.ip_id = ipId
+    if (genre) slot.genre = genre
+  }
+  const offerId = state.market.slots[0].id
+  const started = ok('start_work', { state, offer_id: offerId, mode: 'contract' })
+  let next = completeWork(started.state, started.work_id, quality)
+  next = ok('advance_week', { state: next }).state
+  next.events.pending = []
+  const delivered = ok('deliver_work', { state: next, work_id: started.work_id }).state
+  return { state: delivered, record: delivered.archive.works.at(-1) }
+}
+
+// 委员会立项开放多个商业窗口，用于校验 series_factor 在多渠道明细里的整组一致性。
+function deliverCommitteeWork(state, ipId) {
+  for (const slot of state.market.slots) {
+    slot.allowed_modes = ['committee']
+    if (ipId) slot.ip_id = ipId
+  }
+  const prepared = addIdleSupervisor(funded(state))
+  const started = ok('start_work', {
+    state: prepared,
+    offer_id: prepared.market.slots[0].id,
+    mode: 'committee',
+    percent: 50,
+    committee_partner_ids: ['partner_tv', 'partner_stream']
+  })
+  let next = completeWork(started.state, started.work_id, 88)
+  next = ok('advance_week', { state: next }).state
+  next.events.pending = []
+  const delivered = ok('deliver_work', { state: next, work_id: started.work_id }).state
+  return { state: delivered, record: delivered.archive.works.at(-1) }
+}
+
+// 渠道毛收入必须逐项等于冻结因子链的整数乘积（正常交付，无 forced 折减）。
+function assertChannelFactorChain(record) {
+  for (const line of record.channel_breakdown) {
+    let gross = line.potential
+    for (const factor of [line.quality_factor, line.heat_factor, line.reputation_factor, line.series_factor ?? 1000, line.tv_multiplier]) {
+      gross = Math.floor(gross * factor / 1000)
+    }
+    assert.equal(line.gross, gross, `${record.id} ${line.window} 渠道毛收入因子链`)
+  }
+  assert.ok(record.forced === false)
+}
+
+test('M5 系列继承：首作中性，续作按系列前缀 BD 积累档位派生商业基数', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  const records = []
+  for (const quality of [92, 92, 88, 52]) {
+    const delivered = deliverSeriesWork(state, quality, 'ip_inherit', 'scifi')
+    state = delivered.state
+    records.push(delivered.record)
+  }
+  assert.equal(records[0].channel_breakdown[0].series_factor, SERIES_NEUTRAL_FACTOR, '系列首作不受继承影响')
+  for (const [index, record] of records.entries()) {
+    const tier = seriesTierFrom(records.slice(0, index), record.genre)
+    assert.ok(record.channel_breakdown.length > 0, `work_${index + 1} 无渠道明细`)
+    for (const line of record.channel_breakdown) assert.equal(line.series_factor, SERIES_TIER_PERMILLE[tier + 1])
+    assertChannelFactorChain(record)
+  }
+  // 无市场疲劳：同样的高档前缀不因部数增加而衰减
+  assert.ok(seriesAccumulation(records[0]) >= 3, JSON.stringify(records[0].channel_breakdown))
+  for (const index of [1, 2, 3]) {
+    assert.equal(records[index].channel_breakdown[0].series_factor, 1300, `第 ${index + 1} 部继承档位`)
+  }
+  assert.deepEqual(state.archive.series[0].works, ['work_01', 'work_02', 'work_03', 'work_04'])
+})
+
+test('M5 系列继承：续作只继承商业基数，制作质量与评价独立计算', () => {
+  const qualities = [92, 92, 88, 52, 92]
+  let seriesState = ok('initialize', { seed: 7 }).state
+  let plainState = ok('initialize', { seed: 7 }).state
+  const seriesRecords = []
+  const plainRecords = []
+  for (const quality of qualities) {
+    const withIp = deliverSeriesWork(seriesState, quality, 'ip_inherit')
+    seriesState = withIp.state
+    seriesRecords.push(withIp.record)
+    const withoutIp = deliverSeriesWork(plainState, quality, null)
+    plainState = withoutIp.state
+    plainRecords.push(withoutIp.record)
+  }
+  // 第五部的前缀是四部已完成作品：最近三部按固定比例加权，更早作品不进入窗口
+  const fifthFactor = seriesBaseFactor(seriesRecords.slice(0, 4), seriesRecords[4].genre)
+  assert.equal(seriesRecords[4].channel_breakdown[0].series_factor, fifthFactor)
+  assert.ok(fifthFactor > SERIES_NEUTRAL_FACTOR, JSON.stringify(seriesRecords.map((r) => seriesAccumulation(r))))
+  assert.equal(plainRecords[4].channel_breakdown.every((line) => line.series_factor === SERIES_NEUTRAL_FACTOR), true)
+  for (const index of [1, 2, 3, 4]) {
+    const sequel = seriesRecords[index]
+    const control = plainRecords[index]
+    assert.deepEqual(sequel.quality, control.quality, `第 ${index + 1} 部质量不得继承前作`)
+    assert.equal(sequel.quality_score, control.quality_score)
+    assert.equal(sequel.rating, control.rating)
+    assert.deepEqual(sequel.episodes.map((episode) => episode.quality), control.episodes.map((episode) => episode.quality))
+    assert.equal(JSON.stringify(sequel.finance_summary.costs), JSON.stringify(control.finance_summary.costs))
+    assert.deepEqual(sequel.channel_breakdown.map((line) => line.potential), control.channel_breakdown.map((line) => line.potential))
+    assert.deepEqual(sequel.channel_breakdown.map((line) => line.quality_factor), control.channel_breakdown.map((line) => line.quality_factor))
+    assert.notEqual(sequel.channel_breakdown[0].series_factor, SERIES_NEUTRAL_FACTOR)
+    assert.ok(sequel.commercial_revenue !== control.commercial_revenue, `第 ${index + 1} 部商业收入应受系列基数影响`)
+  }
+  assert.ok(seriesRecords[4].commercial_revenue > plainRecords[4].commercial_revenue)
+  for (const record of seriesRecords) assertChannelFactorChain(record)
+})
+
+test('M5 系列继承：BD 质量兑现率区间、最近三部窗口与主要题材降档均可手算', () => {
+  // 质量兑现率区间换算 0-4 固定积累值，不按销量线性累计；Runtime 的 quality_factor 上限为 1040‰
+  for (const [realization, band] of [[0, 0], [299, 0], [300, 1], [549, 1], [550, 2], [749, 2], [750, 3], [899, 3], [900, 4], [1040, 4]]) {
+    assert.equal(seriesAccumulation(syntheticPrior(realization)), band, `BD 质量兑现率 ${realization}‰ 的积累值`)
+  }
+  // 题材热度/公司声望不得进入积累：同一 bd_dvd 明细只在 quality_factor 上不同时档位不变
+  assert.equal(seriesAccumulation({ channel_breakdown: [{ window: 'bd_dvd', potential: 1000, quality_factor: 900, heat_factor: 2000, reputation_factor: 2000, gross: 3960 }] }), 4)
+  assert.equal(seriesAccumulation({ channel_breakdown: [{ window: 'bd_dvd', potential: 1000, quality_factor: 900, gross: 900 }] }), 4)
+  assert.equal(seriesAccumulation({ channel_breakdown: [{ window: 'bd_dvd', potential: 1000 }] }), 0, '缺 quality_factor 不伪造积累')
+  assert.equal(seriesAccumulation({ channel_breakdown: [] }), 0)
+  assert.equal(seriesAccumulation({ channel_breakdown: [{ window: 'tv', potential: 1000, quality_factor: 1040 }] }), 0, '非 BD 渠道不参与积累')
+  // 单部前作直接决定档位；差评只降到 -1 档，不清零系列其余积累
+  assert.equal(seriesBaseFactor([syntheticPrior(1000)], 'sf'), 1300)
+  assert.equal(seriesBaseFactor([syntheticPrior(600)], 'sf'), 1080)
+  assert.equal(seriesBaseFactor([syntheticPrior(400)], 'sf'), SERIES_NEUTRAL_FACTOR)
+  assert.equal(seriesBaseFactor([syntheticPrior(100)], 'sf'), 880)
+  // 最近一部权重最高：一部好前作被两部更早的差前作从 +3 压到 +2
+  assert.equal(seriesBaseFactor([syntheticPrior(100), syntheticPrior(100), syntheticPrior(1000)], 'sf'), 1180)
+  // 反向：最近一部差，更早的好前作仍保留积累，只降到 +1 而不是清零
+  assert.equal(seriesBaseFactor([syntheticPrior(1000), syntheticPrior(1000), syntheticPrior(100)], 'sf'), 1080)
+  assert.equal(seriesBaseFactor([syntheticPrior(100), syntheticPrior(100), syntheticPrior(100)], 'sf'), 880)
+  // 只有最近三部前作进入权重窗口：更老的第四部不改变结果
+  const recent = [syntheticPrior(400), syntheticPrior(1000), syntheticPrior(600)]
+  for (const oldest of [100, 400, 600, 800, 1000]) {
+    assert.equal(seriesBaseFactor([syntheticPrior(oldest), ...recent], 'sf'), seriesBaseFactor(recent, 'sf'))
+  }
+  // 更换主要题材降一档，最低不低于 -1；作品形式变化不参与计算
+  assert.equal(seriesBaseFactor([syntheticPrior(1000)], 'daily'), 1180)
+  assert.equal(seriesBaseFactor([syntheticPrior(1000), syntheticPrior(1000)], 'daily'), 1180)
+  assert.equal(seriesBaseFactor([syntheticPrior(100)], 'daily'), 880)
+  assert.equal(seriesBaseFactor([{ ...syntheticPrior(1000), scale: 'short', id: 'x' }], 'sf'), 1300)
+  assert.equal(seriesBaseFactor([], 'sf'), SERIES_NEUTRAL_FACTOR)
+})
+
+test('M5 系列继承：换题材续作在 Runtime 里降一档，差评前作不抹掉积累', () => {
+  const kept = ok('initialize', { seed: 7 }).state
+  const switched = ok('initialize', { seed: 7 }).state
+  const firstKept = deliverSeriesWork(kept, 92, 'ip_genre', 'scifi')
+  const firstSwitched = deliverSeriesWork(switched, 92, 'ip_genre', 'scifi')
+  const keptState = deliverSeriesWork(firstKept.state, 92, 'ip_genre', 'scifi').state
+  const switchedState = deliverSeriesWork(firstSwitched.state, 92, 'ip_genre', 'daily').state
+  const keptSecond = keptState.archive.works[1]
+  const switchedSecond = switchedState.archive.works[1]
+  assert.equal(keptSecond.genre, 'scifi')
+  assert.equal(switchedSecond.genre, 'daily')
+  // 同一前缀只换主要题材：商业基数恰好降低一档，制作质量仍独立计算
+  assert.equal(keptSecond.channel_breakdown[0].series_factor,
+    seriesBaseFactor([firstKept.record], 'scifi'))
+  assert.equal(switchedSecond.channel_breakdown[0].series_factor,
+    seriesBaseFactor([firstSwitched.record], 'daily'))
+  assert.equal(SERIES_TIER_PERMILLE.indexOf(switchedSecond.channel_breakdown[0].series_factor),
+    Math.max(0, SERIES_TIER_PERMILLE.indexOf(keptSecond.channel_breakdown[0].series_factor) - 1))
+  assert.equal(keptSecond.quality_score, switchedSecond.quality_score)
+  assertChannelFactorChain(keptSecond)
+  assertChannelFactorChain(switchedSecond)
+
+  // 差评前作降低档位但保留系列积累：好/好/差之后仍高于中性线
+  let state = ok('initialize', { seed: 7 }).state
+  const delivered = []
+  for (const quality of [92, 92, 52, 92]) {
+    const outcome = deliverSeriesWork(state, quality, 'ip_long')
+    state = outcome.state
+    delivered.push(outcome.record)
+  }
+  const afterPoor = delivered[3].channel_breakdown[0].series_factor
+  assert.equal(afterPoor, seriesBaseFactor(delivered.slice(0, 3), delivered[3].genre))
+  assert.ok(afterPoor > SERIES_NEUTRAL_FACTOR, JSON.stringify(delivered.map((record) => seriesAccumulation(record))))
+})
+
+test('INV-22：series_factor 与系列前缀不一致或整组缺项时拒绝', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  for (const quality of [88, 88]) state = deliverSeriesWork(state, quality, 'ip_tamper').state
+  const sequel = structuredClone(state)
+  sequel.archive.works[1].channel_breakdown.forEach((line) => { line.series_factor += 1 })
+  const mismatch = call('advance_week', { state: sequel })
+  assert.equal(mismatch.error?.code, 'INVALID_STATE')
+  assert.match(mismatch.error.message, /BD 积累档位/)
+
+  // 多渠道明细（委员会立项）只删一条 series_factor 时视为破坏冻结载荷
+  const multi = deliverCommitteeWork(ok('initialize', { seed: 7 }).state, 'ip_multi')
+  assert.ok(multi.record.channel_breakdown.length > 1, JSON.stringify(multi.record.channel_breakdown))
+  assert.ok(multi.record.channel_breakdown.every(
+    (line) => line.series_factor === seriesBaseFactor(multi.state.archive.works.slice(0, -1), multi.record.genre)))
+  const partial = structuredClone(multi.state)
+  delete partial.archive.works[0].channel_breakdown[0].series_factor
+  const mixed = call('advance_week', { state: partial })
+  assert.equal(mixed.error?.code, 'INVALID_STATE')
+  assert.match(mixed.error.message, /整组存在或整体缺省/)
+
+  // 旧档兼容：整组缺省视为 1000‰ 中性，不要求历史快照补齐
+  const legacy = structuredClone(state)
+  for (const line of legacy.archive.works[1].channel_breakdown) delete line.series_factor
+  assert.equal(ok('validate_state', { state: legacy }).valid, true)
+})
+
+test('M5 系列分支：同 IP 同周并行交付只追加作品，自指与倒序引用被拒绝', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  for (const slot of state.market.slots) slot.allowed_modes = ['contract']
+  const first = ok('start_work', { state, offer_id: 'offer_01', mode: 'contract' })
+  state = first.state
+  state.works[0].ip_id = 'ip_branch'
+  state.works[0].offer.ip_id = 'ip_branch'
+  const second = ok('start_work', { state: addIdleSupervisor(state, 'staff_pm_2'), offer_id: 'offer_02', mode: 'contract' })
+  state = second.state
+  state.works[1].ip_id = 'ip_branch'
+  state.works[1].offer.ip_id = 'ip_branch'
+  state = completeWork(state, 'work_01', 88)
+  state = completeWork(state, 'work_02', 72)
+  state = ok('advance_week', { state }).state
+  state.events.pending = []
+  state = ok('deliver_work', { state, work_id: 'work_01' }).state
+  state = ok('deliver_work', { state, work_id: 'work_02' }).state
+  // 分支并行：同一 IP 的两部作品同周归档，仍按交付顺序追加且标题冻结为首部
+  assert.deepEqual(state.archive.series[0].works, ['work_01', 'work_02'])
+  assert.equal(state.archive.series[0].title, state.archive.works[0].name)
+  assert.equal(state.archive.series[0].last_week, 1)
+  assert.equal(state.archive.works[1].channel_breakdown[0].series_factor,
+    seriesBaseFactor([state.archive.works[0]], state.archive.works[1].genre))
+
+  const selfRef = structuredClone(state)
+  selfRef.archive.series[0].works.push('work_01')
+  const selfRefResult = call('advance_week', { state: selfRef })
+  assert.equal(selfRefResult.error?.code, 'INVALID_STATE')
+  assert.match(selfRefResult.error.message, /只能归属一个系列/)
+
+  const reversed = structuredClone(state)
+  reversed.archive.series[0].works.reverse()
+  reversed.archive.works[1].end_week = reversed.archive.works[0].end_week + 1
+  const reversedResult = call('advance_week', { state: reversed })
+  assert.equal(reversedResult.error?.code, 'INVALID_STATE')
+  assert.match(reversedResult.error.message, /INV-22/)
 })
 
 function vendorFixture() {
@@ -7076,6 +7321,58 @@ test('advance_week 市场周步骤：释放→过期→补充与 oracle weeklyMa
     const expected = weeklyMarketStep(lockedSlots, seed, 1, base.company.reputation)
     assert.deepEqual(state.market.slots, expected.slots)
     assert.equal(state.market.refresh_week, 1)
+  }
+})
+
+test('#182 高规格企划在真实 WASM 与 oracle 逐字段一致，且内制工序不可外包', () => {
+  const seed = 42
+  const base = rich(ok('initialize', { seed }).state)
+  const grown = structuredClone(base)
+  grown.company.facility_expansion_level = 5   // 24 核心工位：高规格才可能通过 DEC-MARKET-003 可达门
+  const state = ok('advance_week', { state: withOffers(grown, []) }).state
+  const expected = weeklyMarketStep([], seed, 1, { reputation: base.company.reputation, coreStaffSlots: 24 })
+  assert.deepEqual(state.market.slots, expected.slots, '高规格补位结果必须与 oracle 逐字段一致')
+  const cells = new Map(MATRIX_CELLS.map((cell) => [cell.cell, cell]))
+  const high = state.market.slots.filter((offer) => offer.blueprint_id === cells.get(offer.matrix_cell).high_spec_blueprint_id)
+  assert.deepEqual(high.map((offer) => [offer.matrix_cell, offer.blueprint_id]),
+    [['ova_small', 'ova_small_high_spec'], ['ova_large', 'ova_large_high_spec']])
+  for (const offer of high) {
+    const cell = cells.get(offer.matrix_cell)
+    const normalNonOut = Math.floor(blueprintMetrics(cell.blueprint_id).non_outsourceable_work *
+      offer.workload_scale_permille / 1000)
+    assert.equal(offer.matrix_cell, cell.cell, '高规格不得改变矩阵行')
+    assert.equal(offer.scale, cell.scale)
+    assert.equal(offer.episode_count, cell.episodes)
+    assert.equal(offer.target_quality, Math.min(100, cell.target_quality + 5), '合同验收线 Q_min +5')
+    assert.equal(offer.deposit_rate_permille, cell.deposit_rate_permille, '定金档位沿用同格普通基准')
+    assert.ok(offer.non_outsourceable_work > normalNonOut, '内制范围必须扩大')
+    assert.ok(offer.contract_budget > cell.budget, '制作费基准上浮后必须高于同格普通基准')
+    assert.equal(offer.channel_potentials.domestic_streaming,
+      Math.floor(offer.contract_budget * 2000 * 1150 / 1000000), '渠道收入潜力 ×1.15')
+    assert.ok(offer.non_outsourceable_work * 100 <= capacityLimitCenti(offer.duration_weeks, capacityCentiPerWeek(24)),
+      '高规格只在产能可达时进入市场')
+    assert.ok(offer.contract_budget >= minProfitableBudget(offer.total_work, offer.non_outsourceable_work))
+    const started = ok('start_work', { state: withOffers(base, [offer]), offer_id: offer.id, mode: 'contract' })
+    assert.equal(started.state.works[0].offer.blueprint_id, offer.blueprint_id)
+    assert.deepEqual(ok('validate_state', { state: started.state }), { valid: true })
+    // 外包边界：内制化的一原/背景写进实例，运行时命令必须拒绝；动画仍可外包作正对照。
+    const items = allItems(started.state, started.work_id)
+    const internalized = items.filter((item) => item.key === 'key_animation' || item.key === 'background')
+    assert.ok(internalized.length > 0, `${offer.blueprint_id} 应包含一原与背景美术工序`)
+    assert.ok(internalized.every((item) => item.outsourceable === false), '高规格一原与背景必须内制')
+    const probeState = structuredClone(started.state)
+    probeState.suppliers = [{
+      id: 'supplier_high_spec_boundary', name: '高规格边界协力', specialties: ['original_art', 'animation'],
+      capacity_per_week: 400, quality: 70, speed: 100, price_per_unit: 40, reliability: 100, unlocked_week: 0,
+    }]
+    for (const item of internalized) {
+      const rejected = call('sign_outsourcing', {
+        state: probeState, work_id: started.work_id, item_id: item.id,
+        supplier_id: 'supplier_high_spec_boundary', work_total: 1, mode: 'normal',
+      })
+      assert.equal(rejected.error.code, 'INVALID_INPUT', `${offer.blueprint_id}/${item.key} 不得签约外包`)
+    }
+    assert.equal(items.find((item) => item.key === 'inbetween').outsourceable, true, '动画工序仍留在可外包范围')
   }
 })
 

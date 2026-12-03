@@ -1874,6 +1874,90 @@ Json v4_ready_work_state() {
     return state;
 }
 
+// 独立于 runtime.cpp 的测试侧续作档位口径（GAME_RULES「前作积累与续作系数」，M7_TEMP 参数）。
+// 积累只取 bd_dvd 明细的 quality_factor：毛收入已含题材热度/公司声望/前作系数，不得复利进续作。
+int v4_series_accumulation(const Json& record) {
+    std::int64_t realization = 0;
+    for (const auto& line : record.at("channel_breakdown")) {
+        if (line.value("window", std::string{}) == "bd_dvd") {
+            realization = line.value("quality_factor", static_cast<std::int64_t>(0));
+            break;
+        }
+    }
+    if (realization <= 0) return 0;
+    static constexpr std::array<std::int64_t, 4> band_thresholds{{300, 550, 750, 900}};
+    int band = 0;
+    for (const auto threshold : band_thresholds) {
+        if (realization >= threshold) ++band;
+    }
+    return band;
+}
+
+int v4_series_factor(const std::vector<Json>& priors, const std::string& genre) {
+    if (priors.empty()) return 1000;
+    const std::array<int, 3> weights{{600, 300, 100}};
+    std::int64_t weighted = 0;
+    std::int64_t weight_sum = 0;
+    for (std::size_t offset = 0; offset < priors.size() && offset < weights.size(); ++offset) {
+        const auto& prior = priors[priors.size() - 1 - offset];
+        weighted += static_cast<std::int64_t>(v4_series_accumulation(prior)) * weights[offset];
+        weight_sum += weights[offset];
+    }
+    const auto average = (weighted * 1000 + weight_sum / 2) / weight_sum;
+    static constexpr std::array<std::int64_t, 4> tier_boundaries{{800, 1600, 2400, 3200}};
+    int tier = -1;
+    for (const auto boundary : tier_boundaries) {
+        if (average >= boundary) ++tier;
+    }
+    const auto prior_genre = priors.back().value("genre", std::string{});
+    if (!prior_genre.empty() && !genre.empty() && prior_genre != genre) tier = std::max(-1, tier - 1);
+    return std::array<int, 5>{{880, 1000, 1080, 1180, 1300}}[static_cast<std::size_t>(tier + 1)];
+}
+
+// 同 IP 连续交付 rounds 部作品，返回最终状态；每部按满分工时交付，题材固定便于档位对照。
+Json v4_series_deliveries(int rounds, const char* ip_id, const char* genre) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    for (int round = 0; round < rounds; ++round) {
+        const auto reputation = state.at("company").at("reputation").get<std::int64_t>();
+        std::string offer_id;
+        std::int64_t entry_barrier = 0;
+        for (auto& slot : state.at("market").at("slots")) {
+            slot["allowed_modes"] = Json::array({"contract"});
+            slot["ip_id"] = ip_id;
+            slot["genre"] = genre;
+            const auto min_reputation = slot.value("min_reputation", std::int64_t{0});
+            if (offer_id.empty() || min_reputation < entry_barrier) {
+                offer_id = slot.at("id").get<std::string>();
+                entry_barrier = min_reputation;
+            }
+        }
+        EXPECT_FALSE(offer_id.empty());
+        // 长局声望门槛只用于稳定选到可接企划，不参与档位断言
+        if (entry_barrier > reputation) state["company"]["reputation"] = entry_barrier;
+        const auto started = v4_call(apc::v4::start_work, Json{{"state", state}, {"offer_id", offer_id}, {"mode", "contract"}});
+        EXPECT_FALSE(started.contains("error")) << started.dump();
+        const auto work_id = started.at("work_id").get<std::string>();
+        state = started.at("state");
+        for (auto& work : state.at("works")) {
+            if (work.at("id").get<std::string>() != work_id) continue;
+            for (auto& item : work.at("common").at("items")) item["work_done"] = item.at("work_total");
+            for (auto& episode : work.at("episodes")) {
+                for (auto& stage : episode.at("stages")) {
+                    for (auto& item : stage.at("items")) item["work_done"] = item.at("work_total");
+                }
+            }
+        }
+        const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
+        EXPECT_FALSE(advanced.contains("error")) << advanced.dump();
+        state = advanced.at("state");
+        state["events"]["pending"] = Json::array();
+        const auto delivered = v4_call(apc::v4::deliver_work, Json{{"state", state}, {"work_id", work_id}});
+        EXPECT_FALSE(delivered.contains("error")) << delivered.dump();
+        state = delivered.at("state");
+    }
+    return state;
+}
+
 Json v4_funded_facility_state(int level, std::int64_t balance) {
     auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
     state["company"]["facility_expansion_level"] = level;
@@ -2641,6 +2725,66 @@ TEST(V4ContributorSnapshot, AcceptsLegacyShapeAndRejectsMalformedDetails) {
     EXPECT_TRUE(v4_call(apc::v4::validate_state, Json{{"state", unknown}}).contains("error"));
 }
 
+TEST(V4SeriesInheritance, SequelCommercialBaseDerivesFromFrozenPrefixAndIsRevalidated) {
+    const auto state = v4_series_deliveries(4, "ip_native", "scifi");
+    const auto& works = state.at("archive").at("works");
+    ASSERT_EQ(works.size(), 4u);
+    static constexpr std::array<int, 5> tiers{{880, 1000, 1080, 1180, 1300}};
+    std::vector<Json> priors;
+    bool inheritance_applied = false;
+    for (const auto& record : works) {
+        const auto& channels = record.at("channel_breakdown");
+        ASSERT_FALSE(channels.empty());
+        const int recorded = channels.at(0).at("series_factor").get<int>();
+        EXPECT_EQ(recorded, v4_series_factor(priors, record.at("genre").get<std::string>())) << record.at("id");
+        EXPECT_NE(std::find(tiers.begin(), tiers.end(), recorded), tiers.end()) << record.at("id");
+        inheritance_applied = inheritance_applied || recorded != 1000;
+        for (const auto& line : channels) EXPECT_EQ(line.at("series_factor").get<int>(), recorded);
+        // 制作质量与评价独立：渠道毛收入等于冻结因子链的整数乘积
+        for (const auto& line : channels) {
+            auto gross = line.at("potential").get<std::int64_t>();
+            for (const char* key : {"quality_factor", "heat_factor", "reputation_factor", "series_factor", "tv_multiplier"}) {
+                gross = gross * line.at(key).get<std::int64_t>() / 1000;
+            }
+            EXPECT_EQ(line.at("gross").get<std::int64_t>(), gross) << record.at("id");
+        }
+        priors.push_back(record);
+    }
+    EXPECT_EQ(priors.at(0).at("channel_breakdown").at(0).at("series_factor").get<int>(), 1000);
+    EXPECT_TRUE(inheritance_applied);
+    EXPECT_EQ(state.at("archive").at("series").at(0).at("works").size(), 4u);
+
+    // 只取最近三部：更早前作进入前缀也不改变档位
+    const auto& first = priors.at(0);
+    std::vector<Json> windowed{priors.at(1), priors.at(2), priors.at(3)};
+    std::vector<Json> with_older{first, priors.at(1), priors.at(2), priors.at(3)};
+    EXPECT_EQ(v4_series_factor(with_older, "scifi"), v4_series_factor(windowed, "scifi"));
+
+    // 更换主要题材降一档，且不低于最低档
+    const auto same_genre = v4_series_factor(windowed, "scifi");
+    const auto changed_genre = v4_series_factor(windowed, "daily");
+    const auto rank = std::find(tiers.begin(), tiers.end(), same_genre) - tiers.begin();
+    EXPECT_EQ(changed_genre, tiers[static_cast<std::size_t>(std::max<std::ptrdiff_t>(0, rank - 1))]);
+    EXPECT_GE(changed_genre, 880);
+
+    auto tampered = state;
+    for (auto& line : tampered.at("archive").at("works").at(1).at("channel_breakdown")) {
+        line["series_factor"] = line.at("series_factor").get<int>() + 1;
+    }
+    const auto response = v4_call(apc::v4::validate_state, Json{{"state", tampered}});
+    ASSERT_TRUE(response.contains("error")) << response.dump();
+    EXPECT_EQ(response.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(response.at("error").at("message").get<std::string>().find("BD 积累档位"), std::string::npos)
+        << response.dump();
+
+    // 旧档兼容：整组缺省按 1000‰ 读取，不要求历史快照补齐
+    auto legacy = state;
+    for (auto& record : legacy.at("archive").at("works")) {
+        for (auto& line : record.at("channel_breakdown")) line.erase("series_factor");
+    }
+    EXPECT_FALSE(v4_call(apc::v4::validate_state, Json{{"state", legacy}}).contains("error"));
+}
+
 TEST(V4CommercialRecords, RejectsMalformedArchiveAndAtomicOverflow) {
     auto state = v4_ended_state_with_delivery();
     auto unknown = state;
@@ -3301,3 +3445,123 @@ TEST(V4StaffFlow, PreviewOutsourcingGapUsesSettlementFormulaAndIsReadOnly) {
     }
     EXPECT_LE(signed_total, total) << advanced.at("report").at("outsourcing_plan").dump();
 }
+
+// #182 高规格企划变体（DEC-PROD-007）：原生侧必须与 JS oracle / 真实 WASM 给出同一批字段值。
+// 同坐标普通基准（scripts/lib/market-oracle.mjs, seed=42 week=1 index=1, 24 核心工位）：
+// ova_small 制作费 29,120,000 / Q_min 55 / 总量 2,727 / 内制 1,191 / 渠道流媒体 58,240,000。
+TEST(V4HighSpec, MarketTopUpAppliesTheFourLeversWithoutNewFields) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 42}}).at("state");
+    state.at("company")["facility_expansion_level"] = 5;
+    state["market"]["slots"] = Json::array();
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+
+    std::vector<std::string> drawn;
+    for (const auto& offer : advanced.at("state").at("market").at("slots")) {
+        const std::string blueprint = offer.at("blueprint_id").get<std::string>();
+        if (blueprint.find("_high_spec") != std::string::npos) drawn.push_back(blueprint);
+    }
+    EXPECT_EQ(drawn, (std::vector<std::string>{"ova_small_high_spec", "ova_large_high_spec"}));
+
+    const auto& offer = advanced.at("state").at("market").at("slots").at(1);
+    EXPECT_EQ(offer.at("matrix_cell").get<std::string>(), std::string("ova_small"));
+    EXPECT_EQ(offer.at("blueprint_id").get<std::string>(), std::string("ova_small_high_spec"));
+    EXPECT_EQ(offer.at("scale").get<std::string>(), std::string("ova"));
+    EXPECT_EQ(offer.at("episode_count").get<int>(), 1);
+    EXPECT_EQ(offer.at("contract_budget").get<std::int64_t>(), 37850000);
+    EXPECT_EQ(offer.at("target_quality").get<int>(), 60);
+    EXPECT_EQ(offer.at("total_work").get<std::int64_t>(), 3410);
+    EXPECT_EQ(offer.at("non_outsourceable_work").get<std::int64_t>(), 2299);
+    EXPECT_EQ(offer.at("deposit_rate_permille").get<int>(), 50);
+    EXPECT_EQ(offer.at("duration_weeks").get<int>(), 16);
+    EXPECT_EQ(offer.at("workload_scale_permille").get<int>(), 1010);
+    EXPECT_EQ(offer.at("channel_potentials").at("domestic_streaming").get<std::int64_t>(), 87055000);
+}
+
+// 高规格把一原与背景美术收归内制：实例化后 outsourceable=false，签约命令必须拒绝，其余可外包工序不受影响。
+TEST(V4HighSpec, InternalizedKeyAnimationAndBackgroundRejectOutsourcing) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 42}}).at("state");
+    state.at("company")["facility_expansion_level"] = 5;
+    state["market"]["slots"] = Json::array();
+    state = v4_call(apc::v4::advance_week, Json{{"state", state}}).at("state");
+    Json offer = state.at("market").at("slots").at(1);
+    ASSERT_EQ(offer.at("blueprint_id").get<std::string>(), std::string("ova_small_high_spec"));
+    const std::string offer_id = offer.at("id").get<std::string>();
+    state["market"]["slots"] = Json::array({offer});
+
+    const auto started = v4_call(apc::v4::start_work,
+        Json{{"state", state}, {"offer_id", offer_id}, {"mode", "contract"}});
+    ASSERT_FALSE(started.contains("error")) << started.dump();
+    auto work = started.at("state").at("works").at(0);
+    const std::string work_id = work.at("id").get<std::string>();
+
+    std::string key_animation_id;
+    std::string background_id;
+    std::string inbetween_id;
+    for (auto& episode : work.at("episodes")) {
+        for (auto& stage : episode.at("stages")) {
+            for (const auto& item : stage.at("items")) {
+                const std::string key = item.at("key").get<std::string>();
+                if (key == "key_animation" && key_animation_id.empty()) key_animation_id = item.at("id").get<std::string>();
+                if (key == "background" && background_id.empty()) background_id = item.at("id").get<std::string>();
+                if (key == "inbetween" && inbetween_id.empty()) inbetween_id = item.at("id").get<std::string>();
+            }
+        }
+    }
+    ASSERT_FALSE(key_animation_id.empty());
+    ASSERT_FALSE(background_id.empty());
+    ASSERT_FALSE(inbetween_id.empty());
+
+    for (auto& item : work.at("common").at("items")) item["work_done"] = item.at("work_total");
+    for (auto& episode : work.at("episodes")) {
+        for (auto& stage : episode.at("stages")) {
+            for (auto& item : stage.at("items")) {
+                const std::string key = item.at("key").get<std::string>();
+                if (key == "key_animation" || key == "background") {
+                    EXPECT_EQ(item.at("outsourceable").get<bool>(), false) << "高规格必须内制: " << key;
+                }
+                if (key == "inbetween") {
+                    EXPECT_EQ(item.at("outsourceable").get<bool>(), true) << "动画仍应可外包（正对照）";
+                }
+                item["work_done"] = item.at("work_total");
+            }
+        }
+    }
+    auto patched = started.at("state");
+    patched["works"][0] = work;
+    patched["suppliers"] = Json::array({
+        Json{{"id", "supplier_highspec"}, {"name", "HighSpec Supplier"},
+            {"specialties", Json::array({"original_art", "animation"})}, {"capacity_per_week", 400},
+            {"quality", 70}, {"speed", 100}, {"price_per_unit", 40},
+            {"reliability", 100}, {"unlocked_week", 0}}
+    });
+
+    // 逐项单独留缺口：上游门槛只在该项上未达，避免用一原的缺口去解释动画的被拒。
+    const auto open_item = [&](const std::string& item_id, std::int64_t remaining) {
+        auto target = patched;
+        for (auto& episode : target.at("works").at(0).at("episodes")) {
+            for (auto& stage : episode.at("stages")) {
+                for (auto& item : stage.at("items")) {
+                    if (item.at("id").get<std::string>() == item_id) {
+                        item["work_total"] = remaining;
+                        item["work_done"] = 0;
+                    }
+                }
+            }
+        }
+        return target;
+    };
+    for (const std::string& internal_id : {key_animation_id, background_id}) {
+        const auto rejected = v4_call(apc::v4::sign_outsourcing,
+            Json{{"state", open_item(internal_id, 60)}, {"work_id", work_id}, {"item_id", internal_id},
+                 {"supplier_id", "supplier_highspec"}, {"work_total", 10}, {"mode", "normal"}});
+        ASSERT_TRUE(rejected.contains("error")) << internal_id;
+        EXPECT_EQ(rejected.at("error").at("code").get<std::string>(), std::string("INVALID_INPUT"));
+    }
+    const auto signed_contract = v4_call(apc::v4::sign_outsourcing,
+        Json{{"state", open_item(inbetween_id, 60)}, {"work_id", work_id}, {"item_id", inbetween_id},
+             {"supplier_id", "supplier_highspec"}, {"work_total", 40}, {"mode", "normal"}});
+    ASSERT_FALSE(signed_contract.contains("error")) << signed_contract.dump();
+    EXPECT_EQ(v4_call(apc::v4::validate_state, Json{{"state", signed_contract.at("state")}}).at("valid").get<bool>(), true);
+}
+
