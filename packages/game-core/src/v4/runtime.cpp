@@ -1919,7 +1919,7 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
         if (!archive_allowed_fields(channel, {"window", "potential", "quality_factor", "heat_factor", "reputation_factor",
                                               "tv_multiplier", "agency_fee_permille", "gross", "net", "revenue",
                                               "company_received", "owner"},
-                                    {"channel_fee_permille", "channel_fee"})) {
+                                    {"channel_fee_permille", "channel_fee", "series_factor"})) {
             error("INV-22 archive.works[].channel_breakdown[] 根字段缺失或含未知字段: " + id);
             return false;
         }
@@ -1943,6 +1943,10 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
             return false;
         }
         const bool bd = channel.at("window") == "bd_dvd";
+        if (channel.contains("series_factor") && !archive_integer(channel.at("series_factor"), 0, 2000)) {
+            error("INV-22 archive.works[].channel_breakdown[].series_factor 非法: " + id);
+            return false;
+        }
         if (!archive_text(channel.at("owner")) || channel.at("owner").get<std::string>() != (bd ? "company" : "committee_pool")) {
             error("INV-22 archive.works[].channel_breakdown[].owner 非法: " + id);
             return false;
@@ -2398,6 +2402,87 @@ bool build_company_result(const GameState& state, Json& result) {
     return true;
 }
 
+// 续作商业基础继承（GAME_RULES「前作积累与续作系数」、DEC-SERIES-001）：每部前作按只受质量影响的
+// BD 兑现程度区间换算固定积累值（GAME_RULES 明确「BD 销量独立计算，只受作品质量影响；不直接套用
+// 商业渠道、题材热度、公司声望或前作商业收入系数」，因此取渠道明细的 quality_factor，不用毛收入
+// 除以潜力，否则热度/声望/前作系数会被复利进后续作品），最近三部按固定比例加权，
+// 加权累计值映射为 -1/0/1/2/3 五档；更换主要题材降一档且不低于 -1，作品形式变化不影响。
+// 差评只降低档位，不抹掉既有积累，也不做市场疲劳。
+// 制作品质与作品评价独立计算，因此本系数只进入渠道毛收入。
+// 区间门槛、权重与档位系数为 M7_TEMP，待 #65 IP 标定与 #54/#64 经济口径复核；无系列时为 1000‰ 中性。
+constexpr int kSeriesFactorNeutral = 1000;
+constexpr int kSeriesTierPermille[5] = {880, 1000, 1080, 1180, 1300};  // 档位 -1/0/1/2/3
+constexpr int kSeriesAccWeights[3] = {600, 300, 100};                  // 最近→最远，只取三部前作
+constexpr std::int64_t kSeriesBandRatioPermille[4] = {300, 550, 750, 900};
+constexpr std::int64_t kSeriesTierBoundaries[4] = {800, 1600, 2400, 3200};
+
+// 前作 BD 质量兑现率 = bd_dvd 渠道明细的 quality_factor（200-1040‰），落在区间里累计成 0-4 固定积累值。
+int series_accumulation(const Json& record) {
+    if (!record.contains("channel_breakdown") || !record.at("channel_breakdown").is_array()) return 0;
+    std::int64_t realization = 0;
+    for (const auto& line : record.at("channel_breakdown")) {
+        if (line.is_object() && line.value("window", std::string{}) == "bd_dvd") {
+            realization = line.value("quality_factor", std::int64_t{0});
+            break;
+        }
+    }
+    if (realization <= 0) return 0;
+    int band = 0;
+    for (const std::int64_t threshold : kSeriesBandRatioPermille) {
+        if (realization >= threshold) ++band;
+    }
+    return band;
+}
+
+// prior_records 按交付先后给出同系列已完成作品，最后一项是最近一部；genre 是本部主要题材。
+int series_base_factor(const std::vector<const Json*>& prior_records, const std::string& genre) {
+    const int size = static_cast<int>(prior_records.size());
+    if (size == 0) return kSeriesFactorNeutral;
+    std::int64_t weighted = 0;
+    std::int64_t weight_sum = 0;
+    for (int offset = 0; offset < size && offset < 3; ++offset) {
+        const auto& prior = *prior_records[static_cast<std::size_t>(size - 1 - offset)];
+        weighted += static_cast<std::int64_t>(series_accumulation(prior)) * kSeriesAccWeights[static_cast<std::size_t>(offset)];
+        weight_sum += kSeriesAccWeights[static_cast<std::size_t>(offset)];
+    }
+    const std::int64_t average_milli = (weighted * 1000 + weight_sum / 2) / weight_sum;
+    int tier = -1;
+    for (const std::int64_t boundary : kSeriesTierBoundaries) {
+        if (average_milli >= boundary) ++tier;
+    }
+    const std::string prior_genre = prior_records[static_cast<std::size_t>(size - 1)]->value("genre", std::string{});
+    if (!prior_genre.empty() && !genre.empty() && prior_genre != genre) tier = std::max(-1, tier - 1);
+    return kSeriesTierPermille[static_cast<std::size_t>(tier + 1)];
+}
+
+// 交付结算时只从已冻结的 Archive 前缀派生，不新增状态所有权，也不回读在制项目事实。
+int series_base_factor(const GameState& state, const std::optional<std::string>& ip_id, const std::string& genre) {
+    if (!ip_id || !state.archive.is_object() || !state.archive.contains("series")
+        || !state.archive.contains("works") || !state.archive.at("series").is_array()
+        || !state.archive.at("works").is_array()) return kSeriesFactorNeutral;
+    const Json* entry = nullptr;
+    for (const auto& candidate : state.archive.at("series")) {
+        if (candidate.is_object() && candidate.value("ip_id", std::string{}) == *ip_id) {
+            entry = &candidate;
+            break;
+        }
+    }
+    if (entry == nullptr || !entry->contains("works") || !entry->at("works").is_array()) return kSeriesFactorNeutral;
+    std::map<std::string, const Json*> records;
+    for (const auto& record : state.archive.at("works")) {
+        if (record.is_object() && record.contains("id") && record.at("id").is_string()) {
+            records.emplace(record.at("id").get<std::string>(), &record);
+        }
+    }
+    std::vector<const Json*> prior_records;
+    for (const auto& work_id : entry->at("works")) {
+        if (!work_id.is_string()) continue;
+        const auto found = records.find(work_id.get<std::string>());
+        if (found != records.end()) prior_records.push_back(found->second);
+    }
+    return series_base_factor(prior_records, genre);
+}
+
 }  // namespace
 
 void validate_archive(const GameState& state, const std::function<void(const std::string&, const char*)>& claim_id,
@@ -2475,6 +2560,38 @@ void validate_archive(const GameState& state, const std::function<void(const std
             (series_by_ip.find(record->at("ip_id").get<std::string>()) == series_by_ip.end()
              || listed_works.find(id) == listed_works.end())) {
             error("INV-22 带 ip_id 的作品必须且只能归属一个系列: " + id);
+        }
+    }
+    // series_factor 是交付时从系列前缀冻结事实派生的商业基数，缺省即中性，存在时必须整组出现且可精确重算。
+    for (const auto& [id, record] : works) {
+        const auto& channels = record->at("channel_breakdown");
+        int with_factor = 0;
+        for (const auto& channel : channels) {
+            if (channel.contains("series_factor")) ++with_factor;
+        }
+        if (with_factor == 0) continue;
+        if (with_factor != static_cast<int>(channels.size())) {
+            error("INV-22 archive.works[].channel_breakdown[].series_factor 必须整组存在或整体缺省: " + id);
+            continue;
+        }
+        std::vector<const Json*> prior_records;
+        if (!record->at("ip_id").is_null()) {
+            const auto entry = series_by_ip.find(record->at("ip_id").get<std::string>());
+            if (entry != series_by_ip.end()) {
+                for (const auto& work_id_value : entry->second->at("works")) {
+                    const std::string prior_id = work_id_value.get<std::string>();
+                    if (prior_id == id) break;
+                    const auto prior = works.find(prior_id);
+                    if (prior != works.end()) prior_records.push_back(prior->second);
+                }
+            }
+        }
+        const int expected = series_base_factor(prior_records, record->value("genre", std::string{}));
+        for (const auto& channel : channels) {
+            if (channel.at("series_factor").get<int>() != expected) {
+                error("INV-22 archive.works[].channel_breakdown[].series_factor 与系列前作 BD 积累档位不一致: " + id);
+                break;
+            }
         }
     }
 
@@ -4458,6 +4575,7 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     const int qf = quality_factor(raw_score);
     const int hf = heat_factor(state.market, genre);
     const int rf = reputation_factor(state.company.reputation);
+    const int sf = series_base_factor(state, work.ip_id, genre);
 
     const bool contract = work.mode != "committee";
     const int percent = work.investment.value("percent", 0);
@@ -4523,6 +4641,7 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
         gross = gross * qf / 1000;
         gross = gross * hf / 1000;
         gross = gross * rf / 1000;
+        gross = gross * sf / 1000;
         if (tv_boost_window(window)) gross = gross * tv_multiplier / 1000;
         if (forced) gross = gross * kForcedCommercialPermille / 1000;
 
@@ -4553,6 +4672,7 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
                             {"quality_factor", qf},
                             {"heat_factor", hf},
                             {"reputation_factor", rf},
+                            {"series_factor", sf},
                             {"tv_multiplier", tv_boost_window(window) ? tv_multiplier : 1000},
                             {"agency_fee_permille", agency},
                             {"gross", gross},

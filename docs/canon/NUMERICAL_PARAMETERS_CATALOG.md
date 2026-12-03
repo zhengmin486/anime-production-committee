@@ -688,6 +688,22 @@ superseded_by: []
 
 **已确认边界：** 首版保留系列关联字段和前作商业基础继承关系；继承制作质量、评级不允许；不加入系列市场疲劳；独立衍生企划、商品化任务及授权开发不纳入首版。
 
+#### 17.2.1 M5 续作商业基数候选参数（M7_TEMP，2026-12-03）
+
+规则口径来自 GAME_RULES「前作积累与续作系数」与 DEC-SERIES-001：每部前作按**只受质量影响的 BD 兑现程度**（`bd_dvd` 渠道的 `quality_factor`）区间换算固定积累值（GAME_RULES 同时规定「BD 销量独立计算，只受作品质量影响；不直接套用商业渠道、题材热度、公司声望或前作商业收入系数」，因此不使用毛收入/潜力之比，否则热度、声望与前作系数会被复利进续作）；最近三部按固定比例加权，加权累计值映射为五档系数；更换主要题材降一档且不低于 -1；作品形式变化不影响；无市场疲劳；制作品质与作品评价独立计算。因此本节数值只进入 `settle_project` 的渠道毛收入，不进入质量、评级或工期。
+
+| 参数 | 候选值 | 单位与位置 | 边界 | 来源 | 不确定性 |
+| --- | --- | --- | --- | --- | --- |
+| BD 质量兑现率区间门槛 | 300 / 550 / 750 / 900 | ‰；`series_accumulation` 与 `seriesAccumulation`（TS 侧 `SERIES_BAND_RATIO_PERMILLE`） | 门槛递增；输入为 `quality_factor∈[200,1040]`，产出档位 0..4 | GAME_RULES 只固定"按 BD 兑现程度分档"这一结构；具体门槛为 M7_TEMP 工程候选 | 未按 #65 IP 标定，也未在 520 周分布上验证各档命中率（900‰ 需质量均值≥87.5） |
+| 前作固定积累值 | 0 / 1 / 2 / 3 / 4 | 无量纲整数；派生量，不落盘 | 由上表区间唯一决定 | GAME_RULES 区间结构 | 直接读 `bd_dvd` 渠道 `quality_factor`；若 #65/#64 改用销量口径需同步四侧 |
+| 最近三部权重 | 600 / 300 / 100 | ‰（相对权重，求和后归一）；`SERIES_ACC_WEIGHTS` | 只取最近三部，超出部分不参与 | M7_TEMP 候选（近期主导） | 权重比例、是否应随系列长度变化均未标定 |
+| 加权累计→档位门槛 | 800 / 1600 / 2400 / 3200 | ‰（加权平均积累值，四舍五入）；`SERIES_TIER_BOUNDARIES` | 产出档位 -1..3 | M7_TEMP 候选 | 与积累值档位联动，需与 #65 的 IP 生命周期一并复核 |
+| 五档系列系数 | 880 / 1000 / 1080 / 1180 / 1300 | ‰；落盘字段 `archive.works[].channel_breakdown[].series_factor` 与结算 `channels[].series_factor` | 校验范围 0..2000‰；`series_factor` 整组（含 `channel_fee_permille`/`channel_fee`）必须整组存在或整体缺省 | M7_TEMP 候选 | 档间跨度（约 8%–10%）未经经济平衡验收；INV-22 只保证可重算，不保证平衡 |
+| 主要题材变更 | 降一档，下限 -1 | 规则修正；`series_base_factor` 与 `seriesBaseFactor` | 不会低于 880‰ | GAME_RULES 明确"更换主要题材降一档" | "主要题材"以当次 `offer.genre` 为准，外传/前传分类未实现（首版不做） |
+| 无系列 / 旧档缺省 | 1000‰ | 缺省语义；已发布 Archive 不迁移 | 首作恒为 1000‰ | DEC-SERIES-001 与 M0 存档兼容要求 | 若 #65 要求"IP 热度"参与，需重新定义缺省 |
+
+数值改动必须同时更新 C++ `runtime.cpp`、TS `gameV4.ts`、测试侧 `scripts/lib/series-oracle.mjs` 与原生用例，并由 `scripts/v4.test.mjs`（真实 v4 WASM）和 `packages/game-core/tests/game_core_test.cpp` 双运行时验证；单侧通过不得视为系统验收。M7 需按三条主路径的 520 周分布复核以上门槛命中率、系数跨度和降档触发频率，届时本节 M7_TEMP 标记才能移除。
+
 **决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[PRODUCT.md](../archive/legacy/PRODUCT.md)、[行业研究](../research/INDUSTRY_RESEARCH.md)、[#65 IP](https://github.com/zhengmin486/anime-production-committee/issues/65)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
 ---
