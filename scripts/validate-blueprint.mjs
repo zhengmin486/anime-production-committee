@@ -176,35 +176,58 @@ if (anchor) {
   if (episodeWeight !== 800) fail('episode', `DEC-STAFF-008 单集质量权重必须为 800‰，当前 ${episodeWeight}‰`)
 }
 
-if (doc.id === 'tv_high_spec') {
-  const baseline = JSON.parse(readFileSync(join(dirname(path), 'tv_standard.blueprint.json'), 'utf8'))
+const HIGH_SPEC_BASES = Object.freeze({
+  tv_high_spec: 'tv_standard',
+  ova_small_high_spec: 'ova_small',
+  ova_medium_high_spec: 'ova_medium',
+  ova_large_high_spec: 'ova_large',
+  short_small_high_spec: 'short_small',
+  short_medium_high_spec: 'short_medium',
+  short_large_high_spec: 'short_large',
+  tv_medium_high_spec: 'tv_medium',
+})
+
+const highSpecBaseId = HIGH_SPEC_BASES[doc.id]
+if (highSpecBaseId) {
+  const baseline = JSON.parse(readFileSync(join(dirname(path), highSpecBaseId + '.blueprint.json'), 'utf8'))
   const total = (bp) => bp.common.reduce((sum, item) => sum + item.work_total, 0) +
     bp.episode.reduce((sum, item) => sum + item.work_total, 0) * bp.episode_count
-  if (doc.episode_count !== baseline.episode_count) fail('root.episode_count', '高规格不得改变集数')
-  if (total(doc) <= total(baseline)) fail('episode', '高规格总工作量必须高于标准方案')
-  if (total(doc) > total(baseline) * 1.4) fail('episode', '高规格总工作量不宜超过标准方案 40%')
+  if (doc.episode_count !== baseline.episode_count) fail('root.episode_count', '高规格不得改变类型或规模集数')
+  if (total(doc) <= total(baseline)) fail('root', '高规格总工作量必须高于普通方案')
+  if (total(doc) > total(baseline) * 1.4) fail('root', '高规格总工作量不得超过普通方案 40%')
   if (commonWeight !== 200 || episodeWeight !== 800) fail('root', '高规格质量权重仍须公共 200‰ / 单集 800‰')
-  const stdByKey = new Map(baseline.episode.map((item) => [item.key, item]))
-  for (const key of ['key_animation', 'background']) {
-    const base = stdByKey.get(key)
-    const item = doc.episode.find((entry) => entry.key === key)
-    if (!base || !item) fail('episode', `高规格缺少基准工作项 ${key}`)
-    else {
-      if (item.outsourceable) fail(`episode.${key}`, `${key} 在高规格下必须改为内制`)
-      if (item.work_total <= base.work_total * 1.3) fail(`episode.${key}`, `${key} 核心审美工序应显著加厚`)
+  for (const group of ['common', 'episode']) {
+    const baseItems = new Map(baseline[group].map((item) => [item.key, item]))
+    if (doc[group].length !== baseline[group].length) fail(group, '高规格不得增删工作项')
+    for (const item of doc[group]) {
+      const base = baseItems.get(item.key)
+      if (!base) {
+        fail(group, '高规格出现普通方案不存在的工作项: ' + item.key)
+        continue
+      }
+      const expectedWork = Math.round(base.work_total * (base.core_aesthetic ? 1.4 : 1.1))
+      if (item.work_total !== expectedWork) fail(group + '.' + item.key, '工作量应按核心审美 ×1.4 / 其他 ×1.1 派生')
+      for (const field of ['stage', 'ability', 'secondary_ability', 'deliver_at', 'core_aesthetic', 'is_gate']) {
+        if (item[field] !== base[field]) fail(group + '.' + item.key, '高规格不得改写 ' + field)
+      }
+      if (JSON.stringify(item.deps) !== JSON.stringify(base.deps)) fail(group + '.' + item.key, '高规格不得改写工作项依赖')
+      const shouldInternalize = group === 'episode' && ['key_animation', 'background'].includes(item.key)
+      if (item.outsourceable !== (shouldInternalize ? false : base.outsourceable)) {
+        fail(group + '.' + item.key, shouldInternalize ? '一原与背景美术必须改为内制' : '其他工作项不得改变外包边界')
+      }
     }
+    const baseCoreWeight = baseline[group].filter((item) => item.core_aesthetic)
+      .reduce((sum, item) => sum + item.quality_weight_permille, 0)
+    const highCoreWeight = doc[group].filter((item) => item.core_aesthetic)
+      .reduce((sum, item) => sum + item.quality_weight_permille, 0)
+    if (highCoreWeight <= baseCoreWeight) fail(group, '高规格应提高核心审美工序在本层的质量权重占比')
   }
   const outsourceable = doc.episode.filter((item) => item.outsourceable)
-    .reduce((sum, item) => sum + item.work_total, 0)
+    .reduce((sum, item) => sum + item.work_total, 0) * doc.episode_count
   const baseOutsourceable = baseline.episode.filter((item) => item.outsourceable)
-    .reduce((sum, item) => sum + item.work_total, 0)
-  if (outsourceable >= baseOutsourceable) fail('episode', '高规格可外包工作量必须低于标准方案')
-  if (JSON.stringify(doc.episode.map((item) => [item.key, item.ability, item.secondary_ability])) !==
-      JSON.stringify(baseline.episode.map((item) => [item.key, item.ability, item.secondary_ability]))) {
-    fail('episode', '高规格不得改写工作项主辅能力映射')
-  }
+    .reduce((sum, item) => sum + item.work_total, 0) * baseline.episode_count
+  if (outsourceable >= baseOutsourceable) fail('episode', '高规格可外包工作量必须低于普通方案')
 }
-
 // ---------- 阶段覆盖 ----------
 for (const stage of STAGES) {
   const count = doc.episode.filter((item) => item.stage === stage).length

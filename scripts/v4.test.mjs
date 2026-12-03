@@ -6636,6 +6636,14 @@ test('DEC-PROD-006：全部规格蓝图可实例化且总量与矩阵一致', ()
     short_large: { episodes: 8, total: 17200 },
     tv_standard: { episodes: 10, total: 25800 },
     tv_medium: { episodes: 12, total: 30000 },
+    ova_small_high_spec: { episodes: 1, total: 3377 },
+    ova_medium_high_spec: { episodes: 2, total: 6240 },
+    ova_large_high_spec: { episodes: 3, total: 9102 },
+    short_small_high_spec: { episodes: 4, total: 11498 },
+    short_medium_high_spec: { episodes: 6, total: 16473 },
+    short_large_high_spec: { episodes: 8, total: 21450 },
+    tv_high_spec: { episodes: 10, total: 32220 },
+    tv_medium_high_spec: { episodes: 12, total: 37428 },
   }
   for (const [id, expected] of Object.entries(matrix)) {
     const blueprint = JSON.parse(readFileSync(`docs/blueprints/${id}.blueprint.json`, 'utf8'))

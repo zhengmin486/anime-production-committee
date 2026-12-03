@@ -20,14 +20,16 @@ test('企划形状符合架构 §7.4 + §14.13 生命周期字段', () => {
   assert.ok(SCALES.includes(offer.scale))
   const cell = MATRIX_CELLS.find((row) => row.cell === offer.matrix_cell)
   assert.ok(cell, 'matrix_cell 必须是 DEC-PROD-006 已注册矩阵行')
-  assert.equal(offer.blueprint_id, cell.blueprint_id)
+  const highSpec = offer.blueprint_id === cell.high_spec_blueprint_id
+  assert.equal(offer.blueprint_id, highSpec ? cell.high_spec_blueprint_id : cell.blueprint_id)
   assert.equal(offer.scale, cell.scale)
   assert.equal(offer.episode_count, cell.episodes)
   assert.ok(offer.episode_count > 0)
-  assert.ok(offer.contract_budget >= cell.budget * 90 / 100 - BUDGET_ROUND_YEN)
-  assert.ok(offer.contract_budget <= cell.budget * 110 / 100 + BUDGET_ROUND_YEN)
+  const baselineBudget = cell.budget * (highSpec ? 1.30 : 1)
+  assert.ok(offer.contract_budget >= baselineBudget * 90 / 100 - BUDGET_ROUND_YEN)
+  assert.ok(offer.contract_budget <= baselineBudget * 110 / 100 + BUDGET_ROUND_YEN)
   assert.ok(offer.duration_weeks >= cell.weeks - WEEKS_DELTA_BOUND && offer.duration_weeks <= cell.weeks + WEEKS_DELTA_BOUND)
-  assert.equal(offer.target_quality, cell.target_quality)
+  assert.equal(offer.target_quality, cell.target_quality + (highSpec ? 5 : 0))
   assert.ok(offer.workload_scale_permille >= 920 && offer.workload_scale_permille <= 1080)
   assert.deepEqual(offer.allowed_modes, ['contract', 'committee'])
   assert.ok(offer.expires_week >= 3 + DEFAULT_PARAMS.expiry_min && offer.expires_week <= 3 + DEFAULT_PARAMS.expiry_max)
@@ -57,6 +59,25 @@ test('DEC-PROD-006：每个矩阵行的 blueprint_id/集数/工作量与已注�
   }
 })
 
+test('DEC-PROD-007：高规格企划使用高规格蓝图、预算/Q_min/渠道回报杠杆；产能不足回落普通方案', () => {
+  const high = generateOffer(42, 5, 0, {
+    cell: 'ova_small', productionSpec: 'high_spec', coreStaffSlots: 30,
+    workPct: 0, budgetPct: 0, weekDelta: 0, sourceType: 'market',
+  })
+  assert.equal(high.blueprint_id, 'ova_small_high_spec')
+  assert.equal(high.contract_budget, 36400000)
+  assert.equal(high.target_quality, 60)
+  assert.equal(high.total_work, blueprintMetrics('ova_small_high_spec').total_work)
+  assert.equal(high.non_outsourceable_work, blueprintMetrics('ova_small_high_spec').non_outsourceable_work)
+  assert.equal(high.channel_potentials.domestic_streaming,
+    Math.floor(high.contract_budget * 2000 * 1150 / 1000000))
+  const fallback = generateOffer(42, 5, 0, {
+    cell: 'ova_small', productionSpec: 'high_spec', coreStaffSlots: 4,
+    workPct: 0, budgetPct: 0, weekDelta: 0, sourceType: 'market',
+  })
+  assert.equal(fallback.blueprint_id, 'ova_small')
+})
+
 test('矩阵候选覆盖 OVA/短篇/TV 三类规模', () => {
   const scales = new Set()
   for (let seed = 1; seed < 40; seed++) {
@@ -75,9 +96,9 @@ test('DEC-MARKET-003 微扰边界：工作量 ±8%、制作费 ±10%、工期 ±
       `工期微扰越界 ${o.duration_weeks}`)
     assert.ok(o.contract_budget >= minProfitableBudget(o.total_work, o.non_outsourceable_work),
       `制作费低于保底利润线 ${o.contract_budget}`)
-    assert.equal(o.total_work, Math.floor(blueprintMetrics(cell.blueprint_id).total_work * o.workload_scale_permille / 1000))
+    assert.equal(o.total_work, Math.floor(blueprintMetrics(o.blueprint_id).total_work * o.workload_scale_permille / 1000))
     assert.equal(o.non_outsourceable_work,
-      Math.floor(blueprintMetrics(cell.blueprint_id).non_outsourceable_work * o.workload_scale_permille / 1000))
+      Math.floor(blueprintMetrics(o.blueprint_id).non_outsourceable_work * o.workload_scale_permille / 1000))
   }
 })
 
