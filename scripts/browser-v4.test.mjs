@@ -185,9 +185,27 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
         return result
       }
       let { state } = record
-      state = command('assign_staff', { state, staff_id: 'staff_dir', work_id: null }).state
-      state = command('dismiss_staff', { state, staff_id: 'staff_dir' }).state
+      // #224：旧剧本「先把唯一在任监督 detach + 解雇，再招替补」违反 M0 §14.8 的岗位锁定守卫，
+      // 守卫拒绝才是正确行为，故改用既非监督也非演出的空闲核心员工做调离/解雇演示
+      // （issue #224 建议的第二种修法；保留演出员工，否则 offer_02 没有合格监督可开工）。
+      const supervisable = (role) => role === '监督' || role === '演出'
+      const expendable = state.staff.find((entry) => entry.employment === 'core'
+        && !['staff_dir', 'staff_ka'].includes(entry.id) && !supervisable(entry.role) && !entry.assignment_work_id)
+        ?? state.staff.find((entry) => entry.employment === 'core'
+          && !['staff_dir', 'staff_ka'].includes(entry.id) && !supervisable(entry.role))
+      if (!expendable) throw new Error('dismiss_staff: 名册没有可腾编制的非关键核心员工')
+      if (expendable.assignment_work_id) {
+        state = command('assign_staff', { state, staff_id: expendable.id, work_id: null }).state
+      }
+      state = command('dismiss_staff', { state, staff_id: expendable.id }).state
+      // 反面守卫：在任监督在没有合格替补可当场补位时不得调离（正面路径见 §11.3 命令 28
+      // appoint_supervisor 的原生/WASM/前端用例，本浏览器状态里没有满足 tv 门槛的第二名监督）。
+      const detached = JSON.parse(core.assign_staff(JSON.stringify({ state, staff_id: 'staff_dir', work_id: null })))
+      if (detached.error?.code !== 'INVALID_PHASE' || !/监督关键岗位锁定/.test(detached.error.message ?? '')) {
+        throw new Error(`监督岗位锁定守卫未生效：${JSON.stringify(detached.error ?? detached.state?.works?.[0]?.supervisor_staff_id)}`)
+      }
       const supervisor = state.recruitment.pool.find((entry) => entry.origin === 'regular' && entry.staff.role === '监督')
+      if (!supervisor) throw new Error('hire_core: 招聘池没有第二个监督候选')
       state = command('hire_core', { state, staff_id: supervisor.staff.id }).state
       state = command('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
       const work01 = state.works.find((work) => work.id === 'work_01')

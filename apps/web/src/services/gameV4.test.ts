@@ -58,3 +58,84 @@ it('upgradeFacilityExpansionV4 使用真实 WASM 返回原子升级回执', asyn
   expect(state.company.facility_expansion_level).toBe(1)
   expect(state.finance.balance).toBe(1_000_000_000)
 })
+
+// #171 §10.3/§11.1 第 3 档：真实 WASM 的预览必须通过前端严格 Schema，并回显打磨与待撤回名单。
+it('previewNextWeekV4 用真实 WASM 通过严格预览 Schema 并回显专项打磨', async () => {
+  const api = await import('./gameV4')
+  const started = await api.startWorkV4(structuredClone(initialized.state), 'offer_01', 'contract')
+  let state = (await api.assignStaffV4(started.state, 'staff_ka', 'work_01')).state
+  const work = state.works.find((entry) => entry.id === 'work_01')
+  expect(work).toBeTruthy()
+  const items = ([...(work?.common.items ?? []),
+    ...(work?.episodes ?? []).flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
+  ) as unknown as Array<{ work_total: number; work_done: number; contributors: string[];
+    in_house_points: number; in_house_ability_centi_sum: number }>
+  for (const item of items) {
+    item.work_done = item.work_total
+    item.contributors = ['staff_ka']
+    item.in_house_points = item.work_total
+    item.in_house_ability_centi_sum = item.work_total * 1000
+  }
+  const typed = <T,>(value: T) => value as unknown as Parameters<typeof api.previewNextWeekV4>[0]
+
+  const off = await api.previewNextWeekV4(typed(state))
+  const offLine = off.works.find((entry) => entry.work_id === 'work_01')
+  expect(offLine?.polish).toBe(false)
+  expect(offLine?.assignments).toHaveLength(0)
+  expect(offLine?.releasable.map((entry) => entry.staff_id)).toContain('staff_ka')
+
+  state = (await api.setWorkPlanV4(state, 'work_01', { polish: true })).state
+  await expect(api.validateStateV4(state)).resolves.toBeUndefined()
+  const on = await api.previewNextWeekV4(typed(state))
+  const line = on.works.find((entry) => entry.work_id === 'work_01')
+  expect(line?.polish).toBe(true)
+  const polishRows = (line?.assignments ?? []).filter((row) => row.polish)
+  expect(polishRows.length).toBeGreaterThan(0)
+  const row = polishRows[0]
+  expect(row.reason).toBe('专项打磨')
+  expect(row.polish_preview).not.toBeNull()
+  expect(row.polish_preview?.points).toBe(row.points)
+  expect(row.polish_preview?.recovery_milli).toBeGreaterThan(0)
+  expect(row.polish_preview?.uplift_milli).toBe(0)
+  expect(line?.releasable.some((entry) => entry.staff_id === row.staff_id)).toBe(false)
+
+  // 严格 Schema 不是装饰：少一个 polish 键就必须拒绝真实响应。
+  const module = await api.loadGameV4()
+  const original = module.preview_next_week
+  vi.spyOn(module, 'preview_next_week').mockImplementation((input: string) => {
+    const parsed = JSON.parse(original(input)) as { works: Record<string, unknown>[] }
+    delete parsed.works[0].polish
+    return JSON.stringify(parsed)
+  })
+  await expect(api.previewNextWeekV4(typed(state))).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  vi.spyOn(module, 'preview_next_week').mockImplementation(original)
+})
+
+// #171 §11.3 命令 28：真实 WASM 下的监督交接回执与守卫都要走前端错误通道。
+it('appointSupervisorV4 用真实 WASM 完成原子交接并拒绝不合格替补', async () => {
+  const api = await import('./gameV4')
+  const started = await api.startWorkV4(structuredClone(initialized.state), 'offer_01', 'contract')
+  const state = started.state
+  const previous = state.works.find((entry) => entry.id === 'work_01')?.supervisor_staff_id
+  expect(previous).toBeTruthy()
+
+  await expect(api.appointSupervisorV4(state, 'work_01', 'staff_ka'))
+    .rejects.toMatchObject({ code: 'INVALID_PHASE' })
+  await expect(api.appointSupervisorV4(state, 'work_01', 'staff_ghost'))
+    .rejects.toMatchObject({ code: 'NOT_FOUND' })
+
+  // 现役名册里没有第二名合格监督，按真实资格判定把 staff_ka 转职为监督后再交接。
+  const boosted = structuredClone(state)
+  const candidate = boosted.staff.find((entry) => entry.id === 'staff_ka')
+  expect(candidate).toBeTruthy()
+  for (const ability of Object.keys(candidate?.abilities ?? {})) {
+    (candidate?.abilities as Record<string, number>)[ability] = 95
+    ;(candidate?.potential as Record<string, number>)[ability] = 100
+  }
+  const promoted = await api.changeStaffProfessionV4(boosted, String(candidate?.id), '监督')
+  const handed = await api.appointSupervisorV4(promoted.state, 'work_01', String(candidate?.id))
+  expect(handed.previous_supervisor_staff_id).toBe(previous)
+  expect(handed.state.works.find((entry) => entry.id === 'work_01')?.supervisor_staff_id).toBe(candidate?.id)
+  expect(handed.state.staff.find((entry) => entry.id === candidate?.id)?.assignment_work_id).toBe('work_01')
+  await expect(api.validateStateV4(handed.state)).resolves.toBeUndefined()
+})

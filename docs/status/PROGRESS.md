@@ -32,6 +32,19 @@ superseded_by: []
 - M7 继续覆盖策略支配性、随机体验、每周操作负担、长期成长和终局差异；模拟、自动化回归与人工试玩共同构成验收证据。不得用旧估算或 Mock 冒充真实经营结果，也不得暗改 DECISION_LOG / M0 已确认规则。
 - M3 的 520 周压力测试证明长跑稳定性与状态不变量；M7 的 520 周模拟验证经营策略、经济和成长节奏，两者不可互相替代。限时资金危机周仍为独立未来候选，不因 M7 恢复自动纳入。
 
+## 专项打磨、监督替补交接与 #171 收尾（issue #171，2026-12-04）
+
+- 本节是 #171「员工系统重新设计」在 M7 模拟前的最后一批，按负责人同日三条裁决落地：打磨入口＝项目级开关 + 核心自动留人；打磨收益＝按设计基线候选全做、数值一律 `[M7_TEMP]`；撤回前置＝新增指定交接命令。决策记 DEC-STAFF-014，工程契约记 M0 §14.22。
+- 专项打磨（设计基线 §10.3 / §11.1 第 3 档）：`works[].plan.polish: bool`（缺省 `false`，旧档不改语义）开启后，做完本职仍有剩余周产能的核心员工把额外工时投入已完结工作项；关闭时任一员工本周闲置并进入预览的 `releasable` 名单。`auto_flow=false` 时打磨不生效，玩家控制权优先。
+- 新增 WorkItem 运行时账本 `polish_recovery_milli` / `polish_uplift_weeks` / `polish_quality_milli`（蓝图不声明、旧档缺省 0、出现即校验）：先修复赶工/低质协力/外包造成的质量稀释，最多恢复到实际打磨者的应有基准线（只进不退、不越线）；补齐后的下一周起才产生基准线以上拔高，按拔高周次 1000‰/500‰/100‰ 递减，单项累计封顶 +5000‰（+5 分）；两者与 `Q_item` 一起参与全片合成，仍受 105 硬上限 clamp，六维展示账本不被打磨改写。INV-31 扩充为五条账本非负、`polish_uplift_weeks ≤ polish_weeks`、`polish_quality_milli ≤ 5000`、未完成项必须全为 0。
+- 成本与疲劳：打磨工时按本周制作费 `kPolishCostPermille`（300‰，`[M7_TEMP]`）计提，与刚性支出一起在阶段 2 预检、阶段 3 以 `category=production` 单独立账（流水 id 以 `.polish` 结尾，保持 INV-22 归因口径）；打磨者按「本周有产出」计入疲劳/士气，不另造惩罚；§12 未授权前不改动薪资与 Finance 分类。
+- 只读投影与界面：`preview_next_week` 的 work 节点新增 `polish` 与 `releasable[]`，assignments 行新增 `polish` 与 `polish_preview{eligibility_permille,points,recovery_milli,uplift_milli,recovered}`，预估在状态副本上调用与结算同一份 `kernel::apply_polish`，不写状态；周回执 `report.works[].items[]` 对打磨行追加 `polish{points,recovery_milli,uplift_milli,staff[]}` 且 `points` 仍只统计正常产出。工作台新增「专项打磨」开关（含与自动流转冲突的提示）、预览表把打磨行标为「专项打磨 · 修复/拔高 +X 分」、已完结工作项显示打磨工时与质量增益、并列出「本职已完结，可申请撤回」名单。
+- 监督替补交接（§11.3）：新增 M0 §5 命令 28 `appoint_supervisor(work_id, staff_id)`，命令面由 27 条增至 28 条（锚点仍保持 `view_event=22 / lock_offer=23 / upgrade_facility_expansion=24 / assign_work_item=26 / request_release=27`，新命令追加末尾）。资格判定复用开工定岗与 INV-27 的同一份 `supervisor_candidate_eligible`（职业通道 + 项目类型×规模 S 门槛，临时员工一律拒绝），不另立第二套准入表；交接原子写 `supervisor_staff_id` 与替补的 `assignment_work_id` 并清除该替补的 `item_locks`，失败只返回错误不写状态；旧监督降为普通成员后才可 `request_release`，在任监督仍受「不能直接撤空」保护。开启打磨且有有效安排时按 §11.3 视为「本周仍有有效工作」，撤回被拒。
+- 统筹稳态（§10.1）按裁决「视为既有机制已覆盖，只留数值给 M7」：现行由监督岗半产能、主责带协力的统筹经验、团队默契降低接手磨合损失与 `S_sup` 参与质量修型表达，本批不新增独立的统筹波动字段。
+- 既有缺陷 #224 收口：`scripts/browser-v4.test.mjs` 的双项目用例原先「先 detach 唯一监督再招替补」违反 M0 §14.8 的岗位锁定守卫，是测试剧本过期而非核心缺陷；已按 Issue 建议的第二种修法改用非监督/非演出的空闲核心员工做调离与解雇演示，并在同一用例里断言「在任监督无合格替补时调离会被拒」的反面守卫（正面交接路径由命令 28 的原生/WASM/前端用例覆盖，浏览器存档里没有满足 tv S≥60 门槛的第二名监督），该套件由 7/8 恢复为 8/8。是否把 `test:browser:v4` 纳入 CI 仍待负责人裁决，未在本批擅自改 workflow。#225（`INSUFFICIENT_FUNDS` 的 `gap` 与前端严格错误 Schema 不兼容）与本批无关，继续留跟踪。
+- 验证（合并 main 后的最终计数）：原生 `npm run test:native` 151/151（新增 `V4StaffPolish` 8 条 + `V4StaffHandover` 2 条）；真实 em++ 构建后 `npm run test:v4` 通过（新增 4 条 WASM 用例：开关与撤回前提、上界与封顶、存档边界与畸形输入、命令 28 原子性）；`npm run audit:v4` 通过（80 形状 / 30 条可观测成功回执 / 28 条命令，新增 `appoint_supervisor=28` 编号断言与打磨样本）；`npm run typecheck` 无错；`npm run test:unit` 通过（`gameV4.test.ts` 新增 2 条真实 WASM 走前端严格 Schema 的用例、`V4Workbench.test.tsx` 新增 3 条界面用例）；`npm run check:docs` 通过；`npm run test:browser:v4` 8/8。
+- 留给 M7（不得对外宣称已定稿）：每周有效工时换算、修复每点系数、拔高递减与尾部值、外岗折扣、费用千分比、单项封顶、§11.1 流转优先级权重等全部 `[M7_TEMP]` 数值，以及四名单独的设计（§13「四名初始员工继续按 #171 原边界暂缓」的其余项）。模拟器运行与调参须待负责人明确「开启 M7 模拟器验证」。
+
 ## 工作项级人工指派、自动流转开关与玩家侧撤回（issue #171，2026-12-04）
 
 - 按员工系统设计基线 §11.2/§11.3 补齐此前唯一登记的运行时缺口：新增 M0 §5 命令 26 `assign_work_item(staff_id, item_id|null)` 与命令 27 `request_release(staff_id)`，命令面由 25 条增至 27 条（编号锚点 `view_event=22 / lock_offer=23 / upgrade_facility_expansion=24` 不变，新命令追加在末尾以免重排既有行）。
@@ -40,10 +53,10 @@ superseded_by: []
 - 锁的一致性：跨项目调动、解雇、项目中止与撤回结算都会清除该员工的锁；INV-01 拒绝空 id、同一员工两条锁、幽灵员工与跨项目工作项。
 - 撤回按 §11.3 只做「登记」：命令当周仅写 `release_after_week`，产能/成长/工资仍按原归属结算，周末结算清空归属并写入 `works[].released_staff_ids`；在任监督、临时员工、未归属、本周仍有有效工作、同作品已撤回过均拒绝。
 - 前端工作台：制作中项目的员工行新增工作项下拉（含「自动流转」即清除指派）与「申请撤回」按钮，计划行新增「自动流转」开关；关闭后给出「未指派员工本周闲置但工资照发」的说明，下周预览同步显示指派人数与锁状态。
-- 仍未实现，不得对外宣称完成：专项打磨与下游协力对撤回判定的完整影响、监督替补交接流程、§11.1 流转优先级权重与各类产能/成长数值——数值继续标 `[M7_TEMP]`，留待 M7 标定。
+- 当时仍未实现，不得对外宣称完成：专项打磨与下游协力对撤回判定的完整影响、监督替补交接流程、§11.1 流转优先级权重与各类产能/成长数值——数值继续标 `[M7_TEMP]`，留待 M7 标定。其中前两项已在同日的「专项打磨、监督替补交接与 #171 收尾（issue #171，2026-12-04）」一节补齐。
 - 验证（合并 main 后的最终计数）：原生 C++ 用例新增 7 条，`npm run test:native` 141/141 通过；用 `.tools/emsdk` 的真实 em++ 构建 v4 WASM 后，`npm run test:v4` 335/335 通过（含本批 5 条新用例）、`npm run audit:v4` 通过（80 形状 / 27 命令 / 29 条可观测成功回执 / M7 场景命令 10 条 / 26 条不变式有断言，命令编号断言含 `assign_work_item=26 / request_release=27`）；`npm run typecheck` 无错、`npm run test:unit` 434/434（`V4Workbench.test.tsx` 31 条，新增指派下拉、自动流转开关与撤回状态 3 条界面用例）、`npm run check:docs` 通过。
 - 界面实机验证（Edge headless + `build:v4 web` 真实 WASM 包）：委员会立项后 4 名在册员工均出现「工作项指派」下拉与「申请撤回」按钮；关闭自动流转后预览面板标注「人工指派 N 人 · 自动流转已关闭…」，指派后预览表把该员工的流转原因显示为「人工指派」；对未指派员工点撤回出现「已登记撤回」，存档回读 `plan.auto_flow=false`、`item_locks=[staff_ka → work_01.common.series_composition]`、`staff_anim.release_after_week=0`；推进一周后 `released_staff_ids=["staff_anim"]`、该员工回到公司空闲且指派保留，控制台无报错。
-- 本批发现两处与 #171 无关的既有缺陷，未在此批修改：① `npm run test:browser:v4` 的「委员会＋承制双项目…」用例在 `assign_staff` 处命中「监督关键岗位锁定：无合格替补」，在基线 `abf8c6c` 同样失败（该套件不在 CI）；② 核心 `INSUFFICIENT_FUNDS` 错误体带额外 `gap` 字段，而前端 `isV4CommandErrorResponse` 只接受 `{code,message}`，导致资金不足被界面报成「C++ 返回的经营数据不符合 v4 契约。」。
+- 本批发现两处与 #171 无关的既有缺陷，已分别开 Issue 跟踪：① Issue #224 —— `npm run test:browser:v4` 的「委员会＋承制双项目…」用例在 `assign_staff` 处命中「监督关键岗位锁定：无合格替补」，在基线 `abf8c6c` 同样失败（该套件不在 CI），已在本批按该 Issue 的建议修法收口（见上一节「既有缺陷 #224 收口」）；② Issue #225 —— 核心 `INSUFFICIENT_FUNDS` 错误体带额外 `gap` 字段，而前端 `isV4CommandErrorResponse` 只接受 `{code,message}`，导致资金不足被界面报成「C++ 返回的经营数据不符合 v4 契约。」，本批未修改，仍待裁决修法。
 
 ## 企划市场矩阵驱动生成（issue #6，2026-12-03）
 
