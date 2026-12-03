@@ -234,18 +234,77 @@ test('validate_state 拒绝结构合理但违反不变量的状态并保留原�
   }
 })
 
-test('实例化 tv_standard 得到 125 个工作项（10×12 + 5）', () => {
+test('实例化 tv_standard 得到 135 个工作项（10×13 + 5）', () => {
   const blueprint = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
   const base = ok('initialize', { seed: 1 })
   const created = ok('instantiate_work', { state: base.state, blueprint, work_id: 'work_tv', duration_weeks: 52 })
   const items = allItems(created.state, 'work_tv')
   assert.equal(created.state.works[0].episodes.length, 10)
-  assert.equal(items.length, 125)
+  assert.equal(items.length, 135)
   assert.equal(items.filter((item) => item.is_gate).length, 10)
   assert.equal(items.reduce((sum, item) => sum + item.work_total, 0), 25800)
   assert.equal(items.filter((item) => !item.id.includes('.common.') && !item.is_gate && item.outsourceable)
     .reduce((sum, item) => sum + item.work_total, 0), 15200)
   assert.equal(items.filter((item) => item.id.includes('.common.')).every((item) => !item.outsourceable), true)
+})
+
+test('#182 六阶段工序映射：色彩指定独立成项，上色归动画，剪辑归摄影，音控归声音交付', () => {
+  const stageOrder = ['content_design', 'storyboard_key_animation', 'animation', 'art_visual', 'photography_editing', 'sound_delivery']
+  for (const id of ['tv_standard', 'tv_medium']) {
+    const doc = JSON.parse(readFileSync(`docs/blueprints/${id}.blueprint.json`, 'utf8'))
+    const byKey = new Map(doc.episode.map((item) => [item.key, item]))
+    const design = byKey.get('color_design')
+    const coloring = byKey.get('coloring')
+    assert.ok(design && coloring, `${id} 缺少 color_design / coloring`)
+    assert.equal(design.stage, 'art_visual')
+    assert.equal(design.ability, 'original_art')
+    assert.equal(design.secondary_ability, 'coordination')
+    assert.equal(design.core_aesthetic, true)
+    assert.equal(design.outsourceable, true, '色彩指定仍可外包，否则不可外包总量锚点会被抬高')
+    assert.deepEqual(design.deps, ['common:character_design', 'common:art_setting'])
+    assert.equal(coloring.stage, 'animation')
+    assert.equal(coloring.ability, 'animation')
+    assert.equal(coloring.secondary_ability, 'original_art')
+    assert.deepEqual(coloring.deps, ['inbetween', 'color_design'])
+    assert.equal(design.work_total + coloring.work_total, 230, '拆出不增加单集工作量')
+    assert.equal(design.quality_weight_permille + coloring.quality_weight_permille, 50, '拆出不增加单集质量权重')
+    assert.deepEqual(byKey.get('composite').deps, ['coloring', 'background'], '摄影合成同时依赖上色与背景美术')
+    assert.equal(byKey.get('editing').stage, 'photography_editing')
+    assert.equal(byKey.get('sound_mix').stage, 'sound_delivery')
+    assert.deepEqual(byKey.get('sound_mix').deps, ['editing', 'common:music'])
+    assert.equal(byKey.get('sound_mix').secondary_ability, 'direction', '音控辅能力按 §3 为演出')
+    assert.equal(byKey.get('delivery_master').stage, 'sound_delivery')
+    assert.equal(byKey.get('delivery_master').is_gate, true)
+    assert.equal(byKey.get('delivery_master').ability, 'coordination')
+    assert.equal(byKey.get('delivery_master').secondary_ability, 'photography', '母版交付辅能力按 §3 为摄影')
+    assert.deepEqual([...new Set(doc.episode.map((item) => item.stage))], stageOrder, `${id} 阶段成组或顺序异常`)
+    assert.equal(doc.episode.reduce((sum, item) => sum + item.work_total, 0), 2100)
+    assert.equal(doc.episode.filter((item) => !item.outsourceable).reduce((sum, item) => sum + item.work_total, 0), 580)
+    assert.equal(doc.episode.reduce((sum, item) => sum + item.quality_weight_permille, 0), 800)
+  }
+
+  const doc = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
+  const created = ok('instantiate_work', {
+    state: ok('initialize', { seed: 1 }).state, blueprint: doc, work_id: 'work_map', duration_weeks: 52,
+  })
+  const stages = created.state.works[0].episodes[0].stages
+  const ep01 = new Map(stages.flatMap((stage) => stage.items.map((item) => [item.key, item])))
+  const stageOf = (key) => stages.find((stage) => stage.items.some((item) => item.key === key)).key
+  assert.equal(stageOf('color_design'), 'art_visual')
+  assert.equal(stageOf('coloring'), 'animation')
+  assert.equal(stageOf('editing'), 'photography_editing')
+  assert.equal(stageOf('sound_mix'), 'sound_delivery')
+  assert.ok(ep01.get('coloring').deps.includes(ep01.get('color_design').id), '实例化后上色必须依赖本集色彩指定')
+  assert.ok(ep01.get('composite').deps.includes(ep01.get('background').id))
+  assert.ok(ep01.get('sound_mix').deps.includes(ep01.get('editing').id))
+
+  // 依赖门在运行时生效：色彩指定未达门槛前，上色即使可外包也签不出去。
+  const probeState = addTvOutsourceSuppliers(structuredClone(created.state))
+  const rejected = call('sign_outsourcing', {
+    state: probeState, work_id: 'work_map', item_id: ep01.get('coloring').id,
+    supplier_id: 'supplier_coloring', work_total: 1, mode: 'normal',
+  })
+  assert.equal(rejected.error.code, 'DEPENDENCY_UNMET', '上色应被新的色彩指定依赖挡住')
 })
 
 test('首周产出与独立手算逐项一致', () => {
@@ -2173,7 +2232,7 @@ test('M2 立项：承制模式消费企划、合同预算入账、项目按蓝�
   assert.equal(work.offer.id, 'offer_01')
   assert.equal(work.deadline_week, 52)
   assert.equal(work.episodes.length, 10)
-  assert.equal(work.common.items.length + work.episodes.reduce((sum, ep) => sum + ep.stages.reduce((n, st) => n + st.items.length, 0), 0), 125)
+  assert.equal(work.common.items.length + work.episodes.reduce((sum, ep) => sum + ep.stages.reduce((n, st) => n + st.items.length, 0), 0), 135)
   assert.equal(state.finance.balance, before + 170000000)
   assert.equal(state.finance.entries.length, 1)
   assert.equal(state.finance.entries[0].category, 'contract_received')
@@ -7181,14 +7240,14 @@ test('DEC-PROD-006：全部规格蓝图可实例化且总量与矩阵一致', ()
     short_large: { episodes: 8, total: 17200 },
     tv_standard: { episodes: 10, total: 25800 },
     tv_medium: { episodes: 12, total: 30000 },
-    ova_small_high_spec: { episodes: 1, total: 3377 },
-    ova_medium_high_spec: { episodes: 2, total: 6240 },
-    ova_large_high_spec: { episodes: 3, total: 9102 },
-    short_small_high_spec: { episodes: 4, total: 11498 },
-    short_medium_high_spec: { episodes: 6, total: 16473 },
-    short_large_high_spec: { episodes: 8, total: 21450 },
-    tv_high_spec: { episodes: 10, total: 32220 },
-    tv_medium_high_spec: { episodes: 12, total: 37428 },
+    ova_small_high_spec: { episodes: 1, total: 3390 },
+    ova_medium_high_spec: { episodes: 2, total: 6266 },
+    ova_large_high_spec: { episodes: 3, total: 9141 },
+    short_small_high_spec: { episodes: 4, total: 11546 },
+    short_medium_high_spec: { episodes: 6, total: 16545 },
+    short_large_high_spec: { episodes: 8, total: 21546 },
+    tv_high_spec: { episodes: 10, total: 32350 },
+    tv_medium_high_spec: { episodes: 12, total: 37584 },
   }
   for (const [id, expected] of Object.entries(matrix)) {
     const blueprint = JSON.parse(readFileSync(`docs/blueprints/${id}.blueprint.json`, 'utf8'))
@@ -7664,7 +7723,8 @@ const tvOutsourceSuppliers = [
   { key: 'key_animation', ability: 'original_art', points: 220 },
   { key: 'inbetween', ability: 'animation', points: 650 },
   { key: 'background', ability: 'original_art', points: 300 },
-  { key: 'coloring', ability: 'original_art', points: 230 },
+  { key: 'color_design', ability: 'original_art', points: 60 },
+  { key: 'coloring', ability: 'animation', points: 230 },
   { key: 'editing', ability: 'photography', points: 20 },
   { key: 'sound_control', ability: 'sound', points: 100 }
 ]
@@ -8047,28 +8107,28 @@ test('M2 出口：固定 seed 真实推进十二集 TV-medium 并贯通事件、
   assert.equal(first.diagnostics.delivered_gates, 12, detail)
   assert.equal(first.diagnostics.settlement_path, 'manual_delivery', detail)
   assert.equal(first.diagnostics.failed_contracts, 0, detail)
-  assert.equal(first.diagnostics.contracts, 68, detail)
-  assert.equal(first.diagnostics.delivered_contracts, 68, detail)
+  assert.equal(first.diagnostics.contracts, 79, detail)
+  assert.equal(first.diagnostics.delivered_contracts, 79, detail)
   // M5 成长与外包封顶重分配基线：总工作量不变，外包合同少 7 点。
-  assert.equal(first.diagnostics.contract_work_total, 16053, detail)
-  assert.equal(first.diagnostics.contract_work_done, 16053, detail)
-  assert.equal(first.diagnostics.inhousePoints, 13947, detail)
+  assert.equal(first.diagnostics.contract_work_total, 16333, detail)
+  assert.equal(first.diagnostics.contract_work_done, 16333, detail)
+  assert.equal(first.diagnostics.inhousePoints, 13667, detail)
   assert.equal(first.diagnostics.inhouseCorePoints, 11760, detail)
-  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2187, detail)
-  assert.equal(first.diagnostics.outsourcePoints, 16053, detail)
-  assert.equal(first.diagnostics.outsourceSpend, 64212000, detail)
+  assert.equal(first.diagnostics.inhouseOutsourcePoints, 1907, detail)
+  assert.equal(first.diagnostics.outsourcePoints, 16333, detail)
+  assert.equal(first.diagnostics.outsourceSpend, 65332000, detail)
   assert.equal(first.diagnostics.quality_mean, 56, detail)
   assert.equal(first.diagnostics.quality_score, 61, detail)
   assert.equal(first.diagnostics.rating, 'C', detail)
   assert.equal(first.diagnostics.temporaryIds.length, 1, detail)
   assert.ok(first.diagnostics.events.length > 0, detail)
-  assert.equal(first.diagnostics.week, 49, detail)
-  assert.equal(first.diagnostics.weeks, 49, detail)
+  assert.equal(first.diagnostics.week, 48, detail)
+  assert.equal(first.diagnostics.weeks, 48, detail)
   assert.deepEqual(first.state.contracts, [])
   const record = first.state.archive.works[0]
   assert.equal(record.episodes.length, 12)
   assert.equal(record.start_week, 0)
-  assert.equal(record.end_week, 49)
+  assert.equal(record.end_week, 48)
   assert.equal(record.finance_summary.penalty, 28000000)
   assert.ok(first.state.company.reputation_log.some((entry) => entry.reason.includes('Q_min')))
   assert.ok(record.team.some((member) => first.diagnostics.temporaryIds.includes(member.id)))
@@ -8661,7 +8721,11 @@ test('WorkItem 主辅能力与 polish：蓝图实例化后写入七维字段且�
   }
   assert.equal(items.find((item) => item.key === 'character_design').secondary_ability, 'animation')
   assert.equal(items.find((item) => item.key === 'inbetween').secondary_ability, 'original_art')
-  assert.equal(items.find((item) => item.key === 'delivery_master').secondary_ability, 'sound')
+  // §3 基线：母版交付辅能力为摄影，音控与试片辅能力为演出；色彩指定协力为统筹、上色协力为原画
+  assert.equal(items.find((item) => item.key === 'delivery_master').secondary_ability, 'photography')
+  assert.equal(items.find((item) => item.key === 'sound_mix').secondary_ability, 'direction')
+  assert.equal(items.find((item) => item.key === 'color_design').secondary_ability, 'coordination')
+  assert.equal(items.find((item) => item.key === 'coloring').secondary_ability, 'original_art')
   assert.deepEqual(ok('validate_state', { state: created.state }), { valid: true })
 
   // secondary_ability = null 是合法值：无合理辅助能力的工序必须能显式声明为 null。
@@ -9241,7 +9305,7 @@ test('#182 高规格 TV 蓝图：工作量上浮、关键项内制、可实例�
     ...work.common.items,
     ...work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items)),
   ]
-  assert.equal(workItems.length, 5 + 12 * std.episode_count, '公共 5 项 + 单集 12 项 × 集数')
+  assert.equal(workItems.length, 5 + std.episode.length * std.episode_count, '公共 5 项 + 单集工序项 × 集数')
   assert.equal(workItems.find((item) => item.key === 'key_animation').outsourceable, false)
   assert.equal(workItems.find((item) => item.key === 'background').outsourceable, false)
   assert.deepEqual(ok('validate_state', { state: created.state }), { valid: true })
