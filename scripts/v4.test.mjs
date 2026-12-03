@@ -8343,9 +8343,12 @@ test('#171 产能缺口预览：沿用结算缺口口径、只读且不伪造外
   state = ok('instantiate_work', { state, blueprint: gapBlueprint, work_id: 'work_gap', duration_weeks: 2 }).state
   state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_gap' }).state
   state = ok('set_work_plan', { state, work_id: 'work_gap', plan: { outsourcing: 'gap_fill' } }).state
-  findItem(state, 'work_gap', 'series_comp').work_done = 100
-  findItem(state, 'work_gap', 'script').work_done = 100
-  findItem(state, 'work_gap', 'storyboard').work_done = 100
+  const work = state.works.find((entry) => entry.id === 'work_gap')
+  for (const item of work.common.items) item.work_done = item.work_total
+  for (const stage of work.episodes[0].stages) {
+    if (stage.key !== 'content_design' && stage.key !== 'storyboard_key_animation') continue
+    for (const item of stage.items) item.work_done = item.work_total
+  }
   assert.deepEqual(ok('validate_state', { state }), { valid: true })
 
   const before = ok('hash_state', { state }).hash
