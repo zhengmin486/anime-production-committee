@@ -1824,18 +1824,20 @@ Json v4_ready_work_state() {
 }
 
 // 独立于 runtime.cpp 的测试侧续作档位口径（GAME_RULES「前作积累与续作系数」，M7_TEMP 参数）。
+// 积累只取 bd_dvd 明细的 quality_factor：毛收入已含题材热度/公司声望/前作系数，不得复利进续作。
 int v4_series_accumulation(const Json& record) {
-    const auto bd_gross = record.value("bd_gross", static_cast<std::int64_t>(0));
-    std::int64_t potential = 0;
+    std::int64_t realization = 0;
     for (const auto& line : record.at("channel_breakdown")) {
-        if (line.value("window", std::string{}) == "bd_dvd") potential = line.value("potential", static_cast<std::int64_t>(0));
+        if (line.value("window", std::string{}) == "bd_dvd") {
+            realization = line.value("quality_factor", static_cast<std::int64_t>(0));
+            break;
+        }
     }
-    if (bd_gross <= 0 || potential <= 0) return 0;
-    const auto ratio = bd_gross * 1000 / potential;
+    if (realization <= 0) return 0;
     static constexpr std::array<std::int64_t, 4> band_thresholds{{300, 550, 750, 900}};
     int band = 0;
     for (const auto threshold : band_thresholds) {
-        if (ratio >= threshold) ++band;
+        if (realization >= threshold) ++band;
     }
     return band;
 }
@@ -1856,7 +1858,8 @@ int v4_series_factor(const std::vector<Json>& priors, const std::string& genre) 
     for (const auto boundary : tier_boundaries) {
         if (average >= boundary) ++tier;
     }
-    if (priors.back().value("genre", std::string{}) != genre) tier = std::max(-1, tier - 1);
+    const auto prior_genre = priors.back().value("genre", std::string{});
+    if (!prior_genre.empty() && !genre.empty() && prior_genre != genre) tier = std::max(-1, tier - 1);
     return std::array<int, 5>{{880, 1000, 1080, 1180, 1300}}[static_cast<std::size_t>(tier + 1)];
 }
 

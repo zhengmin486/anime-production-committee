@@ -629,13 +629,14 @@ describe('v4 Archive 与系列引用契约', () => {
   })
 
   it('续作商业基数按前作 BD 积累档位派生，缺省视为中性且支持旧档', () => {
-    const bdRecord = (id: string, endWeek: number, ratioPermille: number, genre = 'sf'): V4WorkRecord => {
+    const bdRecord = (id: string, endWeek: number, realizationPermille: number, genre = 'sf'): V4WorkRecord => {
       const value = work()
       value.id = id
       value.end_week = endWeek
       value.genre = genre
       const line = value.channel_breakdown[0]
-      line.gross = Math.floor((line.potential * ratioPermille) / 1000)
+      line.quality_factor = realizationPermille
+      line.gross = Math.floor((line.potential * realizationPermille) / 1000)
       line.net = Math.floor(line.gross / 2)
       line.revenue = line.gross
       line.company_received = line.net
@@ -651,11 +652,19 @@ describe('v4 Archive 与系列引用契约', () => {
       return value
     }
 
-    // 与 C++ Runtime 同一口径：兑现率区间 → 0-4 积累值 → 三部加权 → 五档 -1..3
+    // 与 C++ Runtime 同一口径：质量兑现率区间 → 0-4 积累值 → 三部加权 → 五档 -1..3
     expect(seriesAccumulation(bdRecord('work_01', 26, 299))).toBe(0)
     expect(seriesAccumulation(bdRecord('work_01', 26, 300))).toBe(1)
     expect(seriesAccumulation(bdRecord('work_01', 26, 750))).toBe(3)
     expect(seriesAccumulation(bdRecord('work_01', 26, 1000))).toBe(4)
+    // 热度/声望只放大毛收入，不得改变前作积累档位（否则续作会被复利）
+    const hot = bdRecord('work_01', 26, 900)
+    const cold = bdRecord('work_02', 26, 900)
+    cold.channel_breakdown[0].heat_factor = 1000
+    cold.channel_breakdown[0].reputation_factor = 1000
+    cold.channel_breakdown[0].gross = 1000
+    expect(hot.channel_breakdown[0].gross).not.toBe(cold.channel_breakdown[0].gross)
+    expect(seriesAccumulation(hot)).toBe(seriesAccumulation(cold))
     expect(seriesBaseFactor([], 'sf')).toBe(1000)
     expect(seriesBaseFactor([bdRecord('work_01', 26, 1000)], 'sf')).toBe(1300)
     expect(seriesBaseFactor([bdRecord('work_01', 26, 1000)], 'daily')).toBe(1180)

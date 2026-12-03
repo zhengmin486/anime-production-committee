@@ -23,7 +23,7 @@ export const M7_SCENARIO_COMMAND_CONTRACT = Object.freeze([...M7_COMMAND_WHITELI
 // 只读的收尾与对照命令，不构成策略选择
 export const M7_READ_ONLY_COMMANDS = Object.freeze(['hash_state', 'validate_state', 'commercial_records'])
 
-export const M7_STOP_LINE = Object.freeze({
+export const M7_STOP_LINE = deepFreeze({
   full_run_weeks: 520,
   prep_run_weeks: 12,
   prep_run_max_weeks: 24,
@@ -51,7 +51,7 @@ function isSupervisor(member) {
 }
 
 // §6.2 指标口径：全部从 Runtime 状态、advance_week 报告与 Archive 只读推导，不新增状态归属。
-export const M7_METRICS = Object.freeze([
+export const M7_METRICS = deepFreeze([
   { id: 'opening_funds', label: '起始资金', read: (ctx) => ctx.opening_funds },
   { id: 'min_cash', label: '最低现金', read: (ctx) => ctx.min_cash },
   { id: 'final_cash', label: '终局现金', read: (ctx) => ctx.state.finance.balance },
@@ -96,10 +96,18 @@ function inherited(record) {
   return (record.channel_breakdown?.[0]?.series_factor ?? 1000) !== 1000
 }
 
+function deepFreeze(value) {
+  if (value && typeof value === 'object') {
+    for (const nested of Object.values(value)) deepFreeze(nested)
+    Object.freeze(value)
+  }
+  return value
+}
+
 // 三条路线；§6.1 要求多项目经营的两条子路线分开跑，因此 multi_project 拆成两个变体。
 // expectations 是 §6.2 要求的运行前登记：min/max 为含端点区间，basis 写明依据，
 // 一律标记 M7_TEMP；正式运行开始前不得修改，运行后只记录命中与否。
-export const M7_ROUTES = Object.freeze([
+export const M7_ROUTES = deepFreeze([
   {
     id: 'quality_single',
     label: '高质量单开',
@@ -203,7 +211,7 @@ export const M7_ROUTES = Object.freeze([
 ])
 
 // §7.3 要求同时报告的额外观测项（不构成区间断言）
-export const M7_EXTRA_OBSERVATIONS = Object.freeze([
+export const M7_EXTRA_OBSERVATIONS = deepFreeze([
   'salaried_staff_peak', 'temp_staff_hires', 'event_resolutions', 'offer_skipped_by_cash_gate',
   'ip_offers_seen', 'series_offer_matches', 'facility_upgrades', 'supervisor_hires', 'start_rejections',
   'temp_rejections', 'temp_skipped_by_cash_gate'
@@ -266,13 +274,6 @@ function pickOffer(state, variant, ctx) {
   const reserve = weekly * variant.staffing.cash_reserve_weeks
   const candidates = []
   for (const offer of state.market.slots) {
-    // #202 的「IP 上门」以 offer_source_type='ip_visit' 表达，企划对象仍不带 ip_id；
-    // 真正的续作继承必须等 ip_id 落地，两者分开计数，避免把上门企划误读成可继承系列。
-    if (offer.ip_id || offer.offer_source_type === 'ip_visit') ctx.ip_offers_seen++
-    if (variant.ip_policy.prefer_series && offer.ip_id &&
-      state.archive.series.some((series) => series.ip_id === offer.ip_id)) {
-      ctx.series_offer_matches++
-    }
     for (const mode of variant.mode_preference) {
       if (!offer.allowed_modes.includes(mode)) continue
       if (state.company.reputation < offer.min_reputation) continue
@@ -298,7 +299,8 @@ function hireTemps({ ctx, call, state, variant }) {
   const target = variant.staffing.temp_seats_target ?? 0
   if (target <= 0) return state
   const ability = variant.staffing.temp_ability ?? 'original_art'
-  const reserve = ctx.weekly_fixed_cost * variant.staffing.cash_reserve_weeks
+  const weekly = ctx.weekly_fixed_cost > 0 ? ctx.weekly_fixed_cost : FALLBACK_WEEKLY_FIXED
+  const reserve = weekly * variant.staffing.cash_reserve_weeks
   let seats = target - state.staff.filter((member) => member.employment === 'temporary').length
   while (seats > 0) {
     const works = producingWorks(state)
@@ -342,11 +344,24 @@ export function assertStrategyCommand(name, allowed = M7_SCENARIO_COMMAND_CONTRA
 }
 
 // 周策略：只读当前状态，不读取未来信息，不做直接注资。
-export function planWeek({ ctx, call, state, variant, allowed }) {
+// 策略命令在函数内部按 allowed 表自检，planWeek 被单独调用时同样受 §6.1 + M0 §14.21 约束。
+export function planWeek({ ctx, call, state, variant, allowed = M7_SCENARIO_COMMAND_CONTRACT }) {
+  const strategyCall = (name, payload) => {
+    assertStrategyCommand(name, allowed)
+    return call(name, payload)
+  }
+  // §7.3 观测：IP 上门每周逐槽统计一次，不按并发度或候选轮次重复计数。
+  // #202 的「IP 上门」以 offer_source_type='ip_visit' 表达，企划对象仍不带 ip_id；
+  // 真正的续作继承必须等 ip_id 落地，两者分开看，避免把上门企划误读成可继承系列。
+  for (const offer of state.market.slots) {
+    if (offer.ip_id || offer.offer_source_type === 'ip_visit') ctx.ip_offers_seen++
+    if (variant.ip_policy.prefer_series && offer.ip_id &&
+      state.archive.series.some((series) => series.ip_id === offer.ip_id)) ctx.series_offer_matches++
+  }
   for (const pending of [...state.events.pending]) {
     const option_id = chooseEventOption(pending)
     if (!option_id) continue
-    const result = call('resolve_event', {
+    const result = strategyCall('resolve_event', {
       state, work_id: pending.work_id, event_id: pending.event_id, option_id
     })
     if (!result.error) state = result.state
@@ -357,7 +372,7 @@ export function planWeek({ ctx, call, state, variant, allowed }) {
   if (level >= 1 && level < variant.facility.target_level) {
     const cost = FACILITY_UPGRADE_COST[level] ?? 0
     if (cost > 0 && state.finance.balance >= cost * variant.facility.cash_multiple) {
-      const built = call('upgrade_facility_expansion', { state })
+      const built = strategyCall('upgrade_facility_expansion', { state })
       if (!built.error) { state = built.state; ctx.facility_upgrades++ }
       else ctx.start_rejections[`upgrade:${built.error.code}`] =
         (ctx.start_rejections[`upgrade:${built.error.code}`] ?? 0) + 1
@@ -368,7 +383,7 @@ export function planWeek({ ctx, call, state, variant, allowed }) {
   if (ctx.need_supervisor && supervisorSeats(state) < variant.staffing.supervisor_target) {
     const candidate = state.recruitment.pool.find((entry) => entry.origin === 'regular' && isSupervisor(entry.staff))
     if (candidate) {
-      const hired = call('hire_core', { state, staff_id: candidate.staff.id })
+      const hired = strategyCall('hire_core', { state, staff_id: candidate.staff.id })
       if (!hired.error) { state = hired.state; ctx.supervisor_hires++ }
       else ctx.start_rejections[`hire_core:${hired.error.code}`] =
         (ctx.start_rejections[`hire_core:${hired.error.code}`] ?? 0) + 1
@@ -376,7 +391,7 @@ export function planWeek({ ctx, call, state, variant, allowed }) {
     ctx.need_supervisor = false
   }
 
-  state = hireTemps({ ctx, call, state, variant })
+  state = hireTemps({ ctx, call: strategyCall, state, variant })
 
   let guard = 0
   while (producingWorks(state).length < variant.concurrency && guard++ < variant.concurrency) {
@@ -388,7 +403,7 @@ export function planWeek({ ctx, call, state, variant, allowed }) {
       payload.committee_partner_ids = [...variant.committee.partner_ids]
         .filter((id) => (choice.offer.committee_candidates ?? []).includes(id))
     }
-    const started = call('start_work', payload)
+    const started = strategyCall('start_work', payload)
     if (started.error) {
       ctx.start_rejections[started.error.code] = (ctx.start_rejections[started.error.code] ?? 0) + 1
       if (started.error.message?.includes('INV-27')) ctx.need_supervisor = true
@@ -405,7 +420,7 @@ export function planWeek({ ctx, call, state, variant, allowed }) {
     }))
     if (loads.length === 0) break
     loads.sort((a, b) => a.size - b.size || a.id.localeCompare(b.id))
-    const assigned = call('assign_staff', { state, staff_id: member.id, work_id: loads[0].id })
+    const assigned = strategyCall('assign_staff', { state, staff_id: member.id, work_id: loads[0].id })
     if (!assigned.error) state = assigned.state
   }
   if (idleStaff(state).length > 0 && producingWorks(state).length > 0) ctx.staffing_conflict_weeks++
@@ -434,7 +449,7 @@ export function planWeek({ ctx, call, state, variant, allowed }) {
         const room = item.work_total - item.work_done - outstanding
         const total = Math.min(variant.outsource.units_per_week, room, capacity)
         if (total <= 0) continue
-        const signed = call('sign_outsourcing', {
+        const signed = strategyCall('sign_outsourcing', {
           state, work_id: work.id, item_id: item.id, supplier_id, work_total: total, mode: 'normal'
         })
         if (signed.error) continue
@@ -449,7 +464,7 @@ export function planWeek({ ctx, call, state, variant, allowed }) {
     }
   }
 
-  const advanced = call('advance_week', { state })
+  const advanced = strategyCall('advance_week', { state })
   if (advanced.error) throw new Error(`advance_week 失败 week=${state.company.week}: ${advanced.error.code} ${advanced.error.message}`)
   state = advanced.state
   const costs = advanced.report?.funds?.costs
@@ -466,14 +481,15 @@ export function planWeek({ ctx, call, state, variant, allowed }) {
   for (const work of producingWorks(state)) {
     const items = work.common.items.concat(work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items)))
     if (!items.every((item) => item.work_done >= item.work_total)) continue
-    const delivered = call('deliver_work', { state, work_id: work.id })
+    const delivered = strategyCall('deliver_work', { state, work_id: work.id })
     if (!delivered.error) state = delivered.state
   }
 
   return { state }
 }
 
-function newContext(seed) {
+// 周计数上下文；导出供契约用例直接验证 planWeek 自身的命令守卫。
+export function newScenarioContext(seed) {
   return {
     seed,
     opening_funds: 0,
@@ -505,13 +521,23 @@ function newContext(seed) {
 // 有界预演执行器：正式 520 周运行不在本分支触发（M7 停止线）。
 export function runScenario({ call, route_id, variant_id, seed, weeks = M7_STOP_LINE.prep_run_weeks,
   save_restore_week = M7_STOP_LINE.prep_save_restore_week, environment = {} }) {
+  if (!Number.isInteger(weeks) || weeks < 1) throw new Error(`M7_STOP_LINE：weeks 必须是 ≥1 的整数，收到 ${weeks}`)
+  if (!Number.isInteger(save_restore_week) || save_restore_week < 1) {
+    throw new Error(`M7_STOP_LINE：save_restore_week 必须是 ≥1 的整数，收到 ${save_restore_week}`)
+  }
+  if (weeks > M7_STOP_LINE.full_run_weeks) {
+    throw new Error(`M7_STOP_LINE：§7.1 登记的正式运行长度为 ${M7_STOP_LINE.full_run_weeks} 周，更长运行需回到 #8 重新登记`)
+  }
   if (weeks > M7_STOP_LINE.prep_run_max_weeks && environment[M7_STOP_LINE.opt_in_env] !== M7_STOP_LINE.opt_in_value) {
     throw new Error(`M7_STOP_LINE：${weeks} 周正式运行需显式设置 ${M7_STOP_LINE.opt_in_env}=${M7_STOP_LINE.opt_in_value}，且必须由 M7 标定任务发起`)
   }
   const { route, variant } = findVariant(route_id, variant_id)
   if (!route.seeds.includes(seed)) throw new Error(`seed ${seed} 不在 ${route_id} 的固定 seed 清单内`)
+  if (save_restore_week >= weeks) {
+    throw new Error(`M7_STOP_LINE：分叉对照周 ${save_restore_week} 必须早于运行长度 ${weeks}，否则分叉对照不会执行`)
+  }
   const allowed = variantCommands(variant)
-  const ctx = newContext(seed)
+  const ctx = newScenarioContext(seed)
   const observed = (name, payload) => {
     if (!allowed.includes(name) && !M7_READ_ONLY_COMMANDS.includes(name)) {
       throw new Error(`M7_WHITELIST：${name} 不是 #8 §6.1 登记的场景命令`)
@@ -546,12 +572,19 @@ export function runScenario({ call, route_id, variant_id, seed, weeks = M7_STOP_
     const week = state.company.week
     if (M7_STOP_LINE.milestone_weeks.includes(week)) snapshot(`milestone_week_${week}`)
     if (week === save_restore_week && !forked) {
-      // 第 260 周（预演为 prep 周）先做存档往返，再与连续运行对照同一周的推进结果
+      // 第 260 周（预演为 prep 周）先做内存态 JSON 往返（M0 §8 的存档信封不在本模块范围），
+      // 再与连续运行对照同一周的推进结果
       const restored = JSON.parse(JSON.stringify(state))
-      if (JSON.stringify(restored) !== JSON.stringify(state)) throw new Error('M7_SAVE：存档 JSON 往返不一致')
+      if (JSON.stringify(restored) !== JSON.stringify(state)) throw new Error('M7_SAVE：状态 JSON 往返不一致')
       snapshot(`save_restore_week_${week}`)
-      // 分叉周用一次性计数上下文，避免把对照分支的命令结果计入正式指标
-      const branch = planWeek({ ctx: { ...ctx }, call: traced, state: restored, variant, allowed })
+      // 分叉周用一次性计数上下文（含 Map/Set 类字段独立副本），避免对照分支污染正式指标
+      const branchContext = {
+        ...ctx,
+        start_rejections: {}, temp_rejections: {}, commands_used: new Set(), snapshots: [],
+        min_cash: ctx.min_cash, cash_coverage_weeks_min: ctx.cash_coverage_weeks_min,
+        weekly_fixed_cost: ctx.weekly_fixed_cost
+      }
+      const branch = planWeek({ ctx: branchContext, call: traced, state: restored, variant, allowed })
       const main = planWeek({ ctx, call: traced, state, variant, allowed })
       const branchHash = observed('hash_state', { state: branch.state }).hash
       const mainHash = observed('hash_state', { state: main.state }).hash

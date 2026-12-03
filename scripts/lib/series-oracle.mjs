@@ -7,13 +7,12 @@ export const SERIES_ACC_WEIGHTS = [600, 300, 100]                   // 最近→
 export const SERIES_BAND_RATIO_PERMILLE = [300, 550, 750, 900]
 export const SERIES_TIER_BOUNDARIES = [800, 1600, 2400, 3200]
 
-// 前作 BD 兑现率 = bd_gross / bd_dvd 渠道潜力，落在区间里累计成 0-4 固定积累值（不线性累计销量）。
+// 前作 BD 质量兑现率 = bd_dvd 渠道明细的 quality_factor（200-1040‰），落在区间里累计成 0-4 固定积累值。
+// 不用 bd_gross / potential：毛收入已含题材热度、公司声望与前作系数，GAME_RULES 明确前作积累只受质量影响。
 export const seriesAccumulation = (record) => {
-  const potential = record.channel_breakdown?.find((line) => line.window === 'bd_dvd')?.potential ?? 0
-  const bdGross = record.bd_gross ?? 0
-  if (bdGross <= 0 || potential <= 0) return 0
-  const ratio = Math.floor((bdGross * 1000) / potential)
-  return SERIES_BAND_RATIO_PERMILLE.filter((threshold) => ratio >= threshold).length
+  const realization = record.channel_breakdown?.find((line) => line.window === 'bd_dvd')?.quality_factor ?? 0
+  if (realization <= 0) return 0
+  return SERIES_BAND_RATIO_PERMILLE.filter((threshold) => realization >= threshold).length
 }
 
 // priorRecords 按交付先后给出同系列已完成作品，最后一项是最近一部；genre 是本部主要题材。
@@ -35,9 +34,8 @@ export const seriesTierFrom = (priorRecords, genre) => {
 
 export const seriesBaseFactor = (priorRecords, genre) => SERIES_TIER_PERMILLE[seriesTierFrom(priorRecords, genre) + 1]
 
-// 用 BD 兑现率和题材构造前作事实，供边界用例手算。
-export const syntheticPrior = (ratioPermille, genre = 'sf') => ({
+// 用 BD 质量兑现率（quality_factor，Runtime 上限 1040‰）和题材构造前作事实，供边界用例手算。
+export const syntheticPrior = (realizationPermille, genre = 'sf') => ({
   genre,
-  bd_gross: ratioPermille,
-  channel_breakdown: [{ window: 'bd_dvd', potential: 1000 }]
+  channel_breakdown: [{ window: 'bd_dvd', quality_factor: realizationPermille }]
 })

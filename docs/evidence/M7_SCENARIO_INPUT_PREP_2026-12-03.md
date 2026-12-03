@@ -36,33 +36,33 @@ superseded_by: []
 
 ## 有界预演结果（真实 v4 WASM，12 周，非正式结论）
 
-| 运行 | 开工数 | 期末现金 | 现金覆盖周数下限 | 外包合同 | 核心编制峰值 | 状态 | 拒绝计数 | 储备门槛跳过 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| quality_single/single/seed=20261207 | 1 | 170,837,320 | 156.97 | 0 | 4 | running | 无 | 0 |
-| quality_single/single/seed=20261211 | 1 | 170,856,040 | 157.19 | 0 | 4 | running | 无 | 0 |
-| quality_single/single/seed=20261219 | 1 | 170,860,720 | 157.25 | 0 | 4 | running | 无 | 0 |
-| multi_project/asset_light_dual/seed=20261223 | 2 | 254,071,360 | 221.46 | 0 | 4 | running | 无 | 0 |
-| multi_project/asset_light_dual/seed=20261229 | 2 | 254,080,720 | 221.60 | 0 | 4 | running | 无 | 0 |
-| multi_project/asset_light_dual/seed=20261231 | 2 | 254,071,360 | 221.46 | 0 | 4 | running | 无 | 0 |
-| multi_project/in_house_triple/seed=20261223 | 2 | 254,071,360 | 221.46 | 0 | 4 | running | INVALID_STATE×13、hire_core:CAPACITY_EXCEEDED×12 | 0 |
-| multi_project/in_house_triple/seed=20261229 | 2 | 254,080,720 | 221.60 | 0 | 4 | running | INVALID_STATE×13、hire_core:CAPACITY_EXCEEDED×7 | 0 |
-| multi_project/in_house_triple/seed=20261231 | 2 | 254,071,360 | 221.46 | 0 | 4 | running | INVALID_STATE×13、hire_core:CAPACITY_EXCEEDED×10 | 0 |
-| steady_normal/steady/seed=20261241 | 2 | 254,066,680 | 221.38 | 0 | 4 | running | 无 | 0 |
-| steady_normal/steady/seed=20261247 | 2 | 254,080,720 | 221.60 | 0 | 4 | running | 无 | 0 |
-| steady_normal/steady/seed=20261253 | 2 | 253,952,640 | 221.07 | 0 | 4 | running | 无 | 0 |
+| 运行 | 开工数 | 期末现金 | 现金覆盖周数下限 | 外包合同 | 核心编制峰值 | 状态 | 拒绝计数 | 储备门槛跳过 | IP 上门计数 | 系列命中 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| quality_single/single/seed=20261207 | 1 | 170,837,320 | 156.97 | 0 | 4 | running | 无 | 0 | 0 | 0 |
+| quality_single/single/seed=20261211 | 1 | 170,856,040 | 157.19 | 0 | 4 | running | 无 | 0 | 9 | 0 |
+| quality_single/single/seed=20261219 | 1 | 170,860,720 | 157.25 | 0 | 4 | running | 无 | 0 | 8 | 0 |
+| multi_project/asset_light_dual/seed=20261223 | 2 | 254,071,360 | 221.46 | 0 | 4 | running | 无 | 0 | 5 | 0 |
+| multi_project/asset_light_dual/seed=20261229 | 2 | 254,080,720 | 221.60 | 0 | 4 | running | 无 | 0 | 6 | 0 |
+| multi_project/asset_light_dual/seed=20261231 | 2 | 254,071,360 | 221.46 | 0 | 4 | running | 无 | 0 | 6 | 0 |
+| multi_project/in_house_triple/seed=20261223 | 2 | 254,071,360 | 221.46 | 0 | 4 | running | INVALID_STATE×12、hire_core:CAPACITY_EXCEEDED×11 | 0 | 5 | 0 |
+| multi_project/in_house_triple/seed=20261229 | 2 | 254,080,720 | 221.60 | 0 | 4 | running | INVALID_STATE×12、hire_core:CAPACITY_EXCEEDED×7 | 0 | 6 | 0 |
+| multi_project/in_house_triple/seed=20261231 | 2 | 254,071,360 | 221.46 | 0 | 4 | running | INVALID_STATE×12、hire_core:CAPACITY_EXCEEDED×10 | 0 | 6 | 0 |
+| steady_normal/steady/seed=20261241 | 2 | 254,066,680 | 221.38 | 0 | 4 | running | 无 | 0 | 10 | 0 |
+| steady_normal/steady/seed=20261247 | 2 | 254,080,720 | 221.60 | 0 | 4 | running | 无 | 0 | 3 | 0 |
+| steady_normal/steady/seed=20261253 | 2 | 253,952,640 | 221.07 | 0 | 4 | running | 无 | 0 | 5 | 0 |
 
-上表是合并 `origin/main@0a5d332`（PR #202，#6 的市场矩阵生成/IP 上门/竞品挤压/伙伴目录化交付）之后重跑的结果，替换本文件首版登记的数字。差异全部来自 Runtime 侧企划矩阵变化而非模拟器改动：市场槽位不再只有 `tv_standard`（170M/52 周），开始出现 `ova_small`（28M/15 周）等短档企划，因此双开在 12 周预演窗口内即可达成。**预登记区间未据新数字调整**（§7.5 停止线）：`started_projects` 等仍保持原 `min/max` 与 `M7_TEMP` 标记。
+上表是 PR #203 评审修复之后重跑 `node --test scripts/m7-scenarios.test.mjs` 的结果（9 个用例全绿，表由该用例的 `console.log` 直接打印，含新增的 IP 观测列）。此前版本基于合并 `origin/main@0a5d332`（PR #202，#6 的市场矩阵生成/IP 上门/竞品挤压/伙伴目录化交付）的早期代码登记，差异集中在拒绝计数的计数点与新增列，现金与覆盖率结论未变（`254,071,360` / `221.46` 等逐值相同）。市场槽位不再只有 `tv_standard`（170M/52 周），开始出现 `ova_small`（28M/15 周）等短档企划，因此双开在 12 周预演窗口内即可达成。**预登记区间未据新数字调整**（§7.5 停止线）：`started_projects` 等仍保持原 `min/max` 与 `M7_TEMP` 标记。
 
-预演用例断言并全部通过：12 条运行终局 `validate_state` 合法；出现的命令全部在登记表内；起始资金恒为 Runtime 的 14,000,000（无注资）；预演期内最低现金 > 0；推进周数跑满 12 周；第 8 周存档往返 + 分叉推进与连续运行 `hash_state` 一致；每条路线首个固定 seed 的同 seed 重放快照逐项相等。
+预演用例断言并全部通过：12 条运行终局 `validate_state` 合法；出现的命令全部在登记表内；起始资金恒为 Runtime 的 14,000,000（无注资）；预演期内最低现金 > 0；推进周数跑满 12 周；第 8 周把状态做一次内存态 JSON 往返（`JSON.parse(JSON.stringify(state))`），从该副本继续推进与连续运行在同一周得到相同 `hash_state`；每条路线首个固定 seed 的同 seed 重放快照逐项相等。此处验证的是**状态内存往返后推进结果可复现**，不是 M0 §8 存档信封的写入/读取，三种存档格式的往返一致性仍是缺口 1。
 
 ## 预演暴露的真实门槛（不是实现缺陷，且不得用调试命令绕过）
 
 1. **三开仍受“先交付再扩编”前置。** INV-27 要求每个在制项目有一名合格核心监督，Lv.0 核心编制上限 4 已被开局四人占满，`hire_core` 返回 `CAPACITY_EXCEEDED`；设施 Lv.1 由首个正常直接交付免费发放，Lv.0 直接调用 `upgrade_facility_expansion` 会返回 `INVALID_PHASE`（“完成首作后可免费获得 Lv.1，之后才能付费扩建”，`packages/game-core/src/v4/runtime.cpp:7133`）。合并 #202 后短档企划（如 `ova_small` 15 周）让双开在 12 周内可达，但三开必须等到首作交付与扩编，只能在正式 520 周运行观测。
 2. **弹性工位受声望档位。** `temporary_staff_capacity`（`runtime.cpp:1051`，阈值 `{100,250,600,2000,10000,60000,300000}` → 席位 `{1,1,2,2,3,3,4,4}`）在声望 < 100 时只给 1 席，预演期每条路线实际最多签 1 名临时员工。
 3. **可外包工序解锁很慢。** 外包要求前序依赖达到 `deliver_at` 阈值（示例：第 1 集 layout 需推进到 85% 才放开原画外包），12 周内没有任何工序达到可外包条件，故预演 `outsource_contracts = 0`；轻资产路线的外包指标只能在正式 520 周运行中评价。
-4. **IP 上门已出现，但企划仍无 `ip_id`。** #202 以 `offer_source_type = "ip_visit"` 表达 IP 上门（出现率 `kIpVisitChancePercent = 15`，标注 `[M7_TEMP]`，`runtime.cpp:1158`），实测固定 seed 20261207 在 40 周内出现 1 次；该企划对象不含 `ip_id` 键，而 Runtime 的系列谱系与续作系数都以 `ip_id` 为键（`series_base_factor`），所以模拟器把 `ip_offers_seen` 拆成「上门企划出现」与「可继承系列命中」两个计数，后者仍为 0，直到 #65 的 IP 身份落地。
+4. **IP 上门已出现，但企划仍无 `ip_id`。** #202 以 `offer_source_type = "ip_visit"` 表达 IP 上门（出现率 `kIpVisitChancePercent = 15`，标注 `[M7_TEMP]`，`runtime.cpp:1158`）。上表的「IP 上门计数」是 `ip_offers_seen`，口径为**每周逐槽统计一次**（12 周 × 并发槽位），12 条预演里有 11 条 ≥ 3、seed 20261207 为 0，只说明上门确实出现，不代表任何一次具体出现的周次；本节不登记「某 seed 第 N 周出现」这种无法由该命令复现的点状结论。该企划对象不含 `ip_id` 键，而 Runtime 的系列谱系与续作系数都以 `ip_id` 为键（`series_base_factor`），所以模拟器把观测拆成「上门企划出现」与「可继承系列命中」两个计数，后者 12 条全为 0，直到 #65 的 IP 身份落地。
 
-结论：有界预演只能证明**输入可表达、可复现、存档一致**，不能证明路线差异。§8 的 M7 出口（三条路线×≥3 seed 跑满 520 周、至少 2 条不破产、路线差异明显、存档恢复与连续运行一致）按 §7.5 停止线留待 M7 正式运行，本分支未启动，也不据预演结果调参。
+结论：有界预演只能证明**输入可表达、可复现、内存态状态往返一致**，不能证明路线差异，也不能替代 M0 §8 的存档读写验收。§8 的 M7 出口（三条路线×≥3 seed 跑满 520 周、至少 2 条不破产、路线差异明显、存档恢复与连续运行一致）按 §7.5 停止线留待 M7 正式运行，本分支未启动，也不据预演结果调参。
 
 ## 裁决落地与仍待处理项
 

@@ -3383,13 +3383,17 @@ test('M5 系列继承：续作只继承商业基数，制作质量与评价独�
   for (const record of seriesRecords) assertChannelFactorChain(record)
 })
 
-test('M5 系列继承：BD 兑现率区间、最近三部窗口与主要题材降档均可手算', () => {
-  // 兑现率区间换算 0-4 固定积累值，不按销量线性累计
-  for (const [ratio, band] of [[0, 0], [299, 0], [300, 1], [549, 1], [550, 2], [749, 2], [750, 3], [899, 3], [900, 4], [1500, 4]]) {
-    assert.equal(seriesAccumulation(syntheticPrior(ratio)), band, `BD 兑现率 ${ratio}‰ 的积累值`)
+test('M5 系列继承：BD 质量兑现率区间、最近三部窗口与主要题材降档均可手算', () => {
+  // 质量兑现率区间换算 0-4 固定积累值，不按销量线性累计；Runtime 的 quality_factor 上限为 1040‰
+  for (const [realization, band] of [[0, 0], [299, 0], [300, 1], [549, 1], [550, 2], [749, 2], [750, 3], [899, 3], [900, 4], [1040, 4]]) {
+    assert.equal(seriesAccumulation(syntheticPrior(realization)), band, `BD 质量兑现率 ${realization}‰ 的积累值`)
   }
-  assert.equal(seriesAccumulation({ bd_gross: 0, channel_breakdown: [{ window: 'bd_dvd', potential: 1000 }] }), 0)
-  assert.equal(seriesAccumulation({ bd_gross: 500, channel_breakdown: [] }), 0)
+  // 题材热度/公司声望不得进入积累：同一 bd_dvd 明细只在 quality_factor 上不同时档位不变
+  assert.equal(seriesAccumulation({ channel_breakdown: [{ window: 'bd_dvd', potential: 1000, quality_factor: 900, heat_factor: 2000, reputation_factor: 2000, gross: 3960 }] }), 4)
+  assert.equal(seriesAccumulation({ channel_breakdown: [{ window: 'bd_dvd', potential: 1000, quality_factor: 900, gross: 900 }] }), 4)
+  assert.equal(seriesAccumulation({ channel_breakdown: [{ window: 'bd_dvd', potential: 1000 }] }), 0, '缺 quality_factor 不伪造积累')
+  assert.equal(seriesAccumulation({ channel_breakdown: [] }), 0)
+  assert.equal(seriesAccumulation({ channel_breakdown: [{ window: 'tv', potential: 1000, quality_factor: 1040 }] }), 0, '非 BD 渠道不参与积累')
   // 单部前作直接决定档位；差评只降到 -1 档，不清零系列其余积累
   assert.equal(seriesBaseFactor([syntheticPrior(1000)], 'sf'), 1300)
   assert.equal(seriesBaseFactor([syntheticPrior(600)], 'sf'), 1080)

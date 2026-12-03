@@ -822,7 +822,9 @@ const companyResultMatchesArchive = (archive: V4Archive, state?: V4CompanyResult
 export const companyResultMatchesState = (archive: V4Archive, state: V4CompanyResultState): boolean => companyResultMatchesArchive(archive, state)
 
 // 续作商业基础继承：与 C++ Runtime 的 series_factor 同一公式（M7_TEMP，待 #65 IP 标定）。
-// 每部前作按 BD 兑现率区间换算固定积累值，最近三部固定比例加权后映射为 -1/0/1/2/3 五档；
+// 每部前作按只受质量影响的 BD 兑现程度（bd_dvd 渠道的 quality_factor）区间换算固定积累值，
+// 不用毛收入除以潜力，以免题材热度/公司声望/前作系数被复利进续作（GAME_RULES 前作积累条目）；
+// 最近三部固定比例加权后映射为 -1/0/1/2/3 五档；
 // 更换主要题材降一档且不低于 -1，作品形式变化不影响，差评不清零积累，无市场疲劳。
 const SERIES_NEUTRAL_FACTOR = 1000
 const SERIES_TIER_PERMILLE = [880, 1000, 1080, 1180, 1300]
@@ -831,10 +833,9 @@ const SERIES_BAND_RATIO_PERMILLE = [300, 550, 750, 900]
 const SERIES_TIER_BOUNDARIES = [800, 1600, 2400, 3200]
 
 export const seriesAccumulation = (work: V4WorkRecord): number => {
-  const potential = work.channel_breakdown.find((line) => line.window === 'bd_dvd')?.potential ?? 0
-  if (work.bd_gross <= 0 || potential <= 0) return 0
-  const ratio = Math.floor((work.bd_gross * 1000) / potential)
-  return SERIES_BAND_RATIO_PERMILLE.filter((threshold) => ratio >= threshold).length
+  const realization = work.channel_breakdown.find((line) => line.window === 'bd_dvd')?.quality_factor ?? 0
+  if (realization <= 0) return 0
+  return SERIES_BAND_RATIO_PERMILLE.filter((threshold) => realization >= threshold).length
 }
 
 // priorWorks 按交付先后给出同系列已完成作品，最后一项是最近一部；genre 是本部主要题材。

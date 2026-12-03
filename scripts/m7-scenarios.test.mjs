@@ -13,7 +13,8 @@ const {
   M7_COMMAND_WHITELIST, M7_SCENARIO_COMMAND_CONTRACT, M7_SCENARIO_EXTENSION_COMMANDS,
   M7_SCENARIO_EXTENSION_POSITIONS, M7_READ_ONLY_COMMANDS, M7_STOP_LINE,
   M7_ROUTES, M7_METRICS, M7_METRIC_IDS, M7_EXTRA_OBSERVATIONS,
-  scenarioRuns, findVariant, variantCommands, assertStrategyCommand, runScenario, evaluateExpectations
+  scenarioRuns, findVariant, variantCommands, assertStrategyCommand, runScenario, evaluateExpectations,
+  newScenarioContext, planWeek
 } = await import('./lib/m7-scenarios.mjs')
 
 function stubKernel() {
@@ -140,6 +141,8 @@ test('M7 命令守卫：注资与收尾捷径不得成为路线策略', () => {
 test('M7 场景命令范围与 M0 §14.21、契约期望表三方一致', () => {
   const shape = JSON.parse(readFileSync(join(repoRoot, 'docs', 'fixtures', 'v4-contract-shape.json'), 'utf8'))
   const m0 = readFileSync(join(repoRoot, 'docs', 'canon', 'M0_CONTRACT_FREEZE.md'), 'utf8')
+  const m0Section = m0.match(/### 14\.21[\s\S]*?(?=\n#{2,3} |$)/)?.[0] ?? ''
+  assert.ok(m0Section, 'M0 必须存在 §14.21 场景命令范围小节')
   const ratified = shape.m7_scenario_commands
   assert.ok(ratified, 'docs/fixtures/v4-contract-shape.json 必须登记 m7_scenario_commands')
   assert.deepEqual([...ratified.whitelist], [...M7_COMMAND_WHITELIST], '#8 §6.1 七条与期望表一致')
@@ -150,13 +153,15 @@ test('M7 场景命令范围与 M0 §14.21、契约期望表三方一致', () => 
   assert.equal(M7_SCENARIO_COMMAND_CONTRACT.length, ratified.total_scenario_commands)
   assert.deepEqual(ratified.extension_positions, { ...M7_SCENARIO_EXTENSION_POSITIONS })
   assert.deepEqual([...ratified.read_only_observations], [...M7_READ_ONLY_COMMANDS])
+  const m0Section5 = m0.match(/^## 5\. 命令契约[\s\S]*?(?=\n## )/m)?.[0] ?? ''
+  assert.ok(m0Section5, 'M0 §5 命令契约小节必须可解析')
   for (const name of ratified.ratified_extension) {
     assert.ok(shape.commands.documented.includes(name), `${name} 必须是 M0 §5 既有玩家命令`)
-    const row = m0.match(new RegExp(`^\\|\\s*(\\d+)\\s*\\|\\s*\`${name}\\(`, 'm'))
+    const row = m0Section5.match(new RegExp(`^\\|\\s*(\\d+)\\s*\\|\\s*\`${name}\\(`, 'm'))
     assert.ok(row, `M0 §5 必须登记玩家命令 ${name}`)
     assert.equal(Number(row[1]), M7_SCENARIO_EXTENSION_POSITIONS[name],
       `${name} 的 §5 编号必须与期望表一致`)
-    assert.ok(m0.includes('### 14.21') && m0.includes(name), 'M0 §14.21 必须逐条登记补齐命令')
+    assert.ok(m0Section.includes(name), `M0 §14.21 必须逐条登记补齐命令 ${name}`)
   }
   for (const name of ratified.forbidden_examples) {
     assert.ok(!M7_SCENARIO_COMMAND_CONTRACT.includes(name), `${name} 不得进入场景命令范围`)
@@ -183,7 +188,7 @@ test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () 
     assert.ok(prep.metrics.min_cash > 0, `${label} 预演期内不得出现负现金`)
     assert.ok(prep.metrics.weeks_advanced === M7_STOP_LINE.prep_run_weeks, `${label} 预演必须跑满有界周数`)
     assert.ok(prep.save_restore.replay !== null && prep.save_restore.replay.equal,
-      `${label} 保存/恢复分叉与连续运行不一致`)
+      `${label} 分叉周的状态 JSON 往返推进与连续运行不一致`)
     assert.deepEqual(Object.keys(prep.metrics).sort(), [...M7_METRICS].map((metric) => metric.id).sort())
     for (const observation of M7_EXTRA_OBSERVATIONS) assert.ok(observation in prep.observations)
 
@@ -200,7 +205,10 @@ test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () 
   console.log(JSON.stringify(table.map((row) => ({ route: row.route, starts: row.started_projects,
     rejections: row.start_rejections, cash_gate_skips: row.offer_skipped_by_cash_gate,
     cash: row.final_cash, coverage: Number(row.cash_coverage_weeks_min.toFixed(2)),
-    outsource: row.outsource_contracts, core_staff_peak: row.salaried_staff_peak, status: row.status })), null, 2))
+    outsource: row.outsource_contracts, core_staff_peak: row.salaried_staff_peak,
+    ip_visits: row.ip_offers_seen, series_matches: row.series_offer_matches,
+    temp_hires: row.temp_staff_hires, temp_skips: row.temp_skipped_by_cash_gate,
+    temp_reject_reasons: row.temp_rejections, status: row.status })), null, 2))
   assert.ok(table.every((row) => row.started_projects >= 1), '每条路线都应能仅凭登记命令开工')
 })
 
@@ -216,4 +224,56 @@ test('M7 预登记断言：判定器只读登记区间，缺指标时不猜测',
     started_projects: 2, delivered_projects: 1, low_quality_deliveries: 0, avg_quality: 72,
     cash_coverage_weeks_min: 20, closed_by_insolvency: false, series_inherited_works: 1 } })
   assert.ok(ok.every((entry) => entry.verdict === 'pass'))
+})
+
+test('M7 登记表运行前不可变：路线、seed、停止线与指标口径均拒绝改写', () => {
+  assert.throws(() => { M7_ROUTES[0].variants[0].expectations.avg_quality.max = 1 }, TypeError,
+    '§6.2 的运行前断言区间不得在运行前后被就地改写')
+  assert.throws(() => { M7_ROUTES[0].variants[0].expectations.started_projects.min = 0 }, TypeError)
+  assert.throws(() => { M7_ROUTES[0].seeds[0] = 1 }, TypeError, '固定 seed 清单不可替换')
+  assert.throws(() => { M7_ROUTES[0].variants[0].extra_commands.push('grant_funds') }, TypeError)
+  assert.throws(() => { M7_STOP_LINE.full_run_weeks = 1 }, TypeError)
+  assert.throws(() => { M7_STOP_LINE.milestone_weeks.push(1040) }, TypeError)
+  assert.throws(() => { M7_METRICS[0].read = () => 0 }, TypeError, '指标口径不得被替换成别的读法')
+  assert.throws(() => { M7_COMMAND_WHITELIST[7] = 'grant_funds' }, TypeError)
+  assert.equal(M7_ROUTES[0].variants[0].expectations.avg_quality.max, 105)
+})
+
+test('M7 停止线边界：周数与分叉周必须是登记范围内的正整数', () => {
+  const base = { call: stubKernel(), route_id: 'steady_normal', variant_id: 'steady', seed: 20261241 }
+  const opt_in = { environment: { [M7_STOP_LINE.opt_in_env]: M7_STOP_LINE.opt_in_value } }
+  assert.throws(() => runScenario({ ...base, weeks: 0 }), /weeks 必须是/)
+  assert.throws(() => runScenario({ ...base, weeks: 12.5 }), /weeks 必须是/)
+  assert.throws(() => runScenario({ ...base, weeks: M7_STOP_LINE.full_run_weeks + 1, ...opt_in }), /正式运行长度/)
+  assert.throws(() => runScenario({ ...base, weeks: 12, save_restore_week: 0 }), /save_restore_week 必须是/)
+  assert.throws(() => runScenario({ ...base, weeks: 12, save_restore_week: 12 }), /分叉对照周/)
+})
+
+test('M7 周策略自守卫：planWeek 单独调用也不会把范围外命令交给 kernel', () => {
+  const { variant } = findVariant('quality_single', 'single')
+  const state = {
+    company: { week: 0, reputation: 0, status: 'running', facility_expansion_level: 0 },
+    finance: { opening_funds: 14000000, balance: 20000000 },
+    staff: [],
+    works: [],
+    contracts: [],
+    suppliers: [],
+    temporary_candidates: [],
+    recruitment: { pool: [] },
+    archive: { series: [] },
+    events: { pending: [] },
+    market: { slots: [{ id: 'offer_01', allowed_modes: ['contract'], min_reputation: 0, contract_budget: 0 }] }
+  }
+  const reached = []
+  const recorder = (name, payload) => { reached.push(name); return { state: payload.state, report: {} } }
+  assert.throws(() => planWeek({ ctx: newScenarioContext(1), call: recorder, state, variant,
+    allowed: M7_COMMAND_WHITELIST }), /M7_WHITELIST/)
+  assert.ok(!reached.includes('start_work'), '越权命令必须在到达 kernel 之前被拒绝')
+
+  reached.length = 0
+  const planned = planWeek({ ctx: newScenarioContext(1), call: recorder, state, variant,
+    allowed: variantCommands(variant) })
+  assert.ok(reached.includes('start_work') && reached.includes('advance_week'), '登记内命令应正常下发')
+  assert.ok(!reached.some((name) => !variantCommands(variant).includes(name)), JSON.stringify(reached))
+  assert.ok(planned.state)
 })

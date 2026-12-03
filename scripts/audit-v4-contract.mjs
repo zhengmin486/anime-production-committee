@@ -175,7 +175,9 @@ const m0RootShape = m0Source.match(/GameState \{([\s\S]*?)\n\}/)?.[1] || ''
 if (!/recruitment:\s*Recruitment/.test(m0RootShape)) {
   fail('docs/canon/M0_CONTRACT_FREEZE.md §2 根结构未登记 recruitment')
 }
-const documentedRows = [...m0Source.matchAll(/^\|\s*(\d+)\s*\|\s*`([^`]+)`/gm)]
+const m0CommandSection = m0Source.match(/^## 5\. 命令契约[\s\S]*?(?=\n## )/m)?.[0] || ''
+if (!m0CommandSection) fail('docs/canon/M0_CONTRACT_FREEZE.md 缺少 §5 命令契约小节')
+const documentedRows = [...m0CommandSection.matchAll(/^\|\s*(\d+)\s*\|\s*`([^`]+)`/gm)]
   .map((match) => ({ number: Number(match[1]), command: match[2].replace(/\(.*$/, '') }))
 const documentedNumbers = documentedRows.map((row) => row.number)
 const expectedNumbers = Array.from({ length: shape.commands.documented_total }, (_, index) => index + 1)

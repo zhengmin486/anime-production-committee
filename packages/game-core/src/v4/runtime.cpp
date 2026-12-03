@@ -2373,9 +2373,12 @@ bool build_company_result(const GameState& state, Json& result) {
     return true;
 }
 
-// 续作商业基础继承（GAME_RULES「前作积累与续作系数」、DEC-SERIES-001）：每部前作按 BD 兑现率区间
-// 换算固定积累值（不按销量线性累计），最近三部按固定比例加权，加权累计值映射为 -1/0/1/2/3 五档；
-// 更换主要题材降一档且不低于 -1，作品形式变化不影响。差评只降低档位，不抹掉既有积累，也不做市场疲劳。
+// 续作商业基础继承（GAME_RULES「前作积累与续作系数」、DEC-SERIES-001）：每部前作按只受质量影响的
+// BD 兑现程度区间换算固定积累值（GAME_RULES 明确「BD 销量独立计算，只受作品质量影响；不直接套用
+// 商业渠道、题材热度、公司声望或前作商业收入系数」，因此取渠道明细的 quality_factor，不用毛收入
+// 除以潜力，否则热度/声望/前作系数会被复利进后续作品），最近三部按固定比例加权，
+// 加权累计值映射为 -1/0/1/2/3 五档；更换主要题材降一档且不低于 -1，作品形式变化不影响。
+// 差评只降低档位，不抹掉既有积累，也不做市场疲劳。
 // 制作品质与作品评价独立计算，因此本系数只进入渠道毛收入。
 // 区间门槛、权重与档位系数为 M7_TEMP，待 #65 IP 标定与 #54/#64 经济口径复核；无系列时为 1000‰ 中性。
 constexpr int kSeriesFactorNeutral = 1000;
@@ -2384,23 +2387,20 @@ constexpr int kSeriesAccWeights[3] = {600, 300, 100};                  // 最近
 constexpr std::int64_t kSeriesBandRatioPermille[4] = {300, 550, 750, 900};
 constexpr std::int64_t kSeriesTierBoundaries[4] = {800, 1600, 2400, 3200};
 
-// 前作 BD 兑现率 = bd_gross / bd_dvd 渠道潜力，落在区间里累计成 0-4 固定积累值。
+// 前作 BD 质量兑现率 = bd_dvd 渠道明细的 quality_factor（200-1040‰），落在区间里累计成 0-4 固定积累值。
 int series_accumulation(const Json& record) {
-    const std::int64_t bd_gross = record.value("bd_gross", std::int64_t{0});
-    std::int64_t potential = 0;
-    if (record.contains("channel_breakdown") && record.at("channel_breakdown").is_array()) {
-        for (const auto& line : record.at("channel_breakdown")) {
-            if (line.is_object() && line.value("window", std::string{}) == "bd_dvd") {
-                potential = line.value("potential", std::int64_t{0});
-                break;
-            }
+    if (!record.contains("channel_breakdown") || !record.at("channel_breakdown").is_array()) return 0;
+    std::int64_t realization = 0;
+    for (const auto& line : record.at("channel_breakdown")) {
+        if (line.is_object() && line.value("window", std::string{}) == "bd_dvd") {
+            realization = line.value("quality_factor", std::int64_t{0});
+            break;
         }
     }
-    if (bd_gross <= 0 || potential <= 0) return 0;
-    const std::int64_t ratio = bd_gross * 1000 / potential;
+    if (realization <= 0) return 0;
     int band = 0;
     for (const std::int64_t threshold : kSeriesBandRatioPermille) {
-        if (ratio >= threshold) ++band;
+        if (realization >= threshold) ++band;
     }
     return band;
 }
