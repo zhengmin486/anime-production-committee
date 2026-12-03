@@ -22,9 +22,10 @@ const mocks = vi.hoisted(() => ({
     clearMessage: vi.fn(),
   },
   commercialRecordsV4: vi.fn(),
+  previewNextWeekV4: vi.fn(),
 }))
 vi.mock('../stores/gameStoreV4', () => ({ useGameStoreV4: () => mocks.store }))
-vi.mock('../services/gameV4', () => ({ commercialRecordsV4: mocks.commercialRecordsV4 }))
+vi.mock('../services/gameV4', () => ({ commercialRecordsV4: mocks.commercialRecordsV4, previewNextWeekV4: mocks.previewNextWeekV4 }))
 
 const offer = {
   id: 'offer_01', name: '星海邮差', source: 'publisher', origin: 'publisher', genre: '科幻', scale: 'tv',
@@ -145,6 +146,9 @@ beforeEach(() => {
   mocks.store.command.mockReset().mockResolvedValue(true)
   mocks.store.save.mockReset().mockResolvedValue(undefined)
   mocks.store.load.mockReset().mockResolvedValue(undefined)
+  mocks.previewNextWeekV4.mockReset().mockImplementation(async (state: V4GameState) => ({
+    week: state.company.week, next_week: state.company.week + 1, basis: '按当前进度预演，实际以周结算为准', works: [],
+  }))
   mocks.commercialRecordsV4.mockReset().mockImplementation(async (state: V4GameState) => ({
     as_of_week: state.company.week, records: [],
     totals: { total_projects: 0, completed_projects: 0, unfinished_projects: 0, gross_revenue: 0, company_revenue: 0, project_profit: 0 },
@@ -720,3 +724,32 @@ it('交付结算使用 Archive 作品名，不因作品移出在制列表退化�
   expect(table.queryByText('work_01')).not.toBeInTheDocument()
 })
 
+
+it('下周安排预览展示核心分派、点数与流转原因，且不发出命令', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 3
+  state.works = [producingWork()]
+  mocks.store.game = state
+  mocks.previewNextWeekV4.mockResolvedValue({
+    week: 3,
+    next_week: 4,
+    basis: '按当前进度预演，实际以周结算为准',
+    works: [{
+      work_id: 'work_01', title: '星海邮差', overtime: false, supervisor_switch: false, team_capacity_permille: 1000,
+      assignments: [{
+        staff_id: 'staff_01', staff_name: '测试员工', item_id: 'work_01.common.character_design',
+        item_key: 'character_design', episode_id: '', episode_index: 0, stage: '', ability: 'original_art',
+        points: 45, reason: '跨集同岗', priority: '未达门槛',
+      }],
+    }],
+  })
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+  const panel = screen.getByTestId('week-preview')
+  expect(await within(panel).findByText('跨集同岗')).toBeInTheDocument()
+  expect(within(panel).getByText('测试员工')).toBeInTheDocument()
+  expect(within(panel).getByText('45')).toBeInTheDocument()
+  expect(within(panel).getByText(/预演 W4/)).toBeInTheDocument()
+  expect(mocks.store.command).not.toHaveBeenCalled()
+})

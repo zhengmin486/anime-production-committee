@@ -182,6 +182,36 @@ export interface V4CommercialRecords {
   net_cash_change: number
 }
 
+export interface V4WeekPreviewAssignment {
+  staff_id: string
+  staff_name: string
+  item_id: string
+  item_key: string
+  episode_id: string
+  episode_index: number
+  stage: string
+  ability: string
+  points: number
+  reason: string
+  priority: string
+}
+
+export interface V4WeekPreviewWork {
+  work_id: string
+  title: string
+  overtime: boolean
+  supervisor_switch: boolean
+  team_capacity_permille: number
+  assignments: V4WeekPreviewAssignment[]
+}
+
+export interface V4WeekPreview {
+  week: number
+  next_week: number
+  basis: string
+  works: V4WeekPreviewWork[]
+}
+
 export interface V4CompanyCoreMember {
   id: string
   name: string
@@ -514,6 +544,30 @@ export const isV4CommercialRecords = (value: unknown): value is V4CommercialReco
     if (record.cumulative_gross_revenue !== gross || record.cumulative_company_revenue !== company || record.cumulative_project_profit !== profit) return false
   }
   return totals.gross_revenue === gross && totals.company_revenue === company && totals.project_profit === profit
+}
+
+const previewReasons = ['首次投入', '转入本项目', '继续本职', '补位', '跨集同岗', '同阶段补位', '下游协力', '回补上游'] as const
+const previewPriorities = ['定向目标', '未达门槛', '阶段推进'] as const
+const nonEmpty = (value: unknown): value is string => typeof value === 'string' && value.length > 0
+
+const isV4WeekPreviewAssignment = (value: unknown): value is V4WeekPreviewAssignment => {
+  if (!exactFields(value, ['staff_id', 'staff_name', 'item_id', 'item_key', 'episode_id', 'episode_index', 'stage', 'ability', 'points', 'reason', 'priority'])) return false
+  return nonEmpty(value.staff_id) && nonEmpty(value.staff_name) && nonEmpty(value.item_id) && nonEmpty(value.item_key)
+    && typeof value.episode_id === 'string' && integer(value.episode_index) && integer(value.points)
+    && typeof value.stage === 'string' && nonEmpty(value.ability)
+    && choice(value.reason, previewReasons) && choice(value.priority, previewPriorities)
+}
+
+const isV4WeekPreviewWork = (value: unknown): value is V4WeekPreviewWork => {
+  if (!exactFields(value, ['work_id', 'title', 'overtime', 'supervisor_switch', 'team_capacity_permille', 'assignments'])) return false
+  return nonEmpty(value.work_id) && nonEmpty(value.title) && typeof value.overtime === 'boolean'
+    && typeof value.supervisor_switch === 'boolean' && integer(value.team_capacity_permille, 0, 10000)
+    && arrayOf(value.assignments, isV4WeekPreviewAssignment)
+}
+
+export const isV4WeekPreview = (value: unknown): value is V4WeekPreview => {
+  if (!exactFields(value, ['week', 'next_week', 'basis', 'works']) || !week(value.week) || !week(value.next_week)) return false
+  return nonEmpty(value.basis) && arrayOf(value.works, isV4WeekPreviewWork)
 }
 
 const isV4CompanyCoreMember = (value: unknown): value is V4CompanyCoreMember => {

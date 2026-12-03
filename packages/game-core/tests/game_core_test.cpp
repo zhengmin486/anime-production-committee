@@ -2934,3 +2934,45 @@ TEST(V4M3, SameStaffContentionIsUniqueAndOrderIndependent) {
         EXPECT_EQ(finance.at("balance"), balance);
     }
 }
+
+TEST(V4StaffFlow, PreviewNextWeekIsReadOnlyAndMatchesSettlement) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_flow"}, {"duration_weeks", 26}}).at("state");
+    std::string staff_id;
+    for (const auto& member : state.at("staff")) {
+        if (member.at("employment") == "core") { staff_id = member.at("id").get<std::string>(); break; }
+    }
+    ASSERT_FALSE(staff_id.empty());
+    state = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", staff_id}, {"work_id", "work_flow"}}).at("state");
+    const auto before = apc::v4::state_hash(state);
+    const auto preview = v4_call(apc::v4::preview_next_week, Json{{"state", state}});
+    ASSERT_FALSE(preview.contains("error")) << preview.dump();
+    EXPECT_EQ(apc::v4::state_hash(state), before);
+    ASSERT_EQ(preview.at("works").size(), 1U);
+    const auto& line = preview.at("works").at(0);
+    ASSERT_FALSE(line.at("assignments").empty());
+    const std::set<std::string> reasons{"首次投入", "转入本项目", "继续本职", "补位", "跨集同岗", "同阶段补位", "下游协力", "回补上游"};
+    const std::set<std::string> priorities{"定向目标", "未达门槛", "阶段推进"};
+    for (const auto& item : line.at("assignments")) {
+        EXPECT_TRUE(reasons.count(item.at("reason").get<std::string>()) == 1) << item.dump();
+        EXPECT_TRUE(priorities.count(item.at("priority").get<std::string>()) == 1) << item.dump();
+        EXPECT_GT(item.at("points").get<int>(), 0);
+    }
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    std::map<std::string, int> actual;
+    for (const auto& work : advanced.at("report").at("works")) {
+        if (work.at("work_id") != "work_flow") continue;
+        for (const auto& item : work.at("items")) {
+            actual[item.at("item_id").get<std::string>()] += item.at("points").get<int>();
+        }
+    }
+    std::map<std::string, int> expected;
+    for (const auto& item : line.at("assignments")) {
+        expected[item.at("item_id").get<std::string>()] += item.at("points").get<int>();
+    }
+    for (const auto& [item_id, points] : expected) {
+        EXPECT_EQ(actual[item_id], points) << item_id;
+    }
+}

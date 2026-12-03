@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useGameStoreV4 } from '../stores/gameStoreV4'
-import { commercialRecordsV4 } from '../services/gameV4'
-import { companyReputationProfile, type V4CommercialRecords, type V4CompanyResult, type V4CooperationMode, type V4PartnershipChannel, type V4TeamMember, type V4WorkRecord } from '../types/gameV4'
+import { commercialRecordsV4, previewNextWeekV4 } from '../services/gameV4'
+import { companyReputationProfile, type V4CommercialRecords, type V4WeekPreview, type V4CompanyResult, type V4CooperationMode, type V4PartnershipChannel, type V4TeamMember, type V4WorkRecord } from '../types/gameV4'
 import { V4_ABILITIES, V4_FACILITY_EXPANSION_CAPACITIES, V4_FACILITY_EXPANSION_MAX_LEVEL, V4_FACILITY_EXPANSION_MAINTENANCE, V4_FACILITY_EXPANSION_UPGRADE_COSTS, facilityExpansionLevel, type V4GameState, type V4JsonObject, type V4Project, type V4Staff, type V4WeekReport, type V4WorkItem } from '../types/gameV4State'
 import './V4Workbench.css'
 
@@ -679,6 +679,52 @@ function CompanyResultPanel({ result, works }: { result: V4CompanyResult; works:
   </section>
 }
 
+// 只读预览：核心用与周结算同一套分派规则算出下一周安排，界面只展示，不改状态。
+function WeekPreviewPanel({ game, work }: { game: V4GameState; work: V4Project }) {
+  const [preview, setPreview] = useState<V4WeekPreview | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [nonce, setNonce] = useState(0)
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    previewNextWeekV4(game).then((result) => {
+      if (!cancelled) setPreview(result)
+    }).catch((cause: unknown) => {
+      if (cancelled) return
+      setPreview(null)
+      setError(cause instanceof Error ? cause.message : '下周安排预览失败。')
+    }).finally(() => {
+      if (!cancelled) setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [game, work.id, nonce])
+  const line = preview?.works.find((entry) => entry.work_id === work.id) ?? null
+  return <section className="v4-subsection" aria-labelledby={`preview-${work.id}`} data-testid="week-preview">
+    <div className="v4-subheading">
+      <h4 id={`preview-${work.id}`}>下周安排预览</h4>
+      <span>{preview ? `预演 W${preview.next_week} · 团队产能 ${(line?.team_capacity_permille ?? 0) / 10}%${line?.overtime ? ' · 含加班' : ''}` : '核心计算中'}</span>
+      <button className="v4-text-button" disabled={loading} onClick={() => setNonce((value) => value + 1)}>重算</button>
+    </div>
+    <p className="v4-fineprint">{preview?.basis ?? '按当前进度预演下一周分派；实际以周结算为准。'}</p>
+    {error && <p className="v4-error" role="alert">{error}</p>}
+    {line === null
+      ? <p className="v4-empty">当前项目没有可预览的分派。</p>
+      : line.assignments.length === 0
+        ? <p className="v4-empty">本周没有员工归属本项目：先把人员归属切到本项目，再看下周安排。</p>
+        : <div className="v4-table-wrap"><table data-testid="week-preview-table">
+          <caption>由核心按同一套分派规则计算，只读展示，不写入状态</caption>
+          <thead><tr><th>员工</th><th>工作项</th><th>预计点数</th><th>流转原因</th><th>排序档位</th></tr></thead>
+          <tbody>{line.assignments.map((item, index) => <tr key={`${item.staff_id}.${item.item_id}.${index}`}>
+            <th>{item.staff_name}</th>
+            <td>{item.episode_index > 0 ? `第 ${item.episode_index} 集 · ` : '公共制作 · '}{stageLabel[item.stage] ?? (item.stage || '—')} · {item.item_key}</td>
+            <td>{item.points}</td><td>{item.reason}</td><td>{item.priority}</td>
+          </tr>)}</tbody>
+        </table></div>}
+  </section>
+}
+
 function ProjectPanel({ game, work, busy, run }: { game: V4GameState; work: V4Project; busy: boolean; run: Run }) {
   const [confirmAbort, setConfirmAbort] = useState(false)
   const progress = progressOf(work)
@@ -690,6 +736,7 @@ function ProjectPanel({ game, work, busy, run }: { game: V4GameState; work: V4Pr
     <header className="v4-project-heading"><div><span className="v4-tag">{modeLabel(work.mode)} · {work.id}</span><h3>{work.offer.name}</h3><p>W{work.opened_week} 开工 · W{work.deadline_week} 截止 · 监督 {game.staff.find((member) => member.id === work.supervisor_staff_id)?.name ?? '空缺'}</p></div><div className="v4-progress"><strong>{progress.percent}%</strong><span>{progress.done} / {progress.total} 工作点</span></div></header>
     <progress max={100} value={progress.percent} aria-label={`${work.offer.name} 制作进度`} />
     <div className="v4-plan-grid"><label>强度<select value={work.plan.intensity} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ intensity: event.target.value })}><option value="low">低</option><option value="standard">标准</option><option value="high">高</option></select></label><label>取向<select value={work.plan.focus} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ focus: event.target.value })}><option value="quality">质量</option><option value="schedule">进度</option><option value="cost">成本</option></select></label><label>外包方针<select value={work.plan.outsourcing} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ outsourcing: event.target.value })}><option value="none">不外包</option><option value="gap_fill">补缺</option><option value="aggressive">积极</option></select></label><label className="v4-check"><input type="checkbox" checked={work.plan.overtime} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ overtime: event.target.checked })} />允许加班</label></div>
+    {work.status === 'producing' && <WeekPreviewPanel game={game} work={work} />}
     <div className="v4-project-columns"><section aria-labelledby={`staff-${work.id}`}><div className="v4-subheading"><h4 id={`staff-${work.id}`}>人员归属</h4><span>专属占用</span></div>{game.staff.map((member) => {
       const supervisor = work.supervisor_staff_id === member.id
       return <label className="v4-staff-row" key={member.id}><span><strong>{member.name}</strong><small>{member.role} · 疲劳 {member.fatigue} · {money(member.weekly_salary)}/周</small></span><select aria-label={`${member.name} 所属项目`} value={member.assignment_work_id ?? ''} disabled={busy || supervisor || work.status !== 'producing'} onChange={(event) => run('assign_staff', { staff_id: member.id, work_id: event.target.value || null })}><option value="">公司空闲</option>{game.works.filter((entry) => entry.status === 'producing').map((entry) => <option value={entry.id} key={entry.id}>{entry.offer.name}</option>)}</select>{supervisor && <small className="v4-fineprint">监督岗位需先补位才能调离</small>}</label>

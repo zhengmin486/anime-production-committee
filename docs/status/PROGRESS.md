@@ -55,6 +55,14 @@ superseded_by: []
 - CI（PR #202，merge commit `5996f92` = `f807eb8` 合入 `3b79773`）与本机一致：`test-and-simulate`、事件内容校验、招聘 Oracle 测试 pass；`v4 契约测试（WASM）` 报 `# tests 313 / # pass 306 / # fail 7`，7 条即 `not ok 225/226/227/229/256/257/258` 招聘池既有漂移，本批 4 条用例 `ok 310~313` 全绿；`市场规则 Oracle 与契约用例` 在 `validate:market` 27 条全 PASS 后挂于 `validate:opportunities`（`scripts/lib/opportunity-oracle.mjs:2` 导入 main 未导出的 `reputationTier`，main 同一步骤同样红）；`文档结构与链接` 为上述 #186 两份文档的 3 条既有违规。main 侧对照：`v4 contract tests` 在 `3b79773` 的推送运行里是 `not ok 1 - scripts/v4.test.mjs / # tests 1 / # fail 1`（套件无法加载），`docs check` 同样失败。`d9b747e` 的重跑仍是同样 3 项红（`v4 契约测试（WASM）`、`市场规则 Oracle 与契约用例`、`文档结构与链接`）/ 3 项绿，确认与那条 docs-only 提交无关；三条红已按上一节修复并转为本 PR 绿灯，合并前以新一轮 CI 为准。
 - 议题 #6 已按"分支 + PR + 议题评论"交付：<https://github.com/zhengmin486/anime-production-committee/issues/6#issuecomment-7356648170>（含 A/R1、B/R1 实现要点、竞品坐标域与企划域不相交论证、门槛轴由 relationship 改公司声望的实测依据、真实验证结果与第④类残留裁决包）。
 
+## 下周安排预览与自动流转可解释（issue #171，2026-12-03）
+
+- 新增只读查询 `preview_next_week(state)`：核心用与周结算阶段 5 **同一套** `order_candidates` + `allocate` 预演下一周「员工 → 工作项」投入，返回点数、流转原因与排序档位；不修改状态、不消耗随机数、不进入 M0 §5 玩家命令面。
+- 流转原因限定为：继续本职 / 跨集同岗 / 同阶段补位 / 下游协力 / 回补上游 / 转入本项目 / 首次投入 / 补位；排序档位为：定向目标 / 未达门槛 / 阶段推进。界面在同一处标注「按当前进度预演，实际以周结算为准」，预测值与结算值分开。
+- 工作台「制作与外包」的项目面板新增「下周安排预览」：展示员工、工作项、预计点数、流转原因与排序档位，并提供「重算」。
+- 仍不实现「关闭自动流转」开关：当前没有工作项级人工指派命令，单独加开关会产生无意义指派状态；玩家可通过人员归属、取向、加班与外包方针覆盖结果。该缺口按 DEC-STAFF-013 留待专项裁决。
+- 验证：`npm run typecheck` 通过；`V4Workbench.test.tsx` 27/27（新增预览面板用例）；契约用例新增 2 条（只读且与结算同源、跨集同岗原因），由 `v4 contract tests (WASM)` 执行。
+
 ## 原生 C++ 测试夹具修正与 CI 接入（2026-12-03）
 
 - 修复长期红色的 3 条 native 用例：`V4CommercialRecords.TimelineUsesArchiveOrderAndExcludesSuccessRewardFromCompanyRevenue`、`V4CommercialRecords.RejectsMalformedArchiveAndAtomicOverflow`、`V4ArchiveTeamSnapshot.AcceptsLegacyShapeAndRejectsMalformedDetails`。
