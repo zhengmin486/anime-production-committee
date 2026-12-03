@@ -196,6 +196,28 @@ export interface V4WeekPreviewAssignment {
   priority: string
 }
 
+export interface V4WeekPreviewOutsourceItem {
+  item_id: string
+  item_key: string
+  episode_id: string
+  episode_index: number
+  stage: string
+  ability: string
+  remaining: number
+  inhouse_points: number
+  committed_per_week: number
+  demand_per_week: number
+  gap: number
+}
+
+export interface V4WeekPreviewOutsourcing {
+  strategy: string
+  remaining_weeks: number
+  staffed: boolean
+  gap_total: number
+  items: V4WeekPreviewOutsourceItem[]
+}
+
 export interface V4WeekPreviewWork {
   work_id: string
   title: string
@@ -203,6 +225,7 @@ export interface V4WeekPreviewWork {
   supervisor_switch: boolean
   team_capacity_permille: number
   synergy_permille: number
+  outsourcing: V4WeekPreviewOutsourcing
   assignments: V4WeekPreviewAssignment[]
 }
 
@@ -559,11 +582,28 @@ const isV4WeekPreviewAssignment = (value: unknown): value is V4WeekPreviewAssign
     && choice(value.reason, previewReasons) && choice(value.priority, previewPriorities)
 }
 
+const isV4WeekPreviewOutsourceItem = (value: unknown): value is V4WeekPreviewOutsourceItem => {
+  if (!exactFields(value, ['item_id', 'item_key', 'episode_id', 'episode_index', 'stage', 'ability',
+    'remaining', 'inhouse_points', 'committed_per_week', 'demand_per_week', 'gap'])) return false
+  return nonEmpty(value.item_id) && nonEmpty(value.item_key) && typeof value.episode_id === 'string'
+    && integer(value.episode_index, 0) && typeof value.stage === 'string' && nonEmpty(value.ability)
+    && integer(value.remaining, 0) && integer(value.inhouse_points, 0)
+    && integer(value.committed_per_week, 0) && integer(value.demand_per_week, 0) && integer(value.gap, 0)
+}
+
+const isV4WeekPreviewOutsourcing = (value: unknown): value is V4WeekPreviewOutsourcing => {
+  if (!exactFields(value, ['strategy', 'remaining_weeks', 'staffed', 'gap_total', 'items'])) return false
+  return choice(value.strategy, ['none', 'gap_fill', 'aggressive']) && integer(value.remaining_weeks, 0)
+    && typeof value.staffed === 'boolean' && integer(value.gap_total, 0)
+    && arrayOf(value.items, isV4WeekPreviewOutsourceItem)
+}
+
 const isV4WeekPreviewWork = (value: unknown): value is V4WeekPreviewWork => {
-  if (!exactFields(value, ['work_id', 'title', 'overtime', 'supervisor_switch', 'team_capacity_permille', 'synergy_permille', 'assignments'])) return false
+  if (!exactFields(value, ['work_id', 'title', 'overtime', 'supervisor_switch', 'team_capacity_permille', 'synergy_permille', 'outsourcing', 'assignments'])) return false
   return nonEmpty(value.work_id) && nonEmpty(value.title) && typeof value.overtime === 'boolean'
     && typeof value.supervisor_switch === 'boolean' && integer(value.team_capacity_permille, 0, 10000)
     && integer(value.synergy_permille, 0, 1000)
+    && isV4WeekPreviewOutsourcing(value.outsourcing)
     && arrayOf(value.assignments, isV4WeekPreviewAssignment)
 }
 

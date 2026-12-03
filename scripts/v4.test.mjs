@@ -8334,6 +8334,55 @@ test('#171 下周安排预览：完成本集同岗后优先跨集同岗，并标
   assert.equal(next.priority, '未达门槛')
 })
 
+test('#171 产能缺口预览：沿用结算缺口口径、只读且不伪造外包', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  // 把唯一可外包工作项放大到 400 点、周期压到 2 周：本周剩余 1 周，需求远高于单人周产能。
+  const gapBlueprint = structuredClone(tiny)
+  gapBlueprint.id = 'test_tiny_gap'
+  gapBlueprint.episode[2].work_total = 400
+  state = ok('instantiate_work', { state, blueprint: gapBlueprint, work_id: 'work_gap', duration_weeks: 2 }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_gap' }).state
+  state = ok('set_work_plan', { state, work_id: 'work_gap', plan: { outsourcing: 'gap_fill' } }).state
+  const work = state.works.find((entry) => entry.id === 'work_gap')
+  for (const item of work.common.items) item.work_done = item.work_total
+  for (const stage of work.episodes[0].stages) {
+    if (stage.key !== 'content_design' && stage.key !== 'storyboard_key_animation') continue
+    for (const item of stage.items) item.work_done = item.work_total
+  }
+  assert.deepEqual(ok('validate_state', { state }), { valid: true })
+
+  const before = ok('hash_state', { state }).hash
+  const preview = ok('preview_next_week', { state })
+  assert.equal(ok('hash_state', { state }).hash, before, '预览不得修改状态')
+  const line = preview.works.find((entry) => entry.work_id === 'work_gap')
+  assert.ok(line, '应包含在制项目')
+  const outsourcing = line.outsourcing
+  assert.equal(outsourcing.strategy, 'gap_fill')
+  assert.equal(outsourcing.staffed, true)
+  assert.equal(outsourcing.remaining_weeks, 1)
+  assert.equal(outsourcing.items.length, 1, '只有一个可外包工作项候选')
+  const item = outsourcing.items[0]
+  assert.equal(item.item_key, 'inbetween')
+  assert.equal(item.remaining, 400)
+  assert.equal(item.demand_per_week, 400, '剩余 1 周时周需求等于剩余量')
+  assert.ok(item.gap > 0, '单人周产能不足以覆盖需求')
+  assert.equal(item.gap, Math.max(0, item.demand_per_week - item.inhouse_points - item.committed_per_week))
+  assert.equal(outsourcing.gap_total, item.gap)
+
+  // 未启用外包时核心不会自动外购：items 必须为空，不能用缺口暗示会签约。
+  const off = ok('set_work_plan', { state, work_id: 'work_gap', plan: { outsourcing: 'none' } }).state
+  const offPreview = ok('preview_next_week', { state: off })
+  const offLine = offPreview.works.find((entry) => entry.work_id === 'work_gap')
+  assert.equal(offLine.outsourcing.strategy, 'none')
+  assert.equal(offLine.outsourcing.gap_total, 0)
+  assert.deepEqual(offLine.outsourcing.items, [])
+
+  // 与周结算对照：实际签约只会因资金/供应商产能而少于预览计划量，不能超过。
+  const advanced = ok('advance_week', { state })
+  const signed = advanced.report.outsourcing_plan.reduce((total, plan) => total + plan.work_total, 0)
+  assert.ok(signed <= outsourcing.gap_total, `签约量 ${signed} 不应超过预览缺口 ${outsourcing.gap_total}`)
+})
+
 test('#182 高规格 TV 蓝图：工作量上浮、关键项内制、可实例化且可推进', () => {
   const std = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
   const high = JSON.parse(readFileSync('docs/blueprints/tv_high_spec.blueprint.json', 'utf8'))

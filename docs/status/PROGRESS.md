@@ -55,6 +55,14 @@ superseded_by: []
 - CI（PR #202，merge commit `5996f92` = `f807eb8` 合入 `3b79773`）与本机一致：`test-and-simulate`、事件内容校验、招聘 Oracle 测试 pass；`v4 契约测试（WASM）` 报 `# tests 313 / # pass 306 / # fail 7`，7 条即 `not ok 225/226/227/229/256/257/258` 招聘池既有漂移，本批 4 条用例 `ok 310~313` 全绿；`市场规则 Oracle 与契约用例` 在 `validate:market` 27 条全 PASS 后挂于 `validate:opportunities`（`scripts/lib/opportunity-oracle.mjs:2` 导入 main 未导出的 `reputationTier`，main 同一步骤同样红）；`文档结构与链接` 为上述 #186 两份文档的 3 条既有违规。main 侧对照：`v4 contract tests` 在 `3b79773` 的推送运行里是 `not ok 1 - scripts/v4.test.mjs / # tests 1 / # fail 1`（套件无法加载），`docs check` 同样失败。`d9b747e` 的重跑仍是同样 3 项红（`v4 契约测试（WASM）`、`市场规则 Oracle 与契约用例`、`文档结构与链接`）/ 3 项绿，确认与那条 docs-only 提交无关；三条红已按上一节修复并转为本 PR 绿灯，合并前以新一轮 CI 为准。
 - 议题 #6 已按"分支 + PR + 议题评论"交付：<https://github.com/zhengmin486/anime-production-committee/issues/6#issuecomment-7356648170>（含 A/R1、B/R1 实现要点、竞品坐标域与企划域不相交论证、门槛轴由 relationship 改公司声望的实测依据、真实验证结果与第④类残留裁决包）。
 
+## 预览扩展：产能缺口与外包计划量（issue #171，2026-12-03）
+
+- `preview_next_week` 每个在制项目新增 `outsourcing {strategy, remaining_weeks, staffed, gap_total, items[]}`；`items[]` 逐项给出剩余量、周需求（`pace × 策略倍率`）、预计社内投入、已签合同周覆盖与计划外购量。
+- 缺口公式从阶段 5.5 抽成 `compute_outsourcing_needs`，**周结算与预览共用一份**，避免各写一套导致玩家看到的缺口与实际签约漂移。预览只把「本周已产出」替换为「预计社内投入」，预计投入与 `apply_production` 同口径（接手磨合扣减 + 剩余量封顶）。
+- 边界：`strategy=none` 或无人归属时核心不会自动外购，`items=[]`、`gap_total=0`，界面给出口径说明而不是伪造缺口；`gap` 是「本策略下计划外购量」，实际签约还受现金与供应商剩余产能限制，且已签合同下周交付含可靠性随机（延误/返工），因此缺口可能偏保守。
+- 界面：「下周安排预览」新增「产能缺口」表，仅列 `gap>0` 的工作项，标题显示外包方针、剩余周数与计划外购合计。
+- 验证：原生 127/127（新增用例覆盖只读、公式逐项对齐、`none` 时为空、实际签约量不超过预览缺口）；`V4Workbench.test.tsx` 28/28；契约用例新增 1 条，`v4 contract tests (WASM)` 与 `audit:v4` 由 CI 执行。
+
 ## 团队默契首版（issue #171，2026-12-03）
 
 - 按设计基线 §9.3 的「复用实际参与/Archive 履历、不建复杂社交模拟」，首版用**派生计算**实现，不新增存档字段：统计当前团队成员在同一部 Archive 作品中共同出现的次数，`synergy_permille = min(200, 共同交付数 × 50)`（`[M7_TEMP]`）。
@@ -312,7 +320,7 @@ superseded_by: []
 ## Issue #186：Staff 内容 Schema 收敛（2026-12-04）
 
 - #206 已合入主线，人物卡/事件卡/事件模板/企划资产的数量补齐不再从旧 PR #204 重复合并。
-- 单独提取 #204 仍有效的 Staff Schema 修复：当前 V4 Staff 严格按 M0 §3 / DATA_DICTIONARY_V4 §3.2 的 18 个字段校验，人物卡与简历模板生成器均拒绝缺失字段和未知字段。
+- 单独提取 #204 仍有效的 Staff Schema 修复：当前 V4 Staff 严格按 M0 §3 / DATA_DICTIONARY_V4 §3.2 的 18 个字段校验，人物卡与简历模板生成结果均检查缺失字段和未知字段。
 - 19 张人物卡清除旧字段 `dispatch_ability`、`dispatch_until_week`、`rest_until_week`；保留正式字段 `release_after_week`。简历模板 Oracle 同步移除上述旧字段。
 - 本修复不改变人物能力值、薪酬、人物定性、招聘随机坐标或 #202 之后的主线市场/招聘行为；不扩展旧存档兼容。
 - 验证以本 PR 的 CI 为准；#186 仍开放，初始团队现金流须等待 #64 统一固定运营费、设施维护和真实供应商合同口径后验收。
