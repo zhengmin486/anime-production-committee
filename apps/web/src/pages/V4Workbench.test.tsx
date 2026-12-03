@@ -29,6 +29,7 @@ vi.mock('../services/gameV4', () => ({ commercialRecordsV4: mocks.commercialReco
 
 const offer = {
   id: 'offer_01', name: '星海邮差', source: 'publisher', origin: 'publisher', genre: '科幻', scale: 'tv',
+  blueprint_id: 'tv_standard',
   contract_budget: 1200000, duration_weeks: 26, target_quality: 70, episode_count: 12,
   commercial_potential: 600, allowed_modes: ['contract', 'committee'], expires_week: 6, style: '清爽',
   committee_candidates: ['partner_tv', 'partner_stream'],
@@ -283,7 +284,7 @@ it('核心与临时候选分区展示，并分别调用 hire_core 与 hire_tempo
   const user = userEvent.setup()
   const state = game()
   state.works = [{
-    id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差' },
+    id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差', blueprint_id: 'tv_standard' },
     opened_week: 0, deadline_week: 26, supervisor_staff_id: null,
     plan: { intensity: 'standard', focus: 'quality', outsourcing: 'none', overtime: false },
     common: { id: 'work_01.common', items: [] }, episodes: [],
@@ -328,7 +329,7 @@ it('工作项展示参与员工，便于追溯主责与协力', async () => {
   const state = game()
   state.staff = [staff()]
   state.works = [{
-    id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差' },
+    id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差', blueprint_id: 'tv_standard' },
     opened_week: 0, deadline_week: 26, supervisor_staff_id: null,
     plan: { intensity: 'standard', focus: 'quality', outsourcing: 'none', overtime: false },
     common: {
@@ -350,7 +351,7 @@ it('制作中项目可中止且必须二次确认', async () => {
   const user = userEvent.setup()
   const state = game()
   state.works = [{
-    id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差' },
+    id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差', blueprint_id: 'tv_standard' },
     opened_week: 0, deadline_week: 26, supervisor_staff_id: null,
     plan: { intensity: 'standard', focus: 'quality', outsourcing: 'none', overtime: false },
     common: { id: 'work_01.common', items: [] }, episodes: [],
@@ -602,7 +603,7 @@ it('员工成长面板说明临时员工不进入长期成长', async () => {
 })
 
 const producingWork = (): V4Project => ({
-  id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差' },
+  id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差', blueprint_id: 'tv_standard' },
   opened_week: 0, deadline_week: 26, supervisor_staff_id: null,
   plan: { intensity: 'standard', focus: 'quality', outsourcing: 'gap_fill', overtime: false },
   common: {
@@ -785,5 +786,97 @@ it('产能缺口在未启用外包时给出口径说明，不伪造缺口表', a
   const gap = await screen.findByTestId('week-preview-gap')
   expect(within(gap).getByText(/外包方针为「不外包」/)).toBeInTheDocument()
   expect(within(gap).queryByTestId('week-preview-gap-table')).not.toBeInTheDocument()
+  expect(mocks.store.command).not.toHaveBeenCalled()
+})
+
+it('员工行提供工作项指派与申请撤回入口，监督岗位不得直接撤空', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 3
+  const work = producingWork()
+  work.supervisor_staff_id = 'staff_dir'
+  state.works = [work]
+  state.staff = [
+    { ...staff(), id: 'staff_dir', name: '监督甲', assignment_work_id: 'work_01' },
+    { ...staff(), id: 'staff_draw', name: '作画乙', assignment_work_id: 'work_01' },
+  ]
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+
+  const itemSelect = screen.getByLabelText('作画乙 工作项指派')
+  expect(within(itemSelect).getByRole('option', { name: '自动流转' })).toHaveValue('')
+  await user.selectOptions(itemSelect, 'work_01.common.character_design')
+  expect(mocks.store.command).toHaveBeenCalledWith('assign_work_item', {
+    staff_id: 'staff_draw', item_id: 'work_01.common.character_design',
+  })
+  await user.selectOptions(screen.getByLabelText('作画乙 工作项指派'), '')
+  expect(mocks.store.command).toHaveBeenLastCalledWith('assign_work_item', { staff_id: 'staff_draw', item_id: null })
+
+  const releaseButtons = screen.getAllByRole('button', { name: '申请撤回' })
+  expect(releaseButtons[0]).toBeDisabled()
+  expect(screen.getByText('监督岗位需先补位才能调离')).toBeInTheDocument()
+  await user.click(releaseButtons[1])
+  expect(mocks.store.command).toHaveBeenLastCalledWith('request_release', { staff_id: 'staff_draw' })
+})
+
+it('关闭自动流转只提交计划字段，并说明未指派员工本周闲置但工资照发', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 3
+  const work = producingWork()
+  state.works = [work]
+  state.staff = [{ ...staff(), id: 'staff_draw', name: '作画乙', assignment_work_id: 'work_01' }]
+  mocks.store.game = state
+  mocks.previewNextWeekV4.mockResolvedValue({
+    week: 3, next_week: 4, basis: '按当前进度预演，实际以周结算为准',
+    works: [{
+      work_id: 'work_01', title: '星海邮差', overtime: false, auto_flow: false,
+      item_locks: [{ staff_id: 'staff_draw', item_id: 'work_01.common.character_design', item_key: 'character_design' }],
+      supervisor_switch: false, team_capacity_permille: 1000, synergy_permille: 0,
+      outsourcing: { strategy: 'gap_fill', remaining_weeks: 7, staffed: true, gap_total: 0, items: [] },
+      assignments: [{
+        staff_id: 'staff_draw', staff_name: '作画乙', item_id: 'work_01.common.character_design',
+        item_key: 'character_design', episode_id: '', episode_index: 0, stage: '', ability: 'original_art',
+        points: 45, reason: '人工指派', locked: true, priority: '未达门槛',
+      }],
+    }],
+  })
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+
+  const autoFlow = screen.getByRole('checkbox', { name: '自动流转' })
+  expect(autoFlow).toBeChecked()
+  await user.click(autoFlow)
+  expect(mocks.store.command).toHaveBeenCalledWith('set_work_plan', {
+    work_id: 'work_01',
+    plan: { intensity: 'standard', focus: 'quality', outsourcing: 'gap_fill', overtime: false, auto_flow: false },
+  })
+  const panel = await screen.findByTestId('week-preview-locks')
+  expect(panel).toHaveTextContent('人工指派 1 人')
+  expect(panel).toHaveTextContent('自动流转已关闭')
+  expect(await within(screen.getByTestId('week-preview-table')).findByText('人工指派')).toBeInTheDocument()
+})
+
+it('撤回登记与本作品已撤回台账在员工行可见，按钮随之禁用', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 3
+  const work = producingWork()
+  work.supervisor_staff_id = 'staff_dir'
+  work.released_staff_ids = ['staff_third']
+  state.works = [work]
+  state.staff = [
+    { ...staff(), id: 'staff_dir', name: '监督甲', assignment_work_id: 'work_01' },
+    { ...staff(), id: 'staff_draw', name: '作画乙', assignment_work_id: 'work_01', release_after_week: 3 },
+    { ...staff(), id: 'staff_third', name: '演出丙', assignment_work_id: 'work_01' },
+  ]
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+
+  expect(screen.getByText('已登记撤回，W3 结算后回到公司空闲')).toBeInTheDocument()
+  expect(screen.getByText('本作已撤回过一次，不可再次撤回')).toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: '申请撤回' }).every((button) => button.hasAttribute('disabled'))).toBe(true)
   expect(mocks.store.command).not.toHaveBeenCalled()
 })

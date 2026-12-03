@@ -109,6 +109,16 @@ export function assignStaffV4(state: V4GameState, staffId: string, workId: strin
   return stateResponse('assign_staff', { state, staff_id: staffId, work_id: workId })
 }
 
+// M0 命令 26：工作项级人工指派（设计基线 §11.2 的玩家覆盖权）。null 取消指派，回到自动流转。
+export function assignWorkItemV4(state: V4GameState, staffId: string, itemId: string | null): Promise<V4StateResponse> {
+  return stateResponse('assign_work_item', { state, staff_id: staffId, item_id: itemId })
+}
+
+// M0 命令 27：玩家侧撤回申请（§11.3）。本周仍按原归属结算，周结算后进入公司空闲池。
+export function requestReleaseV4(state: V4GameState, staffId: string): Promise<V4StateResponse & { release_after_week?: number; message?: string }> {
+  return stateResponse('request_release', { state, staff_id: staffId })
+}
+
 export function changeStaffProfessionV4(state: V4GameState, staffId: string, profession: '监督' = '监督'): Promise<V4StateResponse> {
   return stateResponse('change_staff_profession', { state, staff_id: staffId, profession })
 }

@@ -234,18 +234,77 @@ test('validate_state 拒绝结构合理但违反不变量的状态并保留原�
   }
 })
 
-test('实例化 tv_standard 得到 125 个工作项（10×12 + 5）', () => {
+test('实例化 tv_standard 得到 135 个工作项（10×13 + 5）', () => {
   const blueprint = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
   const base = ok('initialize', { seed: 1 })
   const created = ok('instantiate_work', { state: base.state, blueprint, work_id: 'work_tv', duration_weeks: 52 })
   const items = allItems(created.state, 'work_tv')
   assert.equal(created.state.works[0].episodes.length, 10)
-  assert.equal(items.length, 125)
+  assert.equal(items.length, 135)
   assert.equal(items.filter((item) => item.is_gate).length, 10)
   assert.equal(items.reduce((sum, item) => sum + item.work_total, 0), 25800)
   assert.equal(items.filter((item) => !item.id.includes('.common.') && !item.is_gate && item.outsourceable)
     .reduce((sum, item) => sum + item.work_total, 0), 15200)
   assert.equal(items.filter((item) => item.id.includes('.common.')).every((item) => !item.outsourceable), true)
+})
+
+test('#182 六阶段工序映射：色彩指定独立成项，上色归动画，剪辑归摄影，音控归声音交付', () => {
+  const stageOrder = ['content_design', 'storyboard_key_animation', 'animation', 'art_visual', 'photography_editing', 'sound_delivery']
+  for (const id of ['tv_standard', 'tv_medium']) {
+    const doc = JSON.parse(readFileSync(`docs/blueprints/${id}.blueprint.json`, 'utf8'))
+    const byKey = new Map(doc.episode.map((item) => [item.key, item]))
+    const design = byKey.get('color_design')
+    const coloring = byKey.get('coloring')
+    assert.ok(design && coloring, `${id} 缺少 color_design / coloring`)
+    assert.equal(design.stage, 'art_visual')
+    assert.equal(design.ability, 'original_art')
+    assert.equal(design.secondary_ability, 'coordination')
+    assert.equal(design.core_aesthetic, true)
+    assert.equal(design.outsourceable, true, '色彩指定仍可外包，否则不可外包总量锚点会被抬高')
+    assert.deepEqual(design.deps, ['common:character_design', 'common:art_setting'])
+    assert.equal(coloring.stage, 'animation')
+    assert.equal(coloring.ability, 'animation')
+    assert.equal(coloring.secondary_ability, 'original_art')
+    assert.deepEqual(coloring.deps, ['inbetween', 'color_design'])
+    assert.equal(design.work_total + coloring.work_total, 230, '拆出不增加单集工作量')
+    assert.equal(design.quality_weight_permille + coloring.quality_weight_permille, 50, '拆出不增加单集质量权重')
+    assert.deepEqual(byKey.get('composite').deps, ['coloring', 'background'], '摄影合成同时依赖上色与背景美术')
+    assert.equal(byKey.get('editing').stage, 'photography_editing')
+    assert.equal(byKey.get('sound_mix').stage, 'sound_delivery')
+    assert.deepEqual(byKey.get('sound_mix').deps, ['editing', 'common:music'])
+    assert.equal(byKey.get('sound_mix').secondary_ability, 'direction', '音控辅能力按 §3 为演出')
+    assert.equal(byKey.get('delivery_master').stage, 'sound_delivery')
+    assert.equal(byKey.get('delivery_master').is_gate, true)
+    assert.equal(byKey.get('delivery_master').ability, 'coordination')
+    assert.equal(byKey.get('delivery_master').secondary_ability, 'photography', '母版交付辅能力按 §3 为摄影')
+    assert.deepEqual([...new Set(doc.episode.map((item) => item.stage))], stageOrder, `${id} 阶段成组或顺序异常`)
+    assert.equal(doc.episode.reduce((sum, item) => sum + item.work_total, 0), 2100)
+    assert.equal(doc.episode.filter((item) => !item.outsourceable).reduce((sum, item) => sum + item.work_total, 0), 580)
+    assert.equal(doc.episode.reduce((sum, item) => sum + item.quality_weight_permille, 0), 800)
+  }
+
+  const doc = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
+  const created = ok('instantiate_work', {
+    state: ok('initialize', { seed: 1 }).state, blueprint: doc, work_id: 'work_map', duration_weeks: 52,
+  })
+  const stages = created.state.works[0].episodes[0].stages
+  const ep01 = new Map(stages.flatMap((stage) => stage.items.map((item) => [item.key, item])))
+  const stageOf = (key) => stages.find((stage) => stage.items.some((item) => item.key === key)).key
+  assert.equal(stageOf('color_design'), 'art_visual')
+  assert.equal(stageOf('coloring'), 'animation')
+  assert.equal(stageOf('editing'), 'photography_editing')
+  assert.equal(stageOf('sound_mix'), 'sound_delivery')
+  assert.ok(ep01.get('coloring').deps.includes(ep01.get('color_design').id), '实例化后上色必须依赖本集色彩指定')
+  assert.ok(ep01.get('composite').deps.includes(ep01.get('background').id))
+  assert.ok(ep01.get('sound_mix').deps.includes(ep01.get('editing').id))
+
+  // 依赖门在运行时生效：色彩指定未达门槛前，上色即使可外包也签不出去。
+  const probeState = addTvOutsourceSuppliers(structuredClone(created.state))
+  const rejected = call('sign_outsourcing', {
+    state: probeState, work_id: 'work_map', item_id: ep01.get('coloring').id,
+    supplier_id: 'supplier_coloring', work_total: 1, mode: 'normal',
+  })
+  assert.equal(rejected.error.code, 'DEPENDENCY_UNMET', '上色应被新的色彩指定依赖挡住')
 })
 
 test('首周产出与独立手算逐项一致', () => {
@@ -2174,7 +2233,7 @@ test('M2 立项：承制模式消费企划、合同预算入账、项目按蓝�
   assert.equal(work.offer.id, 'offer_01')
   assert.equal(work.deadline_week, 52)
   assert.equal(work.episodes.length, 10)
-  assert.equal(work.common.items.length + work.episodes.reduce((sum, ep) => sum + ep.stages.reduce((n, st) => n + st.items.length, 0), 0), 125)
+  assert.equal(work.common.items.length + work.episodes.reduce((sum, ep) => sum + ep.stages.reduce((n, st) => n + st.items.length, 0), 0), 135)
   assert.equal(state.finance.balance, before + 170000000)
   assert.equal(state.finance.entries.length, 1)
   assert.equal(state.finance.entries[0].category, 'contract_received')
@@ -7186,14 +7245,14 @@ test('DEC-PROD-006：全部规格蓝图可实例化且总量与矩阵一致', ()
     short_large: { episodes: 8, total: 17200 },
     tv_standard: { episodes: 10, total: 25800 },
     tv_medium: { episodes: 12, total: 30000 },
-    ova_small_high_spec: { episodes: 1, total: 3377 },
-    ova_medium_high_spec: { episodes: 2, total: 6240 },
-    ova_large_high_spec: { episodes: 3, total: 9102 },
-    short_small_high_spec: { episodes: 4, total: 11498 },
-    short_medium_high_spec: { episodes: 6, total: 16473 },
-    short_large_high_spec: { episodes: 8, total: 21450 },
-    tv_high_spec: { episodes: 10, total: 32220 },
-    tv_medium_high_spec: { episodes: 12, total: 37428 },
+    ova_small_high_spec: { episodes: 1, total: 3390 },
+    ova_medium_high_spec: { episodes: 2, total: 6266 },
+    ova_large_high_spec: { episodes: 3, total: 9141 },
+    short_small_high_spec: { episodes: 4, total: 11546 },
+    short_medium_high_spec: { episodes: 6, total: 16545 },
+    short_large_high_spec: { episodes: 8, total: 21546 },
+    tv_high_spec: { episodes: 10, total: 32350 },
+    tv_medium_high_spec: { episodes: 12, total: 37584 },
   }
   for (const [id, expected] of Object.entries(matrix)) {
     const blueprint = JSON.parse(readFileSync(`docs/blueprints/${id}.blueprint.json`, 'utf8'))
@@ -7669,7 +7728,8 @@ const tvOutsourceSuppliers = [
   { key: 'key_animation', ability: 'original_art', points: 220 },
   { key: 'inbetween', ability: 'animation', points: 650 },
   { key: 'background', ability: 'original_art', points: 300 },
-  { key: 'coloring', ability: 'original_art', points: 230 },
+  { key: 'color_design', ability: 'original_art', points: 60 },
+  { key: 'coloring', ability: 'animation', points: 230 },
   { key: 'editing', ability: 'photography', points: 20 },
   { key: 'sound_control', ability: 'sound', points: 100 }
 ]
@@ -8052,30 +8112,30 @@ test('M2 出口：固定 seed 真实推进十二集 TV-medium 并贯通事件、
   assert.equal(first.diagnostics.delivered_gates, 12, detail)
   assert.equal(first.diagnostics.settlement_path, 'manual_delivery', detail)
   assert.equal(first.diagnostics.failed_contracts, 0, detail)
-  assert.equal(first.diagnostics.contracts, 68, detail)
-  assert.equal(first.diagnostics.delivered_contracts, 68, detail)
+  assert.equal(first.diagnostics.contracts, 79, detail)
+  assert.equal(first.diagnostics.delivered_contracts, 79, detail)
   // M5 成长与外包封顶重分配基线：总工作量不变，外包合同少 7 点。
-  assert.equal(first.diagnostics.contract_work_total, 16053, detail)
-  assert.equal(first.diagnostics.contract_work_done, 16053, detail)
-  assert.equal(first.diagnostics.inhousePoints, 13947, detail)
+  assert.equal(first.diagnostics.contract_work_total, 16333, detail)
+  assert.equal(first.diagnostics.contract_work_done, 16333, detail)
+  assert.equal(first.diagnostics.inhousePoints, 13667, detail)
   assert.equal(first.diagnostics.inhouseCorePoints, 11760, detail)
-  assert.equal(first.diagnostics.inhouseOutsourcePoints, 2187, detail)
-  assert.equal(first.diagnostics.outsourcePoints, 16053, detail)
-  assert.equal(first.diagnostics.outsourceSpend, 64212000, detail)
-  // M7_TEMP：事件目录 12→22 张后同 seed 的事件链重排，品质均值（纯诊断量）从 56 降到 41；
+  assert.equal(first.diagnostics.inhouseOutsourcePoints, 1907, detail)
+  assert.equal(first.diagnostics.outsourcePoints, 16333, detail)
+  assert.equal(first.diagnostics.outsourceSpend, 65332000, detail)
+  // M7_TEMP：事件目录 12→22 张后同 seed 的事件链重排，品质均值（纯诊断量）随之下移；
   // 决定档位的 quality_score / rating 与工期、合同、交付门槛逐项不变，均值待数值平衡后回收。
   assert.equal(first.diagnostics.quality_mean, 41, detail)
   assert.equal(first.diagnostics.quality_score, 61, detail)
   assert.equal(first.diagnostics.rating, 'C', detail)
   assert.equal(first.diagnostics.temporaryIds.length, 1, detail)
   assert.ok(first.diagnostics.events.length > 0, detail)
-  assert.equal(first.diagnostics.week, 49, detail)
-  assert.equal(first.diagnostics.weeks, 49, detail)
+  assert.equal(first.diagnostics.week, 48, detail)
+  assert.equal(first.diagnostics.weeks, 48, detail)
   assert.deepEqual(first.state.contracts, [])
   const record = first.state.archive.works[0]
   assert.equal(record.episodes.length, 12)
   assert.equal(record.start_week, 0)
-  assert.equal(record.end_week, 49)
+  assert.equal(record.end_week, 48)
   assert.equal(record.finance_summary.penalty, 28000000)
   assert.ok(first.state.company.reputation_log.some((entry) => entry.reason.includes('Q_min')))
   assert.ok(record.team.some((member) => first.diagnostics.temporaryIds.includes(member.id)))
@@ -8668,7 +8728,11 @@ test('WorkItem 主辅能力与 polish：蓝图实例化后写入七维字段且�
   }
   assert.equal(items.find((item) => item.key === 'character_design').secondary_ability, 'animation')
   assert.equal(items.find((item) => item.key === 'inbetween').secondary_ability, 'original_art')
-  assert.equal(items.find((item) => item.key === 'delivery_master').secondary_ability, 'sound')
+  // §3 基线：母版交付辅能力为摄影，音控与试片辅能力为演出；色彩指定协力为统筹、上色协力为原画
+  assert.equal(items.find((item) => item.key === 'delivery_master').secondary_ability, 'photography')
+  assert.equal(items.find((item) => item.key === 'sound_mix').secondary_ability, 'direction')
+  assert.equal(items.find((item) => item.key === 'color_design').secondary_ability, 'coordination')
+  assert.equal(items.find((item) => item.key === 'coloring').secondary_ability, 'original_art')
   assert.deepEqual(ok('validate_state', { state: created.state }), { valid: true })
 
   // secondary_ability = null 是合法值：无合理辅助能力的工序必须能显式声明为 null。
@@ -8893,7 +8957,7 @@ test('#171 下周安排预览：只读、与周结算同源并给出流转原因
   assert.equal(line.work_id, 'work_preview')
   assert.ok(line.assignments.length > 0, '在制项目应给出下周分派')
   assert.equal(line.synergy_permille, 0, '没有 Archive 履历时默契为 0')
-  const reasons = new Set(['首次投入', '转入本项目', '继续本职', '补位', '跨集同岗', '同阶段补位', '下游协力', '回补上游'])
+  const reasons = new Set(['人工指派', '首次投入', '转入本项目', '继续本职', '补位', '跨集同岗', '同阶段补位', '下游协力', '回补上游'])
   const priorities = new Set(['定向目标', '未达门槛', '阶段推进'])
   for (const item of line.assignments) {
     assert.ok(reasons.has(item.reason), `未知流转原因：${item.reason}`)
@@ -8995,6 +9059,236 @@ test('#171 产能缺口预览：沿用结算缺口口径、只读且不伪造外
   assert.ok(signed <= outsourcing.gap_total, `签约量 ${signed} 不应超过预览缺口 ${outsourcing.gap_total}`)
 })
 
+// ---- #171 §11.2/§11.3：工作项级人工指派、自动流转开关与玩家侧撤回命令（M0 §5 命令 26/27） ----
+
+function staffControlFixture(workId) {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('instantiate_work', { state, blueprint: tiny, work_id: workId, duration_weeks: 26 }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_dir', work_id: workId }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: workId }).state
+  return state
+}
+
+function unlockedItems(state, workId) {
+  const items = allItems(state, workId)
+  const delivered = (id) => {
+    const item = items.find((entry) => entry.id === id)
+    return Boolean(item && item.work_done >= item.work_total)
+  }
+  return items.filter((item) => item.work_done < item.work_total && item.deps.every(delivered))
+}
+
+test('#171 工作项级人工指派：压过自动流转默认顺序，只改计划态并与结算同源', () => {
+  const state = staffControlFixture('work_pin')
+  const baseline = ok('preview_next_week', { state }).works.find((entry) => entry.work_id === 'work_pin')
+  const autoRow = baseline.assignments.find((row) => row.staff_id === 'staff_ka')
+  assert.ok(autoRow, '自动流转应给在册员工排到工作')
+  assert.equal(autoRow.locked, false)
+  const alternative = unlockedItems(state, 'work_pin').find((item) => item.id !== autoRow.item_id)
+  assert.ok(alternative, '夹具需要第二个本周可分配的工作项')
+
+  const pinned = ok('assign_work_item', { state, staff_id: 'staff_ka', item_id: alternative.id })
+  assert.equal(pinned.work_id, 'work_pin')
+  assert.equal(pinned.item_key, alternative.key)
+  assert.equal(pinned.auto_flow, true, '指派回执必须回显当前自动流转开关')
+  const pinnedWork = pinned.state.works.find((entry) => entry.id === 'work_pin')
+  assert.deepEqual(pinnedWork.plan.item_locks, [{ staff_id: 'staff_ka', item_id: alternative.id }])
+  const target = findItem(pinned.state, 'work_pin', alternative.id)
+  assert.equal(target.work_done, 0, '指派只写计划态，不得提前推进工作量')
+  assert.deepEqual(target.contributors, [], '指派不得提前写入贡献者')
+
+  const line = ok('preview_next_week', { state: pinned.state }).works.find((entry) => entry.work_id === 'work_pin')
+  assert.equal(line.auto_flow, true)
+  assert.deepEqual(line.item_locks, [{ staff_id: 'staff_ka', item_id: alternative.id, item_key: alternative.key }])
+  const row = line.assignments.find((entry) => entry.staff_id === 'staff_ka')
+  assert.equal(row.item_id, alternative.id, '人工指派必须压过默认排序')
+  assert.equal(row.locked, true)
+  assert.equal(row.reason, '人工指派')
+
+  const advanced = ok('advance_week', { state: pinned.state })
+  const settled = advanced.report.works.find((entry) => entry.work_id === 'work_pin')
+  const points = settled.items.filter((item) => item.item_id === alternative.id)
+    .reduce((total, item) => total + item.points, 0)
+  assert.equal(points, row.points, '预览点数必须与实际结算一致')
+  assert.deepEqual(advanced.state.works.find((entry) => entry.id === 'work_pin').plan.item_locks,
+    [{ staff_id: 'staff_ka', item_id: alternative.id }], '指派锁是常驻计划，周结算不静默清除')
+  assert.deepEqual(ok('validate_state', { state: advanced.state }), { valid: true })
+})
+
+test('#171 关闭自动流转：只投人工指派的工作项，未指派员工本周闲置但工资照结', () => {
+  const base = staffControlFixture('work_manual')
+  const defaults = base.works.find((entry) => entry.id === 'work_manual').plan
+  // 顺手关掉自动外购，让「没有指派就没有社内产出」这条边界可单独观测。
+  const off = ok('set_work_plan', {
+    state: base, work_id: 'work_manual', plan: { auto_flow: false, outsourcing: 'none' }
+  }).state
+  const offWork = off.works.find((entry) => entry.id === 'work_manual')
+  assert.equal(offWork.plan.auto_flow, false)
+  assert.equal(offWork.plan.intensity, defaults.intensity, 'set_work_plan 是 patch，不得清空其余计划字段')
+  assert.equal(offWork.plan.focus, defaults.focus)
+  assert.equal(offWork.plan.overtime, defaults.overtime)
+  assert.deepEqual(offWork.plan.target, defaults.target)
+  assert.deepEqual(offWork.plan.item_locks, [], '关开关不得伪造指派锁')
+
+  const emptyLine = ok('preview_next_week', { state: off }).works.find((entry) => entry.work_id === 'work_manual')
+  assert.equal(emptyLine.auto_flow, false)
+  assert.deepEqual(emptyLine.assignments, [], '关闭自动流转且无指派时不得排到任何工作')
+
+  const idle = ok('advance_week', { state: off })
+  const idleWork = idle.report.works.find((entry) => entry.work_id === 'work_manual')
+  assert.ok(idleWork, '在制项目即使零投入也要出现在周回执里')
+  assert.equal(idleWork.total_points, 0, '未指派的员工本周不产出')
+  assert.deepEqual(idleWork.items, [])
+  assert.ok(idle.report.funds.costs.salary > 0, '本周闲置仍照结核心周薪')
+  assert.equal(idle.state.staff.filter((entry) => entry.assignment_work_id === 'work_manual').length, 2,
+    '关闭自动流转只影响本周投放，不得把员工踢出项目')
+
+  const first = unlockedItems(off, 'work_manual')[0]
+  assert.ok(first, '仍有本周可指派的工作项')
+  const locked = ok('assign_work_item', { state: off, staff_id: 'staff_ka', item_id: first.id }).state
+  const lockedLine = ok('preview_next_week', { state: locked }).works.find((entry) => entry.work_id === 'work_manual')
+  assert.equal(lockedLine.auto_flow, false)
+  assert.equal(lockedLine.assignments.length, 1, '关闭自动流转后只有被指派的那名员工投入')
+  assert.equal(lockedLine.assignments[0].staff_id, 'staff_ka')
+  assert.equal(lockedLine.assignments[0].item_id, first.id)
+  assert.equal(lockedLine.assignments[0].reason, '人工指派')
+  assert.ok(lockedLine.assignments[0].points > 0)
+})
+
+test('#171 assign_work_item 守卫：非法请求逐条拒绝且不携带状态，取消指派幂等且只留一条锁', () => {
+  const state = staffControlFixture('work_guard')
+  const open = unlockedItems(state, 'work_guard')
+  const target = open[0]
+  const idleMember = state.staff.find((entry) => entry.employment === 'core' && !entry.assignment_work_id)
+  assert.ok(idleMember, '夹具应有未归属项目的核心员工')
+  const blocked = allItems(state, 'work_guard')
+    .find((item) => item.deps.length > 0 && !open.some((entry) => entry.id === item.id))
+  assert.ok(blocked, '夹具应有依赖未交付的工作项')
+
+  const expectError = (payload, code, message) => {
+    const result = call('assign_work_item', { state, ...payload })
+    assert.equal(result.error?.code, code, `期望 ${code}：${JSON.stringify(result.error)}`)
+    assert.match(result.error.message, message)
+    assert.ok(!('state' in result), '失败信封不得携带状态')
+  }
+  expectError({ item_id: target.id, staff_id: 'staff_ghost' }, 'NOT_FOUND', /员工不存在/)
+  expectError({ staff_id: idleMember.id }, 'INVALID_INPUT', /item_id 必填/)
+  expectError({ staff_id: idleMember.id, item_id: target.id }, 'INVALID_PHASE', /尚未归属项目/)
+  expectError({ staff_id: 'staff_ka', item_id: '' }, 'INVALID_INPUT', /不能为空字符串/)
+  expectError({ staff_id: 'staff_ka', item_id: 42 }, 'INVALID_INPUT', /字符串或 null/)
+  expectError({ staff_id: 'staff_ka', item_id: 'work_other.common.series_comp' }, 'NOT_FOUND', /不属于该员工当前项目/)
+  expectError({ staff_id: 'staff_ka', item_id: blocked.id }, 'INVALID_PHASE', /尚不可分配/)
+
+  const done = structuredClone(state)
+  const doneItem = findItem(done, 'work_guard', target.id)
+  doneItem.work_done = doneItem.work_total
+  const completed = call('assign_work_item', { state: done, staff_id: 'staff_ka', item_id: target.id })
+  assert.equal(completed.error?.code, 'INVALID_PHASE')
+  assert.match(completed.error.message, /已完成/)
+
+  const second = open.find((item) => item.id !== target.id)
+  const relock = ok('assign_work_item', { state: ok('assign_work_item', {
+    state, staff_id: 'staff_ka', item_id: target.id
+  }).state, staff_id: 'staff_ka', item_id: second.id })
+  assert.deepEqual(relock.state.works.find((entry) => entry.id === 'work_guard').plan.item_locks,
+    [{ staff_id: 'staff_ka', item_id: second.id }], '每名员工同一项目只能留一条锁')
+
+  const cleared = ok('assign_work_item', { state: relock.state, staff_id: 'staff_ka', item_id: null })
+  assert.deepEqual(cleared.state.works.find((entry) => entry.id === 'work_guard').plan.item_locks, [])
+  assert.equal(cleared.item_id, null)
+  const again = ok('assign_work_item', { state: cleared.state, staff_id: 'staff_ka', item_id: null })
+  assert.deepEqual(again.state.works.find((entry) => entry.id === 'work_guard').plan.item_locks, [],
+    '取消指派必须幂等')
+})
+
+test('#171 玩家侧撤回命令：本周仍结算，周结算后进入公司空闲池且同一作品最多一次', () => {
+  const state = staffControlFixture('work_release_cmd')
+  const supervisorId = state.works.find((entry) => entry.id === 'work_release_cmd').supervisor_staff_id
+  assert.ok(supervisorId, '在制项目应有在任监督')
+  const idleMember = state.staff.find((entry) => entry.employment === 'core' && !entry.assignment_work_id)
+  assert.ok(idleMember, '夹具应有未归属项目的核心员工')
+  const member = (snapshot, id) => snapshot.staff.find((entry) => entry.id === id)
+
+  const busy = call('request_release', { state, staff_id: 'staff_ka' })
+  assert.equal(busy.error?.code, 'INVALID_PHASE', '本周仍能排到工作时不得撤回')
+  assert.match(busy.error.message, /仍有有效工作/)
+  assert.equal(call('request_release', { state, staff_id: supervisorId }).error?.code, 'INVALID_PHASE')
+  assert.match(call('request_release', { state, staff_id: supervisorId }).error.message, /在任监督/)
+  assert.match(call('request_release', { state, staff_id: idleMember.id }).error.message, /不在任何项目上/)
+  assert.equal(call('request_release', { state, staff_id: 'staff_ka', extra: 1 }).error?.code, 'INVALID_INPUT')
+
+  // 关掉自动流转让 staff_ka 本周真的排不到工作，才符合 §11.3 的撤回前提。
+  const quiet = ok('set_work_plan', { state, work_id: 'work_release_cmd', plan: { auto_flow: false } }).state
+  const released = ok('request_release', { state: quiet, staff_id: 'staff_ka' })
+  assert.equal(released.work_id, 'work_release_cmd')
+  assert.equal(released.release_after_week, quiet.company.week)
+  assert.ok(released.message.length > 0, '回执要给出玩家可读说明')
+  assert.equal(member(released.state, 'staff_ka').release_after_week, quiet.company.week)
+  assert.equal(member(released.state, 'staff_ka').assignment_work_id, 'work_release_cmd',
+    '§11.3：撤回登记当周不得提前清空归属')
+  assert.deepEqual(released.state.works.find((entry) => entry.id === 'work_release_cmd').released_staff_ids, [])
+  assert.match(call('request_release', { state: released.state, staff_id: 'staff_ka' }).error.message,
+    /已经登记撤回计划/)
+
+  const settled = ok('advance_week', { state: released.state })
+  assert.equal(member(settled.state, 'staff_ka').release_after_week, null, '撤回计划应在周末消费')
+  assert.equal(member(settled.state, 'staff_ka').assignment_work_id, null, '周结算后进入公司空闲池')
+  assert.deepEqual(settled.state.works.find((entry) => entry.id === 'work_release_cmd').released_staff_ids,
+    ['staff_ka'], '同一作品撤回上限要落到作品台账')
+  assert.ok(settled.report.funds.costs.salary > 0, '撤回当周仍照结工资')
+  assert.deepEqual(ok('validate_state', { state: settled.state }), { valid: true })
+
+  const rejoined = ok('assign_staff', { state: settled.state, staff_id: 'staff_ka', work_id: 'work_release_cmd' })
+  assert.equal(member(rejoined.state, 'staff_ka').assignment_work_id, 'work_release_cmd')
+  const secondWeek = ok('advance_week', { state: rejoined.state })
+  const rejected = call('request_release', { state: secondWeek.state, staff_id: 'staff_ka' })
+  assert.equal(rejected.error?.code, 'INVALID_PHASE')
+  assert.match(rejected.error.message, /已撤回过一次/, '重新加入同一作品不重置撤回次数')
+})
+
+test('#171 指派锁与撤回台账的存档边界：缺省补默认，畸形键 fail-closed', () => {
+  const state = staffControlFixture('work_legacy')
+  const locked = ok('assign_work_item', {
+    state, staff_id: 'staff_ka', item_id: unlockedItems(state, 'work_legacy')[0].id
+  }).state
+
+  const legacy = structuredClone(locked)
+  delete legacy.works[0].plan.auto_flow
+  delete legacy.works[0].plan.item_locks
+  delete legacy.works[0].released_staff_ids
+  assert.deepEqual(ok('validate_state', { state: legacy }), { valid: true }, '旧 v4 存档缺省必须仍可读')
+  const restored = ok('advance_week', { state: legacy })
+  assert.equal(restored.state.works[0].plan.auto_flow, true, '缺省按自动流转开启解释')
+  assert.deepEqual(restored.state.works[0].plan.item_locks, [])
+  assert.deepEqual(restored.state.works[0].released_staff_ids, [])
+  const legacyLine = ok('preview_next_week', { state: restored.state }).works
+    .find((entry) => entry.work_id === 'work_legacy')
+  assert.ok(legacyLine.assignments.length > 0, '缺省存档的自动流转仍要排到工作')
+
+  const expectStateRejected = (mutate, message) => {
+    const broken = structuredClone(locked)
+    mutate(broken)
+    const result = call('validate_state', { state: broken })
+    assert.equal(result.error?.code, 'INVALID_STATE', `期望拒绝：${JSON.stringify(result)}`)
+    assert.match(result.error.message, message)
+  }
+  expectStateRejected((draft) => { draft.works[0].plan.item_locks = [
+    { staff_id: 'staff_ka', item_id: 'work_legacy.common.series_comp' },
+    { staff_id: 'staff_ka', item_id: 'work_legacy.common.series_comp' }
+  ] }, /同一员工不能有两条人工指派/)
+  expectStateRejected((draft) => { draft.works[0].plan.item_locks = [{ staff_id: '', item_id: 'x' }] },
+    /不能有空 id/)
+  expectStateRejected((draft) => { draft.works[0].plan.item_locks = [
+    { staff_id: 'staff_ghost', item_id: 'work_legacy.common.series_comp' }] }, /指向不存在的员工/)
+  expectStateRejected((draft) => { draft.works[0].plan.item_locks = [
+    { staff_id: 'staff_ka', item_id: 'work_other.common.series_comp' }] }, /非本项目工作项/)
+  expectStateRejected((draft) => { draft.works[0].released_staff_ids = [''] }, /released_staff_ids 不能为空 id/)
+  assert.equal(call('set_work_plan', { state, work_id: 'work_legacy', plan: { auto_flow: 'no' } }).error?.code,
+    'INVALID_INPUT')
+  assert.equal(call('set_work_plan', { state, work_id: 'work_legacy', plan: { auto_flow: 1 } }).error?.code,
+    'INVALID_INPUT')
+})
+
 test('#182 高规格 TV 蓝图：工作量上浮、关键项内制、可实例化且可推进', () => {
   const std = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
   const high = JSON.parse(readFileSync('docs/blueprints/tv_high_spec.blueprint.json', 'utf8'))
@@ -9018,7 +9312,7 @@ test('#182 高规格 TV 蓝图：工作量上浮、关键项内制、可实例�
     ...work.common.items,
     ...work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items)),
   ]
-  assert.equal(workItems.length, 5 + 12 * std.episode_count, '公共 5 项 + 单集 12 项 × 集数')
+  assert.equal(workItems.length, 5 + std.episode.length * std.episode_count, '公共 5 项 + 单集工序项 × 集数')
   assert.equal(workItems.find((item) => item.key === 'key_animation').outsourceable, false)
   assert.equal(workItems.find((item) => item.key === 'background').outsourceable, false)
   assert.deepEqual(ok('validate_state', { state: created.state }), { valid: true })
@@ -9373,3 +9667,144 @@ test('#52 多项目 fixture：真实 WASM 复现 v4_multi_project_cases', () => 
     mpExpect(entry, state, ctx, runs)
   }
 })
+
+// ---- DEC-Q10-001 整集协力打包 package_episode ----
+{
+  const PKG_STAGE_ORDER = ['content_design', 'storyboard_key_animation', 'animation', 'art_visual', 'photography_editing', 'sound_delivery']
+  const pkgSupplier = (specialties, capacityPerWeek) => ({
+    id: 'supplier_pkg', name: '综合协力大厂', specialties, capacity_per_week: capacityPerWeek,
+    quality: 70, speed: 60, price_per_unit: 40, reliability: 80, unlocked_week: 0,
+  })
+  const pkgTargets = (episode) => {
+    const out = []
+    episode.stages.forEach((st, i) => {
+      if (i >= 1 && i < PKG_STAGE_ORDER.length - 1) {
+        for (const it of st.items) if (it.outsourceable && !it.is_gate && it.work_done < it.work_total) out.push({ id: it.id, ability: it.ability })
+      }
+    })
+    return out
+  }
+  // 交付所有非目标项，确保批次外依赖已满足；目标项保持未开工。
+  const pkgDeliverNonTargets = (work, targetSet) => {
+    for (const it of work.common.items) if (!targetSet.has(it.id)) it.work_done = it.work_total
+    for (const ep of work.episodes) for (const st of ep.stages) for (const it of st.items) if (!targetSet.has(it.id)) it.work_done = it.work_total
+  }
+  const pkgBase = (specialties, capacityPerWeek = 5000) => {
+    const state = twoProjectsNearDeadline()
+    state.contracts = []
+    const work = state.works[0]
+    const episode = work.episodes[0]
+    const targets = pkgTargets(episode)
+    const abilities = [...new Set(targets.map((t) => t.ability))]
+    pkgDeliverNonTargets(work, new Set(targets.map((t) => t.id)))
+    state.suppliers = [pkgSupplier(specialties ?? abilities, capacityPerWeek)]
+    return { state, workId: work.id, episodeId: episode.id, targets, abilities }
+  }
+
+  test('package_episode：整集原子签约全部第 2–5 阶段可外包项，单价为逐项 normal 的 1200‰', () => {
+    const { state, workId, episodeId, targets } = pkgBase()
+    assert.ok(targets.length >= 1, 'fixture 应含可外包工作项')
+    const res = ok('package_episode', { state, work_id: workId, episode_id: episodeId, supplier_id: 'supplier_pkg' })
+    assert.equal(res.episode_id, episodeId)
+    assert.equal(res.item_count, targets.length)
+    assert.equal(res.contracts.length, targets.length)
+    assert.ok(res.fee_total > 0)
+    const signed = res.state.contracts
+    assert.equal(signed.length, targets.length)
+    for (const c of signed) {
+      assert.equal(c.mode, 'normal')
+      assert.equal(c.status, 'active')
+      const expected = Math.floor(Math.floor(c.work_total * 40) * 1200 / 1000)
+      assert.equal(c.fee_total, expected, `合同 ${c.item_id} 应为 normal 单价的 1200‰`)
+    }
+    assert.equal(res.fee_total, signed.reduce((sum, c) => sum + c.fee_total, 0))
+    assert.ok(signed.reduce((sum, c) => sum + c.weekly_cap, 0) <= 5000, '共享池不超卖')
+    const signedIds = new Set(signed.map((c) => c.item_id))
+    for (const t of targets) assert.ok(signedIds.has(t.id))
+  })
+
+  test('package_episode：供应商专业不能覆盖全部所需工种时整体拒绝，不留任何合同', () => {
+    const probe = pkgBase()
+    const narrow = probe.abilities.slice(0, Math.max(0, probe.abilities.length - 1))
+    const { state, workId, episodeId } = pkgBase(narrow.length ? narrow : ['coordination'])
+    const before = JSON.stringify(state.contracts)
+    const res = call('package_episode', { state, work_id: workId, episode_id: episodeId, supplier_id: 'supplier_pkg' })
+    assert.equal(res.error?.code, 'INVALID_INPUT', `期望 INVALID_INPUT，实为 ${JSON.stringify(res).slice(0, 160)}`)
+    assert.match(res.error.message, /工种|专业/)
+    assert.ok(!('state' in res), '失败回执不返回新 state')
+    assert.equal(JSON.stringify(state.contracts), before)
+  })
+
+  test('package_episode：供应商周产能门槛 40，不足则拒绝', () => {
+    const { state, workId, episodeId } = pkgBase(undefined, 20)
+    const res = call('package_episode', { state, work_id: workId, episode_id: episodeId, supplier_id: 'supplier_pkg' })
+    assert.equal(res.error?.code, 'INVALID_INPUT')
+    assert.match(res.error.message, /产能/)
+  })
+
+  test('package_episode：未知供应商/未知单集分别返回 NOT_FOUND', () => {
+    const { state, workId, episodeId } = pkgBase()
+    const badSupplier = call('package_episode', { state, work_id: workId, episode_id: episodeId, supplier_id: 'nope' })
+    assert.equal(badSupplier.error?.code, 'NOT_FOUND')
+    const badEpisode = call('package_episode', { state, work_id: workId, episode_id: 'nope_ep', supplier_id: 'supplier_pkg' })
+    assert.equal(badEpisode.error?.code, 'NOT_FOUND')
+  })
+
+  // DEC-Q10-001：单集第 2–5 阶段可外包项的实际外包覆盖率写入归档；达 700‰ ⇒ 该集封顶 B。
+  const forceExternal = (work, permille) => {
+    let elig = 0
+    let ext = 0
+    for (const ep of work.episodes) {
+      for (let s = 1; s + 1 < ep.stages.length; ++s) {
+        for (const it of ep.stages[s].items) {
+          if (!it.outsourceable) continue
+          const e = Math.floor(it.work_total * permille / 1000)
+          it.external_points = e
+          it.in_house_points = it.work_total - e
+          it.external_min_quality = 70
+          it.external_quality_milli_sum = e * 70000
+          elig += it.work_total
+          ext += e
+        }
+      }
+    }
+    return { elig, ext }
+  }
+
+  test('归档标注：单集外包覆盖 ≥700‰ 记录 external_coverage_permille 且 grade_cap=B', () => {
+    const state = m4Fixture()
+    keepChannels(state, [])
+    completeWork(state, 'work_01', 80)
+    const { elig, ext } = forceExternal(state.works[0], 1000)
+    assert.ok(elig > 0 && ext === elig, 'fixture 应含第 2–5 阶段可外包项且全覆盖')
+    const record = ok('deliver_work', { state, work_id: 'work_01' }).state.archive.works[0]
+    const capped = record.episodes.filter((e) => 'grade_cap' in e)
+    assert.ok(capped.length >= 1, '全覆盖单集应产生 grade_cap')
+    for (const ep of capped) {
+      assert.equal(ep.grade_cap, 'B')
+      assert.ok(ep.external_coverage_permille >= 700 && ep.external_coverage_permille <= 1000)
+    }
+  })
+
+  test('归档标注：未外包单集仅 {id, quality}，低于阈值的覆盖只记 permille 不封顶', () => {
+    const clean = m4Fixture()
+    keepChannels(clean, [])
+    completeWork(clean, 'work_01', 80)
+    const cleanRecord = ok('deliver_work', { state: clean, work_id: 'work_01' }).state.archive.works[0]
+    for (const ep of cleanRecord.episodes) {
+      assert.deepEqual(Object.keys(ep).sort(), ['id', 'quality'], '未外包单集不得出现外包标注字段')
+    }
+    const partial = m4Fixture()
+    keepChannels(partial, [])
+    completeWork(partial, 'work_01', 80)
+    const { elig } = forceExternal(partial.works[0], 500)
+    assert.ok(elig > 0)
+    const partialRecord = ok('deliver_work', { state: partial, work_id: 'work_01' }).state.archive.works[0]
+    const marked = partialRecord.episodes.filter((e) => 'external_coverage_permille' in e)
+    assert.ok(marked.length >= 1, '500‰ 覆盖应记录 external_coverage_permille')
+    for (const ep of marked) {
+      assert.equal(ep.external_coverage_permille, 500)
+      assert.equal('grade_cap' in ep, false, '500‰ < 700‰ 不得封顶 B')
+    }
+  })
+}

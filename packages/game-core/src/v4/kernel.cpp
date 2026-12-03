@@ -358,15 +358,40 @@ std::vector<ItemAssignment> allocate(const Project& work, const std::vector<cons
     std::map<std::string, int> remaining;
     for (const auto& candidate : candidates) remaining[candidate.item_id] = candidate.remaining;
 
+    // §11.2 人工指派锁：员工 id -> 工作项 id。INV-01 保证同一员工至多一条，且指向本项目工作项。
+    std::map<std::string, std::string> locks;
+    for (const auto& lock : work.plan.item_locks) locks[lock.staff_id] = lock.item_id;
+
     for (const Staff* member : ordered) {
+        const auto locked = locks.find(member->id);
+        std::size_t locked_index = candidates.size();
+        if (locked != locks.end()) {
+            for (std::size_t i = 0; i < candidates.size(); ++i) {
+                if (candidates[i].item_id == locked->second) {
+                    locked_index = i;
+                    break;
+                }
+            }
+        }
+        // 关闭自动流转后只投被指派的工作项；指派项已完结或不再可分配时该员工本周闲置（工资照计提）。
+        std::vector<std::size_t> order;
+        if (!work.plan.auto_flow) {
+            if (locked_index < candidates.size()) order.push_back(locked_index);
+        } else {
+            if (locked_index < candidates.size()) order.push_back(locked_index);
+            for (std::size_t i = 0; i < candidates.size(); ++i) {
+                if (i != locked_index) order.push_back(i);
+            }
+        }
         // 保留既有周预算与稳定顺序；每项投入再受该工序 S_eff 周产能上限约束。
         int budget = points_from_capacity(capacity_permille(*member, staff_specialty(*member)));
         budget = budget * team_permille / 1000;
         if (work.supervisor_staff_id && *work.supervisor_staff_id == member->id) {
             budget = budget / 2;
         }
-        for (const auto& candidate : candidates) {
+        for (const std::size_t index : order) {
             if (budget <= 0) break;
+            const ItemCandidate& candidate = candidates[index];
             const int available = remaining[candidate.item_id];
             if (available <= 0) continue;
             // 周上限按工作项主辅能力计算，与 apply_production 的有效能力口径一致。

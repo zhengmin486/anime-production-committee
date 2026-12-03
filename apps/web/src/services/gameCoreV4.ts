@@ -10,6 +10,8 @@ export const V4_CORE_METHODS = [
   'start_work',
   'set_work_plan',
   'assign_staff',
+  'assign_work_item',
+  'request_release',
   'hire_core',
   'hire_temporary',
   'sign_outsourcing',

@@ -1,9 +1,9 @@
 ---
-title: "当前进度与方向（2026-12-03）"
+title: "当前进度与方向（2026-12-04）"
 kind: status
 status: active
 owner: project
-updated: 2026-12-03
+updated: 2026-12-04
 canonical_for: project-progress
 supersedes: []
 superseded_by: []
@@ -31,6 +31,19 @@ superseded_by: []
 - **M7 已恢复推进**：立即开展公开版本基线审计、#63/#64 统一生产与经济模型校验、模拟场景准备和 M7_TEMP 参数盘点；在真实 Runtime/Oracle 输入一致后推进单线、轻资产多开、全社内多开三条 520 周路径比较与全局平衡。
 - M7 继续覆盖策略支配性、随机体验、每周操作负担、长期成长和终局差异；模拟、自动化回归与人工试玩共同构成验收证据。不得用旧估算或 Mock 冒充真实经营结果，也不得暗改 DECISION_LOG / M0 已确认规则。
 - M3 的 520 周压力测试证明长跑稳定性与状态不变量；M7 的 520 周模拟验证经营策略、经济和成长节奏，两者不可互相替代。限时资金危机周仍为独立未来候选，不因 M7 恢复自动纳入。
+
+## 工作项级人工指派、自动流转开关与玩家侧撤回（issue #171，2026-12-04）
+
+- 按员工系统设计基线 §11.2/§11.3 补齐此前唯一登记的运行时缺口：新增 M0 §5 命令 26 `assign_work_item(staff_id, item_id|null)` 与命令 27 `request_release(staff_id)`，命令面由 25 条增至 27 条（编号锚点 `view_event=22 / lock_offer=23 / upgrade_facility_expansion=24` 不变，新命令追加在末尾以免重排既有行）。
+- 新增字段：`works[].plan.auto_flow: bool`（缺省 `true`）、`works[].plan.item_locks[]: {staff_id, item_id}`、`works[].released_staff_ids: string[]`。三者都只在读取缺省时补默认（沿用 `plan` 既有缺省口径），类型不符直接拒绝。
+- 优先级实现口径：`auto_flow=true` 时指派锁把该工作项提到这名员工候选序列最前，溢出产能仍按 §11.1 默认顺序投放；`auto_flow=false` 时只投被指派的工作项，未指派员工本周闲置但周薪照结。预览与结算共用 `kernel::allocate`，不存在两套排序。
+- 锁的一致性：跨项目调动、解雇、项目中止与撤回结算都会清除该员工的锁；INV-01 拒绝空 id、同一员工两条锁、幽灵员工与跨项目工作项。
+- 撤回按 §11.3 只做「登记」：命令当周仅写 `release_after_week`，产能/成长/工资仍按原归属结算，周末结算清空归属并写入 `works[].released_staff_ids`；在任监督、临时员工、未归属、本周仍有有效工作、同作品已撤回过均拒绝。
+- 前端工作台：制作中项目的员工行新增工作项下拉（含「自动流转」即清除指派）与「申请撤回」按钮，计划行新增「自动流转」开关；关闭后给出「未指派员工本周闲置但工资照发」的说明，下周预览同步显示指派人数与锁状态。
+- 仍未实现，不得对外宣称完成：专项打磨与下游协力对撤回判定的完整影响、监督替补交接流程、§11.1 流转优先级权重与各类产能/成长数值——数值继续标 `[M7_TEMP]`，留待 M7 标定。
+- 验证（合并 main 后的最终计数）：原生 C++ 用例新增 7 条，`npm run test:native` 141/141 通过；用 `.tools/emsdk` 的真实 em++ 构建 v4 WASM 后，`npm run test:v4` 335/335 通过（含本批 5 条新用例）、`npm run audit:v4` 通过（80 形状 / 27 命令 / 29 条可观测成功回执 / M7 场景命令 10 条 / 26 条不变式有断言，命令编号断言含 `assign_work_item=26 / request_release=27`）；`npm run typecheck` 无错、`npm run test:unit` 434/434（`V4Workbench.test.tsx` 31 条，新增指派下拉、自动流转开关与撤回状态 3 条界面用例）、`npm run check:docs` 通过。
+- 界面实机验证（Edge headless + `build:v4 web` 真实 WASM 包）：委员会立项后 4 名在册员工均出现「工作项指派」下拉与「申请撤回」按钮；关闭自动流转后预览面板标注「人工指派 N 人 · 自动流转已关闭…」，指派后预览表把该员工的流转原因显示为「人工指派」；对未指派员工点撤回出现「已登记撤回」，存档回读 `plan.auto_flow=false`、`item_locks=[staff_ka → work_01.common.series_composition]`、`staff_anim.release_after_week=0`；推进一周后 `released_staff_ids=["staff_anim"]`、该员工回到公司空闲且指派保留，控制台无报错。
+- 本批发现两处与 #171 无关的既有缺陷，未在此批修改：① `npm run test:browser:v4` 的「委员会＋承制双项目…」用例在 `assign_staff` 处命中「监督关键岗位锁定：无合格替补」，在基线 `abf8c6c` 同样失败（该套件不在 CI）；② 核心 `INSUFFICIENT_FUNDS` 错误体带额外 `gap` 字段，而前端 `isV4CommandErrorResponse` 只接受 `{code,message}`，导致资金不足被界面报成「C++ 返回的经营数据不符合 v4 契约。」。
 
 ## 企划市场矩阵驱动生成（issue #6，2026-12-03）
 
@@ -76,7 +89,7 @@ superseded_by: []
 - 新增只读查询 `preview_next_week(state)`：核心用与周结算阶段 5 **同一套** `order_candidates` + `allocate` 预演下一周「员工 → 工作项」投入，返回点数、流转原因与排序档位；不修改状态、不消耗随机数、不进入 M0 §5 玩家命令面。
 - 流转原因限定为：继续本职 / 跨集同岗 / 同阶段补位 / 下游协力 / 回补上游 / 转入本项目 / 首次投入 / 补位；排序档位为：定向目标 / 未达门槛 / 阶段推进。界面在同一处标注「按当前进度预演，实际以周结算为准」，预测值与结算值分开。
 - 工作台「制作与外包」的项目面板新增「下周安排预览」：展示员工、工作项、预计点数、流转原因与排序档位，并提供「重算」。
-- 仍不实现「关闭自动流转」开关：当前没有工作项级人工指派命令，单独加开关会产生无意义指派状态；玩家可通过人员归属、取向、加班与外包方针覆盖结果。该缺口按 DEC-STAFF-013 留待专项裁决。
+- 本节当时未实现「关闭自动流转」开关（缺少工作项级人工指派命令，单独加开关会产生无意义指派状态）；该缺口已在 2026-12-04 按员工系统设计基线 §11.2/§11.3 的裁决范围补齐，见上文「工作项级人工指派、自动流转开关与玩家侧撤回（issue #171，2026-12-04）」。
 - 验证：`npm run typecheck` 通过；`V4Workbench.test.tsx` 27/27（新增预览面板用例）；契约用例新增 2 条（只读且与结算同源、跨集同岗原因），由 `v4 contract tests (WASM)` 执行。
 
 ## 原生 C++ 测试夹具修正与 CI 接入（2026-12-03）
@@ -179,7 +192,7 @@ superseded_by: []
 | M2.5 | 财务失败路径：刚性支出预检、原子回滚与破产终局 | **已完成并验收，代码已合并；不包含未来危机周机制** |
 | M3 | 多项目经营、企划槽、供应商及 520 周压力验证 | **线上已合入、本地证据齐**：PR #152 已并入 main；双项目争抢、顺序无关、共享供应商、520 周不变量与真实浏览器闭环通过，Issue #7/#52 仍待负责人验收 |
 | M4 | 委员会、投资、渠道、合作关系与分成 | 进行中；商业结算主链路、Partner/Committee 强契约、INV-13、中止沉没核销与顺序无关哈希已落地，待里程碑验收 |
-| M5 | 成长、声望、系列、排名和结局 | **进行中**：PR #190 已集成员工七维 Runtime/TS、招聘、主辅能力、监督转任、Archive 七维快照与成长反馈；员工系统阶段四仍待严格 Schema/INV-31 增量、专项打磨、自动流转/撤回、监督质量/团队协作验收及长期路径回归。设施效果、办公场地扩容经济、完整声望校准、系列玩法/继承、排名、竞争公司结算与终局模型标定仍未完成 |
+| M5 | 成长、声望、系列、排名和结局 | **进行中**：PR #190 已集成员工七维 Runtime/TS、招聘、主辅能力、监督转任、Archive 七维快照与成长反馈；员工系统阶段四仍待严格 Schema/INV-31 增量、专项打磨、自动流转优先级的数值标定与撤回在打磨场景下的验收、监督质量/团队协作验收及长期路径回归（工作项级人工指派、自动流转开关与 `request_release` 命令已于 2026-12-04 进入 Runtime）。设施效果、办公场地扩容经济、完整声望校准、系列玩法/继承、排名、竞争公司结算与终局模型标定仍未完成 |
 | M6 | V4 默认入口、旧 V3 隔离与前端全链路验收 | 默认入口已切至 V4，旧 V3 仅显式隔离；主流程、稳定性与完整阶段出口仍需持续修复与验收 |
 | M7 | 平衡、策略、随机性、操作负担与终局验收 | **已恢复推进：基线审计、#63/#64 模型校验、520 周多路径模拟准备；完整平衡与体验验收尚未完成** |
 
@@ -242,8 +255,8 @@ superseded_by: []
 - 旧六维实现中的主责 100% / 协力 60%、`direction/management` 监督经验口径已被 DEC-STAFF-011 覆盖，不再作为当前规则。新主辅经验倍率、旁支随机经验预算、成长速度、潜力突破与人才分布仍由 M7 模拟标定；不得把旧倍率写成最终值。
 - PR #194 相对 #190 合并后的 main 仍有真实净增量，不应简单按“重复 PR”丢弃：包括 Staff/WorkItem 严格 Schema 与 INV-31、`polish_work_done/polish_weeks` 字段及蓝图校验、C++/TS 契约和招聘/质量 Oracle 七维口径同步。该分支当前落后 main 83 个提交，仍为 Draft；须先提取/重放净增量并逐项审查。其招聘签约费 6/7 归一化属于 `[M7_TEMP]` 参数变更，不能随 Schema 修复自动接受。
 - `forced_rest` 仍是独立实现缺口：红灯触发后的离散休养状态转换尚未接入 Runtime；疲劳/士气不作为连续产能或质量乘数。不得将其与七维 Schema 已合入混写为完成。
-- 专项打磨的完整生产/质量结算行为、自动流转/撤回体验、监督质量及团队协作的端到端验收，以及代表性长期经营路径回归仍未完成；PR #194 当前只包含打磨字段/Schema 与蓝图校验，不代表打磨玩法已实现。
-- #171 撤回（`release_after_week`）边界验收已补契约用例：临时员工、非当前周、未归属项目、在任监督四类非法状态均被 `validate_state` 拒绝；撤回当周的产能与结算和非撤回基线一致，周结算后才清空归属并在下一周可重新分配。自动流转优先级、下一周计划预览与玩家侧撤回命令仍未实现，`release_after_week` 目前只表达已确认的周末计划，不能宣称运行时已支持完整撤回体验。
+- 专项打磨的完整生产/质量结算行为、监督质量及团队协作的端到端验收，以及代表性长期经营路径回归仍未完成；PR #194 当前只包含打磨字段/Schema 与蓝图校验，不代表打磨玩法已实现。（自动流转开关与工作项级人工指派、玩家侧撤回命令已于 2026-12-04 落地，见对应章节；打磨场景下的撤回判定仍未实现。）
+- #171 撤回（`release_after_week`）边界验收已补契约用例：临时员工、非当前周、未归属项目、在任监督四类非法状态均被 `validate_state` 拒绝；撤回当周的产能与结算和非撤回基线一致，周结算后才清空归属并在下一周可重新分配。本节记录时下一周计划预览、自动流转优先级与玩家侧撤回命令尚未实现；三者已分别在 2026-12-03、2026-12-04 落地，但撤回对专项打磨与下游协力的完整判定仍未实现，不能据此宣称运行时已支持基线 §11 全部体验。
 - 本节记录集成状态，不代表 M5 或 M7 全局平衡验收完成。
 
 ## M5 公司终局候选子集实施状态（2026-11-28）
@@ -359,3 +372,17 @@ superseded_by: []
   - `tv_small`（工期 52/53 周）：4–5 人编制两档都超期（普通 732‰/792‰、高规格 440‰/605‰），高规格扣罚 13,260 万 vs 普通 9,180 万——TV-小 本就不该由开局编制承接，生成侧同样被产能门挡住。
   - 结论倾向：`×1.30` 预算足以覆盖加厚后的内制成本并提高利润，前提是排产窗口够用；`Q_min +5` 会把"质量刚好过线"的普通方案变成扣分方案，是当前的主要风险项。出现率实测（week 7、seeds 1–40×4 槽，本批 MC-35 与不变式用例钉住）：4 工位 0、8 工位 5.0%、12 工位 10.6%、16 工位 11.8%、20 工位 13.7%、24 工位 15.0%（=参数上限）。
 - 本批验证：`npm run validate:blueprint` 19/19、`npm run test:market` 35/35、`npm run validate:market` 35/35、`npm run test:v4`（真实 WASM）319/319、`npm run test:native` 129/129、`npm run derive:high-spec-blueprints -- --check` 无差异、`npm run audit:v4` 与 `npm run check:docs` 通过。
+
+## Issue #182：六阶段工序映射修正与色彩指定拆分（2026-12-04，本批）
+
+- 依据 [STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02](../canon/STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) §3 的主辅映射基线修正蓝图里的三处阶段错位：`coloring` 原挂 art_visual 且主能力写作 `original_art`、`editing` 原挂 sound_delivery、`sound_mix` 原挂 photography_editing。
+- 拆出独立的「色彩指定」：从 `coloring` 的 230 点与 50‰ 权重里拆 20%，得到单集 `color_design`（46 点 / 10‰，stage=art_visual，主 `original_art`、协力 `coordination`、核心审美工序，依赖公共角色设计与美术设定）与剩余 `coloring`（184 点 / 40‰，stage=animation，主 `animation`、协力 `original_art`，依赖 `inbetween` 与 `color_design`）。
+- 工作项显示名随拆分收窄：`coloring` 由「上色与色彩指定外包」改为「上色外包」，避免色彩指定独立成项后名称仍捆绑两项工序。`composite` 改为同时依赖 `coloring` 与 `background`；`editing` 移入 photography_editing；`sound_mix` 移入 sound_delivery 并依赖 `editing` 与 `common:music`；`delivery_master` 仍是唯一门槛项。
+- 锚点全部守住：单集 2,100 点、不可外包 580 点、可外包 1,520 点、单集质量权重 800‰、实例化总量 25,800（TV-小）与 30,000（TV-中）不变；单集工作项由 12 增至 13，实例化工作项由 125/149 增至 135/161，单集关键路径由 1,780 点变为 1,754 点。`color_design` 特意保持可外包，否则会抬高 DEC-PROD-006 的不可外包总量锚点。
+- 派生链按新结构重生成并复现：`derive-scale-blueprints`（OVA/短篇六份）、`derive-remaining-blueprints`（TV-大/剧场版三份）、`derive-high-spec-blueprints`（八份变体）三份脚本 `--check` 均无差异，蓝图目录重新打包为 19 份。高规格变体因 `color_design` 进入核心审美 ×1.4 而总量刷新（如 `ova_small_high_spec` 3,377→3,390、`tv_high_spec` 32,220→32,350、`tv_medium_high_spec` 37,428→37,584），不可外包总量不变。
+- 顺带修掉一条既有派生漂移：`derive-remaining-blueprints.mjs` 的剧场版 `core` 原为 0，会把内制六项清零并被校验器拒绝，磁盘上的两份剧场版文件因此与脚本输出不一致；现改为内容侧定稿的 1,243 / 2,320 点，脚本与文件自洽，`--check` 通过。
+- 受影响断言与基线同步：`docs/fixtures/market_cases.json` MC-28/30/31/32 的高规格 `total_work` 刷新；`content/templates/project_templates.json` 16 套高规格模板的 `episode_total`/`total_work` 随蓝图刷新（只跟随原由旧蓝图派生的字段，OVA-中 `public_work=2800` 这类刻意的矩阵原值不动）；原生 `V4HighSpec` 用例的 `total_work` 3410→3423；新增 `#182 六阶段工序映射…` WASM 用例，逐字段核阶段、主辅能力、依赖与锚点，并断言运行时 `sign_outsourcing` 在新依赖下返回 `DEPENDENCY_UNMET`。
+- M2 出口 `tv_medium` 固定 seed 基线随工序结构刷新：工期 49→48 周、外包合同 68→79 张（每集多一张色彩指定）、外包工作量 16,053→16,333、内制 13,947→13,667、外包支出 6,421.2 万→6,533.2 万日元；核心完成量 11,760、可外包完成量 18,240、质量 61 / 评级 C 与扣罚 2,800 万不变。
+- 口径裁决依据（非待裁决项）：`DECISION_LOG` 的 v0.5 样例表写「阶段5｜上色 / 色彩指定｜`drawing`」，但该条 DEC-STAFF-008 的状态行已声明「历史六维公式与能力映射由 DEC-STAFF-011 覆盖」，而 DEC-STAFF-011 规定「七维工作项映射以员工系统正式设计基线 §3 为准」，并明确旧 `management/postproduction/drawing` 字段作废。因此本批直接按 §3 落地；已在 DEC-STAFF-008 的表格上方补一句口径提示，说明该表仅存作历史样例，不再作为当前映射依据（未改动任何规则数值）。
+- 主辅能力字段同批按 §3 收口（原为两处残余偏差）：`delivery_master.secondary_ability` 由 `sound` 改为 `photography`，`sound_mix.secondary_ability` 由 `coordination` 改为 `direction`；17 份派生蓝图随之重生成并保持 `--check` 无差异。`WorkItem 主辅能力与 polish` 用例的旧钉值（`delivery_master` = `sound`）同步改为 §3 口径，并补钉 `color_design`/`coloring`/`sound_mix`/`delivery_master` 四项辅能力。固定 seed 的 M2 v0.5 与 M2 出口基线在该字段调整后逐项复核，未发生变化（辅能力只影响经验倾向与质量贡献的分配路径，本轮样本上聚合结果相同）。
+- 本批验证：`npm run validate:blueprint` 19/19、三份派生脚本 `--check` 差异 0、`npm run validate:market` 35/35、`npm run test:market` 35/35、`npm run test:v4`（真实 WASM）326/326、`npm run test:native` 130/130、`npm run audit:v4`、`npm run check:docs`、`npm run validate:content-assets` 与 `npm run test:content-assets` 全绿。

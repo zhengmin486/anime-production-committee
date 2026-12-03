@@ -45,6 +45,7 @@ ALLOWED_DOC_DIRS = {
     "archive",
     "reference",
     "fixtures",
+    "content-submissions",
     "blueprints",
     "evidence",
 }
@@ -214,3 +215,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

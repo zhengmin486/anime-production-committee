@@ -1,3 +1,13 @@
+---
+title: "《动画制作委员会》全新原创内容扩展包（人物 / 事件 / 企划）"
+kind: content-submission
+status: draft
+owner: project
+updated: 2026-12-04
+canonical_for: []
+supersedes: []
+superseded_by: []
+---
 # 《动画制作委员会》全新原创内容扩展包（人物 / 事件 / 企划）
 
 > 本文件为纯原创文字设定集，未改动任何仓库既有资产；所有人物、事件与企划均参考现实动画制作现场逻辑并做充分原创化处理，可直接用于后续人物卡、事件卡与企划卡的 JSON 落地。

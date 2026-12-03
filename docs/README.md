@@ -51,6 +51,7 @@ superseded_by: []
 | [fixtures/](fixtures) | 自动化测试输入、契约形状和固定样例 |
 | [blueprints/](blueprints) | 可校验的项目制作蓝图实例 |
 | [evidence/](evidence) | 日期化截图、操作录屏和验收证据，必须注明版本、场景和验证范围 |
+| [content-submissions/](content-submissions) | 尚未落地为 JSON 卡片的原创内容投稿存档，只作素材来源，不承载规则 |
 
 ## 3. 权威关系：冲突时以什么为准
 

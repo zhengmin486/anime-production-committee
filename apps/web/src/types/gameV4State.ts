@@ -154,12 +154,20 @@ export interface V4CommonProduction {
   items: V4WorkItem[]
 }
 
+export interface V4AssignmentLock {
+  staff_id: string
+  item_id: string
+}
+
 export interface V4WorkPlan {
   intensity: string
   focus: string
   outsourcing: string
   overtime: boolean
   target: { kind: string; id: string } | null
+  // §11.2 玩家覆盖权：关闭自动流转后只投人工指派的工作项。
+  auto_flow?: boolean
+  item_locks?: V4AssignmentLock[]
 }
 
 export interface V4Offer {
@@ -224,6 +232,8 @@ export interface V4Project {
   common: V4CommonProduction
   episodes: V4Episode[]
   plan: V4WorkPlan
+  // §11.3：本作品内已成功撤回过的员工，用于「同一作品最多一次」上限。
+  released_staff_ids?: string[]
   delivery: V4JsonObject | null
 }
 
@@ -534,9 +544,14 @@ const isV4EpisodeStage = (value: unknown): value is V4EpisodeStage => exactField
 const isV4Episode = (value: unknown): value is V4Episode => exactFields(value, ['id', 'index', 'stages'])
   && isText(value.id) && integer(value.index) && arrayOf(value.stages, isV4EpisodeStage)
 
+const isV4AssignmentLock = (value: unknown): value is V4AssignmentLock => exactFields(value, ['staff_id', 'item_id'])
+  && isText(value.staff_id) && isText(value.item_id)
+
 const isV4WorkPlan = (value: unknown): value is V4WorkPlan => {
-  if (!exactFields(value, ['intensity', 'focus', 'outsourcing', 'overtime', 'target'])) return false
+  if (!exactFieldsWithOptional(value, ['intensity', 'focus', 'outsourcing', 'overtime', 'target'], ['auto_flow', 'item_locks'])) return false
   if (!isText(value.intensity) || !isText(value.focus) || !isText(value.outsourcing) || typeof value.overtime !== 'boolean') return false
+  if (value.auto_flow !== undefined && typeof value.auto_flow !== 'boolean') return false
+  if (value.item_locks !== undefined && !arrayOf(value.item_locks, isV4AssignmentLock)) return false
   return value.target === null || (exactFields(value.target, ['kind', 'id']) && isText(value.target.kind) && isText(value.target.id))
 }
 
@@ -551,8 +566,9 @@ const isV4ContributorSnapshot = (value: unknown): value is V4ContributorSnapshot
 }
 
 export const isV4Project = (value: unknown): value is V4Project => {
-  if (!exactFields(value, ['id', 'offer', 'mode', 'investment', 'channels', 'opened_week', 'deadline_week', 'extension',
-    'status', 'supervisor_staff_id', 'contributor_snapshots', 'ip_id', 'committee_id', 'tv_service', 'common', 'episodes', 'plan', 'delivery'])) return false
+  if (!exactFieldsWithOptional(value, ['id', 'offer', 'mode', 'investment', 'channels', 'opened_week', 'deadline_week', 'extension',
+    'status', 'supervisor_staff_id', 'contributor_snapshots', 'ip_id', 'committee_id', 'tv_service', 'common', 'episodes', 'plan', 'delivery'], ['released_staff_ids'])) return false
+  if (value.released_staff_ids !== undefined && !arrayOf(value.released_staff_ids, isText)) return false
   return isText(value.id) && isV4Offer(value.offer) && choice(value.mode, ['contract', 'committee'])
     && isRecord(value.investment) && arrayOf(value.channels, (channel) => choice(channel, V4_PARTNERSHIP_CHANNELS))
     && integer(value.opened_week) && integer(value.deadline_week)

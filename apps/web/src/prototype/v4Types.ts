@@ -40,12 +40,20 @@ export interface V4Episode {
   stages: V4EpisodeStage[]
 }
 
+export interface V4AssignmentLock {
+  staff_id: string
+  item_id: string
+}
+
 export interface V4WorkPlan {
   intensity: 'low' | 'standard' | 'high'
   focus: 'quality' | 'schedule' | 'cost'
   outsourcing: 'none' | 'gap_fill' | 'aggressive'
   overtime: boolean
   target: { kind: 'episode' | 'stage'; id: string } | null
+  // 设计基线 §11.2：自动流转可关闭，item_locks 把员工压到指定工作项。
+  auto_flow: boolean
+  item_locks: V4AssignmentLock[]
 }
 
 export interface V4Offer {
@@ -109,6 +117,8 @@ export interface V4Project {
   common: { id: string; items: V4WorkItem[] }
   episodes: V4Episode[]
   plan: V4WorkPlan
+  // §11.3：本作品已成功撤回过的员工，用于「同一作品最多一次」上限。
+  released_staff_ids: string[]
   extension: Record<string, unknown>
   delivery: Record<string, unknown> | null
 }
@@ -391,7 +401,7 @@ export interface V4WorkActionResponse extends V4StateResponse { report?: Record<
 
 export const V4_METHODS = [
   'initialize_game', 'start_work', 'create_custom_offer', 'adopt_proposal', 'reject_proposal',
-  'assign_staff', 'change_staff_profession', 'scout', 'hire_core', 'hire_temporary', 'dismiss_staff', 'sign_outsourcing', 'set_work_plan', 'deliver_work', 'abort_work', 'buy_tv_service', 'request_extension',
+  'assign_staff', 'assign_work_item', 'request_release', 'change_staff_profession', 'scout', 'hire_core', 'hire_temporary', 'dismiss_staff', 'sign_outsourcing', 'set_work_plan', 'deliver_work', 'abort_work', 'buy_tv_service', 'request_extension',
   'advance_week', 'view_event', 'resolve_event', 'lock_offer', 'upgrade_facility_expansion', 'end_company', 'finalize_delivery', 'finalize_company',
 ] as const
 export type V4Method = typeof V4_METHODS[number]

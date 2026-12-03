@@ -3247,7 +3247,7 @@ TEST(V4MultiProject, WeeklySettlementIsIndependentOfArrayOrder) {
         }
         EXPECT_EQ(seen, std::set<std::string>{expected});
     }
-    // 周结算不得改写员工归属（DA §22.5）：归属只由玩家命令与立项监督绑定决定。
+    // 未登记 request_release 撤回计划时，周结算不得改写员工归属（DA §22.5）：归属只由玩家命令与立项监督绑定决定。
     for (const auto& before_member : base.at("staff")) {
         for (const auto& after_member : settled.at("staff")) {
             if (after_member.at("id") != before_member.at("id")) continue;
@@ -3313,7 +3313,7 @@ TEST(V4StaffFlow, PreviewNextWeekIsReadOnlyAndMatchesSettlement) {
     ASSERT_EQ(preview.at("works").size(), 1U);
     const auto& line = preview.at("works").at(0);
     ASSERT_FALSE(line.at("assignments").empty());
-    const std::set<std::string> reasons{"首次投入", "转入本项目", "继续本职", "补位", "跨集同岗", "同阶段补位", "下游协力", "回补上游"};
+    const std::set<std::string> reasons{"首次投入", "转入本项目", "继续本职", "补位", "跨集同岗", "同阶段补位", "下游协力", "回补上游", "人工指派"};
     const std::set<std::string> priorities{"定向目标", "未达门槛", "阶段推进"};
     for (const auto& item : line.at("assignments")) {
         EXPECT_TRUE(reasons.count(item.at("reason").get<std::string>()) == 1) << item.dump();
@@ -3446,6 +3446,411 @@ TEST(V4StaffFlow, PreviewOutsourcingGapUsesSettlementFormulaAndIsReadOnly) {
     EXPECT_LE(signed_total, total) << advanced.at("report").at("outsourcing_plan").dump();
 }
 
+namespace {
+
+// §11.2 的人工指派与 §11.3 的撤回都以「真实流程 + 真实项目」为前提构造，工作项 id 从状态里读，
+// 不硬编码拼接格式，避免蓝图 id 规则一变就误报。
+std::string v4_item_id(const Json& state, const char* work_id, const char* key) {
+    for (const auto& work : state.at("works")) {
+        if (work.at("id") != work_id) continue;
+        for (const auto& item : work.at("common").at("items")) {
+            if (item.at("key") == key) return item.at("id").get<std::string>();
+        }
+        for (const auto& episode : work.at("episodes")) {
+            for (const auto& stage : episode.at("stages")) {
+                for (const auto& item : stage.at("items")) {
+                    if (item.at("key") == key) return item.at("id").get<std::string>();
+                }
+            }
+        }
+    }
+    return {};
+}
+
+// staff_dir 由开工定岗自动归属，staff_ka 作为可自由指派的普通核心员工。
+Json v4_lock_state(const char* work_id = "work_lock") {
+    auto state = v4_ok(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_ok(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", work_id}, {"duration_weeks", 26}}).at("state");
+    return v4_ok(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", "staff_ka"}, {"work_id", work_id}}).at("state");
+}
+
+// 开工即定岗要求一名未归属其他项目的合格监督，第二个项目必须先补一名空闲监督。
+Json v4_with_spare_supervisor(Json state) {
+    Json supervisor;
+    for (const auto& member : state.at("staff")) {
+        if (member.at("role") == "监督") { supervisor = member; break; }
+    }
+    supervisor["id"] = "staff_pm";
+    supervisor["name"] = "Spare supervisor";
+    supervisor["assignment_work_id"] = nullptr;
+    supervisor["last_participation"] = nullptr;
+    state.at("staff").push_back(supervisor);
+    return state;
+}
+
+const Json* v4_preview_rows(const Json& preview, const char* work_id) {
+    for (const auto& work : preview.at("works")) {
+        if (work.at("work_id") == work_id) return &work.at("assignments");
+    }
+    return nullptr;
+}
+
+const Json* v4_first_row_for(const Json& rows, const std::string& staff_id) {
+    for (const auto& row : rows) {
+        if (row.at("staff_id") == staff_id) return &row;
+    }
+    return nullptr;
+}
+
+const Json* v4_staff(const Json& state, const std::string& staff_id) {
+    for (const auto& member : state.at("staff")) {
+        if (member.at("id") == staff_id) return &member;
+    }
+    return nullptr;
+}
+
+} // namespace
+
+TEST(V4StaffControl, ManualLockOverridesAutoFlowOrder) {
+    const auto state = v4_lock_state();
+    const auto auto_preview = v4_call(apc::v4::preview_next_week, Json{{"state", state}});
+    ASSERT_FALSE(auto_preview.contains("error")) << auto_preview.dump();
+    const auto* auto_rows = v4_preview_rows(auto_preview, "work_lock");
+    ASSERT_TRUE(auto_rows != nullptr);
+    ASSERT_FALSE(auto_rows->empty());
+    const auto* ka_default = v4_first_row_for(*auto_rows, "staff_ka");
+    ASSERT_TRUE(ka_default != nullptr) << auto_rows->dump();
+    const std::string default_item = ka_default->at("item_id").get<std::string>();
+    EXPECT_NE(ka_default->at("reason").get<std::string>(), "人工指派");
+    EXPECT_FALSE(ka_default->at("locked").get<bool>());
+
+    // 开工周只有 series_comp 与 script 未上锁，取与自动流转默认档位不同的那一项作为人工目标。
+    const std::string series = v4_item_id(state, "work_lock", "series_comp");
+    const std::string script = v4_item_id(state, "work_lock", "script");
+    ASSERT_FALSE(series.empty());
+    ASSERT_FALSE(script.empty());
+    const std::string target = default_item == series ? script : series;
+
+    const auto locked = v4_call(apc::v4::assign_work_item, Json{{"state", state}, {"staff_id", "staff_ka"}, {"item_id", target}});
+    ASSERT_FALSE(locked.contains("error")) << locked.dump();
+    EXPECT_EQ(locked.at("work_id"), "work_lock");
+    EXPECT_EQ(locked.at("item_id"), target);
+    EXPECT_TRUE(locked.at("auto_flow").get<bool>());
+    EXPECT_EQ(locked.at("state").at("finance"), state.at("finance")) << "指派只改计划态，不得动账";
+    EXPECT_EQ(locked.at("state").at("works").at(0).at("common").at("items"),
+              state.at("works").at(0).at("common").at("items")) << "指派不得预先写入工作量";
+
+    const auto after = v4_call(apc::v4::preview_next_week, Json{{"state", locked.at("state")}});
+    ASSERT_FALSE(after.contains("error")) << after.dump();
+    const auto& after_work = after.at("works").at(0);
+    EXPECT_TRUE(after_work.at("auto_flow").get<bool>());
+    ASSERT_EQ(after_work.at("item_locks").size(), 1U) << after_work.dump();
+    EXPECT_EQ(after_work.at("item_locks").at(0).at("staff_id"), "staff_ka");
+    EXPECT_EQ(after_work.at("item_locks").at(0).at("item_id"), target);
+    const auto* after_rows = v4_preview_rows(after, "work_lock");
+    ASSERT_TRUE(after_rows != nullptr);
+    const auto* ka_locked = v4_first_row_for(*after_rows, "staff_ka");
+    ASSERT_TRUE(ka_locked != nullptr);
+    EXPECT_EQ(ka_locked->at("item_id"), target) << after_rows->dump();
+    EXPECT_EQ(ka_locked->at("reason").get<std::string>(), "人工指派");
+    EXPECT_TRUE(ka_locked->at("locked").get<bool>());
+    for (const auto& row : *after_rows) {
+        // 人工指派标签只能出现在被指派的那一项上，员工溢出的其余产能仍是自动流转原因。
+        if (row.at("staff_id") != "staff_ka") EXPECT_FALSE(row.at("locked").get<bool>()) << row.dump();
+        else if (row.at("item_id") == target) EXPECT_EQ(row.at("reason").get<std::string>(), "人工指派") << row.dump();
+        else EXPECT_NE(row.at("reason").get<std::string>(), "人工指派") << row.dump();
+    }
+
+    // 预览与周结算必须给同一结果，否则玩家按预览排班会被误导。
+    std::map<std::string, int> expected;
+    for (const auto& row : *after_rows) expected[row.at("item_id").get<std::string>()] += row.at("points").get<int>();
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", locked.at("state")}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    std::map<std::string, int> actual;
+    for (const auto& work : advanced.at("report").at("works")) {
+        if (work.at("work_id") != "work_lock") continue;
+        for (const auto& item : work.at("items")) {
+            actual[item.at("item_id").get<std::string>()] += item.at("points").get<int>();
+        }
+    }
+    for (const auto& [item_id, points] : expected) EXPECT_EQ(actual[item_id], points) << item_id;
+    EXPECT_GT(actual[target], 0) << advanced.at("report").dump();
+}
+
+TEST(V4StaffControl, AutoFlowOffProducesOnlyLockedItems) {
+    const auto state = v4_lock_state();
+    const auto paused = v4_call(apc::v4::set_work_plan, Json{{"state", state}, {"work_id", "work_lock"},
+        {"plan", Json{{"auto_flow", false}}}});
+    ASSERT_FALSE(paused.contains("error")) << paused.dump();
+    const auto& paused_work = paused.at("state").at("works").at(0);
+    EXPECT_FALSE(paused_work.at("plan").at("auto_flow").get<bool>());
+    EXPECT_TRUE(paused_work.at("plan").at("item_locks").empty());
+    EXPECT_EQ(paused_work.at("plan").at("overtime"), state.at("works").at(0).at("plan").at("overtime"))
+        << "局部计划更新不得顺手改掉其他档位";
+
+    const auto preview = v4_call(apc::v4::preview_next_week, Json{{"state", paused.at("state")}});
+    ASSERT_FALSE(preview.contains("error")) << preview.dump();
+    EXPECT_FALSE(preview.at("works").at(0).at("auto_flow").get<bool>());
+    const auto* rows = v4_preview_rows(preview, "work_lock");
+    ASSERT_TRUE(rows != nullptr);
+    EXPECT_TRUE(rows->empty()) << rows->dump();
+
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", paused.at("state")}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    int produced = 0;
+    for (const auto& work : advanced.at("report").at("works")) {
+        if (work.at("work_id") == "work_lock") produced += work.at("total_points").get<int>();
+    }
+    EXPECT_EQ(produced, 0) << advanced.at("report").dump();
+    EXPECT_GT(advanced.at("report").at("funds").at("costs").at("salary").get<int>(), 0)
+        << "§11.2 关闭自动流转只是不排产，工资照结";
+
+    const std::string script = v4_item_id(paused.at("state"), "work_lock", "script");
+    ASSERT_FALSE(script.empty());
+    const auto locked = v4_call(apc::v4::assign_work_item, Json{{"state", paused.at("state")},
+        {"staff_id", "staff_ka"}, {"item_id", script}});
+    ASSERT_FALSE(locked.contains("error")) << locked.dump();
+    EXPECT_FALSE(locked.at("auto_flow").get<bool>());
+    const auto relit = v4_call(apc::v4::preview_next_week, Json{{"state", locked.at("state")}});
+    ASSERT_FALSE(relit.contains("error")) << relit.dump();
+    const auto* relit_rows = v4_preview_rows(relit, "work_lock");
+    ASSERT_TRUE(relit_rows != nullptr);
+    ASSERT_EQ(relit_rows->size(), 1U) << relit_rows->dump();
+    EXPECT_EQ(relit_rows->at(0).at("staff_id"), "staff_ka");
+    EXPECT_EQ(relit_rows->at(0).at("item_id"), script);
+    EXPECT_EQ(relit_rows->at(0).at("reason").get<std::string>(), "人工指派");
+    EXPECT_GT(relit_rows->at(0).at("points").get<int>(), 0);
+}
+
+TEST(V4StaffControl, AssignWorkItemGuardsRejectWithoutWrites) {
+    const auto state = v4_lock_state();
+    const std::string script = v4_item_id(state, "work_lock", "script");
+    const std::string master = v4_item_id(state, "work_lock", "master");
+    ASSERT_FALSE(script.empty());
+    ASSERT_FALSE(master.empty());
+    auto with_other = v4_call(apc::v4::instantiate_work, Json{{"state", v4_with_spare_supervisor(state)}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_other"}, {"duration_weeks", 26}}).at("state");
+    with_other = v4_call(apc::v4::assign_staff, Json{{"state", with_other}, {"staff_id", "staff_anim"}, {"work_id", "work_other"}}).at("state");
+    const std::string other_script = v4_item_id(with_other, "work_other", "script");
+    ASSERT_FALSE(other_script.empty());
+    const auto hash = apc::v4::state_hash(state);
+
+    const auto rejected = [&](Json request, const char* code, const char* needle) {
+        const auto response = v4_call(apc::v4::assign_work_item, request);
+        ASSERT_TRUE(response.contains("error")) << response.dump();
+        EXPECT_EQ(response.at("error").at("code").get<std::string>(), code) << response.dump();
+        EXPECT_NE(response.at("error").at("message").get<std::string>().find(needle), std::string::npos) << response.dump();
+        EXPECT_FALSE(response.contains("state")) << "拒绝不得回写状态";
+    };
+    rejected(Json{{"state", state}, {"staff_id", "staff_none"}, {"item_id", script}}, "NOT_FOUND", "员工不存在");
+    rejected(Json{{"state", state}, {"staff_id", "staff_anim"}, {"item_id", script}}, "INVALID_PHASE", "尚未归属项目");
+    rejected(Json{{"state", state}, {"staff_id", "staff_ka"}, {"item_id", "work_lock.common.not_real"}}, "NOT_FOUND", "不属于该员工当前项目");
+    rejected(Json{{"state", with_other}, {"staff_id", "staff_anim"}, {"item_id", script}}, "NOT_FOUND", "不属于该员工当前项目");
+    rejected(Json{{"state", state}, {"staff_id", "staff_ka"}, {"item_id", master}}, "INVALID_PHASE", "尚不可分配");
+    rejected(Json{{"state", state}, {"staff_id", "staff_ka"}}, "INVALID_INPUT", "item_id 必填");
+    rejected(Json{{"state", state}, {"staff_id", "staff_ka"}, {"item_id", ""}}, "INVALID_INPUT", "不能为空字符串");
+    rejected(Json{{"state", state}, {"staff_id", "staff_ka"}, {"item_id", 12}}, "INVALID_INPUT", "字符串或 null");
+    rejected(Json{{"state", state}, {"staff_id", "staff_ka"}, {"item_id", Json{{"k", "script"}}}}, "INVALID_INPUT", "字符串或 null");
+
+    // 已完成的项不再接受指派。
+    auto drained = state;
+    for (auto& item : drained["works"][0]["common"]["items"]) {
+        if (item.at("key") == "series_comp") item["work_done"] = item.at("work_total");
+    }
+    const auto drained_script = v4_item_id(drained, "work_lock", "series_comp");
+    rejected(Json{{"state", drained}, {"staff_id", "staff_ka"}, {"item_id", drained_script}}, "INVALID_PHASE", "工作项已完成");
+
+    // 先落一条指派，再验证取消路径幂等。
+    const auto locked = v4_call(apc::v4::assign_work_item, Json{{"state", state}, {"staff_id", "staff_ka"}, {"item_id", script}});
+    ASSERT_FALSE(locked.contains("error")) << locked.dump();
+    EXPECT_EQ(locked.at("state").at("works").at(0).at("plan").at("item_locks").size(), 1U);
+    const auto moved = v4_call(apc::v4::assign_work_item, Json{{"state", locked.at("state")},
+        {"staff_id", "staff_ka"}, {"item_id", drained_script}});
+    ASSERT_FALSE(moved.contains("error")) << moved.dump();
+    ASSERT_EQ(moved.at("state").at("works").at(0).at("plan").at("item_locks").size(), 1U)
+        << "同一员工改派只保留最后一条锁";
+    EXPECT_EQ(moved.at("state").at("works").at(0).at("plan").at("item_locks").at(0).at("item_id"), drained_script);
+    const auto cleared = v4_call(apc::v4::assign_work_item, Json{{"state", moved.at("state")},
+        {"staff_id", "staff_ka"}, {"item_id", nullptr}});
+    ASSERT_FALSE(cleared.contains("error")) << cleared.dump();
+    EXPECT_TRUE(cleared.at("state").at("works").at(0).at("plan").at("item_locks").empty());
+    const auto recleared = v4_call(apc::v4::assign_work_item, Json{{"state", cleared.at("state")},
+        {"staff_id", "staff_ka"}, {"item_id", nullptr}});
+    ASSERT_FALSE(recleared.contains("error")) << "取消指派必须幂等";
+    EXPECT_EQ(apc::v4::state_hash(state), hash) << "被拒绝的命令不得改动入参状态";
+}
+
+TEST(V4StaffControl, RosterChangesDropStaleLocks) {
+    const auto state = v4_lock_state();
+    const std::string script = v4_item_id(state, "work_lock", "script");
+    const auto locked = v4_call(apc::v4::assign_work_item, Json{{"state", state}, {"staff_id", "staff_ka"}, {"item_id", script}});
+    ASSERT_FALSE(locked.contains("error")) << locked.dump();
+
+    // 跨项目调动 = 玩家改了主意，旧指派不能跟到新归属下继续生效。
+    auto moved = v4_ok(apc::v4::instantiate_work, Json{{"state", v4_with_spare_supervisor(locked.at("state"))},
+        {"blueprint", m3_blueprint()}, {"work_id", "work_next"}, {"duration_weeks", 26}}).at("state");
+    moved = v4_call(apc::v4::assign_staff, Json{{"state", moved}, {"staff_id", "staff_ka"}, {"work_id", "work_next"}}).at("state");
+    for (const auto& work : moved.at("works")) {
+        EXPECT_TRUE(work.at("plan").at("item_locks").empty()) << work.at("id").dump() << " 仍带着旧项目的人工指派";
+    }
+
+    // 解雇带指派的员工必须连带清锁，否则 INV-01 会让后续周结算直接卡死。
+    const auto relocked = v4_call(apc::v4::assign_work_item, Json{{"state", moved}, {"staff_id", "staff_ka"}, {"item_id", v4_item_id(moved, "work_next", "script")}});
+    ASSERT_FALSE(relocked.contains("error")) << relocked.dump();
+    const auto dismissed = v4_call(apc::v4::dismiss_staff, Json{{"state", relocked.at("state")}, {"staff_id", "staff_ka"}});
+    ASSERT_FALSE(dismissed.contains("error")) << dismissed.dump();
+    for (const auto& work : dismissed.at("state").at("works")) {
+        EXPECT_TRUE(work.at("plan").at("item_locks").empty()) << work.at("id").dump();
+    }
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", dismissed.at("state")}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    EXPECT_EQ(v4_staff(advanced.at("state"), "staff_ka"), nullptr);
+}
+
+TEST(V4StaffControl, RequestReleaseSettlesTheCurrentWeekBeforeFreeingStaff) {
+    const auto state = v4_lock_state();
+    const std::string supervisor = state.at("works").at(0).at("supervisor_staff_id").get<std::string>();
+    ASSERT_FALSE(supervisor.empty());
+
+    // 在任监督必须先补位。
+    const auto guarded = v4_call(apc::v4::request_release, Json{{"state", state}, {"staff_id", supervisor}});
+    ASSERT_TRUE(guarded.contains("error")) << guarded.dump();
+    EXPECT_EQ(guarded.at("error").at("code").get<std::string>(), "INVALID_PHASE");
+    EXPECT_NE(guarded.at("error").at("message").get<std::string>().find("监督"), std::string::npos);
+
+    // 不在项目上的员工无需撤回。
+    auto idle = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", "staff_anim"}, {"work_id", nullptr}});
+    ASSERT_FALSE(idle.contains("error")) << idle.dump();
+    const auto idle_release = v4_call(apc::v4::request_release, Json{{"state", idle.at("state")}, {"staff_id", "staff_anim"}});
+    ASSERT_TRUE(idle_release.contains("error")) << idle_release.dump();
+    EXPECT_EQ(idle_release.at("error").at("code").get<std::string>(), "INVALID_PHASE");
+    EXPECT_NE(idle_release.at("error").at("message").get<std::string>().find("不在任何项目上"), std::string::npos);
+
+    // 自动流转仍能为他排到工作 ⇒ 本周还有有效工作，不能撤回。
+    const auto busy = v4_call(apc::v4::request_release, Json{{"state", state}, {"staff_id", "staff_ka"}});
+    ASSERT_TRUE(busy.contains("error")) << busy.dump();
+    EXPECT_NE(busy.at("error").at("message").get<std::string>().find("本周仍有有效工作"), std::string::npos);
+
+    // 关闭自动流转且无指派后，本周确实无有效工作，撤回登记成功。
+    const auto paused = v4_call(apc::v4::set_work_plan, Json{{"state", state}, {"work_id", "work_lock"},
+        {"plan", Json{{"auto_flow", false}}}}).at("state");
+    const auto released = v4_call(apc::v4::request_release, Json{{"state", paused}, {"staff_id", "staff_ka"}});
+    ASSERT_FALSE(released.contains("error")) << released.dump();
+    EXPECT_EQ(released.at("work_id").get<std::string>(), "work_lock");
+    EXPECT_EQ(released.at("release_after_week").get<int>(), paused.at("company").at("week").get<int>());
+    const auto& pending = *v4_staff(released.at("state"), "staff_ka");
+    EXPECT_EQ(pending.at("assignment_work_id").get<std::string>(), "work_lock")
+        << "§11.3 不得提前清空本周归属";
+    EXPECT_EQ(pending.at("release_after_week").get<int>(), paused.at("company").at("week").get<int>());
+
+    const auto doubled = v4_call(apc::v4::request_release, Json{{"state", released.at("state")}, {"staff_id", "staff_ka"}});
+    ASSERT_TRUE(doubled.contains("error")) << doubled.dump();
+    EXPECT_NE(doubled.at("error").at("message").get<std::string>().find("已经登记撤回计划"), std::string::npos);
+
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", released.at("state")}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    const auto& settled = *v4_staff(advanced.at("state"), "staff_ka");
+    EXPECT_TRUE(settled.at("assignment_work_id").is_null()) << settled.dump();
+    EXPECT_TRUE(settled.at("release_after_week").is_null()) << settled.dump();
+    EXPECT_GT(advanced.at("report").at("funds").at("costs").at("salary").get<int>(), 0)
+        << "撤回周的工资仍按原归属结算";
+    const auto& work = advanced.at("state").at("works").at(0);
+    EXPECT_EQ(work.at("released_staff_ids"), Json::array({"staff_ka"})) << work.dump();
+    EXPECT_TRUE(work.at("plan").at("item_locks").empty());
+
+    // 重新加入同一作品不重置「同一作品最多一次」。
+    auto rejoined = v4_call(apc::v4::assign_staff, Json{{"state", advanced.at("state")}, {"staff_id", "staff_ka"}, {"work_id", "work_lock"}});
+    ASSERT_FALSE(rejoined.contains("error")) << rejoined.dump();
+    const auto second = v4_call(apc::v4::request_release, Json{{"state", rejoined.at("state")}, {"staff_id", "staff_ka"}});
+    ASSERT_TRUE(second.contains("error")) << second.dump();
+    EXPECT_EQ(second.at("error").at("code").get<std::string>(), "INVALID_PHASE");
+    EXPECT_NE(second.at("error").at("message").get<std::string>().find("已撤回过一次"), std::string::npos);
+
+    // 其他作品不受这条记录影响。
+    auto fresh = v4_ok(apc::v4::instantiate_work, Json{{"state", v4_with_spare_supervisor(rejoined.at("state"))},
+        {"blueprint", m3_blueprint()}, {"work_id", "work_second"}, {"duration_weeks", 26}}).at("state");
+    fresh = v4_call(apc::v4::assign_staff, Json{{"state", fresh}, {"staff_id", "staff_anim"}, {"work_id", "work_second"}}).at("state");
+    fresh = v4_call(apc::v4::set_work_plan, Json{{"state", fresh}, {"work_id", "work_second"}, {"plan", Json{{"auto_flow", false}}}}).at("state");
+    const auto other = v4_call(apc::v4::request_release, Json{{"state", fresh}, {"staff_id", "staff_anim"}});
+    ASSERT_FALSE(other.contains("error")) << other.dump();
+    EXPECT_EQ(other.at("work_id").get<std::string>(), "work_second");
+}
+
+TEST(V4StaffControl, MalformedPlayerControlsFailClosed) {
+    const auto state = v4_lock_state();
+    const std::string script = v4_item_id(state, "work_lock", "script");
+    const auto locked = v4_call(apc::v4::assign_work_item, Json{{"state", state}, {"staff_id", "staff_ka"}, {"item_id", script}});
+    ASSERT_FALSE(locked.contains("error")) << locked.dump();
+    const auto base = locked.at("state");
+
+    const auto expect_rejected = [](const Json& bad, const char* code, const char* needle) {
+        const auto response = v4_call(apc::v4::validate_state, Json{{"state", bad}});
+        ASSERT_TRUE(response.contains("error")) << response.dump();
+        EXPECT_EQ(response.at("error").at("code").get<std::string>(), code) << response.dump();
+        if (needle != nullptr) {
+            EXPECT_NE(response.at("error").at("message").get<std::string>().find(needle), std::string::npos) << response.dump();
+        }
+    };
+
+    auto duplicate = base;
+    duplicate["works"][0]["plan"]["item_locks"].push_back(duplicate["works"][0]["plan"]["item_locks"][0]);
+    expect_rejected(duplicate, "INVALID_STATE", "两条人工指派");
+
+    auto ghost = base;
+    ghost["works"][0]["plan"]["item_locks"][0]["staff_id"] = "staff_ghost";
+    expect_rejected(ghost, "INVALID_STATE", "不存在的员工");
+
+    auto foreign = base;
+    foreign["works"][0]["plan"]["item_locks"][0]["item_id"] = "work_other.common.script";
+    expect_rejected(foreign, "INVALID_STATE", "非本项目工作项");
+
+    auto blank = base;
+    blank["works"][0]["plan"]["item_locks"][0]["item_id"] = "";
+    expect_rejected(blank, "INVALID_STATE", "不能有空 id");
+
+    auto released_blank = base;
+    released_blank["works"][0]["released_staff_ids"] = Json::array({""});
+    expect_rejected(released_blank, "INVALID_STATE", "released_staff_ids");
+
+    auto not_array = base;
+    not_array["works"][0]["plan"]["item_locks"] = 3;
+    expect_rejected(not_array, "INVALID_INPUT", nullptr);
+
+    auto fractional_flow = base;
+    fractional_flow["works"][0]["plan"]["auto_flow"] = "yes";
+    expect_rejected(fractional_flow, "INVALID_INPUT", nullptr);
+
+    EXPECT_EQ(apc::v4::state_hash(base), apc::v4::state_hash(locked.at("state")));
+}
+
+TEST(V4StaffControl, MissingPlayerControlFieldsDefaultToLegacyBehaviour) {
+    auto state = v4_lock_state();
+    state["works"][0]["plan"].erase("auto_flow");
+    state["works"][0]["plan"].erase("item_locks");
+    state["works"][0].erase("released_staff_ids");
+    const auto valid = v4_call(apc::v4::validate_state, Json{{"state", state}});
+    ASSERT_TRUE(valid.at("valid").get<bool>()) << valid.dump();
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    const auto& work = advanced.at("state").at("works").at(0);
+    EXPECT_TRUE(work.at("plan").at("auto_flow").get<bool>()) << "缺省必须回到自动流转开启";
+    EXPECT_TRUE(work.at("plan").at("item_locks").is_array());
+    EXPECT_TRUE(work.at("plan").at("item_locks").empty());
+    EXPECT_TRUE(work.at("released_staff_ids").is_array());
+    EXPECT_TRUE(work.at("released_staff_ids").empty());
+    const auto legacy_preview = v4_call(apc::v4::preview_next_week, Json{{"state", advanced.at("state")}});
+    ASSERT_FALSE(legacy_preview.contains("error")) << legacy_preview.dump();
+    const auto* rows = v4_preview_rows(legacy_preview, "work_lock");
+    ASSERT_TRUE(rows != nullptr);
+    EXPECT_FALSE(rows->empty()) << legacy_preview.dump();
+    for (const auto& row : *rows) {
+        EXPECT_FALSE(row.at("locked").get<bool>()) << row.dump();
+        EXPECT_NE(row.at("reason").get<std::string>(), "人工指派") << row.dump();
+    }
+}
+
+
 // #182 高规格企划变体（DEC-PROD-007）：原生侧必须与 JS oracle / 真实 WASM 给出同一批字段值。
 // 同坐标普通基准（scripts/lib/market-oracle.mjs, seed=42 week=1 index=1, 24 核心工位）：
 // ova_small 制作费 29,120,000 / Q_min 55 / 总量 2,727 / 内制 1,191 / 渠道流媒体 58,240,000。
@@ -3470,7 +3875,7 @@ TEST(V4HighSpec, MarketTopUpAppliesTheFourLeversWithoutNewFields) {
     EXPECT_EQ(offer.at("episode_count").get<int>(), 1);
     EXPECT_EQ(offer.at("contract_budget").get<std::int64_t>(), 37850000);
     EXPECT_EQ(offer.at("target_quality").get<int>(), 60);
-    EXPECT_EQ(offer.at("total_work").get<std::int64_t>(), 3410);
+    EXPECT_EQ(offer.at("total_work").get<std::int64_t>(), 3423);
     EXPECT_EQ(offer.at("non_outsourceable_work").get<std::int64_t>(), 2299);
     EXPECT_EQ(offer.at("deposit_rate_permille").get<int>(), 50);
     EXPECT_EQ(offer.at("duration_weeks").get<int>(), 16);
