@@ -2,6 +2,8 @@ name: asset browser verification
 
 # 素材/前端资源的真实浏览器验收：在有 Emscripten 的 CI 上跑完整构建、
 # dist 产物校验与 Playwright 浏览器用例。对应 Issue #9 的未执行项。
+# 第二个 job 按 issue #224 的负责人裁决接入 v4 浏览器套件（双项目、招聘竞争、
+# 外包、周结算、存档覆盖与关闭结清），显式使用 Playwright Chromium，不依赖本机 Edge 通道。
 
 on:
   push:
@@ -9,7 +11,10 @@ on:
     paths:
       - "apps/web/public/assets/**"
       - "apps/web/src/**"
+      - "packages/game-core/**"
       - "scripts/browser.test.mjs"
+      - "scripts/browser-v4.test.mjs"
+      - "scripts/build-v4.mjs"
       - "scripts/verify-dist.mjs"
       - "scripts/build-core.mjs"
       - ".github/workflows/asset-browser.yml"
@@ -18,7 +23,10 @@ on:
     paths:
       - "apps/web/public/assets/**"
       - "apps/web/src/**"
+      - "packages/game-core/**"
       - "scripts/browser.test.mjs"
+      - "scripts/browser-v4.test.mjs"
+      - "scripts/build-v4.mjs"
       - "scripts/verify-dist.mjs"
       - "scripts/build-core.mjs"
       - ".github/workflows/asset-browser.yml"
@@ -72,5 +80,48 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: browser-verification-screenshots
+          path: build/browser-tests/
+          if-no-files-found: ignore
+
+  v4-browser-verification:
+    name: v4 浏览器端到端（Chromium）
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      # scripts/browser-v4.test.mjs 读到 chromium 即使用 Playwright 自带内核，不回落 Edge 通道。
+      BROWSER_CHANNEL: chromium
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Emscripten SDK
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+          "$HOME/emsdk/emsdk" install latest
+          "$HOME/emsdk/emsdk" activate latest
+          source "$HOME/emsdk/emsdk_env.sh"
+          echo "$PATH" >> "$GITHUB_PATH"
+          em++ --version
+
+      - name: Install Chromium for playwright-core
+        run: npx --yes playwright@1.65.1 install --with-deps chromium
+
+      - name: Build v4 WASM into the web app and run browser tests
+        run: npm run test:browser:v4
+
+      - name: Upload v4 browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v4-browser-verification-screenshots
           path: build/browser-tests/
           if-no-files-found: ignore
