@@ -9218,6 +9218,245 @@ test('#171 指派锁与撤回台账的存档边界：缺省补默认，畸形键
     'INVALID_INPUT')
 })
 
+// §10.3 / §11.1 第 3 档夹具：整片做完、社内账本按 10 分稀释记账，只等玩家主动交付。
+function polishFixture(workId) {
+  const state = staffControlFixture(workId)
+  for (const item of allItems(state, workId)) {
+    item.work_done = item.work_total
+    item.contributors = ['staff_ka']
+    item.in_house_points = item.work_total
+    item.in_house_ability_centi_sum = item.work_total * 1000
+  }
+  assert.deepEqual(ok('validate_state', { state }), { valid: true }, '打磨夹具必须合法')
+  return state
+}
+
+test('#171 专项打磨开关：剩余产能转为打磨，预览与结算同源且撤回前提随之改变', () => {
+  const state = polishFixture('work_polish')
+  const off = ok('preview_next_week', { state }).works.find((entry) => entry.work_id === 'work_polish')
+  assert.equal(off.polish, false, '旧档缺省必须关闭打磨')
+  assert.deepEqual(off.assignments, [], '关闭打磨时做完本职的员工本周不产出')
+  assert.deepEqual(off.releasable.map((entry) => entry.staff_id), ['staff_ka'],
+    '未开启打磨要落到「本职已完结，可申请撤回」名单（在任监督另算）')
+  assert.equal(call('request_release', { state, staff_id: 'staff_ka' }).error, undefined,
+    '未开启打磨时玩家可以撤回')
+
+  const on = ok('set_work_plan', { state, work_id: 'work_polish', plan: { polish: true } }).state
+  assert.equal(on.works.find((entry) => entry.id === 'work_polish').plan.polish, true)
+  const line = ok('preview_next_week', { state: on }).works.find((entry) => entry.work_id === 'work_polish')
+  assert.equal(line.polish, true)
+  const rows = line.assignments.filter((row) => row.polish)
+  assert.ok(rows.length > 0, '开启打磨后剩余周产能必须排到已完结工作项')
+  assert.ok(rows.every((row) => row.reason === '专项打磨' && row.points > 0), JSON.stringify(rows))
+  for (const row of rows) {
+    assert.equal(row.polish_preview.points, row.points)
+    assert.ok([800, 1000].includes(row.polish_preview.eligibility_permille), JSON.stringify(row))
+    assert.ok(row.polish_preview.recovery_milli > 0, `稀释账本应先得到修复：${JSON.stringify(row)}`)
+    assert.equal(row.polish_preview.uplift_milli, 0, '基准线未补齐前不得产生拔高')
+  }
+  assert.deepEqual(line.releasable.filter((entry) => rows.some((row) => row.staff_id === entry.staff_id)), [],
+    '本周有打磨安排的员工不再标待撤回')
+  const blocked = call('request_release', { state: on, staff_id: 'staff_ka' })
+  assert.equal(blocked.error?.code, 'INVALID_PHASE')
+  assert.match(blocked.error.message, /仍有有效工作/, '§11.3：有效打磨安排不算空闲')
+
+  // 预览只读：同一状态重复预览哈希稳定。
+  const before = ok('hash_state', { state: on }).hash
+  ok('preview_next_week', { state: on })
+  assert.equal(ok('hash_state', { state: on }).hash, before, '预览不得写入状态')
+
+  const advanced = ok('advance_week', { state: on })
+  const settled = advanced.state
+  let points = 0
+  let recovery = 0
+  for (const item of allItems(settled, 'work_polish')) {
+    assert.equal(item.work_done, item.work_total, '打磨不得改完成度')
+    assert.ok(item.polish_work_done >= 0 && item.polish_weeks >= 0)
+    assert.ok(item.polish_recovery_milli >= 0)
+    assert.equal(item.polish_uplift_weeks, 0, '补齐基准线的周内不应开始拔高')
+    assert.equal(item.polish_quality_milli, 0, JSON.stringify(item))
+    points += item.polish_work_done
+    recovery += item.polish_recovery_milli
+  }
+  assert.ok(points > 0 && recovery > 0, JSON.stringify(allItems(settled, 'work_polish').map((i) => i.polish_work_done)))
+  const previewPoints = rows.reduce((total, row) => total + row.points, 0)
+  assert.equal(points, previewPoints, '预览的打磨点数必须与结算一致')
+
+  const reported = advanced.report.works.find((entry) => entry.work_id === 'work_polish')
+  const polishRows = reported.items.filter((item) => item.polish !== undefined)
+  assert.ok(polishRows.length > 0, '周回执要给出打磨明细')
+  assert.ok(polishRows.every((item) => item.points === 0), '打磨点数不得混进完成度产出')
+  assert.equal(polishRows.reduce((total, item) => total + item.polish.points, 0), points)
+  for (const item of polishRows) {
+    assert.equal(item.polish.staff.length, item.polish.staff.filter((entry, index, all) =>
+      all.findIndex((other) => other.staff_id === entry.staff_id) === index).length, '同一员工一周只记一条')
+  }
+
+  const booked = advanced.state.finance.entries.filter((entry) => entry.id.endsWith('.polish'))
+  assert.equal(booked.length, 1, '专项打磨每周一条可归因支出')
+  assert.equal(booked[0].category, 'production')
+  assert.equal(booked[0].work_id, 'work_polish')
+  assert.ok(booked[0].amount < 0)
+  assert.ok(advanced.report.funds.costs.production > 0)
+  assert.deepEqual(ok('validate_state', { state: advanced.state }), { valid: true })
+  const staffKa = advanced.state.staff.find((entry) => entry.id === 'staff_ka')
+  assert.ok(staffKa.fatigue > state.staff.find((entry) => entry.id === 'staff_ka').fatigue,
+    '真实额外工时要计入疲劳')
+
+  // 关掉开关后回到待撤回名单，历史账本保留。
+  const stopped = ok('set_work_plan', { state: advanced.state, work_id: 'work_polish', plan: { polish: false } }).state
+  const stoppedLine = ok('preview_next_week', { state: stopped }).works
+    .find((entry) => entry.work_id === 'work_polish')
+  assert.deepEqual(stoppedLine.assignments, [])
+  assert.ok(stoppedLine.releasable.some((entry) => entry.staff_id === 'staff_ka'))
+  assert.ok(allItems(stopped, 'work_polish').some((item) => item.polish_work_done > 0), '打磨历史不得被关开关抹掉')
+})
+
+test('#171 专项打磨上界：修复不超过主责基准线、拔高封顶 +5 分、多周仍稳定', () => {
+  let state = polishFixture('work_cap')
+  state = ok('set_work_plan', { state, work_id: 'work_cap', plan: { polish: true } }).state
+  // 16 周只出不进，先把开局资金加厚并同步余额恒等式，避免测到中途破产。
+  state.finance.opening_funds += 2_000_000_000
+  state.finance.balance = financeLedgerBalance(state)
+  assert.deepEqual(ok('validate_state', { state }), { valid: true })
+  const totals = new Map()
+  let uplift = null
+  for (let week = 0; week < 16 && !uplift; week += 1) {
+    const advanced = ok('advance_week', { state })
+    state = advanced.state
+    for (const item of allItems(state, 'work_cap')) {
+      assert.ok(item.polish_recovery_milli >= 0, JSON.stringify(item))
+      assert.ok(item.polish_quality_milli >= 0 && item.polish_quality_milli <= 5000,
+        `单项拔高必须封顶 +5 分：${JSON.stringify(item)}`)
+      assert.ok(item.polish_uplift_weeks <= item.polish_weeks, JSON.stringify(item))
+      assert.equal(item.work_done, item.work_total, '打磨不得改完成度')
+      const total = item.polish_recovery_milli + item.polish_quality_milli
+      assert.ok(total >= (totals.get(item.id) ?? 0), `打磨收益不得倒退：${item.id}`)
+      totals.set(item.id, total)
+      if (item.polish_uplift_weeks >= 1 && item.polish_quality_milli < 5000) uplift = item.id
+    }
+    assert.deepEqual(ok('validate_state', { state }), { valid: true }, `第 ${week} 周终态必须合法`)
+  }
+  assert.ok(uplift, '16 周内应出现基准线以上的拔高')
+  const baseline = findItem(state, 'work_cap', uplift).polish_recovery_milli
+  const ceiling = baseline + 5000
+
+  // 把拔高额度只留 1‰，下一周必须精确补到 +5 分封顶且不越界。
+  const seeded = structuredClone(state)
+  findItem(seeded, 'work_cap', uplift).polish_quality_milli = 4999
+  const next = ok('advance_week', { state: seeded }).state
+  const after = findItem(next, 'work_cap', uplift)
+  assert.ok(after.polish_quality_milli <= 5000, JSON.stringify(after))
+  assert.ok(after.polish_recovery_milli <= baseline + 5000, '修复总量不得越过主责基准线加拔高封顶')
+  assert.equal(after.polish_recovery_milli + after.polish_quality_milli <= ceiling, true)
+  assert.deepEqual(ok('validate_state', { state: next }), { valid: true })
+})
+
+test('#171 打磨与交接命令的存档边界与畸形输入', () => {
+  const state = polishFixture('work_edges')
+  const legacy = structuredClone(state)
+  delete legacy.works[0].plan.polish
+  for (const item of allItems(legacy, 'work_edges')) {
+    delete item.polish_recovery_milli
+    delete item.polish_uplift_weeks
+    delete item.polish_quality_milli
+  }
+  assert.deepEqual(ok('validate_state', { state: legacy }), { valid: true }, '旧 v4 存档缺省必须仍可读')
+  const restored = ok('advance_week', { state: legacy })
+  assert.equal(restored.state.works[0].plan.polish, false, '缺省按关闭打磨解释')
+  for (const item of allItems(restored.state, 'work_edges')) {
+    assert.equal(item.polish_recovery_milli, 0)
+    assert.equal(item.polish_uplift_weeks, 0)
+    assert.equal(item.polish_quality_milli, 0)
+  }
+
+  const expectStateRejected = (mutate, message) => {
+    const broken = structuredClone(state)
+    mutate(broken)
+    const result = call('validate_state', { state: broken })
+    assert.equal(result.error?.code, 'INVALID_STATE', `期望拒绝：${JSON.stringify(result)}`)
+    assert.match(result.error.message, message)
+  }
+  expectStateRejected((draft) => { draft.works[0].common.items[0].polish_recovery_milli = -1 }, /不能为负/)
+  expectStateRejected((draft) => { draft.works[0].common.items[0].polish_quality_milli = 5001 }, /\+5 上限/)
+  expectStateRejected((draft) => {
+    draft.works[0].common.items[0].polish_weeks = 1
+    draft.works[0].common.items[0].polish_uplift_weeks = 2
+  }, /polish_uplift_weeks/)
+  const openItem = structuredClone(state)
+  const opened = allItems(openItem, 'work_edges')[0]
+  opened.work_done = 1
+  opened.polish_weeks = 1
+  assert.equal(call('validate_state', { state: openItem }).error?.code, 'INVALID_STATE')
+  assert.match(call('validate_state', { state: openItem }).error.message, /未完成工作项的 polish/)
+
+  assert.equal(call('validate_state', {
+    state: { ...structuredClone(state), works: [{ ...structuredClone(state).works[0], common: {
+      id: 'work_edges.common', items: [{ ...allItems(state, 'work_edges')[0], polish_quality_milli: 'high' }] } }] }
+  }).error?.code, 'INVALID_INPUT')
+  assert.equal(call('set_work_plan', { state, work_id: 'work_edges', plan: { polish: 'yes' } }).error?.code,
+    'INVALID_INPUT')
+  assert.equal(call('set_work_plan', { state, work_id: 'work_edges', plan: { polish: 1 } }).error?.code,
+    'INVALID_INPUT')
+})
+
+test('#171 监督交接命令 28：原子交接后旧监督才可撤回，资格与归属守卫 fail-closed', () => {
+  const base = polishFixture('work_handover')
+  const supervisorId = base.works.find((entry) => entry.id === 'work_handover').supervisor_staff_id
+  assert.ok(supervisorId)
+  const source = base.staff.find((entry) => entry.id === supervisorId)
+  assert.ok(source)
+  const state = structuredClone(base)
+  state.staff.push({ ...structuredClone(source), id: 'staff_pm', name: '替补监督',
+    assignment_work_id: null, last_participation: null, release_after_week: null })
+  assert.deepEqual(ok('validate_state', { state }), { valid: true }, '夹具替补监督必须合法')
+
+  const blocked = call('request_release', { state, staff_id: supervisorId })
+  assert.equal(blocked.error?.code, 'INVALID_PHASE')
+  assert.match(blocked.error.message, /替补交接/)
+
+  const handed = ok('appoint_supervisor', { state, work_id: 'work_handover', staff_id: 'staff_pm' })
+  assert.equal(handed.work_id, 'work_handover')
+  assert.equal(handed.staff_id, 'staff_pm')
+  assert.equal(handed.previous_supervisor_staff_id, supervisorId)
+  assert.ok(handed.message.length > 0)
+  const after = handed.state
+  const work = after.works.find((entry) => entry.id === 'work_handover')
+  assert.equal(work.supervisor_staff_id, 'staff_pm')
+  assert.equal(after.staff.find((entry) => entry.id === 'staff_pm').assignment_work_id, 'work_handover',
+    'INV-27：监督岗与单项目归属必须同时落定')
+  assert.equal(after.staff.find((entry) => entry.id === supervisorId).assignment_work_id, 'work_handover',
+    '交接不得把旧监督踢出项目')
+  assert.deepEqual(after.finance, state.finance, '交接命令不动账')
+  assert.deepEqual(ok('validate_state', { state: after }), { valid: true })
+
+  // 交接后旧监督降为普通成员，本周无有效工作即可撤回；新监督重新受"不能撤空"保护。
+  assert.equal(call('request_release', { state: after, staff_id: supervisorId }).error, undefined)
+  const guard = call('request_release', { state: after, staff_id: 'staff_pm' })
+  assert.equal(guard.error?.code, 'INVALID_PHASE')
+  assert.match(guard.error.message, /替补交接/)
+
+  const expectRejected = (payload, code, message) => {
+    const result = call('appoint_supervisor', { state, ...payload })
+    assert.equal(result.error?.code, code, `期望 ${code}：${JSON.stringify(result.error)}`)
+    if (message) assert.match(result.error.message, message)
+    assert.ok(!('state' in result), '失败信封不得携带状态')
+  }
+  expectRejected({ work_id: 'work_handover', staff_id: supervisorId }, 'INVALID_PHASE', /已是本项目监督/)
+  expectRejected({ work_id: 'work_handover', staff_id: 'staff_ka' }, 'INVALID_PHASE', /监督职业通道/)
+  expectRejected({ work_id: 'work_handover', staff_id: 'staff_ghost' }, 'NOT_FOUND', null)
+  expectRejected({ work_id: 'work_ghost', staff_id: 'staff_pm' }, 'NOT_FOUND', null)
+  expectRejected({ work_id: 'work_handover', staff_id: 7 }, 'INVALID_INPUT', null)
+  expectRejected({ work_id: 'work_handover', staff_id: 'staff_pm', extra: 1 }, 'INVALID_INPUT', null)
+
+  // 跨项目借调：替补已归属别的在制项目时不得挖走。
+  let two = ok('instantiate_work', { state: after, blueprint: tiny, work_id: 'work_other', duration_weeks: 26 }).state
+  two = ok('assign_staff', { state: two, staff_id: 'staff_pm', work_id: 'work_other' }).state
+  const borrowed = call('appoint_supervisor', { state: two, work_id: 'work_handover', staff_id: 'staff_pm' })
+  assert.equal(borrowed.error?.code, 'INVALID_PHASE')
+  assert.match(borrowed.error.message, /归属其他项目|正在监督其他/)
+})
+
 test('#182 高规格 TV 蓝图：工作量上浮、关键项内制、可实例化且可推进', () => {
   const std = JSON.parse(readFileSync('docs/blueprints/tv_standard.blueprint.json', 'utf8'))
   const high = JSON.parse(readFileSync('docs/blueprints/tv_high_spec.blueprint.json', 'utf8'))

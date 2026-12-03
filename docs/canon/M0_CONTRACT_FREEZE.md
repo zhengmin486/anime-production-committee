@@ -92,8 +92,8 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | `Project` | id, offer, mode, investment, channels, opened_week, deadline_week, extension, status, supervisor_staff_id, common, episodes, plan | ip_id, committee_id, tv_service, delivery, released_staff_ids（缺省空数组） | committee 模式才可有 committee_id；episodes 长度 = offer.episode_count；`released_staff_ids` 记录本作品内已成功撤回过的员工（§14.20） |
 | `CommonProduction` | id, items | — | items 非空 |
 | `EpisodeProduction` | id, index, stages | — | stages 恰 6 个，顺序固定；实现为 6 元素数组，每元素带 `key`（非 JSON 对象键），见数据字典 §3.4 |
-| `WorkItem` | id, key, ability(主能力), secondary_ability, work_total, work_done, deliver_at, deps, is_gate, outsourceable, quality_weight_permille, core_aesthetic, in_house_points, in_house_ability_centi_sum, external_points, external_quality_milli_sum, external_min_quality, quality, contributors, polish_work_done, polish_weeks | — | 0 ≤ work_done ≤ work_total；deliver_at ∈ [1,1000]；outsourceable 为布尔值，公共制作与门槛项不得外包；quality_weight_permille ∈ [0,1000] 且满足 INV-30 |
-| `WorkPlan` | intensity, focus, outsourcing, overtime, target, auto_flow, item_locks | auto_flow 缺省 `true`；item_locks 缺省空数组 | target 至多一个，引用本项目单集/阶段；`item_locks[]` 每项固定 `{staff_id, item_id}`，INV-01 校验 id 非空、同一员工同一项目至多一条、员工在名册内、工作项属于本项目；「员工已归属本项目、工作项依赖已解锁且未完成」由命令 26 的入口守卫保证，存档侧允许锁随进度变为惰性（该项完工后不再被指派，不视为非法）（§14.20） |
+| `WorkItem` | id, key, ability(主能力), secondary_ability, work_total, work_done, deliver_at, deps, is_gate, outsourceable, quality_weight_permille, core_aesthetic, in_house_points, in_house_ability_centi_sum, external_points, external_quality_milli_sum, external_min_quality, quality, contributors, polish_work_done, polish_weeks, polish_recovery_milli, polish_uplift_weeks, polish_quality_milli | polish_recovery_milli / polish_uplift_weeks / polish_quality_milli 旧档缺省 `0` | 0 ≤ work_done ≤ work_total；deliver_at ∈ [1,1000]；outsourceable 为布尔值，公共制作与门槛项不得外包；quality_weight_permille ∈ [0,1000] 且满足 INV-30；三个打磨账本字段非负、`polish_uplift_weeks ≤ polish_weeks`、`polish_quality_milli ≤ 5000`，未完成工作项必须全为 0（§14.20 与设计基线 §10.2/§10.3） |
+| `WorkPlan` | intensity, focus, outsourcing, overtime, target, auto_flow, item_locks, polish | auto_flow 缺省 `true`；item_locks 缺省空数组；polish 缺省 `false` | target 至多一个，引用本项目单集/阶段；`item_locks[]` 每项固定 `{staff_id, item_id}`，INV-01 校验 id 非空、同一员工同一项目至多一条、员工在名册内、工作项属于本项目；「员工已归属本项目、工作项依赖已解锁且未完成」由命令 26 的入口守卫保证，存档侧允许锁随进度变为惰性（该项完工后不再被指派，不视为非法）（§14.20）；`polish` 为 §10.3 项目级专项打磨开关，仅在 `auto_flow` 为真时参与本周分派 |
 | `Supplier` | id, name, specialties, capacity_per_week, quality, speed, price_per_unit, reliability, unlocked_week | — | 目录只增不改 |
 | `OutsourceContract` | id, supplier_id, work_id, episode_id, item_id, ability, mode, work_total, work_done, weekly_cap, fee_total, fee_paid, signed_week, due_week, status | — | item 属于同一 work，且只能是 `outsourceable=true` 的 episode 非 gate 项；Σactive weekly_cap ≤ supplier 容量 |
 | `Partner` | id, name, type, channels, prestige, relationship, history, status | — | 渠道唯一；名册与解锁门槛属内容层 `content/partners/*.json`，state 只保留这 8 个权威字段；`unavailable → known` 仅在周结算按 `company.reputation` 门槛翻转，未解锁伙伴由既有 `start_work` 的 `MODE_NOT_ALLOWED` 守卫拦截（issue #6 B/R1，门槛数值 [M7_TEMP]） |
@@ -143,7 +143,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | INV-28 | forced_rest 员工保留原项目归属与岗位占位但不贡献产能；满期次周开局恢复原岗位；监督已被替补时原监督回归不得顶替现任监督 | INVALID_STATE |
 | INV-29 | 限时事件触发周计入有效期；仅已查看且仍未处理的限时事件可随周推进倒计时，阶段 7 到期执行默认分支或一次性升级；升级事件再次超时执行违约分支；未查看事件阻塞推进；超时处理不得丢失其他项目 pending | INVALID_STATE |
 | INV-30 | 每个工作项 `quality_weight_permille ∈ [0,1000]`；`Σcommon + Σepisode = 1000‰`，且各单集的权重和必须相同（DEC-STAFF-008 的全片质量权重） | INVALID_STATE |
-| INV-31 | WorkItem.secondary_ability 为 null 或合法七维且不等于 ability；polish_work_done/polish_weeks 非负，work_done<work_total 时两者必须为 0；Staff.release_after_week 仅核心员工可用，非空时等于当前周且 assignment_work_id 非空 | INVALID_STATE |
+| INV-31 | WorkItem.secondary_ability 为 null 或合法七维且不等于 ability；polish_work_done/polish_weeks/polish_recovery_milli/polish_uplift_weeks/polish_quality_milli 非负且 `polish_uplift_weeks ≤ polish_weeks`、`polish_quality_milli ≤ 5000`，work_done<work_total 时五者必须为 0；Staff.release_after_week 仅核心员工可用，非空时等于当前周且 assignment_work_id 非空 | INVALID_STATE |
 
 ---
 
@@ -151,7 +151,7 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 
 命令是**用例级**的：每个命令独立 schema、独立守卫、独立错误码，不存在"万能 decision 联合类型"。
 
-27 个现行命令，每行一条命令。旧版 `arrange_financing` 不属于当前 v4 命令面；命令 22 `view_event` 由 #50 追加，语义见 §14.12；命令 23 `lock_offer` 的 Q4 语义见 §14.13；命令 24 `upgrade_facility_expansion` 的设施阶梯与兼容边界见 §14.9；命令 25 `change_staff_profession` 按 DEC-STAFF-011 开放监督转职；命令 26 `assign_work_item` 与命令 27 `request_release` 按员工系统设计基线 §11.2/§11.3 开放玩家覆盖权与周末撤回，语义见 §14.20。命令的入口实现状态、输入必填与回执键见 [DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md) §4/§5（#53）。
+28 个现行命令，每行一条命令。旧版 `arrange_financing` 不属于当前 v4 命令面；命令 22 `view_event` 由 #50 追加，语义见 §14.12；命令 23 `lock_offer` 的 Q4 语义见 §14.13；命令 24 `upgrade_facility_expansion` 的设施阶梯与兼容边界见 §14.9；命令 25 `change_staff_profession` 按 DEC-STAFF-011 开放监督转职；命令 26 `assign_work_item` 与命令 27 `request_release` 按员工系统设计基线 §11.2/§11.3 开放玩家覆盖权与周末撤回，语义见 §14.20；命令 28 `appoint_supervisor` 按 §11.3「先指定合格替补、完成原子交接后才能撤回」开放玩家侧监督交接，语义见 §14.22。命令的入口实现状态、输入必填与回执键见 [DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md) §4/§5（#53）。
 
 | # | 命令 | 关键守卫 | 主要失败码 | 原子范围 |
 | --- | --- | --- | --- | --- |
@@ -181,7 +181,8 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | 24 | `upgrade_facility_expansion()` | running ∧ 设施 Lv.1..5 ∧ 现金 ≥ 本级升级费；Lv.0 未完成首作、Lv.6 已满级均拒绝 | INVALID_INPUT / INVALID_PHASE / COMPANY_ENDED / INSUFFICIENT_FUNDS | 现金扣减、设施等级、核心编制派生值与 `operations` 流水一次提交；回执 `{state, facility_expansion}`；新维护费从下一次 `advance_week` 起计提 |
 | 25 | `change_staff_profession(staff_id, profession)` | running ∧ 核心员工存在 ∧ profession=`监督` ∧ 员工当前职业为作画/脚本/摄影/音乐/声优/美术 ∧ 综合 S≥60；演出保留短篇/OVA 特别监督通道，无需转职 | INVALID_INPUT / INVALID_STATE / INVALID_PHASE / NOT_FOUND / GATE_UNMET | 只修改员工职业身份；能力、经验、潜力、薪资和项目归属保持不变；回执 `{state, staff_id, profession, supervisor_s_centi}` |
 | 26 | `assign_work_item(staff_id, item_id|null)` | 员工存在 ∧ `item_id` 必填（取消指派显式传 `null`）∧ 员工已归属项目 ∧ 该项目 producing ∧ 工作项属于该项目 ∧ 依赖已解锁 ∧ 未完成；`null` 分支幂等 | INVALID_INPUT / NOT_FOUND / INVALID_PHASE / INVALID_STATE | 只写 `plan.item_locks`（每名员工在同一项目至多一条锁）；不改工作量、质量、经验、磨合与资金，提交边界仍是 `advance_week`；回执 `{state, work_id, staff_id, item_id, item_key, auto_flow}`，取消指派只回 `{state, staff_id, item_id: null}`；跨项目调动、解雇、中止与撤回结算清除旧锁；语义见 §14.20 |
-| 27 | `request_release(staff_id)` | running ∧ 核心员工 ∧ 已归属某 producing 项目 ∧ 非在任监督 ∧ 本周已无有效工作（自动流转与指派锁都排不到他）∧ 未登记本周撤回 ∧ 本作品未撤回过 | INVALID_INPUT / NOT_FOUND / INVALID_PHASE / INVALID_STATE | 只写 `staff[].release_after_week=company.week`；本周仍按原归属结算产能、成长与工资，周结算后进入公司空闲池并记入 `works[].released_staff_ids`；同一员工同一作品最多成功一次；回执 `{state, staff_id, work_id, release_after_week, message}`；语义见 §14.20 |
+| 27 | `request_release(staff_id)` | running ∧ 核心员工 ∧ 已归属某 producing 项目 ∧ 非在任监督 ∧ 本周已无有效工作（自动流转与指派锁都排不到他，开启 `plan.polish` 时有效打磨安排同样算有效工作）∧ 未登记本周撤回 ∧ 本作品未撤回过 | INVALID_INPUT / NOT_FOUND / INVALID_PHASE / INVALID_STATE | 只写 `staff[].release_after_week=company.week`；本周仍按原归属结算产能、成长与工资，周结算后进入公司空闲池并记入 `works[].released_staff_ids`；同一员工同一作品最多成功一次；回执 `{state, staff_id, work_id, release_after_week, message}`；语义见 §14.20 |
+| 28 | `appoint_supervisor(work_id, staff_id)` | running ∧ 项目存在且 producing ∧ 员工存在且为核心 ∧ 不是本项目在任监督 ∧ 未归属其他项目 ∧ 未监督其他在制项目 ∧ 通过该项目职业通道与类型×规模 S 门槛（复用 §14.8 开工定岗同一判定） | INVALID_INPUT / NOT_FOUND / INVALID_PHASE / INVALID_STATE | 原子写 `works[].supervisor_staff_id=staff_id` 与 `staff[].assignment_work_id=work_id`，并清除该员工的 `plan.item_locks`；不动资金、进度与质量；旧监督降为普通成员，此后才可 `request_release`；回执 `{state, work_id, staff_id, previous_supervisor_staff_id, message}`；语义见 §14.22 |
 
 
 **通用原子性**：除 `initialize_game` 外，所有命令都是"工作副本 + 一次提交"。任一守卫或内部步骤失败 ⇒ 状态与调用前逐字段一致。
@@ -899,7 +900,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 
 **下周安排只读预览（2026-12-03 实现记录，非新玩法）**
 - 新增只读查询 `preview_next_week(state)`：按当前进度调用与周结算阶段 5 相同的 `order_candidates` + `allocate`，预演下一周「员工 → 工作项」投入，返回每项点数、流转原因（继续本职/跨集同岗/同阶段补位/下游协力/回补上游/转入本项目/首次投入/补位）与排序档位（定向目标/未达门槛/阶段推进）。
-- 该查询不修改 `GameState`、不消耗随机数、不进入 M0 §5 的 27 条玩家命令；输入只接受 `state`，非法状态返回 `INVALID_STATE`，额外参数返回 `INVALID_INPUT`。
+- 该查询不修改 `GameState`、不消耗随机数、不进入 M0 §5 的 28 条玩家命令；输入只接受 `state`，非法状态返回 `INVALID_STATE`，额外参数返回 `INVALID_INPUT`。
 - 预览是**预测值**：界面必须标注「按当前进度预演，实际以周结算为准」，不得把预览点数当作已结算事实。
 - 产能缺口（2026-12-03 实现记录）：预览的每个在制项目附带 `outsourcing`，复用阶段 5.5 的同一份缺口口径（`compute_outsourcing_needs`：`pace = ceil(剩余量 / 剩余生产周)`、`aggressive ×2`、缺口 = `pace × 倍率 − 预计社内投入 − 已签合同周覆盖`，按未交付量封顶），把「本周已产出」替换为「预计社内投入」。`strategy=none` 或无人归属时核心不会自动外购，`items` 为空、`gap_total=0`，界面不得用缺口暗示会签约。`gap` 只是「本策略下计划外购量」，实际签约还受现金与供应商剩余产能限制；已签合同下周的交付含可靠性随机（延误/返工），缺口可能偏保守。该字段同样是预测值，不改玩法、不新增命令。
 - 团队默契（2026-12-03 实现记录）：按设计基线 §9.3「复用实际参与/Archive 履历、不新建复杂社交模拟」的要求，首版改为**派生计算**，不新增存档字段——统计当前团队成员在同一部 Archive 作品中共同出现的次数，每部 +50‰、统一上限 200‰（`[M7_TEMP]`），仅用于降低「接手他人已开工工作项」的一次性磨合损失（`kHandoverLoss` 由 250‰ 按默契等比下调），不增加能力、不提高基础质量、不突破质量上限。预览查询通过 `synergy_permille` 暴露该值。作者评级过滤、关键主创判定与逐对计算留待 M7 标定。
@@ -908,7 +909,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
   - 优先级按 §11.2：`auto_flow=true` 时指派锁把该工作项提到这名员工候选序列最前，剩余产能仍按默认流转顺序投放；`auto_flow=false` 时只投被指派的工作项，未指派员工本周闲置但工资照结。判定与结算共用 `kernel::allocate`，预览与实投同源。
   - 跨项目调动、解雇、项目中止与撤回结算都会清除该员工的指派锁；旧锁不得跟到新归属下静默生效。
   - `request_release` 落实 §11.3 玩家侧撤回入口：只写 `staff[].release_after_week=company.week`，本周仍按原归属结算产能、成长与工资，周结算后清空归属并记入 `works[].released_staff_ids`（同一员工同一作品最多成功一次）。有效性判定复用同一份 `kernel::allocate`，本周仍能排到工作即拒绝。
-  - 仍未实现：专项打磨的撤回/指派判定细节、监督替补交接的完整流程，以及 §11.1 流转优先级权重、候选排序倍率等数值——全部按设计基线 §12 留待 M7 标定，本次不冻结任何参数。
+  - 2026-12-04 同日第二批补齐：专项打磨见 §14.22（`WorkPlan.polish` 项目级开关 + 核心自动留人），监督替补交接见 §14.22（命令 28 `appoint_supervisor`）。仍留待 M7 的只有数值标定：流转优先级权重、候选排序倍率、打磨每周有效工时换算、尾部递减与拔高封顶等，见设计基线 §12；本次不冻结任何参数。
 
 ### 14.21 2026-12-03 M7 长期经营模拟的场景命令范围（#8 负责人裁决）
 
@@ -938,3 +939,37 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 4. 兼容性：完全向后兼容。§5 既有命令的编号、签名、错误码与 GameState 均未变化，既有合法存档与调用方按原语义工作。
 5. 测试与验收：`node --test scripts/m7-scenarios.test.mjs` 断言命令范围恰为十条、越权命令仍被 `M7_WHITELIST` 拒绝；`npm run audit:v4` 断言 M0、期望表与模拟器注册表三方一致。
 6. 决策状态：本节是负责人 2026-12-03 裁决的直接落地，属于对已确认决策的执行细化，不改变 §5 玩家命令集合，也不构成新的玩家权限。
+
+### 14.22 2026-12-04 专项打磨与监督替补交接的工程契约（issue #171 第 4 类裁决落地）
+
+负责人 2026-12-04 在议题 #171 给出三条裁决：打磨入口按「项目级开关 + 核心自动留人」、打磨收益「按设计基线候选全做，数值一律标 `[M7_TEMP]`」、撤回前置「新增指定交接命令」。本节把这三条落到命令、字段与错误边界；玩法权威见 [员工系统正式设计基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) §10.2/§10.3/§11.1/§11.3。
+
+**专项打磨（§10.3）**
+
+- `WorkPlan.polish: bool`，缺省 `false`；旧存档缺键即关闭，不改历史语义。只能经 `set_work_plan` 修改，非布尔值返回 `INVALID_INPUT`。
+- 生效前提：`polish=true` ∧ `auto_flow=true` ∧ 该项目 producing ∧ 本周仍有剩余周产能。关闭任一开关时，做完本职的员工本周闲置并进入预览的 `releasable` 名单，不再产生打磨工时。
+- 对象与额度：只作用于 `work_done == work_total` 的工作项（含已交付项），按阶段靠前、工作项 id 的稳定顺序投放；单个工作项每周最多吸收 `kPolishItemWeeklyPoints` 点额外工时（多人共享该额度），个人仍受工序周产能上限约束。打磨点数不进入 `work_done`，不改变 0–100% 完成语义。
+- 资格：`item.contributors` 内的原主责按 1000‰ 效率记账；非原主责必须是核心员工，且该工序 `S_eff` 高于该项当前社内基准线，按 `kPolishGuestPermille` 折扣记账；临时员工与抬不动基准线的员工不构成打磨安排。
+- 收益分两段，全部写进工作项账本，不改六维展示值：
+  - `polish_recovery_milli`：把社内基准线向上补齐，上限为本周实际打磨者中最高的 `S_eff` 应有基准线，只进不退，绝不越过该线（§10.3「最多恢复到主责当前能力应有基准线」）。
+  - `polish_quality_milli`：基准线补齐后的额外拔高，按拔高周次 `polish_uplift_weeks` 递减（第 1 周全额、第 2 周 50%、第 3 周起尾部值），单项累计封顶 `kPolishUpliftCapMilli = 5000`（+5 分）；同一周内多名员工打磨同一项只推进一个周次。
+  - 二者与 `item_quality_milli` 相加参与全片质量合成，仍受 105 硬上限 clamp；与监督质量突破相互独立、互不替代。
+- 成本与疲劳：`polish=true` 且该项目本周有人归属时，按本周制作费的 `kPolishCostPermille` 计提额外工时费，与刚性支出一起在阶段 2 预检、阶段 3 入账（`category=production`，流水 id 以 `.polish` 结尾）；打磨者按「本周有产出」计入疲劳与士气，不额外发明一套惩罚。
+- 只读投影：`preview_next_week` 的 assignments 行新增 `polish: bool` 与 `polish_preview: {eligibility_permille, points, recovery_milli, uplift_milli, recovered} | null`，work 节点新增 `polish: bool` 与 `releasable[]`；预估在状态副本上跑同一份 `kernel::apply_polish`，不写状态、不消耗随机数。周回执 `report.works[].items[]` 对打磨行追加 `polish: {points, recovery_milli, uplift_milli, staff[]}`，其中 `points` 仍只统计正常产出。
+- 存档边界：`polish_work_done/polish_weeks` 沿用 §14.20 的蓝图必填；`polish_recovery_milli/polish_uplift_weeks/polish_quality_milli` 为本节新增的运行时账本，蓝图不声明、旧档可缺省为 0，出现即必须是非负整数，`polish_uplift_weeks ≤ polish_weeks`、`polish_quality_milli ≤ 5000`，未完成工作项五者必须为 0（INV-31，违反返回 `INVALID_STATE`）。
+
+**监督替补交接（§11.3）**
+
+- 新增命令 28 `appoint_supervisor(work_id, staff_id)`，回执 `{state, work_id, staff_id, previous_supervisor_staff_id, message}`。
+- 资格判定与开工定岗、INV-27 共用同一份 `supervisor_candidate_eligible`（职业通道 + 项目类型×规模 S 门槛，临时员工一律拒绝），不在命令层另立第二套准入表；候选必须未归属其他项目、且未监督其他在制项目，否则 `INVALID_PHASE`。
+- 交接是原子的：`works[].supervisor_staff_id` 与替补的 `staff[].assignment_work_id` 必须同时落定并整体通过 `validate`，任一步失败只返回错误、不写状态；同时清除该替补原先的 `plan.item_locks`（监督岗按半产能投入，旧工位锁不得跟到任上生效）。
+- 交接后旧监督降为普通成员：保留项目归属，此后才可 `request_release`；在任监督仍受「不能直接撤空」保护，`request_release` 会指向本命令。交接本身不动资金、进度与质量，团队磨合继续由 `kernel::supervisor_switched` 的既有口径处理。
+
+**§13.2 变更说明**
+
+1. 需求与证据：设计基线 §11.1 第 3 档要求「玩家开启打磨时核心员工继续留在原工作项，未开启时标记为可申请撤回」，§11.3 要求「在任监督不能直接撤空，必须先指定符合职业通道和 S 门槛的替补完成原子交接」。§14.20 只登记了 `polish_work_done/polish_weeks` 两个字段和 `request_release` 对监督的拒绝分支，两条规则在运行时都无实现路径。
+2. 现有契约为什么不足与更小方案：曾评估复用 `assign_staff` 兼任监督交接、或用 `change_staff_profession` 转职后重开工——前者无法在不破坏 INV-27 原子性的前提下表达"新旧监督一次性换位"，后者会把玩家控制权变成职业改造成本。新增一条只改计划/岗位归属的命令是最小充分改动；打磨入口沿用既有 `set_work_plan` 而不是新增第 29 条命令。
+3. 影响范围：`WorkPlan` 一个布尔字段、`WorkItem` 三个整数字段、§5 一条命令与其错误码复用（`INVALID_INPUT / NOT_FOUND / INVALID_PHASE / INVALID_STATE`，无新错误码）、`preview_next_week` 与周回执的只读投影、`docs/fixtures/v4-contract-shape.json` 的期望表、`scripts/audit-v4-contract.mjs` 的样本与比对项、前端类型与工作台界面。不改变随机流坐标、结算阶段顺序、薪资与 Finance 分类。
+4. 兼容性：向后兼容。旧存档缺 `plan.polish` 与三个新账本一律按关闭/零解释，§5 命令 1–27 的编号、签名与错误码不变；`auto_flow` 关闭时打磨不生效，保持 §11.2 的玩家控制权优先。
+5. 测试与验收：原生 `npm run test:native` 的 `V4StaffPolish`/`V4StaffHandover` 与真实 WASM `npm run test:v4` 的 #171 打磨/交接用例给出同一批断言（开关缺省、预览与结算同源、账本边界、撤回前置、交接原子性与 fail-closed 守卫）；`npm run audit:v4` 断言 §5 二十第八条、命令总数 28、绑定入口与回执键三方一致。
+6. 决策状态：本节实现负责人 2026-12-04 的三条第 4 类裁决；所有数值（每周点数、每点修复量、递减档、折扣、费用千分比、拔高封顶）均为 `[M7_TEMP]` 候选，待「开启 M7 模拟器验证」后标定，不得当作冻结规则引用。

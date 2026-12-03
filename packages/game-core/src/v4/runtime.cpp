@@ -69,6 +69,10 @@ constexpr int kOvertimeCostPermille = 500;
 constexpr int kOvertimeFatigueGain = 6;
 constexpr int kOvertimeMoralePenalty = 4;
 
+// 设计基线 §10.3 / §12：专项打磨的额外工时费用按本周制作费千分比计提（与加班同一口径），
+// 数值待 M7 模拟器标定。疲劳与士气沿用"本周有产出"的既有结算，不另造一套惩罚。
+constexpr int kPolishCostPermille = 300;  // [M7_TEMP]
+
 // DEC-COMM-001/002、DEC-BD-001：六个常规商业窗口。
 // BD/DVD 公司所得固定为毛收入 50%；其余窗口按委员会成员渠道或外部代理开放。
 constexpr const char* kWindowBd = "bd_dvd";
@@ -566,6 +570,12 @@ GameState decode_state(const Json& request) {
         }
         if (!item.at("polish_work_done").is_number_integer() || !item.at("polish_weeks").is_number_integer()) {
             throw Json::type_error::create(302, "item.polish_work_done/polish_weeks 必须是整数", nullptr);
+        }
+        // §10.2/§10.3 专项打磨账本：M0 §14.20 之后新增，旧档缺省为 0，出现即必须是整数。
+        for (const char* key : {"polish_recovery_milli", "polish_uplift_weeks", "polish_quality_milli"}) {
+            if (item.contains(key) && !item.at(key).is_number_integer()) {
+                throw Json::type_error::create(302, std::string("item.") + key + " 必须是整数", nullptr);
+            }
         }
         for (const char* key : {"id", "key", "ability"}) {
             if (!item.at(key).is_string()) throw Json::type_error::create(302, "item." + std::string(key) + " 必须是字符串", nullptr);
@@ -3326,10 +3336,21 @@ std::vector<std::string> validate(const GameState& state) {
                 if (!formal) error("INV-31 工作项 secondary_ability 非法: " + item.id);
                 else if (*item.secondary_ability == item.ability) error("INV-31 工作项辅能力不得等于主能力: " + item.id);
             }
-            if (item.polish_work_done < 0 || item.polish_weeks < 0) {
+            if (item.polish_work_done < 0 || item.polish_weeks < 0 || item.polish_recovery_milli < 0 ||
+                item.polish_uplift_weeks < 0 || item.polish_quality_milli < 0) {
                 error("INV-31 polish 字段不能为负: " + item.id);
             }
-            if (item.work_done < item.work_total && (item.polish_work_done != 0 || item.polish_weeks != 0)) {
+            if (item.polish_uplift_weeks > item.polish_weeks) {
+                error("INV-31 polish_uplift_weeks 不得超过 polish_weeks: " + item.id);
+            }
+            // §10.2 [M7_TEMP]：基准线以上的单项拔高封顶 +5 分，全片 105 硬上限另有 clamp。
+            if (item.polish_quality_milli > kernel::kPolishUpliftCapMilli) {
+                error("INV-31 polish_quality_milli 超过单项 +5 上限: " + item.id);
+            }
+            if (item.work_done < item.work_total && (item.polish_work_done != 0 || item.polish_weeks != 0 ||
+                                                     item.polish_recovery_milli != 0 ||
+                                                     item.polish_uplift_weeks != 0 ||
+                                                     item.polish_quality_milli != 0)) {
                 error("INV-31 未完成工作项的 polish 必须为 0: " + item.id);
             }
             if (item.work_total <= 0) error("INV-03 work_total 必须为正: " + item.id);
@@ -5460,6 +5481,12 @@ std::string set_plan(const std::string& input) {
             if (!plan.at("auto_flow").is_boolean()) return encode(error_body("INVALID_INPUT", "auto_flow 必须是布尔值"));
             auto_flow = plan.at("auto_flow").get<bool>();
         }
+        // §10.3 / §11.1 第 3 档：项目级专项打磨开关，缺省关闭；只在自动流转开启时生效。
+        bool polish = work->plan.polish;
+        if (plan.contains("polish")) {
+            if (!plan.at("polish").is_boolean()) return encode(error_body("INVALID_INPUT", "polish 必须是布尔值"));
+            polish = plan.at("polish").get<bool>();
+        }
 
         // 定向目标：字段缺省时保持原值（改 focus 不应该顺手把目标清掉），显式 null 才清除。
         std::optional<Target> target = work->plan.target;
@@ -5489,6 +5516,7 @@ std::string set_plan(const std::string& input) {
         work->plan.outsourcing = outsourcing;
         work->plan.overtime = overtime;
         work->plan.auto_flow = auto_flow;
+        work->plan.polish = polish;
         work->plan.target = target;
 
         const auto errors = validate(state);
@@ -5703,6 +5731,62 @@ std::string request_release(const std::string& input) {
                            {"work_id", work->id},
                            {"release_after_week", state.company.week},
                            {"message", "本周仍按原归属结算产能、成长与工资，周结算后进入公司空闲池"}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
+// M0 命令 28：appoint_supervisor(work_id, staff_id)。设计基线 §11.3 的"先指定替补，再原子交接"。
+// 资格判定与开工定岗、INV-27 共用同一套 supervisor_candidate_eligible（职业通道 + 类型×规模 S 门槛），
+// 不新增第二套准入表。交接成功后旧监督降为普通成员，才可以走 request_release。
+std::string appoint_supervisor(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        if (request.size() != 3 || !request.contains("work_id") || !request.at("work_id").is_string() ||
+            !request.contains("staff_id") || !request.at("staff_id").is_string()) {
+            return encode(error_body("INVALID_INPUT", "appoint_supervisor 只接受 state、work_id 与字符串 staff_id"));
+        }
+        const std::string work_id = request.at("work_id").get<std::string>();
+        const std::string staff_id = request.at("staff_id").get<std::string>();
+        if (state.company.status != "running") return encode(error_body("INVALID_PHASE", "只有经营中的公司可以交接监督"));
+        Project* work = find_work(state, work_id);
+        if (work == nullptr) return encode(error_body("NOT_FOUND", "项目不存在"));
+        if (work->status != "producing") return encode(error_body("INVALID_PHASE", "只有制作中的项目可以交接监督"));
+        Staff* successor = find_staff(state, staff_id);
+        if (successor == nullptr) return encode(error_body("NOT_FOUND", "员工不存在"));
+        if (work->supervisor_staff_id && *work->supervisor_staff_id == staff_id) {
+            return encode(error_body("INVALID_PHASE", "该员工已是本项目监督"));
+        }
+        if (successor->employment == "temporary") return encode(error_body("INVALID_INPUT", "临时员工不得担任监督"));
+        if (successor->assignment_work_id && *successor->assignment_work_id != work_id) {
+            return encode(error_body("INVALID_PHASE", "候选员工归属其他项目，不得跨项目借调"));
+        }
+        if (!supervisor_candidate_eligible(*successor, *work)) {
+            return encode(error_body("INVALID_PHASE", "候选员工不符合该项目的监督职业通道或 S 门槛"));
+        }
+        // INV-27：一名员工不能同时监督两个在制项目，把别处监督挖走会先把那边撤空。
+        if (supervises_another_project(state, staff_id, work_id)) {
+            return encode(error_body("INVALID_PHASE", "候选员工正在监督其他在制项目"));
+        }
+
+        const std::string previous = work->supervisor_staff_id.value_or("");
+        // 原子交接：监督岗与单项目归属必须同时落定，任一步失败都只返回错误、不写状态。
+        work->supervisor_staff_id = staff_id;
+        successor->assignment_work_id = work_id;
+        // 新任监督走监督岗的半产能，原先锁定的普通工位不能跟到监督任上继续生效。
+        clear_item_locks(state, staff_id);
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INVALID_STATE", errors.front()));
+        return encode(Json{{"state", state},
+                           {"work_id", work_id},
+                           {"staff_id", staff_id},
+                           {"previous_supervisor_staff_id", previous},
+                           {"message", "监督已交接，原监督转为普通成员，可改派或申请撤回"}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
     } catch (...) {
@@ -6264,6 +6348,7 @@ std::string advance_week(const std::string& input) {
         const int64_t operations_total = kernel::weekly_operations_cost(state.company.facility_expansion_level);
         int64_t production_total = 0;
         int64_t overtime_total = 0;
+        int64_t polish_total = 0;
         for (const Project* work : ordered) {
             if (work->status != "producing") continue;
             if (assigned_count[work->id] == 0) continue;   // 没人做就不开工，也不计制作费
@@ -6272,8 +6357,13 @@ std::string advance_week(const std::string& input) {
             if (work->plan.overtime) {
                 overtime_total += kernel::weekly_production_cost(work->plan.intensity) * kOvertimeCostPermille / 1000;
             }
+            // §10.3：专项打磨同样使用真实额外工时，费用按加班口径预检 [M7_TEMP]。
+            if (work->plan.polish && work->plan.auto_flow) {
+                polish_total += kernel::weekly_production_cost(work->plan.intensity) * kPolishCostPermille / 1000;
+            }
         }
-        const int64_t total_cost = salary_total + temporary_total + operations_total + production_total + overtime_total;
+        const int64_t total_cost =
+            salary_total + temporary_total + operations_total + production_total + overtime_total + polish_total;
         if (state.finance.balance < total_cost) {
             const int64_t gap = total_cost - state.finance.balance;
             // #120：破产是强制终局，不能因为还有 pending 就永久卡死。先按默认保守分支逐条结清，
@@ -6343,6 +6433,13 @@ std::string advance_week(const std::string& input) {
                 spend("w" + std::to_string(week) + ".production." + work->id + ".overtime", work->id, "production",
                       overtime_cost, "加班补贴 [PLACEHOLDER #147]");
             }
+            // §10.3：专项打磨的额外工时同样归 production，保持 INV-22 的支出归因口径。
+            if (work->plan.polish && work->plan.auto_flow) {
+                const int64_t polish_cost =
+                    kernel::weekly_production_cost(work->plan.intensity) * kPolishCostPermille / 1000;
+                spend("w" + std::to_string(week) + ".production." + work->id + ".polish", work->id, "production",
+                      polish_cost, "专项打磨额外工时 [M7_TEMP]");
+            }
         }
 
         // ---- 阶段 4：外包周交付先于社内生产；截止周仍未完成即失败并释放产能 ----
@@ -6405,6 +6502,7 @@ std::string advance_week(const std::string& input) {
 
             std::map<std::string, Json> item_reports;
             std::map<std::string, std::vector<std::pair<std::string, int>>> item_contributions;
+            std::set<std::string> polished_this_week;   // 同一工作项一周内多人打磨只推进一个打磨周次
             std::vector<std::string> order;
             for (const auto& [item_id, delta] : outsource_changes) {
                 order.push_back(item_id);
@@ -6427,6 +6525,36 @@ std::string advance_week(const std::string& input) {
                     Staff* member = find_staff(state, assignment.staff_id);
                     WorkItem* item = find_item(*work, assignment.item_id);
                     if (member == nullptr || item == nullptr) continue;
+                    if (assignment.polish) {
+                        // §10.3：打磨投入不占 work_done、不参与主责/协力经验排名，
+                        // 但记真实额外工时（疲劳按"本周有产出"结算，工资按归属照计）。
+                        const int eligibility = kernel::polish_eligibility_permille(*item, *member);
+                        const bool new_week = polished_this_week.insert(item->id).second;
+                        const auto polish = kernel::apply_polish(*item, *member, assignment.points, eligibility, new_week);
+                        if (polish.points <= 0) continue;
+                        produced_by_staff[member->id] += polish.points;
+                        member->last_participation = Participation{work->id, item->id, week};
+                        if (item_reports.find(item->id) == item_reports.end()) {
+                            order.push_back(item->id);
+                            item_reports[item->id] = Json{{"item_id", item->id}, {"points", 0}, {"quality_gain", 0}};
+                        }
+                        Json& report = item_reports[item->id];
+                        if (!report.contains("polish")) {
+                            report["polish"] = Json{{"points", 0}, {"recovery_milli", 0}, {"uplift_milli", 0},
+                                                    {"staff", Json::array()}};
+                        }
+                        report["polish"]["points"] = report["polish"]["points"].get<int>() + polish.points;
+                        report["polish"]["recovery_milli"] =
+                            report["polish"]["recovery_milli"].get<int>() + polish.recovery_milli;
+                        report["polish"]["uplift_milli"] =
+                            report["polish"]["uplift_milli"].get<int>() + polish.uplift_milli;
+                        report["polish"]["staff"].push_back(Json{{"staff_id", member->id},
+                                                                 {"points", polish.points},
+                                                                 {"eligibility_permille", eligibility},
+                                                                 {"recovery_milli", polish.recovery_milli},
+                                                                 {"uplift_milli", polish.uplift_milli}});
+                        continue;
+                    }
                     const auto prior = before[item->id];
                     bool prior_contributed = false;
                     {
@@ -7791,6 +7919,19 @@ const char* flow_reason(const Staff& member, const Project& work, const WorkItem
     return current_order > previous_order ? "下游协力" : "回补上游";
 }
 
+// §10.3 打磨只读预估：与周结算共用 kernel::apply_polish 的公式（在副本上跑），不写状态。
+// 不合格（eligibility=0）时返回 null，前端据此不显示预估行。
+Json polish_preview_json(const WorkItem& item, const Staff& staff, int points) {
+    const int eligibility = kernel::polish_eligibility_permille(item, staff);
+    if (eligibility <= 0) return Json();
+    const auto preview = kernel::preview_polish(item, staff, points, eligibility);
+    return Json{{"eligibility_permille", eligibility},
+                {"points", preview.points},
+                {"recovery_milli", preview.recovery_milli},
+                {"uplift_milli", preview.uplift_milli},
+                {"recovered", preview.recovered}};
+}
+
 std::string preview_next_week(const std::string& input) {
     try {
         const Json request = Json::parse(input);
@@ -7852,7 +7993,10 @@ std::string preview_next_week(const std::string& input) {
                     const auto remaining_it = simulated_remaining.find(item->id);
                     const int remaining_now =
                         remaining_it == simulated_remaining.end() ? item->remaining() : remaining_it->second;
-                    const int gain = std::min(std::max(effective, 0), remaining_now);
+                    // §10.3 打磨行不改变 0–100% 完成度，因此不参与预计产出与外包缺口，只做只读预估。
+                    const int gain = assignment.polish
+                                         ? 0
+                                         : std::min(std::max(effective, 0), std::max(remaining_now, 0));
                     predicted_gain[item->id] += gain;
                     simulated_remaining[item->id] = remaining_now - gain;
                     const auto locked_it = locked_items.find(member->id);
@@ -7867,7 +8011,10 @@ std::string preview_next_week(const std::string& input) {
                                          {"ability", assignment.ability},
                                          {"points", assignment.points},
                                          {"locked", locked},
-                                         {"reason", flow_reason(*member, work, *item, assignment.stage_key, locked)},
+                                         {"polish", assignment.polish},
+                                         {"polish_preview", assignment.polish ? polish_preview_json(*item, *member, assignment.points) : Json()},
+                                         {"reason", assignment.polish ? "专项打磨"
+                                                                       : flow_reason(*member, work, *item, assignment.stage_key, locked)},
                                          {"priority", target_hit ? "定向目标" : delivered ? "阶段推进" : "未达门槛"}});
                 }
             }
@@ -7913,11 +8060,30 @@ std::string preview_next_week(const std::string& input) {
                                           {"item_id", lock.item_id},
                                           {"item_key", locked_item ? locked_item->key : ""}});
             }
+            // §11.1 第 3 档 / §11.3：本周分派后仍无可投入产能的核心员工，界面标「可申请撤回」。
+            // 开启打磨且他还能接到已完结工作项时，会先以「专项打磨」出现在 assignments 里，不进这份名单。
+            std::set<std::string> planned_staff;
+            for (const auto& line : lines) planned_staff.insert(line.at("staff_id").get<std::string>());
+            Json releasable = Json::array();
+            for (const Staff* member : assigned) {
+                if (member->employment != "core" || member->release_after_week || planned_staff.count(member->id) > 0) {
+                    continue;
+                }
+                if (work.supervisor_staff_id && *work.supervisor_staff_id == member->id) continue;  // 在任监督需先交接
+                releasable.push_back(Json{{"staff_id", member->id},
+                                          {"staff_name", member->name},
+                                          {"reason", "本职已完结，可申请撤回"}});
+            }
+            std::sort(releasable.begin(), releasable.end(), [](const Json& a, const Json& b) {
+                return a.at("staff_id").get<std::string>() < b.at("staff_id").get<std::string>();
+            });
             works.push_back(Json{{"work_id", work.id},
                                  {"title", work.offer.is_object() ? work.offer.value("name", work.id) : work.id},
                                  {"overtime", work.plan.overtime},
                                  {"auto_flow", work.plan.auto_flow},
+                                 {"polish", work.plan.polish},
                                  {"item_locks", lock_lines},
+                                 {"releasable", releasable},
                                  {"supervisor_switch", supervisor_switch},
                                  {"team_capacity_permille", team_permille},
                                  {"synergy_permille", team_synergy},

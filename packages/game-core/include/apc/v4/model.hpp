@@ -116,6 +116,14 @@ struct WorkItem {
     // M0 §14.20：完成 100% 后的额外有效打磨投入与有效打磨周数（不改变正常完成语义）。
     int polish_work_done = 0;
     int polish_weeks = 0;
+    // 设计基线 §10.3 第一段（修复稀释）：打磨把社内基准线向上补齐的量（千分之一分），
+    // 上限为主责当前能力应有基准线，不会让质量倒退，也不会越过基准线。
+    int polish_recovery_milli = 0;
+    // 设计基线 §10.3 第二段（基准线以上拔高）的递减周次计数，第 1/2/3+ 周收益依次 1000‰/500‰/100‰ `[M7_TEMP]`。
+    int polish_uplift_weeks = 0;
+    // 设计基线 §10.2：基准线以上累计的额外拔高（千分之一分），单项上限 5000（+5 分，`[M7_TEMP]`），
+    // 与监督质量突破相互独立、共同受全片 105 硬上限约束。
+    int polish_quality_milli = 0;
     int deliver_at = 1000;
     std::vector<std::string> deps;
     bool is_gate = false;
@@ -185,6 +193,10 @@ struct WorkPlan {
     // 关闭后只有被 item_locks 指派的员工本周投入，其余员工本周不产出（工资照计提）。
     bool auto_flow = true;
     std::vector<AssignmentLock> item_locks;
+    // 设计基线 §10.3 / §11.1 第 3 档：开启后，本周做完本职仍有剩余周产能的核心员工
+    // 留在已完结的工作项上投入真实额外工时（专项打磨）；关闭时这些员工本周闲置，
+    // 只标记为「本职已完结，可申请撤回」。缺省关闭，旧档缺省即关闭。
+    bool polish = false;
 };
 
 struct Project {

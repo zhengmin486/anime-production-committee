@@ -3850,6 +3850,484 @@ TEST(V4StaffControl, MissingPlayerControlFieldsDefaultToLegacyBehaviour) {
     }
 }
 
+namespace {
+
+// §10.2/§10.3 专项打磨夹具。工作项做到 100% 但社内账本按 10 分稀释记账（赶工/低质协力），
+// staff_ka 记为原主责，方便验证"最多恢复到主责基准线"这一条。
+void v4_dilute_finished_item(Json& item) {
+    const int total = item["work_total"].get<int>();
+    item["work_done"] = total;
+    item["contributors"] = Json::array({"staff_ka"});
+    item["in_house_points"] = total;
+    item["in_house_ability_centi_sum"] = static_cast<std::int64_t>(total) * 1000;
+}
+
+// 整片做完、只等玩家主动交付的项目：这是 §11.1 第 3 档（专项打磨或待撤回）的主场景。
+Json v4_polish_state(const char* work_id = "work_polish") {
+    auto state = v4_ok(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_ok(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", work_id}, {"duration_weeks", 26}}).at("state");
+    state = v4_ok(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", "staff_ka"}, {"work_id", work_id}}).at("state");
+    for (auto& item : state["works"][0]["common"]["items"]) v4_dilute_finished_item(item);
+    for (auto& episode : state["works"][0]["episodes"]) {
+        for (auto& stage : episode.at("stages")) {
+            for (auto& item : stage["items"]) v4_dilute_finished_item(item);
+        }
+    }
+    const auto valid = v4_call(apc::v4::validate_state, Json{{"state", state}});
+    EXPECT_TRUE(valid.at("valid").get<bool>()) << valid.dump();
+    return state;
+}
+
+const Json* v4_polish_rows(const Json& preview, const char* work_id) {
+    for (const auto& work : preview.at("works")) {
+        if (work.at("work_id") != work_id) continue;
+        return &work;
+    }
+    return nullptr;
+}
+
+int v4_count_polish_rows(const Json& rows) {
+    int count = 0;
+    for (const auto& row : rows) {
+        if (row.contains("polish") && row.at("polish").get<bool>()) ++count;
+    }
+    return count;
+}
+
+apc::v4::WorkItem polish_fixture_item() {
+    apc::v4::WorkItem item;
+    item.id = "work_polish.ep1.script";
+    item.key = "script";
+    item.ability = "planning";
+    item.work_total = 100;
+    item.work_done = 100;
+    item.quality_weight_permille = 140;
+    item.in_house_points = 100;
+    item.in_house_ability_centi_sum = 100 * 2000;   // 社内基准 20 分
+    item.contributors = {"staff_ka"};
+    return item;
+}
+
+// abilities 全填同一值时 S_eff 恰等于该值（850/150 权重），便于按分心算断言。
+apc::v4::Staff polish_fixture_staff(const std::string& id, int planning) {
+    apc::v4::Staff member;
+    member.id = id;
+    member.name = "Polish fixture";
+    member.role = "series_director";
+    member.employment = "core";
+    member.abilities.fill(planning);
+    return member;
+}
+
+}  // namespace
+
+// 内核公式：先补基准线（最多到主责应有水准），补齐的下一周起才递减拔高，单项累计封顶 +5 分。
+TEST(V4StaffPolish, RecoversToBaselineThenUpliftsWithDecay) {
+    auto item = polish_fixture_item();
+    const auto owner = polish_fixture_staff("staff_ka", 30);
+    EXPECT_EQ(apc::v4::kernel::polish_eligibility_permille(item, owner), 1000);
+
+    // 第 1 周：70 点 × 80‰/点 = 5600‰ 修复，缺口 10000‰ 未补满，不产生拔高。
+    auto first = apc::v4::kernel::apply_polish(item, owner, 70, 1000);
+    EXPECT_EQ(first.points, 70);
+    EXPECT_EQ(first.recovery_milli, 5600);
+    EXPECT_EQ(first.uplift_milli, 0);
+    EXPECT_FALSE(first.recovered);
+    EXPECT_EQ(item.polish_work_done, 70);
+    EXPECT_EQ(item.polish_weeks, 1);
+    EXPECT_EQ(item.polish_recovery_milli, 5600);
+    EXPECT_EQ(item.polish_quality_milli, 0);
+
+    // 第 2 周：剩余缺口 4400‰ 补满，本周仍只有修复，拔高周次尚未开始。
+    auto second = apc::v4::kernel::apply_polish(item, owner, 70, 1000);
+    EXPECT_EQ(second.recovery_milli, 4400);
+    EXPECT_TRUE(second.recovered);
+    EXPECT_EQ(item.polish_recovery_milli, 10000);
+    EXPECT_EQ(item.polish_weeks, 2);
+    EXPECT_EQ(item.polish_uplift_weeks, 0);
+
+    // 第 3 周起才拔高：70 点名义 1750‰，第 1 个拔高周全额、第 2 个减半、第 3 个起 10%。
+    EXPECT_EQ(apc::v4::kernel::apply_polish(item, owner, 70, 1000).uplift_milli, 1750);
+    EXPECT_EQ(apc::v4::kernel::apply_polish(item, owner, 70, 1000).uplift_milli, 875);
+    EXPECT_EQ(apc::v4::kernel::apply_polish(item, owner, 70, 1000).uplift_milli, 175);
+    EXPECT_EQ(item.polish_quality_milli, 2800);
+    EXPECT_EQ(item.polish_uplift_weeks, 3);
+
+    // 长期打磨只会逼近 +5 分封顶，不会无限拔高。
+    for (int i = 0; i < 40; ++i) apc::v4::kernel::apply_polish(item, owner, 70, 1000);
+    EXPECT_EQ(item.polish_quality_milli, apc::v4::kernel::kPolishUpliftCapMilli);
+    EXPECT_LE(item.polish_recovery_milli, 10000) << "修复不得超过主责基准线";
+    // 拔高后单项评级受全片 105 硬上限约束（20 分基准 + 1 分修复到 30 分主责线 + 5 分拔高）。
+    EXPECT_EQ(apc::v4::kernel::polished_item_quality_milli(item, 0), 35000);
+}
+
+// 非原主责必须"抬得动基准线"才合格，且效率打折；低于基准的临时工与弱者不得借打磨绕过质量规则。
+TEST(V4StaffPolish, EligibilityAndWeakPolisherCannotRaiseQuality) {
+    const auto item = polish_fixture_item();          // 社内基准 20 分
+    const auto strong = polish_fixture_staff("staff_sb", 45);
+    const auto weak = polish_fixture_staff("staff_temp", 15);
+    const auto owner = polish_fixture_staff("staff_ka", 15);   // 原主责但水准低于现有账本
+
+    EXPECT_EQ(apc::v4::kernel::polish_eligibility_permille(item, strong), 800) << "外岗高能力者按折扣记账";
+    EXPECT_EQ(apc::v4::kernel::polish_eligibility_permille(item, weak), 0) << "抬不动基准线的员工不构成打磨安排";
+
+    auto temporary = weak;
+    temporary.employment = "temporary";
+    EXPECT_EQ(apc::v4::kernel::polish_eligibility_permille(item, temporary), 0) << "临时员工不参与专项打磨";
+
+    // 外岗 70 点 × 800‰ = 56 有效点 → 每周修复 4480‰，目标线 45 分（45000‰）。
+    auto guest_target = item;
+    const auto guest = apc::v4::kernel::preview_polish(guest_target, strong, 70, 800);
+    EXPECT_EQ(guest.recovery_milli, 4480);
+    EXPECT_EQ(guest.uplift_milli, 0);
+    EXPECT_EQ(guest_target.polish_work_done, 0) << "预估必须在副本上跑，不得改动原工作项";
+    EXPECT_EQ(guest_target.polish_weeks, 0) << "预估不得推进打磨周次";
+
+    // 原主责水准低于该项现有账本时：只记额外工时，既不修复也不拔高（§10.3 不得把作品往低磨）。
+    auto diluted = item;
+    const auto idle = apc::v4::kernel::apply_polish(diluted, owner, 70, 1000);
+    EXPECT_EQ(idle.recovery_milli, 0);
+    EXPECT_EQ(idle.uplift_milli, 0);
+    EXPECT_EQ(diluted.polish_work_done, 70);
+    EXPECT_EQ(diluted.polish_weeks, 1);
+    EXPECT_EQ(diluted.polish_recovery_milli, 0);
+    EXPECT_EQ(diluted.polish_quality_milli, 0);
+
+    // 未完成的工作项根本不进入打磨。
+    auto open = item;
+    open.work_done = 60;
+    EXPECT_EQ(apc::v4::kernel::polish_eligibility_permille(open, owner), 0);
+    EXPECT_EQ(apc::v4::kernel::apply_polish(open, owner, 70, 1000).points, 0);
+    EXPECT_EQ(open.polish_work_done, 0);
+}
+
+// 同一周多名员工打磨同一项只推进一个周次，递减曲线不会被"三人同周"提前跑完。
+TEST(V4StaffPolish, SameWeekPolishersShareOneUpliftWeek) {
+    auto item = polish_fixture_item();
+    item.in_house_ability_centi_sum = 100 * 3000;   // 账本已达主责线，直接进入拔高段
+    const auto owner = polish_fixture_staff("staff_ka", 30);
+
+    const auto first = apc::v4::kernel::apply_polish(item, owner, 70, 1000, true);
+    EXPECT_EQ(first.uplift_milli, 1750);
+    const auto second = apc::v4::kernel::apply_polish(item, owner, 30, 1000, false);
+    EXPECT_EQ(second.uplift_milli, 750) << "同周第二人仍按第 1 周全额折算";
+    EXPECT_EQ(item.polish_weeks, 1);
+    EXPECT_EQ(item.polish_uplift_weeks, 1);
+    EXPECT_EQ(item.polish_work_done, 100);
+
+    // 下一周才掉到 50%。
+    EXPECT_EQ(apc::v4::kernel::apply_polish(item, owner, 70, 1000, true).uplift_milli, 875);
+    EXPECT_EQ(item.polish_weeks, 2);
+    EXPECT_EQ(item.polish_uplift_weeks, 2);
+}
+
+// 全片 105 硬上限对打磨同样生效：单项拔高不得绕过 clamp。
+TEST(V4StaffPolish, FinalQualityStillClampsAtOneHundredFive) {
+    auto item = polish_fixture_item();
+    item.in_house_ability_centi_sum = 100 * 10000;   // 主责水准 100 分
+    item.in_house_points = 100;
+    item.polish_recovery_milli = 0;
+    item.polish_quality_milli = apc::v4::kernel::kPolishUpliftCapMilli;
+    EXPECT_EQ(apc::v4::kernel::item_quality_milli(item, 0), 100000);
+    EXPECT_EQ(apc::v4::kernel::polished_item_quality_milli(item, 0), 105000);
+}
+
+// 项目级开关：缺省关闭时本周闲置并标「可申请撤回」，开启后剩余产能转为专项打磨并挡住撤回。
+TEST(V4StaffPolish, ProjectSwitchDecidesBetweenPolishAndRelease) {
+    const auto state = v4_polish_state();
+    const auto off = v4_call(apc::v4::preview_next_week, Json{{"state", state}});
+    ASSERT_FALSE(off.contains("error")) << off.dump();
+    const auto* off_work = v4_polish_rows(off, "work_polish");
+    ASSERT_TRUE(off_work != nullptr);
+    EXPECT_FALSE(off_work->at("polish").get<bool>()) << "旧档缺省必须关闭打磨";
+    EXPECT_TRUE(off_work->at("assignments").empty()) << off_work->at("assignments").dump();
+    bool ka_releasable = false;
+    for (const auto& row : off_work->at("releasable")) {
+        if (row.at("staff_id") == "staff_ka") {
+            ka_releasable = true;
+            EXPECT_EQ(row.at("reason").get<std::string>(), "本职已完结，可申请撤回");
+        }
+    }
+    EXPECT_TRUE(ka_releasable) << off_work->dump();
+
+    const auto on = v4_ok(apc::v4::set_work_plan, Json{{"state", state}, {"work_id", "work_polish"},
+        {"plan", Json{{"polish", true}}}});
+    EXPECT_TRUE(on.at("state").at("works").at(0).at("plan").at("polish").get<bool>());
+    const auto preview = v4_call(apc::v4::preview_next_week, Json{{"state", on.at("state")}});
+    ASSERT_FALSE(preview.contains("error")) << preview.dump();
+    const auto* rows = v4_polish_rows(preview, "work_polish");
+    ASSERT_TRUE(rows != nullptr);
+    EXPECT_TRUE(rows->at("polish").get<bool>());
+    const int polish_rows = v4_count_polish_rows(rows->at("assignments"));
+    EXPECT_GT(polish_rows, 0) << rows->at("assignments").dump();
+    for (const auto& row : rows->at("assignments")) {
+        if (!row.at("polish").get<bool>()) continue;
+        EXPECT_EQ(row.at("reason").get<std::string>(), "专项打磨") << row.dump();
+        EXPECT_GT(row.at("points").get<int>(), 0) << row.dump();
+        const auto& estimate = row.at("polish_preview");
+        ASSERT_TRUE(estimate.is_object()) << row.dump();
+        EXPECT_EQ(estimate.at("points").get<int>(), row.at("points").get<int>()) << row.dump();
+        EXPECT_GE(estimate.at("recovery_milli").get<int>(), 0) << row.dump();
+    }
+    // 预览只读：同一状态再跑一次，哈希与首轮一致。
+    const auto hash_before = apc::v4::state_hash(on.at("state"));
+    const auto again = v4_call(apc::v4::preview_next_week, Json{{"state", on.at("state")}});
+    ASSERT_FALSE(again.contains("error")) << again.dump();
+    EXPECT_EQ(apc::v4::state_hash(on.at("state")), hash_before) << "预览不得写入状态";
+    EXPECT_EQ(v4_count_polish_rows(again.at("works").at(0).at("assignments")), polish_rows);
+    for (const auto& row : rows->at("assignments")) {
+        if (row.at("staff_id") != "staff_ka" || !row.at("polish").get<bool>()) continue;
+        EXPECT_EQ(row.at("item_id").get<std::string>(),
+                  v4_item_id(on.at("state"), "work_polish", "series_comp")) << row.dump();
+        break;
+    }
+    for (const auto& row : rows->at("releasable")) {
+        EXPECT_NE(row.at("staff_id").get<std::string>(), "staff_ka") << "开启打磨后本周有安排，不再标待撤回";
+    }
+
+    // §11.3：有有效打磨安排时不算空闲，撤回要先关开关或改派。
+    const auto blocked = v4_call(apc::v4::request_release, Json{{"state", on.at("state")}, {"staff_id", "staff_ka"}});
+    ASSERT_TRUE(blocked.contains("error")) << blocked.dump();
+    EXPECT_EQ(blocked.at("error").at("code").get<std::string>(), "INVALID_PHASE");
+    EXPECT_NE(blocked.at("error").at("message").get<std::string>().find("有效工作"), std::string::npos);
+}
+
+// 结算侧：打磨写真实额外工时与账本，但不占完成度、不动六维展示、不进主责/协力经验排名。
+TEST(V4StaffPolish, SettlementWritesPolishLedgersOnly) {
+    const auto state = v4_polish_state();
+    const auto prepared = v4_ok(apc::v4::set_work_plan, Json{{"state", state}, {"work_id", "work_polish"},
+        {"plan", Json{{"polish", true}}}}).at("state");
+    const auto before = v4_staff(prepared, "staff_ka");
+    ASSERT_TRUE(before != nullptr);
+    const int fatigue_before = before->at("fatigue").get<int>();
+
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", prepared}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    const auto& work = advanced.at("state").at("works").at(0);
+
+    std::int64_t polish_points = 0;
+    std::int64_t recovery = 0;
+    for (const auto& item : prepared.at("works").at(0).at("common").at("items")) {
+        EXPECT_EQ(item.at("polish_work_done").get<int>(), 0) << "结算前不得有打磨历史";
+    }
+    for (const auto& item : work.at("common").at("items")) {
+        EXPECT_EQ(item.at("work_done").get<int>(), item.at("work_total").get<int>()) << "打磨不得改完成度";
+        polish_points += item.at("polish_work_done").get<std::int64_t>();
+        recovery += item.at("polish_recovery_milli").get<std::int64_t>();
+    }
+    for (const auto& episode : work.at("episodes")) {
+        for (const auto& stage : episode.at("stages")) {
+            for (const auto& item : stage.at("items")) {
+                polish_points += item.at("polish_work_done").get<std::int64_t>();
+                recovery += item.at("polish_recovery_milli").get<std::int64_t>();
+            }
+        }
+    }
+    EXPECT_GT(polish_points, 0) << "开启打磨后必须有真实额外工时落账";
+    EXPECT_GT(recovery, 0) << "被稀释的账本应先得到修复";
+    for (const auto& item : work.at("common").at("items")) {
+        if (item.at("polish_work_done").get<int>() == 0) continue;
+        EXPECT_EQ(item.at("polish_weeks").get<int>(), 1) << "本周只推进一个打磨周次: " << item.dump();
+        EXPECT_EQ(item.at("polish_uplift_weeks").get<int>(), 0)
+            << "补齐基准线的周内不应开始拔高: " << item.dump();
+        EXPECT_EQ(item.at("polish_quality_milli").get<int>(), 0) << item.dump();
+        for (const auto& dim : item.at("quality")) EXPECT_EQ(dim.get<int>(), 0) << "打磨不写六维展示账";
+    }
+
+    // 周报表：items[].polish 与状态账本一致，points 仍只统计正常产出。
+    bool seen = false;
+    for (const auto& reported : advanced.at("report").at("works")) {
+        if (reported.at("work_id") != "work_polish") continue;
+        for (const auto& item : reported.at("items")) {
+            if (!item.contains("polish")) continue;
+            seen = true;
+            EXPECT_EQ(item.at("points").get<int>(), 0) << "打磨点数不得混进完成度产出: " << item.dump();
+            EXPECT_GT(item.at("polish").at("points").get<int>(), 0) << item.dump();
+            EXPECT_FALSE(item.at("polish").at("staff").empty()) << item.dump();
+        }
+    }
+    EXPECT_TRUE(seen) << advanced.at("report").dump();
+
+    // 真实额外工时：疲劳按"本周有产出"计提，费用走 production 归因的单独立账。
+    const auto* after = v4_staff(advanced.at("state"), "staff_ka");
+    ASSERT_TRUE(after != nullptr);
+    EXPECT_GT(after->at("fatigue").get<int>(), fatigue_before) << after->dump();
+    bool booked = false;
+    for (const auto& entry : advanced.at("state").at("finance").at("entries")) {
+        if (entry.at("id").get<std::string>().find(".polish") == std::string::npos) continue;
+        booked = true;
+        EXPECT_EQ(entry.at("category").get<std::string>(), "production") << entry.dump();
+        EXPECT_EQ(entry.at("work_id").get<std::string>(), "work_polish") << entry.dump();
+        EXPECT_LT(entry.at("amount").get<std::int64_t>(), 0) << entry.dump();
+    }
+    EXPECT_TRUE(booked) << "专项打磨必须留下可归因的额外工时支出";
+
+    // 关闭开关后回到"本周闲置、可申请撤回"，且账本历史保留。
+    const auto stopped = v4_ok(apc::v4::set_work_plan, Json{{"state", advanced.at("state")}, {"work_id", "work_polish"},
+        {"plan", Json{{"polish", false}}}}).at("state");
+    const auto released = v4_call(apc::v4::request_release, Json{{"state", stopped}, {"staff_id", "staff_ka"}});
+    ASSERT_FALSE(released.contains("error")) << released.dump();
+}
+
+// 打磨字段与开关的畸形输入全部 fail-closed，不得凭空造出质量或改动旧档语义。
+TEST(V4StaffPolish, MalformedPolishFieldsFailClosed) {
+    const auto state = v4_polish_state();
+
+    auto negative = state;
+    negative["works"][0]["common"]["items"][0]["polish_recovery_milli"] = -1;
+    const auto negative_result = v4_call(apc::v4::validate_state, Json{{"state", negative}});
+    ASSERT_TRUE(negative_result.contains("error")) << negative_result.dump();
+    EXPECT_EQ(negative_result.at("error").at("code").get<std::string>(), "INVALID_STATE");
+    EXPECT_NE(negative_result.at("error").at("message").get<std::string>().find("不能为负"), std::string::npos)
+        << negative_result.dump();
+
+    auto overcap = state;
+    overcap["works"][0]["common"]["items"][0]["polish_quality_milli"] = 6000;
+    const auto capped = v4_call(apc::v4::validate_state, Json{{"state", overcap}});
+    ASSERT_TRUE(capped.contains("error")) << capped.dump();
+    EXPECT_NE(capped.at("error").at("message").get<std::string>().find("+5 上限"), std::string::npos) << capped.dump();
+
+    auto open_item = state;
+    open_item["works"][0]["episodes"][0]["stages"][2]["items"][0]["work_done"] = 1;
+    open_item["works"][0]["episodes"][0]["stages"][2]["items"][0]["polish_weeks"] = 2;
+    const auto early = v4_call(apc::v4::validate_state, Json{{"state", open_item}});
+    ASSERT_TRUE(early.contains("error")) << early.dump();
+    EXPECT_NE(early.at("error").at("message").get<std::string>().find("未完成工作项的 polish"), std::string::npos)
+        << early.dump();
+
+    auto week_drift = state;
+    week_drift["works"][0]["common"]["items"][0]["polish_weeks"] = 1;
+    week_drift["works"][0]["common"]["items"][0]["polish_uplift_weeks"] = 2;
+    const auto drifted = v4_call(apc::v4::validate_state, Json{{"state", week_drift}});
+    ASSERT_TRUE(drifted.contains("error")) << drifted.dump();
+    EXPECT_NE(drifted.at("error").at("message").get<std::string>().find("polish_uplift_weeks"), std::string::npos)
+        << drifted.dump();
+
+    auto fractional = state;
+    fractional["works"][0]["common"]["items"][0]["polish_quality_milli"] = "high";
+    const auto typed = v4_call(apc::v4::validate_state, Json{{"state", fractional}});
+    ASSERT_TRUE(typed.contains("error")) << typed.dump();
+    EXPECT_EQ(typed.at("error").at("code").get<std::string>(), "INVALID_INPUT") << typed.dump();
+
+    // 开关只能接受布尔；非法值不得改计划。
+    const auto bad_plan = v4_call(apc::v4::set_work_plan, Json{{"state", state}, {"work_id", "work_polish"},
+        {"plan", Json{{"polish", "yes"}}}});
+    ASSERT_TRUE(bad_plan.contains("error")) << bad_plan.dump();
+    EXPECT_EQ(bad_plan.at("error").at("code").get<std::string>(), "INVALID_INPUT");
+    EXPECT_EQ(apc::v4::state_hash(state), apc::v4::state_hash(v4_polish_state()));
+}
+
+// 旧档兼容：没有 polish 开关与账本的存档照旧读取，缺省关闭、账本为 0。
+TEST(V4StaffPolish, LegacySavesWithoutPolishFieldsKeepBehaviour) {
+    auto state = v4_polish_state();
+    state["works"][0]["plan"].erase("polish");
+    for (auto& item : state["works"][0]["common"]["items"]) {
+        item.erase("polish_recovery_milli");
+        item.erase("polish_uplift_weeks");
+        item.erase("polish_quality_milli");
+    }
+    const auto valid = v4_call(apc::v4::validate_state, Json{{"state", state}});
+    ASSERT_TRUE(valid.at("valid").get<bool>()) << valid.dump();
+    const auto advanced = v4_ok(apc::v4::advance_week, Json{{"state", state}});
+    const auto& work = advanced.at("state").at("works").at(0);
+    EXPECT_FALSE(work.at("plan").at("polish").get<bool>());
+    for (const auto& item : work.at("common").at("items")) {
+        EXPECT_EQ(item.at("polish_work_done").get<int>(), 0) << item.dump();
+        EXPECT_EQ(item.at("polish_recovery_milli").get<int>(), 0) << item.dump();
+        EXPECT_EQ(item.at("polish_quality_milli").get<int>(), 0) << item.dump();
+    }
+    // 重新落盘后三个字段必须回到存档里，保证下一轮读取不再缺省。
+    EXPECT_TRUE(work.at("common").at("items").at(0).contains("polish_uplift_weeks"));
+}
+
+// §11.3 命令 28：在任监督不能直接撤空，先指定合格替补完成原子交接，旧监督才能撤回。
+TEST(V4StaffHandover, AppointSupervisorIsAtomicAndUnblocksRelease) {
+    auto state = v4_with_spare_supervisor(v4_polish_state());
+    const std::string previous = state.at("works").at(0).at("supervisor_staff_id").get<std::string>();
+    ASSERT_FALSE(previous.empty());
+    ASSERT_NE(previous, "staff_pm");
+
+    // 交接前：在任监督被 §11.3 的"不能直接撤空"挡住。
+    const auto blocked = v4_call(apc::v4::request_release, Json{{"state", state}, {"staff_id", previous}});
+    ASSERT_TRUE(blocked.contains("error")) << blocked.dump();
+    EXPECT_NE(blocked.at("error").at("message").get<std::string>().find("替补交接"), std::string::npos)
+        << blocked.dump();
+
+    const auto handed = v4_call(apc::v4::appoint_supervisor, Json{{"state", state}, {"work_id", "work_polish"},
+        {"staff_id", "staff_pm"}});
+    ASSERT_FALSE(handed.contains("error")) << handed.dump();
+    EXPECT_EQ(handed.at("work_id").get<std::string>(), "work_polish");
+    EXPECT_EQ(handed.at("staff_id").get<std::string>(), "staff_pm");
+    EXPECT_EQ(handed.at("previous_supervisor_staff_id").get<std::string>(), previous);
+    const auto& after = handed.at("state");
+    EXPECT_EQ(after.at("works").at(0).at("supervisor_staff_id").get<std::string>(), "staff_pm");
+    // INV-27：监督岗与单项目归属是同一份分配，只挂名不归属不合法。
+    const auto* successor = v4_staff(after, "staff_pm");
+    ASSERT_TRUE(successor != nullptr);
+    ASSERT_TRUE(successor->at("assignment_work_id").is_string());
+    EXPECT_EQ(successor->at("assignment_work_id").get<std::string>(), "work_polish");
+    // 交接不动账本，也不清空旧监督的项目归属。
+    EXPECT_EQ(after.at("finance"), state.at("finance"));
+    const auto* retired = v4_staff(after, previous);
+    ASSERT_TRUE(retired != nullptr);
+    EXPECT_EQ(retired->at("assignment_work_id").get<std::string>(), "work_polish");
+
+    // 交接后：旧监督降为普通成员，本周无有效工作即可申请撤回；新监督仍受"不能撤空"保护。
+    const auto released = v4_call(apc::v4::request_release, Json{{"state", after}, {"staff_id", previous}});
+    ASSERT_FALSE(released.contains("error")) << released.dump();
+    EXPECT_EQ(released.at("release_after_week").get<int>(), after.at("company").at("week").get<int>());
+    const auto new_guard = v4_call(apc::v4::request_release, Json{{"state", after}, {"staff_id", "staff_pm"}});
+    ASSERT_TRUE(new_guard.contains("error")) << new_guard.dump();
+    EXPECT_NE(new_guard.at("error").at("message").get<std::string>().find("替补交接"), std::string::npos);
+
+    // 交接当周照常结算：新监督进监督岗后按半产能计，旧监督按普通成员继续拿工资。
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", released.at("state")}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    EXPECT_NE(advanced.at("state").at("works").at(0).at("supervisor_staff_id").get<std::string>(), previous);
+}
+
+// 命令 28 的资格与入参守卫：不合格替补、重复交接、畸形请求都必须 fail-closed 且不写状态。
+TEST(V4StaffHandover, AppointmentGuardsRejectUnqualifiedSuccessors) {
+    auto state = v4_with_spare_supervisor(v4_polish_state());
+    const std::string previous = state.at("works").at(0).at("supervisor_staff_id").get<std::string>();
+    const auto baseline_hash = apc::v4::state_hash(state);
+
+    const auto expect_rejected = [&state, &baseline_hash](const Json& request, const char* code, const char* needle) {
+        const auto response = v4_call(apc::v4::appoint_supervisor, request);
+        ASSERT_TRUE(response.contains("error")) << response.dump();
+        EXPECT_EQ(response.at("error").at("code").get<std::string>(), code) << response.dump();
+        if (needle != nullptr) {
+            EXPECT_NE(response.at("error").at("message").get<std::string>().find(needle), std::string::npos)
+                << response.dump();
+        }
+        EXPECT_EQ(apc::v4::state_hash(state), baseline_hash) << "被拒命令不得写入状态";
+    };
+
+    expect_rejected(Json{{"state", state}, {"work_id", "work_polish"}, {"staff_id", previous}},
+                    "INVALID_PHASE", "已是本项目监督");
+    expect_rejected(Json{{"state", state}, {"work_id", "work_polish"}, {"staff_id", "staff_ka"}},
+                    "INVALID_PHASE", "监督职业通道");
+    expect_rejected(Json{{"state", state}, {"work_id", "work_polish"}, {"staff_id", "staff_ghost"}},
+                    "NOT_FOUND", nullptr);
+    expect_rejected(Json{{"state", state}, {"work_id", "work_ghost"}, {"staff_id", "staff_pm"}},
+                    "NOT_FOUND", nullptr);
+    expect_rejected(Json{{"state", state}, {"work_id", "work_polish"}, {"staff_id", "staff_pm"}, {"extra", 1}},
+                    "INVALID_INPUT", nullptr);
+    expect_rejected(Json{{"state", state}, {"work_id", "work_polish"}, {"staff_id", 7}},
+                    "INVALID_INPUT", nullptr);
+
+    // 归属其他在制项目的员工不得跨项目借调（先把 staff_pm 派到别的项目）。
+    auto borrowed = v4_ok(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_other"}, {"duration_weeks", 26}}).at("state");
+    borrowed = v4_ok(apc::v4::assign_staff, Json{{"state", borrowed}, {"staff_id", "staff_pm"},
+        {"work_id", "work_other"}}).at("state");
+    const auto response = v4_call(apc::v4::appoint_supervisor, Json{{"state", borrowed},
+        {"work_id", "work_polish"}, {"staff_id", "staff_pm"}});
+    ASSERT_TRUE(response.contains("error")) << response.dump();
+    EXPECT_EQ(response.at("error").at("code").get<std::string>(), "INVALID_PHASE") << response.dump();
+}
+
 
 // #182 高规格企划变体（DEC-PROD-007）：原生侧必须与 JS oracle / 真实 WASM 给出同一批字段值。
 // 同坐标普通基准（scripts/lib/market-oracle.mjs, seed=42 week=1 index=1, 24 核心工位）：

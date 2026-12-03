@@ -194,8 +194,20 @@ export interface V4WeekPreviewAssignment {
   ability: string
   points: number
   locked: boolean
+  // §10.3：该行是否为专项打磨投入，以及核心给的只读收益预估（不合格时为 null）。
+  polish: boolean
+  polish_preview: V4WeekPreviewPolish | null
   reason: string
   priority: string
+}
+
+// 设计基线 §10.2/§10.3 打磨预估：修复段与拔高段分列，玩家看得见"这周打磨换来什么"。
+export interface V4WeekPreviewPolish {
+  eligibility_permille: number
+  points: number
+  recovery_milli: number
+  uplift_milli: number
+  recovered: boolean
 }
 
 export interface V4WeekPreviewOutsourceItem {
@@ -232,12 +244,21 @@ export interface V4WeekPreviewWork {
   title: string
   overtime: boolean
   auto_flow: boolean
+  // §10.3 项目级专项打磨开关；releasable 是 §11.1 第 3 档「本职已完结，可申请撤回」名单。
+  polish: boolean
   item_locks: V4WeekPreviewItemLock[]
+  releasable: V4WeekPreviewReleasable[]
   supervisor_switch: boolean
   team_capacity_permille: number
   synergy_permille: number
   outsourcing: V4WeekPreviewOutsourcing
   assignments: V4WeekPreviewAssignment[]
+}
+
+export interface V4WeekPreviewReleasable {
+  staff_id: string
+  staff_name: string
+  reason: string
 }
 
 export interface V4WeekPreview {
@@ -582,16 +603,24 @@ export const isV4CommercialRecords = (value: unknown): value is V4CommercialReco
   return totals.gross_revenue === gross && totals.company_revenue === company && totals.project_profit === profit
 }
 
-const previewReasons = ['人工指派', '首次投入', '转入本项目', '继续本职', '补位', '跨集同岗', '同阶段补位', '下游协力', '回补上游'] as const
+const previewReasons = ['人工指派', '首次投入', '转入本项目', '继续本职', '补位', '跨集同岗', '同阶段补位', '下游协力', '回补上游', '专项打磨'] as const
 const previewPriorities = ['定向目标', '未达门槛', '阶段推进'] as const
 const nonEmpty = (value: unknown): value is string => typeof value === 'string' && value.length > 0
 
 const isV4WeekPreviewAssignment = (value: unknown): value is V4WeekPreviewAssignment => {
-  if (!exactFields(value, ['staff_id', 'staff_name', 'item_id', 'item_key', 'episode_id', 'episode_index', 'stage', 'ability', 'points', 'locked', 'reason', 'priority'])) return false
+  if (!exactFields(value, ['staff_id', 'staff_name', 'item_id', 'item_key', 'episode_id', 'episode_index', 'stage', 'ability', 'points', 'locked', 'polish', 'polish_preview', 'reason', 'priority'])) return false
   return nonEmpty(value.staff_id) && nonEmpty(value.staff_name) && nonEmpty(value.item_id) && nonEmpty(value.item_key)
     && typeof value.episode_id === 'string' && integer(value.episode_index) && integer(value.points)
     && typeof value.stage === 'string' && nonEmpty(value.ability) && typeof value.locked === 'boolean'
+    && typeof value.polish === 'boolean'
+    && (value.polish_preview === null || isV4WeekPreviewPolish(value.polish_preview))
     && choice(value.reason, previewReasons) && choice(value.priority, previewPriorities)
+}
+
+const isV4WeekPreviewPolish = (value: unknown): value is V4WeekPreviewPolish => {
+  if (!exactFields(value, ['eligibility_permille', 'points', 'recovery_milli', 'uplift_milli', 'recovered'])) return false
+  return integer(value.eligibility_permille, 0, 1000) && integer(value.points, 0)
+    && integer(value.recovery_milli, 0) && integer(value.uplift_milli, 0) && typeof value.recovered === 'boolean'
 }
 
 const isV4WeekPreviewOutsourceItem = (value: unknown): value is V4WeekPreviewOutsourceItem => {
@@ -614,10 +643,16 @@ const isV4WeekPreviewItemLock = (value: unknown): value is V4WeekPreviewItemLock
   exactFields(value, ['staff_id', 'item_id', 'item_key']) && nonEmpty(value.staff_id) && nonEmpty(value.item_id)
   && typeof value.item_key === 'string'
 
+const isV4WeekPreviewReleasable = (value: unknown): value is V4WeekPreviewReleasable =>
+  exactFields(value, ['staff_id', 'staff_name', 'reason']) && nonEmpty(value.staff_id) && nonEmpty(value.staff_name)
+  && nonEmpty(value.reason)
+
 const isV4WeekPreviewWork = (value: unknown): value is V4WeekPreviewWork => {
-  if (!exactFields(value, ['work_id', 'title', 'overtime', 'auto_flow', 'item_locks', 'supervisor_switch', 'team_capacity_permille', 'synergy_permille', 'outsourcing', 'assignments'])) return false
+  if (!exactFields(value, ['work_id', 'title', 'overtime', 'auto_flow', 'polish', 'item_locks', 'releasable', 'supervisor_switch', 'team_capacity_permille', 'synergy_permille', 'outsourcing', 'assignments'])) return false
   return nonEmpty(value.work_id) && nonEmpty(value.title) && typeof value.overtime === 'boolean'
-    && typeof value.auto_flow === 'boolean' && arrayOf(value.item_locks, isV4WeekPreviewItemLock)
+    && typeof value.auto_flow === 'boolean' && typeof value.polish === 'boolean'
+    && arrayOf(value.item_locks, isV4WeekPreviewItemLock)
+    && arrayOf(value.releasable, isV4WeekPreviewReleasable)
     && typeof value.supervisor_switch === 'boolean' && integer(value.team_capacity_permille, 0, 10000)
     && integer(value.synergy_permille, 0, 1000)
     && isV4WeekPreviewOutsourcing(value.outsourcing)
