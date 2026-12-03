@@ -24,7 +24,7 @@ superseded_by: []
 
 1. **运行时**：`INV-17`（类目在冻结集合内 + 现金方向与类目一致）与 `INV-14`（合作模式与投资归属一致）从“只写在文档”变成 `validate()` 真断言。
 2. **原生 C++**：`packages/game-core/tests/game_core_test.cpp:2003`、`:2037` 两个 `V4FinanceContract` 用例正/负向各打一遍。
-3. **真实 v4 WASM + 契约形状审计**：`scripts/v4.test.mjs:5466`、`:5501`、`:5511`、`:2406` 四条用例，加上 `scripts/audit-v4-contract.mjs:1313` 起的记账责任矩阵审计。
+3. **真实 v4 WASM + 契约形状审计**：`scripts/v4.test.mjs:5466`、`:5501`、`:5511`、`:2406` 四条用例，加上 `scripts/audit-v4-contract.mjs:1336` 起的记账责任矩阵审计。
 
 ## 2. 验收逐条回读
 
@@ -64,7 +64,7 @@ npm run check:docs     → 通过（127 篇 Markdown）
 
 未执行：`npm run test:v4:pressure`（520 周压力）。按 M7 停止线，模拟器输入与场景已准备，但本轮不启动 520 周模拟、不据模拟结果调参。
 
-F-1 与 #225 落地后（2026-12-04 再次合并最新 main 并重建 v4 重跑）：`test:v4` 340/340、`build-core test` 141/141、`audit:v4` 通过（80 条形状、29 条可观测成功回执、27 条命令、M7 场景命令 10 条、2 个 reserved 字段、26/31 条不变式有断言、9 个错误码在用）、`test:ledger-audit` 14/14、`npm run test:unit`（web）446/446（含新增 `apps/web/src/services/gameCoreV4.test.ts` 3 条真实 WASM 用例与 `apps/web/src/types/gameV4State.test.ts` 的 #225 信封用例，两文件单跑 48/48）、`typecheck` 无错误、`check:docs` 通过（129 篇 Markdown、3 ADR、33 条 active canonical）。FN-07 余额断言随 F-1 改为 141,434,109，`contract_refund` 流水符号改为负数出账。
+F-1 与 #225 落地后（2026-12-04 两次合并最新 main（至 `6d4907f`）并重建 v4 重跑）：`test:v4` 342/342、`build-core test` 141/141、`audit:v4` 通过（80 条形状、29 条可观测成功回执、27 条命令、M7 场景命令 10 条、2 个 reserved 字段、26/31 条不变式有断言、9 个错误码在用）、`test:ledger-audit` 14/14、`npm run test:unit`（web）446/446（含新增 `apps/web/src/services/gameCoreV4.test.ts` 3 条真实 WASM 用例与 `apps/web/src/types/gameV4State.test.ts` 的 #225 信封用例，两文件单跑 48/48）、`typecheck` 无错误、`check:docs` 通过（129 篇 Markdown、3 ADR、33 条 active canonical）。FN-07 余额断言随 F-1 改为 141,434,109，`contract_refund` 流水符号改为负数出账。
 
 ## 4. 第 4 类事项：#227 裁决结论与落地状态
 
