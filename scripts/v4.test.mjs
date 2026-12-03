@@ -8287,15 +8287,17 @@ test('#171 下周安排预览：只读、与周结算同源并给出流转原因
     assert.ok(priorities.has(item.priority), `未知排序档位：${item.priority}`)
     assert.ok(item.points > 0)
   }
-  // 与真实结算同源：单人投入、未换人时预览点数应等于当周实际结算点数。
+  // 与真实结算同源：按工作项汇总比较（监督可能自动归属同一项目，逐条比会重复计数）。
+  const expected = new Map()
+  for (const item of line.assignments) expected.set(item.item_id, (expected.get(item.item_id) ?? 0) + item.points)
   const advanced = ok('advance_week', { state })
   const actual = new Map()
   for (const work of advanced.report.works) {
     if (work.work_id !== 'work_preview') continue
     for (const item of work.items) actual.set(item.item_id, (actual.get(item.item_id) ?? 0) + item.points)
   }
-  for (const item of line.assignments) {
-    assert.equal(actual.get(item.item_id) ?? 0, item.points, `预览与结算点数不一致：${item.item_id}`)
+  for (const [itemId, points] of expected) {
+    assert.equal(actual.get(itemId) ?? 0, points, `预览与结算点数不一致：${itemId}`)
   }
 })
 
@@ -8305,13 +8307,15 @@ test('#171 下周安排预览：完成本集同岗后优先跨集同岗，并标
   state = started.state
   const workId = started.work_id
   state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: workId }).state
+  // INV-11 要求 last_participation 指向上周或 null，先推进一周再构造。
+  state = ok('advance_week', { state }).state
   const work = state.works.find((entry) => entry.id === workId)
   const firstEpisodeScript = work.episodes[0].stages[0].items.find((item) => item.key === 'script')
   assert.ok(firstEpisodeScript, '首集应有脚本工作项')
   // 直接把第 1 集脚本标记为完成，并把员工上一项参与设为它：下一个同岗应顺延到第 2 集。
   firstEpisodeScript.work_done = firstEpisodeScript.work_total
   state.staff.find((entry) => entry.id === 'staff_ka').last_participation = {
-    work_id: workId, item_id: firstEpisodeScript.id, week: state.company.week,
+    work_id: workId, item_id: firstEpisodeScript.id, week: state.company.week - 1,
   }
   assert.deepEqual(ok('validate_state', { state }), { valid: true })
   const preview = ok('preview_next_week', { state })

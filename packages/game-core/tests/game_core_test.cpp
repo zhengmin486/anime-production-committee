@@ -2968,7 +2968,11 @@ TEST(V4StaffFlow, PreviewNextWeekIsReadOnlyAndMatchesSettlement) {
             actual[item.at("item_id").get<std::string>()] += item.at("points").get<int>();
         }
     }
+    std::map<std::string, int> expected;
     for (const auto& item : line.at("assignments")) {
-        EXPECT_EQ(actual[item.at("item_id").get<std::string>()], item.at("points").get<int>()) << item.dump();
+        expected[item.at("item_id").get<std::string>()] += item.at("points").get<int>();
+    }
+    for (const auto& [item_id, points] : expected) {
+        EXPECT_EQ(actual[item_id], points) << item_id;
     }
 }
