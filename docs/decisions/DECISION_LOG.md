@@ -1551,3 +1551,33 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 - 与周结算区分：`advance_week` 刚性支出预检不足走成功回执 `report.mode="bankrupt"` 与 `report.gap`（M0 §14.2/§14.7），不是错误信封，两条路径不得混用。
 
 **检测**：`docs/fixtures/v4-contract-shape.json` 的 `error_codes.error_envelope` 为契约声明；`npm run audit:v4` 用真实核心校验 `start_work`/`lock_offer` 的 gap 存在且非负、其他码信封无多余键；`apps/web/src/types/gameV4State.test.ts` 与 `apps/web/src/services/gameCoreV4.test.ts` 覆盖正反形状。本条只补齐契约与前端读取，不改变资金不足的业务规则。
+
+## 27. 企划市场竞争压力与伙伴名册裁决（2026-12-04，issue #6）
+
+### DEC-MARKET-006｜同赛道竞品只挤压承接门槛，不参与资金与制作结算
+
+**状态：机制已确认（issue #6 第④类包 A 的 R1 路线，负责人 2026-12-03 批准）；出场率、席位、幅度与上限全部 `[M7_TEMP]`，归 #59 市场数值标定**
+
+- 每周市场步在补满空槽**之后**注入当轮竞品名册 `market.competitors`：最多 2 家，形状 `{id, name, focus_genre, pressure_permille}`，由 `(seed, week, stream=market, purpose=offer_gen, index = market_cap*16 + seat*4 + field)` 坐标派生。该下标域（≥ 64）与企划生成使用的子坐标域（≤ 63）可证明不相交，因此不新增随机 purpose，也不改变既有企划在同一坐标上的取值。
+- `market.last_competition_round` 记录最近一次有竞品出场的周；同一轮次内重复调用市场步不重抽名册，只消费已抽取坐标，保持"同种子同周同结果"的可复现不变式。
+- 竞争的唯一效果是抬高**同赛道、未锁定**企划的 `min_reputation`：每轮 +2..5 点，封顶 120。预算、工期、工作量、不可外包量、定金比例一律不变——竞争公司不得改写我方项目账或现金账。
+- 抬门前必须复核 DEC-MARKET-001/002 的"至少 2 个企划可立即承接"下限；若抬升后守不住下限则跳过本轮挤压，不得为制造压力牺牲可玩性。
+- 本轮参数量级：席位出场率 65%、强度 200–500‰、每轮幅度 2–5 点、门槛上限 120，全部 `[M7_TEMP]`。DA §2.3 H1 的 30 家竞争公司与竞品对抗式分账不在本条范围，也不得由本条推导为已确认。
+- 证据：`packages/game-core/src/v4/runtime.cpp` 的 `competitor_roster`/`apply_competition` 与 `scripts/lib/market-oracle.mjs` 逐位镜像；`docs/fixtures/market_cases.json` 的 `MC-25~MC-27` 固化坐标手算、下限守卫与空轮次沿用名册。
+
+**DEC-MARKET-003 未接入轴登记（移交 #59）**
+- DEC-MARKET-003 列出的四条微扰中，工作量 ±8%、制作费 ±10%、工期 ±2 周已接入并在写入市场前受两道硬校验约束；**不可外包比例 ±5% 尚未接入**：当前不可外包工作量随总工作量同比例缩放，比例本身没有独立随机性。
+- 本登记不扩大也不作废已确认范围，只记录实现缺口与其阻塞条件：接入时需要为比例分配独立坐标，且会与 #182 高规格夹具 `MC-28~MC-31` 的既有期望值同批重算，因此须在 #59 的市场参数标定里一次性处理，避免两次改动基线。
+
+### DEC-PARTNER-001｜伙伴名册目录化，解锁门槛建在公司声望
+
+**状态：机制已确认（issue #6 第④类包 B 的 R1 路线，负责人 2026-12-03 批准）；门槛数值 `[M7_TEMP]`，归 #60 声望标定**
+
+- 首发 6 家伙伴的权威身份来自 `content/partners/*.json`，由 `scripts/build-partner-catalog.mjs` 打包内嵌进运行时；新增或调整伙伴必须走内容目录与校验器，不得回写成代码常量。
+- 存档仍只投影 M0 §3 的 8 个 Partner 权威字段（`id/name/type/channels/prestige/relationship/history/status`）。目录元数据 `catalog_order`、`unlock`、`note` 属于制作侧配置，不进入存档、不参与状态哈希。
+- 解锁门槛建在**公司声望**而非伙伴 `relationship`：`relationship` 在事件效果与交付沉淀两处都 clamp 到 0..100，而交付沉淀只发给已在委员会中的伙伴，以关系分为门槛既不可达又自锁。周结算阶段 7 把公司声望达到 `unlock.min_company_reputation` 的伙伴由 `unavailable` 转为 `known`。
+- 首发门槛为 105/115/130（`[M7_TEMP]`）：潮音音乐 105、星轨玩具 115、环球配信 130，其余三家开局即 `known`。`docs/content-submissions/2026-12-04-suppliers-partners-facilities-system-aligned.md` §2.2 已确认这六家的现有身份与门槛不得被后续候选卡覆盖或改名。
+- 零新增 M0 命令、零新增字段、零新增错误码：可合作性沿用 `start_work` 既有的 `MODE_NOT_ALLOWED` 守卫，未解锁伙伴进不了委员会且失败零状态变化；`create_custom_offer` 与外部提案的委员会候选因按 `status == "known"` 过滤而随解锁自动增长。
+- 生命周期已闭环的部分：获取（声望门槛）→ 可进入项目委员会 → 交付后关闭委员会 → 关系与作品记录按所有权沉淀为长期资产（Archive 与伙伴 `history` 同源）。
+- 本条**不**代表已实现伙伴主动邀请、诉求事件、流失或解约；这些机制仍属未接入范围，另立后续议题跟踪，不得在内容卡或界面上描述成当前能力。
+- 证据：`runtime.cpp` 的 `partner_catalog`/`partner_unlock_reputation`/`initial_partners`/`unlock_partners`、`scripts/lib/partner-oracle.mjs` 参考实现，以及 `scripts/v4.test.mjs` 中三条 issue #6 B 用例（名册一致且不泄漏目录字段、未解锁被拒且哈希零变化、门槛在周结算生效）。
