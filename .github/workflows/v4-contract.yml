@@ -92,6 +92,10 @@ jobs:
         run: |
           node scripts/build-vendor-catalog.mjs
           git diff --exit-code packages/game-core/src/v4/vendor_catalog_generated.cpp
+      - name: Regenerate embedded project card catalog and require it to match the commit
+        run: |
+          node scripts/build-project-catalog.mjs
+          git diff --exit-code packages/game-core/src/v4/project_catalog_generated.cpp
 
   market-oracle:
     name: 市场规则 Oracle 与契约用例

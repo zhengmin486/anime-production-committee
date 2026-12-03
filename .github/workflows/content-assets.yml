@@ -13,6 +13,8 @@ on:
       - "scripts/build-blueprint-catalog.mjs"
       - "scripts/build-event-catalog.mjs"
       - "scripts/build-vendor-catalog.mjs"
+      - "scripts/build-project-catalog.mjs"
+      - "scripts/lib/project-content.mjs"
       - "scripts/lib/supplier-oracle.mjs"
       - "scripts/lib/event-schema.mjs"
       - "scripts/lib/event-content.mjs"
@@ -37,6 +39,8 @@ on:
       - "scripts/build-blueprint-catalog.mjs"
       - "scripts/build-event-catalog.mjs"
       - "scripts/build-vendor-catalog.mjs"
+      - "scripts/build-project-catalog.mjs"
+      - "scripts/lib/project-content.mjs"
       - "scripts/lib/supplier-oracle.mjs"
       - "scripts/lib/event-schema.mjs"
       - "scripts/lib/event-content.mjs"
@@ -72,6 +76,10 @@ jobs:
         run: npm run validate:content
       - name: Validate vendor content catalog
         run: node scripts/build-vendor-catalog.mjs
+      - name: Regenerate embedded project card catalog and require it to match the commit
+        run: |
+          node scripts/build-project-catalog.mjs
+          git diff --exit-code packages/game-core/src/v4/project_catalog_generated.cpp
       - name: Validate all blueprints
         run: npm run validate:blueprint
       - name: Run content asset tests
