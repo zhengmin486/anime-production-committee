@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 24,
+  "count": 40,
   "templates": [
     {
       "template_id": "pt_ova_small_a",
@@ -1225,6 +1225,822 @@
       ],
       "difficulty_focus": "强调演出辨识度与核心题材卖点，质量要求与商业潜力波动更大",
       "blueprint_status": "pending"
+    },
+    {
+      "template_id": "pt_tv_small_a_high_spec",
+      "matrix_cell": "tv_small",
+      "scale": "tv",
+      "tier": "small",
+      "variant": "a_high_spec",
+      "label": "高规格 · 常规商业企划线",
+      "blueprint_id": "tv_high_spec",
+      "episode_count": 10,
+      "baseline": {
+        "public_work": 6180,
+        "episode_non_outsourceable": 1504,
+        "episode_total": 2604,
+        "total_work": 32220,
+        "non_outsourceable_total": 21220,
+        "duration_weeks": 52,
+        "contract_budget": 221000000,
+        "deposit_rate_permille": 55,
+        "target_quality": 70
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "manga",
+        "light_novel",
+        "game"
+      ],
+      "genre_pool": [
+        "action",
+        "fantasy",
+        "daily"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_tv_small_b_high_spec",
+      "matrix_cell": "tv_small",
+      "scale": "tv",
+      "tier": "small",
+      "variant": "b_high_spec",
+      "label": "高规格 · 特色话题原创/改编线",
+      "blueprint_id": "tv_high_spec",
+      "episode_count": 10,
+      "baseline": {
+        "public_work": 6180,
+        "episode_non_outsourceable": 1504,
+        "episode_total": 2604,
+        "total_work": 32220,
+        "non_outsourceable_total": 21220,
+        "duration_weeks": 52,
+        "contract_budget": 221000000,
+        "deposit_rate_permille": 55,
+        "target_quality": 72
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "original",
+        "manga",
+        "game"
+      ],
+      "genre_pool": [
+        "scifi",
+        "idol",
+        "sports"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_tv_medium_a_high_spec",
+      "matrix_cell": "tv_medium",
+      "scale": "tv",
+      "tier": "medium",
+      "variant": "a_high_spec",
+      "label": "高规格 · 常规商业企划线",
+      "blueprint_id": "tv_medium_high_spec",
+      "episode_count": 12,
+      "baseline": {
+        "public_work": 6180,
+        "episode_non_outsourceable": 1504,
+        "episode_total": 2604,
+        "total_work": 37428,
+        "non_outsourceable_total": 24228,
+        "duration_weeks": 52,
+        "contract_budget": 260000000,
+        "deposit_rate_permille": 100,
+        "target_quality": 73
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "manga",
+        "light_novel",
+        "game"
+      ],
+      "genre_pool": [
+        "action",
+        "fantasy",
+        "daily"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_tv_medium_b_high_spec",
+      "matrix_cell": "tv_medium",
+      "scale": "tv",
+      "tier": "medium",
+      "variant": "b_high_spec",
+      "label": "高规格 · 特色话题原创/改编线",
+      "blueprint_id": "tv_medium_high_spec",
+      "episode_count": 12,
+      "baseline": {
+        "public_work": 6180,
+        "episode_non_outsourceable": 1504,
+        "episode_total": 2604,
+        "total_work": 37428,
+        "non_outsourceable_total": 24228,
+        "duration_weeks": 52,
+        "contract_budget": 260000000,
+        "deposit_rate_permille": 100,
+        "target_quality": 75
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "original",
+        "manga",
+        "game"
+      ],
+      "genre_pool": [
+        "scifi",
+        "idol",
+        "sports"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_ova_small_a_high_spec",
+      "matrix_cell": "ova_small",
+      "scale": "ova",
+      "tier": "small",
+      "variant": "a_high_spec",
+      "label": "高规格 · 常规商业企划线",
+      "blueprint_id": "ova_small_high_spec",
+      "episode_count": 1,
+      "baseline": {
+        "public_work": 773,
+        "episode_non_outsourceable": 1504,
+        "episode_total": 2604,
+        "total_work": 3377,
+        "non_outsourceable_total": 2277,
+        "duration_weeks": 14,
+        "contract_budget": 36400000,
+        "deposit_rate_permille": 50,
+        "target_quality": 60
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "manga",
+        "light_novel",
+        "game"
+      ],
+      "genre_pool": [
+        "action",
+        "fantasy",
+        "daily"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_ova_small_b_high_spec",
+      "matrix_cell": "ova_small",
+      "scale": "ova",
+      "tier": "small",
+      "variant": "b_high_spec",
+      "label": "高规格 · 特色话题原创/改编线",
+      "blueprint_id": "ova_small_high_spec",
+      "episode_count": 1,
+      "baseline": {
+        "public_work": 773,
+        "episode_non_outsourceable": 1504,
+        "episode_total": 2604,
+        "total_work": 3377,
+        "non_outsourceable_total": 2277,
+        "duration_weeks": 14,
+        "contract_budget": 36400000,
+        "deposit_rate_permille": 50,
+        "target_quality": 62
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "original",
+        "manga",
+        "game"
+      ],
+      "genre_pool": [
+        "scifi",
+        "idol",
+        "sports"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_ova_medium_a_high_spec",
+      "matrix_cell": "ova_medium",
+      "scale": "ova",
+      "tier": "medium",
+      "variant": "a_high_spec",
+      "label": "高规格 · 常规商业企划线",
+      "blueprint_id": "ova_medium_high_spec",
+      "episode_count": 2,
+      "baseline": {
+        "public_work": 1032,
+        "episode_non_outsourceable": 1504,
+        "episode_total": 2604,
+        "total_work": 6240,
+        "non_outsourceable_total": 4040,
+        "duration_weeks": 22,
+        "contract_budget": 71500000,
+        "deposit_rate_permille": 50,
+        "target_quality": 65
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "manga",
+        "light_novel",
+        "game"
+      ],
+      "genre_pool": [
+        "action",
+        "fantasy",
+        "daily"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_ova_medium_b_high_spec",
+      "matrix_cell": "ova_medium",
+      "scale": "ova",
+      "tier": "medium",
+      "variant": "b_high_spec",
+      "label": "高规格 · 特色话题原创/改编线",
+      "blueprint_id": "ova_medium_high_spec",
+      "episode_count": 2,
+      "baseline": {
+        "public_work": 1032,
+        "episode_non_outsourceable": 1504,
+        "episode_total": 2604,
+        "total_work": 6240,
+        "non_outsourceable_total": 4040,
+        "duration_weeks": 22,
+        "contract_budget": 71500000,
+        "deposit_rate_permille": 50,
+        "target_quality": 67
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "original",
+        "manga",
+        "game"
+      ],
+      "genre_pool": [
+        "scifi",
+        "idol",
+        "sports"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_ova_large_a_high_spec",
+      "matrix_cell": "ova_large",
+      "scale": "ova",
+      "tier": "large",
+      "variant": "a_high_spec",
+      "label": "高规格 · 常规商业企划线",
+      "blueprint_id": "ova_large_high_spec",
+      "episode_count": 3,
+      "baseline": {
+        "public_work": 1290,
+        "episode_non_outsourceable": 1504,
+        "episode_total": 2604,
+        "total_work": 9102,
+        "non_outsourceable_total": 5802,
+        "duration_weeks": 30,
+        "contract_budget": 109200000,
+        "deposit_rate_permille": 50,
+        "target_quality": 73
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "manga",
+        "light_novel",
+        "game"
+      ],
+      "genre_pool": [
+        "action",
+        "fantasy",
+        "daily"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_ova_large_b_high_spec",
+      "matrix_cell": "ova_large",
+      "scale": "ova",
+      "tier": "large",
+      "variant": "b_high_spec",
+      "label": "高规格 · 特色话题原创/改编线",
+      "blueprint_id": "ova_large_high_spec",
+      "episode_count": 3,
+      "baseline": {
+        "public_work": 1290,
+        "episode_non_outsourceable": 1504,
+        "episode_total": 2604,
+        "total_work": 9102,
+        "non_outsourceable_total": 5802,
+        "duration_weeks": 30,
+        "contract_budget": 109200000,
+        "deposit_rate_permille": 50,
+        "target_quality": 75
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "original",
+        "manga",
+        "game"
+      ],
+      "genre_pool": [
+        "scifi",
+        "idol",
+        "sports"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_short_small_a_high_spec",
+      "matrix_cell": "short_small",
+      "scale": "short",
+      "tier": "small",
+      "variant": "a_high_spec",
+      "label": "高规格 · 常规商业企划线",
+      "blueprint_id": "short_small_high_spec",
+      "episode_count": 4,
+      "baseline": {
+        "public_work": 2578,
+        "episode_non_outsourceable": 1275,
+        "episode_total": 2230,
+        "total_work": 11498,
+        "non_outsourceable_total": 7678,
+        "duration_weeks": 46,
+        "contract_budget": 107900000,
+        "deposit_rate_permille": 60,
+        "target_quality": 63
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "manga",
+        "light_novel",
+        "game"
+      ],
+      "genre_pool": [
+        "action",
+        "fantasy",
+        "daily"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_short_small_b_high_spec",
+      "matrix_cell": "short_small",
+      "scale": "short",
+      "tier": "small",
+      "variant": "b_high_spec",
+      "label": "高规格 · 特色话题原创/改编线",
+      "blueprint_id": "short_small_high_spec",
+      "episode_count": 4,
+      "baseline": {
+        "public_work": 2578,
+        "episode_non_outsourceable": 1275,
+        "episode_total": 2230,
+        "total_work": 11498,
+        "non_outsourceable_total": 7678,
+        "duration_weeks": 46,
+        "contract_budget": 107900000,
+        "deposit_rate_permille": 60,
+        "target_quality": 65
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "original",
+        "manga",
+        "game"
+      ],
+      "genre_pool": [
+        "scifi",
+        "idol",
+        "sports"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_short_medium_a_high_spec",
+      "matrix_cell": "short_medium",
+      "scale": "short",
+      "tier": "medium",
+      "variant": "a_high_spec",
+      "label": "高规格 · 常规商业企划线",
+      "blueprint_id": "short_medium_high_spec",
+      "episode_count": 6,
+      "baseline": {
+        "public_work": 3093,
+        "episode_non_outsourceable": 1275,
+        "episode_total": 2230,
+        "total_work": 16473,
+        "non_outsourceable_total": 10743,
+        "duration_weeks": 50,
+        "contract_budget": 157300000,
+        "deposit_rate_permille": 60,
+        "target_quality": 67
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "manga",
+        "light_novel",
+        "game"
+      ],
+      "genre_pool": [
+        "action",
+        "fantasy",
+        "daily"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_short_medium_b_high_spec",
+      "matrix_cell": "short_medium",
+      "scale": "short",
+      "tier": "medium",
+      "variant": "b_high_spec",
+      "label": "高规格 · 特色话题原创/改编线",
+      "blueprint_id": "short_medium_high_spec",
+      "episode_count": 6,
+      "baseline": {
+        "public_work": 3093,
+        "episode_non_outsourceable": 1275,
+        "episode_total": 2230,
+        "total_work": 16473,
+        "non_outsourceable_total": 10743,
+        "duration_weeks": 50,
+        "contract_budget": 157300000,
+        "deposit_rate_permille": 60,
+        "target_quality": 69
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "original",
+        "manga",
+        "game"
+      ],
+      "genre_pool": [
+        "scifi",
+        "idol",
+        "sports"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_short_large_a_high_spec",
+      "matrix_cell": "short_large",
+      "scale": "short",
+      "tier": "large",
+      "variant": "a_high_spec",
+      "label": "高规格 · 常规商业企划线",
+      "blueprint_id": "short_large_high_spec",
+      "episode_count": 8,
+      "baseline": {
+        "public_work": 3610,
+        "episode_non_outsourceable": 1275,
+        "episode_total": 2230,
+        "total_work": 21450,
+        "non_outsourceable_total": 13810,
+        "duration_weeks": 52,
+        "contract_budget": 211900000,
+        "deposit_rate_permille": 70,
+        "target_quality": 70
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "manga",
+        "light_novel",
+        "game"
+      ],
+      "genre_pool": [
+        "action",
+        "fantasy",
+        "daily"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_short_large_b_high_spec",
+      "matrix_cell": "short_large",
+      "scale": "short",
+      "tier": "large",
+      "variant": "b_high_spec",
+      "label": "高规格 · 特色话题原创/改编线",
+      "blueprint_id": "short_large_high_spec",
+      "episode_count": 8,
+      "baseline": {
+        "public_work": 3610,
+        "episode_non_outsourceable": 1275,
+        "episode_total": 2230,
+        "total_work": 21450,
+        "non_outsourceable_total": 13810,
+        "duration_weeks": 52,
+        "contract_budget": 211900000,
+        "deposit_rate_permille": 70,
+        "target_quality": 72
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "original",
+        "manga",
+        "game"
+      ],
+      "genre_pool": [
+        "scifi",
+        "idol",
+        "sports"
+      ],
+      "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
     }
   ]
 }

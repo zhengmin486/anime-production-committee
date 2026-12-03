@@ -1134,17 +1134,18 @@ struct ScaleSpec {
     int target_quality;
     int deposit_rate_permille;
     const char* blueprint_id;
+    const char* high_spec_blueprint_id;
 };
 
 constexpr ScaleSpec kScaleSpecs[] = {
-    {"ova_small", "ova", "small", 1, 14, 28000000, 55, 50, "ova_small"},
-    {"ova_medium", "ova", "medium", 2, 22, 55000000, 60, 50, "ova_medium"},
-    {"ova_large", "ova", "large", 3, 30, 84000000, 68, 50, "ova_large"},
-    {"short_small", "short", "small", 4, 46, 83000000, 58, 60, "short_small"},
-    {"short_medium", "short", "medium", 6, 50, 121000000, 62, 60, "short_medium"},
-    {"short_large", "short", "large", 8, 52, 163000000, 65, 70, "short_large"},
-    {"tv_small", "tv", "small", 10, 52, 170000000, 65, 55, "tv_standard"},
-    {"tv_medium", "tv", "medium", 12, 52, 200000000, 68, 100, "tv_medium"},
+    {"ova_small", "ova", "small", 1, 14, 28000000, 55, 50, "ova_small", "ova_small_high_spec"},
+    {"ova_medium", "ova", "medium", 2, 22, 55000000, 60, 50, "ova_medium", "ova_medium_high_spec"},
+    {"ova_large", "ova", "large", 3, 30, 84000000, 68, 50, "ova_large", "ova_large_high_spec"},
+    {"short_small", "short", "small", 4, 46, 83000000, 58, 60, "short_small", "short_small_high_spec"},
+    {"short_medium", "short", "medium", 6, 50, 121000000, 62, 60, "short_medium", "short_medium_high_spec"},
+    {"short_large", "short", "large", 8, 52, 163000000, 65, 70, "short_large", "short_large_high_spec"},
+    {"tv_small", "tv", "small", 10, 52, 170000000, 65, 55, "tv_standard", "tv_high_spec"},
+    {"tv_medium", "tv", "medium", 12, 52, 200000000, 68, 100, "tv_medium", "tv_medium_high_spec"},
 };
 constexpr int kScaleSpecCount = static_cast<int>(sizeof(kScaleSpecs) / sizeof(kScaleSpecs[0]));
 
@@ -1163,6 +1164,10 @@ constexpr int kCapacityBufferPermille = 900;                   // 产能可达�
 constexpr std::int64_t kCostInternalYenPerPoint = 3000;        // 0.30 万元/点（不可外包）
 constexpr std::int64_t kCostOutsourceYenPerPoint = 4600;       // 0.46 万元/点（可外包）
 constexpr std::int64_t kGrossMarginPermille = 800;             // 毛利率 ≥20% ⇒ 制作费 ≥ 成本/0.8
+constexpr int kHighSpecChancePercent = 15;       // [M7_TEMP] 高规格市场候选出现率
+constexpr int kHighSpecBudgetPermille = 1300;    // [M7_TEMP] 制作费 ×1.30
+constexpr int kHighSpecQualityBonus = 5;         // [M7_TEMP] Q_min +5
+constexpr int kHighSpecReturnPermille = 1150;    // [M7_TEMP] 渠道收入潜力 ×1.15
 constexpr std::int64_t kBudgetRoundYen = 10000;                // 制作费落到万元粒度
 constexpr int kIpVisitChancePercent = 15;                      // [M7_TEMP] IP 上门出现率，待 M7 标定
 
@@ -1250,13 +1255,24 @@ std::uint32_t purpose_proposal_gen() { return kernel::hash_text("proposal_gen");
 // 候选行的固定回退顺序：按不可外包总量升序，保证小团队阶段总能产出可行企划。
 std::vector<const ScaleSpec*> cell_ladder(const ScaleSpec& drawn) {
     std::vector<const ScaleSpec*> ladder{&drawn};
-    for (const auto& spec : kScaleSpecs) {
-        if (&spec != &drawn) ladder.push_back(&spec);
+    // 高规格产能不可达时，先退回同矩阵格普通方案，再按不可外包量升序缩小规模。
+    if (drawn.high_spec_blueprint_id != nullptr &&
+        std::string(drawn.blueprint_id) == drawn.high_spec_blueprint_id) {
+        if (const ScaleSpec* standard = find_scale_spec(drawn.scale, drawn.size)) {
+            if (standard != &drawn) ladder.push_back(standard);
+        }
     }
-    std::stable_sort(ladder.begin() + 1, ladder.end(), [](const ScaleSpec* a, const ScaleSpec* b) {
+    std::vector<const ScaleSpec*> remaining;
+    for (const auto& spec : kScaleSpecs) {
+        if (&spec != &drawn && std::find(ladder.begin(), ladder.end(), &spec) == ladder.end()) {
+            remaining.push_back(&spec);
+        }
+    }
+    std::stable_sort(remaining.begin(), remaining.end(), [](const ScaleSpec* a, const ScaleSpec* b) {
         return blueprint_work_metrics(a->blueprint_id).non_outsourceable <
                blueprint_work_metrics(b->blueprint_id).non_outsourceable;
     });
+    ladder.insert(ladder.end(), remaining.begin(), remaining.end());
     return ladder;
 }
 
@@ -1279,12 +1295,21 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
     // 仍不可行则按不可外包总量升序回退到更小矩阵行，最后用工期 +2 周上界重试。
     // 只消费已抽取坐标、不重抽，保证同 (seed, week, index) 恒定产出且槽位数不受过滤影响。
     const ScaleSpec& drawn = kScaleSpecs[sub(1) % kScaleSpecCount];
-    const std::vector<const ScaleSpec*> ladder = cell_ladder(drawn);
+    ScaleSpec high_spec_candidate = drawn;
+    const bool high_spec_requested = sub(10) % 100 < static_cast<std::uint32_t>(kHighSpecChancePercent) &&
+                                     drawn.high_spec_blueprint_id != nullptr;
+    if (high_spec_requested) {
+        high_spec_candidate.blueprint_id = drawn.high_spec_blueprint_id;
+        high_spec_candidate.budget = drawn.budget * kHighSpecBudgetPermille / 1000;
+        high_spec_candidate.target_quality = std::min(100, drawn.target_quality + kHighSpecQualityBonus);
+    }
+    const ScaleSpec& first_candidate = high_spec_requested ? high_spec_candidate : drawn;
+    const std::vector<const ScaleSpec*> ladder = cell_ladder(first_candidate);
     const std::vector<int> duration_passes = week_delta >= kWeeksDeltaBound
         ? std::vector<int>{week_delta}
         : std::vector<int>{week_delta, kWeeksDeltaBound};
-    const ScaleSpec* picked_spec = &drawn;
-    int picked_weeks = drawn.weeks + week_delta;
+    const ScaleSpec* picked_spec = &first_candidate;
+    int picked_weeks = first_candidate.weeks + week_delta;
     int picked_scale = std::min(kScaleMaxPermille, drawn_scale);
     bool picked = false;
     for (int duration_delta : duration_passes) {
@@ -1314,8 +1339,12 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
         ? kDepositIpPermille
         : picked_spec->deposit_rate_permille;
     const std::string id = "offer_" + hex32(purpose_offer_gen()) + "_" + std::to_string(week) + "_" + std::to_string(index);
-    // 渠道比例沿用原创草稿占位基线，待 #59/M7 标定。
-    const auto potential = [budget](int permille) { return budget * permille / 1000; };
+    const bool high_spec = picked_spec->high_spec_blueprint_id != nullptr &&
+                           std::string(picked_spec->blueprint_id) == picked_spec->high_spec_blueprint_id;
+    // 高规格渠道收入潜力 ×1.15；仍按作品质量、热度、声望和渠道规则结算。
+    const auto potential = [budget, high_spec](int permille) {
+        return budget * permille * (high_spec ? kHighSpecReturnPermille : 1000) / 1000000;
+    };
     return Json{{"id", id},
                 {"name", genre + "_" + picked_spec->scale + "_" + std::to_string(week) + "_" + std::to_string(index)},
                 {"source", "market"},
