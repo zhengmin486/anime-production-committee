@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "supplier_edit",
+  "catalog_order": 5,
+  "name": "剪辑工房",
+  "specialties": ["photography"],
+  "capacity_per_week": 200,
+  "quality": 68,
+  "speed": 50,
+  "price_per_unit": 3800,
+  "reliability": 85,
+  "unlocked_week": 8,
+  "note": "第 8 周解锁的摄影/剪辑档，目录内唯一 speed 达 50 的供应商；photography 可外包工作量很小（19 份蓝图合计 461 点），故容量给到最低。数值 [M7_TEMP]，来源 runtime.cpp kSupplierCatalog。catalog_order / note 不进 state。"
+}

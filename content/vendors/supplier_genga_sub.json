@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "supplier_genga_sub",
+  "catalog_order": 2,
+  "name": "三河作画",
+  "specialties": ["original_art"],
+  "capacity_per_week": 500,
+  "quality": 62,
+  "speed": 25,
+  "price_per_unit": 3600,
+  "reliability": 80,
+  "unlocked_week": 0,
+  "note": "便宜但慢/不靠谱档：单位价低、reliability 低，返工概率高；与 supplier_genga 同抢 original_art 产能。数值 [M7_TEMP]，来源 runtime.cpp kSupplierCatalog，未由 M7 证据校准。catalog_order / note 属内容侧编排，不进 state。"
+}

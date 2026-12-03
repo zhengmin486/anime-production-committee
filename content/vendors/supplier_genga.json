@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "supplier_genga",
+  "catalog_order": 1,
+  "name": "东云作画",
+  "specialties": ["original_art"],
+  "capacity_per_week": 600,
+  "quality": 72,
+  "speed": 30,
+  "price_per_unit": 4200,
+  "reliability": 90,
+  "unlocked_week": 0,
+  "note": "贵但稳的第 2–5 阶段原画档：单位价高、reliability 高，适合卡截止。数值 [M7_TEMP]，来源 runtime.cpp kSupplierCatalog（原注释标 [PLACEHOLDER]，按「十集 TV 可外包 15,200 点能在 52 周内买光」反推容量）；capacity_per_week / price_per_unit 单位随蓝图 work_unit（centi_staff_week），quality / speed / reliability 为 0..100。catalog_order / note 属内容侧编排，不进 state、不参与存档校验。"
+}

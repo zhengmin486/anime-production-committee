@@ -12,6 +12,8 @@ on:
       - "scripts/validate-all-blueprints.mjs"
       - "scripts/build-blueprint-catalog.mjs"
       - "scripts/build-event-catalog.mjs"
+      - "scripts/build-vendor-catalog.mjs"
+      - "scripts/lib/supplier-oracle.mjs"
       - "scripts/lib/event-schema.mjs"
       - "scripts/lib/event-content.mjs"
       - "scripts/lib/event-template-oracle.mjs"
@@ -20,6 +22,7 @@ on:
       - "scripts/content-assets.test.mjs"
       - "packages/game-core/src/v4/blueprint_catalog_generated.cpp"
       - "packages/game-core/src/v4/event_catalog_generated.cpp"
+      - "packages/game-core/src/v4/vendor_catalog_generated.cpp"
       - "package.json"
       - ".github/workflows/content-assets.yml"
   pull_request:
@@ -33,6 +36,8 @@ on:
       - "scripts/validate-all-blueprints.mjs"
       - "scripts/build-blueprint-catalog.mjs"
       - "scripts/build-event-catalog.mjs"
+      - "scripts/build-vendor-catalog.mjs"
+      - "scripts/lib/supplier-oracle.mjs"
       - "scripts/lib/event-schema.mjs"
       - "scripts/lib/event-content.mjs"
       - "scripts/lib/event-template-oracle.mjs"
@@ -41,6 +46,7 @@ on:
       - "scripts/content-assets.test.mjs"
       - "packages/game-core/src/v4/blueprint_catalog_generated.cpp"
       - "packages/game-core/src/v4/event_catalog_generated.cpp"
+      - "packages/game-core/src/v4/vendor_catalog_generated.cpp"
       - "package.json"
       - ".github/workflows/content-assets.yml"
   workflow_dispatch:
@@ -64,6 +70,8 @@ jobs:
         run: npm run validate:content-assets
       - name: Validate event content
         run: npm run validate:content
+      - name: Validate vendor content catalog
+        run: node scripts/build-vendor-catalog.mjs
       - name: Validate all blueprints
         run: npm run validate:blueprint
       - name: Run content asset tests
