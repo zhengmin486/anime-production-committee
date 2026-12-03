@@ -27,7 +27,8 @@ apps/web/public/assets/pixel/
 │   ├── kenney-pixel-pack/                         Kenney 原始包（1×1 愚人节包）
 │   └── glintapps-cozy-interiors-lite/             16×16 室内素材、spritesheet、索引与预览
 ├── office/
-│   ├── 2dpig/                                     办公室角色/动物/家具/示例场景
+│   ├── 2dpig/                                     办公室家具与示例场景
+│   │   └── cast/                                  切出的 5 角色 + 2 动物（1× 与 3×，CC0）
 │   └── antea-furniture-office-equipment/          办公室家具与设备 PNG
 ├── studio/
 │   └── ProductionStudio.svg                     基于 2dPig 办公室重绘的制作现场（内嵌 256×224 PNG，5× 像素放大显示）
@@ -185,11 +186,12 @@ apps/web/public/assets/pixel/
 ## 前端使用建议
 
 1. **办公室场景**优先用 Antea（16/32px 家具设备）与 2dPig（角色、动物、示例场景）；Glint 可补 16×16 室内地板/墙/家具，但注意其禁止再分发条款。
-2. **UI / 状态气泡**用 Cup Nooble：按钮、对话框、emoji、天气图标和像素字体；免费版只能用于非商业项目，商业化需换 Premium 或取得授权。
-3. **16×16 人物动画**用 DeepDiveGameStudio Humanoid：15 组 GIF/Aseprite 动画；禁止把素材本身再分发。
-4. **不要使用 Kenney `pixel-pack`**：它只有 1×1 像素，仅作为本批指定原始包留存。
-5. 所有资源路径按 Vite `public` 规则为 `/assets/pixel/...`；原始素材包保持原样，场景派生图单独存放在 `studio/` 与 `market/`。
-6. 对外发布仓库前，请项目所有者复核 Glint / Cup / Humanoid 的“禁止再分发”条款；当前入库是按用户明确指示执行。
+2. **员工形象**统一走 `office/2dpig/cast/`：5 角色 + 2 动物，1× 用于场景、`@3x` 用于头像框。CC0 免署名，是同批里唯一可以自由改色、改配饰来扩充人数的角色源；名册超过 5 人时做配色变体，不要混入风格不同的包。切片坐标与说明见 `LICENSES/2dpig-pixel-office.md`。
+3. **UI / 状态气泡**用 Cup Nooble：按钮、对话框、emoji、天气图标和像素字体；免费版只能用于非商业项目，商业化需换 Premium 或取得授权。
+4. **16×16 人物动画**用 DeepDiveGameStudio Humanoid：15 组 GIF/Aseprite 动画；禁止把素材本身再分发。题材为奇幻种族（哥布林/蜥蜴人/半身人），**与本作现代职场设定不符，不建议用于员工形象**。
+5. **不要使用 Kenney `pixel-pack`**：它只有 1×1 像素，仅作为本批指定原始包留存。
+6. 所有资源路径按 Vite `public` 规则为 `/assets/pixel/...`；原始素材包保持原样，场景派生图单独存放在 `studio/` 与 `market/`。
+7. 对外发布仓库前，请项目所有者复核 Glint / Cup / Humanoid 的“禁止再分发”条款；当前入库是按用户明确指示执行。
 
 ## 素材导入批次边界
 
