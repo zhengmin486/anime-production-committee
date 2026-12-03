@@ -1513,3 +1513,41 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 - 撤回前置裁决为「新增指定交接命令」：新增 M0 §5 命令 28 `appoint_supervisor(work_id, staff_id)` 落实 §11.3「在任监督必须先指定符合职业通道与类型×规模 S 门槛的替补、完成原子交接后才能撤回」；资格判定复用开工定岗与 INV-27 的同一份实现，不另立第二套准入表，也不允许跨项目借调或一人兼监督两个在制项目。
 - 统筹稳态（§10.1「统筹越强、多协力协同内耗与质量波动越小」）裁决为「视为既有机制已覆盖，只把数值留给 M7」：现行实现里统筹通过监督岗产能折半、主责带协力的统筹经验、团队默契降低接手磨合损失、以及监督 `S_sup` 参与质量修型来表达稳态差异，本批不新增独立的统筹波动字段或模拟层。
 - 本条只收口 §171 的员工控制权与打磨规则，不改变薪资体系、Finance 分类、质量六维展示账本、既有质量传递与验收链，也不授权启动 M7 模拟；模拟运行与调参仍须负责人明确「开启 M7 模拟器验证」。
+
+## 26. Finance 与多项目契约裁决收口（2026-12-04）
+
+### DEC-FINANCE-001｜中止退款按现金流出入账
+
+
+**状态：已冻结（#227 F-1 裁决，方案②）；Runtime、fixture、契约测试与权威文档同批落地**
+- `contract_refund` 流水按**负数**入账：中止退款是还给合作方的现金，属于流出类目。此前 DA §7.5 把它列为流入，与 M0 §Archive 的 `profit = contract_received − contract_refund + …` 相差 2×退款，两条冻结口径无法同时成立。
+- `finance_summary.contract_refund`、`report.contract_refund` 仍以**非负金额**表达退款规模；只有 `LedgerEntry.amount` 带符号，字段名不因合并进统一流水而改变。
+- 删除过渡期的桥接恒等式 `Σ(该项目流水) = profit + 2×contract_refund`：裁决后项目流水净额与 Archive 利润是同一个数，DA §7.5 不变式 4 直接成立。
+- 交付结算的余额预检与 `report.net_received` 同步改为减去退款，避免“流水记流出、预览算流入”的两套账。
+- INV-17 的流入集合收窄为 `contract_received`/`commercial_share_received`/`success_reward_received`；类目总数仍为 15，不放宽冻结集合。
+
+
+**影响面与证据**：`packages/game-core/src/v4/runtime.cpp` 类目常量与 `settle_project` 退款写入；`docs/fixtures/v4_finance_cases.json` FN-07（余额由 226,565,891 改为 141,434,109）；`docs/fixtures/v4-contract-shape.json` 记账矩阵方向；`scripts/audit-v4-contract.mjs` 流入白名单与中止断言；`scripts/v4.test.mjs` 的 `#51 手算对账 fixture` 与 `DEC-PROJECT-001：超过 50% …` 用例。
+- 存档解释随之变化：带**正数** `contract_refund` 流水的旧存档在新的 INV-17 方向校验下会被拒绝。按 DEC-STAFF-012「当前格式之外的存档不保证读取」，不新增迁移分支或兼容读取路径。
+
+**其余六条裁决（维持现状，不新增语义）**
+- F-2：延播费继续记 `production`，`extension` 保留为“已冻结但未产出”类目；流水 id 段的 `extension` 是业务来源标识，不要求与 category 同名。
+- F-3：事件不产生正向现金收入，继续禁止 `funds>0`，不新增事件收入类目。
+- F-4：BD 公司所得与委员会净池份额继续共用 `commercial_share_received`，靠流水 id 段与 memo 区分来源。
+- F-5：首版按约定时点直接结算入账，不建立跨周应收款状态；`report.funds` 仍是唯一周现金视图。
+- M-1：`Staff` 是员工唯一项目归属的所有者，写入时机为 `assign_staff`、临时员工签约即归属、立项与替补的 INV-27 绑定、周结算消费本周 `release_after_week`、结项与关闭清理五类；不把监督归属改为 Project 派生字段，Archive `team[]` 只是结项快照。
+- M-2：`release_after_week` 继续在本周结算末尾消费并清空归属，不改为即时释放。本条只裁决释放时点，**不代表批准** #219 新增的 `request_release` 等 M0 命令与 WASM 导出，命令接口按其自身授权边界单独处理。
+
+
+**实施边界**：本决策只统一账本符号与口径，不改变中止规则本身（50% 边界、退款比例、违约金比例、声望处罚均沿用 DEC-PROJECT-001），也不启动 520 周模拟。
+
+### DEC-CONTRACT-001｜失败信封的已登记可选键 INSUFFICIENT_FUNDS.gap
+
+**状态：已冻结（#225 裁决，采纳方案 1 并落实方案 3 的检测要求）**
+
+- 失败信封为 `{ "error": { "code", "message", …已登记可选键 } }`，`code`/`message` 必填；唯一已登记的可选键是 `INSUFFICIENT_FUNDS.gap`（int ≥ 0，当前命令的现金缺口），由 `start_work` 投资额与 `lock_offer` 定金两条即时付款路径返回。
+- 前端 `isV4CommandError`/`isV4CommandErrorResponse` 必须把带合法 `gap` 的响应判为合法错误信封，不得降级成 `INVALID_RESPONSE` 吞掉核心诊断；`V4GameCoreError` 与 `GameV4Error` 携带 `gap` payload，工作台反馈区显示缺口金额。
+- 其他错误码带 `gap`、`gap` 为负数或非整数、或出现未登记的额外键，仍属契约违规，必须失败关闭。
+- 与周结算区分：`advance_week` 刚性支出预检不足走成功回执 `report.mode="bankrupt"` 与 `report.gap`（M0 §14.2/§14.7），不是错误信封，两条路径不得混用。
+
+**检测**：`docs/fixtures/v4-contract-shape.json` 的 `error_codes.error_envelope` 为契约声明；`npm run audit:v4` 用真实核心校验 `start_work`/`lock_offer` 的 gap 存在且非负、其他码信封无多余键；`apps/web/src/types/gameV4State.test.ts` 与 `apps/web/src/services/gameCoreV4.test.ts` 覆盖正反形状。本条只补齐契约与前端读取，不改变资金不足的业务规则。

@@ -38,6 +38,7 @@ export type V4CoreModule = Record<V4CoreMethod, (input: string) => string>
 export type V4ServiceErrorCode = 'LOAD_FAILED' | 'CALL_FAILED' | 'INVALID_RESPONSE' | 'CORE_ERROR'
 
 export class V4GameCoreError extends Error {
+  gap?: number
   constructor(public readonly code: V4ServiceErrorCode | string, message: string, public readonly coreCode?: string, options?: ErrorOptions) {
     super(message, options)
     this.name = 'V4GameCoreError'
@@ -93,7 +94,11 @@ export async function callV4Core(method: V4CoreMethod, input: unknown): Promise<
   }
 
   if (isV4CommandErrorResponse(response)) {
-    throw new V4GameCoreError('CORE_ERROR', response.error.message, response.error.code)
+    const { code, message, gap } = response.error
+    const error = new V4GameCoreError('CORE_ERROR',
+      typeof gap === 'number' ? `${message}（缺口 ¥${gap.toLocaleString('zh-CN')}）` : message, code)
+    error.gap = gap
+    throw error
   }
   if (!isV4CommandResponse(response)) {
     throw new V4GameCoreError('INVALID_RESPONSE', 'C++ 返回的经营数据不符合 v4 契约。')

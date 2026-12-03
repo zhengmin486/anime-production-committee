@@ -214,6 +214,8 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version: string, state: GameSta
 | `INTERNAL_ERROR` | 内部异常 | 未预期 | 是（一次） | 记录上下文 |
 | `STAGE_LOCKED` | **已废弃**，v4 不再产生 | — | — | 保留字符串占位，禁止复用 |
 
+**错误体信封与已登记的可选键**：失败信封固定为 `{ "error": { "code", "message", …已登记可选键 } }`，`code` 与 `message` 必填。截至 #225 裁决，唯一登记的可选键是 `INSUFFICIENT_FUNDS.gap`（int ≥ 0，当前命令的现金缺口）：核心在 `start_work` 投资额与 `lock_offer` 定金两条即时付款路径返回它，前端必须把它当作合法错误体解析并把缺口显示给玩家，不得因多出该键判定为契约违规；其他码携带额外键、`gap` 为负数或非整数同样属于契约违规。注意与周结算区分：`advance_week` 的刚性支出预检按 §14.2/§14.7 走**成功回执**的 `report.mode="bankrupt"` 与 `report.gap`，不是错误信封（详表见 [DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md) §4.3）。
+
 **产生层**：`SAVE_VERSION_UNSUPPORTED` 与 `SAVE_CORRUPT` 由**存储层**（前端存档读写，§8.2）产生；v4 核心在收到结构非法的状态时返回 `INVALID_INPUT`（缺字段/类型不符）或 `INVALID_STATE`（不变式被破坏），不代管存档版本判定。当前核心实际产出的码、各命令的错误码分布见 [DATA_DICTIONARY_V4.md](DATA_DICTIONARY_V4.md) §4/§6。
 
 ---

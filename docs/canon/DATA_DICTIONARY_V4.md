@@ -221,7 +221,7 @@ GameState {
 | --- | --- | --- | --- | --- | --- |
 | `start_work` 契约金 | `w{week}.contract.{work_id}` | `contract_received` | 流入 | work_id | offer_id |
 | `start_work` 投资款（抵扣定金后的差额） | `w{week}.investment.{work_id}` | `investment_paid` | 流出 | work_id | offer_id |
-| `abort_work` 未完成退款 | `w{week}.refund.{work_id}` | `contract_refund` | 流入 | work_id | abort refund for incomplete work |
+| `abort_work` 未完成退款 | `w{week}.refund.{work_id}` | `contract_refund` | 流出 | work_id | abort refund for incomplete work（#227 F-1 裁决：退款按现金流出入账，`amount<0`） |
 | 交付结算 BD 公司所得 | `w{week}.bd.{work_id}` | `commercial_share_received` | 流入 | work_id | bd_dvd (company 50% share) |
 | 交付结算委员会净池份额 | `w{week}.commercial.{work_id}` | `commercial_share_received` | 流入 | work_id | committee net pool share |
 | 交付结算承制成功奖励 | `w{week}.reward.{work_id}` | `success_reward_received` | 流入 | work_id | contract success reward |
@@ -245,12 +245,12 @@ GameState {
 
 - 同一命令内所有 id 全局唯一（INV-02，`claim_id`）。
 - 路径段用单数 `event`，category 用复数 `events`，登记 D-08。
-- DA §7.5 冻结 **15** 个当前 category：4 个流入（`contract_received`/`contract_refund`/`commercial_share_received`/`success_reward_received`）+ 11 个流出。INV-17 断言每条流水的类目落在这 15 个内，且符号与方向一致（流入 `amount>0`、流出 `amount<0`）；`financing_in`/`loan_repayment`/`loan_interest` 属未来机制候选，出现即拒绝。
+- DA §7.5 冻结 **15** 个当前 category：3 个流入（`contract_received`/`commercial_share_received`/`success_reward_received`）+ 12 个流出（含 `contract_refund`，见 DEC-FINANCE-001）。INV-17 断言每条流水的类目落在这 15 个内，且符号与方向一致（流入 `amount>0`、流出 `amount<0`）；`financing_in`/`loan_repayment`/`loan_interest` 属未来机制候选，出现即拒绝。
 - 当前 v4 实际产出 13 个类目；`extension` 与 `development` 已冻结但尚无产出：延播费走 id `w{week}.extension.{work_id}` 但 category 记 `production`（为保持周回执 `report.funds.costs` 的五桶口径，见 §3.6），改记 `extension` 需要同时调整回执分桶、Archive `costs` 归因与 TS 读模型，属 #51 提交 zm 的待裁决项；`development` 只在 Archive `costs` 允许类目中占位，当前无记账命令。
 - 临时员工签约费与周薪走 `temporary` 并通过 `work_id` 归因合同项目，不复用核心 `salary`。BD 公司所得与委员会净池份额均记 `commercial_share_received`，靠 id 段 `bd`/`commercial` 与 `memo` 区分。
 - 事件正向现金收入无冻结类目：内容目录校验拒绝 `funds>0`（`event.cpp`），运行时也只对 `funds<0` 记账，因此不存在无流水的现金增加（INV-16）。事件收入若要做成玩法，须先定类目与归属，属 #51 待裁决项。
-- `contract_refund` 的符号在冻结文档内自相矛盾：DA §7.5 把它列为流入（`amount>0`），同一节的符号约定又写「`finance_summary.profit` = 该项目全部 entry 之和」，而 M0 §Archive 与 DA §7.6 把 profit 冻结为 `contract_received − contract_refund + …`。运行时按后一种公式实现，因此退款发生时 `Σ(work_id 流水) − profit = 2 × contract_refund`，两视图不可能同时成立（FN-07 实测差 85,131,782）。这属于经济结算语义变更，不在 #51 的可逆决策范围内，登记为 T4 待裁决项；在此之前 `docs/fixtures/v4_finance_cases.json` FN-07 与真实 WASM 测试同时锁定两条公式，任何一种口径被单方面改动都会破坏断言。
-- 两视图在裁决前的**桥接恒等式**（#51 验收第 4 条“归因汇总与公司总流水可核对”的口径）：`Σ(该项目全部流水 amount) = finance_summary.profit + 2 × finance_summary.contract_refund`，且等式右侧第二项在无退款项目上恒为 0，故只有中止退款分支会出现差异。归因视图回答“这个项目让现金净变化多少”（与 INV-16 的公司余额同口径），Archive 视图回答“这部作品的结算利润是多少”（与 M0 §Archive 冻结公式同口径）；两者由上式唯一换算，不存在第三种读数。该测试断言见 `scripts/v4.test.mjs` 的 `#51 手算对账 fixture` 用例。
+- `contract_refund` 的符号口径已由 #227 F-1 裁决收口（DEC-FINANCE-001，方案②）：退款是还给合作方的现金，流水按 `amount<0` 出账，流入集合收窄为三类。裁决前 DA §7.5 的「流入」标注与 M0 §Archive 的 `profit = contract_received − contract_refund + …` 相差 2×退款（FN-07 原实测差 85,131,782），现两口径合一。
+- 归因与结算视图在 #51 验收第 4 条下是同一个数：`Σ(该项目全部流水 amount) == archive.finance_summary.profit`，过渡期的 `+ 2 × contract_refund` 桥接恒等式随 F-1 裁决删除。`finance_summary.contract_refund` 与 `report.contract_refund` 仍为非负规模值，只有流水 `amount` 带符号；FN-07 余额由 226,565,891 改为 141,434,109。断言见 `scripts/v4.test.mjs` 的 `#51 手算对账 fixture` 与 `DEC-PROJECT-001：超过 50% 按未完成进度退款且不收违约金`。
 - 定金锁定与签约抵扣必须继续使用 `investment_paid` 与 `contract_received` 两笔立项账，`deposit_paid` 只是 Market 对账快照，不是第二本账。定金在 `lock_offer` 时以 `production` 流水一次性入账；锁定期内 `start_work` 的 `investment_paid` 流水按抵扣后差额入账，不重复计支出、不新增退款流水。
 
 ### 3.8 `EventState`
@@ -489,7 +489,7 @@ M0 §5 的 28 条命令均已有入口。`NOT_IMPLEMENTED` 不再用于非整除
 失败: { "error": { "code": "<§6 码>", "message": "<中文诊断>" } }
 ```
 
-- 即时付款命令的 `INSUFFICIENT_FUNDS` 可额外带非负整数 `gap`；`advance_week` 的刚性支出预检按 M0 §14.7 直接进入破产终局，缺口在成功回执的 `report.gap`。
+- 即时付款命令的 `INSUFFICIENT_FUNDS` 可额外带非负整数 `gap`（M0 §6 与 DEC-CONTRACT-001 已正式登记为唯一允许的可选键，前端 Schema 与 `audit:v4` 两侧都有正反用例）；`advance_week` 的刚性支出预检按 M0 §14.7 直接进入破产终局，缺口在成功回执的 `report.gap`。
 - 解码精确消息在命令入口被统一替换为“JSON 或字段类型无效”，定位能力损失登记 F-13。
 - `SAVE_CORRUPT/SAVE_VERSION_UNSUPPORTED` 属于存储层，不由 v4 核心产生。
 

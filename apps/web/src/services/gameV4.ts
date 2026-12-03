@@ -13,6 +13,7 @@ export type V4Module = Record<V4Method, (input: string) => string> & {
 export type V4ServiceErrorCode = 'LOAD_FAILED' | 'CALL_FAILED' | 'INVALID_RESPONSE' | 'INVALID_STATE' | 'INVALID_INPUT' | 'NOT_FOUND' | 'INVALID_PHASE' | 'INSUFFICIENT_FUNDS' | 'CAPACITY_EXCEEDED' | 'DEPENDENCY_UNMET' | 'COMPANY_ENDED' | 'MODE_NOT_ALLOWED' | 'GATE_UNMET' | 'NOT_IMPLEMENTED' | 'INTERNAL_ERROR'
 
 export class GameV4Error extends Error {
+  gap?: number
   constructor(public readonly code: V4ServiceErrorCode, message: string, options?: ErrorOptions) {
     super(message, { cause: options?.cause })
     this.name = 'GameV4Error'
@@ -68,7 +69,13 @@ async function call(method: V4Method | 'hash_state' | 'commercial_records' | 'pr
     }
     const allowed: V4ServiceErrorCode[] = ['INVALID_STATE', 'INVALID_INPUT', 'NOT_FOUND', 'INVALID_PHASE', 'INSUFFICIENT_FUNDS', 'CAPACITY_EXCEEDED', 'DEPENDENCY_UNMET', 'COMPANY_ENDED', 'MODE_NOT_ALLOWED', 'GATE_UNMET', 'NOT_IMPLEMENTED', 'INTERNAL_ERROR']
     if (!allowed.includes(error.code as V4ServiceErrorCode)) throw new GameV4Error('INVALID_RESPONSE', '规则核心返回了未知错误码。')
-    throw new GameV4Error(error.code as V4ServiceErrorCode, error.message)
+    // M0 §6：INSUFFICIENT_FUNDS 的可选 gap 是玩家可用的缺口金额，不得在此丢弃。
+    const rawGap = (error as Record<string, unknown>).gap
+    const gap = error.code === 'INSUFFICIENT_FUNDS' && typeof rawGap === 'number' && Number.isSafeInteger(rawGap) && rawGap >= 0 ? rawGap : undefined
+    const serviceError = new GameV4Error(error.code as V4ServiceErrorCode,
+      gap === undefined ? error.message : `${error.message}（缺口 ¥${gap.toLocaleString('zh-CN')}）`)
+    serviceError.gap = gap
+    throw serviceError
   }
   return response
 }

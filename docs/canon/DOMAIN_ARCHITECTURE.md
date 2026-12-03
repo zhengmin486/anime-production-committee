@@ -945,14 +945,14 @@ Finance {
 }
 Entry { id, week, work_id: null|work_id, category, amount: signed, counterparty: null|partner|supplier, memo }
 
-流入（amount>0）：contract_received | contract_refund | commercial_share_received | success_reward_received
-流出（amount<0）：investment_paid | salary | operations | production | temporary
+流入（amount>0）：contract_received | commercial_share_received | success_reward_received
+流出（amount<0）：contract_refund | investment_paid | salary | operations | production | temporary
                   | outsourcing | events | extension | penalty | development | distribution
 
 > `loans` 与 `solvency` 作为后续更新预留字段保留在当前 v4 Finance 状态中，当前值固定为 `loans=[]`、`solvency.state="normal"`。`financing_in`、`loan_repayment`、`loan_interest`、`Loan` 实体、`solvency.state="crisis"` 与危机周机制当前均不启用；字段预留不构成命令或状态授权。未来恢复融资机制必须通过独立决策变更重新定义。
 ```
 
-**符号约定**：`amount` 带符号，`category` 只表示业务性质。由此 `finance_summary.profit`（现行名称“项目利润”）= 该项目全部 entry 之和，表示公司视角的项目净现金贡献；它不等于制作毛利、投资损益或 BD 公司所得，后三者按各自业务口径派生并可对账。字段名沿用现有契约（`*_received` / `*_paid`），不因合并进统一流水而改名。
+**符号约定**：`amount` 带符号，`category` 只表示业务性质。由此 `finance_summary.profit`（现行名称“项目利润”）= 该项目全部 entry 之和，表示公司视角的项目净现金贡献；它不等于制作毛利、投资损益或 BD 公司所得，后三者按各自业务口径派生并可对账。字段名沿用现有契约（`*_received` / `*_paid`），不因合并进统一流水而改名。`contract_refund` 按 #227 F-1 裁决（DEC-FINANCE-001）以**负数出账**——退款是还给合作方的现金——因此不变式 4 的项目净额与 M0 §Archive 冻结的 `profit = contract_received − contract_refund + …` 使用同一口径；Archive `finance_summary.contract_refund` 仍以非负金额表达退款规模，只有流水 `amount` 带符号。
 
 **不变式（可断言，且必须断言）**
 1. `balance == opening_funds + Σ entries.amount`
