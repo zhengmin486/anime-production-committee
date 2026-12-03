@@ -674,7 +674,9 @@
       "INV-11",
       "INV-12",
       "INV-13",
+      "INV-14",
       "INV-16",
+      "INV-17",
       "INV-18",
       "INV-19",
       "INV-20",
@@ -716,13 +718,202 @@
       "salary",
       "temporary"
     ],
-    "id_prefixes": [
-      "w{week}.salary.",
-      "w{week}.temporary.",
-      "w{week}.operations",
-      "w{week}.production.",
-      "w{week}.event.",
-      "w{week}.refund."
+    "categories_frozen_but_unproduced": [
+      "development",
+      "extension"
+    ],
+    "categories_observed_in_audit": [
+      "commercial_share_received",
+      "contract_received",
+      "contract_refund",
+      "distribution",
+      "events",
+      "investment_paid",
+      "operations",
+      "outsourcing",
+      "penalty",
+      "production",
+      "salary",
+      "temporary"
+    ],
+    "categories_covered_only_in_wasm_tests": [
+      "success_reward_received"
+    ],
+    "bookings": [
+      {
+        "command": "advance_week",
+        "category": "salary",
+        "direction": "outflow",
+        "id_pattern": "w{week}.salary.{staff_id}",
+        "attribution": "nullable",
+        "note": "DEC-ECON-001：分配项目的周薪归项目直接成本，闲置员工工资留在公司级（attribution=nullable）"
+      },
+      {
+        "command": "hire_core",
+        "category": "salary",
+        "direction": "outflow",
+        "id_pattern": "w{week}.salary.{staff_id}.signing",
+        "attribution": "null"
+      },
+      {
+        "command": "advance_week",
+        "category": "temporary",
+        "direction": "outflow",
+        "id_pattern": "w{week}.temporary.{staff_id}.salary",
+        "attribution": "nullable",
+        "note": "与核心周薪同走 assignment_work_id；INV-09 要求临时员工归属 producing 项目，公司关闭交接当周除外"
+      },
+      {
+        "command": "hire_temporary",
+        "category": "temporary",
+        "direction": "outflow",
+        "id_pattern": "w{week}.temporary.{staff_id}.signing",
+        "attribution": "work",
+        "note": "hire_temporary 按 work_id 记账"
+      },
+      {
+        "command": "advance_week",
+        "category": "operations",
+        "direction": "outflow",
+        "id_pattern": "w{week}.operations",
+        "attribution": "null"
+      },
+      {
+        "command": "scout",
+        "category": "operations",
+        "direction": "outflow",
+        "id_pattern": "w{week}.operations.scout",
+        "attribution": "null"
+      },
+      {
+        "command": "upgrade_facility_expansion",
+        "category": "operations",
+        "direction": "outflow",
+        "id_pattern": "w{week}.operations.facility_expansion.lv{level}",
+        "attribution": "null"
+      },
+      {
+        "command": "advance_week",
+        "category": "production",
+        "direction": "outflow",
+        "id_pattern": "w{week}.production.{work_id}",
+        "attribution": "work"
+      },
+      {
+        "command": "advance_week",
+        "category": "production",
+        "direction": "outflow",
+        "id_pattern": "w{week}.production.{work_id}.overtime",
+        "attribution": "work"
+      },
+      {
+        "command": "lock_offer",
+        "category": "production",
+        "direction": "outflow",
+        "id_pattern": "w{week}.production.{offer_id}.deposit",
+        "attribution": "null"
+      },
+      {
+        "command": "request_extension",
+        "category": "production",
+        "direction": "outflow",
+        "id_pattern": "w{week}.extension.{work_id}",
+        "attribution": "work",
+        "note": "DA §7.5 冻结 extension 类目，但延播费当前按 production 入账（五桶回执口径），见 DDV4 §3.7 与 #51 T4 待裁决项"
+      },
+      {
+        "command": "start_work",
+        "category": "contract_received",
+        "direction": "inflow",
+        "id_pattern": "w{week}.contract.{work_id}",
+        "attribution": "work",
+        "note": "contract 与 committee 两种模式都在 start_work 记契约金"
+      },
+      {
+        "command": "start_work",
+        "category": "investment_paid",
+        "direction": "outflow",
+        "id_pattern": "w{week}.investment.{work_id}",
+        "attribution": "work"
+      },
+      {
+        "command": "sign_outsourcing",
+        "category": "outsourcing",
+        "direction": "outflow",
+        "id_pattern": "w{week}.outsourcing.{contract_id}",
+        "attribution": "work"
+      },
+      {
+        "command": "resolve_event",
+        "category": "events",
+        "direction": "outflow",
+        "id_pattern": "w{week}.event.{event_id}.{work_id}",
+        "attribution": "work"
+      },
+      {
+        "command": "resolve_event",
+        "category": "events",
+        "direction": "outflow",
+        "id_pattern": "w{week}.event.{event_id}.{work_id}.e{index}",
+        "attribution": "work",
+        "note": "只有 funds<0 才记账；正向事件现金收入无冻结类目，内容目录禁止 funds>0"
+      },
+      {
+        "command": "deliver_work",
+        "category": "commercial_share_received",
+        "direction": "inflow",
+        "id_pattern": "w{week}.bd.{work_id}",
+        "attribution": "work"
+      },
+      {
+        "command": "deliver_work",
+        "category": "commercial_share_received",
+        "direction": "inflow",
+        "id_pattern": "w{week}.commercial.{work_id}",
+        "attribution": "work"
+      },
+      {
+        "command": "deliver_work",
+        "category": "success_reward_received",
+        "direction": "inflow",
+        "id_pattern": "w{week}.reward.{work_id}",
+        "attribution": "work"
+      },
+      {
+        "command": "abort_work",
+        "category": "contract_refund",
+        "direction": "inflow",
+        "id_pattern": "w{week}.refund.{work_id}",
+        "attribution": "work"
+      },
+      {
+        "command": "deliver_work",
+        "category": "penalty",
+        "direction": "outflow",
+        "id_pattern": "w{week}.penalty.{work_id}",
+        "attribution": "work"
+      },
+      {
+        "command": "abort_work",
+        "category": "penalty",
+        "direction": "outflow",
+        "id_pattern": "w{week}.penalty.{work_id}",
+        "attribution": "work"
+      },
+      {
+        "command": "deliver_work",
+        "category": "distribution",
+        "direction": "outflow",
+        "id_pattern": "w{week}.distribution.{work_id}.prelaunch",
+        "attribution": "work"
+      },
+      {
+        "command": "buy_tv_service",
+        "category": "distribution",
+        "direction": "outflow",
+        "id_pattern": "w{week}.tv_service.{work_id}",
+        "attribution": "work"
+      }
     ],
     "future_only_categories": [
       "financing_in",

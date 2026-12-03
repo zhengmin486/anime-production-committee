@@ -455,7 +455,7 @@ v1.0 只给了骨架，并把"公共制作 + 单集 + 工作项"和"资金预检
 | 竞争公司集合 | Market（由 seed 派生） | Market（初始化） | 竞争模拟 | 全局，不修改 |
 | 现金与流水 | Finance | Finance（唯一入口） | 全部（只读） | 全公司，永久 |
 | 贷款、还款计划与偿付状态（未来更新候选） | 当前不进入首版领域状态 | 未来如恢复融资再定义 | 不适用 | 不适用 |
-| 待处理事件 | Event | Event | UI | 数组多实例；逐项处理，全部清空后才可推进 |
+| 待处理事件 | Event | Event | UI | 数组多实例，每项目至多一条；仅未查看事件阻塞周推进，结项前须逐项处理（§7.6、DEC-EVENT-001） |
 | 事件冷却/已见重大事件 | Event | Event | 触发评估 | 随项目，结算后归档 |
 | 作品档案 | Archive | Archive（只追加） | 商业/系列/结局/UI | 永久 |
 | 系列关系 | Archive | Archive（追加作品；last_week 单调推进） | 企划生成、商业 | 永久 |
@@ -1816,6 +1816,50 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version, state: GameState }
 - 即时签约/扣款类命令失败必须原子回滚。
 - 只读预演至少提供刚性周支出、岗位硬资格、预计疲劳变化区间和预计完工周数；不得提前展示随机波动实际结果或未触发事件。
 - 预览不得修改权威存档状态，不产生现金、进度、磨合、经验或疲劳的实际变化。
+
+### 22.5 多项目遍历与顺序无关性
+
+本节把 §6.1、§6.2、§11.2、§22.1、§22.2 的既有规则投影到「同时存在多个在制项目」的情形，不新增玩家可见规则，只固定实现必须满足的顺序与隔离口径。
+
+**规范遍历序**
+
+- 周结算进入阶段 1 后，跨项目与跨员工的循环一律按 id 字典序遍历：`runtime.cpp` 在阶段 1 快照之后一次性构造 `ordered`（Project 按 id）与 `ordered_staff`（Staff 按 id），阶段 2–8 只消费这两个视图，不直接按 `state.works`/`state.staff` 的存储顺序结算。
+- 事件集合有二级序：`events.pending` 按 `(work_id, event_id)` 排序处理，阶段 7 的到期事件同样按该序处理，因此同周多项目各持有一条事件时处理次序稳定。
+- 账本条目、周回执的项目列表、工作项 `contributors`、供应商候选等数组的写入次序由上述规范序决定，不得受调用方传入的数组排列影响。
+
+**哈希与校验的顺序无关**
+
+`hash_state` 在散列前把 staff、works、contracts、committees、suppliers、partners、`events.pending`、`finance.entries` 以及工作项的 deps/contributors 等数组按稳定 key 排序后再序列化。同一内容、不同排列必须得到同一哈希，`validate_state` 的结论也不得依赖排列。
+
+**随机坐标不共享游标**
+
+生产分配、事件抽取、协同与磨合等随机量走 `kernel::draw(seed, week, Stream, purpose, index)`（§11.2）：`purpose` 由 `work_id`、`card_id` 等身份散列得到，不存在全局计数器，也不依赖遍历顺序。多项目并行因此互不借用随机序列——某项目先结算还是后结算，不改变另一项目的抽取结果。
+
+**单周结算内的跨域写入责任**
+
+| 阶段 | 写入域 | 写入内容 | 作用范围 |
+| --- | --- | --- | --- |
+| 1 | Company | 计划冻结与整周快照 | 全局 |
+| 2–3 | Finance | 刚性支出预检与分类流水（salary/temporary/operations/production/overtime） | 项目内人员记 `work_id`，闲置人员工资与公司级支出记 `work_id=null`（DEC-ECON-001） |
+| 4 | Project | 工作项进度、`contributors`、阶段切换、外包进度 | 仅该项目 |
+| 4–5 | Staff | 经验、疲劳、磨合与 `last_participation` | 仅本周实际参与的员工 |
+| 6 | Finance + Company + Archive | 交付收入、分账、声望、WorkRecord/Series 追加 | 仅被结算项目 |
+| 7 | Event + Staff + Market | 到期事件、临时候选刷新、延迟倒计时 | 逐条按 `(work_id, event_id)` |
+| 8 | Event + Company | 下一周事件抽取与 `week + 1` | 全局 |
+
+每个域只允许表内写入方改动；其余阶段读别域一律走只读值，不得在结算中改写别域的权威字段（§6.1 唯一所有者不变）。
+
+- 周结算自身**不得**改写 `Staff.assignment_work_id`：归属只在三种时机变化——玩家 `assign_staff`、立项时按 INV-27 绑定监督、以及结项清理（本节末）。结算内的“补位/跨集同岗/下游协力”等分派只影响本周产能流向与 `last_participation`，不落到归属字段。
+- 上述边界由 `V4MultiProject.WeeklySettlementIsIndependentOfArrayOrder`（`packages/game-core/tests/game_core_test.cpp`）与 `docs/fixtures/v4_multi_project_cases.json` 的 MP-01…MP-06 分别在原生与 WASM 两侧钉住。立项绑定监督这一写入时机与 §6.1 该行登记的写入方尚有口径差异，已按 #52 待裁决项登记，不在本文擅自扩写。
+
+**结项隔离**
+
+- deliver/abort 的清理只作用于目标项目：解绑该项目员工的 `assignment_work_id`、删除该项目未完成外包合同并释放产能、写 Archive、关闭其委员会。其他项目的 `status`、`plan`、工作项进度与贡献者集合必须逐字段不变。
+- 目标项目仍有 pending 事件时，结项按 DEC-EVENT-001 以 `INVALID_PHASE` 拒绝，且不回传被改写的状态（§22.2 整笔回滚）。`resolve_event(work_id, event_id, option_id)` 只移除目标事件；同一 `event_id` 挂在别的项目上的事件必须保留。
+
+**验收口径**
+
+`scripts/v4.test.mjs` 的 `#52 多项目 fixture：真实 WASM 复现 v4_multi_project_cases` 用 `docs/fixtures/v4_multi_project_cases.json`（MP-01…MP-06）在真实 v4 WASM 上复现以上每一条，含 5 种数组排列下 `advance_week` 回执与 `hash_state` 完全一致；既有的同员工双项目争抢、遍历顺序、跨项目事件独立等专项用例继续单独覆盖。
 
 
 ## 23. 员工系统七维目标架构（DEC-STAFF-011）

@@ -2309,6 +2309,61 @@ test('M2 交付：门槛未达拒绝；达标后结算、归档、清归属、�
   assert.equal(delivered.state.finance.opening_funds + delivered.state.finance.entries.reduce((sum, e) => sum + e.amount, 0), delivered.state.finance.balance)
 })
 
+// #51 手算对账 fixture：现金恒等式的期望值全部来自这份人工推演表，测试只负责驱动真实 WASM。
+const financeFixture = JSON.parse(readFileSync('docs/fixtures/v4_finance_cases.json', 'utf8'))
+const financeCases = new Map(financeFixture.cases.map((entry) => [entry.id, entry]))
+const financeLedgerBalance = (state) => state.finance.opening_funds
+  + state.finance.entries.reduce((sum, entry) => sum + entry.amount, 0)
+
+function contractDeliverableState() {
+  let state = startWork({ state: ok('initialize', { seed: 7 }).state, offer_id: 'offer_01', mode: 'contract' }).state
+  state = assign(state, 'staff_dir')
+  state = completeWork(state, 'work_01', 70)
+  const item = state.works[0].common.items[0]
+  item.work_done = item.work_total
+  item.contributors = ['staff_dir']
+  return state
+}
+
+// 承制成功奖励需要 BD 收入达到契约预算：把预算对齐 BD 收入，并同步立项流水，
+// 保证 INV-16/INV-22 的现金口径不被 fixture 破坏。
+function successRewardDelivery() {
+  const probe = ok('deliver_work', { state: contractDeliverableState(), work_id: 'work_01' })
+  assert.ok(probe.report.bd_revenue > 0, 'BD 收入为正才能构造达标预算')
+  const state = contractDeliverableState()
+  state.works[0].offer.contract_budget = probe.report.bd_revenue
+  state.finance.entries.find((entry) => entry.category === 'contract_received').amount = probe.report.bd_revenue
+  state.finance.balance = financeLedgerBalance(state)
+  const rewardPermille = financeFixture.constants.success_reward_permille
+  return {
+    probe,
+    reward: Math.floor(probe.report.bd_revenue * rewardPermille / 1000),
+    delivered: ok('deliver_work', { state, work_id: 'work_01' })
+  }
+}
+
+test('#51 承制成功奖励：真实 WASM 只在 BD 收入达预算时写入 success_reward_received 流水', () => {
+  const { probe, delivered, reward } = successRewardDelivery()
+  assert.ok(reward > 0)
+  assert.equal(delivered.report.success_reward, reward)
+  const rewardEntry = delivered.state.finance.entries.find((entry) => entry.category === 'success_reward_received')
+  assert.ok(rewardEntry, '成功奖励必须有一条现金流水')
+  assert.match(rewardEntry.id, /^w\d+\.reward\.work_01$/)
+  assert.equal(rewardEntry.amount, reward)
+  assert.equal(rewardEntry.work_id, 'work_01')
+  assert.equal(rewardEntry.counterparty, null)
+  assert.equal(delivered.state.finance.entries.filter((entry) => entry.category === 'success_reward_received').length, 1,
+    '同一笔奖励不得重复入账（DA §7.5 不变式 2/5）')
+  const record = delivered.state.archive.works[0]
+  assert.equal(record.finance_summary.success_reward, reward)
+  assert.equal(record.finance_summary.contract_received, probe.report.bd_revenue)
+  assert.equal(record.finance_summary.profit,
+    record.finance_summary.contract_received - record.finance_summary.contract_refund
+    + record.finance_summary.commercial_share + record.finance_summary.success_reward
+    - record.finance_summary.investment_paid - record.finance_summary.total_costs)
+  assert.equal(financeLedgerBalance(delivered.state), delivered.state.finance.balance)
+})
+
 test('M4 交付：委员会按投资比例分账、关闭委员会并沉淀伙伴关系', () => {
   let state = funded(ok('initialize', { seed: 7 }).state)
   state = startWork({
@@ -5003,7 +5058,7 @@ test('M5 公司结局：大额现金比例不溢出且损失封顶', () => {
   gain.finance.opening_funds = 1
   gain.finance.balance = Number.MAX_SAFE_INTEGER
   gain.finance.entries = [{
-    id: 'fixture.gain', week: 0, work_id: null, category: 'success_reward', amount: Number.MAX_SAFE_INTEGER - 1,
+    id: 'fixture.gain', week: 0, work_id: null, category: 'success_reward_received', amount: Number.MAX_SAFE_INTEGER - 1,
     counterparty: null, memo: 'fixture maximum safe gain'
   }]
   const gainResult = ok('finalize_company', { state: gain }).result
@@ -5082,8 +5137,8 @@ test('M5 公司结局：真实 WASM 拒绝财务流水合计与余额计算溢�
   sumOverflow.finance.opening_funds = 0
   sumOverflow.finance.balance = -2
   sumOverflow.finance.entries = [
-    { id: 'fixture.wasm-overflow-a', week: 0, work_id: null, category: 'penalty', amount: '__INT64_MAX__', counterparty: null, memo: 'fixture' },
-    { id: 'fixture.wasm-overflow-b', week: 0, work_id: null, category: 'penalty', amount: '__INT64_MAX__', counterparty: null, memo: 'fixture' }
+    { id: 'fixture.wasm-overflow-a', week: 0, work_id: null, category: 'contract_received', amount: '__INT64_MAX__', counterparty: null, memo: 'fixture' },
+    { id: 'fixture.wasm-overflow-b', week: 0, work_id: null, category: 'contract_received', amount: '__INT64_MAX__', counterparty: null, memo: 'fixture' }
   ]
   const sumResponse = JSON.parse(core.finalize_company(JSON.stringify({ state: sumOverflow }).replaceAll('"__INT64_MAX__"', '9223372036854775807')))
   assert.equal(sumResponse.error?.code, 'INVALID_STATE')
@@ -5094,12 +5149,257 @@ test('M5 公司结局：真实 WASM 拒绝财务流水合计与余额计算溢�
   balanceOverflow.finance.opening_funds = '__INT64_MAX__'
   balanceOverflow.finance.balance = '__INT64_MIN__'
   balanceOverflow.finance.entries = [
-    { id: 'fixture.wasm-balance-overflow', week: 0, work_id: null, category: 'success_reward', amount: 1, counterparty: null, memo: 'fixture' }
+    { id: 'fixture.wasm-balance-overflow', week: 0, work_id: null, category: 'success_reward_received', amount: 1, counterparty: null, memo: 'fixture' }
   ]
   const balanceResponse = JSON.parse(core.finalize_company(JSON.stringify({ state: balanceOverflow })
     .replaceAll('"__INT64_MAX__"', '9223372036854775807').replaceAll('"__INT64_MIN__"', '-9223372036854775808')))
   assert.equal(balanceResponse.error?.code, 'INVALID_STATE')
   assert.match(balanceResponse.error.message, /INV-16 期初加流水合计溢出/)
+})
+
+test('#51 INV-17：真实 WASM 冻结账本类目与现金方向', () => {
+  const state = ok('initialize', { seed: 7 }).state
+  const baseline = Number(state.finance.opening_funds) + state.finance.entries
+    .reduce((total, entry) => total + Number(entry.amount), 0)
+  const ledgerEntry = (category, amount) => ({
+    id: `fixture.inv17.${category}-${amount > 0 ? 'in' : 'out'}`,
+    week: state.company.week,
+    work_id: null,
+    category,
+    amount,
+    counterparty: null,
+    memo: 'fixture',
+  })
+  const rejected = [
+    ['financing_in', 1000, /INV-17 流水类目不在冻结账本分类内/],
+    ['loan_interest', -1000, /INV-17 流水类目不在冻结账本分类内/],
+    ['success_reward', 1000, /INV-17 流水类目不在冻结账本分类内/],
+    ['salary', 1000, /INV-17 流水方向与类目不符/],
+    ['production', 1000, /INV-17 流水方向与类目不符/],
+    ['contract_received', -1000, /INV-17 流水方向与类目不符/],
+  ]
+  for (const [category, amount, expected] of rejected) {
+    const probe = structuredClone(state)
+    probe.finance.entries.push(ledgerEntry(category, amount))
+    probe.finance.balance = baseline + amount
+    const response = call('validate_state', { state: probe })
+    assert.equal(response.error?.code, 'INVALID_STATE', `${category} 必须被拒绝`)
+    assert.match(response.error.message, expected)
+  }
+  const accepted = structuredClone(state)
+  accepted.finance.entries.push(ledgerEntry('contract_received', 1000))
+  accepted.finance.balance = baseline + 1000
+  assert.equal(ok('validate_state', { state: accepted }).valid, true, '冻结类目与正确方向必须通过')
+})
+
+test('#51 INV-14：真实 WASM 拒绝合作模式与投资归属不一致', () => {
+  const started = startWork({ state: ok('initialize', { seed: 7 }).state, offer_id: 'offer_01', mode: 'contract' }).state
+  const work = started.works.find((project) => project.mode === 'contract')
+  const probe = structuredClone(started)
+  probe.works.find((project) => project.id === work.id).investment.percent = 30
+  const response = call('validate_state', { state: probe })
+  assert.equal(response.error?.code, 'INVALID_STATE')
+  assert.match(response.error.message, /INV-14 承制项目投资必须为 0/)
+})
+
+test('#51 手算对账 fixture：真实 WASM 逐笔复现 v4_finance_cases', () => {
+  const K = financeFixture.constants
+  const expectEntry = (state, spec, label) => {
+    const hits = state.finance.entries.filter((entry) => entry.category === spec.category
+      && (!spec.id_suffix || entry.id.endsWith(spec.id_suffix)))
+    assert.equal(hits.length, 1, `${label}：${spec.category} 必须恰好一笔流水`)
+    const entry = hits[0]
+    if (spec.amount !== undefined) assert.equal(entry.amount, spec.amount, `${label}：${spec.category} 金额`)
+    if ('work_id' in spec) assert.equal(entry.work_id, spec.work_id, `${label}：${spec.category} 项目归因`)
+    if ('counterparty' in spec) assert.equal(entry.counterparty, spec.counterparty, `${label}：${spec.category} 对手方`)
+    if (spec.counterparty_prefix) {
+      assert.ok(String(entry.counterparty ?? '').startsWith(spec.counterparty_prefix), `${label}：${spec.category} 对手方`)
+    }
+    if (spec.memo !== undefined) assert.equal(entry.memo, spec.memo, `${label}：${spec.category} memo`)
+    return entry
+  }
+  const assertNoDuplicateCategory = (state, label) => {
+    const seen = new Set()
+    for (const entry of state.finance.entries) {
+      if (['contract_received', 'contract_refund', 'investment_paid'].includes(entry.category)) {
+        assert.equal(seen.has(`${entry.category}:${entry.work_id}`), false, `${label}：${entry.category} 重复入账`)
+        seen.add(`${entry.category}:${entry.work_id}`)
+      }
+    }
+  }
+  assert.equal(financeFixture.cases.length, 8, '手算 fixture 用例数变化必须同步测试')
+
+  // FN-01 承制立项：预算只在 start_work 变成现金。
+  const c01 = financeCases.get('FN-01')
+  const fresh = ok('initialize', { seed: K.seed }).state
+  assert.equal(fresh.finance.opening_funds, K.opening_funds)
+  assert.equal(fresh.finance.entries.length, 0, '开局余额是期初，没有流水')
+  const contract = startWork({ state: fresh, offer_id: 'offer_01', mode: 'contract' }).state
+  assert.equal(contract.works[0].offer.contract_budget, K.offer_01_contract_budget)
+  assert.equal(contract.finance.entries.length, c01.expect.entry_count)
+  expectEntry(contract, c01.expect.entries[0], 'FN-01')
+  assert.equal(contract.finance.balance, c01.expect.balance)
+  assert.equal(financeLedgerBalance(contract), contract.finance.balance, 'FN-01 INV-16')
+
+  // FN-02 委员会 50%：合同收入与投资本金两笔分开，现金净变化为 0。
+  const c02 = financeCases.get('FN-02')
+  const committee = startWork({
+    state: funded(fresh, K.offer_01_contract_budget),
+    offer_id: 'offer_01',
+    mode: 'committee',
+    percent: 50,
+    committee_partner_ids: ['partner_tv', 'partner_stream']
+  }).state
+  assert.equal(committee.finance.entries.length, c02.expect.entry_count)
+  for (const spec of c02.expect.entries) expectEntry(committee, spec, 'FN-02')
+  assert.equal(committee.finance.balance, c02.expect.balance)
+  assert.equal(financeLedgerBalance(committee), committee.finance.balance, 'FN-02 INV-16')
+
+  // FN-03 锁定期内立项：定金只在 lock_offer 入账一次，签约按抵扣后差额付款。
+  const c03 = financeCases.get('FN-03')
+  const marketBase = funded(ok('initialize', { seed: c03.expect.market_seed }).state, c03.expect.funding_extra)
+  const offer = marketBase.market.slots[0]
+  assert.equal(offer.deposit_rate_permille, c03.expect.deposit_rate_permille, 'FN-03：定金档位')
+  const handDeposit = Math.floor(offer.deposit_basis / 1000) * offer.deposit_rate_permille
+    + Math.floor((offer.deposit_basis % 1000) * offer.deposit_rate_permille / 1000)
+  assert.equal(handDeposit, c03.expect.deposit_amount, 'FN-03：定金按千分比向下取整')
+  assert.equal(offer.deposit_amount, handDeposit, 'FN-03：企划快照与手算一致')
+  const locked = ok('lock_offer', { state: marketBase, offer_id: offer.id }).state
+  const depositEntry = expectEntry(locked, { category: 'production', id_suffix: '.deposit', amount: -handDeposit, work_id: null }, 'FN-03')
+  assert.equal(depositEntry.counterparty, offer.id, 'FN-03：定金挂企划 id，不挂项目')
+  const lockedStart = startWork({
+    state: locked,
+    offer_id: offer.id,
+    mode: 'committee',
+    percent: 50,
+    committee_partner_ids: ['partner_tv', 'partner_stream']
+  })
+  const lockedState = lockedStart.state
+  const payable = offer.contract_budget * financeFixture.constants.committee_total_investment_multiplier * 50 / 100
+  expectEntry(lockedState, {
+    category: 'investment_paid',
+    id_suffix: `.${lockedStart.work_id}`,
+    amount: c03.expect.investment_amount
+  }, 'FN-03')
+  assert.equal(payable - handDeposit, -c03.expect.investment_amount, 'FN-03：应付 = 投资总额 − 定金抵扣')
+  assert.equal(lockedState.finance.entries.length, 3, 'FN-03：定金+合同+投资恰好三笔')
+  assert.equal(lockedState.finance.entries.filter((entry) => entry.category === 'contract_refund').length, 0,
+    'FN-03：定金抵扣不得新增退款流水')
+  assert.equal(lockedState.finance.balance, marketBase.finance.balance, 'FN-03：现金净变化为 0')
+  assert.equal(financeLedgerBalance(lockedState), lockedState.finance.balance, 'FN-03 INV-16')
+
+  // FN-04 延播费：一笔 production，金额取冻结常量；承制模式禁止延期。
+  const c04 = financeCases.get('FN-04')
+  assert.equal(call('request_extension', { state: contract, work_id: K.work_id }).error.code,
+    c04.expect.contract_mode_error_code, 'FN-04：承制项目不得申请延期')
+  const extended = ok('request_extension', { state: committee, work_id: K.work_id })
+  expectEntry(extended.state, c04.expect.entries[0], 'FN-04')
+  assert.equal(extended.state.finance.entries.length, c04.expect.entry_count_after)
+  assert.equal(extended.state.finance.balance, c04.expect.balance)
+  assert.equal(financeLedgerBalance(extended.state), extended.state.finance.balance, 'FN-04 INV-16')
+
+  // FN-05 周结算：五桶回执与本周新增流水逐桶对得上。
+  const weeklyBase = assign(contract, 'staff_dir')
+  const beforeWeek = new Set(weeklyBase.finance.entries.map((entry) => entry.id))
+  const advanced = ok('advance_week', { state: weeklyBase })
+  const weeklyEntries = advanced.state.finance.entries.filter((entry) => !beforeWeek.has(entry.id))
+  assert.ok(weeklyEntries.length > 0, 'FN-05：本周必须有成本流水')
+  const byCategory = {}
+  for (const entry of weeklyEntries) {
+    assert.ok(entry.amount < 0 || entry.category === 'contract_received', 'FN-05：本周新增应为支出')
+    byCategory[entry.category] = (byCategory[entry.category] ?? 0) + entry.amount
+  }
+  const costs = advanced.report.funds.costs
+  const negate = (value) => (value === 0 ? 0 : -value)
+  for (const bucket of ['salary', 'temporary', 'operations']) {
+    assert.equal(costs[bucket], negate(byCategory[bucket] ?? 0), `FN-05：${bucket} 桶与流水不一致`)
+  }
+  assert.equal(costs.production + costs.overtime, negate(byCategory.production ?? 0), 'FN-05：production 桶（含加班）与流水不一致')
+  assert.equal(advanced.report.funds.delta, weeklyEntries.reduce((sum, entry) => sum + entry.amount, 0),
+    'FN-05：本周现金变化必须等于本周流水合计')
+  assert.equal(financeLedgerBalance(advanced.state), advanced.state.finance.balance, 'FN-05 INV-16')
+
+  // FN-06 / FN-07 中止：DEC-PROJECT-001 的 50% 边界把退款与违约金分成互斥两笔账。
+  const setProgress = (state, numerator, denominator) => {
+    const progress = { total: 0, done: 0 }
+    const apply = (item) => {
+      progress.total += item.work_total
+      item.work_done = Math.floor(item.work_total * numerator / denominator)
+      progress.done += item.work_done
+    }
+    for (const item of state.works[0].common.items) apply(item)
+    for (const episode of state.works[0].episodes) {
+      for (const stage of episode.stages) for (const item of stage.items) apply(item)
+    }
+    return progress
+  }
+  const assertAbortLedger = (state, label, expect) => {
+    const refunds = state.finance.entries.filter((entry) => entry.category === 'contract_refund')
+    const penalties = state.finance.entries.filter((entry) => entry.category === 'penalty')
+    assert.equal(financeLedgerBalance(state), state.finance.balance, `${label} INV-16`)
+    assertNoDuplicateCategory(state, label)
+    const record = state.archive.works[0]
+    const summary = record.finance_summary
+    const attribution = state.finance.entries
+      .filter((entry) => entry.work_id === record.id)
+      .reduce((sum, entry) => sum + entry.amount, 0)
+    assert.equal(summary.profit,
+      summary.contract_received - summary.contract_refund + summary.commercial_share + summary.success_reward
+      - summary.investment_paid - summary.total_costs,
+      `${label}：Archive 利润沿用 M0 冻结公式`)
+    if (expect.attribution_matches_archive) {
+      assert.equal(attribution, summary.profit, `${label}：违约金分支的归因视图与总账一致（DA §7.5 不变式 4）`)
+    } else {
+      assert.notEqual(attribution, summary.profit, `${label}：退款分支两视图必须不同`)
+    }
+    // 退款在总账里是流入、在冻结利润公式里是被减数，两个视图必然相差 2×退款。
+    // 该差值属于「改变经济结算语义」，未经 zm 裁决不得单方面改成其中一种。
+    assert.equal(attribution - summary.profit, 2 * (refunds.reduce((sum, entry) => sum + entry.amount, 0)),
+      `${label}：退款符号口径差异必须精确等于 2×contract_refund`)
+    return { refunds, penalties }
+  }
+  const c06 = financeCases.get('FN-06')
+  const lowProgress = structuredClone(contract)
+  setProgress(lowProgress, 1, 4)
+  const penalised = ok('abort_work', { state: lowProgress, work_id: K.work_id })
+  expectEntry(penalised.state, {
+    category: 'penalty', amount: c06.expect.penalty_amount, work_id: K.work_id, id_suffix: `.${K.work_id}`, memo: 'abort penalty'
+  }, 'FN-06')
+  assert.equal(penalised.state.finance.balance, c06.expect.balance, 'FN-06 余额')
+  const lowLedger = assertAbortLedger(penalised.state, 'FN-06', c06.expect)
+  assert.equal(lowLedger.refunds.length, c06.expect.refund_entry_count, 'FN-06：低进度不退款')
+  assert.equal(lowLedger.penalties.length, c06.expect.penalty_entry_count)
+
+  const c07 = financeCases.get('FN-07')
+  const refunding = structuredClone(contract)
+  const progress = setProgress(refunding, 3, 4)
+  assert.equal(progress.total, c07.expect.progress_total, 'FN-07：权威总工作量变化需同步手算表')
+  assert.equal(progress.done, c07.expect.progress_done, 'FN-07：3/4 进度点数字段')
+  assert.ok(progress.done * 2 > progress.total, 'FN-07：必须落在 >50% 分支')
+  const refunded = ok('abort_work', { state: refunding, work_id: K.work_id })
+  expectEntry(refunded.state, {
+    category: 'contract_refund', amount: c07.expect.refund_amount, work_id: K.work_id, id_suffix: `.${K.work_id}`
+  }, 'FN-07')
+  assert.equal(Math.floor(K.offer_01_contract_budget * (progress.total - progress.done) / progress.total),
+    c07.expect.refund_amount, 'FN-07：退款公式手算')
+  assert.equal(refunded.state.finance.balance, c07.expect.balance, 'FN-07 余额')
+  const highLedger = assertAbortLedger(refunded.state, 'FN-07', c07.expect)
+  assert.equal(highLedger.refunds.length, c07.expect.refund_entry_count)
+  assert.equal(highLedger.penalties.length, c07.expect.penalty_entry_count, 'FN-07：退款分支不再叠加违约金')
+
+  // FN-08 交付：承制奖励一笔流入，归因合计等于 Archive 利润。
+  const c08 = financeCases.get('FN-08')
+  const { delivered, reward } = successRewardDelivery()
+  assert.equal(delivered.state.finance.entries.filter((entry) => entry.category === 'success_reward_received').length,
+    c08.expect.reward_entry_count)
+  assert.equal(reward, Math.floor(delivered.report.bd_revenue * c08.expect.reward_permille / 1000))
+  assertNoDuplicateCategory(delivered.state, 'FN-08')
+  const deliveredRecord = delivered.state.archive.works[0]
+  const deliveredAttribution = delivered.state.finance.entries
+    .filter((entry) => entry.work_id === deliveredRecord.id)
+    .reduce((sum, entry) => sum + entry.amount, 0)
+  assert.equal(deliveredRecord.finance_summary.profit, deliveredAttribution, 'FN-08：交付归因合计等于利润（DA §7.5 不变式 4）')
+  assert.equal(financeLedgerBalance(delivered.state), delivered.state.finance.balance, 'FN-08 INV-16')
 })
 
 test('M5 公司结局：真实 WASM 拒绝状态、原因与结局归属不一致', () => {
@@ -8530,4 +8830,234 @@ test('issue #6 A：周结算注入竞品挤压，门槛与名册和 oracle 逐�
   const tracked = state.market.last_competition_round > 0
   assert.ok(raised || tracked, '竞品轮次应在门槛或名册上留下痕迹')
   assert.deepEqual(ok('validate_state', { state }), { valid: true })
+})
+
+// ---- #52 多项目并行/周结算/状态隔离：场景与断言全部来自 docs/fixtures/v4_multi_project_cases.json ----
+const multiProjectFixture = JSON.parse(readFileSync('docs/fixtures/v4_multi_project_cases.json', 'utf8'))
+
+function mpPermuted(state, kind) {
+  const next = structuredClone(state)
+  if (kind === 'as_is') return next
+  if (kind === 'works_reverse') next.works.reverse()
+  else if (kind === 'staff_reverse') next.staff.reverse()
+  else if (kind === 'works_sorted') next.works.sort((a, b) => a.id.localeCompare(b.id))
+  else if (kind === 'staff_sorted') next.staff.sort((a, b) => a.id.localeCompare(b.id))
+  else assert.fail(`未登记的顺序变体：${kind}`)
+  return next
+}
+
+function mpViewPending(state) {
+  // DEC-EVENT-001：只有「未查看」的 pending 事件硬阻塞推进/交付；驱动先查看，保持 pending 不被抹掉。
+  let next = state
+  for (const pending of next.events.pending.filter((item) => !item.viewed)) {
+    next = ok('view_event', { state: next, work_id: pending.work_id, event_id: pending.event_id }).state
+  }
+  return next
+}
+
+function mpSteps(initial, ops, ctx) {
+  let state = initial
+  for (const op of ops) {
+    if (op.op === 'instantiate_work') {
+      assert.match(String(op.work_id), /^work_[a-z]$/, `${ctx.label}：fixture 项目 id 必须是 work_x`)
+      state = ok('instantiate_work', {
+        state, blueprint: tiny, work_id: op.work_id, duration_weeks: op.duration_weeks
+      }).state
+    } else if (op.op === 'add_idle_supervisor') {
+      const staffId = op.staff_id ?? 'staff_pm'
+      assert.ok(!state.staff.some((member) => member.id === staffId), `${ctx.label}：员工 id ${staffId} 重复，fixture 需为每名备用监督取唯一 id`)
+      state = addIdleSupervisor(state, staffId)
+    } else if (op.op === 'assign_staff') {
+      state = ok('assign_staff', { state, staff_id: op.staff_id, work_id: op.work_id }).state
+    } else if (op.op === 'advance_week') {
+      for (let i = 0; i < op.times; i += 1) {
+        const receipt = ok('advance_week', { state: mpViewPending(state) })
+        state = receipt.state
+        ctx.reports.push(receipt.report)
+      }
+    } else if (op.op === 'complete_work') {
+      state = completeWork(state, op.work_id, op.quality)
+    } else if (op.op === 'inject_event') {
+      const next = structuredClone(state)
+      next.events.pending.push(injectedEvent(op.work_id))
+      state = next
+    } else if (op.op === 'resolve_event') {
+      state = ok('resolve_event', {
+        state, work_id: op.work_id, event_id: op.event_id, option_id: op.option_id
+      }).state
+    } else if (op.op === 'blocked_settlement') {
+      const failed = call(op.command, { state, work_id: op.work_id })
+      assert.equal(failed.error?.code, op.error_code, `${ctx.label}：${op.command}(${op.work_id}) 应返回 ${op.error_code}，实际 ${JSON.stringify(failed.error)}`)
+      assert.ok(String(failed.error?.message ?? '').includes(op.error_contains),
+        `${ctx.label}：${op.command} 的错误说明应包含「${op.error_contains}」，实际 ${failed.error?.message}`)
+      assert.equal(failed.state, undefined, `${ctx.label}：${op.command} 预检失败不得回传被改写的状态（DA §22.2 整笔回滚）`)
+    } else if (op.op === 'snapshot') {
+      ctx.snapshots[op.as] = structuredClone(state)
+    } else if (op.op === 'deliver_work' || op.op === 'abort_work') {
+      const receipt = ok(op.op, { state: mpViewPending(state), work_id: op.work_id })
+      state = receipt.state
+      ctx.reports.push(receipt.report)
+    } else {
+      assert.fail(`${ctx.label}：fixture 使用了未实现的 op：${op.op}`)
+    }
+  }
+  return state
+}
+
+function mpRun(entry) {
+  const ctx = { label: entry.id, reports: [], snapshots: {} }
+  let state = ok('initialize', { seed: entry.seed }).state
+  state = mpSteps(state, entry.setup, ctx)
+  const split = entry.run.findIndex((op) => op.op === 'variants')
+  if (split === -1) return { state: mpSteps(state, entry.run, ctx), ctx }
+  state = mpSteps(state, entry.run.slice(0, split), ctx)
+  const runs = entry.run[split].list.map((kind) => {
+    const variantCtx = { label: `${entry.id}/${kind}`, reports: [], snapshots: ctx.snapshots }
+    const final = mpSteps(mpPermuted(state, kind), entry.run.slice(split + 1), variantCtx)
+    return { kind, state: final, reports: variantCtx.reports, hash: ok('hash_state', { state: final }).hash }
+  })
+  return { state: runs[0].state, ctx, runs }
+}
+
+function mpFingerprint(state, workId) {
+  const work = state.works.find((entry) => entry.id === workId)
+  assert.ok(work, `${workId} 不应从活动集合消失`)
+  return {
+    status: work.status,
+    deadline_week: work.deadline_week ?? null,
+    plan: work.plan,
+    items: allItems(state, workId).map((item) => ({
+      id: item.id,
+      work_done: item.work_done,
+      work_total: item.work_total,
+      contributors: [...item.contributors].sort(),
+      quality: item.quality,
+      in_house_points: item.in_house_points,
+      external_points: item.external_points
+    }))
+  }
+}
+
+function mpExpect(entry, state, ctx, runs) {
+  const e = entry.expect
+  const label = entry.id
+  const active = new Set(state.works.map((work) => work.id))
+  const assignmentOf = (staffId) => {
+    const member = state.staff.find((item) => item.id === staffId)
+    assert.ok(member, `${label}：员工 ${staffId} 必须在名册内`)
+    return member.assignment_work_id ?? null
+  }
+  if (e.active_works) {
+    assert.deepEqual([...active].sort(), [...e.active_works].sort(), `${label}：活动项目集合`)
+  }
+  if (e.archive_works !== undefined) {
+    assert.equal(state.archive.works.length, e.archive_works, `${label}：Archive 追加条数`)
+  }
+  if (e.staff_assignment) {
+    for (const [staffId, workId] of Object.entries(e.staff_assignment)) {
+      assert.equal(assignmentOf(staffId), workId, `${label}：${staffId} 的唯一归属`)
+    }
+  }
+  if (e.advanced_works) {
+    for (const workId of e.advanced_works) {
+      const done = allItems(state, workId).reduce((sum, item) => sum + item.work_done, 0)
+      assert.ok(done > 0, `${label}：${workId} 必须有实际推进`)
+    }
+  }
+  if (e.disjoint_contributors) {
+    for (const work of state.works) {
+      for (const item of allItems(state, work.id)) {
+        for (const contributor of item.contributors) {
+          const member = state.staff.find((item) => item.id === contributor)
+          if (!member) continue
+          assert.equal(member.assignment_work_id ?? null, work.id,
+            `${label}：贡献者 ${contributor} 串写进 ${work.id}（归属 ${member.assignment_work_id}）`)
+        }
+      }
+    }
+  }
+  if (e.contributors_absent) {
+    for (const [workId, staffIds] of Object.entries(e.contributors_absent)) {
+      for (const item of allItems(state, workId)) {
+        for (const staffId of staffIds) {
+          assert.equal(item.contributors.includes(staffId), false, `${label}：${workId} 不应保留 ${staffId} 的贡献`)
+        }
+      }
+    }
+  }
+  for (const category of e.company_scoped_only ?? []) {
+    for (const ledger of state.finance.entries.filter((item) => item.category === category)) {
+      assert.equal(ledger.work_id, null, `${label}：${category} 必须留在公司级`)
+    }
+  }
+  for (const [category, workIds] of Object.entries(e.project_scoped ?? {})) {
+    const hits = state.finance.entries.filter((item) => item.category === category)
+    assert.ok(hits.length > 0, `${label}：${category} 必须至少一条流水`)
+    for (const ledger of hits) {
+      assert.ok(workIds.includes(ledger.work_id), `${label}：${category} 归因越界 ${ledger.work_id}`)
+    }
+    for (const workId of workIds) {
+      assert.ok(hits.some((ledger) => ledger.work_id === workId), `${label}：${workId} 缺少 ${category} 流水`)
+    }
+  }
+  if (e.pending_events_works) {
+    const works = [...new Set(state.events.pending.map((item) => item.work_id))].sort()
+    assert.deepEqual(works, [...e.pending_events_works].sort(), `${label}：pending 事件归属`)
+    for (const workId of works) {
+      assert.equal(state.events.pending.filter((item) => item.work_id === workId).length, 1,
+        `${label}：每项目至多一条 pending（DA §7.6）`)
+    }
+  }
+  for (const [workId, eventIds] of Object.entries(e.pending_event_ids ?? {})) {
+    const held = state.events.pending.filter((item) => item.work_id === workId).map((item) => item.event_id).sort()
+    assert.deepEqual(held, [...eventIds].sort(), `${label}：${workId} 的 pending 事件必须保留（DEC-EVENT-001 不得静默丢弃）`)
+  }
+  if (e.unchanged_work) {
+    const snapshot = ctx.snapshots[e.unchanged_work.snapshot]
+    assert.ok(snapshot, `${label}：未声明 snapshot 就无法核对零扰动`)
+    assert.deepEqual(mpFingerprint(state, e.unchanged_work.work_id),
+      mpFingerprint(snapshot, e.unchanged_work.work_id),
+      `${label}：${e.unchanged_work.work_id} 必须与处理前逐字段一致`)
+  }
+  if (e.no_dangling_references) {
+    for (const member of state.staff) {
+      if (!member.assignment_work_id) continue
+      assert.ok(active.has(member.assignment_work_id), `${label}：归属悬空 ${member.id}`)
+    }
+    for (const pending of state.events.pending) {
+      assert.ok(active.has(pending.work_id), `${label}：事件归属悬空 ${pending.event_id}`)
+    }
+    for (const contract of state.contracts ?? []) {
+      if (!contract.work_id) continue
+      assert.ok(active.has(contract.work_id), `${label}：合同归属悬空 ${contract.id}`)
+    }
+    for (const committee of state.committees ?? []) {
+      if (committee.status !== 'open' || !committee.work_id) continue
+      assert.ok(active.has(committee.work_id), `${label}：委员会仍指向已移除项目`)
+    }
+  }
+  if (e.finance_identity) {
+    assert.equal(state.finance.balance,
+      state.finance.opening_funds + state.finance.entries.reduce((sum, item) => sum + item.amount, 0),
+      `${label}：INV-16 现金恒等式`)
+    assert.ok(state.finance.balance >= 0, `${label}：INV-25 running 余额不得为负`)
+  }
+  assert.deepEqual(ok('validate_state', { state }), { valid: true }, `${label}：终态必须通过全量不变式`)
+  if (e.order_independent) {
+    assert.ok(runs.length > 1, `${label}：顺序无关性至少需要两个变体`)
+    for (const run of runs) {
+      assert.equal(run.hash, runs[0].hash, `${label}：${run.kind} 状态哈希与 as_is 不一致`)
+      assert.deepEqual(run.reports, runs[0].reports, `${label}：${run.kind} 周回执与 as_is 不一致`)
+    }
+  }
+}
+
+test('#52 多项目 fixture：真实 WASM 复现 v4_multi_project_cases', () => {
+  assert.equal(multiProjectFixture.cases.length, 6, '多项目 fixture 用例数必须与测试同步')
+  assert.ok(multiProjectFixture.authority.rules.some((line) => line.includes('§22.5')),
+    '多项目场景表必须挂在 DA 的权威章节上')
+  for (const entry of multiProjectFixture.cases) {
+    const { state, ctx, runs } = mpRun(entry)
+    mpExpect(entry, state, ctx, runs)
+  }
 })

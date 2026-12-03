@@ -29,6 +29,12 @@ jobs:
           python-version: "3.12"
       - name: Run unit tests
         run: python -m unittest discover -s scripts/tests -v
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run ledger-consistency unit tests
+        run: npm run test:ledger-audit
       - name: Run seven-strategy simulation
         run: python scripts/economic_simulator.py --config scripts/simulation_config.example.json --out simulation-output
       - name: Upload simulation outputs

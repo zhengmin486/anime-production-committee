@@ -257,6 +257,67 @@ if (!shape.future_contract.prohibited_current_implementations.includes('arrange_
 for (const term of ['后续更新预留', 'loans=[]', 'solvency.state="normal"']) {
   if (!dictionarySource.includes(term)) fail(`docs/canon/DATA_DICTIONARY_V4.md 未将危机字段标为未来预留：${term}`)
 }
+
+// ---- 1.1 手算 fixture 自洽性：声明的 op、变体、断言键与权威章节必须真实存在 ----
+// 两张场景声明表由 scripts/v4.test.mjs 在真实 WASM 上重放；此处只保证「声明层」自身不腐：
+// 未实现的 op、写错的 expect 键、指向不存在章节的权威引用都会被静默跳过而不是失败。
+const financeCases = JSON.parse(readText('docs', 'fixtures', 'v4_finance_cases.json'))
+const multiProjectCases = JSON.parse(readText('docs', 'fixtures', 'v4_multi_project_cases.json'))
+for (const [name, fixture] of [['v4_finance_cases.json', financeCases], ['v4_multi_project_cases.json', multiProjectCases]]) {
+  const ids = (fixture.cases ?? []).map((entry) => entry.id)
+  if (!ids.length) fail(`docs/fixtures/${name} 没有用例`)
+  if (new Set(ids).size !== ids.length) fail(`docs/fixtures/${name} 用例 id 重复`)
+  for (const entry of fixture.cases ?? []) {
+    if (!entry.title || !entry.expect) fail(`docs/fixtures/${name}：${entry.id} 缺少 title 或 expect`)
+  }
+}
+for (const entry of financeCases.cases) {
+  if (!entry.steps || !entry.arithmetic) fail(`v4_finance_cases.json：${entry.id} 必须写清操作步骤与手算过程`)
+}
+const mpExpectKeys = ['active_works', 'archive_works', 'staff_assignment', 'advanced_works', 'disjoint_contributors',
+  'contributors_absent', 'company_scoped_only', 'project_scoped', 'pending_events_works', 'pending_event_ids',
+  'unchanged_work', 'no_dangling_references', 'finance_identity', 'order_independent']
+const declaredOps = Object.keys(multiProjectCases.primitives?.ops ?? {})
+for (const entry of multiProjectCases.cases) {
+  for (const step of [...(entry.setup ?? []), ...(entry.run ?? [])]) {
+    if (!declaredOps.includes(step.op)) fail(`v4_multi_project_cases.json：${entry.id} 使用了未声明的 op ${step.op}`)
+    if (step.op === 'variants') {
+      for (const kind of step.list ?? []) {
+        if (!multiProjectCases.variants?.[kind]) fail(`v4_multi_project_cases.json：${entry.id} 变体 ${kind} 未在 variants 中定义`)
+      }
+      if ((step.list ?? []).length < 2) fail(`v4_multi_project_cases.json：${entry.id} 顺序无关性至少需要两个变体`)
+    }
+  }
+  for (const key of Object.keys(entry.expect ?? {})) {
+    if (!mpExpectKeys.includes(key)) fail(`v4_multi_project_cases.json：${entry.id} 的断言键 ${key} 没有对应实现`)
+  }
+}
+for (const rule of multiProjectCases.authority?.rules ?? []) {
+  const section = rule.match(/§(\d+(?:\.\d+)?)/)?.[1]
+  if (rule.includes('DOMAIN_ARCHITECTURE.md')) {
+    if (!section) fail(`多项目 fixture 的 DA 权威引用缺少章节号：${rule}`)
+    else if (!new RegExp(`^#{2,4} ${section.replace(/\./g, '\\.')}\\s`, 'm').test(architectureSource)) {
+      fail(`多项目 fixture 引用了 DOMAIN_ARCHITECTURE.md 不存在的章节 §${section}`)
+    }
+  }
+  for (const inv of rule.match(/INV-\d+/g) ?? []) {
+    if (!m0Source.includes(inv)) fail(`多项目 fixture 引用了 M0 未登记的 ${inv}`)
+  }
+}
+for (const line of multiProjectCases.notes ?? []) {
+  for (const decision of line.match(/DEC-[A-Z]+-\d+/g) ?? []) {
+    if (!decisionSource.includes(decision)) fail(`多项目 fixture 引用了 DECISION_LOG 不存在的 ${decision}`)
+  }
+  const section = line.match(/§(\d+(?:\.\d+)?)/)?.[1]
+  if (section && !new RegExp(`^#{2,4} ${section.replace(/\./g, '\\.')}\\s`, 'm').test(architectureSource)) {
+    fail(`多项目 fixture 的说明引用了 DOMAIN_ARCHITECTURE.md 不存在的章节 §${section}`)
+  }
+}
+const v4RuntimeSource = readText('packages', 'game-core', 'src', 'v4', 'runtime.cpp')
+if (!/std::sort\(ordered\.begin\(\), ordered\.end\(\), \[\]\(const Project\* a, const Project\* b\) \{ return a->id < b->id; \}\);/.test(v4RuntimeSource) ||
+    !/std::sort\(ordered_staff\.begin\(\)/.test(v4RuntimeSource)) {
+  fail('周结算必须按 id 排序遍历项目与员工（DA §22.5 规范遍历序），否则 fixture 的顺序无关性断言失去依据')
+}
 for (const sourcePath of ['packages/game-core/src/v4/runtime.cpp', 'packages/game-core/src/v4/event.cpp', 'packages/game-core/src/v4/kernel.cpp']) {
   const source = readText(...sourcePath.split('/'))
   if (source.includes('arrange_financing')) fail(`${sourcePath} 不得包含当前禁止的 arrange_financing 实现`)
@@ -1025,6 +1086,37 @@ expectInvalidState('crisis 负余额', (probe) => {
   probe.finance.entries = [{ id: 'negative.crisis.fixture', week: 0, work_id: null, category: 'salary', amount: -1, counterparty: null, memo: 'negative crisis fixture' }]
   probe.finance.solvency.state = 'crisis'
 }, 'INV-18')
+// #51：INV-17 把流水类目锁在 DA §7.5 冻结的 15 类内，并要求符号与业务方向一致。
+expectInvalidState('未来融资账本类目', (probe) => {
+  probe.finance.entries.push({
+    id: 'w0.operations.financing', week: 0, work_id: null, category: 'financing_in',
+    amount: 1, counterparty: null, memo: '审计：未来机制类目'
+  })
+  probe.finance.balance += 1
+}, 'INV-17')
+expectInvalidState('流入类目记成支出', (probe) => {
+  probe.finance.entries.push({
+    id: 'w0.operations.reward', week: 0, work_id: null, category: 'success_reward_received',
+    amount: -1, counterparty: null, memo: '审计：方向与类目不符'
+  })
+  probe.finance.balance -= 1
+}, 'INV-17')
+expectInvalidState('流出类目记成收入', (probe) => {
+  probe.finance.entries.push({
+    id: 'w0.operations.cost', week: 0, work_id: null, category: 'production',
+    amount: 1, counterparty: null, memo: '审计：方向与类目不符'
+  })
+  probe.finance.balance += 1
+}, 'INV-17')
+{
+  const probe = structuredClone(startReceipt.state)
+  const committee = probe.works.find((work) => work.mode === 'committee')
+  committee.investment.percent = 5
+  const result = call('advance_week', { state: probe })
+  if (result.error?.code !== 'INVALID_STATE' || !result.error.message.includes('INV-14')) {
+    fail(`INV-14 非十位整数委员会投资比例应以 INVALID_STATE 拒绝，实际 ${result.error ? `${result.error.code}: ${result.error.message}` : '成功返回'}`)
+  }
+}
 for (const category of shape.ledger.future_only_categories) {
   if (shape.ledger.categories_frozen.includes(category)) fail(`未来账本类目 ${category} 不得混入当前冻结类目`)
   if (state.finance.entries.some((entry) => entry.category === category)) fail(`当前运行产生了未来融资账本类目：${category}`)
@@ -1054,6 +1146,126 @@ const badIds = state.finance.entries.filter(
 if (badIds.length) fail(`账本 id 不符合约定前缀：${badIds.slice(0, 3).map((entry) => entry.id).join(', ')}`)
 const ids = state.finance.entries.map((entry) => entry.id)
 if (new Set(ids).size !== ids.length) fail('账本 id 重复（INV-02）')
+
+// ---- 8.1 #51 记账责任矩阵：每条流水的 id 模式、类目与现金方向都必须落在冻结矩阵内 ----
+const token = '[A-Za-z0-9_-]+'
+function bookingRegex(pattern) {
+  const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, (ch) => '\\' + ch)
+  return new RegExp('^' + escaped
+    .replace(/\\{week\\}/g, '\\d+')
+    .replace(/\\{(?:level|index)\\}/g, '\\d+')
+    .replace(/\\{(?:work_id|staff_id|offer_id|event_id|contract_id)\\}/g, token) + '$')
+}
+const bookings = shape.ledger.bookings.map((booking) => ({ ...booking, regex: bookingRegex(booking.id_pattern) }))
+for (const booking of bookings) {
+  if (!shape.ledger.categories_frozen.includes(booking.category)) {
+    fail(`记账矩阵使用了未冻结类目：${booking.id_pattern} -> ${booking.category}`)
+  }
+  if (!['work', 'nullable', 'null'].includes(booking.attribution)) {
+    fail(`记账矩阵缺少合法 attribution：${booking.id_pattern} -> ${JSON.stringify(booking.attribution)}`)
+  }
+  const inflow = booking.direction === 'inflow'
+  for (const other of shape.ledger.bookings.filter((item) => item.id_pattern === booking.id_pattern)) {
+    if (other.category !== booking.category || other.direction !== booking.direction
+      || other.attribution !== booking.attribution) {
+      fail(`同一 id 模式在矩阵中的类目/方向/归因不一致：${booking.id_pattern}`)
+    }
+  }
+  if (inflow && !['contract_received', 'contract_refund', 'commercial_share_received', 'success_reward_received']
+    .includes(booking.category)) {
+    fail(`矩阵把 ${booking.category} 记成流入，超出 DA §7.5 的四个流入类目`)
+  }
+}
+const ledgerSourceSet = (name) => {
+  const block = runtimeSource.match(new RegExp(`const std::set<std::string> ${name}\\{([\\s\\S]*?)\\}`))
+  return block ? [...block[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]).sort().join(',') : null
+}
+const frozenFromRuntime = ledgerSourceSet('kLedgerCategories')
+const inflowFromRuntime = ledgerSourceSet('kInflowCategories')
+if (!frozenFromRuntime) fail('runtime.cpp 缺少 kLedgerCategories：INV-17 冻结类目集合不在源码内')
+else if (frozenFromRuntime !== shape.ledger.categories_frozen.slice().sort().join(',')) {
+  fail(`runtime.cpp kLedgerCategories 与 DDV4 冻结类目不一致：${frozenFromRuntime}`)
+}
+const matrixInflow = [...new Set(shape.ledger.bookings.filter((b) => b.direction === 'inflow').map((b) => b.category))].sort().join(',')
+if (!inflowFromRuntime) fail('runtime.cpp 缺少 kInflowCategories：INV-17 流入类目集合不在源码内')
+else if (inflowFromRuntime !== matrixInflow) {
+  fail(`runtime.cpp kInflowCategories 与记账矩阵的流入类目不一致：${inflowFromRuntime}`)
+}
+const ledgerStates = [
+  state, startReceipt.state, extensionReceipt.state, deliveryReceipt.state, abortReceipt.state,
+  endReceipt.state, finalizeCompanyReceipt.state, tvServiceReceipt.state, finalizeDeliveryReceipt.state,
+  customOfferReceipt.state, adoptReceipt.state, rejectReceipt.state, outsourcingReceipt.state,
+  lockReceipt.state, vendorAdvanced.state, temporaryReceipt.state
+]
+const seenEntryIds = new Set()
+const sweptEntries = []
+for (const ledgerState of ledgerStates) {
+  for (const entry of ledgerState?.finance?.entries ?? []) {
+    if (seenEntryIds.has(entry.id)) continue
+    seenEntryIds.add(entry.id)
+    sweptEntries.push(entry)
+  }
+}
+if (!sweptEntries.length) fail('记账矩阵审计未采集到任何流水')
+let projectScoped = 0
+let companyScoped = 0
+for (const entry of sweptEntries) {
+  if (entry.id.startsWith('fixture.') || entry.id.startsWith('negative.')) continue
+  const match = bookings.find((booking) => booking.regex.test(entry.id))
+  if (!match) {
+    fail(`流水 id 不在记账矩阵内：${entry.id}（${entry.category}）`)
+    continue
+  }
+  if (match.category !== entry.category) {
+    fail(`流水 id 模式与类目不一致：${entry.id} 记为 ${entry.category}，矩阵要求 ${match.category}`)
+  }
+  if (match.direction === 'inflow' ? entry.amount <= 0 : entry.amount >= 0) {
+    fail(`流水方向与类目不符（INV-17）：${entry.id} ${entry.category} ${entry.amount}`)
+  }
+  // 归因所有权：项目账只是公司流水的归因视图（DA §7.5 不变式 4 / STATUS-66），
+  // 矩阵里标 null 的命令必须留在公司级，标 work 的命令必须归因到项目。
+  const attributed = entry.work_id !== null && entry.work_id !== undefined
+  if (match.attribution === 'null' && attributed) {
+    fail(`公司级记账被归因到项目：${entry.id} work_id=${entry.work_id}（矩阵要求 null）`)
+  }
+  if (match.attribution === 'work' && !attributed) {
+    fail(`项目记账缺少 work_id：${entry.id} ${entry.category}（矩阵要求 work）`)
+  }
+  if (match.attribution === 'nullable' && entry.work_id === undefined) {
+    fail(`可空归因流水缺字段：${entry.id}`)
+  }
+  if (match.attribution === 'work') projectScoped += 1
+  if (match.attribution === 'null') companyScoped += 1
+}
+if (!projectScoped) fail('记账矩阵未采集到任何项目归因流水，work 断言形同虚设')
+if (!companyScoped) fail('记账矩阵未采集到任何公司级流水，null 断言形同虚设')
+for (const category of shape.ledger.categories_frozen_but_unproduced) {
+  if (sweptEntries.some((entry) => entry.category === category)) {
+    fail(`标记为未产出的类目出现在审计中：${category}`)
+  }
+}
+const auditCategories = [...new Set(sweptEntries.map((entry) => entry.category))].sort()
+if (auditCategories.join(',') !== shape.ledger.categories_observed_in_audit.slice().sort().join(',')) {
+  fail(`审计实际产出类目与登记不一致：登记 ${shape.ledger.categories_observed_in_audit.join(',')}，实际 ${auditCategories.join(',')}`)
+}
+const matrixCategories = [...new Set(shape.ledger.bookings.map((booking) => booking.category))].sort()
+const coveredCategories = [...new Set([
+  ...shape.ledger.categories_observed_in_audit, ...shape.ledger.categories_covered_only_in_wasm_tests
+])].sort()
+if (coveredCategories.join(',') !== matrixCategories.join(',')) {
+  fail(`记账矩阵的产出类目未全部登记覆盖：${matrixCategories.filter((c) => !coveredCategories.includes(c)).join(',')} `
+    + `vs 登记 ${coveredCategories.join(',')}`)
+}
+for (const category of shape.ledger.categories_covered_only_in_wasm_tests) {
+  if (sweptEntries.some((entry) => entry.category === category)) {
+    fail(`标记为只在 WASM 测试覆盖的类目出现在审计中：${category}（请同步登记）`)
+  }
+}
+const accountedCategories = [...new Set([...matrixCategories, ...shape.ledger.categories_frozen_but_unproduced])].sort()
+if (accountedCategories.join(',') !== shape.ledger.categories_frozen.slice().sort().join(',')) {
+  fail(`冻结类目未全部在矩阵或"未产出"清单中登记：${shape.ledger.categories_frozen.filter((c) => !accountedCategories.includes(c)).join(',')} `
+    + `vs 已登记 ${accountedCategories.join(',')}`)
+}
 
 // ---- 9. 不变式与错误码（源码侧） ----
 const v4Sources = ['runtime.cpp', 'event.cpp', 'kernel.cpp', 'model.cpp']
