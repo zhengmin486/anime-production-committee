@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "cooldown_weeks": 6,
+  "once_per_project": false,
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "priority": 18,
+  "id": "studio_hvac_failure",
+  "name": "配音棚空调故障",
+  "category": "schedule",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "studio_hvac_failure",
+  "stages": [
+    "sound_delivery"
+  ],
+  "trigger": {
+    "metric": "weeks_to_deadline",
+    "op": "<=",
+    "threshold": 3
+  },
+  "description": "盛夏下午录音棚压缩机罢工，棚内三十五度，声优与调音师刚录完半本就集体头晕，只能提前散场。",
+  "foreshadow": "棚务上周已经提醒制冷机组在报修名单里。",
+  "options": [
+    {
+      "id": "book_night",
+      "kind": "overtime",
+      "label": "加钱改订邻区专业棚夜场抢录",
+      "cost": 230000,
+      "risk_hint": "场租与夜班补贴，换回当日进度",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "stage": "sound_delivery",
+          "value": 90
+        },
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 6
+        }
+      ]
+    },
+    {
+      "id": "disperse",
+      "kind": "abandon",
+      "label": "放大家回去休息，下周补录",
+      "cost": 0,
+      "risk_hint": "声音阶段进度受损，全员疲劳缓解",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "stage": "sound_delivery",
+          "value": -70
+        },
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": -6
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "schema_version": 2,
+  "card_id": "character_card_staff_mizuno_nao",
+  "status": "v4_7d_original_m7_temp",
+  "source": {
+    "space": "Issue #13 全新原创内容扩展包",
+    "document": "docs/content-submissions/2026-12-04-original-content-expansion.md",
+    "author": "Muchbv",
+    "url": "https://github.com/zhengmin486/anime-production-committee/issues/13"
+  },
+  "staff": {
+    "id": "staff_mizuno_nao",
+    "name": "水野奈央",
+    "role": "声优",
+    "employment": "temporary",
+    "abilities": {
+      "planning": 26,
+      "direction": 38,
+      "original_art": 12,
+      "animation": 13,
+      "photography": 14,
+      "sound": 86,
+      "coordination": 50
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 50,
+      "direction": 60,
+      "original_art": 42,
+      "animation": 43,
+      "photography": 42,
+      "sound": 98,
+      "coordination": 70
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "steady_floor",
+    "weekly_salary": 210000,
+    "signing_fee": 182000,
+    "fatigue": 0,
+    "morale": 70,
+    "release_after_week": null,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null
+  },
+  "contract_injection_ready": true,
+  "pending_fields": [],
+  "character_content": {
+    "age": 25,
+    "gender": "女",
+    "one_line": "最擅长用呼吸停顿与气声演活「冷面但内心崩溃」角色的演技派新星。",
+    "bio": "剧团童星出身，大学毕业后才正式转入动画配音。不擅长元气尖叫系萌妹，但只要拿到台词克制、潜台词极深的角色，往往一条就能把监督和音响监督同时震住。对敷衍的台词本会当场提出疑问。",
+    "personality": [
+      "进棚前会把整句台词的换气位置用铅笔标出来。",
+      "一旦觉得自己上一条没贴合情绪，会主动要求重录。"
+    ],
+    "quote": "这句她其实不想哭，我把尾音收干一点，再来一条可以吗？",
+    "visual": "黑色高领毛衣配米白风衣，手里总握着一支削得很尖的自动铅笔。"
+  },
+  "content_proposals": {
+    "talent_type_source": "steady_floor → 呼吸演技",
+    "potential_clues": [
+      "年龄最小、七维成长余量最大，属于长期培养型。",
+      "与高演出能力同事同项目时，演出维度的成长速度明显更快。"
+    ],
+    "traits": [
+      {
+        "id": "breath_acting",
+        "name": "呼吸演技",
+        "proposal": "负责核心配音交付时质量上限极高，且与高演出能力团队配合时可触发额外质量增益，但单人录音棚耗时略长。",
+        "status": "content_proposal"
+      }
+    ],
+    "integration_gaps": [
+      "特性只作为内容提案登记：当前 Runtime 没有员工特性效果类型，进不了结算，需 #171 给出字段与生效位置后再接。",
+      "人物未接入运行时招聘池：content/staff 目前只有校验器读取，无 loader，属于 #13 接入侧待办。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP: 按 DEC-STAFF-011 七维基线新建；数值为内容标定值，未经 M7 模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination；中文能力名仅作界面显示，不作为存档键。",
+    "salary_status": "M7_TEMP: 已按临时标定公式填入正整数周薪与签约费，contract_injection_ready=true（最终数值待 M7 模拟标定）。",
+    "ability_basis": "已按 DEC-STAFF-011 转换为七维能力（planning/direction/original_art/animation/photography/sound/coordination），仅作当前内容与开局验证基准。",
+    "potential_basis": "潜力只表示成长方向合理，遵循成长系统定义：是成长上限/输入，不是入职即兑现的第二套能力；当前能力不变，revealed_potential 全部保持 false。",
+    "composite_status": "composite_s 未填：现有 13 张卡的 composite_s 在仓库内没有可复算公式，等 #171 员工契约冻结后连同新卡统一回填，避免再造一套不可对比的标度。"
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "cooldown_weeks": 5,
+  "once_per_project": false,
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "priority": 15,
+  "id": "color_script_version_error",
+  "name": "色指定表版本错发",
+  "category": "quality",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "color_script_version_error",
+  "stages": [
+    "art_visual",
+    "photography_editing"
+  ],
+  "trigger": {
+    "metric": "weeks_in_project",
+    "op": ">=",
+    "threshold": 10
+  },
+  "description": "外包上色组拿到未标废止的旧色指定表，凌晨三点的巷战戏全按正午晴天上了色。",
+  "foreshadow": "上色回收件的色号与色指定表对不上。",
+  "options": [
+    {
+      "id": "rework_all",
+      "kind": "overtime",
+      "label": "全集退回重新上色",
+      "cost": 460000,
+      "risk_hint": "返修费不低，且吃掉美术阶段进度",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "art_visual",
+          "value": 6
+        },
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "stage": "art_visual",
+          "value": -90
+        }
+      ]
+    },
+    {
+      "id": "grade_dark",
+      "kind": "abandon",
+      "label": "由摄影组强行压暗调色抢救",
+      "cost": 0,
+      "risk_hint": "省钱省时间，色彩层次受损",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "photography_editing",
+          "value": -6
+        },
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 3
+        }
+      ]
+    }
+  ]
+}

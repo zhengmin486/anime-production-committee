@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "cooldown_weeks": 3,
+  "once_per_project": false,
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "priority": 14,
+  "id": "reference_bg_misuse",
+  "name": "实拍参考误当背景底图",
+  "category": "quality",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "reference_bg_misuse",
+  "stages": [
+    "storyboard_key_animation",
+    "art_visual",
+    "photography_editing"
+  ],
+  "trigger": {
+    "metric": "work_quality",
+    "op": "<=",
+    "threshold": 58
+  },
+  "description": "合成预览里两卡重要过场留着手机实拍参考图的阴影轮廓和日期水印。",
+  "foreshadow": "美术交接单上有两卡没有标注色指定版本号。",
+  "options": [
+    {
+      "id": "redraw",
+      "kind": "overtime",
+      "label": "立即退回美术与作画重描",
+      "cost": 240000,
+      "risk_hint": "花加急返修费，占用工时",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "art_visual",
+          "value": 4
+        },
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "stage": "art_visual",
+          "value": -60
+        },
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "blur_over",
+      "kind": "abandon",
+      "label": "让摄影组用重度景深与暗角糊过去",
+      "cost": 0,
+      "risk_hint": "省钱省工时，但成片层次受损",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "photography_editing",
+          "value": -5
+        },
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -2
+        }
+      ]
+    }
+  ]
+}

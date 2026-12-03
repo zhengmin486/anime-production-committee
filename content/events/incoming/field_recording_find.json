@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "cooldown_weeks": 6,
+  "once_per_project": false,
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "priority": 24,
+  "id": "field_recording_find",
+  "name": "旧厂房采到绝佳环境音",
+  "category": "quality",
+  "polarity": "positive",
+  "tier": "normal",
+  "tag": "field_recording_find",
+  "stages": [
+    "sound_delivery"
+  ],
+  "trigger": {
+    "metric": "stage_quality",
+    "op": ">=",
+    "threshold": 68
+  },
+  "description": "音响团队周末在郊区旧厂房录到铁皮屋顶被暴雨敲出的极佳混响，正好贴合第 10 集的回忆戏。",
+  "foreshadow": "音响监督把便携录音机的素材清单发到了项目群里。",
+  "options": [
+    {
+      "id": "rebuild_track",
+      "kind": "accept",
+      "label": "报销采风杂费并重做该段音效轨",
+      "cost": 70000,
+      "risk_hint": "小额支出换声音阶段质量",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "sound_delivery",
+          "value": 6
+        },
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "save_for_next",
+      "kind": "decline",
+      "label": "素材留作下一部备用",
+      "cost": 0,
+      "risk_hint": "零花费，仅小幅提气",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 2
+        }
+      ]
+    }
+  ]
+}

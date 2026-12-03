@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "proj_breakwater_seven",
+  "title": "第七号防波堤的夏日信号",
+  "source_type": "original",
+  "genre": "daily",
+  "scale": "tv",
+  "tier": "small",
+  "blueprint_id": "tv_standard",
+  "episode_count": 10,
+  "contract_budget": 165000000,
+  "duration_weeks": 52,
+  "target_quality": 66,
+  "deposit_rate_permille": 55,
+  "min_reputation": 10,
+  "allowed_cooperation": [
+    "committee"
+  ],
+  "logline": "海港中学业余无线电社的三名成员修好一台战后短波电台，却收到来自三十年前同一座防波堤的呼叫。",
+  "selling_points": [
+    "标准十集季番黄金体量，青春怀旧与轻悬疑结合，适合长线口碑发酵",
+    "取景地协作与圣地巡礼衍生路径成熟，蓝光与原声带长尾稳定"
+  ],
+  "production_challenges": [
+    "海面波光、台风乌云与大量无线电设备细节绘制工作量偏重",
+    "第 1 至 3 集必须迅速立住三人组互动节奏，否则前期留存率容易下滑"
+  ],
+  "committee_profile": {
+    "tv": true,
+    "domestic_streaming": true,
+    "publishing": false,
+    "merchandise": true,
+    "music": false,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵同格既有企划卡，未由 M7 模拟标定。",
+  "blueprint_status": "registered",
+  "content_source": "docs/content-submissions/2026-12-04-original-content-expansion.md"
+}

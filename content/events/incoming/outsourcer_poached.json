@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "cooldown_weeks": 0,
+  "once_per_project": true,
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "priority": 6,
+  "id": "outsourcer_poached",
+  "name": "外包公司接了国民级大作",
+  "category": "schedule",
+  "polarity": "negative",
+  "tier": "major",
+  "tag": "outsourcer_poached",
+  "stages": [
+    "animation"
+  ],
+  "trigger": {
+    "metric": "weeks_to_deadline",
+    "op": "<=",
+    "threshold": 6
+  },
+  "description": "谈好档期的外包作画公司发来道歉信：临时接到国民级续作剧场版的急救单，本周中割与返修产能砍半。",
+  "foreshadow": "上周交回的卡里有三张被标注「档期待确认」。",
+  "options": [
+    {
+      "id": "pull_internal",
+      "kind": "overtime",
+      "label": "抽调社内非主力紧急填坑",
+      "cost": 0,
+      "risk_hint": "不花现金，但全员疲劳飙升",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 14
+        },
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -3
+        },
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "stage": "animation",
+          "value": 150
+        }
+      ]
+    },
+    {
+      "id": "accept_delay",
+      "kind": "abandon",
+      "label": "接受延误并顺延合成排期",
+      "cost": 0,
+      "risk_hint": "已完成进度与士气双损失",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "stage": "animation",
+          "value": -220
+        },
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -6
+        }
+      ]
+    }
+  ],
+  "content_note": "原稿的第一选项「高价联系应急供应商补位」需要动态绑定具体工作项与供应商（option.vendor_request 的 item_id 在静态内容卡里无法预知），已登记为内容提案；本卡只提供社内赶工与接受延误两条可运行分支。"
+}

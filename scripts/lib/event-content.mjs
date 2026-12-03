@@ -1,8 +1,11 @@
 // 读取 content/events/*.json，返回卡片与定位到文件的校验问题。
-import { readdirSync, readFileSync } from 'node:fs'
+// content/events/incoming/ 是同口径但尚未进内嵌目录的暂存位（见 loadStagedEventCards）。
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { validateCard } from './event-schema.mjs'
+
+export const STAGED_EVENT_ROOT = 'content/events/incoming'
 
 export function loadEventCards(root = 'content/events') {
   const cards = []
@@ -39,4 +42,23 @@ export function loadEventCards(root = 'content/events') {
     ids.add(card.id)
   }
   return { cards, issues }
+}
+
+// 暂存卡与激活卡走同一套 event-schema 校验，只是不进 build-event-catalog 的目录。
+export function loadStagedEventCards() {
+  if (!existsSync(STAGED_EVENT_ROOT)) return { cards: [], issues: [] }
+  return loadEventCards(STAGED_EVENT_ROOT)
+}
+
+export function validateEventCardSets() {
+  const active = loadEventCards()
+  const staged = loadStagedEventCards()
+  const issues = [...active.issues, ...staged.issues]
+  const activeIds = new Set(active.cards.map((card) => card.id))
+  for (const card of staged.cards) {
+    if (activeIds.has(card.id)) {
+      issues.push({ source: STAGED_EVENT_ROOT, card_id: card.id, field: 'id', message: '与已激活事件卡 id 重复' })
+    }
+  }
+  return { active, staged, issues }
 }

@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "cooldown_weeks": 0,
+  "once_per_project": true,
+  "random_weight": 0,
+  "expires_weeks": 2,
+  "priority": 3,
+  "id": "storyboard_overhaul",
+  "name": "关键回次分镜推翻重画",
+  "category": "schedule",
+  "polarity": "negative",
+  "tier": "major",
+  "tag": "storyboard_overhaul",
+  "stages": [
+    "storyboard_key_animation"
+  ],
+  "timeout_option_id": "hold_original",
+  "trigger": {
+    "metric": "weeks_to_deadline",
+    "op": "<=",
+    "threshold": 4
+  },
+  "description": "第 8 集的高潮冲突前面铺得太散，监督要求三天内把 B Part 分镜全部推翻重画。",
+  "foreshadow": "动态分镜内审时，监督已经在时间轴上连画了三个问号。",
+  "escalation_note": "两周期限内没有处理，B Part 只能按现有分镜进入原画，返修压力顺延到摄影阶段。",
+  "escalation": {
+    "description": "分镜定稿窗口已过，原画组按有问题的版本开工，废稿量已经堆在Layout后面。",
+    "expires_weeks": 2,
+    "timeout_option_id": "accept_scars",
+    "options": [
+      {
+        "id": "patch_forward",
+        "kind": "overtime",
+        "label": "摄影阶段用剪辑与光影补戏",
+        "cost": 260000,
+        "risk_hint": "只救画面，救不了叙事",
+        "effects": [
+          {
+            "scope": "instant",
+            "target": "fatigue",
+            "value": 6
+          },
+          {
+            "scope": "stage",
+            "target": "quality",
+            "stage": "storyboard_key_animation",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "id": "accept_scars",
+        "kind": "abandon",
+        "label": "接受带伤版本交片",
+        "cost": 0,
+        "risk_hint": "本阶段质量与士气重挫",
+        "effects": [
+          {
+            "scope": "stage",
+            "target": "quality",
+            "stage": "storyboard_key_animation",
+            "value": -9
+          },
+          {
+            "scope": "instant",
+            "target": "morale",
+            "value": -6
+          }
+        ]
+      }
+    ]
+  },
+  "options": [
+    {
+      "id": "back_the_redo",
+      "kind": "overtime",
+      "label": "支持推翻重画并加派演出协力",
+      "cost": 620000,
+      "risk_hint": "花现金、吃掉已完成进度、疲劳上升",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 9
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "storyboard_key_animation",
+          "value": 7
+        },
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "stage": "storyboard_key_animation",
+          "value": -140
+        }
+      ]
+    },
+    {
+      "id": "all_nighter",
+      "kind": "overtime",
+      "label": "全员通宵硬修现有分镜",
+      "cost": 0,
+      "risk_hint": "零现金，疲劳大幅上升，只小幅救质量",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 15
+        },
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -4
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "storyboard_key_animation",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "hold_original",
+      "kind": "abandon",
+      "label": "维持原案按排期推进",
+      "cost": 0,
+      "risk_hint": "进度与预算保住，质量和士气下滑",
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "storyboard_key_animation",
+          "value": -6
+        },
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -5
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "proj_glass_greenhouse_train",
+  "title": "玻璃温室的夜班电车",
+  "source_type": "original",
+  "genre": "scifi",
+  "scale": "ova",
+  "tier": "medium",
+  "blueprint_id": "ova_medium",
+  "episode_count": 2,
+  "contract_budget": 56000000,
+  "duration_weeks": 22,
+  "target_quality": 63,
+  "deposit_rate_permille": 50,
+  "min_reputation": 5,
+  "allowed_cooperation": [
+    "committee"
+  ],
+  "logline": "建在废弃高架桥上的夜间植物园，每逢停电夜就有一班只停在温室中央的旧电车。",
+  "selling_points": [
+    "双集高密度烧脑结构，适合一次性看完的流媒体消费场景",
+    "夜间玻璃反光与植物剪影形成的强记忆点美术，海外市场话题性强"
+  ],
+  "production_challenges": [
+    "双线叙事伏笔极密，前期分镜与脚本必须一次定死，后期几乎无法大改",
+    "玻璃反光、水体与植物剪影的合成工作量集中在摄影阶段"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": false,
+    "merchandise": false,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵同格既有企划卡，未由 M7 模拟标定。",
+  "blueprint_status": "registered",
+  "content_source": "docs/content-submissions/2026-12-04-original-content-expansion.md"
+}

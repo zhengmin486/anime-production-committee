@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "proj_pairs_skate_residual",
+  "title": "双人滑冰鞋上的余温",
+  "source_type": "original",
+  "genre": "sports",
+  "scale": "short",
+  "tier": "medium",
+  "blueprint_id": "short_medium",
+  "episode_count": 6,
+  "contract_budget": 118000000,
+  "duration_weeks": 50,
+  "target_quality": 67,
+  "deposit_rate_permille": 60,
+  "min_reputation": 15,
+  "allowed_cooperation": [
+    "committee"
+  ],
+  "logline": "因脚踝旧伤退役的单滑选手，与性格孤僻的天才少年搭档，把一个赛季压进六集到最后三分钟自由滑。",
+  "selling_points": [
+    "竞技体育情感浓度极高，冰面旋转长镜头具备年度名场面潜力",
+    "六集体量工期紧凑，适合以单季完结话题冲击奖项曝光"
+  ],
+  "production_challenges": [
+    "冰刀轨迹粒子与高速旋转的人体透视作画难度极高",
+    "不可外包的核心原画与演出负荷集中在中后段两集，产能曲线极易失衡"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": false,
+    "merchandise": false,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵同格既有企划卡，未由 M7 模拟标定。",
+  "blueprint_status": "registered",
+  "content_source": "docs/content-submissions/2026-12-04-original-content-expansion.md"
+}

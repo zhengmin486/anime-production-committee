@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "cooldown_weeks": 0,
+  "once_per_project": true,
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "priority": 4,
+  "id": "theme_song_viral",
+  "name": "主题曲试听版意外破圈",
+  "category": "budget",
+  "polarity": "positive",
+  "tier": "major",
+  "tag": "theme_song_viral",
+  "stages": [
+    "photography_editing",
+    "sound_delivery"
+  ],
+  "trigger": {
+    "metric": "work_quality",
+    "op": ">=",
+    "threshold": 75
+  },
+  "description": "三十秒无剧透先导片段四天里二创翻唱破十万条，音乐发行方连夜来电要求追加预售特典推广。",
+  "foreshadow": "PV 切片的转发量在凌晨突然陡增。",
+  "options": [
+    {
+      "id": "ride_wave",
+      "kind": "accept",
+      "label": "配合加做加长版 MV 切片",
+      "cost": 320000,
+      "risk_hint": "摄影与剪辑组加班，口碑与士气大涨",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 8
+        },
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 6
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "sound_delivery",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "keep_scope",
+      "kind": "decline",
+      "label": "谢绝额外加班，只做既定宣发",
+      "cost": 0,
+      "risk_hint": "不加负荷，但错过一波声量",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 1
+        }
+      ]
+    }
+  ],
+  "content_note": "原稿的「追加推广金入账」与「基础版权预付款」都属事件收入，现行 Runtime 不接受事件直接加钱（funds 只能为负），已改为士气/质量收益并登记为内容提案。"
+}

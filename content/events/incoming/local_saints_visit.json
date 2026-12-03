@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "cooldown_weeks": 8,
+  "once_per_project": false,
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "priority": 22,
+  "id": "local_saints_visit",
+  "name": "自治体接洽圣地巡礼联动",
+  "category": "budget",
+  "polarity": "positive",
+  "tier": "normal",
+  "tag": "local_saints_visit",
+  "stages": [
+    "art_visual",
+    "photography_editing"
+  ],
+  "trigger": {
+    "metric": "stage_quality",
+    "op": ">=",
+    "threshold": 72
+  },
+  "description": "取景地市的观光课来信，想授权几张高精度背景图做旅游导览折页，并提出支付协力宣传费。",
+  "foreshadow": "美术背景里的老车站站牌被本地论坛截图转发了。",
+  "options": [
+    {
+      "id": "sign_tieup",
+      "kind": "accept",
+      "label": "整理无字背景图签署联动",
+      "cost": 90000,
+      "risk_hint": "工时与返图整理成本，换口碑与士气",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 4
+        },
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 5
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "art_visual",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "decline_focus",
+      "kind": "decline",
+      "label": "婉拒合作专注正片交片",
+      "cost": 0,
+      "risk_hint": "不占工时，仅小幅缓解疲劳",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": -2
+        }
+      ]
+    }
+  ],
+  "content_note": "原稿要求「获得一笔即时资金收入」。现行 Runtime 事件不产生收入科目（#123 方案 A：funds 只能为负），已把协力宣传费改写为口碑与士气收益；真正的事件收入分类需系统侧新增科目后再落地。"
+}
