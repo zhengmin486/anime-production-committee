@@ -126,6 +126,12 @@ export function requestReleaseV4(state: V4GameState, staffId: string): Promise<V
   return stateResponse('request_release', { state, staff_id: staffId })
 }
 
+// M0 命令 28：监督替补交接（§11.3）。资格沿用开工定岗与 INV-27 的同一套职业通道 + S 门槛判定。
+export function appointSupervisorV4(state: V4GameState, workId: string, staffId: string):
+  Promise<V4StateResponse & { previous_supervisor_staff_id?: string; message?: string }> {
+  return stateResponse('appoint_supervisor', { state, work_id: workId, staff_id: staffId })
+}
+
 export function changeStaffProfessionV4(state: V4GameState, staffId: string, profession: '监督' = '监督'): Promise<V4StateResponse> {
   return stateResponse('change_staff_profession', { state, staff_id: staffId, profession })
 }

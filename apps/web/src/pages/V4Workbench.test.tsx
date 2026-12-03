@@ -831,14 +831,15 @@ it('关闭自动流转只提交计划字段，并说明未指派员工本周闲�
   mocks.previewNextWeekV4.mockResolvedValue({
     week: 3, next_week: 4, basis: '按当前进度预演，实际以周结算为准',
     works: [{
-      work_id: 'work_01', title: '星海邮差', overtime: false, auto_flow: false,
+      work_id: 'work_01', title: '星海邮差', overtime: false, auto_flow: false, polish: false,
       item_locks: [{ staff_id: 'staff_draw', item_id: 'work_01.common.character_design', item_key: 'character_design' }],
+      releasable: [],
       supervisor_switch: false, team_capacity_permille: 1000, synergy_permille: 0,
       outsourcing: { strategy: 'gap_fill', remaining_weeks: 7, staffed: true, gap_total: 0, items: [] },
       assignments: [{
         staff_id: 'staff_draw', staff_name: '作画乙', item_id: 'work_01.common.character_design',
         item_key: 'character_design', episode_id: '', episode_index: 0, stage: '', ability: 'original_art',
-        points: 45, reason: '人工指派', locked: true, priority: '未达门槛',
+        points: 45, reason: '人工指派', locked: true, polish: false, polish_preview: null, priority: '未达门槛',
       }],
     }],
   })
@@ -879,4 +880,98 @@ it('撤回登记与本作品已撤回台账在员工行可见，按钮随之禁�
   expect(screen.getByText('本作已撤回过一次，不可再次撤回')).toBeInTheDocument()
   expect(screen.getAllByRole('button', { name: '申请撤回' }).every((button) => button.hasAttribute('disabled'))).toBe(true)
   expect(mocks.store.command).not.toHaveBeenCalled()
+})
+
+it('开启专项打磨只提交计划开关，并在预览里区分打磨行与待撤回名单', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 4
+  const work = producingWork()
+  state.works = [work]
+  state.staff = [{ ...staff(), id: 'staff_draw', name: '作画乙', assignment_work_id: 'work_01' }]
+  mocks.store.game = state
+  mocks.previewNextWeekV4.mockResolvedValue({
+    week: 4, next_week: 5, basis: '按当前进度预演，实际以周结算为准',
+    works: [{
+      work_id: 'work_01', title: '星海邮差', overtime: false, auto_flow: true, polish: true,
+      item_locks: [], releasable: [{ staff_id: 'staff_third', staff_name: '演出丙', reason: '本职已完结，可申请撤回' }],
+      supervisor_switch: false, team_capacity_permille: 1000, synergy_permille: 0,
+      outsourcing: { strategy: 'none', remaining_weeks: 7, staffed: true, gap_total: 0, items: [] },
+      assignments: [{
+        staff_id: 'staff_draw', staff_name: '作画乙', item_id: 'work_01.common.character_design',
+        item_key: 'character_design', episode_id: '', episode_index: 0, stage: '', ability: 'original_art',
+        points: 62, reason: '专项打磨', locked: false, priority: '阶段推进', polish: true,
+        polish_preview: { eligibility_permille: 1000, points: 62, recovery_milli: 4960, uplift_milli: 0, recovered: false },
+      }],
+    }],
+  })
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+
+  const polishBox = screen.getByRole('checkbox', { name: '专项打磨' })
+  expect(polishBox).not.toBeChecked()
+  await user.click(polishBox)
+  expect(mocks.store.command).toHaveBeenCalledWith('set_work_plan', {
+    work_id: 'work_01',
+    plan: { intensity: 'standard', focus: 'quality', outsourcing: 'gap_fill', overtime: false, polish: true },
+  })
+
+  const table = await within(screen.getByTestId('week-preview-table')).findByText('专项打磨')
+  expect(table).toBeInTheDocument()
+  const polishRow = screen.getByRole('row', { name: /作画乙/ })
+  expect(within(polishRow).getByText('打磨 62')).toBeInTheDocument()
+  expect(within(polishRow).getByText(/修复 \+4\.96 分/)).toBeInTheDocument()
+  expect(screen.getByTestId('week-preview-releasable')).toHaveTextContent('本职已完结，可申请撤回：演出丙')
+})
+
+it('打磨与自动流转同时关闭时给出冲突提示', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  const work = producingWork()
+  work.plan.auto_flow = false
+  work.plan.polish = true
+  state.works = [work]
+  state.staff = [{ ...staff(), id: 'staff_draw', name: '作画乙', assignment_work_id: 'work_01' }]
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+
+  expect(screen.getByTestId('plan-polish-conflict')).toHaveTextContent('专项打磨暂不会生效')
+  expect(screen.getByTestId('plan-polish-note')).toHaveTextContent('真实额外工时')
+  expect(mocks.store.command).not.toHaveBeenCalled()
+})
+
+it('已完结工作项显示专项打磨账本，监督行提供交接下拉并提交命令 28', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 6
+  const work = producingWork()
+  work.supervisor_staff_id = 'staff_dir'
+  const finished = work.common.items[0] as unknown as Record<string, unknown>
+  finished.work_done = 100
+  finished.polish_work_done = 240
+  finished.polish_weeks = 4
+  finished.polish_recovery_milli = 20000
+  finished.polish_uplift_weeks = 2
+  finished.polish_quality_milli = 2625
+  state.works = [work]
+  state.staff = [
+    { ...staff(), id: 'staff_dir', name: '监督甲', assignment_work_id: 'work_01' },
+    { ...candidateStaff('staff_free', '空闲丁'), assignment_work_id: null },
+    { ...candidateStaff('staff_busy', '他组戊'), assignment_work_id: 'work_02' },
+  ]
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+
+  expect(screen.getByTestId('item-polish')).toHaveTextContent('专项打磨 240 工时 · 4 周 · 质量 +22.63 分')
+
+  const handover = screen.getByLabelText('监督甲 的监督交接对象')
+  // 候选只列核心、非在任监督、归属本项目或公司空闲的员工；资格最终由核心判定。
+  expect(within(handover).queryByRole('option', { name: /他组戊/ })).not.toBeInTheDocument()
+  expect(within(handover).getByRole('option', { name: /空闲丁/ })).toBeInTheDocument()
+  await user.selectOptions(handover, 'staff_free')
+  expect(mocks.store.command).toHaveBeenCalledWith('appoint_supervisor', { work_id: 'work_01', staff_id: 'staff_free' })
+  expect(screen.getByText('交接资格由核心按职业通道与项目 S 门槛判定')).toBeInTheDocument()
+  expect(screen.queryByLabelText('他组戊 的监督交接对象')).not.toBeInTheDocument()
 })

@@ -409,6 +409,9 @@ void to_json(Json& j, const WorkItem& value) {
              {"work_done", value.work_done},
              {"polish_work_done", value.polish_work_done},
              {"polish_weeks", value.polish_weeks},
+             {"polish_recovery_milli", value.polish_recovery_milli},
+             {"polish_uplift_weeks", value.polish_uplift_weeks},
+             {"polish_quality_milli", value.polish_quality_milli},
              {"deliver_at", value.deliver_at},
              {"deps", value.deps},
              {"is_gate", value.is_gate},
@@ -449,6 +452,9 @@ void from_json(const Json& j, WorkItem& value) {
     value.work_done = j.at("work_done").get<int>();
     value.polish_work_done = j.value("polish_work_done", 0);
     value.polish_weeks = j.value("polish_weeks", 0);
+    value.polish_recovery_milli = j.value("polish_recovery_milli", 0);
+    value.polish_uplift_weeks = j.value("polish_uplift_weeks", 0);
+    value.polish_quality_milli = j.value("polish_quality_milli", 0);
     value.deliver_at = j.at("deliver_at").get<int>();
     value.deps = strings_from_json(j.at("deps"));
     value.is_gate = j.at("is_gate").get<bool>();
@@ -517,7 +523,8 @@ void to_json(Json& j, const Project& value) {
                            {"overtime", value.plan.overtime},
                            {"target", target},
                            {"auto_flow", value.plan.auto_flow},
-                           {"item_locks", item_locks}}},
+                           {"item_locks", item_locks},
+                           {"polish", value.plan.polish}}},
              {"released_staff_ids", value.released_staff_ids},
              {"delivery", value.delivery}};
 }
@@ -592,6 +599,13 @@ void from_json(const Json& j, Project& value) {
         value.plan.auto_flow = plan.at("auto_flow").get<bool>();
     } else {
         value.plan.auto_flow = true;
+    }
+    // §10.3 专项打磨：缺省关闭，旧档不改语义；类型不符同样拒绝。
+    if (plan.contains("polish")) {
+        if (!plan.at("polish").is_boolean()) throw Json::type_error::create(302, "plan.polish 必须是布尔值", nullptr);
+        value.plan.polish = plan.at("polish").get<bool>();
+    } else {
+        value.plan.polish = false;
     }
     value.plan.item_locks.clear();
     if (plan.contains("item_locks")) {

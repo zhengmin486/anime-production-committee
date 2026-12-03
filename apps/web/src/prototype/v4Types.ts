@@ -27,6 +27,12 @@ export interface V4WorkItem {
   outsourceable: boolean
   quality: V4Quality
   contributors: string[]
+  // 设计基线 §10.2/§10.3 打磨账本（原型只读展示用，权威校验在 types/gameV4State.ts）。
+  polish_work_done?: number
+  polish_weeks?: number
+  polish_recovery_milli?: number
+  polish_uplift_weeks?: number
+  polish_quality_milli?: number
 }
 
 export interface V4EpisodeStage {
@@ -54,6 +60,8 @@ export interface V4WorkPlan {
   // 设计基线 §11.2：自动流转可关闭，item_locks 把员工压到指定工作项。
   auto_flow: boolean
   item_locks: V4AssignmentLock[]
+  // §10.3 / §11.1 第 3 档：项目级专项打磨开关，缺省关闭。
+  polish: boolean
 }
 
 export interface V4Offer {
@@ -401,7 +409,7 @@ export interface V4WorkActionResponse extends V4StateResponse { report?: Record<
 
 export const V4_METHODS = [
   'initialize_game', 'start_work', 'create_custom_offer', 'adopt_proposal', 'reject_proposal',
-  'assign_staff', 'assign_work_item', 'request_release', 'change_staff_profession', 'scout', 'hire_core', 'hire_temporary', 'dismiss_staff', 'sign_outsourcing', 'set_work_plan', 'deliver_work', 'abort_work', 'buy_tv_service', 'request_extension',
+  'assign_staff', 'assign_work_item', 'request_release', 'appoint_supervisor', 'change_staff_profession', 'scout', 'hire_core', 'hire_temporary', 'dismiss_staff', 'sign_outsourcing', 'set_work_plan', 'deliver_work', 'abort_work', 'buy_tv_service', 'request_extension',
   'advance_week', 'view_event', 'resolve_event', 'lock_offer', 'upgrade_facility_expansion', 'end_company', 'finalize_delivery', 'finalize_company',
 ] as const
 export type V4Method = typeof V4_METHODS[number]

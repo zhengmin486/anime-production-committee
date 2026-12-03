@@ -116,6 +116,10 @@ export interface V4WorkItem {
   secondary_ability?: V4Ability | null
   polish_work_done?: number
   polish_weeks?: number
+  // 设计基线 §10.2/§10.3 专项打磨账本：旧档可以缺省，新档由核心始终写出。
+  polish_recovery_milli?: number
+  polish_uplift_weeks?: number
+  polish_quality_milli?: number
   work_total: number
   work_done: number
   deliver_at: number
@@ -168,6 +172,8 @@ export interface V4WorkPlan {
   // §11.2 玩家覆盖权：关闭自动流转后只投人工指派的工作项。
   auto_flow?: boolean
   item_locks?: V4AssignmentLock[]
+  // §10.3 / §11.1 第 3 档：项目级专项打磨开关，缺省关闭。
+  polish?: boolean
 }
 
 export interface V4Offer {
@@ -524,14 +530,18 @@ const isV4StaffWeekReport = (value: unknown): value is V4StaffWeekReport => exac
 export const isV4WeekReport = (value: unknown): value is V4WeekReport => isRecord(value)
   && integer(value.week, 0, 520) && arrayOf(value.staff, isV4StaffWeekReport)
 
-const isV4WorkItem = (value: unknown): value is V4PersistedWorkItem => exactFields(value,
+const isV4WorkItem = (value: unknown): value is V4PersistedWorkItem => exactFieldsWithOptional(value,
   ['id', 'key', 'ability', 'secondary_ability', 'polish_work_done', 'polish_weeks', 'work_total', 'work_done',
     'deliver_at', 'deps', 'is_gate', 'outsourceable', 'quality_weight_permille', 'core_aesthetic',
     'in_house_points', 'in_house_ability_centi_sum', 'external_points', 'external_quality_milli_sum',
-    'external_min_quality', 'quality', 'contributors'])
+    'external_min_quality', 'quality', 'contributors'],
+  ['polish_recovery_milli', 'polish_uplift_weeks', 'polish_quality_milli'])
   && isText(value.id) && isText(value.key) && choice(value.ability, V4_ABILITIES)
   && (value.secondary_ability === null || (choice(value.secondary_ability, V4_ABILITIES) && value.secondary_ability !== value.ability))
   && integer(value.polish_work_done, 0) && integer(value.polish_weeks, 0)
+  && (value.polish_recovery_milli === undefined || integer(value.polish_recovery_milli, 0))
+  && (value.polish_uplift_weeks === undefined || integer(value.polish_uplift_weeks, 0))
+  && (value.polish_quality_milli === undefined || integer(value.polish_quality_milli, 0))
   && integer(value.work_total, 1) && integer(value.work_done, 0, value.work_total as number) && integer(value.deliver_at, 1, 1000)
   && arrayOf(value.deps, isText) && typeof value.is_gate === 'boolean' && typeof value.outsourceable === 'boolean'
   && integer(value.quality_weight_permille, 0, 1000) && typeof value.core_aesthetic === 'boolean'
@@ -550,9 +560,10 @@ const isV4AssignmentLock = (value: unknown): value is V4AssignmentLock => exactF
   && isText(value.staff_id) && isText(value.item_id)
 
 const isV4WorkPlan = (value: unknown): value is V4WorkPlan => {
-  if (!exactFieldsWithOptional(value, ['intensity', 'focus', 'outsourcing', 'overtime', 'target'], ['auto_flow', 'item_locks'])) return false
+  if (!exactFieldsWithOptional(value, ['intensity', 'focus', 'outsourcing', 'overtime', 'target'], ['auto_flow', 'item_locks', 'polish'])) return false
   if (!isText(value.intensity) || !isText(value.focus) || !isText(value.outsourcing) || typeof value.overtime !== 'boolean') return false
   if (value.auto_flow !== undefined && typeof value.auto_flow !== 'boolean') return false
+  if (value.polish !== undefined && typeof value.polish !== 'boolean') return false
   if (value.item_locks !== undefined && !arrayOf(value.item_locks, isV4AssignmentLock)) return false
   return value.target === null || (exactFields(value.target, ['kind', 'id']) && isText(value.target.kind) && isText(value.target.id))
 }

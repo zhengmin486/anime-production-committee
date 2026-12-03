@@ -73,6 +73,7 @@ struct ItemAssignment {
     std::string staff_id;
     std::string ability;         // 该工作项驱动能力
     int points = 0;              // 本周投入该工作项的点数（已受工序周产能上限约束）
+    bool polish = false;         // 设计基线 §10.3：本职做完后的专项打磨投入，不占 work_done
 };
 
 struct ItemCandidate {
@@ -91,8 +92,45 @@ std::vector<ItemCandidate> order_candidates(const Project& work);
 // team_permille：团队级系数（监督换项目的团队磨合），默认 1000 表示无惩罚。
 std::vector<ItemAssignment> allocate(const Project& work, const std::vector<const Staff*>& staff, int team_permille = 1000);
 
+// ---- 专项打磨（设计基线 §10.2/§10.3，数值全部 `[M7_TEMP]`）----
+// 打磨对象：已到达 100% 完成度（含已交付）的工作项，按阶段顺序、id 稳定排序；
+// remaining 为该本周还能吸收的打磨点数（单个工作项每周上限，多人共享）。
+struct PolishCandidate {
+    std::string item_id;
+    std::string episode_id;
+    std::string stage_key;
+    std::string ability;
+    int stage_order = -1;   // 公共制作为 -1，与常规分派同一套先后口径
+    int remaining = 0;
+};
+std::vector<PolishCandidate> order_polish_candidates(const Project& work);
+
+// 打磨资格与效率千分比（0 表示不合格）：
+//   原主责（该项 contributors 里的人）1000‰；
+//   非原主责必须是核心员工，且该工序 S_eff 高于该项当前社内基准线，效率按 §12 折扣候选取 800‰。
+int polish_eligibility_permille(const WorkItem& item, const Staff& staff);
+
+struct PolishResult {
+    int points = 0;           // 本周写入的额外有效工时（累加进 polish_work_done）
+    int recovery_milli = 0;   // 基准线以内：修复稀释所得（千分之一分）
+    int uplift_milli = 0;     // 基准线以上：递减拔高所得（千分之一分）
+    bool recovered = false;   // 本周结束时该项是否已补齐到主责基准线
+};
+// 把一次打磨投入记账到工作项：先补基准线（不倒退、不越过），补齐后的下一周起才产生基准线拔高。
+// points 必须已由 allocate 受周产能与工作项每周打磨上限约束；非完成态工作项直接返回空结果。
+// advance_week=false 用于同一周内的后续打磨者：只累加工时与收益，不推进递减周次。
+PolishResult apply_polish(WorkItem& item, const Staff& staff, int points, int eligibility_permille,
+                          bool advance_week = true);
+// 只读预估：在副本上跑同一套公式，供 preview_next_week 展示"本周打磨能补回/拔高多少"，不写状态。
+PolishResult preview_polish(const WorkItem& item, const Staff& staff, int points, int eligibility_permille);
+
+// 打磨后的工作项质量（千分之一分）= item_quality_milli + 修复 + 拔高，受工序上限与全片 105 约束。
+int polished_item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli);
+
 // ---- 产出与质量 ----
 inline constexpr int kQualityMax = 105;
+// 设计基线 §10.2 `[M7_TEMP]`：专项打磨在主责基准线以上的单项拔高封顶（千分之一分，+5 分）。
+inline constexpr int kPolishUpliftCapMilli = 5000;
 
 struct ProductionResult {
     int points = 0;                                  // 实际写入工作项的点数

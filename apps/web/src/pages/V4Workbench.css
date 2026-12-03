@@ -178,6 +178,9 @@
 .v4-archive-card dt { color: var(--v4-muted); font-size: 10px; }
 .v4-archive-card dd { margin: 4px 0 0; font: 13px ui-monospace, monospace; overflow-wrap: anywhere; }
 .v4-table-wrap { max-width: 100%; overflow-x: auto; }
+/* §10.3 专项打磨行：与正常产出同一张表，用左侧短标区分"额外工时、不占完成度"。 */
+.v4-table-wrap tr.is-polish th { border-left: 3px dashed var(--v4-accent); }
+.v4-table-wrap tr.is-polish td small { display: block; color: var(--v4-muted); font-size: 9px; }
 .v4-shell table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
 .v4-shell caption { padding: 10px 0; text-align: left; font-size: 10px; color: var(--v4-muted); letter-spacing: .08em; }
 .v4-shell th, .v4-shell td { min-width: 90px; padding: 11px 12px; border-bottom: 1px solid var(--v4-rule); text-align: right; white-space: nowrap; }

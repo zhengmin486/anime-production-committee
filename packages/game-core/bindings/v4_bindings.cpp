@@ -32,6 +32,7 @@ EMSCRIPTEN_BINDINGS(apc_v4) {
     emscripten::function("buy_tv_service", &apc::v4::buy_tv_service);
     emscripten::function("request_extension", &apc::v4::request_extension);
     emscripten::function("request_release", &apc::v4::request_release);
+    emscripten::function("appoint_supervisor", &apc::v4::appoint_supervisor);
     emscripten::function("advance_week", &apc::v4::advance_week);
     emscripten::function("end_company", &apc::v4::end_company);
     emscripten::function("finalize_delivery", &apc::v4::finalize_delivery);

@@ -35,6 +35,21 @@ constexpr int kSMiddlePermille = 240;
 constexpr int kSTailPermille = 160;
 constexpr int kSupervisorTransferS = 60; // [M7_TEMP] DEC-STAFF-011 候选值
 
+// [M7_TEMP] 设计基线 §10.2/§10.3 专项打磨候选参数，全部待 M7 模拟器标定：
+// 单个工作项每周最多吸收 kPolishItemWeeklyPoints 点额外工时（多人共享该额度）；
+// 基准线以内每点有效工时最多修复 kPolishRecoveryMilliPerPoint‰，最多补齐到主责应有基准线；
+// 基准线以上的拔高每点有效工时换算 1000/kPolishPointsPerQuality‰，并按拔高周次递减
+// （第 1 周全额、第 2 周 50%、第 3 周起 10%），单项累计不超过 +5 分。
+constexpr int kPolishItemWeeklyPoints = 70;
+constexpr int kPolishRecoveryMilliPerPoint = 80;
+constexpr int kPolishPointsPerQuality = 40;
+constexpr int kPolishDecayFirstPermille = 1000;
+constexpr int kPolishDecaySecondPermille = 500;
+constexpr int kPolishDecayTailPermille = 100;
+// 单项拔高封顶 kPolishUpliftCapMilli 定义在 kernel.hpp（runtime 的 INV-31 也引用同一常数）。
+// 「符合条件的高能力核心员工」效率折扣候选：非原主责的打磨按 800‰ 记账（§12 打磨有效产能待标定）。
+constexpr int kPolishGuestPermille = 800;
+
 int clamp(int value, int low, int high) { return std::max(low, std::min(high, value)); }
 
 std::uint64_t splitmix64(std::uint64_t value) {
@@ -349,7 +364,10 @@ std::vector<ItemCandidate> order_candidates(const Project& work) {
 std::vector<ItemAssignment> allocate(const Project& work, const std::vector<const Staff*>& staff, int team_permille) {
     std::vector<ItemAssignment> assignments;
     std::vector<ItemCandidate> candidates = order_candidates(work);
-    if (candidates.empty()) return assignments;
+    // 专项打磨关闭时，没有未完成工作项可分派的员工本周闲置（§11.1 第 3 档的另一半）。
+    std::vector<PolishCandidate> polish_candidates =
+        work.plan.polish ? order_polish_candidates(work) : std::vector<PolishCandidate>{};
+    if (candidates.empty() && polish_candidates.empty()) return assignments;
 
     std::vector<const Staff*> ordered = staff;
     std::sort(ordered.begin(), ordered.end(), [](const Staff* a, const Staff* b) { return a->id < b->id; });
@@ -407,8 +425,127 @@ std::vector<ItemAssignment> allocate(const Project& work, const std::vector<cons
             remaining[candidate.item_id] -= take;
             budget -= take;
         }
+        // §10.3 / §11.1 第 3 档：开启打磨且自动流转在跑时，本职做完仍有剩余周产能的员工
+        // 留在已完结的工作项上投入真实额外工时；关闭任一开关则本周闲置，只标记「可申请撤回」。
+        if (work.plan.polish && work.plan.auto_flow && budget > 0) {
+            for (PolishCandidate& candidate : polish_candidates) {
+                if (budget <= 0) break;
+                if (candidate.remaining <= 0) continue;
+                const WorkItem* item = find_item(work, candidate.item_id);
+                if (item == nullptr || polish_eligibility_permille(*item, *member) <= 0) continue;
+                const int weekly_cap = points_from_capacity(
+                    item->secondary_ability
+                        ? capacity_permille(*member, candidate.ability, *item->secondary_ability)
+                        : capacity_permille(*member, candidate.ability));
+                const int take = std::min({budget, candidate.remaining, weekly_cap});
+                if (take <= 0) continue;
+                assignments.push_back(ItemAssignment{work.id, candidate.item_id, candidate.episode_id,
+                                                     candidate.stage_key, member->id, candidate.ability, take, true});
+                candidate.remaining -= take;
+                budget -= take;
+            }
+        }
     }
     return assignments;
+}
+
+// ---- 专项打磨（设计基线 §10.2/§10.3，数值全部 `[M7_TEMP]`，待 M7 模拟器标定）----
+namespace {
+
+// 该项当前社内基准线（千分之一分）：社内贡献账本的加权 S_eff，不含外包稀释。
+std::int64_t in_house_baseline_milli(const WorkItem& item) {
+    return item.in_house_points > 0 ? item.in_house_ability_centi_sum * 10 / item.in_house_points : 0;
+}
+
+// 打磨者在该工作项工序上的"应有基准线"（千分之一分）：与分派、质量账本同一套 S_eff 口径。
+std::int64_t polisher_line_milli(const Staff& staff, const WorkItem& item) {
+    const std::int64_t centi = item.secondary_ability
+        ? effective_ability_centi(staff, item.ability, *item.secondary_ability)
+        : effective_ability_centi(staff, item.ability);
+    return centi * 10;
+}
+
+}  // namespace
+
+std::vector<PolishCandidate> order_polish_candidates(const Project& work) {
+    std::vector<PolishCandidate> candidates;
+    for (const auto& entry : flatten(work)) {
+        // §10.3：正常制作达到工作项 100% 之后才进入专项打磨阶段。
+        if (!entry.item->complete()) continue;
+        candidates.push_back(PolishCandidate{entry.item->id, entry.episode_id, entry.stage_key,
+                                             entry.item->ability, entry.stage_order, kPolishItemWeeklyPoints});
+    }
+    // 与常规分派同一套稳定顺序：阶段靠前优先，同阶段按工作项 id。
+    std::sort(candidates.begin(), candidates.end(), [](const PolishCandidate& a, const PolishCandidate& b) {
+        if (a.stage_order != b.stage_order) return a.stage_order < b.stage_order;
+        return a.item_id < b.item_id;
+    });
+    return candidates;
+}
+
+int polish_eligibility_permille(const WorkItem& item, const Staff& staff) {
+    if (!item.complete()) return 0;
+    const bool owner = std::find(item.contributors.begin(), item.contributors.end(), staff.id) !=
+                       item.contributors.end();
+    if (owner) return 1000;
+    // §13：临时员工不参与长期成长，也不承担专项打磨。
+    if (staff.employment != "core") return 0;
+    // §10.3「符合条件的高能力核心员工」：该工序 S_eff 必须抬得动该项当前社内基准线，否则打磨无从修复稀释。
+    if (polisher_line_milli(staff, item) <= in_house_baseline_milli(item)) return 0;
+    return kPolishGuestPermille;
+}
+
+// advance_week：本周是否为该项的第一个打磨投入。同一工作项一周内多人打磨只推进一个打磨周次，
+// 各自的点数都按当前档折算，避免"三人同周"把递减曲线提前跑完。
+PolishResult apply_polish(WorkItem& item, const Staff& staff, int points, int eligibility_permille,
+                          bool advance_week) {
+    PolishResult result;
+    if (points <= 0 || eligibility_permille <= 0 || !item.complete()) return result;
+    const int effective_points = points * eligibility_permille / 1000;
+    if (effective_points <= 0) return result;
+
+    const std::int64_t target = polisher_line_milli(staff, item);
+    // 已含修复的社内水准：修复只加账不加权重，所以基准线 + 修复量就是当前实际评级基准。
+    const std::int64_t lifted = in_house_baseline_milli(item) + item.polish_recovery_milli;
+    const std::int64_t gap = std::max<std::int64_t>(0, target - lifted);
+    item.polish_work_done += points;
+    if (advance_week) item.polish_weeks += 1;
+    result.points = points;
+    if (gap > 0) {
+        // 第一段：先修复赶工、低质量协力或外包造成的质量稀释，最多恢复到主责当前能力的应有基准线，
+        // 绝不倒退；缺口未补满的这一周不产生基准线以上拔高（§10.3 的"超过主责基准线后才递减"）。
+        result.recovery_milli = static_cast<int>(
+            std::min<std::int64_t>(gap, static_cast<std::int64_t>(effective_points) * kPolishRecoveryMilliPerPoint));
+        item.polish_recovery_milli += result.recovery_milli;
+        result.recovered = static_cast<std::int64_t>(result.recovery_milli) >= gap;
+        return result;
+    }
+    // §10.3「打磨只作用于对应工作项，不能把低能力团队无限磨成高质量作品」：
+    // 打磨者自己的水准低于该项现有水准时，本周只记额外工时，不产生基准线以上拔高。
+    if (lifted > target) return result;
+    // 第二段：基准线以上的额外拔高，按拔高周次递减（1000‰ / 500‰ / 100‰），单项累计封顶 +5 分。
+    const int week = item.polish_uplift_weeks + (advance_week ? 1 : 0);
+    const int marginal = week <= 1 ? kPolishDecayFirstPermille
+                         : week == 2 ? kPolishDecaySecondPermille
+                                     : kPolishDecayTailPermille;
+    const std::int64_t nominal = static_cast<std::int64_t>(effective_points) * 1000 / kPolishPointsPerQuality;
+    const std::int64_t room = kPolishUpliftCapMilli - item.polish_quality_milli;
+    result.uplift_milli = static_cast<int>(std::max<std::int64_t>(0, std::min<std::int64_t>(room, nominal * marginal / 1000)));
+    item.polish_quality_milli += result.uplift_milli;
+    item.polish_uplift_weeks = std::max(item.polish_uplift_weeks, week);
+    result.recovered = true;
+    return result;
+}
+
+PolishResult preview_polish(const WorkItem& item, const Staff& staff, int points, int eligibility_permille) {
+    WorkItem copy = item;      // 只读预估：副本上跑同一套公式，避免预演与结算两套口径
+    return apply_polish(copy, staff, points, eligibility_permille, true);
+}
+
+int polished_item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli) {
+    const std::int64_t polished = static_cast<std::int64_t>(item_quality_milli(item, supervisor_milli)) +
+                                  item.polish_recovery_milli + item.polish_quality_milli;
+    return static_cast<int>(std::clamp<std::int64_t>(polished, 0, 105000));
 }
 
 std::array<int, kDimensionCount> dimension_weights(const std::string& stage_key, const std::string& ability) {
@@ -836,7 +973,7 @@ int final_quality_milli(const Project& work, const Staff* supervisor) {
     const auto accumulate = [&](const WorkItem& item) {
         const int weight = std::max(item.quality_weight_permille, 0);
         if (weight == 0) return;
-        const std::int64_t q_milli = item_quality_milli(item, s_sup_milli);
+        const std::int64_t q_milli = polished_item_quality_milli(item, s_sup_milli);
         weighted += weight * q_milli;
         weight_sum += weight;
         if (!item.core_aesthetic) return;
@@ -863,7 +1000,7 @@ int final_quality_milli(const Project& work, const Staff* supervisor) {
     const auto accumulate_layer = [&](const WorkItem& item, bool common) {
         const int weight = std::max(item.quality_weight_permille, 0);
         if (weight == 0) return;
-        const std::int64_t q_milli = item_quality_milli(item, s_sup_milli);
+        const std::int64_t q_milli = polished_item_quality_milli(item, s_sup_milli);
         if (common) {
             common_weighted += weight * q_milli;
             common_weight += weight;

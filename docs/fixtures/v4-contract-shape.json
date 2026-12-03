@@ -2,7 +2,7 @@
   "baseline": "d56bc95",
   "contract_freeze_merge": "4870e6193ff36032f3a38a19e6ff2a0feada0e5a",
   "commands": {
-    "documented_total": 27,
+    "documented_total": 28,
     "documented": [
       "initialize_game",
       "start_work",
@@ -30,7 +30,8 @@
       "upgrade_facility_expansion",
       "change_staff_profession",
       "assign_work_item",
-      "request_release"
+      "request_release",
+      "appoint_supervisor"
     ],
     "aliases": [
       "initialize",
@@ -42,6 +43,7 @@
       "abort_work",
       "adopt_proposal",
       "advance_week",
+      "appoint_supervisor",
       "assign_staff",
       "assign_work_item",
       "buy_tv_service",
@@ -84,7 +86,8 @@
       "lock_offer": 23,
       "upgrade_facility_expansion": 24,
       "assign_work_item": 26,
-      "request_release": 27
+      "request_release": 27,
+      "appoint_supervisor": 28
     }
   },
   "m7_scenario_commands": {
@@ -957,6 +960,19 @@
     ]
   },
   "optional_paths": {
+    "report.works[].items[].polish": [
+      "points",
+      "recovery_milli",
+      "staff",
+      "uplift_milli"
+    ],
+    "report.works[].items[].polish.staff[]": [
+      "eligibility_permille",
+      "points",
+      "recovery_milli",
+      "staff_id",
+      "uplift_milli"
+    ],
     "sign_outsourcing.finance": [
       "category",
       "entry_id",
@@ -1656,6 +1672,9 @@
       "description",
       "source_channel",
       "source_partner_id"
+    ],
+    "report.works[].items[]": [
+      "polish"
     ]
   },
   "optional_receipt_keys": {
@@ -2191,6 +2210,9 @@
       "is_gate",
       "key",
       "outsourceable",
+      "polish_quality_milli",
+      "polish_recovery_milli",
+      "polish_uplift_weeks",
       "polish_weeks",
       "polish_work_done",
       "quality",
@@ -2231,6 +2253,9 @@
       "is_gate",
       "key",
       "outsourceable",
+      "polish_quality_milli",
+      "polish_recovery_milli",
+      "polish_uplift_weeks",
       "polish_weeks",
       "polish_work_done",
       "quality",
@@ -2254,6 +2279,7 @@
       "item_locks",
       "outsourcing",
       "overtime",
+      "polish",
       "target"
     ],
     "state.recruitment": [
@@ -2397,6 +2423,13 @@
     "advance_week": [
       "report",
       "state"
+    ],
+    "appoint_supervisor": [
+      "message",
+      "previous_supervisor_staff_id",
+      "staff_id",
+      "state",
+      "work_id"
     ],
     "assign_staff": [
       "state"

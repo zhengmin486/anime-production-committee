@@ -28,9 +28,13 @@ before(async () => {
   })
   await new Promise((done) => server.listen(0, '127.0.0.1', done))
   baseUrl = `http://127.0.0.1:${server.address().port}`
-  browser = await chromium.launch(process.env.BROWSER_EXECUTABLE
-    ? { executablePath: process.env.BROWSER_EXECUTABLE, headless: true }
-    : { channel: process.env.BROWSER_CHANNEL ?? 'msedge', headless: true })
+  // #224：CI 显式设 BROWSER_CHANNEL=chromium 走 Playwright 自带 Chromium，不吃本机 Edge 默认通道；
+  // 本地不设仍按 Edge，需要换内核时可设 BROWSER_EXECUTABLE 指向可执行文件。
+  const launch = { headless: true }
+  const requestedChannel = process.env.BROWSER_CHANNEL ?? 'msedge'
+  if (process.env.BROWSER_EXECUTABLE) launch.executablePath = process.env.BROWSER_EXECUTABLE
+  else if (requestedChannel !== 'chromium') launch.channel = requestedChannel
+  browser = await chromium.launch(launch)
 })
 after(async () => {
   await browser?.close()
@@ -179,16 +183,53 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
     const dual = await page.evaluate(async (record) => {
       const { default: create } = await import('/wasm/v4.mjs')
       const core = await create()
+      // #224 要求失败信息带状态摘要：只贴 .v4-feedback 不足以定位是哪一步的归属/监督态不对。
+      const summary = (snapshot) => [
+        `week=${snapshot?.company?.week}`,
+        `status=${snapshot?.company?.status}`,
+        (snapshot?.works ?? []).map((work) =>
+          `${work.id}:${work.status}/sup=${work.supervisor_staff_id ?? '-'}`).join(','),
+        (snapshot?.staff ?? []).map((member) =>
+          `${member.id}(${member.role}/${member.employment}/${member.assignment_work_id ?? 'idle'})`).join(','),
+      ].join(' ')
       const command = (name, payload) => {
         const result = JSON.parse(core[name](JSON.stringify(payload)))
-        if (result.error) throw new Error(`${name}: ${result.error.code} ${result.error.message}`)
+        if (result.error) throw new Error(`${name}: ${result.error.code} ${result.error.message}｜${summary(payload.state)}`)
         return result
       }
       let { state } = record
+      const founder = state.staff.find((entry) => entry.id === 'staff_dir')
+      if (!founder) throw new Error(`夹具缺少创始人监督 staff_dir｜${summary(state)}`)
+      // 反面场景（保留独立断言）：此刻名册里没有满足 tv 门槛的第二名监督，
+      // 按 M0 §14.8 直接调走在任监督必须被岗位锁定守卫拒绝。
+      const blocked = JSON.parse(core.assign_staff(JSON.stringify({ state, staff_id: 'staff_dir', work_id: null })))
+      if (blocked.error?.code !== 'INVALID_PHASE' || !/监督关键岗位锁定/.test(blocked.error.message ?? '')) {
+        throw new Error(`空补位调离未被守卫拒绝：${JSON.stringify(blocked.error ?? summary(blocked.state))}`)
+      }
+      // 让创始监督真实参与一周制作，交付时的团队快照才会留名（后续的存档断言依赖这一点）。
+      state = command('advance_week', { state }).state
+      // 正面场景第一步：把项目内的摄影员工按命令 25 转职为监督。创始监督自身的综合 S=58，低于
+      // 转职门槛 60，故夹具把该员工的七维抬到 75/潜力 100 作为"高能力候选"的等价前提，
+      // 职业通道与 S 门槛的实际判定仍由核心执行（与原生/WASM 用例同一做法）。
+      const successor = state.staff.find((entry) => entry.id === 'staff_post')
+      if (!successor) throw new Error(`名册缺少转职候选 staff_post｜${summary(state)}`)
+      for (const ability of Object.keys(successor.abilities)) {
+        successor.abilities[ability] = 75
+        successor.potential[ability] = 100
+      }
+      state = command('change_staff_profession', { state, staff_id: successor.id, profession: '监督' }).state
+      const handed = command('appoint_supervisor', { state, work_id: 'work_01', staff_id: successor.id })
+      if (handed.previous_supervisor_staff_id !== 'staff_dir') {
+        throw new Error(`appoint_supervisor 旧监督回显异常：${JSON.stringify(handed.error ?? summary(handed.state))}`)
+      }
+      state = handed.state
+      // 第二步：补位完成后，原监督才可调离并解雇（旧剧本正是少了这一步）；解雇同时腾出核心编制。
       state = command('assign_staff', { state, staff_id: 'staff_dir', work_id: null }).state
       state = command('dismiss_staff', { state, staff_id: 'staff_dir' }).state
-      const supervisor = state.recruitment.pool.find((entry) => entry.origin === 'regular' && entry.staff.role === '监督')
-      state = command('hire_core', { state, staff_id: supervisor.staff.id }).state
+      // 第三步：用腾出的编制从招聘池补一名监督，再开工承制企划（开工即需合格监督定岗）。
+      const hire = state.recruitment.pool.find((entry) => entry.origin === 'regular' && entry.staff.role === '监督')
+      if (!hire) throw new Error(`招聘池没有监督候选｜${summary(state)}`)
+      state = command('hire_core', { state, staff_id: hire.staff.id }).state
       state = command('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
       const work01 = state.works.find((work) => work.id === 'work_01')
       for (const item of work01.common.items) {
@@ -272,6 +313,20 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
     assert.match(await page.locator('.v4-growth-receipt').textContent(), /尚无周结算回执/)
     await page.getByRole('button', { name: /^制作与外包/ }).click()
     assert.equal(await page.locator('.v4-work-tabs [role="tab"]').count(), 2)
+
+    // #171 §10.3 界面闭环：真实 WASM 下勾选「专项打磨」提交 set_work_plan，存档回读 plan.polish。
+    // 勾选框是核心回执驱动的受控状态，点击后需等命令返回，故用 click 而非 check 的即时状态断言。
+    await page.getByRole('tab', { name: /星海邮差/ }).click()
+    const polishBox = page.getByRole('checkbox', { name: '专项打磨' }).first()
+    await polishBox.click()
+    await page.getByTestId('plan-polish-note').waitFor()
+    const polished = await save(page)
+    assert.equal(polished.state.works.find((work) => work.id === 'work_01')?.plan?.polish, true)
+    assert.notEqual(polished.state.works.find((work) => work.id === 'work_01')?.plan?.auto_flow, false)
+    await page.screenshot({ path: resolve(screenshots, 'v4-polish-plan-desktop.png'), fullPage: true })
+    await polishBox.click()
+    const reverted = await save(page)
+    assert.notEqual(reverted.state.works.find((work) => work.id === 'work_01')?.plan?.polish, true)
 
     await settleClosing(page)
     await page.getByRole('button', { name: '委员会与 Archive', exact: true }).click()

@@ -159,14 +159,15 @@ const leakedCommands = documentedNotExported.filter((name) => typeof core[name] 
 if (missingExports.length) fail(`核心缺少已登记入口：${missingExports.join(', ')}`)
 if (leakedCommands.length) fail(`M0 §5 未实现命令已出现入口，请同步数据字典 §4：${leakedCommands.join(', ')}`)
 const expectedCommandCount = shape.commands.documented_total
-if (expectedCommandCount !== 27) fail('M0 §5 当前冻结命令总数必须为 27')
+if (expectedCommandCount !== 28) fail('M0 §5 当前冻结命令总数必须为 28')
 if (shape.commands.documented_total !== shape.commands.documented.length) fail('M0 §5 命令总数与命令清单不一致')
 if (new Set(shape.commands.documented).size !== shape.commands.documented.length) fail('M0 §5 命令清单存在重复项')
 if (shape.commands.positions.view_event !== 22 || shape.commands.positions.lock_offer !== 23 ||
     shape.commands.positions.upgrade_facility_expansion !== 24 ||
-    shape.commands.positions.assign_work_item !== 26 || shape.commands.positions.request_release !== 27) {
+    shape.commands.positions.assign_work_item !== 26 || shape.commands.positions.request_release !== 27 ||
+    shape.commands.positions.appoint_supervisor !== 28) {
   fail('M0 §5 命令编号必须保持 view_event=22、lock_offer=23、upgrade_facility_expansion=24、' +
-    'assign_work_item=26、request_release=27')
+    'assign_work_item=26、request_release=27、appoint_supervisor=28')
 }
 
 const m0Source = readText('docs', 'canon', 'M0_CONTRACT_FREEZE.md')
@@ -277,9 +278,10 @@ for (const term of ['facility_expansion_level', 'upgrade_facility_expansion', 'A
     fail(`设施扩建字段、命令或首作触发假设未在四份权威文档同步：${term}`)
   }
 }
-for (const term of ['auto_flow', 'item_locks', 'released_staff_ids', 'assign_work_item', 'request_release']) {
+for (const term of ['auto_flow', 'item_locks', 'released_staff_ids', 'assign_work_item', 'request_release',
+  'polish', 'appoint_supervisor', 'polish_recovery_milli', 'polish_uplift_weeks', 'polish_quality_milli']) {
   if (![m0Source, dictionarySource].every((source) => source.includes(term))) {
-    fail(`§11.2/§11.3 人工指派与撤回命令字段未在 M0 §5 与数据字典 §4 同步：${term}`)
+    fail(`§11.2/§11.3 人工指派、撤回、专项打磨与监督交接字段未在 M0 §5 与数据字典 §4 同步：${term}`)
   }
 }
 if (shape.future_contract.market_slots.initial !== 4 || shape.future_contract.market_slots.maximum !== 4) {
@@ -894,6 +896,64 @@ if (clearLockReceipt.state.works.find((work) => work.id === controlWorkId).plan.
   fail('assign_work_item 传 null 未清除人工指派锁')
 }
 
+// §10.3 专项打磨 + §11.3 命令 28：让 control 项目进入「本职已完结」稳态，用真实结算跑出
+// plan.polish 与 item.polish_* 账本键，再完成一次原子监督交接覆盖新命令回执。
+const polishWork = structuredClone(itemLockReceipt.state)
+const polishItemsOf = (work) => [...work.common.items,
+  ...work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
+for (const item of polishItemsOf(polishWork.works.find((work) => work.id === controlWorkId))) {
+  item.work_done = item.work_total
+  item.contributors = [controlMembers[0].id]
+  item.in_house_points = item.work_total
+  item.in_house_ability_centi_sum = item.work_total * 1000
+}
+const polishPlan = unwrap('set_work_plan', {
+  state: polishWork, work_id: controlWorkId, plan: { auto_flow: true, polish: true }
+})
+if (polishPlan.state.works.find((work) => work.id === controlWorkId).plan.polish !== true) {
+  fail('set_work_plan 未写入 plan.polish')
+}
+const polishWeek = unwrap('advance_week', { state: polishPlan.state })
+collect(polishWeek.state, 'state', observed)
+collect(polishWeek.report, 'report', observed)
+const polishedWork = polishWeek.state.works.find((work) => work.id === controlWorkId)
+const polishedItems = polishItemsOf(polishedWork)
+if (!polishedItems.some((item) => item.polish_work_done > 0 && item.polish_recovery_milli > 0)) {
+  fail('§10.3 专项打磨样例未产生 polish_work_done / polish_recovery_milli 账本')
+}
+if (polishedItems.some((item) => item.polish_quality_milli > 5000 ||
+    item.polish_recovery_milli < 0 || item.polish_uplift_weeks > item.polish_weeks)) {
+  fail('§10.2 专项打磨结算越出拔高上限或周次账本不自洽')
+}
+if (!polishWeek.state.finance.entries.some((entry) => entry.id.endsWith('.polish') && entry.category === 'production')) {
+  fail('§10.3 专项打磨的额外工时未计入 production 归因账本')
+}
+// 命令 28 的替补必须真的通过职业通道与类型×规模 S 门槛：初始名册只有开工定岗那一名监督，
+// 这里按契约形状样本的惯例把候选抬过门槛再转职（真实资格判定由 test:native / test:v4 的用例覆盖）。
+const handoverBase = structuredClone(polishWeek.state)
+const successor = handoverBase.staff.find((person) => person.id === controlMembers[0].id)
+if (!successor) fail('§11.3 命令 28 样例缺少可转正的替补人选')
+for (const ability of Object.keys(successor.abilities)) {
+  successor.abilities[ability] = 95
+  successor.potential[ability] = 100
+}
+const promoted = unwrap('change_staff_profession', {
+  state: handoverBase, staff_id: controlMembers[0].id, profession: '监督'
+})
+let handoverReceipt = null
+for (const person of promoted.state.staff.filter((entry) => entry.employment === 'core'
+  && entry.id !== polishedWork.supervisor_staff_id
+  && (!entry.assignment_work_id || entry.assignment_work_id === controlWorkId))) {
+  const attempt = call('appoint_supervisor', { state: promoted.state, work_id: controlWorkId, staff_id: person.id })
+  if (!attempt.error) { handoverReceipt = attempt; break }
+}
+if (!handoverReceipt) fail('§11.3 命令 28 样例找不到合格替补监督')
+if (handoverReceipt.previous_supervisor_staff_id !== polishedWork.supervisor_staff_id ||
+    handoverReceipt.state.works.find((work) => work.id === controlWorkId).supervisor_staff_id !== handoverReceipt.staff_id) {
+  fail('appoint_supervisor 未原子回显新旧监督')
+}
+collect(handoverReceipt.state, 'state', observed)
+
 collect(state, 'state', observed)
 collect(vendorState, 'state', observed)
 collect(vendorAdvanced.state, 'state', observed)
@@ -1000,6 +1060,7 @@ const receipts = {
   assign_staff: Object.keys(assigned).filter((key) => key !== 'error'),
   assign_work_item: Object.keys(itemLockReceipt).filter((key) => key !== 'error'),
   request_release: Object.keys(releaseReceipt).filter((key) => key !== 'error'),
+  appoint_supervisor: Object.keys(handoverReceipt).filter((key) => key !== 'error'),
   advance_week: Object.keys(weekReceipt).filter((key) => key !== 'error'),
   start_work: Object.keys(startReceipt).filter((key) => key !== 'error'),
   request_extension: Object.keys(extensionReceipt).filter((key) => key !== 'error'),
