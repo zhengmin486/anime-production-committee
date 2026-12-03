@@ -45,6 +45,7 @@ ALLOWED_DOC_DIRS = {
     "archive",
     "reference",
     "fixtures",
+    "content-submissions",
     "blueprints",
     "evidence",
 }

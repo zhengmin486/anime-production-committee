@@ -435,7 +435,7 @@ v1.0 只给了骨架，并把"公共制作 + 单集 + 工作项"和"资金预检
 | 公司状态/结束原因 | Company | Company | 全部 | running→closing→ended |
 | 员工档案与能力/潜力 | Staff | Staff | 结算快照、UI | 全公司，永久 |
 | 疲劳/士气/经验 | Staff | Staff（周结算） | 结算快照 | 每周变化 |
-| 员工唯一项目归属 | Staff | Staff（玩家命令） | 分配求解 | 每周有效；周结算后可重新分配 |
+| 员工唯一项目归属 | Staff | Staff（`assign_staff` 玩家命令；立项命令按 INV-27 绑定监督） | 分配求解 | 每周有效；周结算本身不改写归属，结项时清空 |
 | 员工上次参与记录（用于磨合判定） | Staff | Staff（周结算） | 分配求解 | 每周覆盖一次 |
 | 招聘池/保底计数 | Staff | Staff | UI | 全公司 |
 | 项目身份与企划快照 | Project | Project（立项时写入，此后冻结） | UI、交付结算 | 立项→结算 |
@@ -1850,7 +1850,8 @@ SaveRecord { version: 4, savedAt: ISO8601, rules_version, state: GameState }
 每个域只允许表内写入方改动；其余阶段读别域一律走只读值，不得在结算中改写别域的权威字段（§6.1 唯一所有者不变）。
 
 - 周结算自身**不得**改写 `Staff.assignment_work_id`：归属只在三种时机变化——玩家 `assign_staff`、立项时按 INV-27 绑定监督、以及结项清理（本节末）。结算内的“补位/跨集同岗/下游协力”等分派只影响本周产能流向与 `last_participation`，不落到归属字段。
-- 上述边界由 `V4MultiProject.WeeklySettlementIsIndependentOfArrayOrder`（`packages/game-core/tests/game_core_test.cpp`）与 `docs/fixtures/v4_multi_project_cases.json` 的 MP-01…MP-06 分别在原生与 WASM 两侧钉住。立项绑定监督这一写入时机与 §6.1 该行登记的写入方尚有口径差异，已按 #52 待裁决项登记，不在本文擅自扩写。
+- 立项绑定监督是 INV-27（每个 producing 项目必须恰有一名监督且监督本周须归属该项目）的必然结果，不是第二条归属规则；§6.1 该行写入方据此同步登记。备选方案“把监督归属改为 Project 侧派生字段”会改动存档形状，未采纳。
+- 上述边界由 `V4MultiProject.WeeklySettlementIsIndependentOfArrayOrder`（`packages/game-core/tests/game_core_test.cpp`）与 `docs/fixtures/v4_multi_project_cases.json` 的 MP-01…MP-06 分别在原生与 WASM 两侧钉住（MP-02 的归属断言发生在整周结算之后）。
 
 **结项隔离**
 

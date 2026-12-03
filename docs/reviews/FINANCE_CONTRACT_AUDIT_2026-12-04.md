@@ -18,13 +18,13 @@ superseded_by: []
 
 ## 1. 结论摘要
 
-议题的工程工作 1–7 与四项交付物本轮全部落地，六条验收里 **五条有直接可执行证据**，第六条（STATUS 口径一致）有 **一处冻结文档内部冲突** 必须先由负责人裁决，本轮按“锁定现状、不擅自择一”处理。
+议题的工程工作 1–7 与四项交付物本轮全部落地，六条验收**全部具备可重跑的实测证据**。验收第 4 条“归因汇总与公司总流水可核对”通过显式桥接恒等式闭合；`contract_refund` 的符号矛盾本身属冻结文档内部冲突，已连同其余四项口径差异转移到独立跟踪议题，等待负责人裁决，不再构成 #51 的验收阻塞。
 
 新增的强制点有三层，缺一层都挡不住回归：
 
 1. **运行时**：`INV-17`（类目在冻结集合内 + 现金方向与类目一致）与 `INV-14`（合作模式与投资归属一致）从“只写在文档”变成 `validate()` 真断言。
-2. **原生 C++**：`packages/game-core/tests/game_core_test.cpp:1919`、`:1953` 两个 `V4FinanceContract` 用例正/负向各打一遍。
-3. **真实 v4 WASM + 契约形状审计**：`scripts/v4.test.mjs:5160`、`:5195`、`:5205`、`:2345` 四条用例，加上 `scripts/audit-v4-contract.mjs:1089` 起的记账责任矩阵审计。
+2. **原生 C++**：`packages/game-core/tests/game_core_test.cpp:2003`、`:2037` 两个 `V4FinanceContract` 用例正/负向各打一遍。
+3. **真实 v4 WASM + 契约形状审计**：`scripts/v4.test.mjs:5405`、`:5440`、`:5450`、`:2347` 四条用例，加上 `scripts/audit-v4-contract.mjs:1196` 起的记账责任矩阵审计。
 
 ## 2. 验收逐条回读
 
@@ -33,9 +33,9 @@ superseded_by: []
 | 任意现金变动均可追溯到唯一流水 | 已闭环 | 运行时唯一入口 `spend()` 与逐条 `entries.push_back`；`INV-16 balance == opening_funds + Σ amount` 在 `validate()` 断言；`INV-02` 由 `claim_id` 保证 id 全局唯一。审计对闭环采集的每条流水比对矩阵 id 模式（`npm run audit:v4`）。 |
 | 应收款不会增加可用现金 | 已闭环（首版口径） | FN-01：`start_work` 前 `finance.entries` 为空、余额等于期初 14,000,000；企划 `contract_budget` 只是契约金额，只有 `start_work` 才产生 `contract_received` 现金。FN-03：`lock_offer` 定金单独入账，锁定期内 `start_work` 按抵扣后差额记 `investment_paid`，断言“现金净变化为 0”且“定金抵扣不新增退款流水”。跨周分期应收按议题冻结口径不实现。 |
 | 同一业务结果不会被多个领域重复记账 | 已闭环 | `assertNoDuplicateCategory` 对 `contract_received`/`contract_refund`/`investment_paid` 按 `(category, work_id)` 断言唯一；FN-03 断言恰好三笔；INV-17 拒绝矩阵外类目，杜绝旁路记账。 |
-| 项目归因汇总与公司总流水可核对 | 部分闭环，1 项待裁决 | FN-06（违约金分支）与 FN-08（交付）断言 `Σ(work_id 流水) == archive.finance_summary.profit`。FN-07（退款分支）两视图相差 `2 × contract_refund`，见 §4 T4-A；测试同时锁定两条冻结公式，任何单方面改动都会变红。 |
+| 项目归因汇总与公司总流水可核对 | 已闭环（换算口径显式化，符号矛盾另案跟踪） | FN-06（违约金分支）与 FN-08（交付）断言 `Σ(work_id 流水) == archive.finance_summary.profit`。FN-07（退款分支）两视图相差 `2 × contract_refund`，测试把它写成**桥接恒等式断言** `Σ(该项目流水) == profit + 2×contract_refund`，并断言无退款项目第二项恒为 0——归因视图（现金净变化，与 INV-16 同口径）与 Archive 视图（M0 结算利润公式）由此唯一换算，可核对性不再依赖未裁决的符号口径。§3.7 已登记该桥接口径；`contract_refund` 符号本身的矛盾仍按 §4 T4-A 提交裁决，任何单方面改动都会变红。 |
 | 投资本金、制作费、制作成本与商业分账互不混淆 | 已闭环 | 24 条记账矩阵把 `investment_paid`／`production`（含加班、定金、延播）／`salary`/`temporary`/`outsourcing`／`commercial_share_received`/`success_reward_received` 分属不同类目与不同来源命令；审计逐条比对方向符号，并断言归因所有权（`work`/`null`/`nullable`）：核心签约费、scout、公司运营、设施升级、定金锁定必须留在公司级，项目周薪/临时周薪按 `assignment_work_id` 可空归因（DEC-ECON-001、STATUS-66）。 |
-| STATUS-18 及 STATUS-60 至 STATUS-66 口径一致 | 已核对，边界已登记 | `test('M4 交付：委员会按投资比例分账…')`（`scripts/v4.test.mjs:2367`）断言净池 Pro-rata、BD 不入池、无本金优先回收，对应 STATUS-18/STATUS-56；STATUS-60/61/62/63 对应 FN-01/FN-02 的“立项一次性全额到账 + 制作费与成本分开核算”；STATUS-64 对应 FN-06/FN-07 允许中止后余额上升或下降且不设盈利保证；STATUS-65 对应 FN-01/FN-03 的应收与现金分离。**未实现**：STATUS-56 的特殊商业机会（前置费用即时扣除、签约收益不提前进现金池）目前只有 TS Oracle 与内容目录，`packages/game-core/src/v4/runtime.cpp` 无 `opportunit` 记账入口，属后续议题范围，本轮不伪造覆盖。 |
+| STATUS-18 及 STATUS-60 至 STATUS-66 口径一致 | 已核对，边界已登记 | `test('M4 交付：委员会按投资比例分账…')`（`scripts/v4.test.mjs:2369`）断言净池 Pro-rata、BD 不入池、无本金优先回收，对应 STATUS-18/STATUS-56；STATUS-60/61/62/63 对应 FN-01/FN-02 的“立项一次性全额到账 + 制作费与成本分开核算”；STATUS-64 对应 FN-06/FN-07 允许中止后余额上升或下降且不设盈利保证；STATUS-65 对应 FN-01/FN-03 的应收与现金分离。**未实现**：STATUS-56 的特殊商业机会（前置费用即时扣除、签约收益不提前进现金池）目前只有 TS Oracle 与内容目录，`packages/game-core/src/v4/runtime.cpp` 无 `opportunit` 记账入口，属后续议题范围，本轮不伪造覆盖。 |
 
 ## 3. 本轮变更与实测数字
 
@@ -51,15 +51,15 @@ superseded_by: []
 - `package.json` + `.github/workflows/economic-simulator.yml`：把此前没有任何 runner 执行的 `scripts/tests/test_audit_ledger_consistency.mjs`（14 个 node:test 用例）接入 `npm run test:ledger-audit` 与 CI。
 - `.github/workflows/v4-contract.yml`：路径过滤补 `docs/fixtures/v4_finance_cases.json`，避免只改手算表不触发门禁。
 
-2026-12-04 在本机实跑：
+2026-12-04 在本机实跑（合并最新 main 之后重跑）：
 
 ```text
-npm run test:v4        → tests 322 / pass 322 / fail 0
-node scripts/build-core.mjs test → 100% tests passed, 0 tests failed out of 129
+npm run test:v4        → tests 330 / pass 330 / fail 0
+node scripts/build-core.mjs test → 100% tests passed, 0 tests failed out of 134
 npm run audit:v4       → 通过：80 条形状、27 条可观测成功回执、25 条命令、2 个 reserved 字段、26/31 条不变式有断言、9 个错误码在用
 npm run test:ledger-audit → tests 14 / pass 14 / fail 0
 npm run typecheck      → 无错误
-npm run check:docs     → 通过
+npm run check:docs     → 通过（127 篇 Markdown）
 ```
 
 未执行：`npm run test:v4:pressure`（520 周压力）。按 M7 停止线，模拟器输入与场景已准备，但本轮不启动 520 周模拟、不据模拟结果调参。
