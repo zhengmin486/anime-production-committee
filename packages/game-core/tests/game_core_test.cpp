@@ -2976,3 +2976,47 @@ TEST(V4StaffFlow, PreviewNextWeekIsReadOnlyAndMatchesSettlement) {
         EXPECT_EQ(actual[item_id], points) << item_id;
     }
 }
+
+TEST(V4StaffFlow, SynergyFromSharedDeliveriesLowersHandoverLoss) {
+    EXPECT_EQ(apc::v4::kernel::synergy_permille(0), 0);
+    EXPECT_EQ(apc::v4::kernel::synergy_permille(1), 50);
+    EXPECT_EQ(apc::v4::kernel::synergy_permille(3), 150);
+    EXPECT_EQ(apc::v4::kernel::synergy_permille(10), 200);
+    EXPECT_EQ(apc::v4::kernel::handover_loss_permille(0), 250);
+    EXPECT_EQ(apc::v4::kernel::handover_loss_permille(100), 225);
+    EXPECT_EQ(apc::v4::kernel::handover_loss_permille(200), 200);
+
+    // 真实流程：两人共同交付一部后，新项目的预览应给出 5% 默契；默契不写入存档。
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_team_a"}, {"duration_weeks", 26}}).at("state");
+    for (const char* staff_id : {"staff_ka", "staff_anim"}) {
+        state = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", staff_id}, {"work_id", "work_team_a"}}).at("state");
+    }
+    state = v4_call(apc::v4::advance_week, Json{{"state", state}}).at("state");
+    for (auto& work : state["works"]) {
+        for (auto& item : work["common"]["items"]) item["work_done"] = item["work_total"];
+        for (auto& episode : work["episodes"]) {
+            for (auto& stage : episode["stages"]) {
+                for (auto& item : stage["items"]) item["work_done"] = item["work_total"];
+            }
+        }
+    }
+    state = v4_call(apc::v4::deliver_work, Json{{"state", state}, {"work_id", "work_team_a"}}).at("state");
+    ASSERT_EQ(state.at("archive").at("works").size(), 1U);
+    int members = 0;
+    for (const auto& member : state.at("archive").at("works").at(0).at("team")) {
+        if (member.at("id") == "staff_ka" || member.at("id") == "staff_anim") ++members;
+    }
+    ASSERT_GE(members, 2) << state.at("archive").at("works").at(0).at("team").dump();
+
+    state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_team_b"}, {"duration_weeks", 26}}).at("state");
+    for (const char* staff_id : {"staff_ka", "staff_anim"}) {
+        state = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", staff_id}, {"work_id", "work_team_b"}}).at("state");
+    }
+    const auto preview = v4_call(apc::v4::preview_next_week, Json{{"state", state}});
+    ASSERT_FALSE(preview.contains("error")) << preview.dump();
+    ASSERT_EQ(preview.at("works").size(), 1U);
+    EXPECT_EQ(preview.at("works").at(0).at("synergy_permille").get<int>(), 50);
+}

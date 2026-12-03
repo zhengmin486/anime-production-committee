@@ -202,6 +202,7 @@ export interface V4WeekPreviewWork {
   overtime: boolean
   supervisor_switch: boolean
   team_capacity_permille: number
+  synergy_permille: number
   assignments: V4WeekPreviewAssignment[]
 }
 
@@ -559,9 +560,10 @@ const isV4WeekPreviewAssignment = (value: unknown): value is V4WeekPreviewAssign
 }
 
 const isV4WeekPreviewWork = (value: unknown): value is V4WeekPreviewWork => {
-  if (!exactFields(value, ['work_id', 'title', 'overtime', 'supervisor_switch', 'team_capacity_permille', 'assignments'])) return false
+  if (!exactFields(value, ['work_id', 'title', 'overtime', 'supervisor_switch', 'team_capacity_permille', 'synergy_permille', 'assignments'])) return false
   return nonEmpty(value.work_id) && nonEmpty(value.title) && typeof value.overtime === 'boolean'
     && typeof value.supervisor_switch === 'boolean' && integer(value.team_capacity_permille, 0, 10000)
+    && integer(value.synergy_permille, 0, 1000)
     && arrayOf(value.assignments, isV4WeekPreviewAssignment)
 }
 

@@ -322,10 +322,11 @@ v4 `CompanyResult` 固定 15 个根字段：`reason/weeks/final_funds/net_cash_c
 
 `preview_next_week(state)` 是独立只读查询，不是 M0 §5 玩家命令，不进入 `V4_METHODS`，不修改 `GameState`、不消耗随机数。输入必须只有 `state`；非法状态返回 `INVALID_STATE`，额外参数返回 `INVALID_INPUT`。
 
-返回根固定为 `{week, next_week, basis, works}`；`works[]` 固定 6 字段 `work_id/title/overtime/supervisor_switch/team_capacity_permille/assignments`，`assignments[]` 固定 11 字段 `staff_id/staff_name/item_id/item_key/episode_id/episode_index/stage/ability/points/reason/priority`。
+返回根固定为 `{week, next_week, basis, works}`；`works[]` 固定 7 字段 `work_id/title/overtime/supervisor_switch/team_capacity_permille/synergy_permille/assignments`，`assignments[]` 固定 11 字段 `staff_id/staff_name/item_id/item_key/episode_id/episode_index/stage/ability/points/reason/priority`。
 
 - 分派口径与周结算阶段 5 完全同源：`team_capacity_permille(supervisor_switch)`、加班 `×1.3`、`kernel::order_candidates` 排序、`kernel::allocate` 分配；不另写预测公式。
 - `reason` 只解释既有分派结果：继续本职 / 跨集同岗 / 同阶段补位 / 下游协力 / 回补上游 / 转入本项目 / 首次投入 / 补位；`priority` 取定向目标 / 未达门槛 / 阶段推进。
+- `synergy_permille` 是由 Archive 共同交付履历派生的团队默契（每部 +50‰、上限 200‰，`[M7_TEMP]`），只降低接手磨合损失，不写入存档。
 - `basis` 固定提示这是预测值；界面必须同时展示「实际以周结算为准」。终局或已结束公司没有在制项目，`works` 为空数组。
 
 ### 3.10 `Supplier` / `OutsourceContract` / `Partner` / `Committee` / `MarketState`

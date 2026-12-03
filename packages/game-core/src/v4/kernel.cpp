@@ -23,6 +23,9 @@ constexpr int kPrimaryWithoutSecondaryPermille = 850;
 constexpr int kOtherMeanPermille = 150;
 constexpr int kPotentialRevealGap = 5;
 constexpr int kHandoverLoss = 250;           // 接手磨合：该员工在该项产出扣 25%
+// [M7_TEMP] DEC-STAFF-013 §9.3：共同交付 1 部 +5%，统一上限 20%；参数待 M7 标定。
+constexpr int kSynergyPerSharedDeliveryPermille = 50;
+constexpr int kSynergyCapPermille = 200;
 constexpr int kSupervisorSwitchLoss = 100;   // 监督换项目：团队级扣 10%
 constexpr int kQualityApproach = 300;        // 质量评级向本周样本靠拢 30%
 constexpr int kCarryOverPermille = 600;      // 质量传递上限：依赖质量的 60%
@@ -525,10 +528,11 @@ bool apply_staff_effect(Staff& staff, const std::string& target, int value) {
 
 ProductionResult apply_production(WorkItem& item, const Staff& staff, int points, bool hands_over,
                                   std::uint32_t seed, int week, const std::string& stage_key,
-                                  const std::array<int, kDimensionCount>& caps) {
+                                  const std::array<int, kDimensionCount>& caps,
+                                  int handover_loss_permille) {
     ProductionResult result;
     int effective = points;
-    if (hands_over) effective = points * (1000 - kHandoverLoss) / 1000;
+    if (hands_over) effective = points * (1000 - clamp(handover_loss_permille, 0, 1000)) / 1000;
     const int gain = std::min(std::max(effective, 0), item.remaining());
     if (gain <= 0) return result;
 
@@ -694,6 +698,16 @@ int supervisor_switch_penalty(int points) { return points * kSupervisorSwitchLos
 
 int team_capacity_permille(bool supervisor_switched_in) {
     return supervisor_switched_in ? 1000 - kSupervisorSwitchLoss : 1000;
+}
+
+int synergy_permille(int shared_deliveries) {
+    if (shared_deliveries <= 0) return 0;
+    return std::min(kSynergyCapPermille, shared_deliveries * kSynergyPerSharedDeliveryPermille);
+}
+
+int handover_loss_permille(int synergy_permille_value) {
+    const int clamped = clamp(synergy_permille_value, 0, kSynergyCapPermille);
+    return kHandoverLoss * (1000 - clamped) / 1000;
 }
 
 // ---------------- 质量聚合 ----------------

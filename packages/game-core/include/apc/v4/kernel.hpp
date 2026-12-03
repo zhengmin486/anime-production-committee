@@ -117,7 +117,8 @@ std::array<int, kDimensionCount> quality_caps(const Project& work, const WorkIte
 // 随机坐标取 (seed, week, quality, hash(item|staff), 0)，与分派顺序、同期人数无关。
 ProductionResult apply_production(WorkItem& item, const Staff& staff, int points, bool hands_over,
                                   std::uint32_t seed, int week, const std::string& stage_key,
-                                  const std::array<int, kDimensionCount>& caps);
+                                  const std::array<int, kDimensionCount>& caps,
+                                  int handover_loss_permille);
 
 // 外包协力质量：样本来自供应商 quality（不是员工能力），其余与社内同构——
 // 同一条维度权重抽取、同样的 30% 靠拢、同样的依赖上限。工作量本身仍不进质量公式。
@@ -145,6 +146,10 @@ int supervisor_switch_penalty(int points);
 // 项目本周团队产能系数：有监督人员换入时为 900，否则 1000。
 // 系数只在这里定义一次，避免 runtime 与内核各写一份而漂移。
 int team_capacity_permille(bool supervisor_switched_in);
+// 团队默契（DEC-STAFF-013 / 设计基线 §9.3）：由共同交付履历派生，不写入存档。
+// 只降低"接手他人已开工工作"的一次性磨合损失，不增加能力、不提高基础质量、不突破质量上限。
+int synergy_permille(int shared_deliveries);
+int handover_loss_permille(int synergy_permille);
 
 // ---- 质量聚合（§7.3.4 / DEC-STAFF-008）----
 // 工作项（按 quality_weight_permille 加权）→ 单集（层内归一）→ 作品（公共层 W_common + 单集均分 W_episode）。
