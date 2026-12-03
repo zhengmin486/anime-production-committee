@@ -61,6 +61,7 @@
       "initialize_game",
       "instantiate_work",
       "lock_offer",
+      "package_episode",
       "preview_next_week",
       "reject_proposal",
       "request_extension",

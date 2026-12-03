@@ -24,6 +24,7 @@ EMSCRIPTEN_BINDINGS(apc_v4) {
     emscripten::function("hire_core", &apc::v4::hire_core);
     emscripten::function("hire_temporary", &apc::v4::hire_temporary);
     emscripten::function("sign_outsourcing", &apc::v4::sign_outsourcing);
+    emscripten::function("package_episode", &apc::v4::package_episode);
     emscripten::function("scout", &apc::v4::scout);
     emscripten::function("dismiss_staff", &apc::v4::dismiss_staff);
     emscripten::function("deliver_work", &apc::v4::deliver_work);

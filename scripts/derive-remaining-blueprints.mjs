@@ -8,10 +8,14 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 const SOURCE = 'docs/blueprints/tv_standard.blueprint.json'
 const OUT = 'docs/blueprints'
 
+// 剧场版按「独立建模、不折算集数」保留不可外包 gate 结构（BLUEPRINT_SPEC §7）：
+// core 取内容侧已定稿的内制组总量，而不是矩阵 baseline 的 0——core=0 会把脚本/演出/分镜/
+// 摄影合成/音控/母版六项清零，蓝图校验器直接拒绝。两个数值与 30bb44d 落盘文件逐字节一致，
+// 本脚本据此可复现再生成，不再存在磁盘与派生结果的漂移。
 const SPECS = [
   { id: 'tv_large', name: 'TV 大长篇（16 集）', scale: 'tv', episodes: 16, common: 4800, episode: 2100, core: 580 },
-  { id: 'movie_standard', name: '常规剧场版（单作品）', scale: 'movie', episodes: 1, common: 5500, episode: 4500, core: 0 },
-  { id: 'movie_high_spec', name: '高规格剧场版（单作品）', scale: 'movie', episodes: 1, common: 15600, episode: 8400, core: 0 },
+  { id: 'movie_standard', name: '常规剧场版（单作品）', scale: 'movie', episodes: 1, common: 5500, episode: 4500, core: 1243 },
+  { id: 'movie_high_spec', name: '高规格剧场版（单作品）', scale: 'movie', episodes: 1, common: 15600, episode: 8400, core: 2320 },
 ]
 
 function allocate(total, weights) {
