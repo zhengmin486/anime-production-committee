@@ -3,7 +3,7 @@ title: "Issue #186 首发内容资产复核清单与补齐说明"
 kind: status
 status: active
 owner: content
-updated: 2026-12-03
+updated: 2026-12-04
 canonical_for: content-asset-inventory-issue186
 supersedes: []
 superseded_by: []
@@ -40,3 +40,28 @@ superseded_by: []
   - 合同预算：`28,000,000`；定金（5%）：`1,400,000`。
   - 产能核算：按 `DEC-MARKET-003` 开局参考产能 `92.01 点/周`，14 周社内可产出 `1,288.14 点 > 1,180 点` 不可外包总量（余量 `108.14 点`）。
   - 现金核算：剩余 `1,411.86 点` 按外包 `4,600/点` 约需 `6,494,556`，总直接成本约 `18,814,556`，14 周合同回款后净现金约 `23,185,444`（开局 `14.0M` 亦足以垫付前置工资与定金）。
+
+## 三、2026-12-04 议题 #13 批次增量（内容接入运行时）
+
+> 上面 §一 的表格是 **2026-12-03 那一批的快照**，未随后续批次回写；本节只记录本次议题 #13 的增量与「已接入 / 未接入」边界，避免把"文件存在"读成"运行时可用"。
+
+| 资产类别 | 2026-12-03 快照 | 当前仓库实测 | 本次处理 | 是否进入运行时 |
+| --- | --- | --- | --- | --- |
+| 事件卡 | 12 张 | **22 张（激活 22 / 暂存 0）** | 依 `docs/content-submissions/2026-12-04-original-content-expansion.md` 落地 10 张新卡，并把 3 张重大卡、7 张卡的数值收进既有包络 | **是**：`npm run build:events` → `packages/game-core/src/v4/event_catalog_generated.cpp`，触发 / 前兆 / 查看 / 限时 / 升级 / 结算全链在 `test:v4` 中有用例 |
+| 人物卡 | 19 张 | **27 张（26 张合法八职业 + 1 张待裁决）** | 新增 8 张，按 #171 新 Schema 产出，`contract_injection_ready: true` | **否**：开局四人仍在 `packages/game-core/src/v4/runtime.cpp` 的 `make_staff(...)` 硬编码，属 M0 命令-字段契约面，未擅自改注入点 |
+| 企划卡 | 12 张 | **20 张** | 新增 8 张设定企划卡 | **否**：缺 `audience_base` / `commercial_potential` / 六渠道数值，且 genre 词表与 `initial_market()` 的 heat 键（`sf/drama/family/romance`）不同源，接线需系统侧先定映射 |
+| 供应商目录 | 6 家（硬编码） | 6 家 | 外提为 `content/vendors/*.json` + `npm run build:vendors` → `vendor_catalog_generated.cpp` | **是**：运行时改读内嵌目录，`validate:content-assets` 与契约测试逐项比对 |
+| 生产蓝图 | 12 份 | **19 份** | 本次未新增（增量来自 main 上的高规格批次） | 是：`npm run build:blueprints` → `blueprint_catalog_generated.cpp` |
+
+**本次未改动但 §一 数字已过时的项**：通用企划基准模板实测 **40 套**（§一 记 24）、生产蓝图实测 **19 份**（§一 记 12），两者均为 main 侧后续批次所致；通用简历模板 24 套、通用事件模板 32 套与 §一 记录一致。
+
+**校验口径前移**：负向 `work_done` 与越界 `quality`（超出 `-105..105`）原先只在周结算时被领域层拒绝，现由 `scripts/lib/event-schema.mjs` 与 `packages/game-core/src/v4/event.cpp` 双侧同口径在内容校验阶段直接拒绝，杜绝"字段合法但结算不了"的卡进入目录。
+
+**M2 出口回归基线位移（已复核，非档位变化）**：固定 seed 下事件目录 12→22 张导致同 seed 事件链重排，诊断量 `quality_mean` 由 `56` 变为 `41`；决定档位的 `quality_score=61`、`rating=C`、结束周 `48` 与合同/交付门槛逐项不变，外包与内制点数基线取 main 值。该断言已在 `scripts/v4.test.mjs` 标注 `M7_TEMP`，待数值平衡后回收，**不等同于品质平衡验收通过**。
+
+**本地全量校验（合并 origin/main 后）**：`test:v4` 342/342、`validate:content` 激活 22 / 暂存 0、`validate:content-assets`、`validate:blueprint` 19 份、`validate:market`、`validate:recruit`、`audit:v4`、生成物无漂移；以 CI 复跑为准。
+
+**已知未生效项（不伪装为可运行内容）**：
+- `scope: "company"` 的事件效果在结算层未按公司范围展开，本批仅在内容校验放行，效果范围待系统侧裁决。
+- 事件「低频」语义：`probability_trigger` 走 `roll(0..999) < random_weight`，即 `weight=1` 实际约千分之一，与"低频触发"设计意图不同，需系统侧先确认口径再统一调参。
+
