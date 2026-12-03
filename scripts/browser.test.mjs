@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { before, after, test } from 'node:test'
 import { createServer } from 'node:http'
 import { mkdir, readFile } from 'node:fs/promises'
+import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
@@ -13,6 +14,15 @@ const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 let browser
 let server
 let baseUrl
+
+// 内容目录扩容后，前 6 周抽到哪一张卡由 seed 与 priority 排序决定，用例不再指定卡片名。
+// 标题集合直接取自 content/events/*.json：UI 上出现的必须是目录里的真实事件，
+// 这样既不再和某一张卡绑死，也不放过「界面显示了目录外事件」这类错误。
+const eventTitles = readdirSync(resolve(root, 'content/events'))
+  .filter((name) => name.endsWith('.json'))
+  .map((name) => JSON.parse(readFileSync(resolve(root, 'content/events', name), 'utf8')).name)
+  .filter((name) => typeof name === 'string' && name.length > 0)
+const eventTitlePattern = new RegExp(eventTitles.map((title) => title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'))
 
 before(async () => {
   await readFile(resolve(output, 'wasm/game-core.wasm'))
@@ -366,8 +376,37 @@ async function readyPrototype(page) {
   await page.getByRole('button', { name: '查看公司现金', exact: true }).filter({ hasText: '¥14,000,000' }).waitFor()
 }
 
-async function openPrototypeScene(page, name) {
-  const navigation = page.getByRole('navigation', { name: '场景切换' })
+// 有界轮询：浏览器态变化没有可等待的 promise，只能轮询 DOM 断言。
+async function waitUntil(active, message, timeout = 15000) {
+  const deadline = Date.now() + timeout
+  while (Date.now() < deadline) {
+    if (await active()) return
+    await new Promise((done) => setTimeout(done, 100))
+  }
+  assert.fail(message)
+}
+
+// 处理掉界面上任何一条待处理事件：先「查看」（INV-23 只标记已读，不结算、不动现金、不移除事件），
+// 再选第一个可用选项并「确认处理」。事件目录扩容后第 6 周前出现哪张卡取决于 seed 与优先级排序，
+// 所以这里按目录标题集合识别，不再绑死某一张卡。返回 true 表示本轮处理掉了一条事件。
+async function drainPendingEvent(page, drawer) {
+  const advance = drawer.getByRole('button', { name: '推进本周', exact: true })
+  const title = drawer.getByRole('heading', { name: eventTitlePattern }).first()
+  if (await title.count() === 0) return false
+  const cash = page.getByRole('button', { name: '查看公司现金', exact: true })
+  const cashBefore = await cash.textContent()
+  assert.equal(await advance.isEnabled(), false, '存在未查看事件时推进必须被挡住（INV-23）')
+  await drawer.getByRole('button', { name: '查看事件（核心）' }).click()
+  await page.waitForFunction(() => [...document.querySelectorAll('input[type="radio"]')].some((input) => !input.disabled))
+  assert.equal(await cash.textContent(), cashBefore, '查看事件不得产生结算或扣款')
+  assert.equal(await advance.isEnabled(), true, '全部查看后应解除推进阻塞')
+  await drawer.locator('input[type="radio"]').first().check()
+  await drawer.getByRole('button', { name: '确认处理（核心）' }).click()
+  await waitUntil(async () => (await title.count()) === 0, '确认处理后事件应从待处理列表移除')
+  return true
+}
+
+async function openPrototypeScene(page, name) {  const navigation = page.getByRole('navigation', { name: '场景切换' })
   await navigation.getByRole('button', { name: new RegExp(name) }).click()
   await page.getByRole('heading', { name, exact: true }).waitFor()
 }
@@ -457,24 +496,19 @@ test('真实 v4 招聘、锁定承接、周推进与事件确认均提交核心�
     await openPrototypeScene(page, '会议室')
     await openPrototypeAction(page, '打开周经营')
     drawer = page.getByRole('dialog', { name: '每周经营' })
+    const advance = drawer.getByRole('button', { name: '推进本周', exact: true })
+    let handled = 0
     for (let week = 1; week <= 6; week += 1) {
-      await drawer.getByRole('button', { name: '推进本周', exact: true }).click()
+      // 事件可能在本周推进前就抽到：先按通用路径清掉待处理事件，再推进。
+      if (await drainPendingEvent(page, drawer)) handled += 1
+      await advance.click()
       await waitForPrototypeWeek(page, week)
     }
-    await drawer.getByRole('heading', { name: /电视台探班/ }).waitFor()
-    const advance = drawer.getByRole('button', { name: '推进本周', exact: true })
-    const option = drawer.getByRole('radio', { name: '选择婉拒，专注制作' })
-    assert.equal(await advance.isDisabled(), true)
-    assert.equal(await option.isDisabled(), true)
-    const cash = await page.getByRole('button', { name: '查看公司现金', exact: true }).textContent()
-    await drawer.getByRole('button', { name: '查看事件（核心）' }).click()
-    await page.waitForFunction(() => [...document.querySelectorAll('input[type="radio"]')].some((input) => !input.disabled))
-    assert.equal(await page.getByRole('button', { name: '查看公司现金', exact: true }).textContent(), cash)
-    assert.equal(await advance.isEnabled(), true)
-    await option.check()
-    await drawer.getByRole('button', { name: '确认处理（核心）' }).click()
-    await drawer.getByRole('heading', { name: /电视台探班/ }).waitFor({ state: 'hidden' })
-    assert.equal(await page.getByRole('button', { name: '查看公司现金', exact: true }).textContent(), cash)
+    assert.ok(handled >= 1, '六周内应至少抽到并处理一条事件，否则本用例没有覆盖事件链')
+    // 第 6 周推进自身可能又抽到一条新事件（抽取发生在周结算末尾），所以这里再走一遍通用路径：
+    // 真正的不变量是「查看完就能继续推进」，而不是「池里永不再有事件」。
+    if (await drainPendingEvent(page, drawer)) handled += 1
+    assert.equal(await advance.isEnabled(), true, '待查看事件处理完后应可继续推进')
     await waitForPrototypeWeek(page, 6)
     await page.screenshot({ path: resolve(screenshots, 'prototype-v4-event.png'), fullPage: true, animations: 'disabled' })
     assert.deepEqual(errors, [])
