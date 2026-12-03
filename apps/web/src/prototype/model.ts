@@ -3,7 +3,8 @@
 
 export type EpisodeStage = 'content_design' | 'storyboard_key_animation' | 'animation' | 'art_visual' | 'photography_editing' | 'sound_delivery'
 export type Role = 'director' | 'scriptwriter' | 'animation_director' | 'key_animator' | 'animator' | 'production_manager' | 'postproduction'
-export type Ability = 'planning' | 'direction' | 'drawing' | 'animation' | 'management' | 'postproduction'
+/* 能力键与核心一致（M0 §14.20 七维）：作画=original_art、统筹=coordination，旧的后期一维拆成摄影与声音。 */
+export type Ability = 'planning' | 'direction' | 'original_art' | 'animation' | 'photography' | 'sound' | 'coordination'
 export type Source = 'manga' | 'light_novel' | 'game' | 'original' | 'publisher' | 'studio' | 'market'
 export type Scale = 'ova' | 'short' | 'tv' | 'movie'
 export type Mode = 'contract' | 'committee'
@@ -17,7 +18,7 @@ export type Mark = 'confirmed' | 'proposal' | 'pending' | 'sample'
 /* DEC-PROD-002：六阶段属于单集制作，名称与顺序已由负责人冻结；它不是整部作品共用的一条阶段进度。
    玩家可见的阶段名在 src/copy/labels.ts。 */
 export const EPISODE_STAGES: EpisodeStage[] = ['content_design', 'storyboard_key_animation', 'animation', 'art_visual', 'photography_editing', 'sound_delivery']
-export const ABILITIES: Ability[] = ['planning', 'direction', 'drawing', 'animation', 'management', 'postproduction']
+export const ABILITIES: Ability[] = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination']
 
 
 export interface Company {
@@ -30,6 +31,19 @@ export interface Company {
   reputation: number
   runwayWeeks: number | null
   headline: string
+}
+
+/* DEC-STAFF-010：成长四层（能力/经验/潜力/天赋）来自核心存档，前端只做呈现。 */
+export interface StaffTrace {
+  workId: string
+  itemId: string
+  week: number
+}
+
+export interface TemporaryContract {
+  workId: string
+  startWeek: number
+  endWeek: number
 }
 
 export interface Staff {
@@ -45,6 +59,13 @@ export interface Staff {
   projectFee: number
   departureWarning: boolean
   statusNote: string
+  experience?: Record<Ability, number>
+  potential?: Record<Ability, number>
+  revealedPotential?: Record<Ability, boolean>
+  talentType?: string
+  lastParticipation?: StaffTrace | null
+  temporaryContract?: TemporaryContract | null
+  signingFee?: number
 }
 
 /* DEC-STAFF-001 / D1：核心员工每周严格归属一个项目，不存在同周支援、借调或拆分工时。 */

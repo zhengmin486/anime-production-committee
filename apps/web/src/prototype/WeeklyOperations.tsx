@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { FileText, Flag } from 'lucide-react'
+import { PixelIcon } from './PixelIcons'
 import { amount, buttons, episodeStageShortNames, fmt, ledgerNames, notices, panels, pick, rejectReason, riskNames, signedMoney, signedPoint, ui, weekStateNames } from '../copy'
 import type { PrototypeData, WeeklyReceipt } from './model'
 import { Panel, RiskTag, Stat } from './bits'
 import type { V4GameState } from './v4Types'
-import { advanceWeekV4, resolveEventV4, viewEventV4, workActionV4 } from '../services/gameV4'
+import { resolveEventV4, viewEventV4, workActionV4 } from '../services/gameV4'
 
 const stateTones = { normal: 'state-normal', event_pending: 'state-event', settlement_rejected: 'state-rejected', closing: 'state-closing' } as const
 
@@ -21,7 +21,7 @@ export function WeeklyReceiptPreview({ receipt, onOpen }: { receipt: WeeklyRecei
   </div>
 }
 
-export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWeekChange, focus, busy, error, execute }: {
+export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWeekChange, focus, busy, error, execute, onAdvance }: {
   data: PrototypeData
   state: V4GameState
   onOpenProject: (projectId: string) => void
@@ -31,6 +31,8 @@ export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWe
   busy: boolean
   error: string | null
   execute: Execute
+  /* 推进必须走 PrototypeApp 那条处理器：场记板、周数滚轮、现金飘字与音效都挂在那里。 */
+  onAdvance: () => void
 }) {
   const [week, setWeek] = useState(initialWeek ?? data.company.week)
   const [eventId, setEventId] = useState(data.pendingEvents[0]?.id ?? '')
@@ -66,7 +68,7 @@ export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWe
     setSelectedOption('')
   }, [data.pendingEvents, eventId])
 
-  const advance = () => execute(() => advanceWeekV4(state))
+  const advance = () => onAdvance()
   const viewEvent = () => event ? execute(() => viewEventV4(state, event.projectId!, event.id)) : Promise.resolve(false)
   const resolveEvent = () => event ? execute(() => resolveEventV4(state, event.projectId!, event.id, selectedOption)) : Promise.resolve(false)
   const closingAction = (workId?: string) => execute(() => workActionV4(state.company.status === 'ended' ? 'finalize_company' : 'finalize_delivery', state, workId))
@@ -74,7 +76,7 @@ export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWe
   return <div className="proto-screen">
     <div className="week-tabs" role="group" aria-label={panels.weeklyReport.tabsAria}>
       {data.receipts.map((item) => <button key={item.week} className={`week-tab${item.week === week ? ' is-active' : ''}`} onClick={() => selectWeek(item.week)} aria-pressed={item.week === week}>
-        <span>{fmt(panels.financeFlow.values.weekOption, { week: item.week })}</span><span className={`tab-state tab-${item.state}`}>{pick(weekStateNames, item.state)}</span>{item.event && <Flag size={13} aria-hidden="true" />}
+        <span>{fmt(panels.financeFlow.values.weekOption, { week: item.week })}</span><span className={`tab-state tab-${item.state}`}>{pick(weekStateNames, item.state)}</span>{item.event && <PixelIcon name="flag" size={16} />}
       </button>)}
       <span className="week-note">{notices.transaction.historyNote}</span>
     </div>
@@ -143,7 +145,7 @@ export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWe
     <div className="proto-two-col">
       <Panel eyebrow={panels.weeklyProduction.kicker} title={panels.weeklyProduction.title} marks={['confirmed']}
         note={panels.weeklyProduction.note}>
-        {receipt.projectLines.length === 0 ? <p className="proto-inline-note"><FileText size={16} aria-hidden="true" /> {panels.weeklyProduction.empty}</p> :
+        {receipt.projectLines.length === 0 ? <p className="proto-inline-note">{panels.weeklyProduction.empty}</p> :
           <ul className="week-projects">{receipt.projectLines.map((line) => {
             const item = itemOf(line.projectId, line.itemKey)
             return <li key={line.itemId ?? `${line.projectId}-${line.episodeIndex ?? 'common'}-${line.stage ?? 'none'}-${line.itemKey}`}>
@@ -151,9 +153,9 @@ export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWe
               <p className="week-deltas">{panels.weeklyProduction.labels.workload} <strong>{signedPoint(line.workDelta)}</strong> · {panels.weeklyProduction.labels.quality} <strong>{signedPoint(line.qualityDelta)}</strong></p><p className="week-detail">{line.detail}</p><p className="week-reason">{panels.weeklyProduction.labels.reason}：{line.reason}</p>
             </li>
           })}</ul>}
-        <ul className="people-list staff-changes">{receipt.staffLines.map((line) => <li key={line.staffId}>
-          <div className="people-head"><strong>{staffName(line.staffId)}</strong><span>{panels.people.fields.fatigue} {signedPoint(line.fatigueDelta)} · {panels.people.fields.morale} {signedPoint(line.moraleDelta)}</span></div><p className="people-note">{line.note}</p>
-        </li>)}</ul>
+        {receipt.staffLines.length > 0 && <ul className="people-list staff-changes">{receipt.staffLines.map((line) => <li key={line.staffId}>
+          <div className="people-head"><span className="people-head-id"><span className="staff-block staff-block-sm" aria-hidden="true"><PixelIcon name="person" size={16} /></span><strong>{staffName(line.staffId)}</strong></span><span>{panels.people.fields.fatigue} {signedPoint(line.fatigueDelta)} · {panels.people.fields.morale} {signedPoint(line.moraleDelta)}</span></div><p className="people-note">{line.note}</p>
+        </li>)}</ul>}
       </Panel>
       <div className="proto-stack">
         <section className="proto-focus-target" data-week-focus="decisions" tabIndex={-1} aria-label={panels.weeklyDecide.title}>
@@ -187,7 +189,7 @@ export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWe
         {!event.viewed ? <div className="event-confirm"><p>{panels.event.hints.viewFirst}</p><button className="button secondary" disabled={busy} onClick={viewEvent}>{buttons.viewEvent}</button></div> :
           <div className="event-confirm"><p>{panels.event.selected}<strong>{event.options.find((option) => option.id === selectedOption)?.label ?? panels.event.values.noOption}</strong></p><button className="button primary" disabled={busy || selectedOption === ''} onClick={resolveEvent}>{buttons.resolveEvent}</button></div>}
         <p className="proto-footnote">{panels.event.hints.viewed}</p>
-      </Panel> : <Panel eyebrow={panels.event.kicker} title={panels.event.emptyTitle} marks={['confirmed']}><p className="proto-inline-note"><FileText size={16} aria-hidden="true" /> {panels.event.emptyBody}</p></Panel>}
+      </Panel> : <Panel eyebrow={panels.event.kicker} title={panels.event.emptyTitle} marks={['confirmed']}><p className="proto-inline-note">{panels.event.emptyBody}</p></Panel>}
     </section>
     <p className="proto-legend">{notices.weeklyLegend}</p>
   </div>

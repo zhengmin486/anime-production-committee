@@ -20,15 +20,16 @@ export const roleNames: LabelMap = {
 
 export const employmentNames: LabelMap = { core: '正式社员', temporary: '临时帮手' }
 
+// DEC-STAFF-010：玩家可见文案只描述体感，不夹带系数与实现术语。
 export const talentNames: LabelMap = {
-  burst_drain: '拼命三郎：赶工快，但体力掉得也快',
-  steady_floor: '稳扎稳打：下限很稳',
-  mentor_boost: '带人：能让身边的人一起涨',
-  team_smooth: '团队润滑剂：一起干活更顺',
-  fast_push: '快手：推进速度占优',
-  deadline_calm: '越临近越稳：赶截止日期不掉链子',
-  slow_polish: '慢工细磨：慢，但磨得细',
-  genre_specialist: '类型专精：对口题材特别强',
+  burst_drain: '拼命三郎：这一周干得更多，但人更累',
+  steady_floor: '稳扎稳打：状态再差也不会掉到谷底',
+  mentor_boost: '带人：别人接手他的活更快上手',
+  team_smooth: '团队润滑剂：交接更顺',
+  fast_push: '快手：同样的活做得更快',
+  deadline_calm: '临期稳定：越到最后越不出错',
+  slow_polish: '慢工细磨：做得慢，但活更细',
+  genre_specialist: '类型专精：拍对口题材特别出彩',
 }
 
 export const shortTalentNames: LabelMap = {
@@ -43,13 +44,15 @@ export const shortTalentNames: LabelMap = {
 }
 
 /* 能力与制作环节 */
+// DEC-STAFF-011 七维：企划/演出/原画/动画/摄影/声音/统筹。
 export const abilityNames: LabelMap = {
   planning: '企划',
   direction: '演出',
-  drawing: '作画',
+  original_art: '原画',
   animation: '动画',
-  management: '制作管理',
-  postproduction: '后期',
+  photography: '摄影',
+  sound: '声音',
+  coordination: '统筹',
 }
 
 export const episodeStageNames: LabelMap = {

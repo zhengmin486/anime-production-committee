@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { PixelIcon } from './PixelIcons'
 import { abilityNames, amount, buttons, channelNames, effortNames, episodeStageNames, episodeStatusNames, fmt, ledgerNames, modeNames, outsourceModeNames, outsourcePolicyNames, outsourceTaskStatusNames, panels, percent, pick, points, priorityNames, roleNames, rushNames, scaleNames, signedMoney, thousandRate, ui, workItemNames, workStateNames } from '../copy'
 import { EPISODE_STAGES, itemsByStage } from './model'
 import type { Episode, Project, PrototypeData } from './model'
@@ -63,7 +63,7 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
     <section className="proto-focus-target" data-work-focus="overview" tabIndex={-1} aria-label={`${project.title} ${panels.workOverview.kicker}`}>
       <Panel eyebrow={`${pick(scaleNames, project.scale)} · ${pick(modeNames, project.mode)} · ${panels.workOverview.kicker}`} title={project.title}
         marks={project.marks}
-        aside={<button className="text-button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />{buttons.back}</button>}
+        aside={<button className="text-button" onClick={onBack}><PixelIcon name="back" size={16} />{buttons.back}</button>}
         note={fmt(panels.workOverview.timeline, { start: project.startWeek, deadline: project.deadlineWeek, left: weeksLeft, count: project.episodeCount })}>
         <dl className="proto-stats">
           <Stat strong label={panels.workOverview.fields.completion} value={percent(project.completion)} hint={fmt(panels.workOverview.completionHint, { done: project.work.done, total: project.work.total })} />
@@ -106,7 +106,7 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
             <span className="episode-no">{fmt(panels.episodeList.noLabel, { no: item.index })}</span>
             <span className="episode-title">{item.title}</span>
             <span className={`episode-state state-${item.status}`}>{pick(episodeStatusNames, item.status)}</span>
-            <span className="episode-bar"><Bar value={item.work.percent} tone={item.status === 'delivered' ? 'lead' : item.status === 'not_started' ? 'neutral' : 'behind'} /></span>
+            <span className="episode-bar"><Bar value={item.work.percent} tone={item.status === 'not_started' ? 'neutral' : 'lead'} /></span>
             <span className="episode-week">{fmt(panels.episodeList.targetNote, { week: item.targetWeek })}</span>
             {item.isFocus && <span className="focus-tag">{panels.episodeList.focusTag}</span>}
           </button>)}

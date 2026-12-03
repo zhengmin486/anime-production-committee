@@ -8,13 +8,14 @@ import { createCustomOfferV4, lockOfferV4, proposalActionV4, startWorkV4 } from 
 
 type Execute = (command: () => Promise<{ state: V4GameState }>) => Promise<boolean>
 
-export function MarketOffers({ data, state, selectedId, onSelect, busy, execute }: {
+export function MarketOffers({ data, state, selectedId, onSelect, busy, execute, onOpenDetail }: {
   data: PrototypeData
   state: V4GameState
   selectedId: string
   onSelect: (id: string) => void
   busy: boolean
   execute: Execute
+  onOpenDetail: (id: string) => void
 }) {
   const selected = data.marketOffers.find((offer) => offer.id === selectedId) ?? data.marketOffers[0]
   const [mode, setMode] = useState<Mode>(selected?.allowedModes[0] ?? 'contract')
@@ -57,6 +58,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute 
         {selected && <article className="market-offer-detail" aria-live="polite" aria-label={fmt(panels.opportunity.values.detailAria, { title: selected.title })}>
           <p className="eyebrow">{pick(offerOriginNames, selected.origin)} · {pick(sourceNames, selected.source)}</p>
           <h3>{selected.title}</h3>
+          <button className="link-button offer-detail-link" onClick={() => onOpenDetail(selected.id)}>{buttons.reviewOffer}</button>
           <p>{selected.hook}</p>
           <dl className="portfolio-facts">
             <div><dt>{panels.opportunity.fields.budget}</dt><dd>{amount(selected.budget)}</dd></div>
@@ -108,22 +110,18 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute 
       <button className="button secondary" disabled={busy || closed} onClick={() => execute(() => proposalActionV4('reject_proposal', state))}>{panels.proposal.reject}</button>
     </Panel>}
 
-    <Panel eyebrow={panels.relationships.kicker} title={panels.relationships.title} marks={['confirmed']}
-      note={panels.relationships.note}>
-      <ul className="relation-list">{data.relationships.map((item) => <li key={item.id}>
-        <div className="relation-head"><strong>{item.name}</strong><span>{item.kind === 'studio' ? panels.relationships.values.studio : pick(channelNames, item.kind)} · {fmt(panels.relationships.values.since, { week: item.since })}</span></div>
-        <Bar value={item.strength} tone={item.strength >= 60 ? 'lead' : 'behind'} />
-        <p>{item.note}</p>
-      </li>)}</ul>
-    </Panel>
   </div>
 }
 
+/* 发行与业绩：两个面板合并成一个视图的上、下两段，共用一次打开。 */
 export function ReleaseStatus({ data, onOpen }: { data: PrototypeData; onOpen: (projectId: string) => void }) {
   const [filter, setFilter] = useState<'all' | 'producing' | 'delivered'>('all')
   const archived = new Set(data.history.map((work) => work.id))
   const projects = filter === 'delivered' ? [] : data.projects.filter((project) => !archived.has(project.id))
   const history = filter === 'producing' ? [] : data.history
+  const historyProfit = data.history.reduce((sum, work) => sum + work.profit, 0)
+  const ledgerInflow = data.ledger.filter((entry) => entry.amount > 0).reduce((sum, entry) => sum + entry.amount, 0)
+  const ledgerOutflow = data.ledger.filter((entry) => entry.amount < 0).reduce((sum, entry) => sum + entry.amount, 0)
   return <div className="proto-screen">
     <Panel eyebrow={panels.release.kicker} title={panels.release.title} marks={['confirmed']}
       note={panels.release.note}>
@@ -159,6 +157,17 @@ export function ReleaseStatus({ data, onOpen }: { data: PrototypeData; onOpen: (
       {projects.length + history.length === 0 && <p className="proto-inline-note">{panels.release.empty}</p>}
     </Panel>
 
+    <Panel eyebrow={panels.performance.kicker} title={panels.performance.title} marks={['confirmed']}
+      note={panels.performance.note}>
+      <dl className="proto-stats proto-stats-tight">
+        <Stat strong label={panels.performance.fields.cash} value={amount(data.company.cash)} hint={panels.performance.values.singlePool} />
+        <Stat label={panels.performance.fields.reputation} value={String(data.company.reputation)} hint={panels.performance.values.fromOps} />
+        <Stat label={panels.performance.fields.profit} value={signedMoney(historyProfit)} hint={fmt(panels.performance.values.works, { count: data.history.length })} />
+        <Stat label={panels.performance.fields.in} value={signedMoney(ledgerInflow)} />
+        <Stat label={panels.performance.fields.out} value={signedMoney(ledgerOutflow)} />
+      </dl>
+    </Panel>
+
     <Panel eyebrow={panels.audience.kicker} title={panels.audience.title} marks={['confirmed']}
       note={panels.audience.note}>
       {data.history.length === 0 && <p className="proto-inline-note">{panels.audience.empty}</p>}
@@ -175,13 +184,13 @@ export function ReleaseStatus({ data, onOpen }: { data: PrototypeData; onOpen: (
   </div>
 }
 
-export function MarketArchive({ data }: { data: PrototypeData }) {
+export function MarketArchive({ data, onOpenRecord }: { data: PrototypeData; onOpenRecord: (id: string) => void }) {
   return <div className="proto-screen">
     <Panel eyebrow={panels.archiveWall.kicker} title={panels.archiveWall.title} marks={['confirmed']}
       note={panels.archiveWall.note}>
       {data.history.length === 0 && <p className="proto-inline-note">{panels.archiveWall.empty}</p>}
       <ul className="archive-list">{data.history.map((work) => <li key={work.id}>
-        <div className="archive-head"><h3>{work.title}</h3><span className="archive-rating">{fmt(panels.archiveWall.values.ratingTag, { value: work.rating })}</span></div>
+        <div className="archive-head"><h3><button className="link-button" onClick={() => onOpenRecord(work.id)}>{work.title}</button></h3><span className="archive-rating">{fmt(panels.archiveWall.values.ratingTag, { value: work.rating })}</span></div>
         <p className="archive-meta">{pick(sourceNames, work.source)} · {pick(scaleNames, work.scale)} · {fmt(panels.archiveWall.values.deliveredAt, { week: work.endWeek })}</p>
         <dl className="portfolio-facts">
           <div><dt>{panels.archiveWall.fields.quality}</dt><dd>{work.quality}</dd></div>

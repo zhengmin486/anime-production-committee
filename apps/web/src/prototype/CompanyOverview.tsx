@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { abilityNames, amount, buttons, channelNames, employmentNames, fmt, heatNames, markNames, modeNames, notices, offerOriginNames, panels, pick, points, roleNames, scaleNames, sourceNames, ui } from '../copy'
+import { abilityNames, amount, buttons, channelNames, employmentNames, fmt, heatNames, markNames, modeNames, notices, offerOriginNames, panels, pick, points, roleNames, scaleNames, shell, sourceNames, ui } from '../copy'
 import type { Facility, PrototypeData, RiskLevel, Staff } from './model'
 import type { MainScene } from './AssetScenes'
 import { Bar, Panel, RiskTag, Stat } from './bits'
+import { PixelIcon } from './PixelIcons'
 import { FinanceArchive } from './FinanceArchive'
 import type { V4GameState } from './v4Types'
 import { assignStaffV4, dismissStaffV4, hireCoreV4, scoutV4 } from '../services/gameV4'
@@ -12,12 +13,13 @@ const riskOrder: Record<RiskLevel, number> = { high: 0, medium: 1, low: 2 }
 export type CompanySelection = { kind: 'staff' | 'facility'; id: string } | null
 export type CompanyFocus = 'company' | 'people' | 'facilities'
 
-export function CompanyOverview({ data, state, busy, execute, onOpen, selection, onSelect, focus, onNavigate }: {
+export function CompanyOverview({ data, state, busy, execute, onOpen, onOpenProfile, selection, onSelect, focus, onNavigate }: {
   data: PrototypeData
   state: V4GameState
   busy: boolean
   execute: (command: () => Promise<{ state: V4GameState }>) => Promise<boolean>
   onOpen: (projectId: string) => void
+  onOpenProfile: (staffId: string) => void
   selection: CompanySelection
   onSelect: (selection: CompanySelection) => void
   focus: CompanyFocus
@@ -97,6 +99,7 @@ export function CompanyOverview({ data, state, busy, execute, onOpen, selection,
           const allocation = allocationOf(person.id)
           const isSwitched = (allocation?.previousProjectId ?? null) !== null && allocation?.previousProjectId !== allocation?.projectId
           return <button type="button" className={`staff-load-row${selection?.kind === 'staff' && selection.id === person.id ? ' is-selected' : ''}`} key={person.id} onClick={() => onSelect({ kind: 'staff', id: person.id })} aria-pressed={selection?.kind === 'staff' && selection.id === person.id} aria-label={`${panels.people.viewAction} ${person.name}`}>
+            <span className="staff-block staff-block-sm" aria-hidden="true"><PixelIcon name="person" size={16} /></span>
             <span className="staff-load-id"><strong>{person.name}</strong><span>{pick(roleNames, person.role)}{person.employment === 'temporary' ? ` · ${employmentNames.temporary}` : ''}</span></span>
             <span className="staff-load-where"><strong>{titleOf(allocation?.projectId ?? null)}</strong>
               <span className="prev-tag">{panels.people.fields.previous}：{allocation?.previousProjectId ? titleOf(allocation.previousProjectId) : panels.people.values.noRecord}</span>
@@ -108,7 +111,7 @@ export function CompanyOverview({ data, state, busy, execute, onOpen, selection,
           </button>
         })}</div>
         {selectedStaff && <div className="selection-detail" role="region" aria-label={`${selectedStaff.name} ${panels.people.detailKicker}`}>
-          <div className="selection-detail-head"><div><p className="eyebrow">{panels.people.detailKicker}</p><h3>{selectedStaff.name} · {pick(roleNames, selectedStaff.role)}</h3></div><button className="text-button" onClick={() => onSelect(null)}>{ui.collapse}</button></div>
+          <div className="selection-detail-head"><div><p className="eyebrow">{panels.people.detailKicker}</p><h3>{selectedStaff.name} · {pick(roleNames, selectedStaff.role)}</h3></div><div className="selection-detail-actions"><button className="button secondary" onClick={() => onOpenProfile(selectedStaff.id)}>{shell.staffProfile.open}</button><button className="text-button" onClick={() => onSelect(null)}>{ui.collapse}</button></div></div>
           <dl className="portfolio-facts">
             <div><dt>{panels.people.fields.belongs}</dt><dd><select aria-label={`${selectedStaff.name} ${panels.people.fields.belongs}`} value={allocationOf(selectedStaff.id)?.projectId ?? ''} disabled={busy || state.company.status !== 'running'} onChange={(event) => execute(() => assignStaffV4(state, selectedStaff.id, event.target.value || null))}><option value="">{panels.people.values.idle}</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></dd></div>
             <div><dt>{panels.people.fields.specialty}</dt><dd>{pick(abilityNames, selectedStaff.specialty)}</dd></div>
@@ -197,7 +200,7 @@ export function CompanyOverview({ data, state, busy, execute, onOpen, selection,
         </li>)}</ul>
         <ul className="relation-list">{relationships.map((item) => <li key={item.id}>
           <div className="relation-head"><strong>{item.name}</strong><span>{item.kind === 'studio' ? panels.relationships.values.studio : pick(channelNames, item.kind)} · {fmt(panels.relationships.values.since, { week: item.since })}</span></div>
-          <Bar value={item.strength} tone={item.strength >= 60 ? 'lead' : 'behind'} />
+          <Bar value={item.strength} tone={item.strength >= 60 ? 'lead' : 'neutral'} />
           <p>{item.note}</p>
         </li>)}</ul>
       </div>

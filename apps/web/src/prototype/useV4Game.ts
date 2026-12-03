@@ -30,7 +30,7 @@ export function useV4Game() {
     setState(next)
   }, [])
 
-  const execute = useCallback(async (command: () => Promise<CommandResult>): Promise<boolean> => {
+  const execute = useCallback(async (command: () => Promise<CommandResult>, onCommit?: (result: { state: V4GameState; report?: V4WeekReport }) => void): Promise<boolean> => {
     if (lock.current || stateRef.current === null) return false
     lock.current = true
     setBusy(true)
@@ -38,7 +38,9 @@ export function useV4Game() {
     setNotice(null)
     try {
       const result = await command()
-      commit(result.state, isV4WeekResponse(result) ? result.report : undefined)
+      const report = isV4WeekResponse(result) ? result.report : undefined
+      commit(result.state, report)
+      onCommit?.({ state: result.state, report })
       setNotice(studioText(result.message ?? notices.service.committed))
       return true
     } catch (cause) {

@@ -1,154 +1,90 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Bell, Building2, CalendarDays, Clapperboard, Coins, FileCheck2, FolderKanban, Handshake, Megaphone, Monitor, Trophy, UsersRound, X } from 'lucide-react'
+import type { CSSProperties } from 'react'
 import { AssetScene } from './AssetScenes'
-import type { MainScene, SceneAction } from './AssetScenes'
+import type { MainScene } from './AssetScenes'
 import { CompanyOverview } from './CompanyOverview'
 import type { CompanyFocus, CompanySelection } from './CompanyOverview'
 import { FinanceArchive } from './FinanceArchive'
-import { MarketArchive, MarketOffers, MarketPerformance, ReleaseStatus } from './MarketBusiness'
-import { EPISODE_STAGES } from './model'
-import { amount, companyStatusNames, episodeStageShortNames, fmt, heatNames, modeNames, notices, panels, pick, rejectReason, scenes, scaleNames, shell, ui, weekStateNames } from '../copy'
-import type { Project, PrototypeData, WeeklyReceipt } from './model'
-import { Bar } from './bits'
-import { WeeklyOperations, WeeklyReceiptPreview } from './WeeklyOperations'
+import { MarketArchive, MarketOffers, ReleaseStatus } from './MarketBusiness'
+import { PartnersView } from './PartnersView'
+import { OfferDetail, WorkRecordDetail } from './DetailCards'
+import { MenuSettings } from './MenuSettings'
+import { useCountUp, useWeekShow } from './effects'
+import { DeltaFloat, WeekShowSkipLayer, WeekSlate } from './WeekShow'
+import { playCash, playSlate, readSoundEnabled, soundVolume, writeSoundEnabled } from './sound'
+import { amount, fmt, rejectReason, scenes, shell, ui } from '../copy'
+import type { EventCard } from './model'
+import { Ticker } from './bits'
+import { PixelIcon } from './PixelIcons'
+import type { PixelIconName } from './PixelIcons'
+import { WeeklyOperations } from './WeeklyOperations'
 import type { WeekFocus } from './WeeklyOperations'
 import { WorkDetail } from './WorkDetail'
 import type { WorkFocus } from './WorkDetail'
+import { StaffProfile } from './StaffProfile'
+import { Assistant } from './Assistant'
+import type { AssistantAction } from './Assistant'
+import { AssistantPage } from './AssistantPage'
+import { readStudioName, writeStudioName } from './studioName'
 import { useV4Game } from './useV4Game'
+import { advanceWeekV4, resolveEventV4, startWorkV4, viewEventV4 } from '../services/gameV4'
+import { EventDialog } from './EventDialog'
 import './prototype.css'
 
-const sceneOrder: MainScene[] = ['office', 'studio', 'meeting', 'market']
-const sceneIcons: Record<MainScene, typeof Building2> = { office: Building2, studio: Clapperboard, meeting: UsersRound, market: Megaphone }
+/* ---- Navigation model (plan §3/§9.3) ---------------------------------------
+   Each stack entry is one card: a level-2 workspace or a level-3 detail.
+   - Level-2 view tabs do not push; they only change the top view.
+   - Back/Esc: level-3 -> level-2 (scroll kept), level-2 -> main screen.
+   - Cross-branch jumps record their source as the back target.
+--------------------------------------------------------------------------- */
+type Workspace = 'company' | 'work' | 'week' | 'business'
+const workspaceOrder: Workspace[] = ['company', 'work', 'week', 'business']
+const workspaceIcons: Record<Workspace, PixelIconName> = {
+  company: 'company', work: 'work', week: 'week', business: 'business',
+}
+const workspaceLabels: Record<Workspace, string> = {
+  company: shell.workspace.company, work: shell.workspace.work,
+  week: shell.workspace.week, business: shell.workspace.business,
+}
+type View = CompanyFocus | WorkFocus | WeekFocus | 'archive' | 'finance' | 'release' | 'market' | 'partners'
+type Detail =
+  | { detail: 'staff'; staffId: string; from: 'scene' | 'roster' }
+  | { detail: 'offer'; offerId: string; fromView: View }
+  | { detail: 'workRecord'; workId: string; fromView: View }
+type Card = { kind: 'workspace'; panel: Workspace; view: View } | ({ kind: 'detail' } & Detail)
 
-type PanelName = 'company' | 'work' | 'week' | 'finance' | 'market' | 'release' | 'archive' | 'performance'
+const defaultView = (panel: Workspace): View => panel === 'company' ? 'people' : panel === 'work' ? 'overview' : panel === 'week' ? 'receipt' : 'market'
 
-type SceneActionOption = {
-  action: SceneAction
-  label: string
-  description: string
-  icon: typeof Building2
-  primary?: boolean
-  focus?: CompanyFocus | WorkFocus | WeekFocus
-  offerId?: string
+function viewsOf(panel: Workspace): Array<{ key: View; label: string }> {
+  if (panel === 'company') return [
+    { key: 'people', label: shell.workspace.views.people },
+    { key: 'facilities', label: shell.workspace.views.facilities },
+  ]
+  if (panel === 'work') return [
+    { key: 'overview', label: shell.workspace.views.producing },
+    { key: 'pipeline', label: shell.workspace.views.pipeline },
+    { key: 'common', label: shell.workspace.views.common },
+    { key: 'episodes', label: shell.workspace.views.episodes },
+    { key: 'archive', label: shell.workspace.views.archive },
+  ]
+  if (panel === 'week') return [
+    { key: 'receipt', label: shell.workspace.views.receipt },
+    { key: 'finance', label: shell.workspace.views.finance },
+  ]
+  return [
+    { key: 'market', label: shell.workspace.views.market },
+    { key: 'release', label: shell.workspace.views.release },
+    { key: 'partners', label: shell.workspace.views.partners },
+  ]
 }
 
-const sceneActions: Record<MainScene, SceneActionOption[]> = {
-  office: [
-    { action: 'company', label: shell.actions.officeStaff.label, description: shell.actions.officeStaff.description, icon: UsersRound, primary: true, focus: 'people' },
-    { action: 'company', label: shell.actions.officeCompany.label, description: shell.actions.officeCompany.description, icon: Building2, focus: 'company' },
-    { action: 'company', label: shell.actions.officeFacilities.label, description: shell.actions.officeFacilities.description, icon: FileCheck2, focus: 'facilities' },
-    { action: 'work', label: shell.actions.officeWork.label, description: shell.actions.officeWork.description, icon: FolderKanban, focus: 'overview' },
-    { action: 'finance', label: shell.actions.officeCash.label, description: shell.actions.officeCash.description, icon: Coins },
-    { action: 'week', label: shell.actions.officeWeek.label, description: shell.actions.officeWeek.description, icon: CalendarDays, focus: 'receipt' },
-  ],
-  studio: [
-    { action: 'work', label: shell.actions.studioEpisode.label, description: shell.actions.studioEpisode.description, icon: Clapperboard, primary: true, focus: 'pipeline' },
-    { action: 'work', label: shell.actions.studioCommon.label, description: shell.actions.studioCommon.description, icon: FileCheck2, focus: 'common' },
-    { action: 'work', label: shell.actions.studioEpisodes.label, description: shell.actions.studioEpisodes.description, icon: FolderKanban, focus: 'episodes' },
-    { action: 'work', label: shell.actions.studioWork.label, description: shell.actions.studioWork.description, icon: FolderKanban, focus: 'overview' },
-    { action: 'week', label: shell.actions.studioWeek.label, description: shell.actions.studioWeek.description, icon: CalendarDays, focus: 'receipt' },
-  ],
-  meeting: [
-    { action: 'week', label: shell.actions.meetingDecide.label, description: shell.actions.meetingDecide.description, icon: CalendarDays, primary: true, focus: 'decisions' },
-    { action: 'week', label: shell.actions.meetingFile.label, description: shell.actions.meetingFile.description, icon: FileCheck2, focus: 'event' },
-    { action: 'week', label: shell.actions.meetingWeek.label, description: shell.actions.meetingWeek.description, icon: FolderKanban, focus: 'receipt' },
-  ],
-  market: [
-    { action: 'market', label: shell.actions.marketOffer.label, description: shell.actions.marketOffer.description, icon: Handshake, primary: true },
-    { action: 'release', label: shell.actions.marketRelease.label, description: shell.actions.marketRelease.description, icon: Monitor, primary: true },
-    { action: 'market', label: shell.actions.marketBoard.label, description: shell.actions.marketBoard.description, icon: Bell },
-    { action: 'archive', label: shell.actions.marketArchive.label, description: shell.actions.marketArchive.description, icon: Clapperboard },
-    { action: 'performance', label: shell.actions.marketPerformance.label, description: shell.actions.marketPerformance.description, icon: Trophy },
-    { action: 'week', label: shell.actions.marketWeek.label, description: shell.actions.marketWeek.description, icon: CalendarDays, focus: 'receipt' },
-  ],
-}
-
-function CashCard({ data, label = shell.cashCard.label }: { data: PrototypeData; label?: string }) {
-  return <div className="scene-cash-card">
-    <span>{label}</span>
-    <strong>{amount(data.company.cash)}</strong>
-    <small>{fmt(shell.cashCard.note, { runway: data.company.runwayWeeks === null ? shell.cashCard.runwayUnknown : fmt(shell.cashCard.runwayWeeks, { count: data.company.runwayWeeks }) })}</small>
-  </div>
-}
-
-function ProjectRow({ project, active, onClick }: { project: Project; active: boolean; onClick: () => void }) {
-  return <button className={`scene-project-row${active ? ' is-active' : ''}`} onClick={onClick} aria-pressed={active}>
-    <span className="project-row-top"><strong>{project.title}</strong><small>{pick(scaleNames, project.scale)}</small></span>
-    <span className="project-row-meta"><span>{fmt(shell.episodeUnit, { count: project.episodeCount })}</span><b>{project.completion}%</b></span>
-    <Bar value={project.completion} tone="neutral" />
-  </button>
-}
-
-function SceneSidebar({ scene, data, project, episodeIndex, receipt, onSelectProject, onSelectEpisode, onAction }: {
-  scene: MainScene
-  data: PrototypeData
-  project?: Project
-  episodeIndex?: number
-  receipt: WeeklyReceipt
-  onSelectProject: (id: string) => void
-  onSelectEpisode: (index: number) => void
-  onAction: (option: SceneActionOption) => void
-}) {
-  const actions = sceneActions[scene]
-  const sceneTitle = scenes[scene].title
-  return <aside className="scene-sidebar" role="region" aria-label={fmt(shell.side.aria, { scene: sceneTitle })}>
-    <div className="scene-side-heading"><p className="eyebrow">{shell.side.kicker}</p><h2>{fmt(shell.side.title, { scene: sceneTitle })}</h2><p>{shell.side.note}</p></div>
-    <section className="scene-action-panel" aria-label={shell.side.actionsAria}>
-      <div className="scene-section-title"><h3>{shell.side.actionsTitle}</h3><span>{fmt(shell.side.actionsCount, { count: actions.length })}</span></div>
-      <div className="scene-action-list">{actions.map((item) => {
-        const Icon = item.icon
-        return <button key={item.label} className={`scene-action-button${item.primary ? ' is-primary' : ''}`} onClick={() => onAction(item)}>
-          <span className="scene-action-icon"><Icon size={17} aria-hidden="true" /></span>
-          <span className="scene-action-copy"><strong>{item.label}</strong><small>{item.description}</small></span>
-          <ArrowUpRight size={15} aria-hidden="true" />
-        </button>
-      })}</div>
-    </section>
-
-    {scene === 'office' && <>
-      <CashCard data={data} />
-      <dl className="scene-quick-stats">
-        <div><dt>{shell.office.reputation}</dt><dd>{data.company.reputation}</dd></div>
-        <div><dt>{shell.office.staffing}</dt><dd>{data.staff.filter((person) => person.employment === 'core').length} / {data.staff.filter((person) => person.employment === 'temporary').length}</dd></div>
-        <div><dt>{shell.office.producing}</dt><dd>{fmt(shell.office.works, { count: data.projects.length })}</dd></div>
-      </dl>
-      <div className="scene-side-section"><div className="scene-section-title"><h3>{shell.office.listTitle}</h3><span>{shell.side.quickEnter}</span></div>
-        <div className="scene-project-list">{data.projects.length === 0 && <p className="proto-inline-note">{shell.office.empty}</p>}{data.projects.map((item) => <ProjectRow key={item.id} project={item} active={item.id === project?.id} onClick={() => { onSelectProject(item.id); onAction({ action: 'work', label: '', description: '', icon: FolderKanban, focus: 'overview' }) }} />)}</div>
-      </div>
-    </>}
-
-    {scene === 'studio' && (project && episodeIndex !== undefined ? (() => {
-      const focusEpisode = project.episodes.find((episode) => episode.index === episodeIndex) ?? project.episodes[0]
-      return <>
-        <div className="scene-project-switch" role="group" aria-label={shell.studio.switchAria}>{data.projects.map((item) => <button key={item.id} className={item.id === project.id ? 'is-active' : ''} aria-pressed={item.id === project.id} onClick={() => onSelectProject(item.id)}>{item.title}</button>)}</div>
-        <div className="scene-focus-project"><span>{pick(scaleNames, project.scale)} · {pick(modeNames, project.mode)}</span><h3>{project.title}</h3><div><strong>{project.completion}%</strong><small>{fmt(shell.episodeUnit, { count: project.episodeCount })}</small></div><Bar value={project.completion} tone="neutral" /></div>
-        <div className="scene-side-section"><div className="scene-section-title"><h3>{fmt(shell.studio.episodeTitle, { no: focusEpisode.index, title: focusEpisode.title })}</h3><span>{shell.studio.stagesTag}</span></div>
-          <div className="scene-stage-grid" aria-label={shell.studio.stagesAria}>{EPISODE_STAGES.map((stage) => {
-            const work = focusEpisode.stages[stage]
-            return <div key={stage}><span>{pick(episodeStageShortNames, stage)}</span><strong>{work.percent}%</strong><i><b style={{ width: `${work.percent}%` }} /></i></div>
-          })}</div>
-          <div className="episode-quick-switch" role="group" aria-label={shell.studio.episodePickerAria}>{project.episodes.map((episode) => <button key={episode.index} className={episode.index === focusEpisode.index ? 'is-active' : ''} aria-pressed={episode.index === focusEpisode.index} onClick={() => onSelectEpisode(episode.index)}>{fmt(shell.studio.episodeChip, { no: episode.index })}</button>)}</div>
-        </div>
-        <div className="scene-common-work"><div><span>{panels.commonWork.kicker}</span><strong>{fmt(shell.studio.commonValue, { done: project.commonWork.done, total: project.commonWork.total })}</strong></div><Bar value={project.commonWork.percent} tone="neutral" /></div>
-      </>
-    })() : <div className="scene-side-section"><p className="proto-inline-note">{shell.studio.empty}</p><button className="button primary" onClick={() => onAction(sceneActions.market[0])}>{shell.studio.emptyAction}</button></div>)}
-
-    {scene === 'meeting' && <>
-      <div className={`meeting-agenda-card${receipt.event ? ' is-active' : ''}`}><span className="agenda-state">{receipt.event ? `${fmt(shell.meeting.agendaPending, { count: data.pendingEvents.length })} · ${receipt.event.deadlineWeek === null ? shell.meeting.agendaNoDeadline : fmt(shell.meeting.agendaDeadline, { week: receipt.event.deadlineWeek })}` : shell.meeting.agendaCalm}</span><h3>{receipt.event?.title ?? shell.meeting.agendaReady}</h3><p>{receipt.event?.description ?? shell.meeting.agendaBody}</p><button className="button secondary" onClick={() => onAction(sceneActions.meeting[receipt.event ? 1 : 2])}>{receipt.event ? shell.meeting.openFile : shell.meeting.openReceipt}</button></div>
-      <div className="scene-side-section"><div className="scene-section-title"><h3>{shell.meeting.structureTitle}</h3><span>{shell.side.readonly}</span></div>
-        <ul className="meeting-structure">{shell.meeting.structure.map((title, index) => <li key={title}><span>{String(index + 1).padStart(2, '0')}</span><div><strong>{title}</strong><small>{shell.meeting.structureNotes[index]}</small></div></li>)}</ul>
-      </div>
-      <p className="scene-boundary-note">{shell.meeting.boundary}</p>
-    </>}
-
-    {scene === 'market' && <>
-      <CashCard data={data} label={shell.cashCard.afterSettle} />
-      <div className="scene-side-section"><div className="scene-section-title"><h3>{shell.market.listTitle}</h3><span>{fmt(shell.market.offersCount, { count: data.marketOffers.length })}</span></div>
-        <div className="market-offer-list">{data.marketOffers.slice(0, 3).map((offer) => <button key={offer.id} onClick={() => onAction({ action: 'market', label: '', description: '', icon: Bell, offerId: offer.id })}><span><strong>{offer.title}</strong><small>{fmt(shell.market.offerMeta, { scale: pick(scaleNames, offer.scale), heat: pick(heatNames, offer.heat) })}</small></span><b>{amount(offer.budget)}</b></button>)}</div>
-      </div>
-      <dl className="scene-quick-stats market-stats"><div><dt>{shell.market.stats.delivered}</dt><dd>{fmt(shell.market.unitWorks, { count: data.history.length })}</dd></div><div><dt>{shell.market.stats.producing}</dt><dd>{fmt(shell.market.unitWorks, { count: data.projects.length })}</dd></div><div><dt>{shell.market.stats.partners}</dt><dd>{fmt(shell.market.unitPairs, { count: data.relationships.length })}</dd></div></dl>
-    </>}
-  </aside>
+function cardTitle(card: Card): string {
+  if (card.kind === 'detail') {
+    if ('staffId' in card) return shell.nav.detailTitles.staff
+    if ('offerId' in card) return shell.nav.detailTitles.offer
+    return shell.nav.detailTitles.workRecord
+  }
+  return workspaceLabels[card.panel]
 }
 
 function PanelLikeStatus({ busy, error }: { busy: boolean; error: string | null }) {
@@ -157,69 +93,143 @@ function PanelLikeStatus({ busy, error }: { busy: boolean; error: string | null 
 
 export default function PrototypeApp() {
   const { state, data, busy, error, notice, execute, clearError, dismissNotice } = useV4Game()
-  const [scene, setScene] = useState<MainScene>('office')
-  const [panel, setPanel] = useState<PanelName | null>(null)
+  const [stack, setStack] = useState<Card[]>([])
+  const [menuOpen, setMenuOpen] = useState(false)
   const [sceneProjectIds, setSceneProjectIds] = useState<Record<MainScene, string>>({ office: '', studio: '', meeting: '', market: '' })
   const [sceneEpisodes, setSceneEpisodes] = useState<Record<MainScene, number>>({ office: 1, studio: 1, meeting: 1, market: 1 })
   const [companySelection, setCompanySelection] = useState<CompanySelection>(null)
-  const [companyFocus, setCompanyFocus] = useState<CompanyFocus>('people')
-  const [workFocus, setWorkFocus] = useState<WorkFocus>('overview')
-  const [weekFocus, setWeekFocus] = useState<WeekFocus>('receipt')
   const [receiptWeek, setReceiptWeek] = useState(0)
   const [selectedOfferId, setSelectedOfferId] = useState('')
-  const [transactionExpanded, setTransactionExpanded] = useState(false)
+  const [dismissedEvents, setDismissedEvents] = useState<string[]>([])
+  const [activeEventId, setActiveEventId] = useState('')
+  const [assistantOpen, setAssistantOpen] = useState(false)
+  const [timeOpen, setTimeOpen] = useState(false)
+  const show = useWeekShow()
+  const [weekDiff, setWeekDiff] = useState({ cash: 0, reputation: 0, run: 0 })
+  const [slate, setSlate] = useState({ from: 1, to: 1 })
+  const [soundOn, setSoundOn] = useState(readSoundEnabled)
+  const [studioName, setStudioName] = useState<string | null>(readStudioName)
+  const [portraitHint, setPortraitHint] = useState(false)
   const drawerRef = useRef<HTMLElement>(null)
+  const portraitRef = useRef<HTMLElement>(null)
   const lastTriggerRef = useRef<HTMLElement | null>(null)
-  const project = data?.projects.find((item) => item.id === sceneProjectIds[scene]) ?? data?.projects[0]
-  const episodeIndex = project ? (project.episodes.some((episode) => episode.index === sceneEpisodes[scene]) ? sceneEpisodes[scene] : (project.episodes.find((episode) => episode.isFocus) ?? project.episodes[0]).index) : undefined
+  const scrollMemo = useRef<Record<string, number>>({})
+
+  /* 竖屏提示层：只建议不强制；关过一次后本次会话不再出现。 */
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia('(orientation: portrait) and (max-width: 900px)')
+    const sync = () => {
+      let dismissed = false
+      try { dismissed = sessionStorage.getItem('apc-orientation-hint') === '1' } catch { dismissed = false }
+      setPortraitHint(query.matches && !dismissed)
+    }
+    sync()
+    query.addEventListener?.('change', sync)
+    return () => query.removeEventListener?.('change', sync)
+  }, [])
+  const dismissPortrait = () => {
+    try { sessionStorage.setItem('apc-orientation-hint', '1') } catch { /* ignore */ }
+    setPortraitHint(false)
+  }
+
+  const top = stack.at(-1)
+  const panel: Workspace | null = top ? (top.kind === 'workspace' ? top.panel : baseWorkspace(top)) : null
+  const scrollKey = top ? (top.kind === 'workspace' ? `${top.panel}:${top.view}` : `detail:${top.kind}:${'staffId' in top ? top.staffId : 'offerId' in top ? top.offerId : top.workId}`) : ''
+
+  const rollDuration = show.reduceMotion ? 0 : show.active ? 450 : 380
+  const cashShown = useCountUp(data?.company.cash ?? 0, rollDuration, 300, show.skipToken)
+  const repShown = useCountUp(data?.company.reputation ?? 0, rollDuration, 300, show.skipToken)
+  const project = data?.projects.find((item) => item.id === sceneProjectIds.office) ?? data?.projects[0]
+  const episodeIndex = project ? (project.episodes.some((episode) => episode.index === sceneEpisodes.office) ? sceneEpisodes.office : (project.episodes.find((episode) => episode.isFocus) ?? project.episodes[0]).index) : undefined
   const receipt = data?.receipts.find((item) => item.week === receiptWeek) ?? data?.receipts.at(-1)
   const currentEvent = data?.pendingEvents[0]
   const currentReceipt = data?.receipts.find((item) => item.week === data.company.week) ?? data?.receipts.at(-1)
+  const unhandledCount = data?.pendingEvents.filter((item) => item.viewed).length ?? 0
 
-  const selectScene = (next: MainScene) => { setScene(next); setPanel(null) }
   const selectProject = (id: string) => {
     const next = data?.projects.find((item) => item.id === id)
     if (!next) return
-    setSceneProjectIds((current) => ({ ...current, [scene]: next.id }))
-    setSceneEpisodes((current) => ({ ...current, [scene]: (next.episodes.find((episode) => episode.isFocus) ?? next.episodes[0]).index }))
+    setSceneProjectIds((current) => ({ ...current, office: next.id }))
+    setSceneEpisodes((current) => ({ ...current, office: (next.episodes.find((episode) => episode.isFocus) ?? next.episodes[0]).index }))
   }
-  const selectEpisode = (index: number) => setSceneEpisodes((current) => ({ ...current, [scene]: index }))
-  const openProject = (id: string) => {
-    selectProject(id)
-    setWorkFocus('overview')
-    if (data?.projects.some((item) => item.id === id)) setPanel('work')
-    else { setScene('market'); setPanel('market') }
+
+  /* Open workspace (plan §9.3.1): same panel only switches the view.
+     mode='navigate' resets to a single card (bottom nav / corners / number keys);
+     mode='jump' keeps the source on the stack so Back returns to that card. */
+  const openWorkspace = (next: Workspace, nextView?: View, mode: 'navigate' | 'jump' = 'navigate') => {
+    setAssistantOpen(false)
+    setMenuOpen(false)
+    const view = nextView ?? defaultView(next)
+    const current = stack.at(-1)
+    if (current?.kind === 'workspace' && current.panel === next) {
+      setStack((cards) => cards.map((card, index) => index === cards.length - 1 && card.kind === 'workspace' ? { ...card, view } : card))
+    } else if (mode === 'jump') {
+      setStack((cards) => [...cards.filter((card) => card.kind === 'workspace' && card.panel === next ? false : true), { kind: 'workspace', panel: next, view }])
+    } else {
+      setStack([{ kind: 'workspace', panel: next, view }])
+    }
   }
-  const openWeek = (focus: WeekFocus = 'receipt') => { setWeekFocus(focus); setPanel('week') }
-  const handleAction = (option: SceneActionOption) => {
-    if (option.offerId) setSelectedOfferId(option.offerId)
-    if (option.action === 'company') setCompanyFocus((option.focus as CompanyFocus | undefined) ?? 'people')
-    if (option.action === 'work' && !project) { setScene('market'); setPanel('market'); return }
-    if (option.action === 'work') setWorkFocus((option.focus as WorkFocus | undefined) ?? 'overview')
-    if (option.action === 'week') setWeekFocus((option.focus as WeekFocus | undefined) ?? 'receipt')
-    setPanel(option.action)
+  const openProject = (id: string, view: View = 'overview', mode: 'navigate' | 'jump' = 'navigate') => { selectProject(id); openWorkspace('work', view, mode) }
+  const openWeek = (focus: WeekFocus = 'receipt') => openWorkspace('week', focus)
+  const openBusiness = (nextView: View = 'market', offerId?: string) => {
+    if (offerId) setSelectedOfferId(offerId)
+    openWorkspace('business', nextView)
   }
+  /* 压一张 3 级详情卡。 */
+  const pushDetail = (detail: Detail) => setStack((cards) => [...cards, { kind: 'detail', ...detail }] as Card[])
+  const openOfferDetail = (offerId: string, fromView: View = 'market') => pushDetail({ detail: 'offer', offerId, fromView })
+  const openWorkRecord = (workId: string, fromView: View = 'archive') => pushDetail({ detail: 'workRecord', workId, fromView })
+  const openProfile = (staffId: string, from: 'scene' | 'roster' = 'roster') => pushDetail({ detail: 'staff', staffId, from })
+
+  /* 返回：一步（方案 §9.3）。3 级 → 2 级并恢复来源视图；2 级 → 主屏。 */
+  const back = () => setStack((cards) => {
+    const current = cards.at(-1)
+    if (!current) return cards
+    const rest = cards.slice(0, -1)
+    if (current.kind === 'detail' && 'fromView' in current) {
+      let lastWorkspace = -1
+      for (let i = rest.length - 1; i >= 0; i -= 1) {
+        if (rest[i].kind === 'workspace') { lastWorkspace = i; break }
+      }
+      if (lastWorkspace >= 0) {
+        return rest.map((card, index) => index === lastWorkspace && card.kind === 'workspace' ? { ...card, view: current.fromView } : card)
+      }
+    }
+    return rest
+  })
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (panel !== null || event.altKey || event.ctrlKey || event.metaKey) return
+      if (stack.length > 0 || menuOpen || assistantOpen || event.altKey || event.ctrlKey || event.metaKey) return
       const target = event.target
       if (target instanceof HTMLElement && target.closest('input, select, textarea, [contenteditable="true"]')) return
       const index = Number(event.key) - 1
-      if (index >= 0 && index < sceneOrder.length) { event.preventDefault(); setScene(sceneOrder[index]); setPanel(null) }
+      if (index >= 0 && index < workspaceOrder.length) { event.preventDefault(); openWorkspace(workspaceOrder[index]) }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [panel])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stack.length, menuOpen, assistantOpen])
 
+  /* 卡片层焦点陷阱 + Esc。Esc 只退一步（方案 §9.3）。关闭时恢复滚动位置。 */
   useEffect(() => {
-    if (panel === null) return
+    if (stack.length === 0 && !menuOpen && !assistantOpen && !portraitHint) return
+    if (drawerRef.current && scrollKey) drawerRef.current.scrollTop = scrollMemo.current[scrollKey] ?? 0
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); setPanel(null); return }
-      if (event.key !== 'Tab' || drawerRef.current === null) return
-      const focusable = [...drawerRef.current.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')].filter((element) => element.getClientRects().length > 0)
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        if (portraitHint) dismissPortrait()
+        else if (menuOpen) setMenuOpen(false)
+        else if (assistantOpen) setAssistantOpen(false)
+        else back()
+        return
+      }
+      const activeDrawer = portraitHint ? portraitRef.current : drawerRef.current
+      if (event.key !== 'Tab' || activeDrawer === null) return
+      const focusable = [...activeDrawer.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')].filter((element) => element.getClientRects().length > 0)
       if (focusable.length === 0) return
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
@@ -230,70 +240,242 @@ export default function PrototypeApp() {
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = previousOverflow
+      if (drawerRef.current && scrollKey) scrollMemo.current[scrollKey] = drawerRef.current.scrollTop
       lastTriggerRef.current?.focus()
     }
-  }, [panel])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stack.length, menuOpen, assistantOpen, portraitHint, scrollKey])
+
+  /* 记住触发展开卡片前的按钮，关闭后把焦点还回去。 */
+  useEffect(() => {
+    const capture = (event: MouseEvent) => {
+      if (stack.length === 0 && !menuOpen && !assistantOpen && event.target instanceof Element) {
+        const trigger = event.target.closest<HTMLElement>('button')
+        if (trigger) lastTriggerRef.current = trigger
+      }
+    }
+    document.addEventListener('click', capture, true)
+    return () => document.removeEventListener('click', capture, true)
+  }, [stack.length, menuOpen, assistantOpen])
 
   if (!data || !state || !receipt || !currentReceipt) return <div className="proto-root"><main className="prototype-main"><section className="proto-screen"><PanelLikeStatus busy={busy} error={error} /></section></main></div>
 
-  return <div className="proto-root prototype-shell" onClickCapture={(event) => {
-    if (panel !== null || !(event.target instanceof Element)) return
-    const trigger = event.target.closest<HTMLElement>('button')
-    if (trigger !== null) lastTriggerRef.current = trigger
-  }}>
-    <header className="prototype-header">
-      <div className="prototype-brand-row">
-        <div className="prototype-brand"><p className="eyebrow">{shell.brandKicker}</p><h1>{data.company.name}<span className="title-period">。</span></h1></div>
-        <div className="prototype-company-stats" aria-label={shell.statsAria}>
-          <button onClick={() => openWeek('receipt')} aria-label={shell.stats.week.aria}><span>{shell.stats.week.label}</span><strong>{data.company.week}<small> / {data.company.totalWeeks}</small></strong></button>
-          <button onClick={() => setPanel('finance')} aria-label={shell.stats.cash.aria}><span>{shell.stats.cash.label}</span><strong>{amount(data.company.cash)}</strong></button>
-          <button onClick={() => { setCompanyFocus('company'); setPanel('company') }} aria-label={shell.stats.reputation.aria}><span>{shell.stats.reputation.label}</span><strong>{data.company.reputation}</strong></button>
-          <button onClick={() => selectScene('studio')} aria-label={shell.stats.producing.aria}><span>{shell.stats.producing.label}</span><strong>{data.projects.length}<small>{shell.stats.producing.unit}</small></strong></button>
-          <button onClick={() => { setWeekFocus('decisions'); setPanel('week') }} aria-label={shell.stats.pending.aria}><span>{shell.stats.pending.label}</span><strong>{data.pendingEvents.length}<small>{shell.stats.pending.unit}</small></strong></button>
-          <button onClick={() => openWeek(currentReceipt.state === 'settlement_rejected' ? 'receipt' : 'next')} aria-label={shell.stats.state.aria}><span>{shell.stats.state.label}</span><strong>{state.company.status === 'running' ? (currentReceipt.state === 'settlement_rejected' ? pick(weekStateNames, 'settlement_rejected') : pick(companyStatusNames, 'running')) : pick(companyStatusNames, state.company.status)}</strong></button>
-        </div>
-      </div>
-      <nav className="scene-nav" aria-label={shell.navAria}>{sceneOrder.map((item, index) => {
-        const Icon = sceneIcons[item]
-        return <button key={item} className={scene === item ? 'is-active' : ''} onClick={() => selectScene(item)} aria-current={scene === item ? 'page' : undefined}>
-          <span className="scene-nav-index">0{index + 1}</span><Icon size={18} aria-hidden="true" /><span>{scenes[item].title}</span>{item === 'meeting' && currentEvent && <i className="nav-alert">{data.pendingEvents.length}</i>}
-        </button>
-      })}</nav>
-    </header>
+  const dialogEvent = (activeEventId ? data.pendingEvents.find((item) => item.id === activeEventId) : undefined)
+    ?? data.pendingEvents.find((item) => !item.viewed && !dismissedEvents.includes(item.id))
+  const handleAssistantAction = (action: AssistantAction) => {
+    if (action.kind === 'advance') {
+      const before = { cash: state.finance.balance, reputation: state.company.reputation, week: state.company.week }
+      setSlate({ from: before.week, to: before.week + 1 })
+      show.play(880)
+      playSlate(soundVolume(soundOn))
+      void execute(() => advanceWeekV4(state), ({ state: next }) => {
+        const cashDelta = next.finance.balance - before.cash
+        setWeekDiff((current) => ({ cash: cashDelta, reputation: next.company.reputation - before.reputation, run: current.run + 1 }))
+        window.setTimeout(() => playCash(soundVolume(soundOn), cashDelta > 0), 300)
+      }).then((ok) => { if (!ok) show.skip() })
+      return
+    }
+    if (action.kind === 'view') {
+      const event = data.pendingEvents[0]
+      if (event?.projectId) void execute(() => viewEventV4(state, event.projectId!, event.id))
+      return
+    }
+    if (action.kind === 'open') {
+      const pending = data.pendingEvents[0]
+      if (pending) setDismissedEvents((current) => current.filter((id) => id !== pending.id))
+      return
+    }
+    if (action.kind === 'week') { openWeek(action.focus); return }
+    if (action.kind === 'profile') { openProfile(action.staffId, 'scene'); return }
+    openBusiness('market')
+  }
+  const openEvent = (event: EventCard) => { setActiveEventId(event.id); setAssistantOpen(false) }
+  const closeEvent = () => {
+    if (dialogEvent) setDismissedEvents((current) => current.includes(dialogEvent.id) ? current : [...current, dialogEvent.id])
+    setActiveEventId('')
+  }
 
+  /* 跨分支直达 ③：企划详情立项成功 → 新片排班（0-2-1）。 */
+  const startFromDetail = (offerId: string) => {
+    const offer = data.marketOffers.find((item) => item.id === offerId)
+    const mode = offer?.allowedModes[0] ?? 'contract'
+    void execute(() => startWorkV4(state, offerId, mode, 0, []), ({ state: next }) => {
+      const known = new Set(data.projects.map((item) => item.id))
+      const fresh = next.works.find((work) => !known.has(work.id)) ?? next.works[0]
+      if (fresh) selectProject(fresh.id)
+      openWorkspace('work', 'overview', 'jump')
+    })
+  }
+
+  const goHome = () => { setMenuOpen(false); setStack([]); window.location.href = window.location.pathname }
+  const handleStudioName = (name: string) => { const saved = writeStudioName(name); if (saved) setStudioName(saved) }
+  const studioLabel = studioName ?? data.company.name
+
+  const hasCard = stack.length > 0 || menuOpen || portraitHint
+  return <div className={`proto-root prototype-shell${hasCard ? ' has-card' : ''}`}>
     <main className="prototype-main">
-      <div className="scene-intro"><div><p className="eyebrow">{fmt(shell.sceneKicker, { scene: scenes[scene].title, no: sceneOrder.indexOf(scene) + 1 })}</p><h2>{scenes[scene].title}</h2></div><p>{scenes[scene].description}</p><span className="keyboard-hint"><kbd>1</kbd>—<kbd>4</kbd> {shell.navHint}</span></div>
-      <div className="scene-layout">
-        <SceneSidebar scene={scene} data={data} project={project} episodeIndex={episodeIndex} receipt={receipt} onSelectProject={selectProject} onSelectEpisode={selectEpisode} onAction={handleAction} />
-        <div className="scene-frame" role="region" aria-label={fmt(shell.frameAria, { scene: scenes[scene].title })}><AssetScene scene={scene} week={data.company.week} project={project} /></div>
+      <div className="scene-stage" role="region" aria-label={fmt(shell.frameAria, { scene: scenes.office.title })}>
+        <div className="scene-frame">
+          {/* Top bar: brand / cash and reputation / workspace nav / week and advance share one base. */}
+          <div className="scene-topbar" aria-label={shell.topbar.aria}>
+            <div className="topbar-brand" aria-label={fmt(shell.topbar.brandAria, { org: shell.orgForm })}>
+              <span>{shell.brandKicker}</span>
+              <strong>{studioLabel}</strong>
+            </div>
+            <div className="topbar-stats">
+              <button className="hud-stat" aria-label={shell.stats.cash.aria} onClick={() => openWorkspace('week', 'finance')}>
+                <PixelIcon name="money" size={16} />
+                <span>{shell.stats.cash.label}</span>
+                <strong><Ticker value={data.company.cash}>{amount(Math.round(cashShown))}</Ticker><DeltaFloat value={weekDiff.cash} kind="cash" run={weekDiff.run} /></strong>
+              </button>
+              <button className="hud-stat" aria-label={shell.stats.reputation.aria} onClick={() => openWorkspace('company', 'people')}>
+                <PixelIcon name="star" size={16} />
+                <span>{shell.stats.reputation.label}</span>
+                <strong><Ticker value={data.company.reputation}>{Math.round(repShown)}</Ticker><DeltaFloat value={weekDiff.reputation} kind="reputation" run={weekDiff.run} /></strong>
+              </button>
+            </div>
+            <nav className="scene-nav" aria-label={shell.navAria}>{workspaceOrder.map((item) => {
+              return <button key={item} className={panel === item && top?.kind === 'workspace' ? 'is-active' : ''} onClick={() => openWorkspace(item)} aria-current={panel === item && top?.kind === 'workspace' ? 'page' : undefined}>
+                <PixelIcon name={workspaceIcons[item]} size={16} /><span>{workspaceLabels[item]}</span>{item === 'week' && currentEvent && <i className="nav-alert">{data.pendingEvents.length}</i>}
+              </button>
+            })}</nav>
+            <div className="topbar-week">
+              <button className="hud-stat hud-time" aria-label={shell.stats.week.aria} aria-expanded={timeOpen} onClick={() => setTimeOpen((current) => !current)}>
+                <PixelIcon name="week" size={16} />
+                <span>{shell.stats.week.label}</span>
+                <strong>{data.company.week}<small> / {data.company.totalWeeks}</small></strong>
+              </button>
+              {timeOpen && <div className="hud-time-pop" role="group" aria-label={shell.weekShow.nextWeekAria}>
+                <p>{fmt(shell.weekShow.nextWeekFrom, { week: data.company.week })}</p>
+                <button className="button primary" disabled={busy || data.pendingEvents.some((item) => !item.viewed)} onClick={() => { setTimeOpen(false); handleAssistantAction({ kind: 'advance' }) }}>{shell.weekShow.nextWeekButton}</button>
+              </div>}
+              {timeOpen && <div className="hud-time-layer" onClick={() => setTimeOpen(false)} />}
+            </div>
+          </div>
+
+          <AssetScene scene="office" week={data.company.week} staff={data.staff} project={project} />
+
+          {/* Named left/right slots: reserve space only; future features mount by data-slot. */}
+          <div className="scene-slot scene-slot-left" data-slot="left" aria-hidden="true" />
+          <div className="scene-slot scene-slot-right" data-slot="right" aria-hidden="true" />
+
+          {/* Card layer: only one at a time. Panels/events/menu have a backdrop; assistant/guide do not. */}
+        {stack.length > 0 && <div className="drawer-layer">
+          <div className="drawer-backdrop" onClick={back} aria-hidden="true" />
+          <aside className="drawer-panel" role="dialog" aria-modal="true" aria-label={top ? cardTitle(top) : ''} ref={drawerRef}>
+            {/* Breadcrumbs belong to the card, not the frame top bar. */}
+            <div className="card-crumbs" aria-label={shell.nav.to}>
+              {stack.map((card, index) => {
+                const isLast = index === stack.length - 1
+                const label = card.kind === 'detail'
+                  ? ('staffId' in card ? cardTitle(card) : 'offerId' in card ? data.marketOffers.find((o) => o.id === card.offerId)?.title ?? cardTitle(card) : data.history.find((w) => w.id === card.workId)?.title ?? cardTitle(card))
+                  : workspaceLabels[card.panel]
+                return <button key={index} className={isLast ? 'is-current' : ''} disabled={isLast} onClick={back} aria-current={isLast ? 'page' : undefined}>{index > 0 && <span aria-hidden="true">/</span>}{label}</button>
+              })}
+            </div>
+            <header className="drawer-header">
+              <div><p className="eyebrow">{top && 'staffId' in top ? shell.nav.threeLevels : shell.nav.home} · {top ? cardTitle(top) : ''}</p><h2>{top ? cardTitle(top) : ''}</h2></div>
+              <button className="drawer-close" onClick={back} aria-label={shell.drawer.close} autoFocus><PixelIcon name="close" size={16} /></button>
+            </header>
+            {top?.kind === 'workspace' && <div className="drawer-views" role="group" aria-label={shell.workspace.switchView}>
+              {viewsOf(top.panel).map((item) => <button key={item.key} className={top.view === item.key ? 'is-active' : ''} aria-pressed={top.view === item.key} onClick={() => setStack((cards) => cards.map((card, index) => index === cards.length - 1 && card.kind === 'workspace' ? { ...card, view: item.key } : card))}>{item.label}</button>)}
+            </div>}
+            <div className="drawer-content">
+              {(error || notice) && <div className={`proto-toast ${error ? 'is-error' : 'is-note'}`} role={error ? 'alert' : 'status'}><span>{error ? rejectReason(error) : notice}</span><button className="link-button" onClick={error ? clearError : dismissNotice}>{ui.closeTip}</button></div>}
+
+              {top?.kind === 'workspace' && top.panel === 'company' && <CompanyOverview data={data} state={state} busy={busy} execute={execute} onOpen={openProject} onOpenProfile={(id) => openProfile(id, 'roster')} selection={companySelection} onSelect={setCompanySelection} focus={(top.view === 'facilities' ? 'facilities' : 'people') as CompanyFocus} onNavigate={() => openWorkspace('work', 'overview')} />}
+              {top?.kind === 'workspace' && top.panel === 'work' && top.view === 'archive' && <MarketArchive data={data} onOpenRecord={(id) => openWorkRecord(id, 'archive')} />}
+              {top?.kind === 'workspace' && top.panel === 'work' && top.view !== 'archive' && project && <WorkDetail project={project} data={data} state={state} busy={busy} execute={execute} onBack={back} focus={top.view as WorkFocus} episodeIndex={episodeIndex!} onEpisodeChange={(index) => setSceneEpisodes((current) => ({ ...current, office: index }))} />}
+              {top?.kind === 'workspace' && top.panel === 'work' && top.view !== 'archive' && !project && <div className="proto-empty">
+                <span className="staff-block"><PixelIcon name="work" size={32} /></span>
+                <p>{shell.studio.empty}</p>
+                <button className="button primary" onClick={() => openBusiness()}><PixelIcon name="next" size={16} />{shell.studio.emptyAction}</button>
+              </div>}
+              {top?.kind === 'workspace' && top.panel === 'week' && top.view === 'finance' && <FinanceArchive data={data} />}
+              {top?.kind === 'workspace' && top.panel === 'week' && top.view !== 'finance' && <WeeklyOperations data={data} state={state} busy={busy} error={error} execute={execute} onAdvance={() => handleAssistantAction({ kind: 'advance' })} initialWeek={receipt.week} onWeekChange={setReceiptWeek} onOpenProject={(id) => openProject(id, 'pipeline', 'jump')} focus={top.view as WeekFocus} />}
+              {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'release' && <ReleaseStatus data={data} onOpen={openProject} />}
+              {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'partners' && <PartnersView data={data} />}
+              {top?.kind === 'workspace' && top.panel === 'business' && top.view !== 'release' && top.view !== 'partners' && <MarketOffers data={data} state={state} busy={busy} execute={execute} selectedId={selectedOfferId || data.marketOffers[0]?.id || ''} onSelect={setSelectedOfferId} onOpenDetail={(id) => openOfferDetail(id, 'market')} />}
+
+              {top?.kind === 'detail' && 'staffId' in top && data.staff.find((person) => person.id === top.staffId) && <StaffProfile staff={data.staff.find((person) => person.id === top.staffId)!} data={data} allocation={data.allocations.find((item) => item.staffId === top.staffId)} backLabel={top.from === 'scene' ? shell.staffProfile.backToScene : shell.staffProfile.back} onBack={back} />}
+              {top?.kind === 'detail' && 'offerId' in top && data.marketOffers.find((offer) => offer.id === top.offerId) && <OfferDetail offer={data.marketOffers.find((offer) => offer.id === top.offerId)!} busy={busy} onStarted={() => startFromDetail(top.offerId)} />}
+              {top?.kind === 'detail' && 'workId' in top && data.history.find((work) => work.id === top.workId) && <WorkRecordDetail work={data.history.find((work) => work.id === top.workId)!} />}
+
+              {/* Cross-branch jump: understaffed -> hiring. Shown at the bottom of the work card. */}
+              {top?.kind === 'workspace' && top.panel === 'work' && (project?.conflicts.length ?? 0) > 0 && <div className="cross-link">
+                <button className="text-button" onClick={() => openWorkspace('company', 'people', 'jump')}><PixelIcon name="back" size={16} />{shell.nav.crossLinks.hiring}</button>
+              </div>}
+            </div>
+          </aside>
+        </div>}
+
+        {/* Menu card (B3-1): same shell as panels, never stacked. */}
+        {menuOpen && <div className="drawer-layer">
+          <div className="drawer-backdrop" onClick={() => setMenuOpen(false)} aria-hidden="true" />
+          <aside className="drawer-panel drawer-menu" role="dialog" aria-modal="true" aria-label={shell.menu.title} ref={drawerRef}>
+            <header className="drawer-header"><div><p className="eyebrow">{shell.nav.home}</p><h2>{shell.menu.title}</h2></div><button className="drawer-close" onClick={() => setMenuOpen(false)} aria-label={shell.menu.close} autoFocus><PixelIcon name="close" size={16} /></button></header>
+            <div className="drawer-content">
+              <MenuSettings soundOn={soundOn} onToggleSound={() => { const next = !soundOn; setSoundOn(next); writeSoundEnabled(next) }} onHome={goHome} version={shell.menu.about.value} />
+            </div>
+          </aside>
+        </div>}
+
+        {assistantOpen && <div className="drawer-layer">
+          <div className="drawer-backdrop" onClick={() => setAssistantOpen(false)} aria-hidden="true" />
+          <aside className="drawer-panel drawer-assistant" role="dialog" aria-modal="true" aria-label={shell.assistant.page.title} ref={drawerRef}>
+            <AssistantPage data={data} studioName={studioLabel} onOpenEvent={openEvent} onOpenWeek={() => { setAssistantOpen(false); openWeek('receipt') }} onClose={() => setAssistantOpen(false)} />
+          </aside>
+        </div>}
+
+        <Assistant data={data} state={state} canShow={stack.length === 0 && !assistantOpen && !menuOpen && dialogEvent === undefined && !show.active} named={studioName !== null} onName={handleStudioName} onAction={handleAssistantAction} />
       </div>
-      <section className="transaction-bar" aria-label={shell.transaction.aria}>
-        <div className="transaction-title"><p className="eyebrow">{shell.transaction.kicker}</p><div><h3>{shell.transaction.title}</h3><span className={`transaction-state state-${receipt.state}`}>{pick(weekStateNames, receipt.state)}</span></div></div>
-        <div className="transaction-weeks" role="group" aria-label={shell.transaction.weeksAria}>{data.receipts.map((item) => <button key={item.week} className={item.week === receipt.week ? 'is-active' : ''} onClick={() => { setReceiptWeek(item.week); setTransactionExpanded(false) }} aria-label={item.event ? fmt(shell.transaction.weekAriaWithEvent, { week: item.week }) : fmt(shell.transaction.weekAria, { week: item.week })} aria-pressed={item.week === receipt.week}>{fmt(shell.transaction.weekChip, { week: item.week })}{item.event && <i />}</button>)}</div>
-        <p className="transaction-summary">{currentEvent ? fmt(shell.transaction.summaryEvent, { title: currentEvent.title, state: currentEvent.viewed ? shell.transaction.summaryStates.viewed : shell.transaction.summaryStates.unviewed }) : receipt.nextFocus[0]}</p>
-        <button className="button secondary transaction-toggle" aria-expanded={transactionExpanded} aria-controls="weekly-receipt-preview" onClick={() => setTransactionExpanded((current) => !current)}>{transactionExpanded ? notices.transaction.toggleClose : notices.transaction.toggleOpen}<ArrowUpRight size={16} aria-hidden="true" /></button>
-        {transactionExpanded && <div id="weekly-receipt-preview" className="transaction-detail"><WeeklyReceiptPreview receipt={receipt} onOpen={() => openWeek('receipt')} /></div>}
-      </section>
+
+      {/* Bottom row: assistant / projects / menu. Projects shrink first, then scroll. */}
+      <div className="scene-bottom">
+        <button className="hud-stat hud-assistant" aria-label={shell.assistant.aria} aria-expanded={assistantOpen} onClick={() => { setAssistantOpen(true); setMenuOpen(false); setStack([]) }}>
+          {unhandledCount > 0 && <i className="hud-assistant-badge">{unhandledCount > 9 ? shell.assistant.page.badgeMore : unhandledCount}</i>}
+          <PixelIcon name="note" size={16} />
+          <span>{shell.assistant.page.title}</span>
+        </button>
+        {data.projects.length > 0 && <div className="hud-projects" aria-label={shell.stats.producing.aria} style={{ '--project-count': data.projects.length } as CSSProperties}>
+          {data.projects.map((item) => <button key={item.id} className="hud-project" onClick={() => openProject(item.id)}>
+            <PixelIcon name="work" size={16} />
+            <strong>{item.title}</strong>
+            <span>{item.completion}%</span>
+          </button>)}
+        </div>}
+        <button className="hud-menu" aria-label={shell.menu.open} aria-expanded={menuOpen} onClick={() => { setMenuOpen((current) => !current); setAssistantOpen(false); setStack([]) }}><PixelIcon name="menu" size={16} /></button>
+      </div>
+      </div>
     </main>
 
-    <footer className="prototype-footer"><p>{shell.footer.note}</p><span>{project ? fmt(shell.footer.working, { done: project.work.done, total: project.work.total }) : shell.footer.idle}{busy ? shell.footer.busy : ''}</span></footer>
+    {dialogEvent && !show.active && <EventDialog
+      event={dialogEvent}
+      projectTitle={data.projects.find((item) => item.id === dialogEvent.projectId)?.title ?? ui.unknown}
+      busy={busy}
+      onClose={closeEvent}
+      onView={() => { if (dialogEvent.projectId) void execute(() => viewEventV4(state, dialogEvent.projectId!, dialogEvent.id)) }}
+      onResolve={(optionId) => { if (dialogEvent.projectId) void execute(() => resolveEventV4(state, dialogEvent.projectId!, dialogEvent.id, optionId)) }}
+    />}
 
-    {panel !== null && <div className="drawer-layer">
-      <div className="drawer-backdrop" onClick={() => setPanel(null)} aria-hidden="true" />
-      <aside className="drawer-panel" role="dialog" aria-modal="true" aria-label={shell.panels[panel]} ref={drawerRef}>
-        <header className="drawer-header"><div><p className="eyebrow">{fmt(shell.drawer.kicker, { scene: scenes[scene].title })}</p><h2>{shell.panels[panel]}</h2></div><button className="drawer-close" onClick={() => setPanel(null)} aria-label={shell.drawer.close} autoFocus><X size={20} aria-hidden="true" /></button></header>
-        <div className="drawer-content">
-          {(error || notice) && <div className={error ? 'disabled-reason' : 'proto-inline-note'} role={error ? 'alert' : 'status'}><span>{error ? rejectReason(error) : notice}</span><button className="link-button" onClick={error ? clearError : dismissNotice}>{ui.closeTip}</button></div>}
-          {panel === 'company' && <CompanyOverview data={data} state={state} busy={busy} execute={execute} onOpen={openProject} selection={companySelection} onSelect={setCompanySelection} focus={companyFocus} onNavigate={selectScene} />}
-          {panel === 'work' && project && <WorkDetail project={project} data={data} state={state} busy={busy} execute={execute} onBack={() => setPanel(null)} focus={workFocus} episodeIndex={episodeIndex!} onEpisodeChange={selectEpisode} />}
-          {panel === 'week' && <WeeklyOperations data={data} state={state} busy={busy} error={error} execute={execute} initialWeek={receipt.week} onWeekChange={setReceiptWeek} onOpenProject={openProject} focus={weekFocus} />}
-          {panel === 'finance' && <FinanceArchive data={data} />}
-          {panel === 'market' && <MarketOffers data={data} state={state} busy={busy} execute={execute} selectedId={selectedOfferId || data.marketOffers[0]?.id || ''} onSelect={setSelectedOfferId} />}
-          {panel === 'release' && <ReleaseStatus data={data} onOpen={openProject} />}
-          {panel === 'archive' && <MarketArchive data={data} />}
-          {panel === 'performance' && <MarketPerformance data={data} />}
-        </div>
+    {portraitHint && <div className="drawer-layer portrait-layer">
+      <div className="drawer-backdrop" onClick={dismissPortrait} aria-hidden="true" />
+      <aside className="drawer-panel drawer-portrait" role="dialog" aria-modal="true" aria-label={shell.orientation.aria} ref={portraitRef}>
+        <p className="eyebrow">{shell.nav.home}</p>
+        <h2>{shell.orientation.title}</h2>
+        <p>{shell.orientation.body}</p>
+        <button className="button primary" onClick={dismissPortrait} autoFocus>{shell.orientation.stay}</button>
       </aside>
     </div>}
+
+    <WeekSlate active={show.active} from={slate.from} to={slate.to} />
+    <WeekShowSkipLayer active={show.active} onSkip={show.skip} />
   </div>
+}
+
+/* 3 级详情归属的工作区：员工档案→公司，企划详情→业务，作品档案→作品。 */
+function baseWorkspace(detail: Detail): Workspace {
+  if ('staffId' in detail) return 'company'
+  if ('offerId' in detail) return 'business'
+  return 'work'
 }

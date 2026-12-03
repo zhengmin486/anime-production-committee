@@ -1,15 +1,24 @@
 
 import { fmt, panels, percent as pct, shell, ui } from '../copy'
-import type { Project } from './model'
+import { PlaceholderOfficeBackdrop, PlaceholderOfficeForeground } from './PlaceholderScene'
+import { OfficeCast } from './OfficeCast'
+import type { Project, Staff } from './model'
 
 export type MainScene = 'office' | 'studio' | 'meeting' | 'market'
 export type SceneAction = 'company' | 'work' | 'week' | 'finance' | 'market' | 'release' | 'archive' | 'performance'
 
 const ANTEA = '/assets/pixel/office/antea-furniture-office-equipment/Office-Furniture-Pixel-Art/Office-Furniture-Pixel-Art'
 
-function OfficeScene() {
+function OfficeScene({ staff }: { staff: Staff[] }) {
+  // 场景位现在是「临时场景」：按 120 画布 px 人高铺的纯色块办公室，不是空白板。
+  // 三层顺序是 底板 → 小人 → 遮挡层；遮挡层单独一个同几何的 plate，
+  // 因为底板带 transform 自成层叠上下文，前景放在里面压不住小人。
+  // 正式素材回来时把这两层换成素材底板与素材前景即可，几何契约不变。
+  // 画面里不放任何按钮的口径不变：入口一律走画框四角（DECISION: 场景内不放可点对象）。
   return <div className="asset-scene scene-office">
-    <img className="scene-backdrop" src="/assets/pixel/office/2dpig/LargePixelOffice.png" alt={shell.stage.officeAlt} />
+    <div className="scene-plate"><PlaceholderOfficeBackdrop /></div>
+    <OfficeCast staff={staff} />
+    <div className="scene-plate scene-plate-front" aria-hidden="true"><PlaceholderOfficeForeground /></div>
   </div>
 }
 
@@ -81,8 +90,8 @@ function MarketScene() {
   </div>
 }
 
-export function AssetScene({ scene, week, project }: { scene: MainScene; week: number; project?: Project }) {
-  if (scene === 'office') return <OfficeScene />
+export function AssetScene({ scene, week, staff, project }: { scene: MainScene; week: number; staff: Staff[]; project?: Project }) {
+  if (scene === 'office') return <OfficeScene staff={staff} />
   if (scene === 'studio') return <StudioScene />
   if (scene === 'meeting') return <MeetingScene week={week} project={project} />
   return <MarketScene />

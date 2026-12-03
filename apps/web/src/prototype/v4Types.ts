@@ -1,4 +1,4 @@
-export type V4Ability = 'planning' | 'direction' | 'drawing' | 'animation' | 'management' | 'postproduction'
+export type V4Ability = 'planning' | 'direction' | 'original_art' | 'animation' | 'photography' | 'sound' | 'coordination'
 export type V4Dimension = 'story' | 'direction' | 'drawing' | 'animation' | 'art' | 'sound'
 export type V4Stage = 'content_design' | 'storyboard_key_animation' | 'animation' | 'art_visual' | 'photography_editing' | 'sound_delivery'
 export type V4Mode = 'contract' | 'committee'
@@ -314,9 +314,9 @@ export interface V4WorkActionResponse extends V4StateResponse { report?: Record<
 
 export const V4_METHODS = [
   'initialize_game', 'start_work', 'create_custom_offer', 'adopt_proposal', 'reject_proposal',
-  'assign_staff', 'scout', 'hire_core', 'hire_temporary', 'dismiss_staff', 'sign_outsourcing', 'set_work_plan', 'deliver_work', 'abort_work', 'buy_tv_service', 'request_extension',
+  'assign_staff', 'assign_dispatch', 'scout', 'hire_core', 'hire_temporary', 'dismiss_staff', 'sign_outsourcing', 'package_episode', 'set_work_plan', 'deliver_work', 'abort_work', 'buy_tv_service', 'request_extension',
   'advance_week', 'view_event', 'resolve_event', 'lock_offer', 'upgrade_facility_expansion', 'end_company', 'finalize_delivery', 'finalize_company',
-  'commercial_records', 'validate_state',
+  'commercial_records', 'preview_week', 'validate_state',
 ] as const
 export type V4Method = typeof V4_METHODS[number]
 

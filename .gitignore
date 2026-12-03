@@ -166,3 +166,7 @@ apps/web/public/wasm/*
 
 # Local agent workspace
 .workbuddy/
+
+# Python 字节码缓存（scripts/art 跑出来的，不入库）
+__pycache__/
+*.pyc

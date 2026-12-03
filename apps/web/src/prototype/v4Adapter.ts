@@ -242,6 +242,10 @@ export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [])
       fatigue: staff.fatigue, morale: staff.morale, weeklySalary: staff.weekly_salary, projectFee: staff.signing_fee,
       departureWarning: staff.departure_warning,
       statusNote: staff.last_participation ? participationNote(state, staff.last_participation.work_id, staff.last_participation.item_id, staff.last_participation.week) : narration.staffNoRecord,
+      experience: staff.experience, potential: staff.potential, revealedPotential: staff.revealed_potential,
+      talentType: staff.talent_type, signingFee: staff.signing_fee,
+      lastParticipation: staff.last_participation ? { workId: staff.last_participation.work_id, itemId: staff.last_participation.item_id, week: staff.last_participation.week } : null,
+      temporaryContract: staff.temporary_contract ? { workId: staff.temporary_contract.work_id, startWeek: staff.temporary_contract.start_week, endWeek: staff.temporary_contract.end_week } : null,
     })),
     allocations: state.staff.map((staff) => ({ staffId: staff.id, projectId: staff.assignment_work_id, previousProjectId: staff.last_participation?.work_id ?? null, focus: Object.entries(staff.abilities).sort((a, b) => b[1] - a[1])[0][0] as Ability })),
     suppliers: state.suppliers.map((supplier) => ({
