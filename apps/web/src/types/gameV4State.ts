@@ -388,6 +388,8 @@ export interface V4GameState {
 export interface V4CommandError {
   code: string
   message: string
+  // M0 §6 登记的可选键：仅 INSUFFICIENT_FUNDS 携带，表示还差多少现金（非负安全整数）。
+  gap?: number
 }
 
 export interface V4CommandResponse {
@@ -833,8 +835,11 @@ export const isV4GameState = (value: unknown): value is V4GameState => {
   return companyResultMatchesState(state.archive, state)
 }
 
-export const isV4CommandError = (value: unknown): value is V4CommandError => exactFields(value, ['code', 'message'])
-  && isText(value.code) && typeof value.message === 'string'
+const isV4CommandErrorGap = (value: Record<string, unknown>) => !Object.hasOwn(value, 'gap')
+  || (value.code === 'INSUFFICIENT_FUNDS' && integer(value.gap))
+
+export const isV4CommandError = (value: unknown): value is V4CommandError => exactFieldsWithOptional(value, ['code', 'message'], ['gap'])
+  && isText(value.code) && typeof value.message === 'string' && isV4CommandErrorGap(value)
 
 export const isV4CommandErrorResponse = (value: unknown): value is V4CommandErrorResponse => isRecord(value)
   && Object.keys(value).length === 1 && isV4CommandError(value.error)

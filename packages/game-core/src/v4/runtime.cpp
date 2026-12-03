@@ -97,13 +97,14 @@ constexpr int kTvMultiplierAgency = 1150;
 constexpr int kTvMultiplierPurchased = 1300;
 
 // DA §7.5 冻结的 15 个账本类目。流入类增现金，其余类目减现金；
+// #227 F-1 裁决后 `contract_refund` 归入流出（退款是还给合作方的现金）。
 // 未列出的类目（含 financing_in / loan_repayment / loan_interest 等未来机制）一律由 INV-17 拒绝。
 const std::set<std::string> kLedgerCategories{
     "contract_received", "contract_refund", "commercial_share_received", "success_reward_received",
     "investment_paid", "salary", "operations", "production", "temporary",
     "outsourcing", "events", "extension", "penalty", "development", "distribution"};
 const std::set<std::string> kInflowCategories{
-    "contract_received", "contract_refund", "commercial_share_received", "success_reward_received"};
+    "contract_received", "commercial_share_received", "success_reward_received"};
 
 bool tv_boost_window(const std::string& window) {
     return window == "domestic_streaming" || window == "merchandise" || window == "music" || window == kWindowBd;
@@ -4864,7 +4865,7 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
         }
     }
     const std::int64_t balance_after_settlement =
-        state.finance.balance + company_revenue + contract_refund - fixed_prelaunch_cost_paid - penalty;
+        state.finance.balance + company_revenue - contract_refund - fixed_prelaunch_cost_paid - penalty;
     if (balance_after_settlement < 0 && !aborted && !forced_terminal) {
         outcome.code = "INSUFFICIENT_FUNDS";
         outcome.message = "交付结算后现金余额将为负，已原子拒绝";
@@ -4940,10 +4941,12 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
         state.finance.balance += reward;
     }
     if (contract_refund > 0) {
+        // #227 F-1 裁决（方案②）：退款是还给合作方的现金，按负数出账，
+        // 使 Σ(该项目流水) 与 finance_summary.profit 使用同一净额口径；Archive 侧字段仍记非负金额。
         state.finance.entries.push_back(LedgerEntry{
             "w" + std::to_string(week) + ".refund." + work_id, week, work_id, "contract_refund",
-            contract_refund, std::nullopt, "abort refund for incomplete work"});
-        state.finance.balance += contract_refund;
+            -contract_refund, std::nullopt, "abort refund for incomplete work"});
+        state.finance.balance -= contract_refund;
     }
     if (fixed_prelaunch_cost_paid > 0) {
         state.finance.entries.push_back(LedgerEntry{
@@ -5200,7 +5203,7 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
                           {"penalty_paid", penalty},
                           {"penalty_waived", penalty_waived},
                           {"total_costs", total_costs},
-                          {"net_received", company_revenue + contract_refund - fixed_prelaunch_cost_paid - penalty},
+                          {"net_received", company_revenue - contract_refund - fixed_prelaunch_cost_paid - penalty},
                           {"channels", channel_report},
                           {"growth", {{"potential_revealed", delivery_growth}}}};
     if (m4_commercial) {

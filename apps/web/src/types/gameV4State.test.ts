@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { V4CompanyResult } from './gameV4'
 import { V4_RECRUIT_PROFESSIONS } from './gameV4'
-import { V4_FACILITY_EXPANSION_MAX_LEVEL, facilityExpansionLevel, isV4Company, isV4GameState, isV4Offer, isV4Staff, isV4WeekReport, type V4Committee, type V4GameState, type V4PersistedWorkItem, type V4PoolCandidate, type V4Project, type V4Staff, type V4WeekReport } from './gameV4State'
+import { V4_FACILITY_EXPANSION_MAX_LEVEL, facilityExpansionLevel, isV4CommandErrorResponse, isV4Company, isV4GameState, isV4Offer, isV4Staff, isV4WeekReport, type V4Committee, type V4GameState, type V4PersistedWorkItem, type V4PoolCandidate, type V4Project, type V4Staff, type V4WeekReport } from './gameV4State'
 
 const scores = () => ({ planning: 50, direction: 50, original_art: 50, animation: 50, photography: 50, sound: 50, coordination: 50 })
 const flags = () => ({ planning: false, direction: false, original_art: false, animation: false, photography: false, sound: false, coordination: false })
@@ -803,5 +803,25 @@ describe('v4 员工成长契约', () => {
     expect(isV4WeekReport({ ...report, staff: [{ ...report.staff[0], growth: { ...report.staff[0].growth, experience_gain: { unknown: 10 } } }] })).toBe(false)
     expect(isV4WeekReport({ ...report, staff: [{ ...report.staff[0], growth: { ...report.staff[0].growth, ability_gain: { planning: -1 } } }] })).toBe(false)
     expect(isV4WeekReport({ ...report, staff: [{ ...report.staff[0], growth: { ...report.staff[0].growth, potential_revealed: ['direction', 'direction'] } }] })).toBe(false)
+  })
+})
+
+describe('v4 命令错误体信封（#225 裁决）', () => {
+  it('接受 INSUFFICIENT_FUNDS 的已登记可选 gap', () => {
+    expect(isV4CommandErrorResponse({ error: { code: 'INSUFFICIENT_FUNDS', message: '现金不足以支付投资额', gap: 88000000 } })).toBe(true)
+    expect(isV4CommandErrorResponse({ error: { code: 'INSUFFICIENT_FUNDS', message: '现金不足以支付定金', gap: 0 } })).toBe(true)
+  })
+
+  it.each([
+    ['负数 gap', { error: { code: 'INSUFFICIENT_FUNDS', message: '现金不足', gap: -1 } }],
+    ['非整数 gap', { error: { code: 'INSUFFICIENT_FUNDS', message: '现金不足', gap: 1.5 } }],
+    ['非数字 gap', { error: { code: 'INSUFFICIENT_FUNDS', message: '现金不足', gap: '88000000' } }],
+    ['其他错误码带 gap', { error: { code: 'INVALID_PHASE', message: '事件未处理', gap: 1 } }],
+    ['未登记的额外键', { error: { code: 'INSUFFICIENT_FUNDS', message: '现金不足', gap: 1, reason: 'legacy' } }],
+    ['缺少 message', { error: { code: 'INSUFFICIENT_FUNDS', gap: 1 } }],
+    ['缺少 code', { error: { message: '现金不足', gap: 1 } }],
+    ['信封多出一个兄弟键', { error: { code: 'INSUFFICIENT_FUNDS', message: '现金不足', gap: 1 }, state: null }],
+  ])('拒绝 %s', (_label, value) => {
+    expect(isV4CommandErrorResponse(value)).toBe(false)
   })
 })
