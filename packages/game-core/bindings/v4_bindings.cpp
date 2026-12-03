@@ -19,6 +19,7 @@ EMSCRIPTEN_BINDINGS(apc_v4) {
     emscripten::function("adopt_proposal", &apc::v4::adopt_proposal);
     emscripten::function("reject_proposal", &apc::v4::reject_proposal);
     emscripten::function("assign_staff", &apc::v4::assign_staff);
+    emscripten::function("assign_work_item", &apc::v4::assign_work_item);
     emscripten::function("change_staff_profession", &apc::v4::change_staff_profession);
     emscripten::function("hire_core", &apc::v4::hire_core);
     emscripten::function("hire_temporary", &apc::v4::hire_temporary);
@@ -29,6 +30,7 @@ EMSCRIPTEN_BINDINGS(apc_v4) {
     emscripten::function("abort_work", &apc::v4::abort_work);
     emscripten::function("buy_tv_service", &apc::v4::buy_tv_service);
     emscripten::function("request_extension", &apc::v4::request_extension);
+    emscripten::function("request_release", &apc::v4::request_release);
     emscripten::function("advance_week", &apc::v4::advance_week);
     emscripten::function("end_company", &apc::v4::end_company);
     emscripten::function("finalize_delivery", &apc::v4::finalize_delivery);

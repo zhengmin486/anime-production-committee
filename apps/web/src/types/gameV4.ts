@@ -192,6 +192,7 @@ export interface V4WeekPreviewAssignment {
   stage: string
   ability: string
   points: number
+  locked: boolean
   reason: string
   priority: string
 }
@@ -218,10 +219,19 @@ export interface V4WeekPreviewOutsourcing {
   items: V4WeekPreviewOutsourceItem[]
 }
 
+// 设计基线 §11.2：工作项级人工指派锁，预览与状态共用同一份事实。
+export interface V4WeekPreviewItemLock {
+  staff_id: string
+  item_id: string
+  item_key: string
+}
+
 export interface V4WeekPreviewWork {
   work_id: string
   title: string
   overtime: boolean
+  auto_flow: boolean
+  item_locks: V4WeekPreviewItemLock[]
   supervisor_switch: boolean
   team_capacity_permille: number
   synergy_permille: number
@@ -570,15 +580,15 @@ export const isV4CommercialRecords = (value: unknown): value is V4CommercialReco
   return totals.gross_revenue === gross && totals.company_revenue === company && totals.project_profit === profit
 }
 
-const previewReasons = ['首次投入', '转入本项目', '继续本职', '补位', '跨集同岗', '同阶段补位', '下游协力', '回补上游'] as const
+const previewReasons = ['人工指派', '首次投入', '转入本项目', '继续本职', '补位', '跨集同岗', '同阶段补位', '下游协力', '回补上游'] as const
 const previewPriorities = ['定向目标', '未达门槛', '阶段推进'] as const
 const nonEmpty = (value: unknown): value is string => typeof value === 'string' && value.length > 0
 
 const isV4WeekPreviewAssignment = (value: unknown): value is V4WeekPreviewAssignment => {
-  if (!exactFields(value, ['staff_id', 'staff_name', 'item_id', 'item_key', 'episode_id', 'episode_index', 'stage', 'ability', 'points', 'reason', 'priority'])) return false
+  if (!exactFields(value, ['staff_id', 'staff_name', 'item_id', 'item_key', 'episode_id', 'episode_index', 'stage', 'ability', 'points', 'locked', 'reason', 'priority'])) return false
   return nonEmpty(value.staff_id) && nonEmpty(value.staff_name) && nonEmpty(value.item_id) && nonEmpty(value.item_key)
     && typeof value.episode_id === 'string' && integer(value.episode_index) && integer(value.points)
-    && typeof value.stage === 'string' && nonEmpty(value.ability)
+    && typeof value.stage === 'string' && nonEmpty(value.ability) && typeof value.locked === 'boolean'
     && choice(value.reason, previewReasons) && choice(value.priority, previewPriorities)
 }
 
@@ -598,9 +608,14 @@ const isV4WeekPreviewOutsourcing = (value: unknown): value is V4WeekPreviewOutso
     && arrayOf(value.items, isV4WeekPreviewOutsourceItem)
 }
 
+const isV4WeekPreviewItemLock = (value: unknown): value is V4WeekPreviewItemLock =>
+  exactFields(value, ['staff_id', 'item_id', 'item_key']) && nonEmpty(value.staff_id) && nonEmpty(value.item_id)
+  && typeof value.item_key === 'string'
+
 const isV4WeekPreviewWork = (value: unknown): value is V4WeekPreviewWork => {
-  if (!exactFields(value, ['work_id', 'title', 'overtime', 'supervisor_switch', 'team_capacity_permille', 'synergy_permille', 'outsourcing', 'assignments'])) return false
+  if (!exactFields(value, ['work_id', 'title', 'overtime', 'auto_flow', 'item_locks', 'supervisor_switch', 'team_capacity_permille', 'synergy_permille', 'outsourcing', 'assignments'])) return false
   return nonEmpty(value.work_id) && nonEmpty(value.title) && typeof value.overtime === 'boolean'
+    && typeof value.auto_flow === 'boolean' && arrayOf(value.item_locks, isV4WeekPreviewItemLock)
     && typeof value.supervisor_switch === 'boolean' && integer(value.team_capacity_permille, 0, 10000)
     && integer(value.synergy_permille, 0, 1000)
     && isV4WeekPreviewOutsourcing(value.outsourcing)

@@ -38,6 +38,14 @@ function itemsOf(work: V4Project): V4WorkItem[] {
   return [...work.common.items, ...work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
 }
 
+// §11.2：人工指派锁只反映核心状态；已完结项仍列出，避免下拉框丢失当前值。
+function lockableItemsOf(work: V4Project): V4WorkItem[] {
+  const locked = new Set((work.plan.item_locks ?? []).map((lock) => lock.item_id))
+  return itemsOf(work).filter((item) => item.work_done < item.work_total || locked.has(item.id))
+}
+
+const lockedItemOf = (work: V4Project, staffId: string) => (work.plan.item_locks ?? []).find((lock) => lock.staff_id === staffId)?.item_id ?? ''
+
 const signedMoney = (value: number) => `${value < 0 ? '-' : '+'}${money(Math.abs(value))}`
 
 function WeekReceiptPanel({ game, report }: { game: V4GameState; report: V4WeekReport | null }) {
@@ -716,6 +724,7 @@ function WeekPreviewPanel({ game, work }: { game: V4GameState; work: V4Project }
       <button className="v4-text-button" disabled={loading} onClick={() => setNonce((value) => value + 1)}>重算</button>
     </div>
     <p className="v4-fineprint">{preview?.basis ?? '按当前进度预演下一周分派；实际以周结算为准。'}</p>
+    {line !== null && (line.auto_flow === false || (line.item_locks?.length ?? 0) > 0) && <p className="v4-fineprint" data-testid="week-preview-locks">人工指派 {line.item_locks?.length ?? 0} 人{line.auto_flow === false ? ' · 自动流转已关闭：未被指派的员工下周不产出，工资照结' : ' · 指派优先于自动流转，溢出产能仍按默认顺序投放'}</p>}
     {error && <p className="v4-error" role="alert">{error}</p>}
     {line === null
       ? <p className="v4-empty">当前项目没有可预览的分派。</p>
@@ -756,15 +765,20 @@ function ProjectPanel({ game, work, busy, run }: { game: V4GameState; work: V4Pr
   const gates = itemsOf(work).filter((item) => item.is_gate)
   const ready = gates.length > 0 && gates.every((item) => item.work_done * 1000 >= item.deliver_at * item.work_total)
   const changePlan = (patch: Partial<V4Project['plan']>) => run('set_work_plan', { work_id: work.id, plan: { ...work.plan, ...patch } })
+  const lockableItems = work.status === 'producing' ? lockableItemsOf(work) : []
   useEffect(() => setConfirmAbort(false), [work.id])
   return <article className="v4-project-panel">
     <header className="v4-project-heading"><div><span className="v4-tag">{modeLabel(work.mode)} · {work.id}</span><h3>{work.offer.name}</h3><p>W{work.opened_week} 开工 · W{work.deadline_week} 截止 · 监督 {game.staff.find((member) => member.id === work.supervisor_staff_id)?.name ?? '空缺'}</p></div><div className="v4-progress"><strong>{progress.percent}%</strong><span>{progress.done} / {progress.total} 工作点</span></div></header>
     <progress max={100} value={progress.percent} aria-label={`${work.offer.name} 制作进度`} />
-    <div className="v4-plan-grid"><label>强度<select value={work.plan.intensity} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ intensity: event.target.value })}><option value="low">低</option><option value="standard">标准</option><option value="high">高</option></select></label><label>取向<select value={work.plan.focus} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ focus: event.target.value })}><option value="quality">质量</option><option value="schedule">进度</option><option value="cost">成本</option></select></label><label>外包方针<select value={work.plan.outsourcing} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ outsourcing: event.target.value })}><option value="none">不外包</option><option value="gap_fill">补缺</option><option value="aggressive">积极</option></select></label><label className="v4-check"><input type="checkbox" checked={work.plan.overtime} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ overtime: event.target.checked })} />允许加班</label></div>
+    <div className="v4-plan-grid"><label>强度<select value={work.plan.intensity} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ intensity: event.target.value })}><option value="low">低</option><option value="standard">标准</option><option value="high">高</option></select></label><label>取向<select value={work.plan.focus} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ focus: event.target.value })}><option value="quality">质量</option><option value="schedule">进度</option><option value="cost">成本</option></select></label><label>外包方针<select value={work.plan.outsourcing} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ outsourcing: event.target.value })}><option value="none">不外包</option><option value="gap_fill">补缺</option><option value="aggressive">积极</option></select></label><label className="v4-check"><input type="checkbox" checked={work.plan.overtime} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ overtime: event.target.checked })} />允许加班</label><label className="v4-check"><input type="checkbox" checked={work.plan.auto_flow !== false} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ auto_flow: event.target.checked })} />自动流转</label></div>
+    {work.plan.auto_flow === false && <p className="v4-fineprint">自动流转已关闭：只有下方手工指派的工作项本周会投入产能，未指派员工本周闲置但工资照发。</p>}
     {work.status === 'producing' && <WeekPreviewPanel game={game} work={work} />}
     <div className="v4-project-columns"><section aria-labelledby={`staff-${work.id}`}><div className="v4-subheading"><h4 id={`staff-${work.id}`}>人员归属</h4><span>专属占用</span></div>{game.staff.map((member) => {
       const supervisor = work.supervisor_staff_id === member.id
-      return <label className="v4-staff-row" key={member.id}><span><strong>{member.name}</strong><small>{member.role} · 疲劳 {member.fatigue} · {money(member.weekly_salary)}/周</small></span><select aria-label={`${member.name} 所属项目`} value={member.assignment_work_id ?? ''} disabled={busy || supervisor || work.status !== 'producing'} onChange={(event) => run('assign_staff', { staff_id: member.id, work_id: event.target.value || null })}><option value="">公司空闲</option>{game.works.filter((entry) => entry.status === 'producing').map((entry) => <option value={entry.id} key={entry.id}>{entry.offer.name}</option>)}</select>{supervisor && <small className="v4-fineprint">监督岗位需先补位才能调离</small>}</label>
+      const onThisWork = member.assignment_work_id === work.id && work.status === 'producing'
+      const released = (work.released_staff_ids ?? []).includes(member.id)
+      const releaseQueued = member.release_after_week !== null
+      return <div className="v4-staff-row" key={member.id}><span><strong>{member.name}</strong><small>{member.role} · 疲劳 {member.fatigue} · {money(member.weekly_salary)}/周</small></span><select aria-label={`${member.name} 所属项目`} value={member.assignment_work_id ?? ''} disabled={busy || supervisor || work.status !== 'producing'} onChange={(event) => run('assign_staff', { staff_id: member.id, work_id: event.target.value || null })}><option value="">公司空闲</option>{game.works.filter((entry) => entry.status === 'producing').map((entry) => <option value={entry.id} key={entry.id}>{entry.offer.name}</option>)}</select>{onThisWork && <select aria-label={`${member.name} 工作项指派`} value={lockedItemOf(work, member.id)} disabled={busy} onChange={(event) => run('assign_work_item', { staff_id: member.id, item_id: event.target.value || null })}><option value="">自动流转</option>{lockableItems.map((item) => <option value={item.id} key={item.id}>{item.key} · {abilityLabel[item.ability] ?? item.ability}</option>)}</select>}{onThisWork && <button className="v4-text-button" disabled={busy || supervisor || releaseQueued || released} title={supervisor ? '需先补位监督' : released ? '同一作品最多成功撤回一次' : releaseQueued ? '本周已登记撤回计划' : '本周照常结算，周末回到公司空闲池'} onClick={() => run('request_release', { staff_id: member.id })}>申请撤回</button>}{supervisor && <small className="v4-fineprint">监督岗位需先补位才能调离</small>}{releaseQueued && <small className="v4-fineprint">已登记撤回，W{game.company.week} 结算后回到公司空闲</small>}{released && <small className="v4-fineprint">本作已撤回过一次，不可再次撤回</small>}</div>
     })}</section><section aria-labelledby={`items-${work.id}`}><div className="v4-subheading"><h4 id={`items-${work.id}`}>工作项</h4><span>{gates.filter((item) => item.work_done * 1000 >= item.deliver_at * item.work_total).length}/{gates.length} 门槛</span></div><div className="v4-item-list">{itemsOf(work).map((item) => <div key={item.id} className={item.is_gate ? 'is-gate' : ''}><span>{item.key}{item.is_gate ? ' / 门槛' : ''}<small>{abilityLabel[item.ability]} · {item.deliver_at / 10}% 交付阈值</small>{item.contributors.length > 0 && <small>参与：{item.contributors.map((id) => game.staff.find((member) => member.id === id)?.name ?? id).join("、")}</small>}</span><strong>{item.work_done}/{item.work_total}</strong></div>)}</div></section></div>
     {work.status === 'producing' && <div className="v4-project-actions">
       <button className="v4-button v4-primary" disabled={busy || !ready || game.company.status !== 'running'} onClick={() => run('deliver_work', { work_id: work.id })}>交付作品<small>{ready ? '门槛已达成' : '仍有门槛未达成'}</small></button>

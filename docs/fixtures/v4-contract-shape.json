@@ -2,7 +2,7 @@
   "baseline": "d56bc95",
   "contract_freeze_merge": "4870e6193ff36032f3a38a19e6ff2a0feada0e5a",
   "commands": {
-    "documented_total": 25,
+    "documented_total": 27,
     "documented": [
       "initialize_game",
       "start_work",
@@ -28,7 +28,9 @@
       "view_event",
       "lock_offer",
       "upgrade_facility_expansion",
-      "change_staff_profession"
+      "change_staff_profession",
+      "assign_work_item",
+      "request_release"
     ],
     "aliases": [
       "initialize",
@@ -41,6 +43,7 @@
       "adopt_proposal",
       "advance_week",
       "assign_staff",
+      "assign_work_item",
       "buy_tv_service",
       "change_staff_profession",
       "commercial_records",
@@ -61,6 +64,7 @@
       "preview_next_week",
       "reject_proposal",
       "request_extension",
+      "request_release",
       "resolve_event",
       "scout",
       "set_plan",
@@ -77,7 +81,9 @@
       "sign_outsourcing": 9,
       "view_event": 22,
       "lock_offer": 23,
-      "upgrade_facility_expansion": 24
+      "upgrade_facility_expansion": 24,
+      "assign_work_item": 26,
+      "request_release": 27
     }
   },
   "contract_fields": {
@@ -1237,6 +1243,10 @@
       "percent",
       "total"
     ],
+    "state.works[].plan.item_locks[]": [
+      "item_id",
+      "staff_id"
+    ],
     "state.works[].offer": [
       "allowed_modes",
       "audience_base",
@@ -1422,6 +1432,13 @@
       "description",
       "source_channel",
       "source_partner_id"
+    ]
+  },
+  "optional_receipt_keys": {
+    "assign_work_item": [
+      "auto_flow",
+      "item_key",
+      "work_id"
     ]
   },
   "paths": {
@@ -1912,6 +1929,7 @@
       "offer",
       "opened_week",
       "plan",
+      "released_staff_ids",
       "status",
       "supervisor_staff_id",
       "tv_service"
@@ -2006,8 +2024,10 @@
       "story"
     ],
     "state.works[].plan": [
+      "auto_flow",
       "focus",
       "intensity",
+      "item_locks",
       "outsourcing",
       "overtime",
       "target"
@@ -2157,6 +2177,11 @@
     "assign_staff": [
       "state"
     ],
+    "assign_work_item": [
+      "item_id",
+      "staff_id",
+      "state"
+    ],
     "buy_tv_service": [
       "multiplier",
       "paid",
@@ -2212,6 +2237,13 @@
     "request_extension": [
       "deadline_week",
       "state"
+    ],
+    "request_release": [
+      "message",
+      "release_after_week",
+      "staff_id",
+      "state",
+      "work_id"
     ],
     "resolve_event": [
       "message",
