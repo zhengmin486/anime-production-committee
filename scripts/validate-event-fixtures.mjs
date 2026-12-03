@@ -3,7 +3,7 @@
 // 用法: node scripts/validate-event-fixtures.mjs [夹具路径] [目录路径]
 import { readFileSync } from 'node:fs'
 
-const fixturePath = process.argv[2] || 'docs/event_test_fixtures.json'
+const fixturePath = process.argv[2] || 'docs/fixtures/event_test_fixtures.json'
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'))
 const errors = []
 const fail = (where, message) => errors.push(`${where}: ${message}`)
