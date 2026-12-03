@@ -3363,6 +3363,9 @@ TEST(V4StaffFlow, SynergyFromSharedDeliveriesLowersHandoverLoss) {
             }
         }
     }
+    // 本用例测的是同组交付后的默契预览，不是事件仲裁：内嵌目录抽到事件时，
+    // DEC-EVENT-001 会拒绝带 pending 的项目交付，这里等价于本周没有事件。
+    state["events"]["pending"] = Json::array();
     state = v4_call(apc::v4::deliver_work, Json{{"state", state}, {"work_id", "work_team_a"}}).at("state");
     ASSERT_EQ(state.at("archive").at("works").size(), 1U);
     int members = 0;

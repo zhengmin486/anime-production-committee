@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "supplier_douga_hi",
+  "catalog_order": 6,
+  "name": "御影动画",
+  "specialties": ["animation"],
+  "capacity_per_week": 450,
+  "quality": 70,
+  "speed": 30,
+  "price_per_unit": 4000,
+  "reliability": 88,
+  "unlocked_week": 16,
+  "note": "第 16 周解锁的高质量中割，给「前期先买便宜货、后期加价救火」留出口。数值 [M7_TEMP]，来源 runtime.cpp kSupplierCatalog。catalog_order / note 不进 state。"
+}

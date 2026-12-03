@@ -22,7 +22,7 @@ const RANGES = {
 }
 const SNAKE = /^[a-z][a-z0-9_]{2,39}$/
 
-const path = process.argv[2] || 'docs/event_catalog.example.json'
+const path = process.argv[2] || 'docs/fixtures/event_catalog.example.json'
 const errors = []
 const warnings = []
 const fail = (where, message) => errors.push(`${where}: ${message}`)

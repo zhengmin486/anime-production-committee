@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "cooldown_weeks": 12,
+  "once_per_project": false,
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "priority": 50,
+  "id": "studio_cat_mascot",
+  "name": "门口的流浪猫成了名誉社长",
+  "category": "personnel",
+  "polarity": "positive",
+  "tier": "normal",
+  "tag": "studio_cat_mascot",
+  "stages": [],
+  "scope": "company",
+  "trigger": {
+    "metric": "max_fatigue",
+    "op": ">=",
+    "threshold": 58
+  },
+  "description": "一只橘白流浪猫连着三天蹲在消防通道，今天直接走进工作室趴在作监的数位屏旁打呼噜。",
+  "foreshadow": "连续赶工两周，休息区的沙发没人起身。",
+  "options": [
+    {
+      "id": "hire_cat",
+      "kind": "accept",
+      "label": "买猫粮猫窝，任命为工作室名誉社长",
+      "cost": 30000,
+      "risk_hint": "象征性支出，全员士气明显回升",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 6
+        },
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": -5
+        }
+      ]
+    },
+    {
+      "id": "gate_only",
+      "kind": "decline",
+      "label": "摸两下后请门卫照看",
+      "cost": 0,
+      "risk_hint": "保持办公区整洁，小幅提气",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 2
+        }
+      ]
+    }
+  ],
+  "content_note": "scope=company 目前只被 C++ 校验器接受，runtime.cpp apply_event_effects 仍按「本项目在册员工，无则回落全体 core」选目标，未读 card scope。因此本卡的实际结算范围与 project 事件一致，「作用于全体 core」属于待系统侧落地的语义，不视为已验收。"
+}

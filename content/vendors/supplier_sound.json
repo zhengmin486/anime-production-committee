@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "supplier_sound",
+  "catalog_order": 4,
+  "name": "音匠 Studio",
+  "specialties": ["sound"],
+  "capacity_per_week": 300,
+  "quality": 75,
+  "speed": 40,
+  "price_per_unit": 4600,
+  "reliability": 92,
+  "unlocked_week": 0,
+  "note": "贵但稳的声音档：目录内最高 reliability 与最高单价，开局即可用。数值 [M7_TEMP]，来源 runtime.cpp kSupplierCatalog。catalog_order / note 不进 state。"
+}

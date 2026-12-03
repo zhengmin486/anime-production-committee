@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "cooldown_weeks": 20,
+  "once_per_project": false,
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "priority": 46,
+  "id": "preview_tone_miss",
+  "name": "先行上映会笑点错位",
+  "category": "quality",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "preview_tone_miss",
+  "stages": [
+    "photography_editing",
+    "sound_delivery"
+  ],
+  "trigger": {
+    "metric": "stage_quality",
+    "op": "<=",
+    "threshold": 55
+  },
+  "description": "试映室里最悲痛的那句独白因为留白过长、配乐进点过突，引来后排两声笑。",
+  "foreshadow": "粗剪版本里这段的留白比脚本标注多了一倍。",
+  "options": [
+    {
+      "id": "recut",
+      "kind": "overtime",
+      "label": "紧急重剪节奏并微调配乐进点",
+      "cost": 180000,
+      "risk_hint": "少量现金 + 疲劳，换回质量",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 5
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "photography_editing",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "trust_context",
+      "kind": "abandon",
+      "label": "相信正片连贯观看的语境",
+      "cost": 0,
+      "risk_hint": "不改，士气与质量承压",
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -3
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "stage": "sound_delivery",
+          "value": -2
+        }
+      ]
+    }
+  ],
+  "content_note": "来源 2026-12-04 原创扩展包。stage_quality<=55 与 cooldown 20、trust_context 扣减 -2 均取现有负面卡的下沿 [M7_TEMP]"
+}

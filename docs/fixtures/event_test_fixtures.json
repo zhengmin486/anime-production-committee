@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog": "docs/event_catalog.example.json",
+  "catalog": "docs/fixtures/event_catalog.example.json",
   "note": "事件机制的原生测试夹具。given 只列出与判定相关的状态切片，实际测试需在完整 GameState 上构造；expect 描述唯一正确结果。",
   "required_covers": [
     "performance_trigger",

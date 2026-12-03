@@ -1,0 +1,104 @@
+{
+  "schema_version": 2,
+  "card_id": "character_card_staff_tachibana_kohei",
+  "status": "v4_7d_original_m7_temp",
+  "source": {
+    "space": "Issue #13 全新原创内容扩展包",
+    "document": "docs/content-submissions/2026-12-04-original-content-expansion.md",
+    "author": "Muchbv",
+    "url": "https://github.com/zhengmin486/anime-production-committee/issues/13"
+  },
+  "staff": {
+    "id": "staff_tachibana_kohei",
+    "name": "橘航平",
+    "role": "演出",
+    "employment": "core",
+    "abilities": {
+      "planning": 50,
+      "direction": 87,
+      "original_art": 25,
+      "animation": 22,
+      "photography": 37,
+      "sound": 60,
+      "coordination": 47
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 66,
+      "direction": 96,
+      "original_art": 49,
+      "animation": 48,
+      "photography": 59,
+      "sound": 76,
+      "coordination": 67
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "team_smooth",
+    "weekly_salary": 232000,
+    "signing_fee": 342000,
+    "fatigue": 0,
+    "morale": 64,
+    "release_after_week": null,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null
+  },
+  "contract_injection_ready": true,
+  "pending_fields": [],
+  "character_content": {
+    "age": 31,
+    "gender": "男",
+    "one_line": "舞台剧出身的文戏调度高手，分镜漂亮得像话剧剧本，就是原画师经常看不明白。",
+    "bio": "大学主修戏剧导演，毕业后因迷恋动画长镜头而转行进入制作进行与演出组。极其擅长设计多人同框时的视线交错、走位与台词抢拍，但在透视与运动规律上经常天马行空。",
+    "personality": [
+      "讲戏时会站起来在办公室空地上亲自走位表演。",
+      "对声优极其耐心，但容易和作画监督在构图可行性上吵起来。"
+    ],
+    "quote": "先别管透视怎么画，你想想他转身时心里是不是已经后悔了！",
+    "visual": "米色亚麻衬衫袖子挽到手肘，手里常卷着一叠写满红蓝批注的台词本。"
+  },
+  "content_proposals": {
+    "talent_type_source": "team_smooth → 群像走位",
+    "potential_clues": [
+      "与高原画能力的作画监督长期搭档后，构图可行性判断会补齐短板。",
+      "配音现场经验让声音维度的上限高于同资历演出。"
+    ],
+    "traits": [
+      {
+        "id": "ensemble_blocking",
+        "name": "群像走位",
+        "proposal": "在日常、群像对话类工作项上提供显著质量加成；若项目缺少强力作画监督压阵，容易额外增加原画修正工作量。",
+        "status": "content_proposal"
+      }
+    ],
+    "integration_gaps": [
+      "特性只作为内容提案登记：当前 Runtime 没有员工特性效果类型，进不了结算，需 #171 给出字段与生效位置后再接。",
+      "人物未接入运行时招聘池：content/staff 目前只有校验器读取，无 loader，属于 #13 接入侧待办。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP: 按 DEC-STAFF-011 七维基线新建；数值为内容标定值，未经 M7 模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination；中文能力名仅作界面显示，不作为存档键。",
+    "salary_status": "M7_TEMP: 已按临时标定公式填入正整数周薪与签约费，contract_injection_ready=true（最终数值待 M7 模拟标定）。",
+    "ability_basis": "已按 DEC-STAFF-011 转换为七维能力（planning/direction/original_art/animation/photography/sound/coordination），仅作当前内容与开局验证基准。",
+    "potential_basis": "潜力只表示成长方向合理，遵循成长系统定义：是成长上限/输入，不是入职即兑现的第二套能力；当前能力不变，revealed_potential 全部保持 false。",
+    "composite_status": "composite_s 未填：现有 13 张卡的 composite_s 在仓库内没有可复算公式，等 #171 员工契约冻结后连同新卡统一回填，避免再造一套不可对比的标度。"
+  }
+}

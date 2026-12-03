@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "proj_paper_airplane_upstream",
+  "title": "逆流而上的纸飞机",
+  "source_type": "manga",
+  "genre": "daily",
+  "scale": "movie",
+  "tier": "small",
+  "blueprint_id": "movie_standard",
+  "episode_count": 1,
+  "contract_budget": 135000000,
+  "duration_weeks": 36,
+  "target_quality": 75,
+  "deposit_rate_permille": 140,
+  "min_reputation": 45,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "拆迁倒计时的小镇造纸厂里，沉默的祖父与赴京前的孙女用一整个秋天复原一枚能飞越峡谷的和纸滑翔机。",
+  "selling_points": [
+    "曾获文学漫画奖的短篇名作改编，文艺口碑上限极高",
+    "单片体量工期可控，长流媒体点播与实体画集收藏率出色"
+  ],
+  "production_challenges": [
+    "剧场版质量门槛严苛，纸张纤维质感与细腻微表情不允许任何阶段有明显短板",
+    "秋日山谷的风声、纸声与环境音需要专门采音，声音阶段工时前置"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": false,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵同格既有企划卡，未由 M7 模拟标定。",
+  "blueprint_status": "pending",
+  "content_source": "docs/content-submissions/2026-12-04-original-content-expansion.md"
+}

@@ -1,0 +1,104 @@
+{
+  "schema_version": 2,
+  "card_id": "character_card_staff_kamiya_yu",
+  "status": "v4_7d_original_m7_temp",
+  "source": {
+    "space": "Issue #13 全新原创内容扩展包",
+    "document": "docs/content-submissions/2026-12-04-original-content-expansion.md",
+    "author": "Muchbv",
+    "url": "https://github.com/zhengmin486/anime-production-committee/issues/13"
+  },
+  "staff": {
+    "id": "staff_kamiya_yu",
+    "name": "神谷悠",
+    "role": "音乐",
+    "employment": "temporary",
+    "abilities": {
+      "planning": 50,
+      "direction": 50,
+      "original_art": 12,
+      "animation": 12,
+      "photography": 13,
+      "sound": 91,
+      "coordination": 26
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 68,
+      "direction": 68,
+      "original_art": 40,
+      "animation": 40,
+      "photography": 40,
+      "sound": 99,
+      "coordination": 52
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "genre_specialist",
+    "weekly_salary": 215000,
+    "signing_fee": 190000,
+    "fatigue": 0,
+    "morale": 60,
+    "release_after_week": null,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null
+  },
+  "contract_injection_ready": true,
+  "pending_fields": [],
+  "character_content": {
+    "age": 35,
+    "gender": "男",
+    "one_line": "极简室内乐与环境采样大师，极其反感委员会硬塞进来的「模板化燃曲」。",
+    "bio": "音乐学院作曲系毕业，早年为艺术短片与舞台剧配乐，因一部小众深夜悬疑动画的原声带一战成名。擅长只用一把大提琴、旧钢琴和地铁报站采样撑起窒息感或治愈感，但很难配合「商业偶像热血打歌」需求。",
+    "personality": [
+      "录音前一定要先看完整分镜或粗剪，拒绝仅凭文字大纲写 Demo。",
+      "说话温和但原则极硬。"
+    ],
+    "quote": "这里角色没说话，音乐也别进，让冰箱的嗡嗡声响三秒。",
+    "visual": "深棕色灯芯绒外套，随身背着一只磨损严重的便携录音机。"
+  },
+  "content_proposals": {
+    "talent_type_source": "genre_specialist → 留白声景",
+    "potential_clues": [
+      "文艺向作品的音乐口碑沉淀会外溢到企划维度的选题判断。",
+      "商业偶像类需求容易触发与他原则冲突的沟通成本。"
+    ],
+    "traits": [
+      {
+        "id": "silence_soundscape",
+        "name": "留白声景",
+        "proposal": "在悬疑、日常、文艺向作品中显著提升 sound_delivery 质量与音乐衍生口碑；在纯商业偶像/热血动作中易触发制作磨合摩擦。",
+        "status": "content_proposal"
+      }
+    ],
+    "integration_gaps": [
+      "特性只作为内容提案登记：当前 Runtime 没有员工特性效果类型，进不了结算，需 #171 给出字段与生效位置后再接。",
+      "人物未接入运行时招聘池：content/staff 目前只有校验器读取，无 loader，属于 #13 接入侧待办。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP: 按 DEC-STAFF-011 七维基线新建；数值为内容标定值，未经 M7 模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination；中文能力名仅作界面显示，不作为存档键。",
+    "salary_status": "M7_TEMP: 已按临时标定公式填入正整数周薪与签约费，contract_injection_ready=true（最终数值待 M7 模拟标定）。",
+    "ability_basis": "已按 DEC-STAFF-011 转换为七维能力（planning/direction/original_art/animation/photography/sound/coordination），仅作当前内容与开局验证基准。",
+    "potential_basis": "潜力只表示成长方向合理，遵循成长系统定义：是成长上限/输入，不是入职即兑现的第二套能力；当前能力不变，revealed_potential 全部保持 false。",
+    "composite_status": "composite_s 未填：现有 13 张卡的 composite_s 在仓库内没有可复算公式，等 #171 员工契约冻结后连同新卡统一回填，避免再造一套不可对比的标度。"
+  }
+}

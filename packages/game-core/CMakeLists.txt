@@ -35,6 +35,7 @@ add_library(game_core_v4 STATIC
     src/v4/blueprint.cpp
     src/v4/blueprint_catalog_generated.cpp
     src/v4/partner_catalog_generated.cpp
+    src/v4/vendor_catalog_generated.cpp
 )
 target_include_directories(game_core_v4 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(game_core_v4 PUBLIC nlohmann_json::nlohmann_json)

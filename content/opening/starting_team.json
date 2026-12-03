@@ -19,8 +19,9 @@
   },
   "initial_company_state": {
     "opening_funds": 14000000,
-    "facility_level": 1,
-    "company_scale": "small_studio"
+    "facility_level": 0,
+    "company_scale": "small_studio",
+    "facility_level_note": "M0 契约：v4 initialize 的 company.facility_expansion_level 缺省为 0（Lv.0 核心编制 4 人、周运营 200,000）；首个正常直接交付免费升到 Lv.1，新维护费从下次周结算起计（runtime.cpp upgrade_facility_expansion / kernel.cpp）。"
   },
   "members": [
     {
@@ -87,213 +88,294 @@
     "internal_capacity_surplus_vs_non_outsourceable": 108.14,
     "outsourced_or_temp_work": 1411.86,
     "estimated_outsource_cost_at_4600_per_pt": 6494556,
-    "total_direct_cost": 18814556,
-    "net_cash_after_14w_contract_settlement": 23185444,
-    "tuning_note": "M7_TEMP: 薪资与外包单价均标记待 M7 模拟标定；开局现金 14.0M 足以覆盖 14 周核心工资与首作外包垫资。",
-    "cashflow_model_note": "依据 packages/game-core/src/v4/runtime.cpp:6331-6343，sign_project 立项当周即入账 contract_budget（contract_received），lock_offer 预扣定金，周结算按周扣除核心工资，外包签约时扣除对应合同款。若假设无立项预付且全额垫资（14M - 1.4M - 12.32M - 6.49M），则会产生 -6.21M 现金缺口；在 V4 真实结算时点下，承制与 10% 委员会模式第 0-14 周逐周余额均为正，100% 委员会模式（需实付 54.6M）则在立项时因 INSUFFICIENT_FUNDS 被正常拦截。",
+    "total_direct_cost": 23854556,
+    "net_cash_after_14w_contract_settlement": 18145444,
+    "tuning_note": "M7_TEMP: 周薪、外包单价、运营与制作费常量全部来自 Runtime 现值，最终标定归属议题 #64；本节只验证“固定 4 人 + 首作 OVA-小”在这些现值下逐周余额为正、闭环可支付，不宣称经济数值已平衡。",
+    "cashflow_model_note": "按 v4 Runtime 的真实成本项与扣款时点重算（见 runtime_cost_basis）：立项周 contract_received 全额入账；承制模式定金不抵扣不退款；外包改为本批已实现的 sign_outsourcing 签约周全额预付（旧模型按 w6/w10 分期，与运行时不符）；每周固定支出 = 周薪 880,000 + 运营 200,000（设施 Lv.0） + 制作 60,000 = 1,140,000。未计入的开局现金流出：临时员工签约与周薪、招聘 scout 费、事件选项扣款（单次上限 2,000,000）、设施扩建 24,000,000；委员会 10% 模式在交付周还要按渠道抽成与前置成本后再分账，本模型只覆盖到第 14 周结算。",
     "weekly_cashflow_contract_mode": {
       "min_balance": 12600000,
-      "end_balance_w14": 21785444,
+      "end_balance_w14": 18145444,
       "weeks": [
         {
           "week": 0,
-          "event": "lock_offer 支付定金",
+          "event": "lock_offer 支付定金（ova_small 矩阵行 50‰）",
           "delta": -1400000,
           "balance": 12600000
         },
         {
           "week": 1,
-          "event": "sign_project(承制) 合同预算入账 +28,000,000",
+          "event": "start_work 立项：合同预算 contract_received 全额入账",
           "delta": 28000000,
           "balance": 40600000
         },
         {
           "week": 1,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 39720000
+          "event": "M3 sign_outsourcing 全额预付 6,494,556（1411.86 点 × 4,600/点上限单价）",
+          "delta": -6494556,
+          "balance": 34105444
+        },
+        {
+          "week": 1,
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 32965444
         },
         {
           "week": 2,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 38840000
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 31825444
         },
         {
           "week": 3,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 37960000
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 30685444
         },
         {
           "week": 4,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 37080000
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 29545444
         },
         {
           "week": 5,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 36200000
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 28405444
         },
         {
           "week": 6,
-          "event": "核心4人周薪 + 外包首期",
-          "delta": -4127278,
-          "balance": 32072722
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 27265444
         },
         {
           "week": 7,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 31192722
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 26125444
         },
         {
           "week": 8,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 30312722
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 24985444
         },
         {
           "week": 9,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 29432722
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 23845444
         },
         {
           "week": 10,
-          "event": "核心4人周薪 + 外包尾款",
-          "delta": -4127278,
-          "balance": 25305444
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 22705444
         },
         {
           "week": 11,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 24425444
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 21565444
         },
         {
           "week": 12,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 23545444
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 20425444
         },
         {
           "week": 13,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 22665444
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 19285444
         },
         {
           "week": 14,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 21785444
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 18145444
         }
       ]
     },
     "weekly_cashflow_committee_10pct_mode": {
       "min_balance": 12600000,
-      "end_balance_w14": 17585444,
+      "end_balance_w14": 13945444,
       "weeks": [
         {
           "week": 0,
-          "event": "lock_offer 支付定金",
+          "event": "lock_offer 支付定金（ova_small 矩阵行 50‰）",
           "delta": -1400000,
           "balance": 12600000
         },
         {
           "week": 1,
-          "event": "sign_project(10%委员会) 合同预算 +28,000,000 扣除实付投资 4,200,000",
-          "delta": 23800000,
+          "event": "start_work 立项：合同预算 contract_received 全额入账",
+          "delta": 28000000,
+          "balance": 40600000
+        },
+        {
+          "week": 1,
+          "event": "委员会 10% 模式应付投资 5,600,000，锁定期内定金 1,400,000 全额抵扣后实付",
+          "delta": -4200000,
           "balance": 36400000
         },
         {
           "week": 1,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 35520000
+          "event": "M3 sign_outsourcing 全额预付 6,494,556（1411.86 点 × 4,600/点上限单价）",
+          "delta": -6494556,
+          "balance": 29905444
+        },
+        {
+          "week": 1,
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 28765444
         },
         {
           "week": 2,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 34640000
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 27625444
         },
         {
           "week": 3,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 33760000
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 26485444
         },
         {
           "week": 4,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 32880000
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 25345444
         },
         {
           "week": 5,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 32000000
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 24205444
         },
         {
           "week": 6,
-          "event": "核心4人周薪 + 外包首期",
-          "delta": -4127278,
-          "balance": 27872722
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 23065444
         },
         {
           "week": 7,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 26992722
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 21925444
         },
         {
           "week": 8,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 26112722
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 20785444
         },
         {
           "week": 9,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 25232722
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 19645444
         },
         {
           "week": 10,
-          "event": "核心4人周薪 + 外包尾款",
-          "delta": -4127278,
-          "balance": 21105444
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 18505444
         },
         {
           "week": 11,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 20225444
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 17365444
         },
         {
           "week": 12,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 19345444
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 16225444
         },
         {
           "week": 13,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 18465444
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 15085444
         },
         {
           "week": 14,
-          "event": "核心4人周薪",
-          "delta": -880000,
-          "balance": 17585444
+          "event": "核心4人周薪 880,000 + 固定运营费 200,000（设施 Lv.0） + 制作费 60,000（周结算）",
+          "delta": -1140000,
+          "balance": 13945444
         }
       ]
-    }
+    },
+    "runtime_cost_basis": {
+      "note": "成本项与扣款时点取自 v4 Runtime 实现，不是内容侧自拟口径；具体数值仍属 #64 经济参数标定范围，全部按 M7_TEMP 对待。",
+      "operations_per_week": {
+        "level_0": 200000,
+        "level_1": 350000,
+        "level_2": 550000,
+        "source": "packages/game-core/src/v4/kernel.cpp weekly_operations_cost",
+        "timing": "每次 advance_week 周结算固定扣一次，与项目无关"
+      },
+      "production_per_week": {
+        "low": 48000,
+        "normal": 60000,
+        "high": 78000,
+        "source": "kernel.cpp weekly_production_cost（base 60,000 × 800/1000 或 1300/1000）",
+        "timing": "仅“在制且有员工归属”的项目按周扣；加班补贴另计同一 production 类目"
+      },
+      "core_staff_capacity": {
+        "level_0": 4,
+        "level_1": 8,
+        "source": "kernel.cpp core_staff_capacity",
+        "meaning": "开局固定 4 人正好占满 Lv.0 编制上限"
+      },
+      "facility_upgrade": {
+        "cost_to_level_1": 24000000,
+        "free_on_first_normal_delivery": true,
+        "source": "kernel.cpp facility_expansion_upgrade_cost + runtime.cpp 首作交付赠送"
+      },
+      "outsourcing": {
+        "payment": "sign_outsourcing 在签约周一次性全额预付（fee_paid = fee_total，category=outsourcing，memo outsourcing_prepaid）",
+        "price_per_unit_range": [
+          3200,
+          4600
+        ],
+        "emergency_multiplier_percent": 140,
+        "source": "runtime.cpp sign_outsourcing + content/vendors/*.json"
+      },
+      "deposit": {
+        "regular_permille": 50,
+        "ip_visit_permille": 100,
+        "deduction": "仅锁定期内抵扣“应付投资额”；承制模式应付为 0，故定金既不抵扣也不退回（该缺口已报议题 #6）",
+        "source": "runtime.cpp start_work §14.13.2"
+      },
+      "contract": {
+        "posting": "start_work 立项当周按 contract_received 全额入账合同预算",
+        "source": "runtime.cpp start_work 立项两笔账"
+      }
+    },
+    "cashflow_inputs": {
+      "opening_funds": 14000000,
+      "facility_level": 0,
+      "operations_per_week": 200000,
+      "production_per_week": 60000,
+      "weekly_core_payroll": 880000,
+      "contract_budget": 28000000,
+      "deposit_rate_permille": 50,
+      "deposit_amount": 1400000,
+      "duration_weeks": 14,
+      "committee_investment_percent": 10,
+      "outsourcing_total": 6494556,
+      "outsourcing_sign_week": 1
+    },
+    "weekly_fixed_operating_cost_14w": 2800000,
+    "weekly_production_cost_14w": 840000
   }
 }

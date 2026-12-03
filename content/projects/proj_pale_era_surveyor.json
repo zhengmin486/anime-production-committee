@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "proj_pale_era_surveyor",
+  "title": "苍白纪元的最后一名测绘师",
+  "source_type": "original",
+  "genre": "fantasy",
+  "scale": "movie",
+  "tier": "large",
+  "blueprint_id": "movie_high_spec",
+  "episode_count": 1,
+  "contract_budget": 455000000,
+  "duration_weeks": 64,
+  "target_quality": 86,
+  "deposit_rate_permille": 155,
+  "min_reputation": 78,
+  "allowed_cooperation": [
+    "committee"
+  ],
+  "logline": "大陆每隔百年会被白色盐雾吞掉边界，一名老测绘师与失语的少女向导驾风帆陆行舟深入禁区，抢在世界被抹白前画出最后一张真实地形图。",
+  "selling_points": [
+    "顶级旗舰剧场版规格，冲击年度票房与海外发行的门面项目",
+    "宏大奇幻世界观与硬核动作场面，S 级口碑与衍生出版空间兼备"
+  ],
+  "production_challenges": [
+    "64 周超长周期，对现金缓冲与人员留存都是极限考验",
+    "约 65% 工作量不可外包，要求全员高七维配置与稳健的外包调度体系"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵同格既有企划卡，未由 M7 模拟标定。",
+  "blueprint_status": "pending",
+  "content_source": "docs/content-submissions/2026-12-04-original-content-expansion.md"
+}

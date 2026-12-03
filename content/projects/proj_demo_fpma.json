@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "proj_demo_fpma",
+  "title": "魔王城物业管理条例",
+  "source_type": "light_novel",
+  "genre": "fantasy",
+  "scale": "tv",
+  "tier": "medium",
+  "blueprint_id": "tv_medium",
+  "episode_count": 12,
+  "contract_budget": 198000000,
+  "duration_weeks": 52,
+  "target_quality": 66,
+  "deposit_rate_permille": 95,
+  "min_reputation": 20,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "被勇者反复拆墙的魔王城预算见底，魔王只好聘一位人类注册物业经理来管护城河与垃圾分类。",
+  "selling_points": [
+    "反套路轻小说高人气作品，喜剧节奏明快、下沉受众广",
+    "适合台播与主流流媒体同步投放，衍生梗传播成本低"
+  ],
+  "production_challenges": [
+    "台词密集且吐槽节奏极快，极其考验演出对搞笑卡点的把控",
+    "群戏接话速度决定配音阶段工时，声优档期需要整块预留"
+  ],
+  "committee_profile": {
+    "tv": true,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": false,
+    "overseas": false
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵同格既有企划卡，未由 M7 模拟标定。",
+  "blueprint_status": "registered",
+  "content_source": "docs/content-submissions/2026-12-04-original-content-expansion.md"
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "supplier_douga",
+  "catalog_order": 3,
+  "name": "白鲸中割",
+  "specialties": ["animation"],
+  "capacity_per_week": 700,
+  "quality": 58,
+  "speed": 35,
+  "price_per_unit": 3200,
+  "reliability": 75,
+  "unlocked_week": 0,
+  "note": "便宜但慢/不靠谱档：全场最高产能 + 最低单价，quality 与 reliability 同时垫底，是「量大换质」的取舍。数值 [M7_TEMP]，来源 runtime.cpp kSupplierCatalog。catalog_order / note 不进 state。"
+}

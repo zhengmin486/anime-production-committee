@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   baseContractCap, contractWeeklyCap, reliabilityOutcome, reworkPenalty, validateSupplierCatalog,
   outsourcingFee, episodeOutsourceCoverage, packageEpisodePrecheck,
-  R_EXT_B_CAP_THRESHOLD, OUTSOURCE_STAGE_INDEXES,
+  R_EXT_B_CAP_THRESHOLD, OUTSOURCE_STAGE_INDEXES, SUPPLIER_FIELDS,
 } from './lib/supplier-oracle.mjs'
 
 const specialties = ['planning', 'direction', 'drawing', 'animation', 'postproduction', 'full']
@@ -188,7 +189,7 @@ test('M7 供应商场景输入清单可解析，目录镜像 runtime 且声明�
   assert.equal(manifest.r_ext_b_cap_threshold_m7_temp, R_EXT_B_CAP_THRESHOLD)
   assert.equal(manifest.supplier_catalog_m7_temp.length, 6)
   const genga = manifest.supplier_catalog_m7_temp.find((s) => s.id === 'supplier_genga')
-  // 与 runtime.cpp kSupplierCatalog 逐字段一致（[M7_TEMP] 快照）
+  // 与 content/vendors/*.json 逐字段一致（[M7_TEMP] 快照）
   assert.deepEqual(
     { cap: genga.capacity_per_week, speed: genga.speed, price: genga.price_per_unit, unlock: genga.unlocked_week },
     { cap: 600, speed: 30, price: 4200, unlock: 0 },
@@ -197,4 +198,21 @@ test('M7 供应商场景输入清单可解析，目录镜像 runtime 且声明�
   assert.equal(late.unlocked_week, 16)
   assert.ok(manifest.scenarios.length >= 4)
   assert.match(manifest.stop_line, /520/)
+})
+
+test('M7 场景目录与 content/vendors 内容卡逐项一致', () => {
+  const manifest = JSON.parse(readFileSync('scripts/m7_vendor_scenarios.example.json', 'utf8'))
+  const cards = readdirSync('content/vendors')
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => JSON.parse(readFileSync(join('content/vendors', name), 'utf8')))
+    .sort((a, b) => a.catalog_order - b.catalog_order)
+  assert.deepEqual(cards.map((card) => card.id), manifest.supplier_catalog_m7_temp.map((row) => row.id))
+  for (const [index, card] of cards.entries()) {
+    const row = manifest.supplier_catalog_m7_temp[index]
+    assert.deepEqual(
+      SUPPLIER_FIELDS.map((field) => [field, card[field]]),
+      SUPPLIER_FIELDS.map((field) => [field, row[field]]),
+      `${card.id} 与 M7 场景目录不一致`,
+    )
+  }
 })

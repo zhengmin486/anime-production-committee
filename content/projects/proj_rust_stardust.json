@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "proj_rust_stardust",
+  "title": "铁锈与星尘的协奏曲",
+  "source_type": "game",
+  "genre": "idol",
+  "scale": "tv",
+  "tier": "medium",
+  "blueprint_id": "tv_medium",
+  "episode_count": 12,
+  "contract_budget": 205000000,
+  "duration_weeks": 52,
+  "target_quality": 69,
+  "deposit_rate_permille": 100,
+  "min_reputation": 25,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "人类退居地下矿道都市的近未来，五人歌姬小队用破旧扩音器与自制电子乐在停电矿区巡回开唱。",
+  "selling_points": [
+    "热门音乐节奏游戏正统改编，自带庞大玩家基础与既有曲库",
+    "多首原创插曲、专辑与 Live 周边收益潜力极高"
+  ],
+  "production_challenges": [
+    "十二集内六场完整歌舞舞台戏，对中割帧数与音画同步要求极高",
+    "声优演唱档期与录音棚排期互相挤占，声音阶段容错很小"
+  ],
+  "committee_profile": {
+    "tv": true,
+    "domestic_streaming": true,
+    "publishing": false,
+    "merchandise": true,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵同格既有企划卡，未由 M7 模拟标定。",
+  "blueprint_status": "registered",
+  "content_source": "docs/content-submissions/2026-12-04-original-content-expansion.md"
+}

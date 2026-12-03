@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "proj_oden_philosophy",
+  "title": "便利店关东煮的哲学",
+  "source_type": "manga",
+  "genre": "daily",
+  "scale": "short",
+  "tier": "small",
+  "blueprint_id": "short_small",
+  "episode_count": 4,
+  "contract_budget": 78000000,
+  "duration_weeks": 46,
+  "target_quality": 58,
+  "deposit_rate_permille": 45,
+  "min_reputation": 0,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "凌晨两点的关东煮锅边，白萝卜、魔芋丝、鱼饼与半熟蛋各自等来一位需要被喂暖的夜归人。",
+  "selling_points": [
+    "四分钟泡面番体量，单集作画量可控、风险低，极易在短视频平台切片传播",
+    "原作美食短漫受众黏性高，便利店联动与周边转化路径清晰"
+  ],
+  "production_challenges": [
+    "食物热气、汤汁反光与筷子夹取的局部小动作需要极其细腻的原画与色指定",
+    "短体量下每集只有一件事可讲，节奏一旦拖沓就没有第二层吸引力"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": false,
+    "overseas": false
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵同格既有企划卡，未由 M7 模拟标定。",
+  "blueprint_status": "registered",
+  "content_source": "docs/content-submissions/2026-12-04-original-content-expansion.md"
+}

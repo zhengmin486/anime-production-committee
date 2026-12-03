@@ -1,0 +1,104 @@
+{
+  "schema_version": 2,
+  "card_id": "character_card_staff_morita_kenji",
+  "status": "v4_7d_original_m7_temp",
+  "source": {
+    "space": "Issue #13 全新原创内容扩展包",
+    "document": "docs/content-submissions/2026-12-04-original-content-expansion.md",
+    "author": "Muchbv",
+    "url": "https://github.com/zhengmin486/anime-production-committee/issues/13"
+  },
+  "staff": {
+    "id": "staff_morita_kenji",
+    "name": "森田健二",
+    "role": "摄影",
+    "employment": "temporary",
+    "abilities": {
+      "planning": 24,
+      "direction": 38,
+      "original_art": 50,
+      "animation": 38,
+      "photography": 89,
+      "sound": 35,
+      "coordination": 28
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 46,
+      "direction": 58,
+      "original_art": 68,
+      "animation": 58,
+      "photography": 98,
+      "sound": 59,
+      "coordination": 54
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "deadline_calm",
+    "weekly_salary": 213000,
+    "signing_fee": 186000,
+    "fatigue": 0,
+    "morale": 63,
+    "release_after_week": null,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null
+  },
+  "contract_injection_ready": true,
+  "pending_fields": [],
+  "character_content": {
+    "age": 26,
+    "gender": "男",
+    "one_line": "独立游戏特效出身的合成魔术师，能用光影与景深把省钱原画包装成剧场版质感。",
+    "bio": "原本在小型游戏团队做 2D 粒子与后期合成，因为喜欢动画的动态节奏而转投摄影组。极度擅长利用逆光、空气尘埃、镜头呼吸感与微弱色差掩盖中割动画帧数不足，但工程文件命名极度混乱。",
+    "personality": [
+      "双屏显示器永远开着二十多个节点合成树。",
+      "经常半夜在群里发「加了一层辉光你们看看」的对比截图。"
+    ],
+    "quote": "这卡中割少了一半？没事，我加个动态模糊和逆光光晕就能混过去。",
+    "visual": "浅灰连帽衫，黑眼圈明显，鼻梁上架着防蓝光无框眼镜。"
+  },
+  "content_proposals": {
+    "talent_type_source": "deadline_calm → 滤镜救场",
+    "potential_clues": [
+      "跨部门协力越多，摄影以外的原画与演出维度成长越明显。",
+      "工程文件混乱会让交接类事件更容易触发返工。"
+    ],
+    "traits": [
+      {
+        "id": "filter_save",
+        "name": "滤镜救场",
+        "proposal": "当 animation 阶段质量偏低时，可通过 photography_editing 阶段部分拉回整集最终视觉观感。",
+        "status": "content_proposal"
+      }
+    ],
+    "integration_gaps": [
+      "特性只作为内容提案登记：当前 Runtime 没有员工特性效果类型，进不了结算，需 #171 给出字段与生效位置后再接。",
+      "人物未接入运行时招聘池：content/staff 目前只有校验器读取，无 loader，属于 #13 接入侧待办。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP: 按 DEC-STAFF-011 七维基线新建；数值为内容标定值，未经 M7 模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination；中文能力名仅作界面显示，不作为存档键。",
+    "salary_status": "M7_TEMP: 已按临时标定公式填入正整数周薪与签约费，contract_injection_ready=true（最终数值待 M7 模拟标定）。",
+    "ability_basis": "已按 DEC-STAFF-011 转换为七维能力（planning/direction/original_art/animation/photography/sound/coordination），仅作当前内容与开局验证基准。",
+    "potential_basis": "潜力只表示成长方向合理，遵循成长系统定义：是成长上限/输入，不是入职即兑现的第二套能力；当前能力不变，revealed_potential 全部保持 false。",
+    "composite_status": "composite_s 未填：现有 13 张卡的 composite_s 在仓库内没有可复算公式，等 #171 员工契约冻结后连同新卡统一回填，避免再造一套不可对比的标度。"
+  }
+}

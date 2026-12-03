@@ -25,6 +25,11 @@ namespace apc::v4::partner {
 const char* embedded_partners();
 }  // namespace apc::v4::partner
 
+// 供应商目录同理，来自 content/vendors/*.json（issue #13 内容接入）。
+namespace apc::v4::vendor {
+const char* embedded_vendors();
+}  // namespace apc::v4::vendor
+
 namespace apc::v4 {
 namespace {
 
@@ -3961,44 +3966,37 @@ void unlock_partners(GameState& state) {
 }
 
 // ---- 基础供应商目录（M3 前置的最小可玩目录）----
-// 数值全部 [PLACEHOLDER]：以"十集 TV 的可外包 15,200 点能在 52 周内被买光"反推容量，
-// 不声称已标定。设计意图是三档取舍：
-//   - 便宜但慢/不靠谱（三河、白鲸）：单位价低、reliability 低，返工概率高；
-//   - 贵但稳（东云、音匠）：单位价高、reliability 高，适合卡截止；
-//   - 后期解锁的高质量中割（御影，第 16 周）：给"前期先买便宜货、后期加价救火"留出口。
-struct SupplierSpec {
-    const char* id;
-    const char* name;
-    const char* specialty;
-    int capacity_per_week;
-    int speed;
-    int quality;
-    int reliability;
-    int price_per_unit;
-    int unlocked_week;
-};
+// 目录来自 content/vendors/*.json（构建期打包、运行期解析），与事件/蓝图/伙伴同一模式，
+// 增删供应商不需要改 C++。数值全部 [M7_TEMP]：以"十集 TV 的可外包 15,200 点能在 52 周内被买光"
+// 反推容量，不声称已标定。设计意图是三档取舍：便宜但慢/不靠谱（三河、白鲸）、
+// 贵但稳（东云、音匠）、后期解锁的高质量中割（御影，第 16 周）。
+const Json& vendor_catalog() {
+    static const Json kCatalog = [] {
+        try {
+            return Json::parse(apc::v4::vendor::embedded_vendors());
+        } catch (const Json::exception&) {
+            return Json::object();
+        }
+    }();
+    return kCatalog;
+}
 
-constexpr SupplierSpec kSupplierCatalog[] = {
-    {"supplier_genga", "东云作画", "original_art", 600, 30, 72, 90, 4200, 0},
-    {"supplier_genga_sub", "三河作画", "original_art", 500, 25, 62, 80, 3600, 0},
-    {"supplier_douga", "白鲸中割", "animation", 700, 35, 58, 75, 3200, 0},
-    {"supplier_sound", "音匠 Studio", "sound", 300, 40, 75, 92, 4600, 0},
-    {"supplier_edit", "剪辑工房", "photography", 200, 50, 68, 85, 3800, 8},
-    {"supplier_douga_hi", "御影动画", "animation", 450, 30, 70, 88, 4000, 16},
-};
-
+// state.Supplier 只落 INV-01 要求的九个权威字段，catalog_order / note 属内容编排，不进 state。
 Json initial_suppliers() {
     Json suppliers = Json::array();
-    for (const auto& spec : kSupplierCatalog) {
-        suppliers.push_back(Json{{"id", spec.id},
-                                 {"name", spec.name},
-                                 {"specialties", Json::array({spec.specialty})},
-                                 {"capacity_per_week", spec.capacity_per_week},
-                                 {"quality", spec.quality},
-                                 {"speed", spec.speed},
-                                 {"price_per_unit", spec.price_per_unit},
-                                 {"reliability", spec.reliability},
-                                 {"unlocked_week", spec.unlocked_week}});
+    const auto& root = vendor_catalog();
+    if (!root.is_object() || !root.contains("suppliers") || !root.at("suppliers").is_array()) return suppliers;
+    for (const auto& doc : root.at("suppliers")) {
+        if (!doc.is_object()) continue;
+        suppliers.push_back(Json{{"id", doc.value("id", std::string{})},
+                                 {"name", doc.value("name", std::string{})},
+                                 {"specialties", doc.contains("specialties") ? doc.at("specialties") : Json::array()},
+                                 {"capacity_per_week", doc.value("capacity_per_week", 0)},
+                                 {"quality", doc.value("quality", 0)},
+                                 {"speed", doc.value("speed", 0)},
+                                 {"price_per_unit", doc.value("price_per_unit", 0)},
+                                 {"reliability", doc.value("reliability", 0)},
+                                 {"unlocked_week", doc.value("unlocked_week", 0)}});
     }
     return suppliers;
 }

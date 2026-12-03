@@ -1,0 +1,104 @@
+{
+  "schema_version": 2,
+  "card_id": "character_card_staff_baishi_cheng",
+  "status": "v4_7d_original_m7_temp",
+  "source": {
+    "space": "Issue #13 全新原创内容扩展包",
+    "document": "docs/content-submissions/2026-12-04-original-content-expansion.md",
+    "author": "Muchbv",
+    "url": "https://github.com/zhengmin486/anime-production-committee/issues/13"
+  },
+  "staff": {
+    "id": "staff_baishi_cheng",
+    "name": "白石澄",
+    "role": "监督",
+    "employment": "core",
+    "abilities": {
+      "planning": 61,
+      "direction": 74,
+      "original_art": 35,
+      "animation": 24,
+      "photography": 47,
+      "sound": 46,
+      "coordination": 49
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 75,
+      "direction": 86,
+      "original_art": 55,
+      "animation": 50,
+      "photography": 63,
+      "sound": 64,
+      "coordination": 67
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "mentor_boost",
+    "weekly_salary": 221000,
+    "signing_fee": 318000,
+    "fatigue": 0,
+    "morale": 66,
+    "release_after_week": null,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null
+  },
+  "contract_injection_ready": true,
+  "pending_fields": [],
+  "character_content": {
+    "age": 34,
+    "gender": "女",
+    "one_line": "擅长用极低帧数、剪辑留白和环境音讲好故事的「省钱流」监督。",
+    "bio": "早期在深夜实验动画工作室担任剪辑与演出助手，因经费常年捉襟见肘，被迫练就了一套「能用静帧和背影交代的情绪绝不画正面口型」的省钱演出法。曾独立执导过两部小成本短篇，口碑极佳。",
+    "personality": [
+      "看分镜时喜欢拿红笔直接划掉多余的对白框。",
+      "嘴上永远在算单集作画张数上限。"
+    ],
+    "quote": "这三秒钟不用动，把风声放大就够观众脑补完一整段了。",
+    "visual": "深蓝针织开衫配黑框圆眼镜，脖子上挂着旧款机械秒表。"
+  },
+  "content_proposals": {
+    "talent_type_source": "mentor_boost → 极简省帧",
+    "potential_clues": [
+      "长期担任监督后，企划与统筹维度会随选题会经验同步抬升。",
+      "在低预算项目里更能发挥既有经验，高预算大动作戏需要重新积累判断。"
+    ],
+    "traits": [
+      {
+        "id": "minimal_frames",
+        "name": "极简省帧",
+        "proposal": "担任监督或演出时降低单集作画与动画工作量消耗，但高燃动作大戏的质量上限略受限制。",
+        "status": "content_proposal"
+      }
+    ],
+    "integration_gaps": [
+      "特性只作为内容提案登记：当前 Runtime 没有员工特性效果类型，进不了结算，需 #171 给出字段与生效位置后再接。",
+      "人物未接入运行时招聘池：content/staff 目前只有校验器读取，无 loader，属于 #13 接入侧待办。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP: 按 DEC-STAFF-011 七维基线新建；数值为内容标定值，未经 M7 模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination；中文能力名仅作界面显示，不作为存档键。",
+    "salary_status": "M7_TEMP: 已按临时标定公式填入正整数周薪与签约费，contract_injection_ready=true（最终数值待 M7 模拟标定）。",
+    "ability_basis": "已按 DEC-STAFF-011 转换为七维能力（planning/direction/original_art/animation/photography/sound/coordination），仅作当前内容与开局验证基准。",
+    "potential_basis": "潜力只表示成长方向合理，遵循成长系统定义：是成长上限/输入，不是入职即兑现的第二套能力；当前能力不变，revealed_potential 全部保持 false。",
+    "composite_status": "composite_s 未填：现有 13 张卡的 composite_s 在仓库内没有可复算公式，等 #171 员工契约冻结后连同新卡统一回填，避免再造一套不可对比的标度。"
+  }
+}
