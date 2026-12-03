@@ -96,6 +96,15 @@ constexpr int kTvMultiplierMember = 1250;
 constexpr int kTvMultiplierAgency = 1150;
 constexpr int kTvMultiplierPurchased = 1300;
 
+// DA §7.5 冻结的 15 个账本类目。流入类增现金，其余类目减现金；
+// 未列出的类目（含 financing_in / loan_repayment / loan_interest 等未来机制）一律由 INV-17 拒绝。
+const std::set<std::string> kLedgerCategories{
+    "contract_received", "contract_refund", "commercial_share_received", "success_reward_received",
+    "investment_paid", "salary", "operations", "production", "temporary",
+    "outsourcing", "events", "extension", "penalty", "development", "distribution"};
+const std::set<std::string> kInflowCategories{
+    "contract_received", "contract_refund", "commercial_share_received", "success_reward_received"};
+
 bool tv_boost_window(const std::string& window) {
     return window == "domestic_streaming" || window == "merchandise" || window == "music" || window == kWindowBd;
 }
@@ -3455,21 +3464,21 @@ std::vector<std::string> validate(const GameState& state) {
             error("INV-01 offer.fixed_prelaunch_cost/channel_overhead_bps 非法: " + work.id);
         }
 
-        // 合作模式与投资一致性（M0 §7.4）
+        // 合作模式与投资一致性（M0 §7.4 / INV-14）
         if (work.mode != "contract" && work.mode != "committee") error("INV-01 project.mode 非法: " + work.id);
         if (work.deadline_week <= work.opened_week) error("INV-01 deadline_week 必须晚于 opened_week: " + work.id);
         // 内部 instantiate_work 夹具没有 offer/channels；真实立项（start_work）必须有渠道。
         if (!work.offer.is_null() && work.channels.empty()) error("INV-01 project.channels 不能为空: " + work.id);
         const int percent = work.investment.value("percent", 0);
         if (work.mode == "contract") {
-            if (work.committee_id) error("INV-01 承制项目不能有 committee_id: " + work.id);
+            if (work.committee_id) error("INV-14 承制项目不能有 committee_id: " + work.id);
             if (percent != 0 || work.investment.value("paid", static_cast<std::int64_t>(0)) != 0) {
-                error("INV-01 承制项目投资必须为 0: " + work.id);
+                error("INV-14 承制项目投资必须为 0: " + work.id);
             }
         } else {
-            if (!work.committee_id) error("INV-01 委员会项目必须有 committee_id: " + work.id);
+            if (!work.committee_id) error("INV-14 委员会项目必须有 committee_id: " + work.id);
             if (percent < 10 || percent > 100 || percent % 10 != 0) {
-                error("INV-01 委员会投资比例必须是 10..100 的十位整数: " + work.id);
+                error("INV-14 委员会投资比例必须是 10..100 的十位整数: " + work.id);
             }
         }
 
@@ -3737,6 +3746,13 @@ std::vector<std::string> validate(const GameState& state) {
     for (const auto& entry : state.finance.entries) {
         claim_id(entry.id, "ledger");
         if (entry.week < 0 || entry.week > kMaxWeek) error("INV-01 流水周数越界: " + entry.id);
+        if (kLedgerCategories.find(entry.category) == kLedgerCategories.end()) {
+            error("INV-17 流水类目不在冻结账本分类内: " + entry.category + "/" + entry.id);
+        } else if (kInflowCategories.find(entry.category) != kInflowCategories.end()
+                       ? entry.amount <= 0
+                       : entry.amount >= 0) {
+            error("INV-17 流水方向与类目不符: " + entry.category + "/" + entry.id);
+        }
         if (!checked_add(sum, entry.amount)) {
             error("INV-16 流水合计溢出: " + entry.id);
             ledger_valid = false;
