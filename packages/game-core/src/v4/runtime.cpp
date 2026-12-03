@@ -1125,17 +1125,18 @@ struct ScaleSpec {
     int target_quality;
     int deposit_rate_permille;
     const char* blueprint_id;
+    const char* high_spec_blueprint_id;
 };
 
 constexpr ScaleSpec kScaleSpecs[] = {
-    {"ova_small", "ova", "small", 1, 14, 28000000, 55, 50, "ova_small"},
-    {"ova_medium", "ova", "medium", 2, 22, 55000000, 60, 50, "ova_medium"},
-    {"ova_large", "ova", "large", 3, 30, 84000000, 68, 50, "ova_large"},
-    {"short_small", "short", "small", 4, 46, 83000000, 58, 60, "short_small"},
-    {"short_medium", "short", "medium", 6, 50, 121000000, 62, 60, "short_medium"},
-    {"short_large", "short", "large", 8, 52, 163000000, 65, 70, "short_large"},
-    {"tv_small", "tv", "small", 10, 52, 170000000, 65, 55, "tv_standard"},
-    {"tv_medium", "tv", "medium", 12, 52, 200000000, 68, 100, "tv_medium"},
+    {"ova_small", "ova", "small", 1, 14, 28000000, 55, 50, "ova_small", "ova_small_high_spec"},
+    {"ova_medium", "ova", "medium", 2, 22, 55000000, 60, 50, "ova_medium", "ova_medium_high_spec"},
+    {"ova_large", "ova", "large", 3, 30, 84000000, 68, 50, "ova_large", "ova_large_high_spec"},
+    {"short_small", "short", "small", 4, 46, 83000000, 58, 60, "short_small", "short_small_high_spec"},
+    {"short_medium", "short", "medium", 6, 50, 121000000, 62, 60, "short_medium", "short_medium_high_spec"},
+    {"short_large", "short", "large", 8, 52, 163000000, 65, 70, "short_large", "short_large_high_spec"},
+    {"tv_small", "tv", "small", 10, 52, 170000000, 65, 55, "tv_standard", "tv_high_spec"},
+    {"tv_medium", "tv", "medium", 12, 52, 200000000, 68, 100, "tv_medium", "tv_medium_high_spec"},
 };
 constexpr int kScaleSpecCount = static_cast<int>(sizeof(kScaleSpecs) / sizeof(kScaleSpecs[0]));
 
@@ -1154,6 +1155,10 @@ constexpr int kCapacityBufferPermille = 900;                   // 产能可达�
 constexpr std::int64_t kCostInternalYenPerPoint = 3000;        // 0.30 万元/点（不可外包）
 constexpr std::int64_t kCostOutsourceYenPerPoint = 4600;       // 0.46 万元/点（可外包）
 constexpr std::int64_t kGrossMarginPermille = 800;             // 毛利率 ≥20% ⇒ 制作费 ≥ 成本/0.8
+constexpr int kHighSpecChancePercent = 15;       // [M7_TEMP] 高规格市场候选出现率
+constexpr int kHighSpecBudgetPermille = 1300;    // [M7_TEMP] 制作费 ×1.30
+constexpr int kHighSpecQualityBonus = 5;         // [M7_TEMP] Q_min +5
+constexpr int kHighSpecReturnPermille = 1150;    // [M7_TEMP] 渠道收入潜力 ×1.15
 constexpr std::int64_t kBudgetRoundYen = 10000;                // 制作费落到万元粒度
 constexpr int kIpVisitChancePercent = 15;                      // [M7_TEMP] IP 上门出现率，待 M7 标定
 
@@ -1241,13 +1246,24 @@ std::uint32_t purpose_proposal_gen() { return kernel::hash_text("proposal_gen");
 // 候选行的固定回退顺序：按不可外包总量升序，保证小团队阶段总能产出可行企划。
 std::vector<const ScaleSpec*> cell_ladder(const ScaleSpec& drawn) {
     std::vector<const ScaleSpec*> ladder{&drawn};
-    for (const auto& spec : kScaleSpecs) {
-        if (&spec != &drawn) ladder.push_back(&spec);
+    // 高规格产能不可达时，先退回同矩阵格普通方案，再按不可外包量升序缩小规模。
+    if (drawn.high_spec_blueprint_id != nullptr &&
+        std::string(drawn.blueprint_id) == drawn.high_spec_blueprint_id) {
+        if (const ScaleSpec* standard = find_scale_spec(drawn.scale, drawn.size)) {
+            if (standard != &drawn) ladder.push_back(standard);
+        }
     }
-    std::stable_sort(ladder.begin() + 1, ladder.end(), [](const ScaleSpec* a, const ScaleSpec* b) {
+    std::vector<const ScaleSpec*> remaining;
+    for (const auto& spec : kScaleSpecs) {
+        if (&spec != &drawn && std::find(ladder.begin(), ladder.end(), &spec) == ladder.end()) {
+            remaining.push_back(&spec);
+        }
+    }
+    std::stable_sort(remaining.begin(), remaining.end(), [](const ScaleSpec* a, const ScaleSpec* b) {
         return blueprint_work_metrics(a->blueprint_id).non_outsourceable <
                blueprint_work_metrics(b->blueprint_id).non_outsourceable;
     });
+    ladder.insert(ladder.end(), remaining.begin(), remaining.end());
     return ladder;
 }
 
@@ -1270,12 +1286,21 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
     // 仍不可行则按不可外包总量升序回退到更小矩阵行，最后用工期 +2 周上界重试。
     // 只消费已抽取坐标、不重抽，保证同 (seed, week, index) 恒定产出且槽位数不受过滤影响。
     const ScaleSpec& drawn = kScaleSpecs[sub(1) % kScaleSpecCount];
-    const std::vector<const ScaleSpec*> ladder = cell_ladder(drawn);
+    ScaleSpec high_spec_candidate = drawn;
+    const bool high_spec_requested = sub(10) % 100 < static_cast<std::uint32_t>(kHighSpecChancePercent) &&
+                                     drawn.high_spec_blueprint_id != nullptr;
+    if (high_spec_requested) {
+        high_spec_candidate.blueprint_id = drawn.high_spec_blueprint_id;
+        high_spec_candidate.budget = drawn.budget * kHighSpecBudgetPermille / 1000;
+        high_spec_candidate.target_quality = std::min(100, drawn.target_quality + kHighSpecQualityBonus);
+    }
+    const ScaleSpec& first_candidate = high_spec_requested ? high_spec_candidate : drawn;
+    const std::vector<const ScaleSpec*> ladder = cell_ladder(first_candidate);
     const std::vector<int> duration_passes = week_delta >= kWeeksDeltaBound
         ? std::vector<int>{week_delta}
         : std::vector<int>{week_delta, kWeeksDeltaBound};
-    const ScaleSpec* picked_spec = &drawn;
-    int picked_weeks = drawn.weeks + week_delta;
+    const ScaleSpec* picked_spec = &first_candidate;
+    int picked_weeks = first_candidate.weeks + week_delta;
     int picked_scale = std::min(kScaleMaxPermille, drawn_scale);
     bool picked = false;
     for (int duration_delta : duration_passes) {
@@ -1305,8 +1330,12 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
         ? kDepositIpPermille
         : picked_spec->deposit_rate_permille;
     const std::string id = "offer_" + hex32(purpose_offer_gen()) + "_" + std::to_string(week) + "_" + std::to_string(index);
-    // 渠道比例沿用原创草稿占位基线，待 #59/M7 标定。
-    const auto potential = [budget](int permille) { return budget * permille / 1000; };
+    const bool high_spec = picked_spec->high_spec_blueprint_id != nullptr &&
+                           std::string(picked_spec->blueprint_id) == picked_spec->high_spec_blueprint_id;
+    // 高规格渠道收入潜力 ×1.15；仍按作品质量、热度、声望和渠道规则结算。
+    const auto potential = [budget, high_spec](int permille) {
+        return budget * permille * (high_spec ? kHighSpecReturnPermille : 1000) / 1000000;
+    };
     return Json{{"id", id},
                 {"name", genre + "_" + picked_spec->scale + "_" + std::to_string(week) + "_" + std::to_string(index)},
                 {"source", "market"},
@@ -5905,6 +5934,80 @@ std::string dismiss_staff(const std::string& input) {
     }
 }
 
+// 团队默契（DEC-STAFF-013 §9.3）：只统计"共同交付过"的履历，不新增存档字段。
+// 同一部 Archive 作品里出现 >=2 名当前团队成员，记一次共同交付。
+int shared_deliveries_for(const GameState& state, const std::vector<const Staff*>& team) {
+    if (team.size() < 2) return 0;
+    std::set<std::string> ids;
+    for (const Staff* member : team) ids.insert(member->id);
+    if (!state.archive.is_object() || !state.archive.contains("works") || !state.archive.at("works").is_array()) return 0;
+    int shared = 0;
+    for (const auto& record : state.archive.at("works")) {
+        if (!record.is_object() || !record.contains("team") || !record.at("team").is_array()) continue;
+        int together = 0;
+        for (const auto& member : record.at("team")) {
+            if (member.is_object() && ids.count(member.value("id", std::string{})) > 0) ++together;
+        }
+        if (together >= 2) ++shared;
+    }
+    return shared;
+}
+
+// 外包缺口口径（#147 周结算 / #171 只读预览共用）：
+// 需求 pace = ceil(剩余量 / 剩余生产周)，aggressive ×2；
+// 缺口 = pace × 倍率 − 已产出 − 已签合同周覆盖（weekly_cap 合计），并按同工作项未交付量封顶。
+// 只在这里定义一次：周结算与预览各写一份会漂移，玩家看到的缺口就会和实际签约对不上。
+struct OutsourceNeed {
+    std::string item_id;
+    std::string ability;
+    std::int64_t remaining;
+    std::int64_t reserved;        // 同工作项 active 合同未交付量
+    std::int64_t committed;       // active 合同周覆盖（weekly_cap 合计）
+    std::int64_t produced;        // 本周已产出（周结算=社内+外包交付；预览=下周预计社内投入）
+    std::int64_t want;            // 本策略下计划外购量
+};
+
+template <typename ProducedFn>
+std::vector<OutsourceNeed> compute_outsourcing_needs(const GameState& state, const Project& work,
+                                                     int remaining_weeks, std::int64_t strategy_factor,
+                                                     ProducedFn produced_of) {
+    std::vector<OutsourceNeed> needs;
+    if (remaining_weeks <= 0) return needs;
+    walk_items(work, [&](const WorkItem& item) {
+        const auto contract_episode = episode_id_of(work, item.id);
+        if (!contract_episode || !item.outsourceable || item.is_gate) return;
+        if (!kernel::is_unlocked(work, item)) return;
+        const std::int64_t remaining = static_cast<std::int64_t>(item.remaining());
+        if (remaining <= 0) return;
+        std::int64_t reserved = 0;
+        std::int64_t committed = 0;
+        for (const auto& contract : state.contracts) {
+            if (!contract.is_object() || contract.value("status", std::string{}) != "active") continue;
+            if (contract.value("work_id", std::string{}) == work.id &&
+                contract.value("item_id", std::string{}) == item.id) {
+                reserved += contract.at("work_total").get<std::int64_t>() -
+                            contract.at("work_done").get<std::int64_t>();
+                committed += contract.at("weekly_cap").get<std::int64_t>();
+            }
+        }
+        const std::int64_t produced = produced_of(item);
+        needs.push_back(OutsourceNeed{item.id, item.ability, remaining, reserved, committed,
+                                      produced < 0 ? 0 : produced, 0});
+    });
+    std::sort(needs.begin(), needs.end(), [](const OutsourceNeed& a, const OutsourceNeed& b) {
+        return a.item_id < b.item_id;
+    });
+    for (auto& need : needs) {
+        const std::int64_t pace = (need.remaining + remaining_weeks - 1) / remaining_weeks;
+        const std::int64_t gap = pace * strategy_factor - need.produced - need.committed;
+        need.want = gap > 0 ? gap : 0;
+        const std::int64_t room = need.remaining - need.reserved;
+        if (need.want > room) need.want = room;
+        if (need.want < 0) need.want = 0;   // 已签约量超过剩余量时不产生负缺口
+    }
+    return needs;
+}
+
 std::string advance_week(const std::string& input) {
     try {
         const Json request = Json::parse(input);
@@ -6117,6 +6220,9 @@ std::string advance_week(const std::string& input) {
                     team_permille = team_permille * (1000 + kOvertimeBoostPermille) / 1000;
                     for (const Staff* member : assigned) overtime_staff.insert(member->id);
                 }
+                // 默契只降低接手磨合损失；不改变产能系数、质量上限或能力值。
+                const int team_synergy = kernel::synergy_permille(shared_deliveries_for(state, assigned));
+                const int handover_loss = kernel::handover_loss_permille(team_synergy);
                 const auto assignments = kernel::allocate(*work, assigned, team_permille);
 
                 for (const auto& assignment : assignments) {
@@ -6137,7 +6243,7 @@ std::string advance_week(const std::string& input) {
                                                                    prior_contributed, *member, appointed);
                     const auto caps = kernel::quality_caps(*work, *item);
                     const auto result = kernel::apply_production(*item, *member, assignment.points, hands_over, state.seed,
-                                                                 week, assignment.stage_key, caps);
+                                                                 week, assignment.stage_key, caps, handover_loss);
                     produced_by_staff[member->id] += result.points;
                     if (item_reports.find(item->id) == item_reports.end()) {
                         order.push_back(item->id);
@@ -6278,53 +6384,16 @@ std::string advance_week(const std::string& input) {
             const int remaining_weeks = work->deadline_week - (week + 1);
             if (remaining_weeks <= 0) continue;   // 本周已达截止：阶段 6 结算，不为已结项目外购
 
-            struct OutsourceNeed {
-                std::string item_id;
-                std::string ability;
-                std::int64_t remaining;
-                std::int64_t reserved;        // 同工作项 active 合同未交付量
-                std::int64_t committed;       // active 合同周覆盖（weekly_cap 合计）
-                std::int64_t produced;        // 本周已产出（社内+外包交付）
-                std::int64_t want;            // 本策略下计划外购量
-            };
-            std::vector<OutsourceNeed> needs;
-            walk_items(*work, [&](const WorkItem& item) {
-                const auto contract_episode = episode_id_of(*work, item.id);
-                if (!contract_episode || !item.outsourceable || item.is_gate) return;
-                if (!kernel::is_unlocked(*work, item)) return;
-                const std::int64_t remaining = static_cast<std::int64_t>(item.remaining());
-                if (remaining <= 0) return;
-                std::int64_t reserved = 0;
-                std::int64_t committed = 0;
-                for (const auto& contract : state.contracts) {
-                    if (!contract.is_object() || contract.value("status", std::string{}) != "active") continue;
-                    if (contract.value("work_id", std::string{}) == work->id &&
-                        contract.value("item_id", std::string{}) == item.id) {
-                        reserved += contract.at("work_total").get<std::int64_t>() -
-                                    contract.at("work_done").get<std::int64_t>();
-                        committed += contract.at("weekly_cap").get<std::int64_t>();
-                    }
-                }
-                const auto produced_it = week_start_progress.find(work->id);
-                const std::int64_t produced = produced_it == week_start_progress.end()
-                                                  ? 0
-                                                  : static_cast<std::int64_t>(item.work_done) -
-                                                        produced_it->second[item.id];
-                needs.push_back(OutsourceNeed{item.id, item.ability, remaining, reserved, committed,
-                                              produced < 0 ? 0 : produced, 0});
-            });
-            std::sort(needs.begin(), needs.end(), [](const OutsourceNeed& a, const OutsourceNeed& b) {
-                return a.item_id < b.item_id;
-            });
-            if (needs.empty()) continue;
             const std::int64_t strategy_factor = work->plan.outsourcing == "aggressive" ? 2 : 1;
-            for (auto& need : needs) {
-                const std::int64_t pace = (need.remaining + remaining_weeks - 1) / remaining_weeks;
-                const std::int64_t gap = pace * strategy_factor - need.produced - need.committed;
-                need.want = gap > 0 ? gap : 0;
-                const std::int64_t room = need.remaining - need.reserved;
-                if (need.want > room) need.want = room;
-            }
+            const auto needs = compute_outsourcing_needs(
+                state, *work, remaining_weeks, strategy_factor, [&](const WorkItem& item) -> std::int64_t {
+                    const auto produced_it = week_start_progress.find(work->id);
+                    if (produced_it == week_start_progress.end()) return 0;
+                    const auto found = produced_it->second.find(item.id);
+                    if (found == produced_it->second.end()) return 0;
+                    return static_cast<std::int64_t>(item.work_done) - found->second;
+                });
+            if (needs.empty()) continue;
 
             // 供应商目录按 价格/单位 升序、id 兜底；容量占用按 active 合同 weekly_cap 汇总。
             std::vector<const Json*> suppliers;
@@ -7490,6 +7559,155 @@ std::string commercial_records(const std::string& input) {
             return encode(error_body("INVALID_STATE", "商业记录累计值溢出"));
         }
         return encode(result);
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+// 员工自动流转的用户可读原因：只解释核心分派结果，不新增规则。
+// 判定顺序与 DEC-STAFF-013 的流转优先级一致：继续本职 → 跨集同岗 → 同阶段补位 → 下游协力 → 回补上游。
+const char* flow_reason(const Staff& member, const Project& work, const WorkItem& item, const std::string& stage_key) {
+    if (!member.last_participation.has_value()) return "首次投入";
+    const Participation& last = *member.last_participation;
+    if (last.work_id != work.id) return "转入本项目";
+    if (last.item_id == item.id) return "继续本职";
+    const WorkItem* previous = find_item(work, last.item_id);
+    if (previous == nullptr) return "补位";
+    const int previous_order = stage_index(stage_key_of(work, previous->id));
+    const int current_order = stage_index(stage_key);
+    if (previous_order == current_order) {
+        return previous->key == item.key ? "跨集同岗" : "同阶段补位";
+    }
+    return current_order > previous_order ? "下游协力" : "回补上游";
+}
+
+std::string preview_next_week(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        if (!request.is_object() || request.size() != 1) {
+            return encode(error_body("INVALID_INPUT", "preview_next_week 只接受 state 参数"));
+        }
+        const GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        Json works = Json::array();
+        for (const auto& work : state.works) {
+            if (work.status != "producing") continue;
+            std::vector<const Staff*> assigned;
+            bool supervisor_switch = false;
+            for (const auto& member : state.staff) {
+                if (!member.assignment_work_id || *member.assignment_work_id != work.id) continue;
+                assigned.push_back(&member);
+                const bool appointed = work.supervisor_staff_id.has_value() && *work.supervisor_staff_id == member.id;
+                if (kernel::supervisor_switched(member, work.id, appointed)) supervisor_switch = true;
+            }
+            // 与周结算阶段 5 同一套口径：团队协作系数 × 加班加成；无人投入时不给产能。
+            int team_permille = kernel::team_capacity_permille(supervisor_switch);
+            if (work.plan.overtime) team_permille = team_permille * (1000 + kOvertimeBoostPermille) / 1000;
+            const int team_synergy = kernel::synergy_permille(shared_deliveries_for(state, assigned));
+            const int handover_loss = kernel::handover_loss_permille(team_synergy);
+            std::map<std::string, int> predicted_gain;
+            std::map<std::string, int> simulated_remaining;
+            std::map<std::string, const kernel::ItemCandidate*> candidates;
+            const auto ordered_candidates = kernel::order_candidates(work);
+            for (const auto& candidate : ordered_candidates) candidates[candidate.item_id] = &candidate;
+            Json lines = Json::array();
+            if (!assigned.empty()) {
+                for (const auto& assignment : kernel::allocate(work, assigned, team_permille)) {
+                    const Staff* member = nullptr;
+                    for (const auto& entry : state.staff) {
+                        if (entry.id == assignment.staff_id) member = &entry;
+                    }
+                    const WorkItem* item = find_item(work, assignment.item_id);
+                    if (member == nullptr || item == nullptr) continue;
+                    const auto candidate = candidates.find(assignment.item_id);
+                    const bool target_hit = candidate != candidates.end() && candidate->second->target_hit;
+                    const bool delivered = candidate != candidates.end() && candidate->second->delivered;
+                    int episode_index = 0;
+                    for (const auto& episode : work.episodes) {
+                        if (episode.id == assignment.episode_id) episode_index = episode.index;
+                    }
+                    // 预计产出与结算 apply_production 同口径：接手磨合扣减 + 剩余量封顶。
+                    // 不写入状态；已签合同下周的随机交付（延误/返工）不计入，因此缺口可能偏保守。
+                    const bool appointed = work.supervisor_staff_id && *work.supervisor_staff_id == member->id;
+                    const bool prior_contributed =
+                        std::find(item->contributors.begin(), item->contributors.end(), member->id) != item->contributors.end();
+                    const bool hands_over =
+                        kernel::hands_over_item(item->work_done, item->work_total, prior_contributed, *member, appointed);
+                    int effective = assignment.points;
+                    if (hands_over) effective = assignment.points * (1000 - handover_loss) / 1000;
+                    const auto remaining_it = simulated_remaining.find(item->id);
+                    const int remaining_now =
+                        remaining_it == simulated_remaining.end() ? item->remaining() : remaining_it->second;
+                    const int gain = std::min(std::max(effective, 0), remaining_now);
+                    predicted_gain[item->id] += gain;
+                    simulated_remaining[item->id] = remaining_now - gain;
+                    lines.push_back(Json{{"staff_id", member->id},
+                                         {"staff_name", member->name},
+                                         {"item_id", assignment.item_id},
+                                         {"item_key", item->key},
+                                         {"episode_id", assignment.episode_id},
+                                         {"episode_index", episode_index},
+                                         {"stage", assignment.stage_key},
+                                         {"ability", assignment.ability},
+                                         {"points", assignment.points},
+                                         {"reason", flow_reason(*member, work, *item, assignment.stage_key)},
+                                         {"priority", target_hit ? "定向目标" : delivered ? "阶段推进" : "未达门槛"}});
+                }
+            }
+            // 外包/产能缺口：复用周结算阶段 5.5 的同一套缺口口径，只把「本周已产出」换成预计社内投入。
+            // 未启用策略或无人投入时核心不会自动外购，items 留空并在界面给出说明，不伪造缺口。
+            const int remaining_weeks = std::max(0, work.deadline_week - (state.company.week + 1));
+            Json outsourcing_items = Json::array();
+            std::int64_t gap_total = 0;
+            if (work.plan.outsourcing != "none" && !assigned.empty() && remaining_weeks > 0) {
+                const std::int64_t factor = work.plan.outsourcing == "aggressive" ? 2 : 1;
+                const auto needs = compute_outsourcing_needs(
+                    state, work, remaining_weeks, factor, [&](const WorkItem& item) -> std::int64_t {
+                        const auto found = predicted_gain.find(item.id);
+                        return found == predicted_gain.end() ? 0 : found->second;
+                    });
+                for (const auto& need : needs) {
+                    const WorkItem* item = find_item(work, need.item_id);
+                    if (item == nullptr) continue;
+                    const std::string episode_id = episode_id_of(work, need.item_id).value_or("");
+                    int episode_index = 0;
+                    for (const auto& episode : work.episodes) {
+                        if (episode.id == episode_id) episode_index = episode.index;
+                    }
+                    const std::int64_t pace = (need.remaining + remaining_weeks - 1) / remaining_weeks;
+                    outsourcing_items.push_back(Json{{"item_id", need.item_id},
+                                                     {"item_key", item->key},
+                                                     {"episode_id", episode_id},
+                                                     {"episode_index", episode_index},
+                                                     {"stage", stage_key_of(work, need.item_id)},
+                                                     {"ability", need.ability},
+                                                     {"remaining", need.remaining},
+                                                     {"inhouse_points", need.produced},
+                                                     {"committed_per_week", need.committed},
+                                                     {"demand_per_week", pace * factor},
+                                                     {"gap", need.want}});
+                    gap_total += need.want;
+                }
+            }
+            works.push_back(Json{{"work_id", work.id},
+                                 {"title", work.offer.is_object() ? work.offer.value("name", work.id) : work.id},
+                                 {"overtime", work.plan.overtime},
+                                 {"supervisor_switch", supervisor_switch},
+                                 {"team_capacity_permille", team_permille},
+                                 {"synergy_permille", team_synergy},
+                                 {"outsourcing", Json{{"strategy", work.plan.outsourcing},
+                                                      {"remaining_weeks", remaining_weeks},
+                                                      {"staffed", !assigned.empty()},
+                                                      {"gap_total", gap_total},
+                                                      {"items", outsourcing_items}}},
+                                 {"assignments", lines}});
+        }
+        return encode(Json{{"week", state.company.week},
+                           {"next_week", state.company.week + 1},
+                           {"basis", "按当前进度预演，实际以周结算为准"},
+                           {"works", works}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
     } catch (...) {

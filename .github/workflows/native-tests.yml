@@ -1,0 +1,44 @@
+name: Native C++ tests
+
+# 原生 GoogleTest 套件（packages/game-core/tests）长期不在 CI 里跑，归档投影夹具与
+# 新增 INV-22 校验脱节后无人发现。这里用 Ubuntu + g++ 直接跑同一套 CMake/CTest。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/game-core/**"
+      - "scripts/build-core.mjs"
+      - ".github/workflows/native-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/game-core/**"
+      - "scripts/build-core.mjs"
+      - ".github/workflows/native-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-tests:
+    name: 原生 C++ 测试
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install C++ toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++
+          cmake --version
+          ninja --version
+          g++ --version
+      - name: Build and run native tests
+        run: npm run test:native

@@ -1,0 +1,297 @@
+{
+  "schema_version": 1,
+  "id": "tv_medium_high_spec",
+  "name": "高规格 TV 中篇（12 集）",
+  "scale": "tv",
+  "episode_count": 12,
+  "work_unit": "centi_staff_week",
+  "notes": "#182 高规格 TV：[M7_TEMP] 核心审美工序工作量 ×1.4、其他 ×1.1；一原与背景美术改为内制；核心审美质量权重按 1.15 上浮并在公共 200‰ / 单集 800‰ 内归一。企划侧制作费 ×1.30、Q_min +5、渠道收入潜力 ×1.15；不改监督资格或项目类型。",
+  "common": [
+    {
+      "key": "series_composition",
+      "name": "企划与系列构成",
+      "ability": "planning",
+      "secondary_ability": "direction",
+      "work_total": 2100,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 850,
+      "deps": [],
+      "outsourceable": false,
+      "quality_weight_permille": 66,
+      "core_aesthetic": true
+    },
+    {
+      "key": "character_design",
+      "name": "角色设定",
+      "ability": "original_art",
+      "secondary_ability": "animation",
+      "work_total": 1400,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 900,
+      "deps": [],
+      "outsourceable": false,
+      "quality_weight_permille": 44,
+      "core_aesthetic": true
+    },
+    {
+      "key": "art_setting",
+      "name": "世界观美术与色彩设定",
+      "ability": "original_art",
+      "secondary_ability": "photography",
+      "work_total": 700,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 850,
+      "deps": [
+        "common:character_design"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 22,
+      "core_aesthetic": true
+    },
+    {
+      "key": "op_ed",
+      "name": "OP/ED 分镜演出",
+      "ability": "direction",
+      "secondary_ability": "sound",
+      "work_total": 990,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 800,
+      "deps": [],
+      "outsourceable": false,
+      "quality_weight_permille": 34,
+      "core_aesthetic": false
+    },
+    {
+      "key": "music",
+      "name": "主题曲与主音效库",
+      "ability": "sound",
+      "secondary_ability": "planning",
+      "work_total": 990,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 800,
+      "deps": [],
+      "outsourceable": false,
+      "quality_weight_permille": 34,
+      "core_aesthetic": false
+    }
+  ],
+  "episode": [
+    {
+      "key": "script",
+      "stage": "content_design",
+      "name": "单集脚本",
+      "ability": "planning",
+      "secondary_ability": "direction",
+      "work_total": 140,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 900,
+      "deps": [
+        "common:series_composition"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 104,
+      "core_aesthetic": true
+    },
+    {
+      "key": "episode_direction_plan",
+      "stage": "content_design",
+      "name": "分镜与演出构想",
+      "ability": "direction",
+      "secondary_ability": "planning",
+      "work_total": 140,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 850,
+      "deps": [
+        "script"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 104,
+      "core_aesthetic": true
+    },
+    {
+      "key": "layout",
+      "stage": "storyboard_key_animation",
+      "name": "构图与 Layout",
+      "ability": "original_art",
+      "secondary_ability": "direction",
+      "work_total": 364,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 850,
+      "deps": [
+        "episode_direction_plan",
+        "common:character_design"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 124,
+      "core_aesthetic": true
+    },
+    {
+      "key": "key_animation",
+      "stage": "storyboard_key_animation",
+      "name": "一原（内制）",
+      "ability": "original_art",
+      "secondary_ability": "animation",
+      "work_total": 308,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 900,
+      "deps": [
+        "layout"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 105,
+      "core_aesthetic": true
+    },
+    {
+      "key": "inbetween",
+      "stage": "animation",
+      "name": "二原与中割动画外包",
+      "ability": "animation",
+      "secondary_ability": "original_art",
+      "work_total": 715,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 900,
+      "deps": [
+        "key_animation"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 91,
+      "core_aesthetic": false
+    },
+    {
+      "key": "background",
+      "stage": "art_visual",
+      "name": "背景美术（内制）",
+      "ability": "original_art",
+      "secondary_ability": "photography",
+      "work_total": 420,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 850,
+      "deps": [
+        "layout",
+        "common:art_setting"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 136,
+      "core_aesthetic": true
+    },
+    {
+      "key": "coloring",
+      "stage": "art_visual",
+      "name": "上色与色彩指定外包",
+      "ability": "original_art",
+      "secondary_ability": "photography",
+      "work_total": 253,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 900,
+      "deps": [
+        "inbetween",
+        "background"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 46,
+      "core_aesthetic": false
+    },
+    {
+      "key": "composite",
+      "stage": "photography_editing",
+      "name": "摄影合成",
+      "ability": "photography",
+      "secondary_ability": "original_art",
+      "work_total": 88,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 900,
+      "deps": [
+        "coloring"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 31,
+      "core_aesthetic": false
+    },
+    {
+      "key": "sound_mix",
+      "stage": "photography_editing",
+      "name": "音控与试片",
+      "ability": "sound",
+      "secondary_ability": "coordination",
+      "work_total": 22,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 900,
+      "deps": [
+        "composite"
+      ],
+      "outsourceable": false,
+      "quality_weight_permille": 7,
+      "core_aesthetic": false
+    },
+    {
+      "key": "editing",
+      "stage": "sound_delivery",
+      "name": "剪辑协力",
+      "ability": "photography",
+      "secondary_ability": "original_art",
+      "work_total": 22,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 900,
+      "deps": [
+        "composite"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 7,
+      "core_aesthetic": false
+    },
+    {
+      "key": "sound_control",
+      "stage": "sound_delivery",
+      "name": "音响调整协力",
+      "ability": "sound",
+      "secondary_ability": "coordination",
+      "work_total": 110,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 900,
+      "deps": [
+        "editing",
+        "sound_mix",
+        "common:music"
+      ],
+      "outsourceable": true,
+      "quality_weight_permille": 38,
+      "core_aesthetic": false
+    },
+    {
+      "key": "delivery_master",
+      "stage": "sound_delivery",
+      "name": "完成母版",
+      "ability": "coordination",
+      "secondary_ability": "sound",
+      "work_total": 22,
+      "polish_work_done": 0,
+      "polish_weeks": 0,
+      "deliver_at": 1000,
+      "deps": [
+        "sound_control",
+        "sound_mix",
+        "common:op_ed"
+      ],
+      "is_gate": true,
+      "outsourceable": false,
+      "quality_weight_permille": 7,
+      "core_aesthetic": false
+    }
+  ]
+}

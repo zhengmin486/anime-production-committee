@@ -129,6 +129,7 @@ export interface WorkItem {
   isGate: boolean
   deps: string[]
   state: WorkState
+  contributors?: string[]
 }
 
 /* 每集固定六阶段；status 只描述该集整体：
@@ -343,6 +344,7 @@ export interface WeeklyReceipt {
   event: EventCard | null
   eventOutcomes?: string[]
   settlements?: string[]
+  outsourcingLines?: string[]
 }
 
 export interface MarketOffer {

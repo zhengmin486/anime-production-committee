@@ -1546,20 +1546,24 @@ function setAnimationQuality(state, workId, value) {
   return state
 }
 
-test('事件内容：运行时不硬编码，内嵌目录 8 张卡且校验通过', () => {
+test('事件内容：运行时不硬编码，内嵌目录 12 张卡且校验通过', () => {
   const info = ok('event_catalog_info', {})
   assert.equal(info.ok, true)
-  assert.equal(info.count, 8)
+  assert.equal(info.count, 12)
   assert.deepEqual(info.issues, [])
   assert.deepEqual(info.ids, [
     'animator_exhaustion',
     'committee_channel_request',
     'director_illness',
     'key_cut_rework',
+    'key_material_late',
     'schedule_slip',
     'station_visit',
     'storyboard_spark',
-    'supplier_dunning'
+    'supplier_delay',
+    'supplier_dunning',
+    'version_handover_error',
+    'voice_actor_schedule_conflict'
   ])
 })
 
@@ -6876,6 +6880,14 @@ test('DEC-PROD-006：全部规格蓝图可实例化且总量与矩阵一致', ()
     short_large: { episodes: 8, total: 17200 },
     tv_standard: { episodes: 10, total: 25800 },
     tv_medium: { episodes: 12, total: 30000 },
+    ova_small_high_spec: { episodes: 1, total: 3377 },
+    ova_medium_high_spec: { episodes: 2, total: 6240 },
+    ova_large_high_spec: { episodes: 3, total: 9102 },
+    short_small_high_spec: { episodes: 4, total: 11498 },
+    short_medium_high_spec: { episodes: 6, total: 16473 },
+    short_large_high_spec: { episodes: 8, total: 21450 },
+    tv_high_spec: { episodes: 10, total: 32220 },
+    tv_medium_high_spec: { episodes: 12, total: 37428 },
   }
   for (const [id, expected] of Object.entries(matrix)) {
     const blueprint = JSON.parse(readFileSync(`docs/blueprints/${id}.blueprint.json`, 'utf8'))
@@ -8449,6 +8461,178 @@ test('DEC-STAFF-011：release_after_week 在周末结算消费，下一周员工
   assert.equal(member.release_after_week, null, '撤回计划应在周末消费')
   assert.equal(member.assignment_work_id, null, '撤回后不再归属项目')
   assert.deepEqual(ok('validate_state', { state: advanced.state }), { valid: true })
+})
+
+test('#171 撤回边界：临时员工、非当前周、未归属项目与在任监督都拒绝 release_after_week', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_release_guard', duration_weeks: 26 }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_release_guard' }).state
+  const expectInvalid = (mutate, message) => {
+    const invalid = structuredClone(state)
+    mutate(invalid)
+    const result = call('validate_state', { state: invalid })
+    assert.equal(result.error?.code, 'INVALID_STATE')
+    assert.match(result.error.message, message)
+  }
+
+  expectInvalid((draft) => {
+    const member = draft.staff.find((entry) => entry.id === 'staff_ka')
+    member.employment = 'temporary'
+    member.release_after_week = draft.company.week
+  }, /临时员工不得设置 release_after_week/)
+  expectInvalid((draft) => {
+    draft.staff.find((entry) => entry.id === 'staff_ka').release_after_week = draft.company.week + 1
+  }, /release_after_week 必须等于当前周/)
+  expectInvalid((draft) => {
+    const member = draft.staff.find((entry) => entry.id === 'staff_ka')
+    member.assignment_work_id = null
+    member.release_after_week = draft.company.week
+  }, /release_after_week 要求员工仍归属项目/)
+  expectInvalid((draft) => {
+    const member = draft.staff.find((entry) => entry.id === 'staff_ka')
+    member.release_after_week = draft.company.week
+    draft.works.find((entry) => entry.id === 'work_release_guard').supervisor_staff_id = member.id
+  }, /在任监督必须先完成替补交接/)
+})
+
+test('#171 撤回边界：撤回当周产能与结算不变，周结算后才清空归属', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_release_week', duration_weeks: 26 }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_release_week' }).state
+  const control = structuredClone(state)
+  const released = structuredClone(state)
+  released.staff.find((entry) => entry.id === 'staff_ka').release_after_week = released.company.week
+
+  const base = ok('advance_week', { state: control })
+  const after = ok('advance_week', { state: released })
+  const producedOf = (result) => result.report.staff.find((row) => row.staff_id === 'staff_ka').produced
+  assert.equal(producedOf(after), producedOf(base), '撤回当周仍按原归属结算产能与成长')
+  assert.equal(base.state.staff.find((entry) => entry.id === 'staff_ka').assignment_work_id, 'work_release_week',
+    '未设置撤回时归属保持')
+
+  const member = after.state.staff.find((entry) => entry.id === 'staff_ka')
+  assert.equal(member.assignment_work_id, null, '周结算完成后才清空归属')
+  assert.equal(member.release_after_week, null, '撤回计划在周末消费')
+  const reassigned = ok('assign_staff', { state: after.state, staff_id: 'staff_ka', work_id: 'work_release_week' })
+  assert.equal(reassigned.state.staff.find((entry) => entry.id === 'staff_ka').assignment_work_id, 'work_release_week',
+    '下一周开局后可以重新分配')
+  assert.deepEqual(ok('validate_state', { state: reassigned.state }), { valid: true })
+})
+
+test('#171 下周安排预览：只读、与周结算同源并给出流转原因', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  state = ok('instantiate_work', { state, blueprint: tiny, work_id: 'work_preview', duration_weeks: 26 }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_preview' }).state
+  const before = ok('hash_state', { state }).hash
+  const preview = ok('preview_next_week', { state })
+  assert.equal(ok('hash_state', { state }).hash, before, '预览不得修改状态')
+  assert.equal(preview.week, state.company.week)
+  assert.equal(preview.next_week, state.company.week + 1)
+  assert.equal(preview.works.length, 1)
+  const line = preview.works[0]
+  assert.equal(line.work_id, 'work_preview')
+  assert.ok(line.assignments.length > 0, '在制项目应给出下周分派')
+  assert.equal(line.synergy_permille, 0, '没有 Archive 履历时默契为 0')
+  const reasons = new Set(['首次投入', '转入本项目', '继续本职', '补位', '跨集同岗', '同阶段补位', '下游协力', '回补上游'])
+  const priorities = new Set(['定向目标', '未达门槛', '阶段推进'])
+  for (const item of line.assignments) {
+    assert.ok(reasons.has(item.reason), `未知流转原因：${item.reason}`)
+    assert.ok(priorities.has(item.priority), `未知排序档位：${item.priority}`)
+    assert.ok(item.points > 0)
+  }
+  // 与真实结算同源：按工作项汇总比较（监督可能自动归属同一项目，逐条比会重复计数）。
+  const expected = new Map()
+  for (const item of line.assignments) expected.set(item.item_id, (expected.get(item.item_id) ?? 0) + item.points)
+  const advanced = ok('advance_week', { state })
+  const actual = new Map()
+  for (const work of advanced.report.works) {
+    if (work.work_id !== 'work_preview') continue
+    for (const item of work.items) actual.set(item.item_id, (actual.get(item.item_id) ?? 0) + item.points)
+  }
+  for (const [itemId, points] of expected) {
+    assert.equal(actual.get(itemId) ?? 0, points, `预览与结算点数不一致：${itemId}`)
+  }
+})
+
+test('#171 下周安排预览：完成本集同岗后优先跨集同岗，并标注原因', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  // 双集夹具：脚本无前置依赖，避免被公共制作锁住。
+  const two = { ...tiny, id: 'test_tiny_two', episode_count: 2 }
+  state = ok('instantiate_work', { state, blueprint: two, work_id: 'work_flow', duration_weeks: 40 }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_flow' }).state
+  // INV-11 要求 last_participation 指向上周或 null，先推进一周再构造。
+  state = ok('advance_week', { state }).state
+  const work = state.works.find((entry) => entry.id === 'work_flow')
+  // 公共制作与第 1 集脚本都收尾，让候选从「第 2 集同岗」开始。
+  const common = work.common.items[0]
+  common.work_done = common.work_total
+  const firstEpisodeScript = work.episodes[0].stages[0].items.find((item) => item.key === 'script')
+  assert.ok(firstEpisodeScript, '首集应有脚本工作项')
+  firstEpisodeScript.work_done = firstEpisodeScript.work_total
+  const firstAssigned = state.staff
+    .filter((entry) => entry.assignment_work_id === 'work_flow')
+    .sort((a, b) => a.id.localeCompare(b.id))[0]
+  assert.ok(firstAssigned, '项目应有在册员工')
+  firstAssigned.last_participation = {
+    work_id: 'work_flow', item_id: firstEpisodeScript.id, week: state.company.week - 1,
+  }
+  assert.deepEqual(ok('validate_state', { state }), { valid: true })
+  const preview = ok('preview_next_week', { state })
+  const line = preview.works.find((entry) => entry.work_id === 'work_flow')
+  assert.ok(line, '应包含在制项目')
+  const next = line.assignments.find((item) => item.episode_index === 2 && item.item_key === 'script')
+  assert.ok(next, '第 2 集同岗应出现在下周安排中')
+  assert.equal(next.reason, '跨集同岗')
+  assert.equal(next.priority, '未达门槛')
+})
+
+test('#171 产能缺口预览：沿用结算缺口口径、只读且不伪造外包', () => {
+  let state = ok('initialize', { seed: 7 }).state
+  // 把唯一可外包工作项放大到 400 点、周期压到 2 周：本周剩余 1 周，需求远高于单人周产能。
+  const gapBlueprint = structuredClone(tiny)
+  gapBlueprint.id = 'test_tiny_gap'
+  gapBlueprint.episode[2].work_total = 400
+  state = ok('instantiate_work', { state, blueprint: gapBlueprint, work_id: 'work_gap', duration_weeks: 2 }).state
+  state = ok('assign_staff', { state, staff_id: 'staff_ka', work_id: 'work_gap' }).state
+  state = ok('set_work_plan', { state, work_id: 'work_gap', plan: { outsourcing: 'gap_fill' } }).state
+  const work = state.works.find((entry) => entry.id === 'work_gap')
+  for (const item of work.common.items) item.work_done = item.work_total
+  for (const stage of work.episodes[0].stages) {
+    if (stage.key !== 'content_design' && stage.key !== 'storyboard_key_animation') continue
+    for (const item of stage.items) item.work_done = item.work_total
+  }
+  assert.deepEqual(ok('validate_state', { state }), { valid: true })
+
+  const before = ok('hash_state', { state }).hash
+  const preview = ok('preview_next_week', { state })
+  assert.equal(ok('hash_state', { state }).hash, before, '预览不得修改状态')
+  const line = preview.works.find((entry) => entry.work_id === 'work_gap')
+  assert.ok(line, '应包含在制项目')
+  const outsourcing = line.outsourcing
+  assert.equal(outsourcing.strategy, 'gap_fill')
+  assert.equal(outsourcing.staffed, true)
+  assert.equal(outsourcing.remaining_weeks, 1)
+  assert.equal(outsourcing.items.length, 1, '只有一个可外包工作项候选')
+  const item = outsourcing.items[0]
+  assert.equal(item.item_key, 'inbetween')
+  assert.equal(item.remaining, 400)
+  assert.equal(item.demand_per_week, 400, '剩余 1 周时周需求等于剩余量')
+  assert.ok(item.gap > 0, '单人周产能不足以覆盖需求')
+  assert.equal(item.gap, Math.max(0, item.demand_per_week - item.inhouse_points - item.committed_per_week))
+  assert.equal(outsourcing.gap_total, item.gap)
+
+  // 未启用外包时核心不会自动外购：items 必须为空，不能用缺口暗示会签约。
+  const off = ok('set_work_plan', { state, work_id: 'work_gap', plan: { outsourcing: 'none' } }).state
+  const offPreview = ok('preview_next_week', { state: off })
+  const offLine = offPreview.works.find((entry) => entry.work_id === 'work_gap')
+  assert.equal(offLine.outsourcing.strategy, 'none')
+  assert.equal(offLine.outsourcing.gap_total, 0)
+  assert.deepEqual(offLine.outsourcing.items, [])
+
+  // 与周结算对照：实际签约只会因资金/供应商产能而少于预览计划量，不能超过。
+  const advanced = ok('advance_week', { state })
+  const signed = advanced.report.outsourcing_plan.reduce((total, plan) => total + plan.work_total, 0)
+  assert.ok(signed <= outsourcing.gap_total, `签约量 ${signed} 不应超过预览缺口 ${outsourcing.gap_total}`)
 })
 
 test('#182 高规格 TV 蓝图：工作量上浮、关键项内制、可实例化且可推进', () => {

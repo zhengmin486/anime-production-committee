@@ -1810,6 +1810,57 @@ Json v4_archive_record(bool completed) {
     return v4_call(apc::v4::abort_work, Json{{"state", state}, {"work_id", "work_01"}}).at("state").at("archive").at("works").at(0);
 }
 
+// 读取投影/快照类用例的状态必须由真实流程产生：INV-22 会校验归档发行成本与 Finance 流水逐笔对应，
+// 把记录从原状态搬到空状态会得到一份自身不自洽的存档。这里统一用真实交付/中止 + 结束公司构造。
+Json m3_blueprint();
+Json v4_ready_work_state();
+
+Json v4_ended_state_with_delivery() {
+    auto state = v4_ready_work_state();
+    state = v4_call(apc::v4::deliver_work, Json{{"state", state}, {"work_id", "work_01"}}).at("state");
+    return v4_call(apc::v4::end_company, Json{{"state", state}}).at("state");
+}
+
+Json v4_ended_state_with_delivery_and_abort() {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_call(apc::v4::start_work, Json{{"state", state}, {"offer_id", "offer_01"}, {"mode", "contract"}}).at("state");
+    auto& work = state["works"][0];
+    for (auto& item : work.at("common").at("items")) item["work_done"] = item.at("work_total");
+    for (auto& episode : work.at("episodes")) {
+        for (auto& stage : episode.at("stages")) {
+            for (auto& item : stage.at("items")) item["work_done"] = item.at("work_total");
+        }
+    }
+    state = v4_call(apc::v4::deliver_work, Json{{"state", state}, {"work_id", "work_01"}}).at("state");
+    state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_aborted"}, {"duration_weeks", 26}}).at("state");
+    state = v4_call(apc::v4::abort_work, Json{{"state", state}, {"work_id", "work_aborted"}}).at("state");
+    return v4_call(apc::v4::end_company, Json{{"state", state}}).at("state");
+}
+
+// 克隆一条归档记录时同步补齐它的发行成本流水，保持 archive ↔ Finance 的一一对应与余额恒等式。
+Json v4_clone_archive_record(Json state, const Json& source, const std::string& id, const std::string& name) {
+    Json record = source;
+    record["id"] = id;
+    record["name"] = name;
+    const auto end_week = record.at("end_week").get<int>();
+    const auto& finance = record.at("finance_summary");
+    const auto distribution = finance.at("costs").value("distribution", static_cast<std::int64_t>(0));
+    const auto paid = record.contains("fixed_prelaunch_cost_paid")
+        ? record.at("fixed_prelaunch_cost_paid").get<std::int64_t>() : 0;
+    std::int64_t delta = 0;
+    auto add_entry = [&](const std::string& entry_id, std::int64_t amount) {
+        state["finance"]["entries"].push_back({{"id", entry_id}, {"week", end_week}, {"work_id", id},
+            {"category", "distribution"}, {"amount", amount}, {"counterparty", nullptr}, {"memo", "fixture clone"}});
+        delta += amount;
+    };
+    if (paid > 0) add_entry("w" + std::to_string(end_week) + ".distribution." + id + ".prelaunch", -paid);
+    if (distribution > paid) add_entry("fixture_distribution." + id, -(distribution - paid));
+    state["archive"]["works"].push_back(record);
+    state["finance"]["balance"] = state["finance"]["balance"].get<std::int64_t>() + delta;
+    return state;
+}
+
 Json v4_ready_work_state() {
     auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
     state = v4_call(apc::v4::start_work, Json{{"state", state}, {"offer_id", "offer_01"}, {"mode", "contract"}}).at("state");
@@ -2516,7 +2567,8 @@ TEST(V4CommercialRecords, EmptyProjectionIsReadOnlyAndAvailableBeforeEnding) {
 }
 
 TEST(V4CommercialRecords, TimelineUsesArchiveOrderAndExcludesSuccessRewardFromCompanyRevenue) {
-    auto completed = v4_archive_record(true);
+    auto state = v4_ended_state_with_delivery_and_abort();
+    auto& completed = state["archive"]["works"][0];
     auto& completed_finance = completed["finance_summary"];
     completed_finance["success_reward"] = 0;
     completed["company_received"] = completed_finance["commercial_share"].get<std::int64_t>();
@@ -2526,25 +2578,25 @@ TEST(V4CommercialRecords, TimelineUsesArchiveOrderAndExcludesSuccessRewardFromCo
     completed_finance["success_reward"] = 25;
     completed["company_received"] = completed["company_received"].get<std::int64_t>() + 25;
     completed_finance["profit"] = completed_finance["profit"].get<std::int64_t>() + 25;
-    auto aborted = v4_archive_record(false);
-    aborted["id"] = "work_aborted";
-    aborted["name"] = "Aborted delivery";
-    auto forced = completed;
+    auto forced = Json(completed);
     forced["id"] = "work_forced";
     forced["name"] = "Forced delivery";
     forced["end_reason"] = "company_closed";
     forced["forced"] = true;
     forced["gate_completion_permille"] = 500;
-
-    auto state = v4_empty_ended();
-    state["archive"]["works"] = Json::array({completed, aborted, forced});
+    const std::string completed_id = completed.at("id").get<std::string>();
+    const std::string aborted_id = state["archive"]["works"][1].at("id").get<std::string>();
+    const auto completed_received = completed.at("company_received").get<std::int64_t>();
+    const auto aborted_received = state["archive"]["works"][1].at("company_received").get<std::int64_t>();
+    const auto forced_received = forced.at("company_received").get<std::int64_t>();
+    state = v4_clone_archive_record(state, forced, "work_forced", "Forced delivery");
     const auto before = apc::v4::state_hash(state);
     const auto projection = v4_call(apc::v4::commercial_records, Json{{"state", state}});
     ASSERT_FALSE(projection.contains("error")) << projection.dump();
     const auto& records = projection.at("records");
     ASSERT_EQ(records.size(), 3U);
-    EXPECT_EQ(records.at(0).at("work_id"), completed.at("id"));
-    EXPECT_EQ(records.at(1).at("work_id"), aborted.at("id"));
+    EXPECT_EQ(records.at(0).at("work_id"), completed_id);
+    EXPECT_EQ(records.at(1).at("work_id"), aborted_id);
     EXPECT_EQ(records.at(2).at("work_id"), "work_forced");
     EXPECT_TRUE(records.at(0).at("completed").get<bool>());
     EXPECT_FALSE(records.at(1).at("completed").get<bool>());
@@ -2566,8 +2618,7 @@ TEST(V4CommercialRecords, TimelineUsesArchiveOrderAndExcludesSuccessRewardFromCo
     EXPECT_EQ(records.at(2).at("cumulative_gross_revenue"), gross);
     EXPECT_EQ(records.at(2).at("cumulative_company_revenue"), company);
     EXPECT_EQ(records.at(2).at("cumulative_project_profit"), profit);
-    EXPECT_NE(company, completed.at("company_received").get<std::int64_t>() + aborted.at("company_received").get<std::int64_t>()
-        + forced.at("company_received").get<std::int64_t>());
+    EXPECT_NE(company, completed_received + aborted_received + forced_received);
     EXPECT_EQ(apc::v4::state_hash(state), before);
 
     const auto finalized = v4_call(apc::v4::finalize_company, Json{{"state", state}});
@@ -2578,8 +2629,8 @@ TEST(V4CommercialRecords, TimelineUsesArchiveOrderAndExcludesSuccessRewardFromCo
 }
 
 TEST(V4ArchiveTeamSnapshot, AcceptsLegacyShapeAndRejectsMalformedDetails) {
-    auto state = v4_empty_ended();
-    auto record = v4_archive_record(true);
+    auto state = v4_ended_state_with_delivery();
+    auto record = state.at("archive").at("works").at(0);
     ASSERT_FALSE(record.at("team").empty());
     auto legacy = record;
     for (const char* key : {"employment", "abilities", "is_supervisor"}) legacy["team"][0].erase(key);
@@ -2688,8 +2739,7 @@ TEST(V4SeriesInheritance, SequelCommercialBaseDerivesFromFrozenPrefixAndIsRevali
 }
 
 TEST(V4CommercialRecords, RejectsMalformedArchiveAndAtomicOverflow) {
-    auto state = v4_empty_ended();
-    state["archive"]["works"] = Json::array({v4_archive_record(true)});
+    auto state = v4_ended_state_with_delivery();
     auto unknown = state;
     unknown["archive"]["works"][0]["extra"] = true;
     const auto unknown_response = v4_call(apc::v4::commercial_records, Json{{"state", unknown}});
@@ -2704,37 +2754,43 @@ TEST(V4CommercialRecords, RejectsMalformedArchiveAndAtomicOverflow) {
     EXPECT_EQ(channel_response.at("error").at("code"), "INVALID_STATE");
 
     const auto maximum = std::numeric_limits<std::int64_t>::max();
+    // 用一条完全自洽的「bd 渠道 + 合同模式」记录把单部商业收入推到 int64 上限：
+    // 合同模式要求 commercial_allocations 为空、committee_pool=0；bd 渠道不参与固定成本池扣除，
+    // 因此只需让 bd_revenue = commercial_share = gross = net，就能同时满足渠道与分账对账。
     auto large = state.at("archive").at("works").at(0);
+    const auto distribution = large.at("finance_summary").at("costs").value("distribution", static_cast<std::int64_t>(0));
     large["commercial_revenue"] = maximum;
-    large["bd_gross"] = 0;
-    large["bd_revenue"] = 0;
-    large["committee_pool"] = maximum;
-    large["investor_share"] = maximum;
-    large["company_received"] = 0;
+    large["bd_gross"] = maximum;
+    large["bd_revenue"] = maximum;
+    large["committee_pool"] = 0;
+    large["investor_share"] = 0;
+    large["company_received"] = maximum;
     large["channel_breakdown"] = Json::array({large.at("channel_breakdown").at(0)});
     auto& channel = large["channel_breakdown"][0];
-    channel["window"] = "domestic_streaming";
-    channel["potential"] = maximum;
+    channel["window"] = "bd_dvd";
     channel["gross"] = maximum;
     channel["net"] = maximum;
     channel["revenue"] = maximum;
-    channel["company_received"] = 0;
-    channel["owner"] = "committee_pool";
+    channel["company_received"] = maximum;
+    channel["owner"] = "company";
+    channel["channel_fee_permille"] = 0;
+    channel["channel_fee"] = 0;
+    channel["agency_fee_permille"] = 0;
     auto& finance = large["finance_summary"];
     finance["contract_received"] = 0;
     finance["contract_refund"] = 0;
     finance["investment_paid"] = 0;
-    finance["commercial_share"] = 0;
-    finance["bd_revenue"] = 0;
+    finance["commercial_share"] = maximum;
+    finance["bd_revenue"] = maximum;
     finance["success_reward"] = 0;
-    finance["costs"] = Json::object();
-    finance["total_costs"] = 0;
-    finance["profit"] = 0;
+    // 发行成本保留与流水一致的值；total_costs/profit 按对账公式同步。
+    finance["costs"] = Json{{"distribution", distribution}};
+    finance["total_costs"] = distribution;
+    finance["profit"] = maximum - distribution;
     auto overflow = state;
+    overflow["archive"]["works"] = Json::array({large});
     auto second = large;
-    second["id"] = "work_large_second";
-    second["name"] = "Second large delivery";
-    overflow["archive"]["works"] = Json::array({large, second});
+    overflow = v4_clone_archive_record(overflow, second, "work_large_second", "Second large delivery");
     const auto overflow_response = v4_call(apc::v4::commercial_records, Json{{"state", overflow}});
     ASSERT_TRUE(overflow_response.contains("error"));
     EXPECT_EQ(overflow_response.at("error").at("code"), "INVALID_STATE");
@@ -3021,4 +3077,154 @@ TEST(V4M3, SameStaffContentionIsUniqueAndOrderIndependent) {
         for (const auto& entry : finance.at("entries")) balance += entry.at("amount").get<std::int64_t>();
         EXPECT_EQ(finance.at("balance"), balance);
     }
+}
+
+TEST(V4StaffFlow, PreviewNextWeekIsReadOnlyAndMatchesSettlement) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_flow"}, {"duration_weeks", 26}}).at("state");
+    std::string staff_id;
+    for (const auto& member : state.at("staff")) {
+        if (member.at("employment") == "core") { staff_id = member.at("id").get<std::string>(); break; }
+    }
+    ASSERT_FALSE(staff_id.empty());
+    state = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", staff_id}, {"work_id", "work_flow"}}).at("state");
+    const auto before = apc::v4::state_hash(state);
+    const auto preview = v4_call(apc::v4::preview_next_week, Json{{"state", state}});
+    ASSERT_FALSE(preview.contains("error")) << preview.dump();
+    EXPECT_EQ(apc::v4::state_hash(state), before);
+    ASSERT_EQ(preview.at("works").size(), 1U);
+    const auto& line = preview.at("works").at(0);
+    ASSERT_FALSE(line.at("assignments").empty());
+    const std::set<std::string> reasons{"首次投入", "转入本项目", "继续本职", "补位", "跨集同岗", "同阶段补位", "下游协力", "回补上游"};
+    const std::set<std::string> priorities{"定向目标", "未达门槛", "阶段推进"};
+    for (const auto& item : line.at("assignments")) {
+        EXPECT_TRUE(reasons.count(item.at("reason").get<std::string>()) == 1) << item.dump();
+        EXPECT_TRUE(priorities.count(item.at("priority").get<std::string>()) == 1) << item.dump();
+        EXPECT_GT(item.at("points").get<int>(), 0);
+    }
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    std::map<std::string, int> actual;
+    for (const auto& work : advanced.at("report").at("works")) {
+        if (work.at("work_id") != "work_flow") continue;
+        for (const auto& item : work.at("items")) {
+            actual[item.at("item_id").get<std::string>()] += item.at("points").get<int>();
+        }
+    }
+    std::map<std::string, int> expected;
+    for (const auto& item : line.at("assignments")) {
+        expected[item.at("item_id").get<std::string>()] += item.at("points").get<int>();
+    }
+    for (const auto& [item_id, points] : expected) {
+        EXPECT_EQ(actual[item_id], points) << item_id;
+    }
+}
+
+TEST(V4StaffFlow, SynergyFromSharedDeliveriesLowersHandoverLoss) {
+    EXPECT_EQ(apc::v4::kernel::synergy_permille(0), 0);
+    EXPECT_EQ(apc::v4::kernel::synergy_permille(1), 50);
+    EXPECT_EQ(apc::v4::kernel::synergy_permille(3), 150);
+    EXPECT_EQ(apc::v4::kernel::synergy_permille(10), 200);
+    EXPECT_EQ(apc::v4::kernel::handover_loss_permille(0), 250);
+    EXPECT_EQ(apc::v4::kernel::handover_loss_permille(100), 225);
+    EXPECT_EQ(apc::v4::kernel::handover_loss_permille(200), 200);
+
+    // 真实流程：两人共同交付一部后，新项目的预览应给出 5% 默契；默契不写入存档。
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_team_a"}, {"duration_weeks", 26}}).at("state");
+    for (const char* staff_id : {"staff_ka", "staff_anim"}) {
+        state = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", staff_id}, {"work_id", "work_team_a"}}).at("state");
+    }
+    state = v4_call(apc::v4::advance_week, Json{{"state", state}}).at("state");
+    for (auto& work : state["works"]) {
+        for (auto& item : work["common"]["items"]) item["work_done"] = item["work_total"];
+        for (auto& episode : work["episodes"]) {
+            for (auto& stage : episode["stages"]) {
+                for (auto& item : stage["items"]) item["work_done"] = item["work_total"];
+            }
+        }
+    }
+    state = v4_call(apc::v4::deliver_work, Json{{"state", state}, {"work_id", "work_team_a"}}).at("state");
+    ASSERT_EQ(state.at("archive").at("works").size(), 1U);
+    int members = 0;
+    for (const auto& member : state.at("archive").at("works").at(0).at("team")) {
+        if (member.at("id") == "staff_ka" || member.at("id") == "staff_anim") ++members;
+    }
+    ASSERT_GE(members, 2) << state.at("archive").at("works").at(0).at("team").dump();
+
+    state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_team_b"}, {"duration_weeks", 26}}).at("state");
+    for (const char* staff_id : {"staff_ka", "staff_anim"}) {
+        state = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", staff_id}, {"work_id", "work_team_b"}}).at("state");
+    }
+    const auto preview = v4_call(apc::v4::preview_next_week, Json{{"state", state}});
+    ASSERT_FALSE(preview.contains("error")) << preview.dump();
+    ASSERT_EQ(preview.at("works").size(), 1U);
+    EXPECT_EQ(preview.at("works").at(0).at("synergy_permille").get<int>(), 50);
+}
+
+TEST(V4StaffFlow, PreviewOutsourcingGapUsesSettlementFormulaAndIsReadOnly) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    // 把唯一可外包工作项放大到 400 点、周期压到 2 周：本周剩余 1 周，需求远高于单人周产能。
+    auto blueprint = m3_blueprint();
+    blueprint["episode"][0]["inbetween"]["work_total"] = 400;
+    state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", blueprint},
+        {"work_id", "work_gap"}, {"duration_weeks", 2}}).at("state");
+    std::string staff_id;
+    for (const auto& member : state.at("staff")) {
+        if (member.at("employment") == "core") { staff_id = member.at("id").get<std::string>(); break; }
+    }
+    ASSERT_FALSE(staff_id.empty());
+    state = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", staff_id},
+        {"work_id", "work_gap"}}).at("state");
+    state = v4_call(apc::v4::set_work_plan, Json{{"state", state}, {"work_id", "work_gap"},
+        {"plan", Json{{"outsourcing", "gap_fill"}}}}).at("state");
+    // 解锁 inbetween：脚本与分镜完成即可，其余工作项保持未开工。
+    for (auto& item : state["works"][0]["common"]["items"]) item["work_done"] = item["work_total"];
+    for (auto& item : state["works"][0]["episodes"][0]["stages"][0]["items"]) item["work_done"] = item["work_total"];
+    ASSERT_EQ(state["works"][0]["episodes"][0]["stages"][0]["items"][0]["key"], "script");
+    for (auto& item : state["works"][0]["episodes"][0]["stages"][1]["items"]) item["work_done"] = item["work_total"];
+    ASSERT_EQ(state["works"][0]["episodes"][0]["stages"][1]["items"][0]["key"], "storyboard");
+
+    const auto before = apc::v4::state_hash(state);
+    const auto preview = v4_call(apc::v4::preview_next_week, Json{{"state", state}});
+    ASSERT_FALSE(preview.contains("error")) << preview.dump();
+    EXPECT_EQ(apc::v4::state_hash(state), before) << "预览不得写入状态";
+
+    ASSERT_EQ(preview.at("works").size(), 1U);
+    const auto& line = preview.at("works").at(0);
+    const auto& outsourcing = line.at("outsourcing");
+    EXPECT_EQ(outsourcing.at("strategy"), "gap_fill");
+    EXPECT_TRUE(outsourcing.at("staffed").get<bool>());
+    const int weeks = outsourcing.at("remaining_weeks").get<int>();
+    EXPECT_GT(weeks, 0);
+    ASSERT_FALSE(outsourcing.at("items").empty()) << outsourcing.dump();
+
+    std::int64_t total = 0;
+    bool has_gap = false;
+    for (const auto& item : outsourcing.at("items")) {
+        const std::int64_t remaining = item.at("remaining").get<std::int64_t>();
+        const std::int64_t pace = (remaining + weeks - 1) / weeks;
+        std::int64_t expected = pace - item.at("inhouse_points").get<std::int64_t>() -
+                                item.at("committed_per_week").get<std::int64_t>();
+        if (expected < 0) expected = 0;
+        expected = std::min(expected, remaining);
+        EXPECT_EQ(item.at("gap").get<std::int64_t>(), expected) << item.dump();
+        EXPECT_EQ(item.at("demand_per_week").get<std::int64_t>(), pace) << item.dump();
+        if (item.at("gap").get<std::int64_t>() > 0) has_gap = true;
+        total += item.at("gap").get<std::int64_t>();
+    }
+    EXPECT_TRUE(has_gap) << outsourcing.dump();
+    EXPECT_EQ(outsourcing.at("gap_total").get<std::int64_t>(), total);
+
+    // 与周结算对照：实际签约只会因资金/供应商产能而少于预览计划量，不能超过。
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    std::int64_t signed_total = 0;
+    for (const auto& plan : advanced.at("report").at("outsourcing_plan")) {
+        signed_total += plan.at("work_total").get<std::int64_t>();
+    }
+    EXPECT_LE(signed_total, total) << advanced.at("report").at("outsourcing_plan").dump();
 }

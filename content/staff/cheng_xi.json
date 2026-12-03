@@ -58,10 +58,7 @@
     "assignment_work_id": null,
     "last_participation": null,
     "temporary_contract": null,
-    "dispatch_ability": "",
-    "dispatch_until_week": 0,
-    "release_after_week": null,
-    "rest_until_week": 0
+    "release_after_week": null
   },
   "contract_injection_ready": true,
   "pending_fields": [],
@@ -120,7 +117,7 @@
     "potential_basis": "潜力只表示成长方向合理，遵循成长系统定义：是成长上限/输入，不是入职即兑现的第二套能力；当前能力不变，revealed_potential 全部保持 false。",
     "salary_status": "M7_TEMP: 已按临时标定公式填入正整数周薪与签约费，contract_injection_ready=true（最终数值待 M7 模拟标定）。",
     "initial_state": "经验 0、疲劳 0、士气 60、潜力未揭示、无项目归属；作为招聘候选/新入职初始快照。",
-    "composite_s": 42.0,
+    "composite_s": 42,
     "talent_type_mapped_from": "ordinary"
   }
 }

@@ -22,9 +22,10 @@ const mocks = vi.hoisted(() => ({
     clearMessage: vi.fn(),
   },
   commercialRecordsV4: vi.fn(),
+  previewNextWeekV4: vi.fn(),
 }))
 vi.mock('../stores/gameStoreV4', () => ({ useGameStoreV4: () => mocks.store }))
-vi.mock('../services/gameV4', () => ({ commercialRecordsV4: mocks.commercialRecordsV4 }))
+vi.mock('../services/gameV4', () => ({ commercialRecordsV4: mocks.commercialRecordsV4, previewNextWeekV4: mocks.previewNextWeekV4 }))
 
 const offer = {
   id: 'offer_01', name: '星海邮差', source: 'publisher', origin: 'publisher', genre: '科幻', scale: 'tv',
@@ -145,6 +146,9 @@ beforeEach(() => {
   mocks.store.command.mockReset().mockResolvedValue(true)
   mocks.store.save.mockReset().mockResolvedValue(undefined)
   mocks.store.load.mockReset().mockResolvedValue(undefined)
+  mocks.previewNextWeekV4.mockReset().mockImplementation(async (state: V4GameState) => ({
+    week: state.company.week, next_week: state.company.week + 1, basis: '按当前进度预演，实际以周结算为准', works: [],
+  }))
   mocks.commercialRecordsV4.mockReset().mockImplementation(async (state: V4GameState) => ({
     as_of_week: state.company.week, records: [],
     totals: { total_projects: 0, completed_projects: 0, unfinished_projects: 0, gross_revenue: 0, company_revenue: 0, project_profit: 0 },
@@ -595,4 +599,191 @@ it('员工成长面板说明临时员工不进入长期成长', async () => {
   await user.click(screen.getByRole('button', { name: '员工成长' }))
   expect(screen.getByText('尚无周结算回执')).toBeInTheDocument()
   expect(screen.getByText('临时员工不进入长期成长，结项后退出名册。')).toBeInTheDocument()
+})
+
+const producingWork = (): V4Project => ({
+  id: 'work_01', status: 'producing', mode: 'contract', offer: { name: '星海邮差' },
+  opened_week: 0, deadline_week: 26, supervisor_staff_id: null,
+  plan: { intensity: 'standard', focus: 'quality', outsourcing: 'gap_fill', overtime: false },
+  common: {
+    id: 'work_01.common',
+    items: [{
+      id: 'work_01.common.character_design', key: 'character_design', ability: 'original_art', outsourceable: true,
+      work_total: 100, work_done: 40, deliver_at: 900, deps: [], is_gate: false, contributors: [],
+    }],
+  },
+  episodes: [],
+} as unknown as V4Project)
+
+it('本周结算回执展示工作项明细、自动外包签约、交付结算与到期事件', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 1
+  state.works = [producingWork()]
+  state.suppliers = [{
+    id: 'supplier_genga', name: '东云作画', specialties: ['original_art'], capacity_per_week: 600,
+    speed: 30, quality: 72, reliability: 90, price_per_unit: 4200, unlocked_week: 0,
+  }]
+  mocks.store.game = state
+  mocks.store.lastReport = {
+    week: 0,
+    staff: [{
+      staff_id: 'staff_01', produced: 45, fatigue: 12, morale: 76, overtime: true,
+      growth: { experience_gain: { original_art: 5 }, ability_gain: {}, potential_revealed: [] },
+    }],
+    funds: { delta: -252000, balance: 1748000, costs: { salary: 0, temporary: 0, operations: 0, production: 0, overtime: 0 } },
+    works: [{ work_id: 'work_01', total_points: 45, quality: { mean: 5 }, items: [{ item_id: 'work_01.common.character_design', points: 45, quality_gain: 2 }] }],
+    outsourcing: [],
+    outsourcing_plan: [{
+      work_id: 'work_01', item_id: 'work_01.common.character_design', strategy: 'gap_fill',
+      supplier_id: 'supplier_genga', contract_id: 'contract_01', work_total: 60, weekly_cap: 20, fee_total: 252000,
+    }],
+    settlements: [{
+      work_id: 'work_01', end_reason: 'deadline', forced: true, rating: 'C',
+      commercial_revenue: 500000, penalty: 30000, net_received: 470000,
+    }],
+    events: { expired: [{ work_id: 'work_01', event_id: 'event_01', option_id: 'option_01', automatic: true }] },
+  }
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '公司账本' }))
+  const items = within(screen.getByTestId('week-receipt-items'))
+  expect(items.getByText('公共制作')).toBeInTheDocument()
+  expect(items.getByText('character_design')).toBeInTheDocument()
+  expect(items.getByText('+45')).toBeInTheDocument()
+  expect(items.getByText('+2')).toBeInTheDocument()
+  const plan = within(screen.getByTestId('week-receipt-auto-outsourcing'))
+  expect(plan.getByText('补缺')).toBeInTheDocument()
+  expect(plan.getByText('东云作画')).toBeInTheDocument()
+  expect(plan.getByText('¥252,000')).toBeInTheDocument()
+  const staffLine = within(screen.getByTestId('week-receipt-staff'))
+  expect(staffLine.getByText('45 点')).toBeInTheDocument()
+  expect(staffLine.getByText('是')).toBeInTheDocument()
+  expect(staffLine.getByText(/经验 \+0.5/)).toBeInTheDocument()
+  const settlements = within(screen.getByTestId('week-receipt-settlements'))
+  expect(settlements.getByText('到期强制交付 · 强制')).toBeInTheDocument()
+  expect(settlements.getByText('¥30,000')).toBeInTheDocument()
+  expect(settlements.getByText('¥470,000')).toBeInTheDocument()
+  expect(within(screen.getByTestId('week-receipt-expired')).getByText('event_01')).toBeInTheDocument()
+  expect(within(screen.getByTestId('week-receipt-expired')).getByText('option_01')).toBeInTheDocument()
+})
+
+it('破产预检失败的回执显式展示缺口，不伪装成普通周', async () => {
+  const user = userEvent.setup()
+  mocks.store.game = game()
+  mocks.store.lastReport = {
+    week: 0,
+    staff: [],
+    bankrupt: true,
+    gap: 120000,
+    funds: { delta: 0, balance: 30000, costs: { salary: 0, temporary: 0, operations: 0, production: 0, overtime: 0 } },
+    works: [],
+    outsourcing: [],
+  }
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '公司账本' }))
+  const gap = within(screen.getByTestId('week-receipt-gap'))
+  expect(gap.getByText(/缺口 ¥120,000/)).toBeInTheDocument()
+  expect(gap.getByText(/不记账、不生产/)).toBeInTheDocument()
+})
+
+it('外包签约展示供应商目录的速度、质量、可靠性与单价', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.works = [producingWork()]
+  state.suppliers = [{
+    id: 'supplier_genga', name: '东云作画', specialties: ['original_art'], capacity_per_week: 600,
+    speed: 30, quality: 72, reliability: 90, price_per_unit: 4200, unlocked_week: 0,
+  }]
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+  expect(screen.getByTestId('supplier-profile')).toHaveTextContent('速度 30 · 质量 72 · 可靠性 90 · 单价 ¥4,200/点')
+})
+
+it('交付结算使用 Archive 作品名，不因作品移出在制列表退化成 id', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 26
+  state.archive.works = [endedWork()]
+  mocks.store.game = state
+  mocks.store.lastReport = {
+    week: 26,
+    staff: [],
+    funds: { delta: 470000, balance: 2470000, costs: {} },
+    works: [],
+    outsourcing: [],
+    settlements: [{
+      work_id: 'work_01', end_reason: 'completed', forced: false, rating: 'B',
+      commercial_revenue: 500000, penalty: 0, net_received: 470000,
+    }],
+  }
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '公司账本' }))
+  const table = within(screen.getByTestId('week-receipt-settlements'))
+  expect(table.getByText('星海邮差')).toBeInTheDocument()
+  expect(table.queryByText('work_01')).not.toBeInTheDocument()
+})
+
+
+it('下周安排预览展示核心分派、点数与流转原因，且不发出命令', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 3
+  state.works = [producingWork()]
+  mocks.store.game = state
+  mocks.previewNextWeekV4.mockResolvedValue({
+    week: 3,
+    next_week: 4,
+    basis: '按当前进度预演，实际以周结算为准',
+    works: [{
+      work_id: 'work_01', title: '星海邮差', overtime: false, supervisor_switch: false, team_capacity_permille: 1000, synergy_permille: 150,
+      outsourcing: {
+        strategy: 'gap_fill', remaining_weeks: 7, staffed: true, gap_total: 30,
+        items: [{ item_id: 'work_01.common.character_design', item_key: 'character_design', episode_id: '',
+          episode_index: 0, stage: '', ability: 'original_art', remaining: 120, inhouse_points: 45,
+          committed_per_week: 0, demand_per_week: 75, gap: 30 }],
+      },
+      assignments: [{
+        staff_id: 'staff_01', staff_name: '测试员工', item_id: 'work_01.common.character_design',
+        item_key: 'character_design', episode_id: '', episode_index: 0, stage: '', ability: 'original_art',
+        points: 45, reason: '跨集同岗', priority: '未达门槛',
+      }],
+    }],
+  })
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+  const panel = screen.getByTestId('week-preview')
+  expect(await within(panel).findByText('跨集同岗')).toBeInTheDocument()
+  expect(within(panel).getByText('测试员工')).toBeInTheDocument()
+  expect(within(within(panel).getByTestId('week-preview-table')).getByText('45')).toBeInTheDocument()
+  expect(within(panel).getByText(/预演 W4/)).toBeInTheDocument()
+  expect(within(panel).getByText(/团队默契 15%/)).toBeInTheDocument()
+  const gap = within(panel).getByTestId('week-preview-gap')
+  expect(within(gap).getByText(/外包方针 补缺 · 剩余 7 周 · 计划外购 30 点/)).toBeInTheDocument()
+  expect(within(gap).getByText('75')).toBeInTheDocument()
+  expect(within(gap).getByText('30')).toBeInTheDocument()
+  expect(mocks.store.command).not.toHaveBeenCalled()
+})
+
+it('产能缺口在未启用外包时给出口径说明，不伪造缺口表', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 3
+  state.works = [producingWork()]
+  mocks.store.game = state
+  mocks.previewNextWeekV4.mockResolvedValue({
+    week: 3, next_week: 4, basis: '按当前进度预演，实际以周结算为准',
+    works: [{
+      work_id: 'work_01', title: '星海邮差', overtime: false, supervisor_switch: false,
+      team_capacity_permille: 1000, synergy_permille: 0,
+      outsourcing: { strategy: 'none', remaining_weeks: 7, staffed: true, gap_total: 0, items: [] },
+      assignments: [],
+    }],
+  })
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+  const gap = await screen.findByTestId('week-preview-gap')
+  expect(within(gap).getByText(/外包方针为「不外包」/)).toBeInTheDocument()
+  expect(within(gap).queryByTestId('week-preview-gap-table')).not.toBeInTheDocument()
+  expect(mocks.store.command).not.toHaveBeenCalled()
 })

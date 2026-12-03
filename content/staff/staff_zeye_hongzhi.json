@@ -1,7 +1,7 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "card_id": "staff_zeye_hongzhi",
-  "status": "content_proposal_for_review",
+  "status": "v4_7d_converted_m7_temp",
   "contract_injection_ready": true,
   "staff": {
     "id": "staff_zeye_hongzhi",
@@ -11,34 +11,38 @@
     "abilities": {
       "planning": 55,
       "direction": 55,
-      "drawing": 30,
+      "original_art": 30,
       "animation": 30,
-      "management": 70,
-      "postproduction": 100
+      "photography": 100,
+      "sound": 95,
+      "coordination": 70
     },
     "experience": {
       "planning": 0,
       "direction": 0,
-      "drawing": 0,
+      "original_art": 0,
       "animation": 0,
-      "management": 0,
-      "postproduction": 0
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
     },
     "potential": {
       "planning": 55,
       "direction": 55,
-      "drawing": 30,
+      "original_art": 30,
       "animation": 30,
-      "management": 85,
-      "postproduction": 100
+      "photography": 100,
+      "sound": 100,
+      "coordination": 85
     },
     "revealed_potential": {
       "planning": false,
       "direction": false,
-      "drawing": false,
+      "original_art": false,
       "animation": false,
-      "management": false,
-      "postproduction": true
+      "photography": false,
+      "sound": false,
+      "coordination": false
     },
     "talent_type": "genre_specialist",
     "signing_fee": 340000,
@@ -48,7 +52,8 @@
     "departure_warning": false,
     "assignment_work_id": null,
     "last_participation": null,
-    "temporary_contract": null
+    "temporary_contract": null,
+    "release_after_week": null
   },
   "grade_sheet": {
     "scale": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30",
@@ -111,13 +116,12 @@
     ]
   },
   "tuning": {
-    "status": "[PLACEHOLDER]",
-    "grade_mapping": "[PLACEHOLDER] A=100，B=85，C=70，D=55，E=40，F=30；该映射为生成运行时数值的临时假设。",
-    "salary_basis": "[PLACEHOLDER] 主能力 postproduction=100，weekly_salary=20000+100×300=50000；原稿周薪档 A 保留在 grade_sheet。",
-    "signing_basis": "[PLACEHOLDER] 六维映射值为 55+55+30+30+70+100=340，signing_fee=340×1000=340000；原稿签约费档 A 保留在 grade_sheet。",
-    "ability_basis": "[PLACEHOLDER] 原稿能力档 D/D/F/F/C/A；映射后六维均在 30..100，潜力均不低于当前能力。",
-    "initial_state": "[PLACEHOLDER] fatigue=0、morale=70、departure_warning=false，无工作项归属；仅 postproduction 潜力已揭示，其余潜力未揭示。",
-    "locked_content": "人物 ID、姓名、职业、天赋、性格、能力与潜力档位、潜力揭示状态、薪酬档位、虚构代表作、一句话、小传、人物钩子、代表台词、外形与成长线索均按本次填写保留。",
-    "notes": "代表作年份“206”按原文保留，待确认是否为 2006；团队适配段含现实人物/团体名，按填写保留，若项目要求全虚构需替换；成长线索中的标签、话题度与风格惩罚属于尚未接入运行时的机制提案。"
-  }
+    "status": "M7_TEMP: 历史六维人物卡按 DEC-STAFF-011 转换为 V4 七维；薪资沿用旧稿候选值，待统一薪酬曲线标定。",
+    "ability_key_policy": "存档键固定为 V4 七维；旧稿以定性描述保留在 content_proposals，不作规则字段。",
+    "sound_basis": "旧稿无独立听觉维度；听觉按角色定位补候选值（音乐职业高、监督/演出中、作画低），潜力不低于能力，均为 M7_TEMP。",
+    "potential_basis": "旧稿潜力同口径映射；revealed_potential 全 false。",
+    "salary_status": "M7_TEMP: 已按历史候选值填入正整数周薪与签约费，contract_injection_ready=true。",
+    "source_note": "保留原人物内容与旧稿定性描述作 content_proposals，仅机械字段按七维基线转换。"
+  },
+  "pending_fields": []
 }

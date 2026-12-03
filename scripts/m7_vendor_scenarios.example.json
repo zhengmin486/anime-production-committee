@@ -1,0 +1,45 @@
+{
+  "_note": "M7 模拟器供应商场景输入准备（issue #7）。仅准备输入与断言口径，未启动 520 周模拟、未据模拟结果调参——遵循议题 M7 停止线，运行须待用户明确开启。",
+  "_parity": "供应商共享周产能、报价、due_week、R_ext 口径以 WASM runtime 与 scripts/lib/supplier-oracle.mjs 为准；scripts/economic_simulator.py 的扁平 stage_outsource_shares 不作为 v4/M7 核心证据。",
+  "schema_version": 1,
+  "rule_version": "DEC-VENDOR-003/004 + DECISION_LOG Q10（2026-12-02）",
+  "seed": 20261203,
+  "r_ext_b_cap_threshold_m7_temp": 0.70,
+  "_threshold_note": "[M7_TEMP] 首版候选值，非最终冻结；M7 统一校准（DECISION_LOG:984）。",
+  "supplier_catalog_m7_temp_source": "packages/game-core/src/v4/runtime.cpp kSupplierCatalog（数值 [PLACEHOLDER]/[M7_TEMP]）",
+  "supplier_catalog_m7_temp": [
+    { "id": "supplier_genga", "name": "东云作画", "specialties": ["original_art"], "capacity_per_week": 600, "speed": 30, "quality": 72, "reliability": 90, "price_per_unit": 4200, "unlocked_week": 0 },
+    { "id": "supplier_genga_sub", "name": "三河作画", "specialties": ["original_art"], "capacity_per_week": 500, "speed": 25, "quality": 62, "reliability": 80, "price_per_unit": 3600, "unlocked_week": 0 },
+    { "id": "supplier_douga", "name": "白鲸中割", "specialties": ["animation"], "capacity_per_week": 700, "speed": 35, "quality": 58, "reliability": 75, "price_per_unit": 3200, "unlocked_week": 0 },
+    { "id": "supplier_sound", "name": "音匠 Studio", "specialties": ["sound"], "capacity_per_week": 300, "speed": 40, "quality": 75, "reliability": 92, "price_per_unit": 4600, "unlocked_week": 0 },
+    { "id": "supplier_edit", "name": "剪辑工房", "specialties": ["photography"], "capacity_per_week": 200, "speed": 50, "quality": 68, "reliability": 85, "price_per_unit": 3800, "unlocked_week": 8 },
+    { "id": "supplier_douga_hi", "name": "御影动画", "specialties": ["animation"], "capacity_per_week": 450, "speed": 30, "quality": 70, "reliability": 88, "price_per_unit": 4000, "unlocked_week": 16 }
+  ],
+  "scenarios": [
+    {
+      "id": "vendor_single_full_chain",
+      "goal": "单项目可外包工作项：签约→按周交付→写入外包归档",
+      "inputs": "1 项目、supplier_douga、覆盖 animation 第 2–5 阶段工作项",
+      "assert": "sign_outsourcing 成功回执 + outsource_tick 三级结算 + archive.works[].outsourcing_summary 一致"
+    },
+    {
+      "id": "vendor_shared_capacity_contention",
+      "goal": "同一供应商同周跨多项目产能不被超卖",
+      "inputs": "≥2 项目同周抢 supplier_genga_sub 的 capacity_per_week",
+      "assert": "packageEpisodePrecheck 以 usedCapacity 累积→CAPACITY_EXCEEDED；INV-19 active weekly_cap 总池成立"
+    },
+    {
+      "id": "vendor_full_external_trap",
+      "goal": "整集第 2–5 阶段全外部交付触发 R_ext 封顶候选，且拆给多供应商不降低覆盖率",
+      "inputs": "eligible 项 inHousePoints=0，external 点数来自 1 家或多家累计",
+      "assert": "episodeOutsourceCoverage.allExternal=true、bCapCandidate=true；封顶接入评级结算属第 4 级裁决，不在本轮"
+    },
+    {
+      "id": "vendor_emergency_rescue",
+      "goal": "档期压力下的应急打包更快但明显更贵，不作高毛利捷径",
+      "inputs": "同工作项 mode=emergency vs normal",
+      "assert": "emergency weeklyCap>normal 且 feeTotal=normal×1.4；dueWeek 更早"
+    }
+  ],
+  "stop_line": "完成模拟器输入与场景准备后即停止：不启动 520 周模拟、不据模拟结果调参。运行与结果分析须待用户明确开启 M7 模拟器验证。"
+}

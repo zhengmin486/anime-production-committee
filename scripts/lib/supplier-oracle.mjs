@@ -90,3 +90,138 @@ export function validateSupplierCatalog(catalog) {
   }
   return issues
 }
+
+// ---------------------------------------------------------------------------
+// Q10｜整集协力打包预检与外包覆盖率（issue #7）
+//
+// 只读预检，不新增运行时命令：M0 §14 的签约链（命令 9 `sign_outsourcing` 与
+// `resolve_event` 的 vendor_request 分支共用 `sign_outsourcing_internal`）已冻结并合并。
+// 这里逐位复用 runtime.cpp `sign_outsourcing_internal` 的整数口径（capacity 共享池、
+// speed/price 模式倍率、向下取整、due_week 缓冲），仅把"多条合同一次性成功或失败"
+// 的预检逻辑前置到 Oracle 层，供前端整集打包按钮与测试对拍使用。
+// 把打包结果真正接入全片评级/声望结算属于 M0 契约扩张，需 zm 裁决（执行授权第 4 级）。
+// ---------------------------------------------------------------------------
+
+// 第 2–5 阶段（kStages 索引 1..4）是可外包的中间制作阶段；第 1 阶段核心创作与
+// 第 6 阶段母版把关留在社内，项目级公共制作不计入覆盖率。口径见 DECISION_LOG Q10。
+export const OUTSOURCE_STAGE_INDEXES = Object.freeze([1, 2, 3, 4])
+
+// [M7_TEMP] 首版候选封顶阈值，非最终冻结值；M7 统一校准（DECISION_LOG:984）。
+export const R_EXT_B_CAP_THRESHOLD = 0.70
+
+const MODE_SPEED_MULTIPLIER = Object.freeze({ normal: 100, emergency: 135 })
+const MODE_PRICE_MULTIPLIER = Object.freeze({ normal: 100, emergency: 140 })
+
+function assertMode(mode) {
+  if (MODE_SPEED_MULTIPLIER[mode] === undefined) throw new Error('mode 必须是 normal 或 emergency')
+}
+
+// 外包合同总价：floor(requested × price_per_unit × price_mult / 100)，与 runtime 向下取整一致。
+export function outsourcingFee({ requested, pricePerUnit, mode }) {
+  assertMode(mode)
+  if (!Number.isSafeInteger(requested) || requested <= 0) throw new Error('requested 必须为正整数')
+  if (!Number.isSafeInteger(pricePerUnit) || pricePerUnit < 0) throw new Error('price_per_unit 必须为非负整数')
+  return Math.floor((requested * pricePerUnit * MODE_PRICE_MULTIPLIER[mode]) / 100)
+}
+
+// 单条合同交付周数与到期周，复用 runtime buffer 口径：normal ceil(N/4)+1、emergency ceil(0.15N)。
+function scheduleFor({ requested, weeklyCap, week, deadlineWeek, mode }) {
+  const weeksNeeded = Math.ceil(requested / weeklyCap)
+  const buffer = mode === 'emergency' ? Math.floor((weeksNeeded * 15 + 99) / 100)
+                                      : Math.floor((weeksNeeded + 3) / 4) + 1
+  const dueWeek = Math.min(520, deadlineWeek, week + weeksNeeded + buffer)
+  return { weeksNeeded, dueWeek }
+}
+
+/**
+ * 单集外包覆盖率 R_ext（Q10 冻结口径）。只按第 2–5 阶段可外包工作项的
+ * 实际有效交付点数计算，跨供应商累计；不按合同数量、金额或计划外包量。
+ * 因此把一项拆给多个供应商不会降低 R_ext（"拆单不得规避质量封顶"）。
+ *
+ * @param items  [{ stageIndex, outsourceable, workTotal, externalPoints, inHousePoints }]
+ * @returns { eligibleWorkTotal, externalDeliveredPoints, rExt, allExternal, bCapCandidate }
+ */
+export function episodeOutsourceCoverage(items) {
+  let eligibleWorkTotal = 0
+  let externalDeliveredPoints = 0
+  let eligibleCount = 0
+  let fullyExternalCount = 0
+  for (const item of items ?? []) {
+    if (!OUTSOURCE_STAGE_INDEXES.includes(item.stageIndex) || !item.outsourceable) continue
+    eligibleCount += 1
+    eligibleWorkTotal += item.workTotal
+    externalDeliveredPoints += item.externalPoints
+    if (item.inHousePoints === 0 && item.externalPoints > 0 && item.externalPoints >= item.workTotal) {
+      fullyExternalCount += 1
+    }
+  }
+  const rExt = eligibleWorkTotal > 0 ? externalDeliveredPoints / eligibleWorkTotal : 0
+  const allExternal = eligibleCount > 0 && fullyExternalCount === eligibleCount
+  return {
+    eligibleWorkTotal,
+    externalDeliveredPoints,
+    rExt,
+    allExternal,
+    // 候选封顶标记：仅为覆盖率指标，未接入结算评级（评级封顶属第 4 级裁决）。
+    bCapCandidate: allExternal || rExt >= R_EXT_B_CAP_THRESHOLD,
+  }
+}
+
+/**
+ * 整集协力打包原子预检（一次性成功或失败，不部分签约）。
+ * 对给定供应商，尝试为该集全部第 2–5 阶段可外包工作项各签一份覆盖其剩余工作量的合同，
+ * 在共享周产能池（含该供应商当前活跃合同占用）与现金约束下逐位校验；任一项不满足即整体失败。
+ *
+ * @param {object} p
+ * @param {object} p.supplier            供应商九字段记录
+ * @param {number} p.week                当前公司周
+ * @param {number} p.deadlineWeek        项目死线周
+ * @param {number} p.balance             可用现金
+ * @param {number} [p.usedCapacity]      该供应商本周已被其它合同占用的 weekly_cap 之和
+ * @param {object} [p.reservedByItem]    item_id -> 该工作项已预留未完成合同量
+ * @param {string} [p.mode]              normal / emergency
+ * @param {Array} p.items                [{ id, stageIndex, ability, workTotal, workDone, outsourceable, hasEpisode, isGate, unlocked }]
+ * @returns {{ ok:boolean, blockers:Array, plans:Array, totalFee:number, totalWeeklyCap:number }}
+ */
+export function packageEpisodePrecheck({ supplier, week, deadlineWeek, balance,
+                                         usedCapacity = 0, reservedByItem = {}, mode = 'normal', items }) {
+  assertMode(mode)
+  const blockers = []
+  const plans = []
+  if (!Number.isSafeInteger(balance) || balance < 0) {
+    return { ok: false, blockers: [{ code: 'INVALID_INPUT', message: 'balance 必须为非负整数' }], plans, totalFee: 0, totalWeeklyCap: 0 }
+  }
+  if (week < supplier.unlocked_week) {
+    return { ok: false, blockers: [{ code: 'NOT_FOUND', message: '供应商尚未解锁' }], plans, totalFee: 0, totalWeeklyCap: 0 }
+  }
+  const specialties = new Set(supplier.specialties)
+  let remainingCapacity = supplier.capacity_per_week - usedCapacity
+  let remainingBalance = balance
+  let totalFee = 0
+  let totalWeeklyCap = 0
+  for (const item of items ?? []) {
+    if (!OUTSOURCE_STAGE_INDEXES.includes(item.stageIndex) || !item.outsourceable || !item.hasEpisode || item.isGate) {
+      blockers.push({ itemId: item.id, code: 'INVALID_INPUT', message: '工作项不在可外包范围（非第 2–5 阶段/非单集/门槛项）' })
+      continue
+    }
+    if (!item.unlocked) { blockers.push({ itemId: item.id, code: 'DEPENDENCY_UNMET', message: '上游工作项未达交付门槛' }); continue }
+    const reserved = reservedByItem[item.id] ?? 0
+    const room = item.workTotal - item.workDone - reserved
+    if (room <= 0) { blockers.push({ itemId: item.id, code: 'INVALID_PHASE', message: '工作项已完成或无剩余工作量' }); continue }
+    if (!specialties.has(item.ability)) { blockers.push({ itemId: item.id, code: 'INVALID_INPUT', message: '供应商专业与工作项能力不匹配' }); continue }
+    const usedSoFar = supplier.capacity_per_week - remainingCapacity
+    const weeklyCap = contractWeeklyCap({ capacityPerWeek: supplier.capacity_per_week, speed: supplier.speed,
+                                          workTotal: room, reservedCap: usedSoFar, mode })
+    if (weeklyCap <= 0) { blockers.push({ itemId: item.id, code: 'CAPACITY_EXCEEDED', message: '供应商本周剩余产能不足以再签一份合同' }); continue }
+    const feeTotal = outsourcingFee({ requested: room, pricePerUnit: supplier.price_per_unit, mode })
+    if (feeTotal > remainingBalance) { blockers.push({ itemId: item.id, code: 'INSUFFICIENT_FUNDS', message: '现金不足以完成整集打包' }); continue }
+    const { weeksNeeded, dueWeek } = scheduleFor({ requested: room, weeklyCap, week, deadlineWeek, mode })
+    if (deadlineWeek - week < weeksNeeded) { blockers.push({ itemId: item.id, code: 'INVALID_INPUT', message: '项目剩余周数不足以按期交付' }); continue }
+    plans.push({ itemId: item.id, workTotal: room, weeklyCap, feeTotal, dueWeek })
+    totalFee += feeTotal
+    totalWeeklyCap += weeklyCap
+    remainingCapacity -= weeklyCap
+    remainingBalance -= feeTotal
+  }
+  return { ok: blockers.length === 0 && plans.length > 0, blockers, plans, totalFee, totalWeeklyCap }
+}

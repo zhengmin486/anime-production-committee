@@ -46,7 +46,10 @@
     "test:recruit": "node --test scripts/recruit.test.mjs",
     "validate:opportunities": "node scripts/validate-opportunity-catalog.mjs",
     "test:suppliers": "node --test scripts/supplier.test.mjs",
-    "test:opportunities": "node --test scripts/opportunity.test.mjs"
+    "test:opportunities": "node --test scripts/opportunity.test.mjs",
+    "validate:content-assets": "node scripts/validate-content-assets.mjs",
+    "test:content-assets": "node --test scripts/content-assets.test.mjs",
+    "derive:high-spec-blueprints": "node scripts/derive-high-spec-blueprints.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.65.1"

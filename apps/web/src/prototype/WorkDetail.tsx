@@ -41,6 +41,7 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
   const entries = ledger.filter((entry) => entry.projectId === project.id)
   const weeksLeft = project.deadlineWeek - company.week
   const coreProject = state.works.find((work) => work.id === project.id)!
+  const supervisor = state.staff.find((member) => member.id === coreProject.supervisor_staff_id)
   const coreItems = [...coreProject.common.items, ...coreProject.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
   const coreItemsById = new Map(coreItems.map((item) => [item.id, item]))
   const episodeItems = coreProject.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))
@@ -97,7 +98,7 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
       <Panel eyebrow={`${scaleNames[project.scale]} / ${modeNames[project.mode]} PROJECT FILE`} title={project.title}
         marks={project.marks}
         aside={<button className="text-button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />返回场景</button>}
-        note={`${sourceNames[project.source]} · ${projectStatusNames[project.status]} · 第 ${project.startWeek} 周开工，第 ${project.deadlineWeek} 周交付，剩余 ${weeksLeft} 周 · ${project.episodeCount} 集`}>
+        note={`${sourceNames[project.source]} · ${projectStatusNames[project.status]} · 第 ${project.startWeek} 周开工，第 ${project.deadlineWeek} 周交付，剩余 ${weeksLeft} 周 · ${project.episodeCount} 集 · 监督 ${supervisor?.name ?? '空缺'}`}>
         <dl className="proto-stats">
           <Stat strong label="完成度" value={`${project.completion}%`} hint={`${project.work.done} / ${project.work.total} 工作点 · 核心不提供计划完成度`} />
           <Stat label="单集制作" value={`${project.episodeCount} 集`} hint="每集各自推进六阶段；v4 仅支持整部作品交付" />
@@ -170,6 +171,9 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
                 </button>
                 {expanded && <div className="item-details" id={`details-${item.key}`}>
                   {item.deps.length > 0 ? <p className="item-deps">依赖：{item.deps.map((dep) => <span className="dep" key={dep}>{itemOf(dep)?.name ?? dep}</span>)}</p> : <p className="item-deps">无上游依赖。</p>}
+                  <p className="item-deps">参与：{item.contributors && item.contributors.length > 0
+                    ? item.contributors.map((id) => state.staff.find((member) => member.id === id)?.name ?? id).join('、')
+                    : '尚无参与记录。'}</p>
                   <p className="item-deps">状态来自本周回执；展开明细不会改变制作或交付。</p>
                 </div>}
               </li>
@@ -192,10 +196,10 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
           <div><dt>投入强度</dt><dd><select aria-label="投入强度" value={coreProject.plan.intensity} disabled={busy || coreProject.status !== 'producing'} onChange={(event) => execute(() => setWorkPlanV4(state, project.id, { intensity: event.target.value }))}><option value="low">保守</option><option value="standard">标准</option><option value="high">集中</option></select></dd></div>
           <div><dt>工作重点</dt><dd><select aria-label="工作重点" value={coreProject.plan.focus} disabled={busy || coreProject.status !== 'producing'} onChange={(event) => execute(() => setWorkPlanV4(state, project.id, { focus: event.target.value }))}><option value="quality">质量</option><option value="schedule">进度</option><option value="cost">成本</option></select></dd></div>
           <div><dt>定向目标</dt><dd><select aria-label="定向目标" value={coreProject.plan.target ? `${coreProject.plan.target.kind}:${coreProject.plan.target.id}` : ''} disabled={busy || coreProject.status !== 'producing'} onChange={(event) => { const [kind, id] = event.target.value.split(':'); execute(() => setWorkPlanV4(state, project.id, { target: kind ? { kind, id } : null })) }}><option value="">无定向</option>{coreProject.episodes.map((episode) => <option key={episode.id} value={`episode:${episode.id}`}>第 {episode.index} 集</option>)}{EPISODE_STAGES.map((stage) => <option key={stage} value={`stage:${stage}`}>{episodeStageNames[stage]}</option>)}</select></dd></div>
-          <div><dt>外包策略</dt><dd>{outsourceNames[project.plan.outsource]}（核心仅保存，尚未生效）</dd></div>
-          <div><dt>加班</dt><dd>{rushNames[project.plan.rush]}（核心仅保存，尚未生效）</dd></div>
+          <div><dt>外包策略</dt><dd>{outsourceNames[project.plan.outsource]}（核心已按策略自动签外包：补足缺口产能，同时产生合同费用并占用供应商周产能）</dd></div>
+          <div><dt>加班</dt><dd>{rushNames[project.plan.rush]}（核心已生效：提升本周团队产能，同时增加制作费与产出员工疲劳）</dd></div>
         </dl>
-        <p className="proto-footnote">计划变更调用核心 set_work_plan；失败时不会采用界面选择。外包与加班已由核心明确标记为仅保存。</p>
+        <p className="proto-footnote">计划变更调用核心 set_work_plan；失败时不会采用界面选择。外包与加班均在周结算中实际生效：外包产生合同费用并占用供应商周产能，加班提升产能、增加制作费与疲劳。</p>
       </Panel>
 
       <section className="proto-focus-target" data-work-focus="resources" tabIndex={-1} aria-label="资源占用定位">

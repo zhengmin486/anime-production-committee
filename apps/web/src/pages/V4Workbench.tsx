@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useGameStoreV4 } from '../stores/gameStoreV4'
-import { commercialRecordsV4 } from '../services/gameV4'
-import { companyReputationProfile, type V4CommercialRecords, type V4CompanyResult, type V4CooperationMode, type V4PartnershipChannel, type V4TeamMember, type V4WorkRecord } from '../types/gameV4'
+import { commercialRecordsV4, previewNextWeekV4 } from '../services/gameV4'
+import { companyReputationProfile, type V4CommercialRecords, type V4WeekPreview, type V4CompanyResult, type V4CooperationMode, type V4PartnershipChannel, type V4TeamMember, type V4WorkRecord } from '../types/gameV4'
 import { V4_ABILITIES, V4_FACILITY_EXPANSION_CAPACITIES, V4_FACILITY_EXPANSION_MAX_LEVEL, V4_FACILITY_EXPANSION_MAINTENANCE, V4_FACILITY_EXPANSION_UPGRADE_COSTS, facilityExpansionLevel, type V4GameState, type V4JsonObject, type V4Project, type V4Staff, type V4WeekReport, type V4WorkItem } from '../types/gameV4State'
 import './V4Workbench.css'
 
@@ -18,6 +18,17 @@ const abilityLabel: Record<string, string> = {
 }
 const workStatus: Record<string, string> = { producing: '制作中', delivering: '待结清', delivered: '已交付', aborted: '已中止' }
 const endReasonLabel: Record<V4CompanyResult['reason'], string> = { voluntary: '主动结束', time_limit: '十年期满', bankrupt: '破产清算' }
+const stageLabel: Record<string, string> = {
+  content_design: '内容设计', storyboard_key_animation: '分镜与原画', animation: '动画',
+  art_visual: '美术与视觉', photography_editing: '摄影与剪辑', sound_delivery: '音响与交付',
+}
+const strategyLabel: Record<string, string> = { none: '不外包', gap_fill: '补缺', aggressive: '积极' }
+const heatLabel: Record<string, string> = { boom: '火爆', high: '高热', mid: '平稳', low: '低迷' }
+const settlementLabel: Record<string, string> = { completed: '正常完成', deadline: '到期强制交付', aborted: '主动中止', company_closed: '关闭结清' }
+const productionSpecTag = (blueprintId: string) => blueprintId.endsWith('_high_spec') ? '高规格制作' : null
+const objectsOf = (value: unknown): V4JsonObject[] => Array.isArray(value)
+  ? value.filter((entry): entry is V4JsonObject => typeof entry === 'object' && entry !== null)
+  : []
 const experienceText = (value: number) => (value / 10).toFixed(1).replace(/\.0$/, '')
 const potentialSummary = (member: V4Staff) => {
   const revealed = V4_ABILITIES.filter((ability) => member.revealed_potential[ability]).map((ability) => member.potential[ability])
@@ -34,14 +45,60 @@ function WeekReceiptPanel({ game, report }: { game: V4GameState; report: V4WeekR
   if (!report) return null
   const funds = (report.funds ?? {}) as V4JsonObject
   const costs = (funds.costs ?? {}) as V4JsonObject
-  const works = Array.isArray(report.works) ? report.works as V4JsonObject[] : []
-  const outsourcing = Array.isArray(report.outsourcing) ? report.outsourcing as V4JsonObject[] : []
-  const workName = (id: unknown) => text(game.works.find((work) => work.id === id)?.offer.name, text(id))
+  const works = objectsOf(report.works)
+  const outsourcing = objectsOf(report.outsourcing)
+  const outsourcingPlan = objectsOf(report.outsourcing_plan)
+  const settlements = objectsOf(report.settlements)
+  const staffLines = Array.isArray(report.staff) ? report.staff : []
+  const expiredEvents = objectsOf(((report.events ?? {}) as V4JsonObject).expired)
+  const bankrupt = report.bankrupt === true
+  const gap = number(report.gap)
+  // 交付结算发生在作品移出在制列表之后：先查在制，再查 Archive，避免结算表退化成显示 work_id。
+  const workName = (id: unknown) => text(
+    game.works.find((work) => work.id === id)?.offer.name
+      ?? game.archive.works.find((work) => work.id === id)?.name,
+    text(id),
+  )
   const supplierName = (id: unknown) => text(game.suppliers.find((supplier) => supplier.id === id)?.name, text(id))
   const resultLabel: Record<string, string> = { normal: '正常交付', delivered: '正常交付', delay: '延误', rework: '返工' }
+
+  // 工作项归属：核心回执只给 item_id，界面用当前项目结构还原到「作品 / 集 / 阶段」，不推断任何未记录的结果。
+  const itemMeta = new Map<string, { work: string; episode: number | null; stage: string | null; key: string }>()
+  for (const work of game.works) {
+    for (const item of work.common.items) itemMeta.set(item.id, { work: work.offer.name, episode: null, stage: null, key: item.key })
+    for (const episode of work.episodes) {
+      for (const stage of episode.stages) {
+        for (const item of stage.items) itemMeta.set(item.id, { work: work.offer.name, episode: episode.index, stage: stage.key, key: item.key })
+      }
+    }
+  }
+  const itemLines = works.flatMap((line) => objectsOf(line.items).map((item) => {
+    const id = text(item.item_id)
+    const meta = itemMeta.get(id)
+    return {
+      id, work: meta?.work ?? workName(line.work_id), episode: meta?.episode ?? null,
+      stage: meta?.stage ?? null, key: meta?.key ?? id.split('.').pop() ?? id, points: number(item.points), qualityGain: number(item.quality_gain),
+    }
+  })).filter((line) => line.points !== 0 || line.qualityGain !== 0)
+  const expiredLines = expiredEvents.map((entry) => {
+    const active = game.works.find((candidate) => candidate.id === entry.work_id)
+    const archived = game.archive.works.find((candidate) => candidate.id === entry.work_id)
+    const pending = game.events.pending.find((event) => event.event_id === entry.event_id && event.work_id === entry.work_id)
+    const option = pending?.options.find((candidate) => candidate.id === entry.option_id)
+    return {
+      key: `${text(entry.work_id)}.${text(entry.event_id)}`,
+      work: active?.offer.name ?? archived?.name ?? text(entry.work_id),
+      event: pending?.name ?? text(entry.event_id),
+      option: option?.label ?? text(entry.option_id),
+    }
+  })
   return <section className="v4-subsection" aria-labelledby="week-receipt-title" data-testid="week-receipt">
     <div className="v4-subheading"><h3 id="week-receipt-title">本周结算</h3><span>第 {number(report.week)} 周核心回执</span></div>
-    <p className="v4-fineprint">现金变化、五类支出、本周制作点数与外包结果都来自核心回执；界面不另算预测。</p>
+    <p className="v4-fineprint">现金变化、五类支出、工作项产出、外包与交付结算都来自核心回执；界面不另算预测。</p>
+    {bankrupt && <div className="v4-danger" role="alert" data-testid="week-receipt-gap">
+      <p>刚性支出预检失败，本周未提交：结算后现金 {money(number(funds.balance))}，下周刚性支出缺口 {money(gap)}。核心已按破产流程关闭公司。</p>
+      <p>该周不提交、不记账、不生产，因此没有支出与产出流水；缺口由核心预检直接给出，不是界面推算。</p>
+    </div>}
     <div className="v4-dashboard">
       <div className="v4-metric"><span>现金变化</span><strong className={number(funds.delta) < 0 ? 'v4-negative' : 'v4-positive'}>{signedMoney(number(funds.delta))}</strong><small>周结算后余额 {money(number(funds.balance))}</small></div>
       {([['salary', '工资'], ['temporary', '临时员工'], ['operations', '运营'], ['production', '制作费'], ['overtime', '加班']] as const).map(([key, label]) =>
@@ -66,6 +123,70 @@ function WeekReceiptPanel({ game, report }: { game: V4GameState; report: V4WeekR
         })}</div>}
       </section>
     </div>
+    {itemLines.length > 0 && <section aria-labelledby="week-item-title">
+      <div className="v4-subheading"><h4 id="week-item-title">工作项产出明细</h4><span>{itemLines.length} 个工作项本周有变化</span></div>
+      <div className="v4-table-wrap"><table data-testid="week-receipt-items">
+        <caption>核心按工作项结算的周产出；只列出本周点数或质量有变化的工作项</caption>
+        <thead><tr><th>作品</th><th>集 / 阶段</th><th>工作项</th><th>本周点数</th><th>质量增量</th></tr></thead>
+        <tbody>{itemLines.map((line) => <tr key={line.id}>
+          <th>{line.work}</th><td>{line.episode === null ? '公共制作' : `第 ${line.episode} 集`}{line.stage ? ` · ${stageLabel[line.stage] ?? line.stage}` : ''}</td>
+          <td>{line.key}</td><td>{line.points > 0 ? `+${line.points}` : line.points}</td><td>{line.qualityGain > 0 ? `+${line.qualityGain}` : line.qualityGain}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </section>}
+    {outsourcingPlan.length > 0 && <section aria-labelledby="week-auto-outsource-title">
+      <div className="v4-subheading"><h4 id="week-auto-outsource-title">自动外包签约</h4><span>{outsourcingPlan.length} 份合同在阶段 5.5 签出</span></div>
+      <div className="v4-table-wrap"><table data-testid="week-receipt-auto-outsourcing">
+        <caption>按项目外包方针自动签出的合同；预付款已计入本周现金变化，下周开始交付</caption>
+        <thead><tr><th>作品</th><th>工作项</th><th>策略</th><th>供应商</th><th>周预留</th><th>合同总量</th><th>预付</th></tr></thead>
+        <tbody>{outsourcingPlan.map((line) => <tr key={text(line.contract_id, text(line.item_id))}>
+          <th>{workName(line.work_id)}</th><td>{text(line.item_id)}</td>
+          <td>{strategyLabel[text(line.strategy, '')] ?? text(line.strategy)}</td><td>{supplierName(line.supplier_id)}</td>
+          <td>{number(line.weekly_cap)}</td><td>{number(line.work_total)} 点</td><td>{money(number(line.fee_total))}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </section>}
+    <div className="v4-project-columns">
+      {staffLines.length > 0 && <section aria-labelledby="week-staff-title">
+        <div className="v4-subheading"><h4 id="week-staff-title">员工周结算</h4><span>{staffLines.length} 条核心结算记录</span></div>
+        <div className="v4-table-wrap"><table data-testid="week-receipt-staff">
+          <caption>产出、加班与结算后的疲劳/士气；数值为核心结算结果，不是界面预测</caption>
+          <thead><tr><th>员工</th><th>本周产出</th><th>加班</th><th>疲劳</th><th>士气</th><th>成长</th></tr></thead>
+          <tbody>{staffLines.map((line) => {
+            const growth = line.growth ?? { experience_gain: {}, ability_gain: {}, potential_revealed: [] }
+            const experience = Object.values(growth.experience_gain).reduce((sum, value) => sum + Number(value ?? 0), 0)
+            const upgrades = Object.keys(growth.ability_gain).length
+            const reveals = growth.potential_revealed.length
+            const growthText = [experience > 0 ? `经验 +${experienceText(experience)}` : '', upgrades > 0 ? `能力 +${upgrades} 项` : '', reveals > 0 ? `潜力揭示 ${reveals} 项` : ''].filter(Boolean).join(' · ') || '无变化'
+            return <tr key={line.staff_id}>
+              <th>{text(game.staff.find((member) => member.id === line.staff_id)?.name, line.staff_id)}</th>
+              <td>{line.produced > 0 ? `${line.produced} 点` : '休息'}</td><td>{line.overtime ? '是' : '否'}</td>
+              <td>{line.fatigue}</td><td>{line.morale}</td><td>{growthText}</td>
+            </tr>
+          })}</tbody>
+        </table></div>
+      </section>}
+      {settlements.length > 0 && <section aria-labelledby="week-settlement-title">
+        <div className="v4-subheading"><h4 id="week-settlement-title">交付结算</h4><span>{settlements.length} 部作品本周结项</span></div>
+        <div className="v4-table-wrap"><table data-testid="week-receipt-settlements">
+          <caption>到期、交付、中止与关闭结项的结算结果；已同步写入 Archive</caption>
+          <thead><tr><th>作品</th><th>结果</th><th>评级</th><th>商业收入</th><th>罚金</th><th>净到账</th></tr></thead>
+          <tbody>{settlements.map((line) => <tr key={text(line.work_id)}>
+            <th>{workName(line.work_id)}</th>
+            <td>{settlementLabel[text(line.end_reason, '')] ?? text(line.end_reason)}{line.forced === true ? ' · 强制' : ''}</td>
+            <td>{text(line.rating)}</td><td>{money(number(line.commercial_revenue))}</td>
+            <td>{money(number(line.penalty))}</td><td>{money(number(line.net_received))}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </section>}
+    </div>
+    {expiredLines.length > 0 && <section aria-labelledby="week-expired-title">
+      <div className="v4-subheading"><h4 id="week-expired-title">到期事件自动执行</h4><span>{expiredLines.length} 项</span></div>
+      <p className="v4-fineprint">限时事件到期后由核心按保守分支自动处理，不等待玩家确认。</p>
+      <div className="v4-item-list" data-testid="week-receipt-expired">{expiredLines.map((line) => <div key={line.key}>
+        <span>{line.work}<small>{line.event}</small></span><strong>{line.option}</strong>
+      </div>)}</div>
+    </section>}
   </section>
 }
 
@@ -214,7 +335,9 @@ export default function V4Workbench() {
       <div className="v4-offer-layout">
         <div className="v4-offer-list">{game.market.slots.length === 0 ? <p className="v4-empty">本周没有可接企划。推进周次以刷新市场。</p> : game.market.slots.map((offer) =>
           <article className={`v4-offer ${selectedOfferId === offer.id ? 'is-selected' : ''}`} key={offer.id}>
-            <div><span className="v4-tag">{offer.offer_source_type === 'market' || offer.source === 'market' ? '市场企划' : offer.origin}</span><h3>{offer.name}</h3><p>{offer.genre} · {offer.episode_count} 集 · {offer.duration_weeks} 周</p></div>
+            <div><span className="v4-tag">{offer.offer_source_type === 'market' || offer.source === 'market' ? '市场企划' : offer.origin}</span>{productionSpecTag(offer.blueprint_id) && <span className="v4-tag">{productionSpecTag(offer.blueprint_id)}</span>}<h3>{offer.name}</h3><p>{offer.genre} · {offer.episode_count} 集 · {offer.duration_weeks} 周</p>
+              <p className="v4-fineprint">声望门槛 {offer.min_reputation}{game.company.reputation < offer.min_reputation ? `（当前 ${game.company.reputation}，未达标）` : ''} · 热度 {heatLabel[game.market.heat[offer.genre]?.level] ?? '—'}{offer.locked_until ? ` · 锁定期至 W${offer.locked_until}` : ''}{offer.deposit_paid > 0 ? ` · 已付定金 ${money(offer.deposit_paid)}` : ''}</p>
+            </div>
             <dl><div><dt>合同预算</dt><dd>{money(offer.contract_budget)}</dd></div><div><dt>目标质量</dt><dd>{offer.target_quality}</dd></div><div><dt>到期</dt><dd>W{offer.expires_week}</dd></div></dl>
             <button className="v4-button" disabled={game.company.status !== 'running'} onClick={() => setSelectedOfferId(offer.id)}>审阅企划</button>
           </article>)}</div>
@@ -557,6 +680,77 @@ function CompanyResultPanel({ result, works }: { result: V4CompanyResult; works:
   </section>
 }
 
+// 只读预览：核心用与周结算同一套分派规则算出下一周安排，界面只展示，不改状态。
+function WeekPreviewPanel({ game, work }: { game: V4GameState; work: V4Project }) {
+  const [preview, setPreview] = useState<V4WeekPreview | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [nonce, setNonce] = useState(0)
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    previewNextWeekV4(game).then((result) => {
+      if (!cancelled) setPreview(result)
+    }).catch((cause: unknown) => {
+      if (cancelled) return
+      setPreview(null)
+      setError(cause instanceof Error ? cause.message : '下周安排预览失败。')
+    }).finally(() => {
+      if (!cancelled) setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [game, work.id, nonce])
+  const line = preview?.works.find((entry) => entry.work_id === work.id) ?? null
+  const outsourcing = line?.outsourcing ?? null
+  const gapRows = (outsourcing?.items ?? []).filter((item) => item.gap > 0)
+  const gapNote = outsourcing === null ? null
+    : outsourcing.strategy === 'none' ? '外包方针为「不外包」，核心不会为该项目自动外购；缺口只表示进度压力。'
+      : !outsourcing.staffed ? '本周没有员工归属本项目，核心不会自动外包；缺口只表示进度压力。'
+        : outsourcing.remaining_weeks <= 0 ? '已达截止周，核心不再自动外包，本周按阶段 6 结算。'
+          : gapRows.length === 0 ? '按当前安排与已签合同，下周没有需要外购的缺口。'
+            : null
+  return <section className="v4-subsection" aria-labelledby={`preview-${work.id}`} data-testid="week-preview">
+    <div className="v4-subheading">
+      <h4 id={`preview-${work.id}`}>下周安排预览</h4>
+      <span>{preview ? `预演 W${preview.next_week} · 团队产能 ${(line?.team_capacity_permille ?? 0) / 10}%${line?.overtime ? ' · 含加班' : ''} · 团队默契 ${(line?.synergy_permille ?? 0) / 10}%` : '核心计算中'}</span>
+      <button className="v4-text-button" disabled={loading} onClick={() => setNonce((value) => value + 1)}>重算</button>
+    </div>
+    <p className="v4-fineprint">{preview?.basis ?? '按当前进度预演下一周分派；实际以周结算为准。'}</p>
+    {error && <p className="v4-error" role="alert">{error}</p>}
+    {line === null
+      ? <p className="v4-empty">当前项目没有可预览的分派。</p>
+      : line.assignments.length === 0
+        ? <p className="v4-empty">本周没有员工归属本项目：先把人员归属切到本项目，再看下周安排。</p>
+        : <div className="v4-table-wrap"><table data-testid="week-preview-table">
+          <caption>由核心按同一套分派规则计算，只读展示，不写入状态</caption>
+          <thead><tr><th>员工</th><th>工作项</th><th>预计点数</th><th>流转原因</th><th>排序档位</th></tr></thead>
+          <tbody>{line.assignments.map((item, index) => <tr key={`${item.staff_id}.${item.item_id}.${index}`}>
+            <th>{item.staff_name}</th>
+            <td>{item.episode_index > 0 ? `第 ${item.episode_index} 集 · ` : '公共制作 · '}{stageLabel[item.stage] ?? (item.stage || '—')} · {item.item_key}</td>
+            <td>{item.points}</td><td>{item.reason}</td><td>{item.priority}</td>
+          </tr>)}</tbody>
+        </table></div>}
+    {outsourcing !== null && <div className="v4-gap-block" data-testid="week-preview-gap">
+      <div className="v4-subheading">
+        <h5>产能缺口</h5>
+        <span>{`外包方针 ${strategyLabel[outsourcing.strategy] ?? outsourcing.strategy} · 剩余 ${outsourcing.remaining_weeks} 周 · 计划外购 ${outsourcing.gap_total} 点`}</span>
+      </div>
+      {gapNote !== null
+        ? <p className="v4-empty">{gapNote}</p>
+        : <div className="v4-table-wrap"><table data-testid="week-preview-gap-table">
+          <caption>缺口 = 需求 pace × 策略倍率 − 预计社内投入 − 已签合同周覆盖；实际签约与交付以周结算为准</caption>
+          <thead><tr><th>工作项</th><th>剩余</th><th>需求·周</th><th>预计社内</th><th>已签覆盖</th><th>计划外购</th></tr></thead>
+          <tbody>{gapRows.map((item) => <tr key={item.item_id}>
+            <th>{item.episode_index > 0 ? `第 ${item.episode_index} 集 · ` : '公共制作 · '}{stageLabel[item.stage] ?? (item.stage || '—')} · {item.item_key}</th>
+            <td>{item.remaining}</td><td>{item.demand_per_week}</td><td>{item.inhouse_points}</td>
+            <td>{item.committed_per_week}</td><td>{item.gap}</td>
+          </tr>)}</tbody>
+        </table></div>}
+    </div>}
+  </section>
+}
+
 function ProjectPanel({ game, work, busy, run }: { game: V4GameState; work: V4Project; busy: boolean; run: Run }) {
   const [confirmAbort, setConfirmAbort] = useState(false)
   const progress = progressOf(work)
@@ -565,9 +759,10 @@ function ProjectPanel({ game, work, busy, run }: { game: V4GameState; work: V4Pr
   const changePlan = (patch: Partial<V4Project['plan']>) => run('set_work_plan', { work_id: work.id, plan: { ...work.plan, ...patch } })
   useEffect(() => setConfirmAbort(false), [work.id])
   return <article className="v4-project-panel">
-    <header className="v4-project-heading"><div><span className="v4-tag">{modeLabel(work.mode)} · {work.id}</span><h3>{work.offer.name}</h3><p>W{work.opened_week} 开工 · W{work.deadline_week} 截止 · 监督 {game.staff.find((member) => member.id === work.supervisor_staff_id)?.name ?? '空缺'}</p></div><div className="v4-progress"><strong>{progress.percent}%</strong><span>{progress.done} / {progress.total} 工作点</span></div></header>
+    <header className="v4-project-heading"><div><span className="v4-tag">{modeLabel(work.mode)} · {work.id}</span>{productionSpecTag(work.offer.blueprint_id) && <span className="v4-tag">{productionSpecTag(work.offer.blueprint_id)}</span>}<h3>{work.offer.name}</h3><p>W{work.opened_week} 开工 · W{work.deadline_week} 截止 · 监督 {game.staff.find((member) => member.id === work.supervisor_staff_id)?.name ?? '空缺'}</p></div><div className="v4-progress"><strong>{progress.percent}%</strong><span>{progress.done} / {progress.total} 工作点</span></div></header>
     <progress max={100} value={progress.percent} aria-label={`${work.offer.name} 制作进度`} />
     <div className="v4-plan-grid"><label>强度<select value={work.plan.intensity} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ intensity: event.target.value })}><option value="low">低</option><option value="standard">标准</option><option value="high">高</option></select></label><label>取向<select value={work.plan.focus} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ focus: event.target.value })}><option value="quality">质量</option><option value="schedule">进度</option><option value="cost">成本</option></select></label><label>外包方针<select value={work.plan.outsourcing} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ outsourcing: event.target.value })}><option value="none">不外包</option><option value="gap_fill">补缺</option><option value="aggressive">积极</option></select></label><label className="v4-check"><input type="checkbox" checked={work.plan.overtime} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ overtime: event.target.checked })} />允许加班</label></div>
+    {work.status === 'producing' && <WeekPreviewPanel game={game} work={work} />}
     <div className="v4-project-columns"><section aria-labelledby={`staff-${work.id}`}><div className="v4-subheading"><h4 id={`staff-${work.id}`}>人员归属</h4><span>专属占用</span></div>{game.staff.map((member) => {
       const supervisor = work.supervisor_staff_id === member.id
       return <label className="v4-staff-row" key={member.id}><span><strong>{member.name}</strong><small>{member.role} · 疲劳 {member.fatigue} · {money(member.weekly_salary)}/周</small></span><select aria-label={`${member.name} 所属项目`} value={member.assignment_work_id ?? ''} disabled={busy || supervisor || work.status !== 'producing'} onChange={(event) => run('assign_staff', { staff_id: member.id, work_id: event.target.value || null })}><option value="">公司空闲</option>{game.works.filter((entry) => entry.status === 'producing').map((entry) => <option value={entry.id} key={entry.id}>{entry.offer.name}</option>)}</select>{supervisor && <small className="v4-fineprint">监督岗位需先补位才能调离</small>}</label>
@@ -636,6 +831,7 @@ function SupplierPanel({ game, work, busy, run }: { game: V4GameState; work: V4P
       <div className="v4-quote"><span>预付报价</span><strong>{money(fee)}</strong><small>可用产能 {capacity}</small></div>
       <button className="v4-button v4-primary" disabled={busy || !item || !supplier || amount < 1 || amount > Math.min(room, capacity) || fee > game.finance.balance}>签约并预留产能</button>
     </form>
+    {supplier && <p className="v4-fineprint" data-testid="supplier-profile">当前供应商 {text(supplier.name)}：速度 {number(supplier.speed)} · 质量 {number(supplier.quality)} · 可靠性 {number(supplier.reliability)} · 单价 {money(number(supplier.price_per_unit))}/点 · 周产能 {number(supplier.capacity_per_week)}。以上为供应商目录中的核心字段。</p>}
     <div className="v4-contract-list">{game.contracts.filter((contract) => contract.status === 'active').map((contract) => <div key={text(contract.id)}><strong>{text(game.suppliers.find((supplier) => supplier.id === contract.supplier_id)?.name)}</strong><span>{text(game.works.find((entry) => entry.id === contract.work_id)?.offer.name)} · {text(contract.item_id)}</span><span>{number(contract.work_done)}/{number(contract.work_total)} · 周预留 {number(contract.weekly_cap)}</span></div>)}</div>
   </section>
 }
