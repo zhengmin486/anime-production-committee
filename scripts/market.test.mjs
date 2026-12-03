@@ -6,6 +6,7 @@ import {
   generateOffer, initialMarket, expireOffers, releaseExpiredLocks,
   topUpMarket, weeklyMarketStep, lockOffer, depositBase, depositAmount, startWorkCash,
   isIdReuse, heatLevel, openingCells, blueprintMetrics, capacityCentiPerWeek, capacityLimitCenti,
+  OPENING_CORE_SLOTS,
   minProfitableBudget, WEEKS_DELTA_BOUND, SCALE_MIN_PERMILLE, SCALE_MAX_PERMILLE, BUDGET_ROUND_YEN,
   competitorRoster, applyCompetition, COMPETITOR_PARAMS, COMPETITOR_NAMES, PURPOSE,
 } from './lib/market-oracle.mjs'
@@ -76,6 +77,66 @@ test('DEC-PROD-007：高规格企划使用高规格蓝图、预算/Q_min/渠道�
     workPct: 0, budgetPct: 0, weekDelta: 0, sourceType: 'market',
   })
   assert.equal(fallback.blueprint_id, 'ova_small')
+})
+
+test('#182 出现率参数是唯一开关：0% 无高规格、100% 只在可达格切换、默认不越 15% 上限', () => {
+  const coords = []
+  for (let seed = 1; seed <= 40; seed++) for (let index = 0; index < 4; index++) coords.push([seed, 7, index])
+  const cellOf = (offer) => MATRIX_CELLS.find((row) => row.cell === offer.matrix_cell)
+  let offCount = 0
+  let onCount = 0
+  let defaultCount = 0
+  for (const [seed, week, index] of coords) {
+    const off = generateOffer(seed, week, index, { coreStaffSlots: 24, params: { high_spec_chance_percent: 0 } })
+    const on = generateOffer(seed, week, index, { coreStaffSlots: 24, params: { high_spec_chance_percent: 100 } })
+    const dflt = generateOffer(seed, week, index, { coreStaffSlots: 24 })
+    for (const offer of [off, on, dflt]) {
+      const cell = cellOf(offer)
+      assert.ok(offer.blueprint_id === cell.blueprint_id || offer.blueprint_id === cell.high_spec_blueprint_id,
+        `候选池蓝图泄漏: ${offer.blueprint_id} 不属于 ${offer.matrix_cell}`)
+    }
+    assert.equal(off.blueprint_id, cellOf(off).blueprint_id, '出现率 0% 时不得出现高规格')
+    if (on.blueprint_id === cellOf(on).high_spec_blueprint_id) {
+      onCount += 1
+      assert.equal(on.matrix_cell, cellOf(off).cell, '高规格切换不得改变矩阵行')
+      assert.equal(on.target_quality, Math.min(100, off.target_quality + 5), '合同验收线 Q_min +5')
+      assert.equal(on.deposit_rate_permille, off.deposit_rate_permille, '定金档位沿用同格普通方案（含 IP 上门档）')
+      assert.ok(on.non_outsourceable_work >
+        Math.floor(blueprintMetrics(cellOf(on).blueprint_id).non_outsourceable_work * on.workload_scale_permille / 1000),
+        '高规格内制量必须加厚')
+      const baseline = Math.round(cellOf(on).budget * 1.30 / BUDGET_ROUND_YEN) * BUDGET_ROUND_YEN
+      assert.ok(on.contract_budget >= Math.floor(baseline * 90 / 100 / BUDGET_ROUND_YEN) * BUDGET_ROUND_YEN &&
+        on.contract_budget <= Math.floor(baseline * 110 / 100 / BUDGET_ROUND_YEN) * BUDGET_ROUND_YEN,
+        `高规格制作费超出 ±10% 微扰带: ${on.contract_budget} vs 基准 ${baseline}`)
+    }
+    if (dflt.blueprint_id === cellOf(dflt).high_spec_blueprint_id) defaultCount += 1
+    if (off.blueprint_id === cellOf(off).high_spec_blueprint_id) offCount += 1
+  }
+  assert.equal(offCount, 0)
+  assert.ok(onCount > defaultCount, '100% 抽取应多于默认 15%')
+  // k10 % 100 < chance 是硬上限：默认档下最多 15% 坐标能进入高规格候选
+  assert.ok(defaultCount <= Math.floor(coords.length * DEFAULT_PARAMS.high_spec_chance_percent / 100),
+    `默认高规格出现率越过参数上限: ${defaultCount}/${coords.length}`)
+})
+
+test('#182 跨编制不变式：市场里出现的每个高规格企划都通过 DEC-MARKET-003 可达门', () => {
+  for (const slots of [4, 6, 8, 12, 16, 20, 24]) {
+    const capacity = capacityCentiPerWeek(slots)
+    let high = 0
+    for (let seed = 1; seed <= 40; seed++) {
+      for (let index = 0; index < 4; index++) {
+        const offer = generateOffer(seed, 7, index, { coreStaffSlots: slots })
+        const cell = MATRIX_CELLS.find((row) => row.cell === offer.matrix_cell)
+        if (offer.blueprint_id !== cell.high_spec_blueprint_id) continue
+        high += 1
+        assert.ok(offer.non_outsourceable_work * 100 <= capacityLimitCenti(offer.duration_weeks, capacity),
+          `slots=${slots} (${seed},7,${index}) 排不下去的高规格进入了市场: ${offer.non_outsourceable_work}/${offer.duration_weeks}`)
+        assert.ok(offer.contract_budget >= minProfitableBudget(offer.total_work, offer.non_outsourceable_work),
+          `slots=${slots} 高规格企划低于 80% 毛利保底制作费`)
+      }
+    }
+    if (slots === OPENING_CORE_SLOTS) assert.equal(high, 0, '开局 4 人参考产能下高规格出现率应为 0')
+  }
 })
 
 test('矩阵候选覆盖 OVA/短篇/TV 三类规模', () => {

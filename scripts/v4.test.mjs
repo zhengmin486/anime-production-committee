@@ -5,6 +5,7 @@ import { validateCard } from './lib/event-schema.mjs'
 import { generateCandidate, generateTemporary, refreshTemporary, scout as oracleScout, rotatePool, PURPOSE } from './lib/recruit-oracle.mjs'
 import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount, generateProposal,
   MATRIX_CELLS, OPENING_CORE_SLOTS, capacityCentiPerWeek, capacityLimitCenti,
+  blueprintMetrics, minProfitableBudget,
   SCALE_MIN_PERMILLE, SCALE_MAX_PERMILLE, WEEKS_DELTA_BOUND } from './lib/market-oracle.mjs'
 import { draw, hashText, Stream } from './lib/coordinate-random.mjs'
 import { finalQualityMilli } from './lib/quality-oracle.mjs'
@@ -7020,6 +7021,58 @@ test('advance_week 市场周步骤：释放→过期→补充与 oracle weeklyMa
     const expected = weeklyMarketStep(lockedSlots, seed, 1, base.company.reputation)
     assert.deepEqual(state.market.slots, expected.slots)
     assert.equal(state.market.refresh_week, 1)
+  }
+})
+
+test('#182 高规格企划在真实 WASM 与 oracle 逐字段一致，且内制工序不可外包', () => {
+  const seed = 42
+  const base = rich(ok('initialize', { seed }).state)
+  const grown = structuredClone(base)
+  grown.company.facility_expansion_level = 5   // 24 核心工位：高规格才可能通过 DEC-MARKET-003 可达门
+  const state = ok('advance_week', { state: withOffers(grown, []) }).state
+  const expected = weeklyMarketStep([], seed, 1, { reputation: base.company.reputation, coreStaffSlots: 24 })
+  assert.deepEqual(state.market.slots, expected.slots, '高规格补位结果必须与 oracle 逐字段一致')
+  const cells = new Map(MATRIX_CELLS.map((cell) => [cell.cell, cell]))
+  const high = state.market.slots.filter((offer) => offer.blueprint_id === cells.get(offer.matrix_cell).high_spec_blueprint_id)
+  assert.deepEqual(high.map((offer) => [offer.matrix_cell, offer.blueprint_id]),
+    [['ova_small', 'ova_small_high_spec'], ['ova_large', 'ova_large_high_spec']])
+  for (const offer of high) {
+    const cell = cells.get(offer.matrix_cell)
+    const normalNonOut = Math.floor(blueprintMetrics(cell.blueprint_id).non_outsourceable_work *
+      offer.workload_scale_permille / 1000)
+    assert.equal(offer.matrix_cell, cell.cell, '高规格不得改变矩阵行')
+    assert.equal(offer.scale, cell.scale)
+    assert.equal(offer.episode_count, cell.episodes)
+    assert.equal(offer.target_quality, Math.min(100, cell.target_quality + 5), '合同验收线 Q_min +5')
+    assert.equal(offer.deposit_rate_permille, cell.deposit_rate_permille, '定金档位沿用同格普通基准')
+    assert.ok(offer.non_outsourceable_work > normalNonOut, '内制范围必须扩大')
+    assert.ok(offer.contract_budget > cell.budget, '制作费基准上浮后必须高于同格普通基准')
+    assert.equal(offer.channel_potentials.domestic_streaming,
+      Math.floor(offer.contract_budget * 2000 * 1150 / 1000000), '渠道收入潜力 ×1.15')
+    assert.ok(offer.non_outsourceable_work * 100 <= capacityLimitCenti(offer.duration_weeks, capacityCentiPerWeek(24)),
+      '高规格只在产能可达时进入市场')
+    assert.ok(offer.contract_budget >= minProfitableBudget(offer.total_work, offer.non_outsourceable_work))
+    const started = ok('start_work', { state: withOffers(base, [offer]), offer_id: offer.id, mode: 'contract' })
+    assert.equal(started.state.works[0].offer.blueprint_id, offer.blueprint_id)
+    assert.deepEqual(ok('validate_state', { state: started.state }), { valid: true })
+    // 外包边界：内制化的一原/背景写进实例，运行时命令必须拒绝；动画仍可外包作正对照。
+    const items = allItems(started.state, started.work_id)
+    const internalized = items.filter((item) => item.key === 'key_animation' || item.key === 'background')
+    assert.ok(internalized.length > 0, `${offer.blueprint_id} 应包含一原与背景美术工序`)
+    assert.ok(internalized.every((item) => item.outsourceable === false), '高规格一原与背景必须内制')
+    const probeState = structuredClone(started.state)
+    probeState.suppliers = [{
+      id: 'supplier_high_spec_boundary', name: '高规格边界协力', specialties: ['original_art', 'animation'],
+      capacity_per_week: 400, quality: 70, speed: 100, price_per_unit: 40, reliability: 100, unlocked_week: 0,
+    }]
+    for (const item of internalized) {
+      const rejected = call('sign_outsourcing', {
+        state: probeState, work_id: started.work_id, item_id: item.id,
+        supplier_id: 'supplier_high_spec_boundary', work_total: 1, mode: 'normal',
+      })
+      assert.equal(rejected.error.code, 'INVALID_INPUT', `${offer.blueprint_id}/${item.key} 不得签约外包`)
+    }
+    assert.equal(items.find((item) => item.key === 'inbetween').outsourceable, true, '动画工序仍留在可外包范围')
   }
 })
 
