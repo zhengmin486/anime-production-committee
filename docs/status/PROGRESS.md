@@ -501,3 +501,10 @@ superseded_by: []
 - 潜力随机子坐标拆开：主能力由 `sub(9)` 改 `sub(11)%31+10`，非主能力由 `sub(9)` 改 `sub(12)%41`，避免两路分布共用坐标且与第 7 维能力抽样重叠；招聘 Oracle 与参数清单同步，新增定向用例。
 - C-5（老搭档默契）：按 DECISION_LOG §老搭档效应核对，现实现取本周全体 assigned、无 A/S 评级过滤、非逐对去重；权威规则要求只查监督/脚本主责/作画主责三人且逐对不重复叠加。因改为逐对会改变玩家可观察的磨合减免幅度，按四类授权第 4 类登记为需 zm 裁决项，不擅自改写规则。
 - 验证：原生 162/162、招聘 Oracle 23/23、`check:docs` 通过；未跑 520 周模拟，WASM 对拍由 CI 覆盖。证据见 `docs/evidence/ISSUE54_GROWTH_SYSTEM_CLOSEOUT_2026-12-05.md`。
+
+## Issue #59 不可外包比例 ±5% 微扰接入（2026-12-05）
+
+- DEC-MARKET-003 最后一个未接入轴落地：`generate_offer` 用独立坐标 k=11 做 ±5% 微扰，四舍五入并钳到 [100, total_work]；产能可达门与保底利润校验都改用微扰后的不可外包量，避免写出超出产能线的企划。`market-oracle.generateOffer` / `isCapacityReachable` 同式同坐标，内容模板路径原有的 k=8 微扰保留。
+- 参数清单 §11.1 更新为已接入并标 `[M7_TEMP]`；新增 32 条市场 Oracle 用例中的一条逐坐标对拍，原生高规格用例的硬编码点数改为 ±5% 区间断言。
+- C-17 题材映射、到期口径区分、竞品目录化、Oracle 缺口继续登记，不擅自改枚举或堆叠断言；特殊商业机会 `trigger_permille` 无 Runtime 消费者，不算已生效参数。
+- 验证：市场 Oracle 32/32、原生 162/162、`check:docs` 通过；WASM 对拍由 CI 覆盖；未跑 520 周模拟。证据见 `docs/evidence/ISSUE59_MARKET_PERTURBATION_CLOSEOUT_2026-12-05.md`。

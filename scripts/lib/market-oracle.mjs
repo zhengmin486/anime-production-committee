@@ -65,6 +65,7 @@ export const MATRIX_CELLS = Object.freeze([
 export const WORK_PCT_BOUND = 8                                 // 工作量 ±8%
 export const BUDGET_PCT_BOUND = 10                              // 制作费 ±10%
 export const WEEKS_DELTA_BOUND = 2                              // 工期 ±2 周
+export const NON_OUTSOURCEABLE_PCT_BOUND = 5                    // [M7_TEMP] 不可外包比例 ±5%（DEC-MARKET-003）
 export const SCALE_MIN_PERMILLE = 1000 - WORK_PCT_BOUND * 10     // 920
 export const SCALE_MAX_PERMILLE = 1000 + WORK_PCT_BOUND * 10     // 1080
 // [M7_TEMP] 阶段参考编制满载产能：开局 4 人参考编制 92.01 点/周
@@ -105,8 +106,10 @@ export function capacityLimitCenti(weeks, capacityCenti) {
   return Math.floor(weeks * capacityCenti * CAPACITY_BUFFER_PERMILLE / 1000)
 }
 
-export function isCapacityReachable(cell, scalePermille, weeks, capacityCenti) {
-  const nonOut = Math.floor(blueprintMetrics(cell.blueprint_id).non_outsourceable_work * scalePermille / 1000)
+export function isCapacityReachable(cell, scalePermille, weeks, capacityCenti, nonOutPct = 0) {
+  // DEC-MARKET-003：可行性门必须用微扰后的不可外包量，与 C++ 同式。
+  const baseNonOut = Math.floor(blueprintMetrics(cell.blueprint_id).non_outsourceable_work * scalePermille / 1000)
+  const nonOut = Math.round(baseNonOut * (100 + nonOutPct) / 100)
   return nonOut * 100 <= capacityLimitCenti(weeks, capacityCenti)
 }
 
@@ -123,6 +126,7 @@ export function generateOffer(seed, week, index, opts = {}) {
   const sub = (k) => draw(seed, week, Stream.market, PURPOSE.offer_gen, index * 16 + k)
   const subBelow = (k, bound) => sub(k) % bound
   const signedDelta = (k, bound) => (sub(k) % (bound * 2 + 1)) - bound
+  const nonOutPct = opts.nonOutPct ?? signedDelta(11, NON_OUTSOURCEABLE_PCT_BOUND)
   const capacityCenti = opts.capacityCentiPerWeek ??
     capacityCentiPerWeek(opts.coreStaffSlots ?? OPENING_CORE_SLOTS)
 
@@ -161,7 +165,7 @@ export function generateOffer(seed, week, index, opts = {}) {
         break
       }
       for (let scale = top; scale >= SCALE_MIN_PERMILLE; scale -= 10) {
-        if (isCapacityReachable(cell, scale, weeks, capacityCenti)) {
+        if (isCapacityReachable(cell, scale, weeks, capacityCenti, nonOutPct)) {
           picked = { cell, weeks, scale }
           break
         }
@@ -173,7 +177,10 @@ export function generateOffer(seed, week, index, opts = {}) {
   const { cell, weeks, scale } = picked
   const metrics = blueprintMetrics(cell.blueprint_id)
   const totalWork = Math.floor(metrics.total_work * scale / 1000)
-  const nonOutWork = Math.floor(metrics.non_outsourceable_work * scale / 1000)
+  // DEC-MARKET-003：不可外包比例用独立坐标 k=11 做 ±5% 微扰，与 C++ generate_offer 同式；
+  // 钳到 [100, totalWork]，避免产生不可行企划。
+  const baseNonOut = Math.floor(metrics.non_outsourceable_work * scale / 1000)
+  const nonOutWork = Math.min(totalWork, Math.max(100, Math.round(baseNonOut * (100 + nonOutPct) / 100)))
 
   const budgetPct = opts.budgetPct ?? signedDelta(3, BUDGET_PCT_BOUND)
   const perturbed = Math.floor(cell.budget * (100 + budgetPct) / 100 / BUDGET_ROUND_YEN) * BUDGET_ROUND_YEN

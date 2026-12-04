@@ -1299,6 +1299,8 @@ constexpr int kScaleSpecCount = static_cast<int>(sizeof(kScaleSpecs) / sizeof(kS
 constexpr int kWorkPctBound = 8;
 constexpr int kBudgetPctBound = 10;
 constexpr int kWeeksDeltaBound = 2;
+// [M7_TEMP] DEC-MARKET-003：不可外包比例 ±5% 坐标微扰上界，等待 M7 标定。
+constexpr int kNonOutsourceablePctBound = 5;
 constexpr int kScaleMinPermille = 1000 - kWorkPctBound * 10;   // 920
 constexpr int kScaleMaxPermille = 1000 + kWorkPctBound * 10;   // 1080
 // [M7_TEMP] 阶段参考编制满载产能：开局 4 人参考编制 92.01 点/周
@@ -1356,9 +1358,12 @@ BlueprintWork blueprint_work_metrics(const std::string& blueprint_id) {
 }
 
 // 产能可达：不可外包总量 ≤ 工期 × 阶段参考满载产能 × 0.90（厘点整数比较，与 oracle 同式）。
-bool capacity_reachable(const ScaleSpec& spec, int scale_permille, int weeks, std::int64_t capacity_centiper_week) {
-    const std::int64_t non_out =
+bool capacity_reachable(const ScaleSpec& spec, int scale_permille, int weeks, std::int64_t capacity_centiper_week,
+                        int non_out_pct = 0) {
+    // DEC-MARKET-003：可行性门必须用微扰后的不可外包量，否则带 +5% 的企划会突破产能线。
+    const std::int64_t base_non_out =
         blueprint_work_metrics(spec.blueprint_id).non_outsourceable * scale_permille / 1000;
+    const std::int64_t non_out = (base_non_out * (100 + non_out_pct) + 50) / 100;
     const std::int64_t limit = static_cast<std::int64_t>(weeks) * capacity_centiper_week * kCapacityBufferPermille / 1000;
     return non_out * 100 <= limit;
 }
@@ -1428,7 +1433,7 @@ std::vector<const ScaleSpec*> cell_ladder(const ScaleSpec& drawn) {
 
 // 候选内子坐标 index*16+k，与 scripts/lib/market-oracle.mjs generateOffer 逐位一致：
 // k0 题材、k1 矩阵行、k2 工作量微扰、k3 制作费微扰、k4 工期微扰、k5 IP 上门、
-// k6 受众、k7 商业潜力、k8 声望门槛、k9 有效期、k10+ 渠道潜力。
+// k6 受众、k7 商业潜力、k8 声望门槛、k9 有效期、k10 高规格判定、k11 不可外包比例微扰、k12+ 渠道潜力。
 Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capacity_centiper_week,
                     int reputation_cap = 120) {
     const auto sub = [&](int k) {
@@ -1440,6 +1445,7 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
         sub(5) % 100 < static_cast<std::uint32_t>(kIpVisitChancePercent) ? "ip_visit" : "market";
     const int week_delta = signed_delta(sub(4), kWeeksDeltaBound);
     const int drawn_scale = 1000 + 10 * signed_delta(sub(2), kWorkPctBound);
+    const int non_out_pct = signed_delta(sub(11), kNonOutsourceablePctBound);
 
     // DEC-MARKET-003 硬校验在写入市场前执行：先把工作量微扰钳到可行上界（不低于 -8% 下界），
     // 仍不可行则按不可外包总量升序回退到更小矩阵行，最后用工期 +2 周上界重试。
@@ -1466,7 +1472,7 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
         for (const ScaleSpec* spec : ladder) {
             const int weeks = spec->weeks + duration_delta;
             for (int scale = std::min(kScaleMaxPermille, drawn_scale); scale >= kScaleMinPermille; scale -= 10) {
-                if (capacity_reachable(*spec, scale, weeks, capacity_centiper_week)) {
+                if (capacity_reachable(*spec, scale, weeks, capacity_centiper_week, non_out_pct)) {
                     picked_spec = spec;
                     picked_weeks = weeks;
                     picked_scale = scale;
@@ -1481,7 +1487,11 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
 
     const BlueprintWork metrics = blueprint_work_metrics(picked_spec->blueprint_id);
     const std::int64_t total_work = metrics.total * picked_scale / 1000;
-    const std::int64_t non_out = metrics.non_outsourceable * picked_scale / 1000;
+    // DEC-MARKET-003：不可外包比例 ±5% 独立坐标微扰。先按矩阵基准取整数，再按 k11 微扰，
+    // 最后钳到 [100, total_work]；与 market-oracle.generateOffer 同式，非法企划不会出现。
+    const std::int64_t base_non_out = metrics.non_outsourceable * picked_scale / 1000;
+    const std::int64_t perturbed_non_out = (base_non_out * (100 + non_out_pct) + 50) / 100;
+    const std::int64_t non_out = std::min(total_work, std::max<std::int64_t>(100, perturbed_non_out));
     const std::int64_t perturbed = picked_spec->budget * (100 + signed_delta(sub(3), kBudgetPctBound)) / 100 /
                                   kBudgetRoundYen * kBudgetRoundYen;
     const std::int64_t budget = std::max(perturbed, min_profitable_budget(total_work, non_out));

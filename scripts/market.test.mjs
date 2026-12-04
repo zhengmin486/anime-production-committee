@@ -10,10 +10,29 @@ import {
   minProfitableBudget, WEEKS_DELTA_BOUND, SCALE_MIN_PERMILLE, SCALE_MAX_PERMILLE, BUDGET_ROUND_YEN,
   competitorRoster, applyCompetition, COMPETITOR_PARAMS, COMPETITOR_NAMES, PURPOSE,
 } from './lib/market-oracle.mjs'
+import { draw, Stream } from './lib/coordinate-random.mjs'
 
 const PURPOSE_HEX = PURPOSE.offer_gen.toString(16)
 
 // ---- 企划生成 ----
+
+test('DEC-MARKET-003 不可外包比例 ±5% 微扰走独立坐标 k=11（#59）', () => {
+  for (const seed of [42, 7, 20261127]) {
+    for (const week of [0, 1, 2]) {
+      for (const index of [0, 1]) {
+        const offer = generateOffer(seed, week, index, {
+          coreStaffSlots: 24, params: { high_spec_chance_percent: 0 },
+        })
+        const pct = (draw(seed, week, Stream.market, PURPOSE.offer_gen, index * 16 + 11) % 11) - 5
+        const base = Math.floor(blueprintMetrics(offer.blueprint_id).non_outsourceable_work
+          * offer.workload_scale_permille / 1000)
+        const expected = Math.min(offer.total_work, Math.max(100, Math.round(base * (100 + pct) / 100)))
+        assert.ok(pct >= -5 && pct <= 5)
+        assert.equal(offer.non_outsourceable_work, expected, `${seed}/${week}/${index} 应与 C++ 同坐标同式`)
+      }
+    }
+  }
+})
 
 test('企划形状符合架构 §7.4 + §14.13 生命周期字段', () => {
   const offer = generateOffer(42, 3, 0)
@@ -63,7 +82,7 @@ test('DEC-PROD-006：每个矩阵行的 blueprint_id/集数/工作量与已注�
 test('DEC-PROD-007：高规格企划使用高规格蓝图、预算/Q_min/渠道回报杠杆；产能不足回落普通方案', () => {
   const high = generateOffer(42, 5, 0, {
     cell: 'ova_small', productionSpec: 'high_spec', coreStaffSlots: 30,
-    workPct: 0, budgetPct: 0, weekDelta: 0, sourceType: 'market',
+    workPct: 0, budgetPct: 0, weekDelta: 0, nonOutPct: 0, sourceType: 'market',
   })
   assert.equal(high.blueprint_id, 'ova_small_high_spec')
   assert.equal(high.contract_budget, 36400000)
@@ -74,7 +93,7 @@ test('DEC-PROD-007：高规格企划使用高规格蓝图、预算/Q_min/渠道�
     Math.floor(high.contract_budget * 2000 * 1150 / 1000000))
   const fallback = generateOffer(42, 5, 0, {
     cell: 'ova_small', productionSpec: 'high_spec', coreStaffSlots: 4,
-    workPct: 0, budgetPct: 0, weekDelta: 0, sourceType: 'market',
+    workPct: 0, budgetPct: 0, weekDelta: 0, nonOutPct: 0, sourceType: 'market',
   })
   assert.equal(fallback.blueprint_id, 'ova_small')
 })
@@ -149,7 +168,7 @@ test('矩阵候选覆盖 OVA/短篇/TV 三类规模', () => {
 
 test('DEC-MARKET-003 微扰边界：工作量 ±8%、制作费 ±10%、工期 ±2 周', () => {
   for (let seed = 1; seed < 60; seed++) {
-    const o = generateOffer(seed, 7, seed % 4, { coreStaffSlots: 24 })
+    const o = generateOffer(seed, 7, seed % 4, { coreStaffSlots: 24, nonOutPct: 0 })
     const cell = MATRIX_CELLS.find((row) => row.cell === o.matrix_cell)
     assert.ok(o.workload_scale_permille >= SCALE_MIN_PERMILLE && o.workload_scale_permille <= SCALE_MAX_PERMILLE,
       `工作量微扰越界 ${o.workload_scale_permille}`)
