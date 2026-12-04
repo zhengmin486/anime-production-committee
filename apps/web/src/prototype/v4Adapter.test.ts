@@ -43,4 +43,55 @@ describe('外包周反馈', () => {
     const receipt = adaptReceipt(state, { ...report, outsourcing: [], outsourcing_plan: [] })
     expect(receipt.outsourcingLines).toEqual([])
   })
+
+  it('周结果同时给出结构化形态，供合同列表挂回外注件（#170 收尾）', () => {
+    const receipt = adaptReceipt(state, {
+      ...report,
+      outsourcing: [
+        { id: 'outsource_01', result: 'delay', points: 0 },
+        { id: 'outsource_02', result: 'delivered', points: 40 },
+        { id: 'outsource_03', points: -15 },
+      ],
+    })
+    expect(receipt.outsourcingResults).toEqual([
+      { id: 'outsource_01', result: 'delay', points: 0 },
+      { id: 'outsource_02', result: 'delivered', points: 40 },
+      { id: 'outsource_03', result: 'delivered', points: -15 },
+    ])
+  })
+
+  it('没有周报时不制造结构化结果', () => {
+    expect(adaptReceipt(state).outsourcingResults).toEqual([])
+  })
+})
+
+describe('成本回执对账（#170 收尾）', () => {
+  it('六桶成本都进入回执、金额为负，现金变化与回执口径一致', () => {
+    const receipt = adaptReceipt(state, {
+      ...report,
+      funds: {
+        delta: -180_000, balance: 820_000,
+        costs: { salary: 100_000, operations: 30_000, production: 20_000, temporary: 10_000, overtime: 15_000, polish: 5_000 },
+      },
+    })
+    const buckets = receipt.costLines.map((line) => ({ category: line.category, amount: line.amount }))
+    expect(buckets).toEqual([
+      { category: 'salary', amount: -100_000 },
+      { category: 'temporary', amount: -10_000 },
+      { category: 'operations', amount: -30_000 },
+      { category: 'production', amount: -20_000 },
+      { category: 'overtime', amount: -15_000 },
+      { category: 'polish', amount: -5_000 },
+    ])
+    expect(receipt.cashDelta).toBe(-180_000)
+  })
+
+  it('零金额的桶不制造空行，成本桶缺省时不伪装有支出', () => {
+    const receipt = adaptReceipt(state, {
+      ...report,
+      funds: { delta: 0, balance: 1000, costs: { salary: 50_000, operations: 0, production: 0 } },
+    })
+    expect(receipt.costLines).toEqual([{ category: 'salary', label: expect.any(String), amount: -50_000 }])
+    expect(adaptReceipt(state, { ...report, funds: { delta: 0, balance: 1000 } }).costLines).toEqual([])
+  })
 })

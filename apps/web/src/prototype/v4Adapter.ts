@@ -195,6 +195,7 @@ function adaptReceipt(state: V4GameState, report?: V4WeekReport): WeeklyReceipt 
     projectLines, staffLines, mustDecide: [], autoExecuted: narration.autoExecuted,
     reportOnly: narration.reportOnly, nextFocus: [closing ? narration.nextFocus.closing : report?.settlements.length ? narration.nextFocus.settled : event ? narration.nextFocus.event : narration.nextFocus.normal], event, eventOutcomes, settlements: settlementLines,
     outsourcingLines: outsourcingLines(state, report),
+    outsourcingResults: outsourcingResults(report),
   }
 }
 
@@ -219,6 +220,15 @@ function outsourcingLines(state: V4GameState, report: V4WeekReport | undefined):
       total: entry.work_total, cap: entry.weekly_cap, fee: money(entry.fee_total),
     })),
   ]
+}
+
+/* 同一批周结果的结构化形态（#170）：让合同列表能把「本周交付/延误」挂回对应外注件。 */
+function outsourcingResults(report: V4WeekReport | undefined): NonNullable<WeeklyReceipt['outsourcingResults']> {
+  return (report?.outsourcing ?? []).map((entry) => ({
+    id: entry.id,
+    result: (entry.result ?? 'delivered') as 'delivered' | 'delay' | 'rework',
+    points: entry.points ?? 0,
+  }))
 }
 
 function adaptOutsourcing(state: V4GameState): PrototypeData['outsourcing'] {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { PixelIcon } from './PixelIcons'
-import { abilityNames, amount, buttons, channelNames, effortNames, episodeStageNames, episodeStatusNames, fmt, ledgerNames, modeNames, outsourceModeNames, outsourcePolicyNames, outsourceTaskStatusNames, panels, percent, pick, points, priorityNames, roleNames, rushNames, scaleNames, signedMoney, thousandRate, ui, workItemNames, workStateNames } from '../copy'
+import { abilityNames, amount, buttons, channelNames, effortNames, episodeStageNames, episodeStatusNames, fmt, ledgerNames, modeNames, narration, outsourceModeNames, outsourcePolicyNames, outsourceTaskStatusNames, panels, percent, pick, points, priorityNames, roleNames, rushNames, scaleNames, signedMoney, thousandRate, ui, workItemNames, workStateNames } from '../copy'
 import { EPISODE_STAGES, itemsByStage } from './model'
 import type { Episode, Project, PrototypeData } from './model'
 import { Bar, Panel, RiskTag, Stat } from './bits'
@@ -20,7 +20,9 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
   episodeIndex: number
   onEpisodeChange: (index: number) => void
 }) {
-  const { company, staff, allocations, suppliers, outsourcing, ledger } = data
+  const { company, staff, allocations, suppliers, outsourcing, ledger, receipts } = data
+  /* 外包周结果回到合同行（#170 收尾）：进度列不再只有累计数，本周交付/延误直接标在对应外注件上。 */
+  const weekResults = new Map((receipts.at(-1)?.outsourcingResults ?? []).map((entry) => [entry.id, entry]))
   const [expandedItems, setExpandedItems] = useState<string[]>([])
   const [confirmAbort, setConfirmAbort] = useState(false)
   const [outsourceItemId, setOutsourceItemId] = useState('')
@@ -196,10 +198,11 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
             <tbody>{tasks.map((task) => {
               const supplier = suppliers.find((item) => item.id === task.supplierId)
               const target = itemOf(task.itemKey)
+              const weekResult = weekResults.get(task.id)
               return <tr key={task.id}>
                 <th scope="row">{task.episodeIndex === null ? panels.commonWork.kicker : fmt(panels.episodeList.noLabel, { no: task.episodeIndex })}<small className="cell-sub">{target?.name ?? ui.unknown}</small></th>
                 <td>{supplier?.name ?? ui.unknown}<small className="cell-sub">{panels.resources.hints.reliability} {supplier?.reliability ?? ui.unknown}</small></td>
-                <td>{points(task.workDone, task.workTotal)}</td>
+                <td>{points(task.workDone, task.workTotal)}{weekResult && <small className="cell-sub">{fmt(panels.resources.weekNote, { text: `${weekResult.points > 0 ? '+' : ''}${weekResult.points} · ${pick(narration.outsourceResults, weekResult.result)}` })}</small>}</td>
                 <td>{amount(task.feePaid)}</td>
                 <td>{fmt(panels.financeFlow.values.weekOption, { week: task.dueWeek })}</td>
                 <td className={task.status === 'at_risk' ? 'cell-behind' : undefined}>{pick(outsourceTaskStatusNames, task.status)}</td>

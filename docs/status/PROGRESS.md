@@ -479,3 +479,10 @@ superseded_by: []
 - 测试证据：`scripts/lib/recruit-oracle.mjs` 新增 `PURPOSE.recruit_content` 与 `refreshContentCandidates` 镜像；`scripts/v4.test.mjs` 新增 13 条真实 WASM 用例（目录白名单与 lu_zhaoran 排除、初始化独立供给、9 周窗口/补位逐周 oracle 对拍、轮换与保底隔离、纯 oracle 3000 周覆盖 26 张、内容候选入职与流水、过期拒签、4 类来源篡改拒绝、26 张全量入职、旧存档可读、同 seed 哈希稳定）；`scripts/recruit.test.mjs` 新增 3 条 oracle 用例；`docs/fixtures/recruit_cases.json` 新增 RC-17~19（`content_refresh` op）；原生 `V4ContentCandidates.*` 4 条 gtest，`npm run test:native` 155/155。
 - 契约与前端同步：M0 §2/§5/§14.13.1/§14.13.3、DATA_DICTIONARY §3.12/§3.13、`docs/fixtures/v4-contract-shape.json`（新增 7 条形状与 `content_candidates` 可选默认 `[]`）已同步；`apps/web` 的 `isV4Recruitment` 接受可选 `content_candidates`、`origin` 增 `content`，原型校验与共享唯一集合同步；`npm run typecheck`、`npm run audit:v4`、`npm run validate:recruit` 通过。
 - 边界：不改初始 4 人、不改招聘费用/保底/窗口/轮换规则本体、不新增 Staff 字段或职业；未运行 520 周 M7 模拟，数值标定归 #59/M7。
+
+## Issue #170 收尾：外包周结果回到合同行与回执对账测试（2026-12-04，本批）
+
+- 外包周结果并入原型合同列表（此前 P2 登记「合同列表仍是累计视图」）：`adaptReceipt` 在可读行之外新增结构化 `outsourcingResults`（id/result/points，与 `report.outsourcing` 同源同序，缺省 result 归 `delivered`）；`WorkDetail` 外注件表的进度列对本周有结果的合同追加「本周 +N · 正常交付/延误/返工」小字，仍只消费核心回执事实，不另算进度。
+- 反馈链路对账测试补强（此前 P2 登记「成本/外包回执只有核心字段断言」）：`v4Adapter.test.ts` 新增 4 条——结构化周结果形态与空回执不造假、六桶成本（salary/temporary/operations/production/overtime/polish）全部进入回执且金额为负、`cashDelta` 与 `report.funds.delta` 同口径、零金额桶不产生空行且 costs 缺省时不伪装有支出。
+- 验证：`npm run typecheck` 通过；`apps/web` 内 `v4Adapter` + `v4Integration` 22/22。WASM 相关本地用例因本机无 Emscripten 无法重编核心（既有环境限制），由 CI 的 WASM 契约与 browser 用例覆盖。
+- 边界：纯前端展示与适配器测试，无契约/错误码/命令面变更，未触碰 M0 §5 与数值规则。

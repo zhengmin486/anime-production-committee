@@ -384,6 +384,7 @@ export const panels = {
     title: '这部片这周占用了谁',
     note: '正式社员一周只属于一个组；周结完就能重新排，不用等某个环节做完。',
     fields: { outsourceTask: '外注件', supplier: '供应商', progress: '进度', paid: '已付', due: '交付', state: '状态', remaining: '还剩' },
+    weekNote: '本周 {text}',
     hints: { reliability: '口碑' },
     footnotes: {
       nothing: '没有还能外注的活。',
