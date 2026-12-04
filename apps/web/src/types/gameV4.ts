@@ -264,10 +264,26 @@ export interface V4WeekPreviewReleasable {
   reason: string
 }
 
+// #170 D-2：现金续航只回答「够不够、大概能撑多久、压力主要来自哪」，全部由核心按刚性支出口径算出。
+export interface V4WeekPreviewCashDriver {
+  category: 'salary' | 'temporary' | 'operations' | 'production' | 'overtime' | 'polish'
+  share: 'dominant' | 'notable'
+}
+
+export interface V4WeekPreviewCash {
+  balance: number
+  due_next_week: number
+  sufficient: boolean
+  shortfall: number
+  runway_band: 'no_burn' | 'under_one' | 'one_to_three' | 'three_to_eight' | 'over_eight'
+  drivers: V4WeekPreviewCashDriver[]
+}
+
 export interface V4WeekPreview {
   week: number
   next_week: number
   basis: string
+  cash: V4WeekPreviewCash
   works: V4WeekPreviewWork[]
 }
 
@@ -671,9 +687,23 @@ const isV4WeekPreviewWork = (value: unknown): value is V4WeekPreviewWork => {
     && arrayOf(value.assignments, isV4WeekPreviewAssignment)
 }
 
+const isV4WeekPreviewCashDriver = (value: unknown): value is V4WeekPreviewCashDriver => {
+  if (!exactFields(value, ['category', 'share'])) return false
+  return choice(value.category, ['salary', 'temporary', 'operations', 'production', 'overtime', 'polish'])
+    && choice(value.share, ['dominant', 'notable'])
+}
+
+const isV4WeekPreviewCash = (value: unknown): value is V4WeekPreviewCash => {
+  if (!exactFields(value, ['balance', 'due_next_week', 'sufficient', 'shortfall', 'runway_band', 'drivers'])) return false
+  return integer(value.balance) && integer(value.due_next_week, 0) && typeof value.sufficient === 'boolean'
+    && integer(value.shortfall, 0)
+    && choice(value.runway_band, ['no_burn', 'under_one', 'one_to_three', 'three_to_eight', 'over_eight'])
+    && arrayOf(value.drivers, isV4WeekPreviewCashDriver)
+}
+
 export const isV4WeekPreview = (value: unknown): value is V4WeekPreview => {
-  if (!exactFields(value, ['week', 'next_week', 'basis', 'works']) || !week(value.week) || !week(value.next_week)) return false
-  return nonEmpty(value.basis) && arrayOf(value.works, isV4WeekPreviewWork)
+  if (!exactFields(value, ['week', 'next_week', 'basis', 'cash', 'works']) || !week(value.week) || !week(value.next_week)) return false
+  return nonEmpty(value.basis) && isV4WeekPreviewCash(value.cash) && arrayOf(value.works, isV4WeekPreviewWork)
 }
 
 const isV4CompanyCoreMember = (value: unknown): value is V4CompanyCoreMember => {

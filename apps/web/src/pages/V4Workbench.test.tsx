@@ -148,7 +148,9 @@ beforeEach(() => {
   mocks.store.save.mockReset().mockResolvedValue(undefined)
   mocks.store.load.mockReset().mockResolvedValue(undefined)
   mocks.previewNextWeekV4.mockReset().mockImplementation(async (state: V4GameState) => ({
-    week: state.company.week, next_week: state.company.week + 1, basis: '按当前进度预演，实际以周结算为准', works: [],
+    week: state.company.week, next_week: state.company.week + 1, basis: '按当前进度预演，实际以周结算为准',
+    cash: { balance: state.finance.balance, due_next_week: 0, sufficient: true, shortfall: 0, runway_band: 'no_burn', drivers: [] },
+    works: [],
   }))
   mocks.commercialRecordsV4.mockReset().mockImplementation(async (state: V4GameState) => ({
     as_of_week: state.company.week, records: [],
@@ -367,7 +369,7 @@ it('制作中项目可中止且必须二次确认', async () => {
   expect(mocks.store.command).toHaveBeenCalledWith('abort_work', { work_id: 'work_01' })
 })
 
-it('本周结算面板展示五类支出、制作点数与外包结果', async () => {
+it('本周结算面板展示六类支出（含专项打磨）、制作点数与外包结果', async () => {
   const user = userEvent.setup()
   const state = game()
   state.company.week = 1
@@ -376,9 +378,9 @@ it('本周结算面板展示五类支出、制作点数与外包结果', async (
     week: 0,
     staff: [],
     funds: {
-      delta: -1046000,
+      delta: -1096000,
       balance: 8954000,
-      costs: { salary: 786000, temporary: 120000, operations: 200000, production: 60000, overtime: 30000 },
+      costs: { salary: 786000, temporary: 120000, operations: 200000, production: 60000, overtime: 30000, polish: 50000 },
     },
     works: [{ work_id: 'work_01', total_points: 265, quality: { mean: 4 }, items: [] }],
     outsourcing: [{ id: 'outsource_01', result: 'delay', points: 0 }],
@@ -387,11 +389,13 @@ it('本周结算面板展示五类支出、制作点数与外包结果', async (
   await user.click(screen.getByRole('button', { name: '公司账本' }))
   const receipt = screen.getByTestId('week-receipt')
   expect(within(receipt).getByRole('heading', { name: '本周结算' })).toBeInTheDocument()
-  expect(within(receipt).getByText('-¥1,046,000')).toBeInTheDocument()
+  expect(within(receipt).getByText('-¥1,096,000')).toBeInTheDocument()
   expect(within(receipt).getByText('¥786,000')).toBeInTheDocument()
   expect(within(receipt).getByText('临时员工')).toBeInTheDocument()
   expect(within(receipt).getByText('¥120,000')).toBeInTheDocument()
   expect(within(receipt).getByText('¥30,000')).toBeInTheDocument()
+  expect(within(receipt).getByText('专项打磨')).toBeInTheDocument()
+  expect(within(receipt).getByText('¥50,000')).toBeInTheDocument()
   expect(within(receipt).getByText('265 点 · 质量 4')).toBeInTheDocument()
   expect(within(receipt).getByText(/延误/)).toBeInTheDocument()
 })
@@ -736,6 +740,7 @@ it('下周安排预览展示核心分派、点数与流转原因，且不发出�
     week: 3,
     next_week: 4,
     basis: '按当前进度预演，实际以周结算为准',
+    cash: { balance: 2000000, due_next_week: 0, sufficient: true, shortfall: 0, runway_band: 'no_burn' as const, drivers: [] },
     works: [{
       work_id: 'work_01', title: '星海邮差', overtime: false, supervisor_switch: false, team_capacity_permille: 1000, synergy_permille: 150,
       outsourcing: {
@@ -760,9 +765,10 @@ it('下周安排预览展示核心分派、点数与流转原因，且不发出�
   expect(within(panel).getByText(/预演 W4/)).toBeInTheDocument()
   expect(within(panel).getByText(/团队默契 15%/)).toBeInTheDocument()
   const gap = within(panel).getByTestId('week-preview-gap')
-  expect(within(gap).getByText(/外包方针 补缺 · 剩余 7 周 · 计划外购 30 点/)).toBeInTheDocument()
-  expect(within(gap).getByText('75')).toBeInTheDocument()
-  expect(within(gap).getByText('30')).toBeInTheDocument()
+  expect(within(gap).getByText(/外包方针 补缺 · 剩余 7 周/)).toBeInTheDocument()
+  expect(within(gap).getByTestId('week-preview-impact')).toHaveTextContent('进度偏紧')
+  expect(within(within(gap).getByTestId('week-preview-gap-detail')).getByText('75')).toBeInTheDocument()
+  expect(within(within(gap).getByTestId('week-preview-gap-detail')).getByText('30')).toBeInTheDocument()
   expect(mocks.store.command).not.toHaveBeenCalled()
 })
 
@@ -774,6 +780,7 @@ it('产能缺口在未启用外包时给出口径说明，不伪造缺口表', a
   mocks.store.game = state
   mocks.previewNextWeekV4.mockResolvedValue({
     week: 3, next_week: 4, basis: '按当前进度预演，实际以周结算为准',
+    cash: { balance: 2000000, due_next_week: 0, sufficient: true, shortfall: 0, runway_band: 'no_burn' as const, drivers: [] },
     works: [{
       work_id: 'work_01', title: '星海邮差', overtime: false, supervisor_switch: false,
       team_capacity_permille: 1000, synergy_permille: 0,
@@ -787,6 +794,72 @@ it('产能缺口在未启用外包时给出口径说明，不伪造缺口表', a
   expect(within(gap).getByText(/外包方针为「不外包」/)).toBeInTheDocument()
   expect(within(gap).queryByTestId('week-preview-gap-table')).not.toBeInTheDocument()
   expect(mocks.store.command).not.toHaveBeenCalled()
+})
+
+it('下周就绪提示按影响排序，并把现金续航压缩成结论与压力来源', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.company.week = 3
+  state.works = [producingWork()]
+  state.events.pending = [{
+    event_id: 'ev_01', name: '延期诉求', work_id: 'work_01', triggered_week: 3, expires_week: null,
+    cooldown_weeks: 0, once_per_project: false, viewed: false, options: [],
+  }]
+  mocks.store.game = state
+  mocks.previewNextWeekV4.mockResolvedValue({
+    week: 3, next_week: 4, basis: '按当前进度预演，实际以周结算为准',
+    cash: {
+      balance: 100000, due_next_week: 300000, sufficient: false, shortfall: 200000, runway_band: 'under_one',
+      drivers: [{ category: 'salary', share: 'dominant' }, { category: 'production', share: 'notable' }],
+    },
+    works: [],
+  })
+  render(<V4Workbench />)
+  const panel = await screen.findByTestId('readiness')
+  const cash = within(panel).getByTestId('readiness-cash')
+  expect(cash).toHaveTextContent('不足 1 周')
+  expect(cash).toHaveTextContent('缺口 ¥200,000')
+  expect(cash).toHaveTextContent('工资 · 制作费')
+  const rows = within(within(panel).getByTestId('readiness-list')).getAllByRole('listitem')
+  expect(rows[0]).toHaveTextContent('硬阻塞')
+  expect(rows[0]).toHaveTextContent('1 条事件未查看')
+  expect(rows[1]).toHaveTextContent('停摆/延期')
+  expect(rows[rows.length - 1]).toHaveTextContent('资金')
+  expect(rows[rows.length - 1]).toHaveTextContent('下周刚性支出不足')
+  await user.click(within(rows[0]).getByRole('button', { name: '前往处理' }))
+  expect(screen.getByRole('heading', { name: '制作与外包' })).toBeInTheDocument()
+  expect(mocks.store.command).not.toHaveBeenCalled()
+})
+
+it('外包质量上限按供应商档位与目标质量给出分级说明，不暴露内部封顶值', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  const work = producingWork()
+  ;(work.offer as unknown as { target_quality: number }).target_quality = 80
+  state.works = [work]
+  state.suppliers = [{
+    id: 'supplier_genga', name: '东云作画', specialties: ['original_art'], capacity_per_week: 600,
+    speed: 30, quality: 72, reliability: 90, price_per_unit: 4200, unlocked_week: 0,
+  }]
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: /^制作与外包/ }))
+  expect(screen.getByTestId('supplier-quality-note')).toHaveTextContent('低于本作目标质量')
+  expect(screen.getByTestId('supplier-quality-note')).not.toHaveTextContent('700')
+})
+
+it('Archive 作品标注外包覆盖封顶 B 的集数，并给出去向建议', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  const base = endedWork()
+  state.archive = {
+    works: [{ ...base, episodes: [{ id: 'ep01', quality: base.episodes[0].quality, external_coverage_permille: 820, grade_cap: 'B' }] }],
+    series: [], company_result: null,
+  }
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '委员会与 Archive' }))
+  expect(screen.getByTestId('archive-grade-cap')).toHaveTextContent('外包覆盖较高的集数封顶 B')
 })
 
 it('员工行提供工作项指派与申请撤回入口，监督岗位不得直接撤空', async () => {
@@ -830,6 +903,7 @@ it('关闭自动流转只提交计划字段，并说明未指派员工本周闲�
   mocks.store.game = state
   mocks.previewNextWeekV4.mockResolvedValue({
     week: 3, next_week: 4, basis: '按当前进度预演，实际以周结算为准',
+    cash: { balance: 2000000, due_next_week: 0, sufficient: true, shortfall: 0, runway_band: 'no_burn' as const, drivers: [] },
     works: [{
       work_id: 'work_01', title: '星海邮差', overtime: false, auto_flow: false, polish: false,
       item_locks: [{ staff_id: 'staff_draw', item_id: 'work_01.common.character_design', item_key: 'character_design' }],
@@ -892,6 +966,7 @@ it('开启专项打磨只提交计划开关，并在预览里区分打磨行与�
   mocks.store.game = state
   mocks.previewNextWeekV4.mockResolvedValue({
     week: 4, next_week: 5, basis: '按当前进度预演，实际以周结算为准',
+    cash: { balance: 2000000, due_next_week: 0, sufficient: true, shortfall: 0, runway_band: 'no_burn' as const, drivers: [] },
     works: [{
       work_id: 'work_01', title: '星海邮差', overtime: false, auto_flow: true, polish: true,
       item_locks: [], releasable: [{ staff_id: 'staff_third', staff_name: '演出丙', reason: '本职已完结，可申请撤回' }],

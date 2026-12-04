@@ -5851,7 +5851,12 @@ test('#51 手算对账 fixture：真实 WASM 逐笔复现 v4_finance_cases', () 
   for (const bucket of ['salary', 'temporary', 'operations']) {
     assert.equal(costs[bucket], negate(byCategory[bucket] ?? 0), `FN-05：${bucket} 桶与流水不一致`)
   }
-  assert.equal(costs.production + costs.overtime, negate(byCategory.production ?? 0), 'FN-05：production 桶（含加班）与流水不一致')
+  assert.equal(costs.production + costs.overtime + costs.polish, negate(byCategory.production ?? 0),
+    'FN-05：production 桶（含加班与打磨）与流水不一致')
+  // #170：六桶必须等于本周现金变化中的支出部分，否则「本周结算」面板显示的是对不上账的数字。
+  const costBucketSum = Object.values(costs).reduce((sum, value) => sum + value, 0)
+  assert.equal(costBucketSum, negate(weeklyEntries.reduce((sum, entry) => sum + Math.min(entry.amount, 0), 0)),
+    'FN-05：funds.costs 六桶之和必须等于本周实际支出流水')
   assert.equal(advanced.report.funds.delta, weeklyEntries.reduce((sum, entry) => sum + entry.amount, 0),
     'FN-05：本周现金变化必须等于本周流水合计')
   assert.equal(financeLedgerBalance(advanced.state), advanced.state.finance.balance, 'FN-05 INV-16')
@@ -8864,13 +8869,14 @@ test('#146 提案采纳生成合法草稿并原子立项；拒绝清空槽位', 
 
 // ==================== #147：WorkPlan 外包与加班进入真实周结算 ====================
 
-const buildStrategyState = (strategy, { overtime = false, balance } = {}) => {
+const buildStrategyState = (strategy, { overtime = false, polish = false, balance } = {}) => {
   let s = rich(ok('initialize', { seed: 20261130 }).state)
   s = ok('dismiss_staff', { state: s, staff_id: 'staff_anim' }).state
   s = ok('instantiate_work', { state: s, blueprint: tiny, work_id: 'work_plan', duration_weeks: 26 }).state
   s = ok('assign_staff', { state: s, staff_id: 'staff_dir', work_id: 'work_plan' }).state
   s = ok('set_work_plan', { state: s, work_id: 'work_plan',
-                            plan: { intensity: 'standard', focus: 'quality', outsourcing: strategy, overtime } }).state
+                            plan: { intensity: 'standard', focus: 'quality', outsourcing: strategy, overtime,
+                                     polish } }).state
   // 夹具：上游 storyboard 置满，解锁可外包的 inbetween（tiny：work_total=100，deps storyboard）
   const upstream = findItem(s, 'work_plan', 'ep01.storyboard')
   upstream.work_done = upstream.work_total
@@ -8905,6 +8911,65 @@ test('#147 加班开关影响产能、疲劳/士气与费用（周结算消费�
   // 产能：团队周产能 ×(1000+300)/1000，产出严格更多
   assert.ok(dOver.produced > dNormal.produced,
             `加班产出应更高: over=${dOver.produced} normal=${dNormal.produced}`)
+})
+
+test('#170 打磨费用进入 funds.costs 第六桶，六桶与支出流水对账', () => {
+  const plain = ok('advance_week', { state: buildStrategyState('none') })
+  const polished = ok('advance_week', { state: buildStrategyState('none', { polish: true }) })
+  assert.equal(plain.report.funds.costs.polish, 0)
+  // §10.3 打磨按加班口径计费：制作费 × 300‰
+  assert.equal(polished.report.funds.costs.polish, 60000 * 300 / 1000)
+  assert.equal(polished.report.funds.costs.production, plain.report.funds.costs.production,
+               '打磨单列第六桶，不混入 production 桶')
+
+  // 六桶之和必须等于本周实际支出流水，否则「本周结算」面板的支出桶对不上现金变化
+  for (const result of [plain, polished]) {
+    const outflow = result.state.finance.entries
+      .filter((entry) => entry.week === result.report.week && entry.amount < 0)
+      .reduce((sum, entry) => sum - entry.amount, 0)
+    assert.equal(Object.values(result.report.funds.costs).reduce((sum, value) => sum + value, 0), outflow,
+                 '#170：funds.costs 必须与本周支出流水对账')
+  }
+})
+
+test('#170 下周现金续航只读投影与阶段 2 刚性预检同源，只给分级结论', () => {
+  const state = buildStrategyState('none')
+  const before = ok('hash_state', { state }).hash
+  const preview = ok('preview_next_week', { state })
+  assert.equal(ok('hash_state', { state }).hash, before, '续航预览不得修改状态')
+  assert.deepEqual(Object.keys(preview.cash).sort(),
+                   ['balance', 'drivers', 'due_next_week', 'runway_band', 'shortfall', 'sufficient'])
+
+  const buckets = ok('advance_week', { state }).report.funds.costs
+  const due = Object.values(buckets).reduce((sum, value) => sum + value, 0)
+  assert.equal(preview.cash.due_next_week, due, '下周刚性支出必须与阶段 2 预检同一口径')
+  assert.equal(preview.cash.balance, state.finance.balance)
+  assert.equal(preview.cash.shortfall, 0)
+  assert.equal(preview.cash.sufficient, true)
+
+  // 压力来源只给「类目 + 档位」，按金额降序、同额按类目名，占比不足 200‰ 不列、最多 3 条
+  const expectedDrivers = Object.entries(buckets)
+    .filter(([, amount]) => amount > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .filter(([, amount]) => amount * 1000 / due >= 200)
+    .slice(0, 3)
+    .map(([category, amount]) => ({ category, share: amount * 1000 / due >= 500 ? 'dominant' : 'notable' }))
+  assert.deepEqual(preview.cash.drivers, expectedDrivers)
+  for (const driver of preview.cash.drivers) {
+    assert.deepEqual(Object.keys(driver).sort(), ['category', 'share'], '不暴露逐项金额')
+  }
+
+  // 续航只回答「余额能覆盖几周刚性支出」；不承诺逐项现金流预测
+  const bandOf = (balance) => {
+    const weeks = Math.trunc(balance / due)
+    return weeks < 1 ? 'under_one' : weeks <= 3 ? 'one_to_three' : weeks <= 8 ? 'three_to_eight' : 'over_eight'
+  }
+  for (const balance of [due - 1, due, due * 2, due * 4, due * 9]) {
+    const cash = ok('preview_next_week', { state: buildStrategyState('none', { balance }) }).cash
+    assert.equal(cash.runway_band, bandOf(balance), `余额 ${balance} 的续航分档`)
+    assert.equal(cash.shortfall, Math.max(0, due - balance))
+    assert.equal(cash.sufficient, balance >= due)
+  }
 })
 
 test('#147 外包策略影响真实缺口、供应商容量与费用（gap_fill/aggressive）', () => {

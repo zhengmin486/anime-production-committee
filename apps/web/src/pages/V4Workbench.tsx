@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useGameStoreV4 } from '../stores/gameStoreV4'
 import { commercialRecordsV4, previewNextWeekV4 } from '../services/gameV4'
-import { companyReputationProfile, type V4CommercialRecords, type V4WeekPreview, type V4CompanyResult, type V4CooperationMode, type V4PartnershipChannel, type V4TeamMember, type V4WorkRecord } from '../types/gameV4'
+import { companyReputationProfile, type V4CommercialRecords, type V4WeekPreview, type V4WeekPreviewCash, type V4WeekPreviewCashDriver, type V4CompanyResult, type V4CooperationMode, type V4PartnershipChannel, type V4TeamMember, type V4WorkRecord } from '../types/gameV4'
 import { V4_ABILITIES, V4_FACILITY_EXPANSION_CAPACITIES, V4_FACILITY_EXPANSION_MAX_LEVEL, V4_FACILITY_EXPANSION_MAINTENANCE, V4_FACILITY_EXPANSION_UPGRADE_COSTS, facilityExpansionLevel, type V4GameState, type V4JsonObject, type V4Project, type V4Staff, type V4WeekReport, type V4WorkItem } from '../types/gameV4State'
 import './V4Workbench.css'
 
@@ -23,6 +23,12 @@ const stageLabel: Record<string, string> = {
   art_visual: '美术与视觉', photography_editing: '摄影与剪辑', sound_delivery: '音响与交付',
 }
 const strategyLabel: Record<string, string> = { none: '不外包', gap_fill: '补缺', aggressive: '积极' }
+const cashDriverLabel: Record<V4WeekPreviewCashDriver['category'], string> = {
+  salary: '工资', temporary: '临时员工', operations: '运营', production: '制作费', overtime: '加班', polish: '专项打磨',
+}
+const cashBandLabel: Record<V4WeekPreviewCash['runway_band'], string> = {
+  no_burn: '无刚性支出', under_one: '不足 1 周', one_to_three: '约 1–3 周', three_to_eight: '约 3–8 周', over_eight: '8 周以上',
+}
 const heatLabel: Record<string, string> = { boom: '火爆', high: '高热', mid: '平稳', low: '低迷' }
 const settlementLabel: Record<string, string> = { completed: '正常完成', deadline: '到期强制交付', aborted: '主动中止', company_closed: '关闭结清' }
 const productionSpecTag = (blueprintId: string) => blueprintId.endsWith('_high_spec') ? '高规格制作' : null
@@ -115,14 +121,14 @@ function WeekReceiptPanel({ game, report }: { game: V4GameState; report: V4WeekR
   })
   return <section className="v4-subsection" aria-labelledby="week-receipt-title" data-testid="week-receipt">
     <div className="v4-subheading"><h3 id="week-receipt-title">本周结算</h3><span>第 {number(report.week)} 周核心回执</span></div>
-    <p className="v4-fineprint">现金变化、五类支出、工作项产出、外包与交付结算都来自核心回执；界面不另算预测。</p>
+    <p className="v4-fineprint">现金变化、六类支出、工作项产出、外包与交付结算都来自核心回执；界面不另算预测。</p>
     {bankrupt && <div className="v4-danger" role="alert" data-testid="week-receipt-gap">
       <p>刚性支出预检失败，本周未提交：结算后现金 {money(number(funds.balance))}，下周刚性支出缺口 {money(gap)}。核心已按破产流程关闭公司。</p>
       <p>该周不提交、不记账、不生产，因此没有支出与产出流水；缺口由核心预检直接给出，不是界面推算。</p>
     </div>}
     <div className="v4-dashboard">
       <div className="v4-metric"><span>现金变化</span><strong className={number(funds.delta) < 0 ? 'v4-negative' : 'v4-positive'}>{signedMoney(number(funds.delta))}</strong><small>周结算后余额 {money(number(funds.balance))}</small></div>
-      {([['salary', '工资'], ['temporary', '临时员工'], ['operations', '运营'], ['production', '制作费'], ['overtime', '加班']] as const).map(([key, label]) =>
+      {([['salary', '工资'], ['temporary', '临时员工'], ['operations', '运营'], ['production', '制作费'], ['overtime', '加班'], ['polish', '专项打磨']] as const).map(([key, label]) =>
         <div className="v4-metric" key={key}><span>{label}</span><strong>{money(number(costs[key]))}</strong><small>本周支出</small></div>)}
     </div>
     <div className="v4-project-columns">
@@ -337,6 +343,8 @@ export default function V4Workbench() {
       <div className="v4-week-control"><button className="v4-button v4-primary" data-testid="advance-week" disabled={busy || game.company.status !== 'running' || unviewedEvents > 0} onClick={() => store.command('advance_week')}>推进本周 <span aria-hidden="true">→</span></button><small>{unviewedEvents ? '请先在制作与外包中查看待办事件' : game.events.pending.length ? '已查看事件可继续推进，未处理事件将保留' : '人员周薪与外包在推进时结算'}</small></div>
     </section>
 
+    {game.company.status === 'running' && <ReadinessPanel game={game} onGo={setTab} />}
+
     <nav className="v4-tabs" aria-label="工作台分区">
       {([['market', '企划市场'], ['production', '制作与外包'], ['staff', '员工成长'], ['committee', '委员会与 Archive'], ['ledger', '公司账本']] as const).map(([id, label]) =>
         <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}{id === 'production' && activeWorks.length > 0 ? <span>{activeWorks.length}</span> : null}{id === 'committee' && game.committees.some((entry) => entry.status === 'active') ? <span>委员会</span> : null}</button>)}
@@ -426,6 +434,7 @@ export default function V4Workbench() {
         <header><div><span className="v4-tag">{modeLabel(work.mode)} · {work.source}</span><h3>{work.name}</h3></div><div className="v4-rating"><span>评级</span><strong>{work.rating}</strong></div></header>
         <dl><div><dt>结束周 / 原因</dt><dd>W{work.end_week} · {work.end_reason}</dd></div><div><dt>质量</dt><dd>{work.quality_score}</dd></div><div><dt>BD/DVD 公司净收</dt><dd>{money(work.bd_revenue)}</dd></div><div><dt>委员会池</dt><dd>{money(work.committee_pool)}</dd></div><div><dt>商业应收合计</dt><dd>{money(work.finance_summary.commercial_share)}</dd></div><div><dt>项目归因利润</dt><dd>{money(work.finance_summary.profit)}</dd></div></dl>
         <div className="v4-table-wrap"><table><caption>逐渠道结算对账</caption><thead><tr><th>渠道</th><th>总票房</th><th>净额</th><th>归属</th><th>公司实收</th></tr></thead><tbody>{work.channel_breakdown.map((channel) => <tr key={channel.window}><th>{windowLabel[channel.window]}</th><td>{money(channel.gross)}</td><td>{money(channel.net)}</td><td>{channel.owner === 'company' ? '公司' : '委员会池'}</td><td>{money(channel.company_received)}</td></tr>)}</tbody><tfoot><tr><th>合计</th><td>{money(work.commercial_revenue)}</td><td>{money(work.committee_pool + work.bd_revenue)}</td><td>—</td><td>{money(work.finance_summary.commercial_share)}</td></tr></tfoot></table></div><BdInheritanceNote work={work} />
+        {work.episodes.some((episode) => episode.grade_cap) && <p className="v4-fineprint" data-testid="archive-grade-cap">评级上限：外包覆盖较高的集数封顶 B。这是承包覆盖度带来的上限，想提高最终表现需要提高社内占比或由监督修型。</p>}
         <p className="v4-fineprint">Archive 为公司应收归因，不另设项目现金池。团队：{work.team.map((member) => member.name).join('、') || '无'}。</p>
         <TeamSnapshotTable team={work.team} caption={`${work.name} · 交付时团队快照`} />
       </article>)}</div>
@@ -725,12 +734,16 @@ function WeekPreviewPanel({ game, work }: { game: V4GameState; work: V4Project }
   const line = preview?.works.find((entry) => entry.work_id === work.id) ?? null
   const outsourcing = line?.outsourcing ?? null
   const gapRows = (outsourcing?.items ?? []).filter((item) => item.gap > 0)
+  // #170 D-1：默认只给影响分级与原因，精确缺口数字收进可展开明细，不在首屏暴露推算口径。
+  const impact = outsourcing === null ? null
+    : !outsourcing.staffed ? { level: '停摆风险', text: '本周没有员工归属本项目，核心也不会自动外包；若不先派驻人员，进度可能停摆。' }
+      : outsourcing.strategy === 'none' ? { level: '进度风险', text: '外包方针为「不外包」，产能缺口只能靠社内消化；人员不足时进度会变慢。' }
+        : outsourcing.remaining_weeks <= 0 ? { level: '按截止周结算', text: '已达截止周，核心不再自动外包，本周结算按阶段 6 处理。' }
+          : outsourcing.gap_total > 0 ? { level: '进度偏紧', text: '仍有需要外购的工作点；若供应商产能或现金不足，可能拖慢进度。' }
+            : { level: '按计划', text: '按当前安排与已签合同，下周没有需要外购的缺口。' }
   const gapNote = outsourcing === null ? null
-    : outsourcing.strategy === 'none' ? '外包方针为「不外包」，核心不会为该项目自动外购；缺口只表示进度压力。'
-      : !outsourcing.staffed ? '本周没有员工归属本项目，核心不会自动外包；缺口只表示进度压力。'
-        : outsourcing.remaining_weeks <= 0 ? '已达截止周，核心不再自动外包，本周按阶段 6 结算。'
-          : gapRows.length === 0 ? '按当前安排与已签合同，下周没有需要外购的缺口。'
-            : null
+    : gapRows.length === 0 ? '下周没有可展开的外购缺口；相关进度由社内产能与已签合同覆盖。'
+      : null
   return <section className="v4-subsection" aria-labelledby={`preview-${work.id}`} data-testid="week-preview">
     <div className="v4-subheading">
       <h4 id={`preview-${work.id}`}>下周安排预览</h4>
@@ -759,20 +772,78 @@ function WeekPreviewPanel({ game, work }: { game: V4GameState; work: V4Project }
     {outsourcing !== null && <div className="v4-gap-block" data-testid="week-preview-gap">
       <div className="v4-subheading">
         <h5>产能缺口</h5>
-        <span>{`外包方针 ${strategyLabel[outsourcing.strategy] ?? outsourcing.strategy} · 剩余 ${outsourcing.remaining_weeks} 周 · 计划外购 ${outsourcing.gap_total} 点`}</span>
+        <span>{`外包方针 ${strategyLabel[outsourcing.strategy] ?? outsourcing.strategy} · 剩余 ${outsourcing.remaining_weeks} 周`}</span>
       </div>
-      {gapNote !== null
-        ? <p className="v4-empty">{gapNote}</p>
-        : <div className="v4-table-wrap"><table data-testid="week-preview-gap-table">
-          <caption>缺口 = 需求 pace × 策略倍率 − 预计社内投入 − 已签合同周覆盖；实际签约与交付以周结算为准</caption>
-          <thead><tr><th>工作项</th><th>剩余</th><th>需求·周</th><th>预计社内</th><th>已签覆盖</th><th>计划外购</th></tr></thead>
-          <tbody>{gapRows.map((item) => <tr key={item.item_id}>
-            <th>{item.episode_index > 0 ? `第 ${item.episode_index} 集 · ` : '公共制作 · '}{stageLabel[item.stage] ?? (item.stage || '—')} · {item.item_key}</th>
-            <td>{item.remaining}</td><td>{item.demand_per_week}</td><td>{item.inhouse_points}</td>
-            <td>{item.committed_per_week}</td><td>{item.gap}</td>
-          </tr>)}</tbody>
-        </table></div>}
+      {impact !== null && <p className="v4-fineprint" data-testid="week-preview-impact"><strong>{impact.level}</strong>：{impact.text}</p>}
+      <details data-testid="week-preview-gap-detail">
+        <summary>展开相关工作项与缺口明细</summary>
+        {gapRows.length > 0 && <p className="v4-fineprint">{`按下周预演，需外购合计 ${outsourcing.gap_total} 点；数字来自核心同一套分派规则，实际签约与交付以周结算为准。`}</p>}
+        {gapNote !== null
+          ? <p className="v4-empty">{gapNote}</p>
+          : <div className="v4-table-wrap"><table data-testid="week-preview-gap-table">
+            <caption>核心只读预演明细，界面不另算缺口</caption>
+            <thead><tr><th>工作项</th><th>剩余</th><th>需求·周</th><th>预计社内</th><th>已签覆盖</th><th>计划外购</th></tr></thead>
+            <tbody>{gapRows.map((item) => <tr key={item.item_id}>
+              <th>{item.episode_index > 0 ? `第 ${item.episode_index} 集 · ` : '公共制作 · '}{stageLabel[item.stage] ?? (item.stage || '—')} · {item.item_key}</th>
+              <td>{item.remaining}</td><td>{item.demand_per_week}</td><td>{item.inhouse_points}</td>
+              <td>{item.committed_per_week}</td><td>{item.gap}</td>
+            </tr>)}</tbody>
+          </table></div>}
+      </details>
     </div>}
+  </section>
+}
+
+type WorkbenchTab = 'market' | 'production' | 'staff' | 'committee' | 'ledger'
+interface ReadinessItem { key: string; tier: 0 | 1 | 2 | 3; order: number; title: string; detail: string; tab: WorkbenchTab }
+const readinessTierLabel: Record<ReadinessItem['tier'], string> = { 0: '硬阻塞', 1: '停摆/延期', 2: '资金', 3: '进度' }
+
+// #170 D-2/D-4：下周就绪提示——现金续航只给结论与压力来源，冲突按影响排序并可一键跳转。
+function ReadinessPanel({ game, onGo }: { game: V4GameState; onGo: (tab: WorkbenchTab) => void }) {
+  const [preview, setPreview] = useState<V4WeekPreview | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    setError(null)
+    previewNextWeekV4(game).then((result) => {
+      if (!cancelled) setPreview(result)
+    }).catch((cause: unknown) => {
+      if (cancelled) return
+      setPreview(null)
+      setError(cause instanceof Error ? cause.message : '下周就绪提示不可用。')
+    })
+    return () => { cancelled = true }
+  }, [game])
+  const cash = preview?.cash ?? null
+  const items: ReadinessItem[] = []
+  const unviewed = game.events.pending.filter((event) => !event.viewed).length
+  if (unviewed > 0) items.push({ key: 'events', tier: 0, order: 0, tab: 'production', title: '推进被阻塞', detail: `有 ${unviewed} 条事件未查看，本周无法推进；先查看再决定处理方式。` })
+  for (const work of game.works.filter((entry) => entry.status === 'producing')) {
+    if (!game.staff.some((member) => member.assignment_work_id === work.id)) items.push({ key: `${work.id}-staff`, tier: 1, order: work.deadline_week, tab: 'production', title: `《${work.offer.name}》可能停摆`, detail: '本周没有员工归属本项目，核心也不会自动外包；人员可能被其他项目占用或尚未指派。' })
+    if (game.company.week >= work.deadline_week) items.push({ key: `${work.id}-deadline`, tier: 1, order: work.deadline_week, tab: 'production', title: `《${work.offer.name}》已到截止周`, detail: `W${work.deadline_week} 起按阶段 6 强制交付，质量与评级可能受损。` })
+  }
+  if (cash && !cash.sufficient) items.push({ key: 'cash', tier: 2, order: 0, tab: 'ledger', title: '下周刚性支出不足', detail: `结算后现金可能覆盖不了下周刚性支出（缺口 ${money(cash.shortfall)}），有进入破产流程的风险。` })
+  for (const line of preview?.works ?? []) {
+    const outsourcing = line.outsourcing
+    if (outsourcing.staffed && outsourcing.strategy !== 'none' && outsourcing.remaining_weeks > 0 && outsourcing.gap_total > 0) {
+      items.push({ key: `${line.work_id}-gap`, tier: 3, order: 0, tab: 'production', title: `《${line.title}》进度偏紧`, detail: '下周仍有需要外购的工作点；供应商产能或现金不足时会拖慢进度。' })
+    }
+  }
+  items.sort((left, right) => left.tier - right.tier || left.order - right.order)
+  return <section className="v4-subsection" aria-labelledby="readiness-title" data-testid="readiness">
+    <div className="v4-subheading"><h3 id="readiness-title">下周就绪提示</h3><span>{items.length > 0 ? `${items.length} 项需要关注` : '暂无阻塞性风险'}</span></div>
+    <p className="v4-fineprint">现金续航与风险提示由核心只读预演给出，只回答够不够、大概能撑多久、压力来自哪；内部公式与阈值不在这里展示。</p>
+    {cash ? <div className="v4-dashboard" data-testid="readiness-cash">
+      <div className="v4-metric"><span>下周刚性支出</span><strong>{money(cash.due_next_week)}</strong><small>核心口径合计</small></div>
+      <div className="v4-metric"><span>当前现金</span><strong>{money(cash.balance)}</strong><small className={cash.sufficient ? '' : 'v4-error'}>{cash.sufficient ? '可覆盖下周刚性支出' : `缺口 ${money(cash.shortfall)}`}</small></div>
+      <div className="v4-metric"><span>续航</span><strong>{cashBandLabel[cash.runway_band]}</strong><small>按当前刚性支出粗略估计</small></div>
+      <div className="v4-metric"><span>主要压力来源</span><strong>{cash.drivers.length ? cash.drivers.map((driver) => cashDriverLabel[driver.category]).join(' · ') : '无明显单一压力'}</strong><small>{cash.drivers.some((driver) => driver.share === 'dominant') ? '含主导项' : '无主导项'}</small></div>
+    </div> : error ? <p className="v4-error" role="alert">下周就绪提示不可用：{error}</p> : <p className="v4-empty">核心正在预演下周刚性支出…</p>}
+    {items.length > 0 && <ol className="v4-readiness-list" data-testid="readiness-list">{items.map((item) => <li className="v4-readiness-item" key={item.key}>
+      <span className="v4-tag">{readinessTierLabel[item.tier]}</span>
+      <div><strong>{item.title}</strong><p>{item.detail}</p></div>
+      <button className="v4-text-button" onClick={() => onGo(item.tab)}>前往处理</button>
+    </li>)}</ol>}
   </section>
 }
 
@@ -869,6 +940,13 @@ function SupplierPanel({ game, work, busy, run }: { game: V4GameState; work: V4P
       <button className="v4-button v4-primary" disabled={busy || !item || !supplier || amount < 1 || amount > Math.min(room, capacity) || fee > game.finance.balance}>签约并预留产能</button>
     </form>
     {supplier && <p className="v4-fineprint" data-testid="supplier-profile">当前供应商 {text(supplier.name)}：速度 {number(supplier.speed)} · 质量 {number(supplier.quality)} · 可靠性 {number(supplier.reliability)} · 单价 {money(number(supplier.price_per_unit))}/点 · 周产能 {number(supplier.capacity_per_week)}。以上为供应商目录中的核心字段。</p>}
+    {supplier && <p className="v4-fineprint" data-testid="supplier-quality-note">{(() => {
+      const target = number(work.offer?.target_quality)
+      if (target <= 0) return '质量上限：外包质量由供应商档位与外包占比共同决定；占比越高，越可能限制最终表现。'
+      return number(supplier.quality) >= target
+        ? '质量上限：该供应商的质量档位可覆盖本作目标质量，主要风险在产能与可靠性，而不是质量天花板。'
+        : '质量上限：该供应商的质量档位低于本作目标质量；外包占比越高，越可能限制最终表现。可降低外包占比，或依靠监督修型缓解。'
+    })()}</p>}
     <div className="v4-contract-list">{game.contracts.filter((contract) => contract.status === 'active').map((contract) => <div key={text(contract.id)}><strong>{text(game.suppliers.find((supplier) => supplier.id === contract.supplier_id)?.name)}</strong><span>{text(game.works.find((entry) => entry.id === contract.work_id)?.offer.name)} · {text(contract.item_id)}</span><span>{number(contract.work_done)}/{number(contract.work_total)} · 周预留 {number(contract.weekly_cap)}</span></div>)}</div>
   </section>
 }

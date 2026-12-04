@@ -987,3 +987,13 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 4. 兼容性：向后兼容。旧存档缺 `plan.polish` 与三个新账本一律按关闭/零解释，§5 命令 1–27 的编号、签名与错误码不变；`auto_flow` 关闭时打磨不生效，保持 §11.2 的玩家控制权优先。
 5. 测试与验收：原生 `npm run test:native` 的 `V4StaffPolish`/`V4StaffHandover` 与真实 WASM `npm run test:v4` 的 #171 打磨/交接用例给出同一批断言（开关缺省、预览与结算同源、账本边界、撤回前置、交接原子性与 fail-closed 守卫）；`npm run audit:v4` 断言 §5 二十第八条、命令总数 28、绑定入口与回执键三方一致。
 6. 决策状态：本节实现负责人 2026-12-04 的三条第 4 类裁决；所有数值（每周点数、每点修复量、递减档、折扣、费用千分比、拔高封顶）均为 `[M7_TEMP]` 候选，待「开启 M7 模拟器验证」后标定，不得当作冻结规则引用。
+
+### 14.23 2026-12-04 跨系统反馈可解释性（issue #170 D 类裁决落地）
+
+**负责人裁决（2026-12-03，issue #170）：展示经营信息、风险后果与可采取的行动，不暴露底层公式、内部阈值和没有决策价值的冗余精度；优先复用 Runtime 已有事实与状态，不另建平行预测公式；提示必须能说明风险原因和玩家可采取的行动。**
+
+- 数据面只补一处只读投影：`preview_next_week` 根节点新增 `cash`（`balance/due_next_week/sufficient/shortfall/runway_band/drivers`）。它与 `advance_week` 阶段 2 的刚性支出预检共用同一份 `compute_rigid_weekly_costs`（DEC-FIN-003 口径），不是第二套预测公式；`runway_band` 五档仅供界面分级，`drivers` 只给占比 ≥200‰ 的支出类目（≥500‰ 记 `dominant`）。不新增字段、不新增命令、不新增错误码、不改随机流与结算顺序。形状与取值边界见 [DATA_DICTIONARY §3.9](../canon/DATA_DICTIONARY_V4.md)。
+- 回执对账：`report.funds.costs` 由五桶补为六桶，新增 `polish`（#171 专项打磨额外工时费）。此前打磨费已入账并写流水但未进回执分桶，导致「现金变化 ≠ 各桶之和」；本次只补展示分桶，不改变记账类目（仍为 `production`）与金额。
+- 其余三项不新增核心契约，全部复用既有事实：瓶颈提示用 `preview_next_week.works[].outsourcing`（`strategy/staffed/remaining_weeks/gap_total/items`）分级为停摆/进度/按计划，精确缺口表收进可展开明细；外包质量上限用供应商目录 `quality` 与本作目标质量做定性比较，单集封顶沿用既有 `archive.works[].episodes[].grade_cap`/`external_coverage_permille`（DEC-Q10-001），不显示 700‰ 阈值；冲突提示按 Q7 三档排序（硬阻塞 → 停摆/延期 → 资金 → 进度），同档按发生/截止周次排序，并给出去向动作。
+- 玩家控制权：四项均为只读展示或界面排序，不写入状态、不新增可执行命令；`advance_week` 的准入与结算规则不变。
+- 验证：真实 WASM `npm run test:v4` 与原生 `npm run test:native` 覆盖 `cash` 与六桶对账；`npm run audit:v4` 的形状表包含 `report.funds.costs.polish` 与 `preview_next_week.cash`；前端 `npm run test:unit` 覆盖就绪排序、分级文案与不暴露阈值。**本批未运行 520 周模拟，未据预演调参**，全部数值口径仍归 M7 标定。

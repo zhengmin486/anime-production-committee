@@ -6588,6 +6588,64 @@ int shared_deliveries_for(const GameState& state, const std::vector<const Staff*
     return shared;
 }
 
+// 刚性周支出口径（DEC-FIN-003）：#51/#52 的周预检、#170 的周回执分桶与现金续航预览共用同一份实现。
+// 只在这里定义一次：预检、回执、预览各写一份会漂移，玩家看到的支出就会和实际扣款对不上。
+// staffed_work_ids 为「有员工归属的在制项目」集合；无人制作的项目不计制作费（#147 口径）。
+struct RigidWorkCost {
+    std::string work_id;
+    std::string intensity;        // 记账备注沿用制作强度，避免流水文案退化
+    std::int64_t production = 0;
+    std::int64_t overtime = 0;
+    std::int64_t polish = 0;
+};
+
+struct RigidWeeklyCosts {
+    std::int64_t salary = 0;      // 核心员工周薪
+    std::int64_t temporary = 0;   // 临时员工周薪
+    std::int64_t operations = 0;  // 房租与设施维护
+    std::int64_t production = 0;  // 制作强度周费
+    std::int64_t overtime = 0;    // 加班补贴（#147）
+    std::int64_t polish = 0;      // 专项打磨额外工时（§10.3）
+    // 逐项目拆分，按 work_id 升序：账本要按项目归因（INV-22），不能再算一遍倍率。
+    std::vector<RigidWorkCost> by_work;
+
+    std::int64_t total() const { return salary + temporary + operations + production + overtime + polish; }
+};
+
+RigidWeeklyCosts compute_rigid_weekly_costs(const GameState& state, const std::set<std::string>& staffed_work_ids) {
+    RigidWeeklyCosts costs;
+    for (const auto& member : state.staff) {
+        if (member.employment == "temporary") {
+            costs.temporary += member.weekly_salary;
+        } else {
+            costs.salary += member.weekly_salary;
+        }
+    }
+    costs.operations = kernel::weekly_operations_cost(state.company.facility_expansion_level);
+    std::vector<const Project*> ordered;
+    for (const auto& work : state.works) ordered.push_back(&work);
+    std::sort(ordered.begin(), ordered.end(), [](const Project* a, const Project* b) { return a->id < b->id; });
+    for (const Project* work : ordered) {
+        if (work->status != "producing") continue;
+        if (staffed_work_ids.count(work->id) == 0) continue;   // 没人做就不开工，也不计制作费
+        RigidWorkCost line;
+        line.work_id = work->id;
+        line.intensity = work->plan.intensity;
+        const std::int64_t base = kernel::weekly_production_cost(work->plan.intensity);
+        line.production = base;
+        // #147：加班开关在周结算消费——加班费用随刚性支出一起预检，不足则整周失败。
+        if (work->plan.overtime) line.overtime = base * kOvertimeCostPermille / 1000;
+        // §10.3：专项打磨同样使用真实额外工时，费用按加班口径预检 [M7_TEMP]。
+        // 关闭自动流转时打磨不会投入人力，因此不计费，与阶段 5 的实际消费一致。
+        if (work->plan.polish && work->plan.auto_flow) line.polish = base * kPolishCostPermille / 1000;
+        costs.production += line.production;
+        costs.overtime += line.overtime;
+        costs.polish += line.polish;
+        costs.by_work.push_back(line);
+    }
+    return costs;
+}
+
 // 外包缺口口径（#147 周结算 / #171 只读预览共用）：
 // 需求 pace = ceil(剩余量 / 剩余生产周)，aggressive ×2；
 // 缺口 = pace × 倍率 − 已产出 − 已签合同周覆盖（weekly_cap 合计），并按同工作项未交付量封顶。
@@ -6688,35 +6746,19 @@ std::string advance_week(const std::string& input) {
             if (member->assignment_work_id) ++assigned_count[*member->assignment_work_id];
         }
         // 周薪按账本同一口径拆两个桶：核心员工 salary、临时员工 temporary。
-        // 预检与回执都用两桶之和，避免"预检算一套、流水记另一套"。
-        int64_t salary_total = 0;
-        int64_t temporary_total = 0;
-        for (const auto& member : state.staff) {
-            if (member.employment == "temporary") {
-                temporary_total += member.weekly_salary;
-            } else {
-                salary_total += member.weekly_salary;
-            }
+        // 预检与回执都用同一份 compute_rigid_weekly_costs，避免"预检算一套、流水记另一套"。
+        std::set<std::string> staffed_work_ids;
+        for (const auto& entry : assigned_count) {
+            if (entry.second > 0) staffed_work_ids.insert(entry.first);
         }
-        const int64_t operations_total = kernel::weekly_operations_cost(state.company.facility_expansion_level);
-        int64_t production_total = 0;
-        int64_t overtime_total = 0;
-        int64_t polish_total = 0;
-        for (const Project* work : ordered) {
-            if (work->status != "producing") continue;
-            if (assigned_count[work->id] == 0) continue;   // 没人做就不开工，也不计制作费
-            production_total += kernel::weekly_production_cost(work->plan.intensity);
-            // #147：加班开关在周结算消费——加班费用随刚性支出一起预检，不足则整周失败。
-            if (work->plan.overtime) {
-                overtime_total += kernel::weekly_production_cost(work->plan.intensity) * kOvertimeCostPermille / 1000;
-            }
-            // §10.3：专项打磨同样使用真实额外工时，费用按加班口径预检 [M7_TEMP]。
-            if (work->plan.polish && work->plan.auto_flow) {
-                polish_total += kernel::weekly_production_cost(work->plan.intensity) * kPolishCostPermille / 1000;
-            }
-        }
-        const int64_t total_cost =
-            salary_total + temporary_total + operations_total + production_total + overtime_total + polish_total;
+        const RigidWeeklyCosts rigid_costs = compute_rigid_weekly_costs(state, staffed_work_ids);
+        const int64_t salary_total = rigid_costs.salary;
+        const int64_t temporary_total = rigid_costs.temporary;
+        const int64_t operations_total = rigid_costs.operations;
+        const int64_t production_total = rigid_costs.production;
+        const int64_t overtime_total = rigid_costs.overtime;
+        const int64_t polish_total = rigid_costs.polish;
+        const int64_t total_cost = rigid_costs.total();
         if (state.finance.balance < total_cost) {
             const int64_t gap = total_cost - state.finance.balance;
             // #120：破产是强制终局，不能因为还有 pending 就永久卡死。先按默认保守分支逐条结清，
@@ -6774,24 +6816,18 @@ std::string advance_week(const std::string& input) {
                   member->id);
         }
         spend("w" + std::to_string(week) + ".operations", std::nullopt, "operations", operations_total, "公司运营");
-        for (const Project* work : ordered) {
-            if (work->status != "producing" || assigned_count[work->id] == 0) continue;
-            const int64_t cost = kernel::weekly_production_cost(work->plan.intensity);
-            spend("w" + std::to_string(week) + ".production." + work->id, work->id, "production", cost,
-                  work->plan.intensity);
+        for (const auto& line : rigid_costs.by_work) {
+            spend("w" + std::to_string(week) + ".production." + line.work_id, line.work_id, "production",
+                  line.production, line.intensity);
             // #147：加班补贴随制作费入账，同 category=production 保证 INV-22 归因口径不变。
-            if (work->plan.overtime) {
-                const int64_t overtime_cost =
-                    kernel::weekly_production_cost(work->plan.intensity) * kOvertimeCostPermille / 1000;
-                spend("w" + std::to_string(week) + ".production." + work->id + ".overtime", work->id, "production",
-                      overtime_cost, "加班补贴 [PLACEHOLDER #147]");
+            if (line.overtime > 0) {
+                spend("w" + std::to_string(week) + ".production." + line.work_id + ".overtime", line.work_id,
+                      "production", line.overtime, "加班补贴 [PLACEHOLDER #147]");
             }
             // §10.3：专项打磨的额外工时同样归 production，保持 INV-22 的支出归因口径。
-            if (work->plan.polish && work->plan.auto_flow) {
-                const int64_t polish_cost =
-                    kernel::weekly_production_cost(work->plan.intensity) * kPolishCostPermille / 1000;
-                spend("w" + std::to_string(week) + ".production." + work->id + ".polish", work->id, "production",
-                      polish_cost, "专项打磨额外工时 [M7_TEMP]");
+            if (line.polish > 0) {
+                spend("w" + std::to_string(week) + ".production." + line.work_id + ".polish", line.work_id,
+                      "production", line.polish, "专项打磨额外工时 [M7_TEMP]");
             }
         }
 
@@ -7280,7 +7316,8 @@ std::string advance_week(const std::string& input) {
                                                          {"temporary", temporary_total},
                                                          {"operations", operations_total},
                                                          {"production", production_total},
-                                                         {"overtime", overtime_total}}}}}};
+                                                         {"overtime", overtime_total},
+                                                         {"polish", polish_total}}}}}};
         return encode(Json{{"state", state}, {"report", report}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
@@ -8387,6 +8424,7 @@ std::string preview_next_week(const std::string& input) {
         const auto input_errors = validate(state);
         if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
         Json works = Json::array();
+        std::set<std::string> staffed_work_ids;
         for (const auto& work : state.works) {
             if (work.status != "producing") continue;
             std::vector<const Staff*> assigned;
@@ -8397,6 +8435,7 @@ std::string preview_next_week(const std::string& input) {
                 const bool appointed = work.supervisor_staff_id.has_value() && *work.supervisor_staff_id == member.id;
                 if (kernel::supervisor_switched(member, work.id, appointed)) supervisor_switch = true;
             }
+            if (!assigned.empty()) staffed_work_ids.insert(work.id);
             // 与周结算阶段 5 同一套口径：团队协作系数 × 加班加成；无人投入时不给产能。
             int team_permille = kernel::team_capacity_permille(supervisor_switch);
             if (work.plan.overtime) team_permille = team_permille * (1000 + kOvertimeBoostPermille) / 1000;
@@ -8539,9 +8578,57 @@ std::string preview_next_week(const std::string& input) {
                                                       {"items", outsourcing_items}}},
                                  {"assignments", lines}});
         }
+        // #170 D-2 现金续航：只回答「够不够、大概能撑多久、压力主要来自哪」。
+        // 金额复用 compute_rigid_weekly_costs——与周结算阶段 2 的破产预检同一份口径，界面不再算第二遍。
+        // 按裁决不输出逐项预测与推导过程：可支撑周数只给粗档，压力来源只给占比档位。
+        const RigidWeeklyCosts rigid = compute_rigid_weekly_costs(state, staffed_work_ids);
+        const std::int64_t due_next_week = rigid.total();
+        const std::int64_t shortfall =
+            state.finance.balance < due_next_week ? due_next_week - state.finance.balance : 0;
+        std::string runway_band;
+        if (due_next_week <= 0) {
+            runway_band = "no_burn";  // 下周没有刚性承诺
+        } else {
+            const std::int64_t whole_weeks = state.finance.balance / due_next_week;
+            runway_band = whole_weeks < 1 ? "under_one" : whole_weeks <= 3 ? "one_to_three"
+                        : whole_weeks <= 8 ? "three_to_eight" : "over_eight";
+        }
+        struct RigidLine {
+            const char* category;
+            std::int64_t amount;
+        };
+        std::vector<RigidLine> drivers;
+        auto add_driver = [&drivers](const char* category, std::int64_t amount) {
+            if (amount > 0) drivers.push_back(RigidLine{category, amount});
+        };
+        add_driver("salary", rigid.salary);
+        add_driver("temporary", rigid.temporary);
+        add_driver("operations", rigid.operations);
+        add_driver("production", rigid.production);
+        add_driver("overtime", rigid.overtime);
+        add_driver("polish", rigid.polish);
+        std::sort(drivers.begin(), drivers.end(), [](const RigidLine& a, const RigidLine& b) {
+            if (a.amount != b.amount) return a.amount > b.amount;
+            return std::string(a.category) < std::string(b.category);   // 同额按桶名，保证可复现
+        });
+        Json driver_lines = Json::array();
+        for (const auto& line : drivers) {
+            const std::int64_t share = line.amount * 1000 / due_next_week;
+            if (share < 200) continue;  // 占比过小的不列为「主要压力来源」，避免变成逐项清单
+            driver_lines.push_back(Json{{"category", std::string(line.category)},
+                                         {"share", share >= 500 ? "dominant" : "notable"}});
+            if (driver_lines.size() >= 3) break;
+        }
+        const Json cash = Json{{"balance", state.finance.balance},
+                               {"due_next_week", due_next_week},
+                               {"sufficient", shortfall == 0},
+                               {"shortfall", shortfall},
+                               {"runway_band", runway_band},
+                               {"drivers", driver_lines}};
         return encode(Json{{"week", state.company.week},
                            {"next_week", state.company.week + 1},
                            {"basis", "按当前进度预演，实际以周结算为准"},
+                           {"cash", cash},
                            {"works", works}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));

@@ -161,6 +161,12 @@
 .v4-danger { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 16px; border: 1px solid var(--v4-accent); color: var(--v4-accent); }
 .v4-danger p { flex: 1; min-width: 240px; margin: 0; font-size: 12px; }
 .v4-delivery-row { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--v4-line); font-size: 13px; }
+.v4-readiness-list { margin: 18px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--v4-line); }
+.v4-readiness-item { display: flex; align-items: start; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--v4-line); }
+.v4-readiness-item .v4-tag { flex: none; }
+.v4-readiness-item > div { flex: 1; min-width: 0; }
+.v4-readiness-item strong { font-size: 12px; }
+.v4-readiness-item p { margin: 4px 0 0; color: var(--v4-muted); font-size: 11px; }
 .v4-committee-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 34px; }
 .v4-committee { padding: 22px; border: 1px solid var(--v4-line); background: var(--v4-paper); }
 .v4-committee > p { color: var(--v4-muted); font-size: 10px; }

@@ -876,6 +876,14 @@
         "attribution": "work"
       },
       {
+        "command": "advance_week",
+        "category": "production",
+        "direction": "outflow",
+        "id_pattern": "w{week}.production.{work_id}.polish",
+        "attribution": "work",
+        "note": "§10.3 专项打磨额外工时；仅在 plan.polish 且 plan.auto_flow 时入账，#170 起与 report.funds.costs.polish 同额对账"
+      },
+      {
         "command": "lock_offer",
         "category": "production",
         "direction": "outflow",
@@ -1796,6 +1804,7 @@
     "report.funds.costs": [
       "operations",
       "overtime",
+      "polish",
       "production",
       "salary",
       "temporary"
