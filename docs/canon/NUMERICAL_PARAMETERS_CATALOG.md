@@ -485,7 +485,7 @@ superseded_by: []
 | 市场热度刷新 | **无实现且当前不可达**：`market.heat` 仅在初始化写入（`runtime.cpp:4086-4089`，`changed_week` 恒 0），键集 `sf/drama/family/romance` 与企划题材 `kOfferGenres`（`action/fantasy/scifi/daily/idol/sports`）无交集 → `heat_factor()` 对随机企划恒返回 1000‰ | — | M0 声明的 `"market/heat"` 坐标落空，见体系核对 C-17 |
 | 应急外包 `kOutsourceModeEmergency` | 速度 135‰、价格 140‰ | ‰ | 未标；`supplier.test.mjs:75` 断言的是 40% 加价 |
 | 整集打包 `kPackagePricePermille/kPackageMinCapacity/kPackageCoverageThresholdPermille` | 单价 1200‰、供应商周产能门槛 40 点、覆盖率阈值 700‰ | ‰ / 点 | `runtime.cpp:1317-1319`；700‰ 为 `[M7_TEMP]`，单价与门槛仍为 `[PLACEHOLDER]` |
-| 不可外包比例 ±5% 微扰 | **无实现** | — | DEC-MARKET-003 唯一未接入轴，DECISION_LOG 已点名移交 #59 |
+| 不可外包比例 ±5% 微扰 | **已接入**：`generate_offer` 独立稳定子坐标 k=11，`signed_delta(sub(11), 5)` → 基准点数 ×(100±5)/100 四舍五入，钳到 [100, total_work]；`market-oracle.generateOffer` 同式（内容模板路径原有 k=8 微扰保留） | % | `[M7_TEMP]`；DEC-MARKET-003 原唯一未接入轴，#59 已接入，待 M7 标定幅度 |
 
 **决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)。
 

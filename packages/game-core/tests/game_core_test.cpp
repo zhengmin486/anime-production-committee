@@ -4664,7 +4664,10 @@ TEST(V4HighSpec, MarketTopUpAppliesTheFourLeversWithoutNewFields) {
     EXPECT_EQ(offer.at("contract_budget").get<std::int64_t>(), 37850000);
     EXPECT_EQ(offer.at("target_quality").get<int>(), 60);
     EXPECT_EQ(offer.at("total_work").get<std::int64_t>(), 3423);
-    EXPECT_EQ(offer.at("non_outsourceable_work").get<std::int64_t>(), 2299);
+    // DEC-MARKET-003：不可外包点数另有 ±5% 坐标微扰（#59），基准 2299 只作为上/下界中心。
+    const std::int64_t non_out = offer.at("non_outsourceable_work").get<std::int64_t>();
+    EXPECT_GE(non_out, 2299 * 95 / 100);
+    EXPECT_LE(non_out, (2299 * 105 + 99) / 100);
     EXPECT_EQ(offer.at("deposit_rate_permille").get<int>(), 50);
     EXPECT_EQ(offer.at("duration_weeks").get<int>(), 16);
     EXPECT_EQ(offer.at("workload_scale_permille").get<int>(), 1010);
