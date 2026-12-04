@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GameV4Error, initializeGameV4, previewWeekV4 } from '../services/gameV4'
-import { V4_RULES_VERSION, V4SaveError, loadGameV4 as readSave, saveGameV4 as writeSave } from '../services/saveGameV4'
+import { V4_RULES_VERSION, V4SaveError, loadGameV4 as readSave, peekSave as readSaveHead, saveGameV4 as writeSave } from '../services/saveGameV4'
 import { isV4State, isV4WeekResponse } from './v4Types'
 import type { V4GameState, V4WeekReport } from './v4Types'
 import { adaptReceipt, adaptV4State, refreshReceipt } from './v4Adapter'
@@ -15,8 +15,6 @@ type CommandResult = { state: V4GameState; report?: unknown; message?: string }
 export type SaveSummary = { week: number; savedAt: string }
 export type SaveOutcome = 'saved' | 'occupied' | 'failed'
 export type LoadOutcome = 'loaded' | 'missing' | 'failed'
-
-const summaryOf = (state: V4GameState, savedAt: string): SaveSummary => ({ week: state.company.week, savedAt })
 
 export function useV4Game() {
   const [state, setState] = useState<V4GameState | null>(null)
@@ -74,9 +72,7 @@ export function useV4Game() {
   /* 本机存档探测：只读，不占 execute 的锁；失败当没有档，不把标题页拖成错误页。 */
   const probeSave = useCallback(async () => {
     try {
-      const found = await readSave()
-      if (found && isV4State(found.state)) { setSaveInfo(summaryOf(found.state, found.savedAt)); return }
-      setSaveInfo(null)
+      setSaveInfo(await readSaveHead())
     } catch {
       setSaveInfo(null)
     }
@@ -93,8 +89,7 @@ export function useV4Game() {
     try {
       const outcome = await writeSave(current, overwrite)
       setNotice(outcome === 'saved' ? notices.save.saved : notices.save.occupied)
-      if (outcome === 'saved') setSaveInfo(summaryOf(current, new Date().toISOString()))
-      else await probeSave()
+      await probeSave()
       return outcome
     } catch (cause) {
       setError(cause instanceof V4SaveError ? cause.message : notices.save.failed)
@@ -118,7 +113,7 @@ export function useV4Game() {
       if (!isV4State(found.state)) throw new V4SaveError('SAVE_CORRUPT', notices.save.corrupt)
       receiptsRef.current = []
       commit(found.state)
-      setSaveInfo(summaryOf(found.state, found.savedAt))
+      setSaveInfo(await readSaveHead())
       setNotice(found.rulesVersion === V4_RULES_VERSION ? notices.save.loaded : notices.save.rulesUpdated)
       return 'loaded'
     } catch (cause) {

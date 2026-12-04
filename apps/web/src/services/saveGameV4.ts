@@ -248,17 +248,17 @@ function openDatabase(): Promise<DatabaseLike> {
   })
 }
 
-export async function loadGameV4(): Promise<{ state: V4GameState; rulesVersion: string; savedAt: string } | null> {
-  const database = await openDatabase()
-  return new Promise((resolve, reject) => {
+/* 读一次当前槽位并解码。读档与「标题页看看有没有档」共用这一条路径，
+   两边的校验、迁移与错误码因此不可能分叉。 */
+function readRecord(): Promise<V4SaveRecord | null> {
+  return openDatabase().then((database) => new Promise<V4SaveRecord | null>((resolve, reject) => {
     try {
       const transaction = database.transaction(storeName, 'readonly')
       const request = transaction.objectStore(storeName).get(saveKey)
       transaction.oncomplete = () => {
         database.close()
         try {
-          const decoded = decodeV4SaveRecord(request.result)
-          resolve(decoded ? { state: decoded.state, rulesVersion: decoded.rules_version, savedAt: decoded.savedAt } : null)
+          resolve(decodeV4SaveRecord(request.result))
         } catch (error) {
           reject(error)
         }
@@ -275,7 +275,18 @@ export async function loadGameV4(): Promise<{ state: V4GameState; rulesVersion: 
       database.close()
       reject(new V4SaveError('SAVE_CORRUPT', '读取失败，存档记录未被改写。', { cause }))
     }
-  })
+  }))
+}
+
+export async function loadGameV4(): Promise<{ state: V4GameState; rulesVersion: string } | null> {
+  const decoded = await readRecord()
+  return decoded ? { state: decoded.state, rulesVersion: decoded.rules_version } : null
+}
+
+/* 标题页只要「有没有档、停在第几周」，不把整份状态搬进界面层。 */
+export async function peekSave(): Promise<{ week: number; savedAt: string } | null> {
+  const decoded = await readRecord()
+  return decoded ? { week: decoded.state.company.week, savedAt: decoded.savedAt } : null
 }
 
 /* 入参只做运行时校验：界面侧用的是自己的读模型类型，字段是核心 JSON 的子集，
