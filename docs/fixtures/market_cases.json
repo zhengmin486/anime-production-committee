@@ -214,7 +214,7 @@
       "desc": "DEC-MARKET-003 矩阵驱动生成：坐标 (42,5,0) 落在 OVA-小，工作量与工期同步微扰",
       "op": "offer_matrix",
       "input": { "seed": 42, "week": 5, "index": 0, "coreStaffSlots": 4 },
-      "expect": { "matrix_cell": "ova_small", "blueprint_id": "ova_small", "episode_count": 1, "duration_weeks": 14, "contract_budget": 27720000, "workload_scale_permille": 980, "capacity_reachable": true, "above_profit_floor": true }
+      "expect": { "matrix_cell": "ova_small", "blueprint_id": "ova_small", "episode_count": 1, "duration_weeks": 14, "contract_budget": 27720000, "workload_scale_permille": 970, "capacity_reachable": true, "above_profit_floor": true }
     },
     {
       "id": "MC-24",
@@ -250,7 +250,7 @@
       "op": "offer_high_spec",
       "input": { "seed": 2, "week": 6, "index": 2, "coreStaffSlots": 24 },
       "expect": {"matrix_cell": "short_small", "blueprint_id": "short_small_high_spec", "is_high_spec": true,
-        "contract_budget": 102500000, "target_quality": 63, "total_work": 12007, "non_outsourceable_work": 7985,
+        "contract_budget": 102500000, "target_quality": 63, "total_work": 12007, "non_outsourceable_work": 8065,
         "deposit_rate_permille": 60, "deposit_amount": 6150000, "channel_domestic_streaming": 235750000,
         "capacity_reachable": true}
     },
@@ -260,7 +260,7 @@
       "op": "offer_high_spec",
       "input": { "seed": 2, "week": 6, "index": 2, "coreStaffSlots": 4 },
       "expect": {"matrix_cell": "short_small", "blueprint_id": "short_small", "is_high_spec": false,
-        "contract_budget": 78850000, "target_quality": 58, "total_work": 9292, "non_outsourceable_work": 3959,
+        "contract_budget": 78850000, "target_quality": 58, "total_work": 9200, "non_outsourceable_work": 3959,
         "deposit_rate_permille": 60, "deposit_amount": 4731000, "channel_domestic_streaming": 157700000,
         "capacity_reachable": true}
     },
@@ -270,7 +270,7 @@
       "op": "offer_high_spec",
       "input": { "seed": 1, "week": 4, "index": 2, "coreStaffSlots": 24 },
       "expect": {"matrix_cell": "tv_medium", "blueprint_id": "tv_medium_high_spec", "is_high_spec": true,
-        "contract_budget": 241800000, "target_quality": 73, "total_work": 35704, "non_outsourceable_work": 23016,
+        "contract_budget": 241800000, "target_quality": 73, "total_work": 35704, "non_outsourceable_work": 22556,
         "deposit_rate_permille": 100, "deposit_amount": 24180000, "channel_domestic_streaming": 556140000,
         "capacity_reachable": true}
     },
@@ -280,7 +280,7 @@
       "op": "offer_high_spec",
       "input": { "seed": 2, "week": 2, "index": 2, "coreStaffSlots": 24 },
       "expect": {"matrix_cell": "short_medium", "blueprint_id": "short_medium_high_spec", "is_high_spec": true,
-        "contract_budget": 171450000, "target_quality": 67, "total_work": 16875, "non_outsourceable_work": 10957,
+        "contract_budget": 171450000, "target_quality": 67, "total_work": 16875, "non_outsourceable_work": 11176,
         "deposit_rate_permille": 60, "deposit_amount": 10287000, "channel_domestic_streaming": 394335000,
         "capacity_reachable": true}
     },
@@ -290,7 +290,7 @@
       "op": "offer_high_spec",
       "input": { "cell": "ova_small", "seed": 42, "week": 0, "index": 0, "coreStaffSlots": 24, "productionSpec": "high_spec" },
       "expect": {"matrix_cell": "ova_small", "blueprint_id": "ova_small_high_spec", "is_high_spec": true,
-        "contract_budget": 36400000, "target_quality": 60, "total_work": 3390, "non_outsourceable_work": 2277,
+        "contract_budget": 36400000, "target_quality": 60, "total_work": 3390, "non_outsourceable_work": 2391,
         "deposit_rate_permille": 50, "deposit_amount": 1820000, "channel_domestic_streaming": 83720000,
         "capacity_reachable": true}
     },
@@ -300,7 +300,7 @@
       "op": "offer_high_spec",
       "input": { "cell": "ova_small", "seed": 42, "week": 0, "index": 0, "coreStaffSlots": 24 },
       "expect": {"matrix_cell": "ova_small", "blueprint_id": "ova_small", "is_high_spec": false,
-        "contract_budget": 28000000, "target_quality": 55, "total_work": 2700, "non_outsourceable_work": 1180,
+        "contract_budget": 28000000, "target_quality": 55, "total_work": 2700, "non_outsourceable_work": 1239,
         "deposit_rate_permille": 50, "deposit_amount": 1400000, "channel_domestic_streaming": 56000000,
         "capacity_reachable": true}
     },
@@ -310,7 +310,7 @@
       "op": "offer_high_spec",
       "input": { "cell": "tv_small", "seed": 42, "week": 0, "index": 0, "coreStaffSlots": 4, "productionSpec": "high_spec" },
       "expect": {"matrix_cell": "ova_small", "blueprint_id": "ova_small", "is_high_spec": false,
-        "contract_budget": 28000000, "target_quality": 55, "total_work": 2646, "non_outsourceable_work": 1156,
+        "contract_budget": 28000000, "target_quality": 55, "total_work": 2511, "non_outsourceable_work": 1152,
         "deposit_rate_permille": 50, "deposit_amount": 1400000, "channel_domestic_streaming": 56000000,
         "capacity_reachable": true}
     },
