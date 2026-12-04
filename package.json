@@ -20,7 +20,7 @@
     "build:native": "node scripts/build-core.mjs native",
     "preview": "npm run preview --workspace @anime/web",
     "typecheck": "npm run typecheck --workspace @anime/web",
-    "test": "npm run test:unit && npm run test:wasm && npm run test:native && npm run test:ledger-audit",
+    "test": "npm run test:unit",
     "test:unit": "npm run test --workspace @anime/web",
     "test:wasm": "npm run build:wasm && node --test scripts/wasm.test.mjs",
     "test:native": "node scripts/build-core.mjs test",
@@ -53,7 +53,8 @@
     "test:opportunities": "node --test scripts/opportunity.test.mjs",
     "validate:content-assets": "node scripts/validate-content-assets.mjs",
     "test:content-assets": "node --test scripts/content-assets.test.mjs",
-    "derive:high-spec-blueprints": "node scripts/derive-high-spec-blueprints.mjs"
+    "derive:high-spec-blueprints": "node scripts/derive-high-spec-blueprints.mjs",
+    "test:core:all": "npm run test:unit && npm run test:wasm && npm run test:native && npm run test:v4"
   },
   "devDependencies": {
     "playwright-core": "1.65.1"
