@@ -49,7 +49,7 @@ L3 不因普通 PR 自动成为所有提交的统一门禁。具体范围由里�
 | 命令 | 用途 |
 | --- | --- |
 | `npm test` | 快速默认入口，只运行前端单测 |
-| `npm run test:all` | 单测、旧 WASM、原生 C++、账本审计与 V4 契约的核心组合回归 |
+| `npm run test:core:all` | 单测、旧 WASM、原生 C++、账本审计与 V4 契约的核心组合回归 |
 | `npm run test:v4` | 真实 V4 WASM 契约测试 |
 | `npm run test:native` | 原生 C++ 测试 |
 | `npm run test:browser` | 完整构建、产物校验前置构建及旧浏览器契约 |
@@ -58,7 +58,7 @@ L3 不因普通 PR 自动成为所有提交的统一门禁。具体范围由里�
 | `npm run test:calibration` | 生产/经济 Oracle 对拍 |
 | `npm run check:docs` | 文档结构与链接检查 |
 
-`test:all` 是核心自动化组合，不代替浏览器、内容、文档和专项模拟的独立验收；不要将其当作每次修改的默认命令。
+`test:core:all` 是核心自动化组合，不代替浏览器、内容、文档和专项模拟的独立验收；不要将其当作每次修改的默认命令。
 
 ## CI 工作流边界
 
