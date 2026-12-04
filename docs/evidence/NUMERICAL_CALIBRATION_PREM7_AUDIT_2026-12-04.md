@@ -303,7 +303,7 @@ superseded_by: []
 | C-13 | #61 | 定金归因丢失、`extension`/`development` 僵尸类目、`weekly_production_cost` 未列入 DEC-ECON-001 四类直接成本 | runtime.cpp:7274-7277、111-116、kernel.cpp:1114-1118 | 属经济结算语义与项目成本归因 |
 | C-14 | #62 | 六项设施整体未实现；`v4Adapter.ts:224-229` 的四个 `facilities` 场景入口与清单 §13 六项名称不一致 | 见 §9 | 是「先实现设施实体」还是「首版明确不做并把 #62 改为暂缓」需负责人定 |
 | C-15 | #65 | `ip_id` 填充 + IP 名册缺失 | runtime.cpp:1380-1406 | M0:108 来源链已冻结，填充本身不需新增字段；但 IP 名册与门槛/授权成本需新内容目录，可能触碰 DEC-PARTNER-001「零新增命令」 |
-| C-16 | #55 | 清单/契约侧的「不适配」第三档残留 | DOMAIN_ARCHITECTURE.md:635/638/640、M0_CONTRACT_FREEZE.md:532（同文档 879 已写正确的两档）、清单:992 | M0 与架构文档属契约负责人专属，本轮只登记不编辑 |
+| C-16 | #55 | 清单/契约侧的「不适配」第三档残留 | DOMAIN_ARCHITECTURE.md:635/638/640、M0_CONTRACT_FREEZE.md:532（同文档 879 已写正确的两档）、清单:992 | 已按负责人 2026-12-04 授权修正（PR #255）：M0 与架构文档统一主责/协力两档，清单不再登记第三档 |
 | C-17 | #59/#58 | 市场热度机制不可达：热度键集 `sf/drama/family/romance` 与企划题材 `action/fantasy/scifi/daily/idol/sports` 无交集，且无任何写入点，`heat_factor` 对随机企划恒为 1000‰ | runtime.cpp:4086-4089、4296-4300、1138 | 统一两套题材命名会同时影响企划生成、`focus_genre`（RT:1540）、商业窗口与 Archive 校验（RT:3676-3679），属枚举语义变更，须先定「热度作用于哪套题材名」再动 |
 
 ## 13. 本轮已落地的文档修正
