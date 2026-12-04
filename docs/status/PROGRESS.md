@@ -487,3 +487,10 @@ superseded_by: []
 - 反馈链路对账测试补强（此前 P2 登记「成本/外包回执只有核心字段断言」）：`v4Adapter.test.ts` 新增 4 条——结构化周结果形态与空回执不造假、六桶成本（salary/temporary/operations/production/overtime/polish）全部进入回执且金额为负、`cashDelta` 与 `report.funds.delta` 同口径、零金额桶不产生空行且 costs 缺省时不伪装有支出。
 - 验证：`npm run typecheck` 通过；`apps/web` 内 `v4Adapter` + `v4Integration` 22/22。WASM 相关本地用例因本机无 Emscripten 无法重编核心（既有环境限制），由 CI 的 WASM 契约与 browser 用例覆盖。
 - 边界：纯前端展示与适配器测试，无契约/错误码/命令面变更，未触碰 M0 §5 与数值规则。
+
+## Issue #252 分支清理：线上验证脚本与载入容错提取（2026-12-04，本批）
+
+- 从旧分支 `chore/live-public-validation-20261201` 提取线上发布验证价值，按当前结构重写为通用流程：`scripts/lib/live-check.mjs`（页面错误 / Console error / 网络失败收集与入口资源校验）、`scripts/live-public-check.mjs`（直连）、`scripts/live-public-proxy-check.mjs`（固定 origin 代理）。线上地址与浏览器均走环境变量（`LIVE_URL` / `BROWSER_CHANNEL` / `BROWSER_EXECUTABLE`），不写死构建哈希资源名，代理在浏览器启动失败等异常路径也会关闭。新增 `npm run check:live` / `check:live:proxy`。
+- 从旧分支 `fix/live-v4-loader-retry-20261201` 提取载入容错：新增 `apps/web/src/services/loadRetry.ts`（暂态下载失败重试、确定性失败不重试、错误原因分级），接入 `gameV4.ts` 与 `gameCoreV4.ts`；启动失败界面补「重新载入」入口。旧分支的临时预热与旧页面断言不再保留。
+- 其余四个旧分支只做核对：`feat/issue-182-stage-mapping` 与当前 main 的六阶段映射逐项一致（仅两处命名差异）；`feat/project-content-cards` 被 #235 裁决取代；`feat/m5-staff-growth` 已由 PR #249 完整合入；`feat/random-systems-20261130` 的机制与现行生产/市场/机会模型存在耦合，暂缓保留，结论见 #252。
+- 验证：`npm run typecheck` 通过；`loadRetry` 5/5；线上检查脚本经本地静态站点实测（直连与代理两入口均通过）。WASM 相关本地用例仍受无 Emscripten 限制，由 CI 覆盖。

@@ -27,6 +27,8 @@
     "test:browser": "npm run build && node --test scripts/browser.test.mjs",
     "test:browser:v4": "node scripts/build-v4.mjs web && npm run build:web && node --test scripts/browser-v4.test.mjs",
     "test:browser:prototype": "node scripts/build-v4.mjs web && npm run build:web && node --test scripts/browser-prototype.test.mjs",
+    "check:live": "node scripts/live-public-check.mjs",
+    "check:live:proxy": "node scripts/live-public-proxy-check.mjs",
     "verify:dist": "node scripts/verify-dist.mjs",
     "validate:events": "node scripts/validate-event-catalog.mjs && node scripts/validate-event-fixtures.mjs",
     "validate:blueprint": "node scripts/validate-all-blueprints.mjs",
