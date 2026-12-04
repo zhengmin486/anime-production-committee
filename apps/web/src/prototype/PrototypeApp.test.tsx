@@ -6,6 +6,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PrototypeApp from './PrototypeApp'
+import { clearGuideSeen } from './guideSeen'
 import { loadGameV4 } from '../services/gameV4'
 import { rejectReason, studioText } from '../copy'
 import type { V4GameState, V4WeekReport } from './v4Types'
@@ -64,7 +65,13 @@ async function renderApp() {
   const core = await loadGameV4()
   expect(typeof core.initialize_game).toBe('function')
   render(<PrototypeApp />)
-  await screen.findByLabelText('工作室名字')
+  /* 游戏从标题页进入：先点开始经营，才渲染办公室。 */
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: /开始经营/ }))
+  await screen.findByRole('button', { name: '看公司现金' })
+  /* 开场起名卡会挡在底边上；测试不关心起名，见到就跳过。 */
+  const skip = screen.queryByRole('button', { name: '以后再说' })
+  if (skip) await user.click(skip)
 }
 
 async function startFirstProject(user: User) {
@@ -87,6 +94,8 @@ async function advanceWeeks(user: User, count: number) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  /* 引导去重存在本地：不重置的话，起名卡只在文件里的第一条用例出现一次。 */
+  clearGuideSeen()
 })
 
 describe('v4 四工作区接入', () => {
@@ -115,11 +124,19 @@ describe('v4 四工作区接入', () => {
     expect(within(frame).queryByRole('button', { name: /^看.+的档案$/ })).not.toBeInTheDocument()
   })
 
-  it('生产入口只在 ?view=prototype 时进入原型，默认仍是原界面', () => {
-    expect(mainSource).toMatch(/view === 'prototype'/)
-    expect(mainSource).toMatch(/view === 'v4'/)
+  it('游戏只从标题页进入，默认入口就是游戏，旧界面已删除', async () => {
+    const user = userEvent.setup()
+    render(<PrototypeApp />)
+    const begin = await screen.findByRole('button', { name: /开始经营/ })
+    expect(screen.getByRole('button', { name: '读取本地存档' })).toBeDisabled()
+    expect(screen.queryByRole('navigation', { name: '切换工作区' })).not.toBeInTheDocument()
+    await user.click(begin)
+    expect(await screen.findByRole('navigation', { name: '切换工作区' })).toBeVisible()
+    await screen.findByRole('textbox', { name: '工作室名字' })
     expect(mainSource).toMatch(/lazy\(\(\) => import\('\.\/prototype\/PrototypeApp'\)\)/)
-    expect(mainSource).toContain('<App />')
+    expect(mainSource).toMatch(/view === 'v4'/)
+    expect(mainSource).not.toMatch(/from '\.\/App'/)
+    expect(mainSource).not.toMatch(/<App \/>/)
   })
 
   it('工作区切换只换卡片入口，不推进核心周次', async () => {
@@ -370,17 +387,17 @@ describe('v4 四工作区接入', () => {
     expect(screen.getByRole('dialog', { name: '业务' })).toBeVisible()
   })
 
-  it('生产入口保持隔离，源码不再把 Mock 当作运行状态', () => {
-    expect(mainSource).toMatch(/view === 'prototype'/)
+  it('入口只认游戏本体，源码不再把 Mock 当作运行状态', () => {
     expect(mainSource).toMatch(/lazy\(\(\) => import\('\.\/prototype\/PrototypeApp'\)\)/)
-    expect(mainSource).toContain('<App />')
+    expect(mainSource).not.toMatch(/from '\.\/App'/)
+    expect(mainSource).not.toMatch(/<App \/>/)
     expect(appSource).toContain('useV4Game()')
     expect(appSource).not.toContain('prototypeData')
     expect(appSource).not.toMatch(/Mock fixture|纯静态/)
   })
 
   it('玩家可见文案集中在 copy/，组件里不再留中文硬编码', () => {
-    for (const file of ['PrototypeApp.tsx', 'CompanyOverview.tsx', 'WeeklyOperations.tsx', 'MarketBusiness.tsx', 'WorkDetail.tsx', 'FinanceArchive.tsx', 'AssetScenes.tsx', 'OfficeCast.tsx', 'PlaceholderScene.tsx', 'castManifest.ts', 'StaffProfile.tsx', 'Assistant.tsx', 'AssistantPage.tsx', 'useV4Game.ts', 'v4Adapter.ts', '../pages/V4Workbench.tsx', '../stores/gameStoreV4.ts']) {
+    for (const file of ['PrototypeApp.tsx', 'StartScreen.tsx', 'CompanyOverview.tsx', 'WeeklyOperations.tsx', 'MarketBusiness.tsx', 'WorkDetail.tsx', 'FinanceArchive.tsx', 'AssetScenes.tsx', 'OfficeCast.tsx', 'PlaceholderScene.tsx', 'castManifest.ts', 'StaffProfile.tsx', 'Assistant.tsx', 'AssistantPage.tsx', 'useV4Game.ts', 'v4Adapter.ts', '../pages/V4Workbench.tsx', '../stores/gameStoreV4.ts']) {
       const source = readFileSync(resolve(prototypeDir, file), 'utf8')
       const body = source.split('\n').filter((line) => {
         const trimmed = line.trimStart()

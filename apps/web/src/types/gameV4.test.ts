@@ -2,7 +2,6 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 import { companyReputationProfile, isCompanyResult, isV4Archive, isV4CommercialRecords, isV4CompanyResult, isV4WorkRecord, isWorkRecord, V4_STAFF_ROLES } from './gameV4'
 import type { V4Archive, V4CommercialRecords, V4CompanyResult, V4WorkRecord } from './gameV4'
 import { isV4Market, isV4Offer, type V4Market } from './gameV4State'
-import { isCompanyResult as isV3CompanyResult, isWorkRecord as isV3WorkRecord } from './gameV3'
 
 function changed(source: unknown, path: string, value: unknown, remove = false): unknown {
   const copy = structuredClone(source) as Record<string, unknown>
@@ -192,12 +191,11 @@ describe('v4 声望只读剖面', () => {
 const reputationTiersMinimum = (tier: number) => [0, 100, 250, 600, 2_000, 10_000, 60_000, 300_000][tier]
 
 describe('v4 终局结果契约', () => {
-  it('接受结构化结局及 JSON 往返，并与 v3 评级互斥', () => {
+  it('接受结构化结局及 JSON 往返，并拒绝旧评级字段', () => {
     const value = result()
     expect(isV4CompanyResult(value)).toBe(true)
     expect(isV4CompanyResult(JSON.parse(JSON.stringify(value)))).toBe(true)
     expect(isV4CompanyResult({ ...value, rating: 'stable' })).toBe(false)
-    expect(isV3CompanyResult(value)).toBe(false)
     expectTypeOf(isCompanyResult(value)).toEqualTypeOf<boolean>()
   })
 
@@ -276,12 +274,11 @@ describe('v4 终局结果契约', () => {
 })
 
 describe('v4 完整 WorkRecord 契约', () => {
-  it('接受真实载荷及 JSON 往返，拒绝 v3 WorkRecord', () => {
+  it('接受真实载荷及 JSON 往返', () => {
     const value = work()
     expect(isV4WorkRecord(value)).toBe(true)
     expect(isV4WorkRecord(JSON.parse(JSON.stringify(value)))).toBe(true)
     expect(isV4WorkRecord({ ...value, source: 'market' })).toBe(true)
-    expect(isV3WorkRecord(value)).toBe(false)
     expectTypeOf(isWorkRecord(value)).toEqualTypeOf<boolean>()
   })
 

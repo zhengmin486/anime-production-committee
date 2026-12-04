@@ -22,6 +22,7 @@ import type { WeekFocus } from './WeeklyOperations'
 import { WorkDetail } from './WorkDetail'
 import type { WorkFocus } from './WorkDetail'
 import { StaffProfile } from './StaffProfile'
+import { StartScreen } from './StartScreen'
 import { Assistant } from './Assistant'
 import type { AssistantAction } from './Assistant'
 import { AssistantPage } from './AssistantPage'
@@ -110,6 +111,8 @@ export default function PrototypeApp() {
   const [soundOn, setSoundOn] = useState(readSoundEnabled)
   const [studioName, setStudioName] = useState<string | null>(readStudioName)
   const [portraitHint, setPortraitHint] = useState(false)
+  /* 标题页：游戏只从「开始经营」进入；在此之前不渲染办公室与 HUD。 */
+  const [begun, setBegun] = useState(false)
   const drawerRef = useRef<HTMLElement>(null)
   const portraitRef = useRef<HTMLElement>(null)
   const lastTriggerRef = useRef<HTMLElement | null>(null)
@@ -258,6 +261,7 @@ export default function PrototypeApp() {
     return () => document.removeEventListener('click', capture, true)
   }, [stack.length, menuOpen, assistantOpen])
 
+  if (!begun) return <StartScreen busy={busy} onStart={() => setBegun(true)} />
   if (!data || !state || !receipt || !currentReceipt) return <div className="proto-root"><main className="prototype-main"><section className="proto-screen"><PanelLikeStatus busy={busy} error={error} /></section></main></div>
 
   const dialogEvent = (activeEventId ? data.pendingEvents.find((item) => item.id === activeEventId) : undefined)

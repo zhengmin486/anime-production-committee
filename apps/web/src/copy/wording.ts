@@ -751,6 +751,19 @@ export const shell = {
      届时按声誉档位返回不同词，界面各处不用改；文案里凡是要跟着升级的都写 {org}。 */
   orgForm: '工作室',
   brandKicker: '动画制作委员会 · 周制经营',
+  /* 标题页：游戏只从这里开始。没接上的能力（读档）照实置灰，不做假按钮。 */
+  start: {
+    aria: '标题页',
+    kicker: 'ANIME PRODUCTION COMMITTEE',
+    title: '动画制作委员会',
+    lead: '从一份企划，到最后一帧。',
+    body: '你的动画制作公司，从这里开始。',
+    begin: '开始经营',
+    load: '读取本地存档',
+    loadNote: '读档还没接上；现在开始就是新的一局。',
+    foot: '试玩版 · 单人经营 · 未接入存档',
+    version: '原型 · 0.1.0',
+  },
   statsAria: '公司状态',
   stats: {
     week: { label: '经营周', aria: '看本周经营' },
@@ -944,7 +957,7 @@ export const shell = {
     groups: ['画面与声音', '存档', '关于'],
     empty: '这一组还没有可设置的内容。',
     sound: { label: '提示音', on: '开', off: '关', note: '周结算时的轻微音效，只在这台设备上记住。' },
-    home: { label: '回到标题', note: '离开原型，回到网站首页。' },
+    home: { label: '回到标题', note: '回到标题页；这一局不会保留，也没有旧档可接。' },
     save: { label: '存档', note: '还没有接上真正的存档能力，先留位置，不做假按钮。' },
     load: { label: '读档', note: '还没有可读取的存档，当前启动即是新的一局。' },
     about: { label: '版本', value: '原型 · 0.1.0', note: '这是界面原型，玩法以游戏本体为准。' },

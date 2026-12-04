@@ -1,7 +1,7 @@
 # 交接：原型 UI 全屏化 + 像素外壳
 
 > 写于 2026-12-04 02:38。**接手会话先读这一份**，不需要回看上一个会话的聊天记录。
-> 涉及入口：`/prototype?view=prototype`（本地 `http://127.0.0.1:5199/?view=prototype`）。
+> 涉及入口：默认地址就是游戏标题页（`http://127.0.0.1:5173/`），点「开始经营」进办公室；`?view=v4` 只留给内测工作台。旧 V3 界面已删除。
 
 ---
 
@@ -38,6 +38,9 @@ C4 用 `animation: none` 把入场全杀了而 C10 以为自己在保留编排�
 **2026-12-04 C13（第八批）：素材前先能玩**——仓库仅有的两张半身立绘过管线（连通区抠底 → 构图留边 → 吸附职业调色板 → 1px 描边，不覆盖原图），
 按 Casting 表生成 9 个 64×64 四帧待机占位小人，外观按 staff id 稳定散列分配（小人与立绘同源），
 场景位从空白板换成按「人占高 120 画布 px」铺的临时纯色块办公室（背板 + 遮挡层，零新 HEX，调色板仍 29 值）。详见 §2g。
+**2026-12-04 C14（第九批）：旧界面整体废弃，游戏只从标题页进入**——`App.tsx` 及 V3 页面/store/service/types/fixtures 全部 `git rm`，
+`main.tsx` 默认渲染 `PrototypeApp`（`?view=v4` 才进工作台）；`PrototypeApp` 未点「开始经营」前先渲染 `StartScreen`（读档置灰并写明原因）。
+CLI 浏览器契约测试只剩原型一套，按当前四工作区重写为 7 条。详见 §2h。全量 `vitest run` **148/148**（删 V3 测试后）、原型 40/40、`node --test scripts/browser.test.mjs` **7/7**、`tsc -b` 干净。
 
 ---
 
@@ -45,9 +48,10 @@ C4 用 `animation: none` 把入场全杀了而 C10 以为自己在保留编排�
 
 | 事 | 命令 |
 |---|---|
-| 开发服务器 | **本轮起 5173 已通**（`http://127.0.0.1:5173/?view=prototype`），脚本默认打这个端点。若重启：`cd apps/web && node ../../node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort`（本机 `npx vite` 会异常，必须用这个路径） |
+| 开发服务器 | **本轮起 5173 已通**（`http://127.0.0.1:5173/`，默认就是标题页），脚本默认打这个端点。若重启：`cd apps/web && node ../../node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort`（本机 `npx vite` 会异常，必须用这个路径） |
 | 类型 | `cd apps/web && ../../node_modules/.bin/tsc -b --pretty false` |
-| 测试 | `cd apps/web && ../../node_modules/.bin/vitest run`（原型两个文件：`vitest run src/prototype`，当前 40/40） |
+| 测试 | `cd apps/web && ../../node_modules/.bin/vitest run`（原型两个文件：`vitest run src/prototype`，当前 40/40；删 V3 后全量 148/148） |
+| 浏览器契约 | `npm run build` 后 `node --test scripts/browser.test.mjs`（7 条：标题页入口 / 四工作区 / 接片推进 / 菜单置灰 / WASM 失败恢复 / 375 与 1024 无溢出）。CI 见 `.github/workflows/asset-browser.yml` |
 | 截图 | `node .tmp/final-shots.mjs`（1440 主屏/命名/助理/本周/375），`node .tmp/shot-c2.mjs`（1440/1920/1024/375 + 盒子测量） |
 | C12 用过的 | `node .tmp/probe-slate.mjs`（推进一周时采样场记板在 t60/t200/t320/t1000 的样式与板条角度，`--reduced` 走减少动效分支）、`node .tmp/probe-delta.mjs`（量飘字的前景色与背后实际底色——瞬时元素 style-audit 抓不到） |
 | C13 素材管线 | `python scripts/art/pixel_pipeline.py portrait <in.png> <out.png> <role>`（立绘改造，role 必填：`producer`／`art`／…）、`python scripts/art/pixel_pipeline.py probe <in.png>`（只读量尺寸/色数/alpha/包围盒）、`python scripts/art/cast_generate.py`（重生成 9 个占位小人图集 + manifest） |
@@ -195,6 +199,27 @@ C4 用 `animation: none` 把入场全杀了而 C10 以为自己在保留编排�
 
 ---
 
+### 2h. C14 废弃旧界面、游戏只从标题页进入（2026-12-04 第九批，未提交）
+
+用户口径：**「v3 直接废弃，要从游戏开始页进入」**。落地三件事：
+
+| 事 | 做了什么 |
+|---|---|
+| 删 V3 | `git rm`：`App.tsx`、`pages/HomePage|StudioPage`、`components/StatusBadge`、`hooks/useGameCore`、`stores/gameStore`、`services/gameCore|saveGame`、`types/gameV3`、`test/fixtures` 及各自测试（含 `App.test.tsx`）。`types/gameV4.test.ts` 里只删掉两处「V3 载荷必须被拒」的交叉断言，其余保留 |
+| 入口 | `main.tsx` 重写：**默认渲染 `PrototypeApp`**，`?view=v4` 才 `lazy()` 进 `V4Workbench`；旧的 `?view=prototype` 概念消失（访问它也是进游戏） |
+| 标题页 | 新增 [StartScreen.tsx](apps/web/src/prototype/StartScreen.tsx)：`main[aria-label="标题页"]` + 2px 墨框硬投影卡（C12 语法：只淡入 + steps）。「开始经营」进游戏；「读取本地存档」**置灰**，aria-describedby 写明「读档还没接上；现在开始就是新的一局」。`PrototypeApp` 以 `begun` 状态先渲染它，之后再挂 HUD/场景 |
+| 文案 | `copy/wording.ts` 的 `shell` 新增 `start.*` 六条；菜单「回到标题」的说明改成「这一局不会保留，也没有旧档可接」 |
+| 浏览器契约 | [scripts/browser.test.mjs](scripts/browser.test.mjs) 整份重写：删掉 V3 时代 9 条（存档/IndexedDB/重放等，代码已不存在），原型半按当前 UI 重写为 7 条——标题页入口与 v4.wasm 校验、四工作区开合不推进周次、业务「按住 → 接下来做这部 → 作品在制 → 推进一周」、菜单存档/读档置灰与回标题、WASM 失败恢复、375/1024 无横向溢出 |
+
+**两个值得记住的实测点**（重写浏览器测试时发现）：
+
+1. **开工首帧会同时挂两层真弹层**：竖屏视口弹「画面方向建议」（`仍要竖屏玩` 才关），命名引导弹「以后再说」。测试若不按这个顺序关，点击会被 `drawer-layer portrait-layer` 拦住——这不是 bug，是 §8B 移动端口径。`scripts/browser.test.mjs` 的 `settleEntry()` 已统一处理。
+2. **标题页底色并入 C9 冷色办公底，不是米黄**：`.proto-start` 的底色起初写 `var(--px-paper)`，读回 `#EAF3F8` 一度被误判为"主题块没生效"；实际上 C8 的米黄纸块（`#F0E7D2`）早被 C9 冷色块整体覆盖，运行时只有一个 `.prototype-shell` 配色生效。结尾改成语义 token `var(--site-bg)`，与办公室同底，不再单独找颜色。
+
+**验证**：`tsc -b` 干净；`vitest run` 全量 **148/148**（V3 测试删除后）、原型 **40/40**；`node --test scripts/browser.test.mjs` **7/7**（先 `npm run build` 出 dist）；1440/1024/375 三档标题页与办公室截图零横向溢出、零控制台错误。**已知前置红灯**：`npm run build` 的 `build:v4:web` 会在 `build-profession-map.mjs` 处失败（`docs/work_item_professions.json` 含蓝图不存在的 `animation`），与本批无关；本地验证用 `node scripts/build-v4.mjs web && npm run build:wasm && npm run build:web` 等价出 dist。
+
+---
+
 
 ## 3. 权威口径在哪
 
@@ -219,14 +244,16 @@ C4 用 `animation: none` 把入场全杀了而 C10 以为自己在保留编排�
 5. **本地键**：`apc-studio-name`（名字）、`apc.guide.seen.v1`（引导已读）、`apc-orientation-hint`（session，竖屏提示）。想复现「开局起名引导」必须先清 `localStorage`，否则 `shouldAutoShow` 会挡掉。
 6. 截图脚本第二次加载会重放页面，`guideSeen` 已写盘 → 第二次不再出现引导卡。要截引导卡就用全新 context（见 `.tmp/final-shots.mjs` 第一段）。
 7. **UI 验证前先看本地核心产物新不新**：`apps/web/public/wasm/v4.wasm` 不入库，落后于核心迁移时浏览器读的是旧键旧字段（单测用的是新数据，两边会打架）。核对办法：`grep -c -a -o "<新键名>" apps/web/public/wasm/v4.wasm`，为 0 就是旧的，重建见 §1 最后一行。
+8. **入口只有标题页**：`main.tsx` 默认 `lazy(PrototypeApp)`，`?view=v4` 才进工作台；不要让任何视图绕过 `StartScreen` 直接落办公室。加新页面时也别再往 `main.tsx` 里加 `?view=` 分支——V3 就是这样堆出来的，已整体删除。
+9. **开工首帧有两层弹层**（命名引导 + 竖屏建议），写浏览器/截图脚本时先调 `settleEntry` 的等价逻辑，否则首次点击会被遮罩挡住。
 
 ---
 
 ## 5. 当前未提交状态
 
 - 分支：`feat/m5-staff-growth`，HEAD `55c200e docs(prototype): v14 …`
-- `git status` 共 **63 项**未提交，注意**大部分不是这一轮的**：B1–B3 的主体（`Assistant*`、`DetailCards`、`WeeklyOperations`、`OfficeCast`、`sceneLayout` 等）此前就一直没提交。交接时不要把「这轮 C2」当成全部改动。
-- 这轮真正新增/修改的，就是第 2 节（2 → 2g）表里那些文件 + 3 份文档。C11 只碰了 `model.ts`、`v4Types.ts`、`StaffProfile.tsx`、`mockData.ts` 四个前端文件；C12 碰了 `prototype.css`、`WeekShow.tsx`、`WeeklyOperations.tsx`、`PrototypeApp.tsx` 四个，外加 `.tmp/style-audit.mjs` 的判据升级与两个新 probe。C13 新增 `PlaceholderScene.tsx`、`castManifest.ts` 两个源文件与两处素材目录（`public/assets/pixel/cast/`、`portraits/processed/`——**原图没动**），改动 `OfficeCast`、`AssetScenes`、`StaffProfile`、`sceneLayout`、`PrototypeApp`、`wording.ts`、`prototype.css` 与 `PrototypeApp.test.tsx`。`apps/web/public/wasm/*` 是 gitignore 的构建产物，重建不脏工作树。
+- `git status` 共 **60 余项**未提交（含 C14 的 12 项 staged 删除），注意**大部分不是这一轮的**：B1–B3 的主体（`Assistant*`、`DetailCards`、`WeeklyOperations`、`OfficeCast`、`sceneLayout` 等）此前就一直没提交。交接时不要把「这轮 C2」当成全部改动。
+- 这轮真正新增/修改的，就是第 2 节（2 → 2h）表里那些文件 + 3 份文档。C11 只碰了 `model.ts`、`v4Types.ts`、`StaffProfile.tsx`、`mockData.ts` 四个前端文件；C12 碰了 `prototype.css`、`WeekShow.tsx`、`WeeklyOperations.tsx`、`PrototypeApp.tsx` 四个，外加 `.tmp/style-audit.mjs` 的判据升级与两个新 probe。C13 新增 `PlaceholderScene.tsx`、`castManifest.ts` 两个源文件与两处素材目录（`public/assets/pixel/cast/`、`portraits/processed/`——**原图没动**），改动 `OfficeCast`、`AssetScenes`、`StaffProfile`、`sceneLayout`、`PrototypeApp`、`wording.ts`、`prototype.css` 与 `PrototypeApp.test.tsx`。**C14 是本轮唯一一批以删除为主体的改动**：12 个 V3 源文件/测试 + fixtures 已 staged 删除，新增 `StartScreen.tsx`，改写 `main.tsx`、`wording.ts`、`PrototypeApp.tsx`/`.test.tsx`、`prototype.css` 与 `scripts/browser.test.mjs`；`gameV4.test.ts` 同步去掉两处 V3 交叉断言。`apps/web/public/wasm/*` 是 gitignore 的构建产物，重建不脏工作树。
 
 ---
 
@@ -255,7 +282,7 @@ C4 用 `animation: none` 把入场全杀了而 C10 以为自己在保留编排�
 5. ~~助理卡排版收紧~~ → **C12 做了两条无争议的**：分区标题抬 `--px-t4`、空态提示收到 6px 上边距并降 `--px-dim`。
    **卡片宽度这条仍未动**：C13 之后场景有内容了，但卡片宽度牵动的是"画面里能露出多少场景"，属结构判断，与第 3 条一起定更省事。
 6. **卡片宽度与顶栏高度联动**：目前 `--topbar-h` 用 `clamp(52px, 56cqw/1024, 68px)`，1440 就顶到上限，超宽屏顶栏不再长高——可接受，但如果以后加东西要重新算。
-7. **UI 批次到此收口**（C1→C13）。剩下的都不是 UI 的活：场景重制（第 3 条）、员工素材（小人四向×帧 + 其余 7 个职业的立绘，见 `角色美术规格.md` 与 §2e 的键口径）、`shell.orgForm` 档位映射（要 zm 或策划定）。
+7. **UI 批次到此收口**（C1→C14）。剩下的都不是 UI 的活：场景重制（第 3 条）、员工素材（小人四向×帧 + 其余 7 个职业的立绘，见 `角色美术规格.md` 与 §2e 的键口径）、`shell.orgForm` 档位映射（要 zm 或策划定）。C14 之后入口与旧代码的债已清空，不会再有「两套界面并存」的验证成本。
    素材到位时的接法已经预留，三处各自独立：
    - 场景：`AssetScenes.tsx` 的 `OfficeScene` 里把 `PlaceholderOfficeBackdrop / PlaceholderOfficeForeground` 换成素材底板与素材前景（`.scene-plate.is-pending` 这个类已随 C13 删除，不再有"空白板"状态）。
    - 小人：同名替换 `public/assets/pixel/cast/placeholder/staff_<role>_<hairLen>_stand.png`，或把 `castManifest.ts` 的 `CAST_DIR` 指向正式目录；四向×walk/desk 的扩展加在 `states` 里，`OfficeCast` 不用动。

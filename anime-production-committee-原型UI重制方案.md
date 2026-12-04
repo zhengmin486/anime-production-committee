@@ -580,3 +580,11 @@
   - **审计判据升级**：`.tmp/style-audit.mjs` 原来把"存在任何 animation"算作残留，恢复入场必然误报；改为"非 `steps()` 曲线才算残留"，并单列「允许：步进动效」清单。瞬时元素另建 `.tmp/probe-slate.mjs`（含 `--reduced` 分支）与 `.tmp/probe-delta.mjs` 专测——`TEST_MODE` 会把演出定格，测试与 audit 都看不见这类问题。
   - **助理页排版**：分区标题 13px → `--px-t4`（15px），空态提示上边距 14px → 6px 并降 `--px-dim`；卡片宽度**故意不改**，因为此刻场景是空白板，"大屏显小"的判断没有依据，留到场景重制后对着有内容的画面再定。
   - 验收：`tsc -b` 干净；`vitest run` 全量 **395/395**、原型 **40/40**；audit 描边／圆角／缓动／对比度四类残留 0，允许步进动效 5 类，调色板 29 值；三档 × 12 视图无横向溢出。
+
+- **C13 素材前先能玩**（12-04 第八批，实施细节见 `HANDOFF.md` §2g）：仓库仅有的两张立绘过像素管线（连通区抠底、构图留边、吸附职业调色板、1px 描边，不覆盖原图）；按 Casting 表生成 9 个 64×64 四帧待机占位小人，外观按 staff id 稳定散列分配；临时场景换成按「人占高 120 画布 px、脚基线 `GROUND_Y=502`、墙上安全区 y≥300」绘制的两层纯色块办公室。正式素材照同一张网格画即可整体替换。
+
+- **C14 废弃旧界面、游戏只从标题页进入**（12-04 第九批，用户口径「v3 直接废弃，要从游戏开始页进入」；细节见 `HANDOFF.md` §2h）：
+  - **删 V3**：`App.tsx`、`pages/HomePage|StudioPage`、`components/StatusBadge`、`hooks/useGameCore`、`stores/gameStore`、`services/gameCore|saveGame`、`types/gameV3`、`test/fixtures` 及其测试全部删除；`types/gameV4.test.ts` 只移除两处 V3 交叉断言。
+  - **入口收成一条**：`main.tsx` 默认 `lazy(PrototypeApp)`，`?view=v4` 才进内测工作台；`?view=prototype` 这个概念取消。
+  - **标题页**：`StartScreen.tsx` 复用壳语法（2px 墨框 + 硬投影、淡入 steps），「开始经营」进游戏；「读取本地存档」置灰并写明「读档还没接上；现在开始就是新的一局」——遵守 B3-1「不做假按钮」。标题页底色用语义 token `var(--site-bg)`，与 C9 冷色办公底同底。
+  - **验收**：`tsc -b` 干净；`vitest run` 全量 **148/148**（删 V3 测试后）、原型 **40/40**；重写后的 `scripts/browser.test.mjs` **7/7**（标题页入口 / 四工作区 / 接片与推进 / 菜单置灰 / WASM 失败恢复 / 375 与 1024 无溢出）；1440/1024/375 标题页与办公室无横向溢出、无控制台错误。

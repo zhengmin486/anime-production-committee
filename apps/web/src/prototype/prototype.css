@@ -2583,3 +2583,26 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
   display: block; width: 100%; max-width: 132px; aspect-ratio: 4 / 5;
   object-fit: contain; object-position: top center; image-rendering: pixelated;
 }
+
+/* ==== C14 标题页（2026-12-04 第九批：废弃旧界面，游戏只从标题页进入）====
+   全屏纸面 + 一张硬投影卡；只有可点的才有 2px 墨框。
+   读档没接上，置灰并写明原因；入场沿用 C12——只淡入、steps，不位移。 */
+.proto-start { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: var(--site-bg); }
+.proto-start-main { width: min(600px, 100%); display: grid; gap: 14px; }
+.proto-start-card {
+  padding: 32px 32px 28px; border: 2px solid var(--px-ink); background: var(--px-paper-hi);
+  box-shadow: 8px 8px 0 var(--px-ink); animation: proto-fade-in 240ms steps(3, end) both;
+}
+.proto-start-card .eyebrow { margin: 0 0 10px; letter-spacing: .16em; color: var(--px-dim); }
+.proto-start-card h1 { margin: 0; font-size: calc(34px * var(--site-type)); font-weight: 800; letter-spacing: -.03em; color: var(--px-ink); }
+.proto-start-lead { margin: 12px 0 0; font-size: var(--px-t4); color: var(--px-dim); }
+.proto-start-body { margin: 6px 0 0; font-size: var(--px-t3); color: var(--px-dim); }
+.proto-start-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+.proto-start-begin { min-height: 44px; padding-inline: 20px; }
+.proto-start-card .proto-footnote { margin-top: 14px; border-left-color: var(--px-quiet); color: var(--px-dim); }
+.proto-start-foot { display: flex; justify-content: space-between; gap: 12px; padding: 0 4px; font-size: var(--px-t2); color: var(--px-dim); }
+@media (max-width: 480px) {
+  .proto-start-card { padding: 24px 20px 20px; box-shadow: 5px 5px 0 var(--px-ink); }
+  .proto-start-actions .button { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .prototype-shell .proto-start-card { animation: none } }
