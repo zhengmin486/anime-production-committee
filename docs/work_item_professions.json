@@ -35,10 +35,6 @@
     "script": [
       "脚本"
     ],
-    "storyboard": [
-      "演出",
-      "监督"
-    ],
     "episode_direction_plan": [
       "演出",
       "监督"
@@ -53,9 +49,6 @@
     "key_animation": [
       "作画"
     ],
-    "animation": [
-      "作画"
-    ],
     "inbetween": [
       "作画"
     ],
@@ -66,9 +59,6 @@
       "美术"
     ],
     "background": [
-      "美术"
-    ],
-    "art": [
       "美术"
     ],
     "coloring": [

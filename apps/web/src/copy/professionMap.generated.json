@@ -25,12 +25,6 @@
     "postproduction": "后期"
   },
   "work_items": {
-    "animation": [
-      "作画"
-    ],
-    "art": [
-      "美术"
-    ],
     "art_setting": [
       "美术"
     ],
@@ -88,10 +82,6 @@
     "sound_mix": [
       "音乐",
       "后期"
-    ],
-    "storyboard": [
-      "演出",
-      "监督"
     ]
   }
 }
