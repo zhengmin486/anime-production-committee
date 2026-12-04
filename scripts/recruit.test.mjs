@@ -71,6 +71,21 @@ test('候选形状符合 v4 Staff 契约（signing_fee+weekly_salary，无 proje
   }
 })
 
+test('候选潜力主/非主使用独立稳定子坐标 k=11 / k=12（#54）', () => {
+  const seed = 42
+  const week = 3
+  const index = 0
+  const { staff } = generateCandidate(seed, week, index)
+  const primary = PROFESSION_ABILITY[staff.role]
+  const below = (k, bound) => drawBelow(seed, week, Stream.staff, PURPOSE.recruit, index * 16 + k, bound)
+  for (const ability of ABILITIES) {
+    const expected = ability === primary
+      ? Math.min(100, staff.abilities[ability] + 10 + below(11, 31))
+      : Math.min(100, staff.abilities[ability] + below(12, 41))
+    assert.equal(staff.potential[ability], expected, `${ability} 潜力坐标应与 C++ 实现一致`)
+  }
+})
+
 test('候选 id 由坐标决定：同周同 index 同 id，跨周不同', () => {
   const a = generateCandidate(42, 3, 1).staff
   const b = generateCandidate(42, 3, 1).staff
