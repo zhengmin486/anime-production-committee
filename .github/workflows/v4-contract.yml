@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - "content/events/**"
+      - "content/staff/**"
       - "content/opportunities.json"
       - "scripts/supplier.test.mjs"
       - "scripts/opportunity.test.mjs"
@@ -60,6 +61,7 @@ on:
       - "apps/web/src/types/gameV3.ts"
       - "package.json"
       - "scripts/build-event-catalog.mjs"
+      - "scripts/build-staff-catalog.mjs"
       - "scripts/build-v4.mjs"
       - "scripts/build-project-catalog.mjs"
       - "scripts/lib/project-content.mjs"
@@ -69,6 +71,7 @@ on:
     branches: [main]
     paths:
       - "content/events/**"
+      - "content/staff/**"
       - "content/opportunities.json"
       - "scripts/supplier.test.mjs"
       - "scripts/opportunity.test.mjs"
@@ -111,6 +114,7 @@ on:
       - "apps/web/src/types/gameV3.ts"
       - "package.json"
       - "scripts/build-event-catalog.mjs"
+      - "scripts/build-staff-catalog.mjs"
       - "scripts/build-v4.mjs"
       - "scripts/build-project-catalog.mjs"
       - "scripts/lib/project-content.mjs"

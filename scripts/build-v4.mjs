@@ -156,6 +156,7 @@ const args = [
   join(core, 'src', 'v4', 'partner_catalog_generated.cpp'),
   join(core, 'src', 'v4', 'vendor_catalog_generated.cpp'),
   join(core, 'src', 'v4', 'project_catalog_generated.cpp'),
+  join(core, 'src', 'v4', 'staff_catalog_generated.cpp'),
   join(core, 'bindings', 'v4_bindings.cpp'),
 ]
 

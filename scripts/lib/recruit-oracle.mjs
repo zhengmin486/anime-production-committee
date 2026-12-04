@@ -70,6 +70,8 @@ export const DEFAULT_PARAMS = Object.freeze({
   signing_fee_per_ability: 1000,   // [PLACEHOLDER]
   salary_base: 20000,              // [PLACEHOLDER]
   salary_per_primary: 300,         // [PLACEHOLDER]
+  content_pool_cap: 2,             // [M7_TEMP] 内容候选同屏上限（议题 #234，独立供给源）
+  content_window_weeks: 3,         // [M7_TEMP] 内容候选签约窗口（周）
 })
 
 // 声望 Tier 边界与 runtime.cpp 的 reputation_tier 保持一致（T0–T7）。
@@ -90,6 +92,7 @@ export const PURPOSE = Object.freeze({
   recruit: hashText('recruit'),
   recruit_regular: hashText('recruit_regular'),
   recruit_scout: hashText('recruit_scout'),
+  recruit_content: hashText('recruit_content'),
 })
 
 // ---- 候选生成 ----
@@ -256,6 +259,29 @@ export function refreshTemporary(pool, seed, week, reputation = 100, opts = {}) 
   const kept = pool.filter((c) => c.origin !== 'temporary')
   const { staff } = generateTemporary(seed, week, params.pool_cap, reputation, opts)
   return [...kept, { staff, origin: 'temporary', expires_week: null }]
+}
+
+// ---- 内容候选供给源（议题 #234 / 裁决一）：content/staff 人物卡 ----
+// 与临时用工同属独立供给源：不占 6 个常规槽、不参与 rotatePool、不推进保底。
+// 窗口语义同 scout：expires_week 为首个不可签约周；到期即移除，下周起该卡可重新被抽到。
+// cards 为 staff-card-catalog 的 cards（已按 staff.id 定序）；hiredIds 由调用方从名册取。
+export function refreshContentCandidates(pool, seed, week, cards, opts = {}) {
+  const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
+  const hired = new Set(opts.hiredIds ?? [])
+  const next = pool.filter((c) => !(c.expires_week != null && week >= c.expires_week))
+  while (next.length < params.content_pool_cap) {
+    const available = cards.filter((card) => !hired.has(card.staff.id)
+      && !next.some((c) => c.staff.id === card.staff.id))
+    if (available.length === 0) break
+    const roll = draw(seed, week, Stream.staff, PURPOSE.recruit_content, next.length)
+    const card = available[roll % available.length]
+    next.push({
+      staff: structuredClone(card.staff),
+      origin: 'content',
+      expires_week: week + params.content_window_weeks,
+    })
+  }
+  return next
 }
 
 export function rotatePool(pool, seed, week, opts = {}) {

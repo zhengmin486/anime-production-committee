@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs'
 import {
   scoutGuard, scout, expireCandidates, rotatePool, unpackOnHire, generateCandidate,
+  refreshContentCandidates,
 } from './lib/recruit-oracle.mjs'
 
 const path = process.argv[2] || 'docs/fixtures/recruit_cases.json'
@@ -74,6 +75,19 @@ function actual(testCase) {
         added_count: added.length,
         added_origin: added[0]?.origin ?? null,
         added_expires_week: added[0]?.expires_week ?? null,
+      }
+    }
+    case 'content_refresh': {
+      // 内容候选只依赖卡 id（可抽性与去重），staff 形状由 v4.test.mjs 与运行时逐字段对拍。
+      const cards = (input.card_ids ?? []).map((id) => ({ staff: { id } }))
+      const pool = (input.pool_ids ?? []).map((id, index) => ({
+        staff: { id }, origin: 'content', expires_week: input.pool_expires_week?.[index] ?? null,
+      }))
+      const result = refreshContentCandidates(pool, input.seed, input.week, cards,
+        { hiredIds: input.hired_ids })
+      return {
+        ids: ids(result),
+        expires_week: result.map((c) => c.expires_week),
       }
     }
     default:

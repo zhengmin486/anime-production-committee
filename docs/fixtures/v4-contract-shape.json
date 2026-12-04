@@ -2327,6 +2327,7 @@
       "target"
     ],
     "state.recruitment": [
+      "content_candidates",
       "free_pool",
       "last_scout_week",
       "pity",
@@ -2450,6 +2451,67 @@
       "sound"
     ],
     "state.recruitment.pool[].staff.revealed_potential": [
+      "animation",
+      "coordination",
+      "direction",
+      "original_art",
+      "photography",
+      "planning",
+      "sound"
+    ],
+    "state.recruitment.content_candidates[]": [
+      "expires_week",
+      "origin",
+      "staff"
+    ],
+    "state.recruitment.content_candidates[].staff": [
+      "abilities",
+      "assignment_work_id",
+      "departure_warning",
+      "employment",
+      "experience",
+      "fatigue",
+      "id",
+      "last_participation",
+      "morale",
+      "name",
+      "potential",
+      "release_after_week",
+      "revealed_potential",
+      "role",
+      "signing_fee",
+      "talent_type",
+      "temporary_contract",
+      "weekly_salary"
+    ],
+    "state.recruitment.content_candidates[].staff.abilities": [
+      "animation",
+      "coordination",
+      "direction",
+      "original_art",
+      "photography",
+      "planning",
+      "sound"
+    ],
+    "state.recruitment.content_candidates[].staff.experience": [
+      "animation",
+      "coordination",
+      "direction",
+      "original_art",
+      "photography",
+      "planning",
+      "sound"
+    ],
+    "state.recruitment.content_candidates[].staff.potential": [
+      "animation",
+      "coordination",
+      "direction",
+      "original_art",
+      "photography",
+      "planning",
+      "sound"
+    ],
+    "state.recruitment.content_candidates[].staff.revealed_potential": [
       "animation",
       "coordination",
       "direction",
@@ -2793,7 +2855,8 @@
     "silent_defaults_allowed": false,
     "compatible_optional_defaults": {
       "state.company.facility_expansion_level": 0,
-      "state.events.pending[].scope": "project"
+      "state.events.pending[].scope": "project",
+      "state.recruitment.content_candidates": []
     },
     "required_paths_source": "required_on_parse",
     "temporary_candidates_migration": "缺少 state.temporary_candidates 的旧存档，将 recruitment.pool 中 origin=temporary 或 employment=temporary 的候选迁入独立数组；新存档出现混放则拒绝",

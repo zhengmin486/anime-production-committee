@@ -154,6 +154,27 @@
       "op": "scout_guard",
       "input": { "week": 6, "last_scout_week": null, "company_status": "running", "pending_count": 0, "solvency": "normal", "balance": 1000000, "fee": 50000, "focus_ability": "animation" },
       "expect": { "error": "INVALID_INPUT" }
+    },
+    {
+      "id": "RC-17",
+      "desc": "内容候选到期周移除并按坐标重抽，窗口顺延（议题 #234）",
+      "op": "content_refresh",
+      "input": { "seed": 42, "week": 3, "card_ids": ["a", "b", "c"], "pool_ids": ["a", "b"], "pool_expires_week": [3, 3] },
+      "expect": { "ids": ["a", "c"], "expires_week": [6, 6] }
+    },
+    {
+      "id": "RC-18",
+      "desc": "已入册的卡不再进入内容候选表",
+      "op": "content_refresh",
+      "input": { "seed": 42, "week": 0, "card_ids": ["a", "b", "c"], "hired_ids": ["b"] },
+      "expect": { "ids": ["a", "c"], "expires_week": [3, 3] }
+    },
+    {
+      "id": "RC-19",
+      "desc": "窗口内候选原样保留，只补空缺槽",
+      "op": "content_refresh",
+      "input": { "seed": 42, "week": 1, "card_ids": ["a", "b", "c"], "pool_ids": ["c"], "pool_expires_week": [5] },
+      "expect": { "ids": ["c", "a"], "expires_week": [5, 4] }
     }
   ]
 }

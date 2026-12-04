@@ -34,6 +34,12 @@ namespace apc::v4::projectcard {
 const char* embedded_project_cards();
 }  // namespace apc::v4::projectcard
 
+// 人物卡目录来自 content/staff/*.json（议题 #234 / 裁决一）：构建期只打包 contract_injection_ready 的卡，
+// 运行期解析为内容候选白名单。
+namespace apc::v4::staff {
+const char* embedded_staff_cards();
+}  // namespace apc::v4::staff
+
 namespace apc::v4 {
 namespace {
 
@@ -564,6 +570,17 @@ GameState decode_state(const Json& request) {
         require_candidate(candidate);
         require_staff(candidate.at("staff"), "recruitment.free_pool[].staff");
     }
+    // 内容候选供给源是议题 #234 新增的可选字段：旧存档缺省为空，读档不迁移；
+    // 字段既然存在，条目形状就不允许缺键，否则 from_json 会静默改写内容候选事实。
+    if (recruitment.contains("content_candidates")) {
+        if (!recruitment.at("content_candidates").is_array()) {
+            throw Json::type_error::create(302, "recruitment.content_candidates 必须是数组", nullptr);
+        }
+        for (const auto& candidate : recruitment.at("content_candidates")) {
+            require_candidate(candidate);
+            require_staff(candidate.at("staff"), "recruitment.content_candidates[].staff");
+        }
+    }
     if (state.contains("temporary_candidates")) {
         if (!state.at("temporary_candidates").is_array()) {
             throw Json::type_error::create(302, "temporary_candidates 必须是数组", nullptr);
@@ -850,6 +867,11 @@ constexpr int kSigningFeePerAbility = 1000;        // [PLACEHOLDER]
 constexpr int kSalaryBase = 20000;                 // [PLACEHOLDER]
 constexpr int kSalaryPerPrimary = 300;             // [PLACEHOLDER]
 
+// 内容候选（人物卡）独立供给源：议题 #234 / zm 裁决一，只扩充候选来源，不改常规 6 槽。
+// 卡值薪资（M7_TEMP）直接采用，不套上面三条 [PLACEHOLDER] 公式；两条口径的取舍见 §14.13.1。
+constexpr int kContentPoolCap = 2;                 // [M7_TEMP] 同屏内容候选上限（不与常规槽竞争）
+constexpr int kContentWindowWeeks = 3;             // [M7_TEMP] 内容候选签约窗口（周）
+
 constexpr const char* kTalentArchetypes[8] = {"burst_drain", "steady_floor", "mentor_boost", "team_smooth",
                                               "fast_push", "deadline_calm", "slow_polish", "genre_specialist"};
 
@@ -864,6 +886,7 @@ std::string profession_ability(const std::string& profession) {
 std::uint32_t purpose_recruit() { return kernel::hash_text("recruit"); }
 std::uint32_t purpose_recruit_regular() { return kernel::hash_text("recruit_regular"); }
 std::uint32_t purpose_recruit_scout() { return kernel::hash_text("recruit_scout"); }
+std::uint32_t purpose_recruit_content() { return kernel::hash_text("recruit_content"); }
 
 std::string hex32(std::uint32_t value) {
     char buffer[9];
@@ -1058,6 +1081,78 @@ void refresh_temporary_slot(GameState& state, int week) {
     state.temporary_candidates.push_back(std::move(candidate));
 }
 
+// ---- 内容候选（人物卡）独立供给源（议题 #234 / zm 裁决一）----
+// 与常规 6 槽、临时供给源都物理分离：不参与 rotate_pool、不推进保底、不与 scout 窗口混放。
+// 目录来自 content/staff/*.json（构建期打包、运行期解析），只含 contract_injection_ready 的卡；
+// 卡值薪资（M7_TEMP）直接采用，不套 INV-01 的过程化候选公式。
+const Json& staff_card_catalog() {
+    static const Json kCatalog = [] {
+        try {
+            return Json::parse(apc::v4::staff::embedded_staff_cards());
+        } catch (const Json::exception&) {
+            return Json::object();
+        }
+    }();
+    return kCatalog;
+}
+
+// 可用卡表按 staff.id 升序固定，运行时抽取结果只依赖 (seed, week, 已入池/已入册集合)。
+const std::vector<Staff>& staff_card_snapshots() {
+    static const std::vector<Staff> kSnapshots = [] {
+        std::vector<Staff> snapshots;
+        const auto& root = staff_card_catalog();
+        if (!root.is_object() || !root.contains("cards") || !root.at("cards").is_array()) return snapshots;
+        for (const auto& card : root.at("cards")) {
+            if (!card.is_object() || !card.contains("staff")) continue;
+            try {
+                snapshots.push_back(card.at("staff").get<Staff>());
+            } catch (const Json::exception&) {
+                // 目录由构建脚本生成，单卡坏字段不应拖垮整局；跳过该卡（构建期已严格校验）。
+            }
+        }
+        std::sort(snapshots.begin(), snapshots.end(),
+                  [](const Staff& a, const Staff& b) { return a.id < b.id; });
+        return snapshots;
+    }();
+    return kSnapshots;
+}
+
+// 内容候选周补位：先按窗口（首个不可签约周）移除到期项，再从"尚未入池、尚未入册"的卡里
+// 按坐标抽取补到上限。抽取坐标 (seed, week, Stream::staff, recruit_content, 槽位)；
+// 已签约的卡不再回到候选表，过期的卡下周起可重新被抽到。
+void refresh_content_candidates(GameState& state, int week) {
+    auto& pool = state.recruitment.content_candidates;
+    std::vector<PoolCandidate> alive;
+    for (auto& candidate : pool) {
+        if (candidate.expires_week && week >= *candidate.expires_week) continue;
+        alive.push_back(std::move(candidate));
+    }
+    pool = std::move(alive);
+
+    const auto& catalog = staff_card_snapshots();
+    while (static_cast<int>(pool.size()) < kContentPoolCap) {
+        std::vector<const Staff*> available;
+        for (const auto& card : catalog) {
+            const bool listed = std::any_of(pool.begin(), pool.end(), [&card](const PoolCandidate& entry) {
+                return entry.staff.id == card.id;
+            });
+            const bool hired = std::any_of(state.staff.begin(), state.staff.end(), [&card](const Staff& member) {
+                return member.id == card.id;
+            });
+            if (!listed && !hired) available.push_back(&card);
+        }
+        if (available.empty()) return;
+        const std::uint32_t roll = kernel::draw(state.seed, week, kernel::Stream::staff,
+                                                purpose_recruit_content(),
+                                                static_cast<std::uint32_t>(pool.size()));
+        PoolCandidate candidate;
+        candidate.staff = *available[roll % available.size()];
+        candidate.origin = "content";
+        candidate.expires_week = week + kContentWindowWeeks;
+        pool.push_back(std::move(candidate));
+    }
+}
+
 // 开局常规池：第 0 周 purpose=recruit、index 0..pool_cap-1，保底计数从零起。
 Recruitment initial_recruitment(std::uint32_t seed) {
     Recruitment recruitment;
@@ -1101,6 +1196,13 @@ int temporary_staff_count(const GameState& state) {
 
 const PoolCandidate* find_candidate(const GameState& state, const std::string& staff_id) {
     for (const auto& candidate : state.recruitment.pool) {
+        if (candidate.staff.id == staff_id) return &candidate;
+    }
+    return nullptr;
+}
+
+const PoolCandidate* find_content_candidate(const GameState& state, const std::string& staff_id) {
+    for (const auto& candidate : state.recruitment.content_candidates) {
         if (candidate.staff.id == staff_id) return &candidate;
     }
     return nullptr;
@@ -3377,6 +3479,27 @@ std::vector<std::string> validate(const GameState& state) {
         }
         validate_candidate_staff(candidate.staff);
     }
+    // 内容候选供给源（议题 #234）：身份必须来自人物卡目录白名单，origin 固定 content，
+    // 带签约窗口、employment=core；卡值允许与目录不同（内容标定会更新，存档以自身为准），
+    // 但能力/潜力/薪资的边界仍走 validate_candidate_staff。
+    for (const auto& candidate : state.recruitment.content_candidates) {
+        claim_id(candidate.staff.id, "candidate");
+        if (candidate.origin != "content") {
+            error("INV-01 内容候选 origin 必须为 content: " + candidate.staff.id);
+        }
+        if (candidate.staff.employment != "core") {
+            error("INV-01 内容候选必须是核心候选: " + candidate.staff.id);
+        }
+        if (!candidate.expires_week) {
+            error("INV-01 内容候选必须带签约窗口: " + candidate.staff.id);
+        }
+        const auto& catalog = staff_card_snapshots();
+        if (std::none_of(catalog.begin(), catalog.end(),
+                         [&candidate](const Staff& card) { return card.id == candidate.staff.id; })) {
+            error("INV-01 内容候选不在人物卡目录内: " + candidate.staff.id);
+        }
+        validate_candidate_staff(candidate.staff);
+    }
     // 自由人才池：只有常规候选会回池，且必须带冷却结束周（entry.expires_week 在这里换语义）。
     if (state.recruitment.free_pool.size() > 3 * kFreePoolCap) {
         error("INV-01 自由人才池超过上限");
@@ -5507,6 +5630,7 @@ std::string initialize(const std::string& input) {
         state.events = EventState{};
         state.recruitment = initial_recruitment(seed);
         refresh_temporary_slot(state, 0);
+        refresh_content_candidates(state, 0);
         state.archive = Json{{"works", Json::array()}, {"series", Json::array()}, {"company_result", nullptr}};
 
         const auto errors = validate(state);
@@ -5991,8 +6115,8 @@ std::string scout(const std::string& input) {
     }
 }
 
-// M0 命令 5：hire_core(staff_id)。从招聘池解包加入核心名册，当周可分配（§14.4）；
-// signing_fee 通过 Finance 即时入账，首周周薪计入下一次周结算。
+// M0 命令 5：hire_core(staff_id)。从招聘池（含内容候选供给源，议题 #234）解包加入核心名册，
+// 当周可分配（§14.4）；signing_fee 通过 Finance 即时入账，首周周薪计入下一次周结算。
 std::string hire_core(const std::string& input) {
     try {
         const Json request = Json::parse(input);
@@ -6005,8 +6129,9 @@ std::string hire_core(const std::string& input) {
         const std::string staff_id = request.at("staff_id").get<std::string>();
         if (state.company.status != "running") return encode(error_body("INVALID_PHASE", "只有经营中的公司可以签约"));
         const PoolCandidate* candidate = find_candidate(state, staff_id);
+        if (candidate == nullptr) candidate = find_content_candidate(state, staff_id);
         if (candidate == nullptr) return encode(error_body("NOT_FOUND", "候选人不存在"));
-        if (candidate->origin == "scout" && candidate->expires_week &&
+        if ((candidate->origin == "scout" || candidate->origin == "content") && candidate->expires_week &&
             state.company.week >= *candidate->expires_week) {
             return encode(error_body("NOT_FOUND", "候选人签约窗口已过期"));
         }
@@ -6019,12 +6144,16 @@ std::string hire_core(const std::string& input) {
             return encode(error_body("CAPACITY_EXCEEDED", "核心编制已满"));
         }
 
-        // 解包：只取 PoolCandidate.staff，expires_week/origin 是池包装字段，不得残留名册。
+        // 解包：只取 PoolCandidate.staff，expires_week/origin 是包装字段，不得残留名册。
         Staff member = candidate->staff;
-        auto& pool = state.recruitment.pool;
-        pool.erase(std::remove_if(pool.begin(), pool.end(),
-                                  [&staff_id](const PoolCandidate& entry) { return entry.staff.id == staff_id; }),
-                   pool.end());
+        const auto remove_from = [&staff_id](std::vector<PoolCandidate>& entries) {
+            entries.erase(std::remove_if(entries.begin(), entries.end(),
+                                         [&staff_id](const PoolCandidate& entry) { return entry.staff.id == staff_id; }),
+                          entries.end());
+        };
+        // 候选只可能落在两处之一；对两侧同时删除，避免指针来源与数组归属分叉。
+        remove_from(state.recruitment.pool);
+        remove_from(state.recruitment.content_candidates);
         state.staff.push_back(member);
         const int week = state.company.week;
         if (fee > 0) {
@@ -7100,6 +7229,7 @@ std::string advance_week(const std::string& input) {
         refresh_temporary_slot(state, next_week);
         // 裁决二：员工原创提案与外部提案（#146）各占一个槽位，互不堆叠。
         refresh_staff_proposal(state, next_week);
+        refresh_content_candidates(state, next_week);
         unlock_partners(state);
         state.market = weekly_market_step(state.market, state.seed, next_week, state.company.reputation,
                                          state.partners, core_staff_capacity(state));

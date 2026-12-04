@@ -366,7 +366,7 @@ export interface V4GameState {
     facility_expansion_level?: number
   }
   staff: V4Staff[]
-  recruitment: { pool: V4PoolCandidate[]; free_pool?: V4PoolCandidate[]; pity: { since_sr: number; since_ssr: number }; last_scout_week: number | null }
+  recruitment: { pool: V4PoolCandidate[]; free_pool?: V4PoolCandidate[]; content_candidates?: V4PoolCandidate[]; pity: { since_sr: number; since_ssr: number }; last_scout_week: number | null }
   temporary_candidates: V4PoolCandidate[]
   works: V4Project[]
   suppliers: V4Supplier[]
@@ -421,11 +421,13 @@ const isV4PoolCandidate = (value: unknown): value is V4PoolCandidate => record(v
   && (value.staff.employment === 'core' || value.staff.employment === 'temporary')
   && value.staff.assignment_work_id === null && value.staff.temporary_contract === null
   && (value.expires_week === null || typeof value.expires_week === 'number')
-  && (value.origin === 'regular' || value.origin === 'scout' || value.origin === 'temporary')
+  && (value.origin === 'regular' || value.origin === 'scout' || value.origin === 'temporary' || value.origin === 'content')
 const isV4CorePoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
   && value.staff.employment === 'core' && (value.origin === 'regular' || value.origin === 'scout')
 const isV4TemporaryPoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
   && value.staff.employment === 'temporary' && value.origin === 'temporary' && value.expires_week === null
+const isV4ContentPoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
+  && value.staff.employment === 'core' && value.origin === 'content' && value.expires_week !== null
 
 export function isV4State(value: unknown): value is V4GameState {
   if (!record(value) || value.version !== 4 || typeof value.seed !== 'number' || !record(value.company) ||
@@ -436,6 +438,7 @@ export function isV4State(value: unknown): value is V4GameState {
     !Array.isArray(value.works) || !record(value.recruitment) || !Array.isArray(value.recruitment.pool)
     || !Array.isArray(value.temporary_candidates)
     || (value.recruitment.free_pool !== undefined && !Array.isArray(value.recruitment.free_pool))
+    || (value.recruitment.content_candidates !== undefined && !Array.isArray(value.recruitment.content_candidates))
     || !record(value.finance) || typeof value.finance.balance !== 'number' ||
     !Array.isArray(value.finance.entries) || !Array.isArray(value.suppliers) || !Array.isArray(value.contracts)
     || !record(value.market) || !Array.isArray(value.market.slots) ||
@@ -443,16 +446,18 @@ export function isV4State(value: unknown): value is V4GameState {
     !Array.isArray(value.committees) || !record(value.archive) || !Array.isArray(value.archive.works)) return false
   const pool = value.recruitment.pool
   const freePool = value.recruitment.free_pool ?? []
+  const contentCandidates = value.recruitment.content_candidates ?? []
   const temporaryCandidates = value.temporary_candidates
   if (!pool.every(isV4CorePoolCandidate)
     || !freePool.every((candidate) => isV4CorePoolCandidate(candidate) && candidate.origin === 'regular')
+    || !contentCandidates.every(isV4ContentPoolCandidate)
     || temporaryCandidates.length > 1 || !temporaryCandidates.every(isV4TemporaryPoolCandidate)) return false
   const staffIds = new Set<string>()
   for (const member of value.staff) {
     if (!record(member) || typeof member.id !== 'string' || staffIds.has(member.id)) return false
     staffIds.add(member.id)
   }
-  for (const candidate of [...pool, ...freePool, ...temporaryCandidates]) {
+  for (const candidate of [...pool, ...freePool, ...contentCandidates, ...temporaryCandidates]) {
     if (staffIds.has(candidate.staff.id)) return false
     staffIds.add(candidate.staff.id)
   }

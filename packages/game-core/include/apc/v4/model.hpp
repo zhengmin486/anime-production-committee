@@ -331,8 +331,8 @@ struct Pity {
 
 struct PoolCandidate {
     Staff staff;                          // 完整候选人实体，字段与名册 Staff 相同
-    std::optional<int> expires_week;      // 首个不可签约周；regular 为 null，scout 必填
-    std::string origin = "regular";       // regular / scout / temporary
+    std::optional<int> expires_week;      // 首个不可签约周；regular 为 null，scout/content 必填
+    std::string origin = "regular";       // regular / scout / temporary / content
 };
 
 struct Recruitment {
@@ -340,6 +340,9 @@ struct Recruitment {
     // 自由人才池：展示窗口到期后回池，冷却结束可"同身份"重返展示槽。
     // 条目复用 PoolCandidate 形状，其中 expires_week 在自由池里表示"冷却结束周"。
     std::vector<PoolCandidate> free_pool;
+    // 内容候选：content/staff 人物卡的独立供给源（议题 #234 / 裁决一）。
+    // 与常规 6 槽物理分离，不参与轮换与保底；经 hire_core 解包入册。
+    std::vector<PoolCandidate> content_candidates;
     Pity pity;
     std::optional<int> last_scout_week;   // null = 从未 scout；只由 scout 命令写入
 };
