@@ -41,6 +41,7 @@ C4 用 `animation: none` 把入场全杀了而 C10 以为自己在保留编排�
 **2026-12-04 C14（第九批）：旧界面整体废弃，游戏只从标题页进入**——`App.tsx` 及 V3 页面/store/service/types/fixtures 全部 `git rm`，
 `main.tsx` 默认渲染 `PrototypeApp`（`?view=v4` 才进工作台）；`PrototypeApp` 未点「开始经营」前先渲染 `StartScreen`（读档置灰并写明原因）。
 CLI 浏览器契约测试只剩原型一套，按当前四工作区重写为 7 条。详见 §2h。全量 `vitest run` **148/148**（删 V3 测试后）、原型 40/40、`node --test scripts/browser.test.mjs` **7/7**、`tsc -b` 干净。
+**2026-12-04 C15→C17（第十批）：真实前端接入**——界面此前只读不写的地方全部补上：本机存档/读档（`saveGameV4` 早就有，界面没接）、开局随机种子、下周开销改用 `preview_week` 真值（原来的运营成本 30,000 是编的，真值 200,000）、临时借调/外派/整话打包/场地扩建四个指令入口。三笔提交 `b5e1d74`、`b58d878`、`e8c37dfa`，详见 §2i。原型 **47/47**、浏览器 **7/7**。
 
 ---
 
@@ -218,8 +219,23 @@ CLI 浏览器契约测试只剩原型一套，按当前四工作区重写为 7 �
 
 **验证**：`tsc -b` 干净；`vitest run` 全量 **148/148**（V3 测试删除后）、原型 **40/40**；`node --test scripts/browser.test.mjs` **7/7**（先 `npm run build` 出 dist）；1440/1024/375 三档标题页与办公室截图零横向溢出、零控制台错误。**已知前置红灯**：`npm run build` 的 `build:v4:web` 会在 `build-profession-map.mjs` 处失败（`docs/work_item_professions.json` 含蓝图不存在的 `animation`），与本批无关；本地验证用 `node scripts/build-v4.mjs web && npm run build:wasm && npm run build:web` 等价出 dist。
 
----
+### 2i. C15→C17 真实前端接入（2026-12-04 第十批，已提交三笔）
 
+用户口径「查看本地仓库的前端提交，在此基础上继续真实前端接入」，按 A→C→B 三批落地，各自一笔提交。
+
+| 提交 | 内容 |
+|---|---|
+| `b5e1d74` | **存档/读档**：`saveGameV4` 与 `gameStoreV4` 早就写好，但游戏界面一处没接。现 `useV4Game` 暴露 `save/load/saveInfo`；标题页按本机有无档启用并写「本机存档 · 第 N 周」；菜单两段确认（覆盖/读取）；读档整局替换并清空导航栈。开局种子改 `resolveSeed()`：`?seed=` 优先、否则随机——**测试与截图脚本必须显式带 `?seed=20261127`**，否则金额断言全飘 |
+| `b58d878` | **去假值 + 下周预览**：`v4Adapter` 的 `operations = 30_000`（真值 200,000）、`totalWeeks` 写死 520、`deliveredEpisodeCount` 恒 0 全部换成核心数据；新增 `WeekSpendPreview` 接 `preview_week`（时间弹层与本周卡片共用），钱不够提前写差额；顺带修窄屏时间弹层只露 36px（C2 的 `top` 覆盖了 620 断点的 `top:auto`） |
+| `e8c37dfa` | **四条指令入口**：临时借调、按七维外派、整话打包、场地扩建。禁用原因一律取核心约束（例如整话打包现在必然不可用：供应商都是单工种） |
+
+**读模型新增**：`PrototypeData.temporaryCandidates / facilityExpansion`、`Staff.dispatchUntilWeek / dispatchAbility`；`V4GameState.company.facility_expansion_level` 与 `temporary_candidates` 均为可选（旧档按 0 / 空表兜底）。
+
+**验证**：`vitest run src/prototype` **47/47**、`node --test scripts/browser.test.mjs` **7/7**（含真实 IndexedDB 存读档）、`tsc -b` 干净、1440/1024/375 截图无溢出。
+
+**构建坑**：`npm run build:web` 会卡在 `vite emptyOutDir`（沙箱的 safe-delete 把 dist 丢回收站超时）——先 `mv apps/web/dist .tmp/dist-prev` 再建。
+
+---
 
 ## 3. 权威口径在哪
 
@@ -249,11 +265,11 @@ CLI 浏览器契约测试只剩原型一套，按当前四工作区重写为 7 �
 
 ---
 
-## 5. 当前未提交状态
+## 5. 当前提交状态
 
-- 分支：`feat/m5-staff-growth`，HEAD `55c200e docs(prototype): v14 …`
-- `git status` 共 **60 余项**未提交（含 C14 的 12 项 staged 删除），注意**大部分不是这一轮的**：B1–B3 的主体（`Assistant*`、`DetailCards`、`WeeklyOperations`、`OfficeCast`、`sceneLayout` 等）此前就一直没提交。交接时不要把「这轮 C2」当成全部改动。
-- 这轮真正新增/修改的，就是第 2 节（2 → 2h）表里那些文件 + 3 份文档。C11 只碰了 `model.ts`、`v4Types.ts`、`StaffProfile.tsx`、`mockData.ts` 四个前端文件；C12 碰了 `prototype.css`、`WeekShow.tsx`、`WeeklyOperations.tsx`、`PrototypeApp.tsx` 四个，外加 `.tmp/style-audit.mjs` 的判据升级与两个新 probe。C13 新增 `PlaceholderScene.tsx`、`castManifest.ts` 两个源文件与两处素材目录（`public/assets/pixel/cast/`、`portraits/processed/`——**原图没动**），改动 `OfficeCast`、`AssetScenes`、`StaffProfile`、`sceneLayout`、`PrototypeApp`、`wording.ts`、`prototype.css` 与 `PrototypeApp.test.tsx`。**C14 是本轮唯一一批以删除为主体的改动**：12 个 V3 源文件/测试 + fixtures 已 staged 删除，新增 `StartScreen.tsx`，改写 `main.tsx`、`wording.ts`、`PrototypeApp.tsx`/`.test.tsx`、`prototype.css` 与 `scripts/browser.test.mjs`；`gameV4.test.ts` 同步去掉两处 V3 交叉断言。`apps/web/public/wasm/*` 是 gitignore 的构建产物，重建不脏工作树。
+- 分支：`feat/m5-staff-growth`。C1→C17 全部已提交，工作区只剩三处未跟踪项：`.tmp/`（截图与探针脚本）、`ui-redesign-prototype.html`、`vibe_images/`。
+- 最近三笔（本批真实前端接入）：`b5e1d74` 存档读档 + 随机种子、`b58d878` 下周预览与去假值、`e8c37dfa` 四条指令入口。更早的 `3481d52` 是废弃 V3 界面，`e985338` 是天赋/派工/整包/预览的核心侧与内测工作台。
+- `apps/web/public/wasm/*` 是 gitignore 的构建产物，重建不脏工作树；但它**落后于核心迁移时浏览器读的是旧字段**，见 §4.7。
 
 ---
 
@@ -269,8 +285,8 @@ CLI 浏览器契约测试只剩原型一套，按当前四工作区重写为 7 �
 
 ## 7. 下一步候选（按性价比排序）
 
-1. **提交整理**：当前 **63 项**未提交。**实测：做不到文件级拆分**——`git show HEAD` 里既没有 `scene-topbar` 也没有 `--px-ink`，说明 B1–B3 主体和 C1→C13 全都不在 HEAD，同一批文件（`PrototypeApp.tsx`、`prototype.css`、`wording.ts`、测试）同时承载十三批改动，只能 hunk 级拆或合成一个提交。
-   63 项里还混着另外两条独立线，建议各自单独提交：M5 天赋核心（`packages/game-core/src/v4/talent_effects*.cpp`、`scripts/build-talent-map.mjs`、`docs/talent_effects.json`、`CMakeLists.txt`、`build-v4.mjs`、`package.json`）与像素素材（`public/assets/pixel/portraits/**`（含 C13 新增的 `processed/`）、`public/assets/pixel/cast/placeholder/**`、`office/2dpig/cast/`）；另有 5 份未入库文档（含本文件）。
+1. ~~提交整理~~ → **已完成**：C1→C17 分三笔入库（`b5e1d74` / `b58d878` / `e8c37dfa`），工作区干净。
+   下一批仍建议「一个主题一笔」，不要再攒到十几批一起交。
 2. ~~外壳配色微调~~ → **已由 C8（浅色主题 + 键帽可点性）与 C9（冷色办公底，取代 C8 的天然纸色）落地**。留下的开口：
    - `shell.orgForm` 现在还是常量「工作室」，**档位→称谓的映射属玩法决定**（声誉到第几档改口「公司／委员会」），要 zm 或策划定，不在 UI 批次里自作主张。
    - 顶栏键帽在 1440 以上偏扁（`--topbar-h` 顶到 68px 上限），与第 6 条一起算。
