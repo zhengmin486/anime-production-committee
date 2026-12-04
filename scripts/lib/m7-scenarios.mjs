@@ -2,7 +2,9 @@
 // 本模块只提供模拟器输入：路线、固定 seed、命令白名单、里程碑、指标口径与预登记区间。
 // M7 停止线：这里不启动 520 周正式运行，也不得依据尚未运行的结果调整任何参数。
 
-export const M7_RULE_SOURCE = 'issue #8 §6/§7、M0 §14.21 与 docs/evidence/M7_SCENARIO_INPUT_PREP_2026-12-03.md'
+import { reputationTier } from './reputation-oracle.mjs'
+
+export const M7_RULE_SOURCE = 'issue #8 §6/§7、M0 §14.21、issue #60 与 docs/evidence/M7_SCENARIO_INPUT_PREP_2026-12-03.md'
 
 // #8 §6.1 逐字登记的策略命令白名单
 export const M7_COMMAND_WHITELIST = Object.freeze([
@@ -64,6 +66,22 @@ export const M7_METRICS = deepFreeze([
   { id: 'avg_quality', label: '平均质量', read: (ctx) => average(ctx.state.archive.works.map((work) => work.quality_score)) },
   { id: 'max_quality', label: '最高质量', read: (ctx) => Math.max(0, ...ctx.state.archive.works.map((work) => work.quality_score)) },
   { id: 'rating_distribution', label: '评级分布', read: (ctx) => tally(ctx.state.archive.works.map((work) => work.rating)) },
+  { id: 'final_reputation', label: '终局声望', read: (ctx) => ctx.state.company.reputation },
+  { id: 'final_reputation_tier', label: '终局声望档位', read: (ctx) => reputationTier(ctx.state.company.reputation) },
+  { id: 'peak_reputation', label: '声望峰值', read: (ctx) => Math.max(ctx.initial_reputation,
+    ...reputationLog(ctx.state).map((entry) => entry.after)) },
+  { id: 'reputation_gain_total', label: '正向声望累计', read: (ctx) => reputationLog(ctx.state)
+    .filter((entry) => entry.delta > 0).reduce((sum, entry) => sum + entry.delta, 0) },
+  { id: 'reputation_loss_total', label: '负向声望累计', read: (ctx) => -reputationLog(ctx.state)
+    .filter((entry) => entry.delta < 0).reduce((sum, entry) => sum + entry.delta, 0) },
+  { id: 'forced_deliveries', label: '到期强制交付数', read: (ctx) => reputationLog(ctx.state)
+    .filter((entry) => entry.reason.includes('强制交付')).length },
+  { id: 'delayed_deliveries', label: '延期交付数', read: (ctx) => reputationLog(ctx.state)
+    .filter((entry) => entry.reason.includes('轻微延期') || entry.reason.includes('严重延期')).length },
+  { id: 'q_min_penalty_events', label: '质量未达 Q_min 次数', read: (ctx) => reputationLog(ctx.state)
+    .filter((entry) => entry.reason.includes('质量未达 Q_min')).length },
+  { id: 'reputation_events_by_reason', label: '声望事件原因分布', read: (ctx) =>
+    tally(reputationLog(ctx.state).map((entry) => entry.reason)) },
   { id: 'series_count', label: '系列数', read: (ctx) => ctx.state.archive.series.length },
   { id: 'series_inherited_works', label: '继承生效作品数', read: (ctx) => ctx.state.archive.works.filter(inherited).length },
   { id: 'series_factor_spread', label: '系列系数偏离幅度', read: (ctx) => spread(ctx.state.archive.works.map((work) => (work.channel_breakdown[0]?.series_factor ?? 1000) - 1000)) },
@@ -89,6 +107,10 @@ function tally(values) {
 function spread(values) {
   if (values.length === 0) return 0
   return Math.max(...values) - Math.min(...values)
+}
+
+function reputationLog(state) {
+  return state.company?.reputation_log ?? []
 }
 
 // series_factor 是交付时冻结的可选字段，缺省视为 1000‰ 中性
@@ -210,11 +232,33 @@ export const M7_ROUTES = deepFreeze([
   }
 ])
 
+// #60 的 M7 声望落点目标：只在 520 周正式运行时判定，不参与 12 周预演。
+// 依据 issue #60 核心任务 3「普通玩家 520 周落点 T6、经验玩家冲刺 T7、1M 保持长期巅峰标杆」。
+// 全部为运行前登记，标 M7_TEMP；正式运行开始后不得修改。
+export const M7_REPUTATION_TARGETS = deepFreeze({
+  'quality_single/single': {
+    final_reputation_tier: { min: 7, max: 7, basis: '熟练玩家高质量单线冲刺 T7（≥300,000）', status: 'M7_TEMP' },
+    peak_reputation: { min: 300000, max: 1000000, basis: 'T7 起点到 1M 长期巅峰标杆，1M 不是硬上限', status: 'M7_TEMP' }
+  },
+  'multi_project/asset_light_dual': {
+    final_reputation_tier: { min: 6, max: 7, basis: '多开靠交付量累计，普通落点 T6、优秀可冲 T7', status: 'M7_TEMP' },
+    peak_reputation: { min: 60000, max: 1000000, basis: 'T6 起点到 1M 长期巅峰标杆，1M 不是硬上限', status: 'M7_TEMP' }
+  },
+  'multi_project/in_house_triple': {
+    final_reputation_tier: { min: 6, max: 7, basis: '全社内三开靠交付量累计，普通落点 T6、优秀可冲 T7', status: 'M7_TEMP' },
+    peak_reputation: { min: 60000, max: 1000000, basis: 'T6 起点到 1M 长期巅峰标杆，1M 不是硬上限', status: 'M7_TEMP' }
+  },
+  'steady_normal/steady': {
+    final_reputation_tier: { min: 6, max: 6, basis: '普通玩家保守经营 520 周落点 T6（60,000–299,999）', status: 'M7_TEMP' },
+    peak_reputation: { min: 60000, max: 299999, basis: '普通路径不应越级到 T7；越级即为过快跃迁的待校准证据', status: 'M7_TEMP' }
+  }
+})
+
 // §7.3 要求同时报告的额外观测项（不构成区间断言）
 export const M7_EXTRA_OBSERVATIONS = deepFreeze([
   'salaried_staff_peak', 'temp_staff_hires', 'event_resolutions', 'offer_skipped_by_cash_gate',
   'ip_offers_seen', 'series_offer_matches', 'facility_upgrades', 'supervisor_hires', 'start_rejections',
-  'temp_rejections', 'temp_skipped_by_cash_gate'
+  'temp_rejections', 'temp_skipped_by_cash_gate', 'reputation_events_by_reason'
 ])
 
 // 每条路线的可用命令 = #8 §6.1 七条 + 任何路线都必需的开工/交付 + 该路线声明的补齐命令。
@@ -513,6 +557,8 @@ export function newScenarioContext(seed) {
     supervisor_hires: 0,
     need_supervisor: false,
     aborted_projects: 0,
+    initial_reputation: 0,
+    reputation_events_by_reason: {},
     commands_used: new Set(),
     snapshots: []
   }
@@ -552,11 +598,13 @@ export function runScenario({ call, route_id, variant_id, seed, weeks = M7_STOP_
   let state = traced('initialize', { seed }).state
   ctx.opening_funds = state.finance.opening_funds
   ctx.min_cash = state.finance.balance
+  ctx.initial_reputation = state.company.reputation
   const snapshot = (kind) => {
     ctx.snapshots.push({
       kind, week: state.company.week, cash: state.finance.balance,
       works: state.works.length, archive: state.archive.works.length,
       facility: state.company.facility_expansion_level,
+      reputation: state.company.reputation, reputation_tier: reputationTier(state.company.reputation),
       hash: observed('hash_state', { state }).hash
     })
   }
@@ -594,6 +642,7 @@ export function runScenario({ call, route_id, variant_id, seed, weeks = M7_STOP_
     }
   }
   snapshot('terminal')
+  ctx.reputation_events_by_reason = tally(reputationLog(state).map((entry) => entry.reason))
   const validation = observed('validate_state', { state })
   return {
     route, variant, ctx, state,
@@ -617,5 +666,17 @@ export function evaluateExpectations({ variant, metrics }) {
     if (typeof actual !== 'number') return { id, verdict: 'not_numeric', registered: range, actual }
     const verdict = actual >= range.min && actual <= range.max ? 'pass' : 'fail'
     return { id, verdict, registered: range, actual }
+  })
+}
+
+// #60 声望落点只在 520 周正式运行判定；与通用断言相同的缺指标行为，不做猜测。
+export function evaluateReputationTargets({ route_id, variant_id, metrics }) {
+  const targets = M7_REPUTATION_TARGETS[`${route_id}/${variant_id}`]
+  if (!targets) throw new Error(`unknown reputation target ${route_id}/${variant_id}`)
+  return Object.entries(targets).map(([id, range]) => {
+    if (!(id in metrics)) return { id, verdict: 'missing_metric', registered: range, actual: null }
+    const actual = metrics[id]
+    if (typeof actual !== 'number') return { id, verdict: 'not_numeric', registered: range, actual }
+    return { id, verdict: actual >= range.min && actual <= range.max ? 'pass' : 'fail', registered: range, actual }
   })
 }

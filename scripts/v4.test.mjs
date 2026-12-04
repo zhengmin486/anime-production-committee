@@ -2366,7 +2366,8 @@ test('M2 交付：门槛未达拒绝；达标后结算、归档、清归属、�
   assert.equal(delivered.state.archive.works.length, 1)
   assert.equal(delivered.state.works.length, 0)
   assert.equal(delivered.state.staff.find((s) => s.id === 'staff_dir').assignment_work_id, null)
-  assert.equal(delivered.state.company.reputation, 102)
+  // DEC-REP-001 候选基准：B 级标准 TV +2,400（初始 100），见 #60 声望标定。
+  assert.equal(delivered.state.company.reputation, 2500)
   assert.equal(delivered.state.finance.balance, 184000000 + delivered.report.bd_revenue)
   const record = delivered.state.archive.works[0]
   assert.equal(record.id, 'work_01')

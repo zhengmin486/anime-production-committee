@@ -47,6 +47,8 @@ on:
       - "scripts/v4.test.mjs"
       - "scripts/production-calibration.test.mjs"
       - "scripts/economy-calibration.test.mjs"
+      - "scripts/reputation-calibration.test.mjs"
+      - "scripts/lib/reputation-oracle.mjs"
       - "content/opening/starting_team.json"
       - "scripts/audit-v4-contract.mjs"
       - "docs/fixtures/v4-contract-shape.json"
@@ -100,6 +102,8 @@ on:
       - "scripts/v4.test.mjs"
       - "scripts/production-calibration.test.mjs"
       - "scripts/economy-calibration.test.mjs"
+      - "scripts/reputation-calibration.test.mjs"
+      - "scripts/lib/reputation-oracle.mjs"
       - "content/opening/starting_team.json"
       - "scripts/audit-v4-contract.mjs"
       - "docs/fixtures/v4-contract-shape.json"
@@ -169,5 +173,5 @@ jobs:
         run: npm run test:v4
       - name: Audit v4 contract shape against the data dictionary
         run: node scripts/audit-v4-contract.mjs
-      - name: Run #63/#64 production and economy calibration oracles against the same WASM
-        run: node --test scripts/production-calibration.test.mjs scripts/economy-calibration.test.mjs
+      - name: Run #60/#63/#64 reputation, production and economy calibration oracles against the same WASM
+        run: node --test scripts/production-calibration.test.mjs scripts/economy-calibration.test.mjs scripts/reputation-calibration.test.mjs
