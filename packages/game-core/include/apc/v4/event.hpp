@@ -53,8 +53,8 @@ struct EscalationSpec {
 struct EventSpec {
     std::string id;
     std::string name;
-    // #123：内容层作用范围（project/company）。只用于内容校验与执行路由，
-    // 不进入 PendingEvent 持久化形状；work_id 仍是来源项目。
+    // 裁决三：内容层作用范围（project/company），决定 fatigue/morale 类效果落在
+    // 「本项目在册员工」还是「公司名册全员」；随 pending 快照冻结，见 model.hpp。
     std::string scope = "project";
     std::string category;    // personnel / quality / budget / schedule
     std::string polarity;    // negative / positive

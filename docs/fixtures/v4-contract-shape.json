@@ -1713,6 +1713,7 @@
     ],
     "state.events.pending[]": [
       "description",
+      "scope",
       "source_channel",
       "source_partner_id"
     ],
@@ -2791,7 +2792,8 @@
     "missing_new_required_fields": "reject",
     "silent_defaults_allowed": false,
     "compatible_optional_defaults": {
-      "state.company.facility_expansion_level": 0
+      "state.company.facility_expansion_level": 0,
+      "state.events.pending[].scope": "project"
     },
     "required_paths_source": "required_on_parse",
     "temporary_candidates_migration": "缺少 state.temporary_candidates 的旧存档，将 recruitment.pool 中 origin=temporary 或 employment=temporary 的候选迁入独立数组；新存档出现混放则拒绝",

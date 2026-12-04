@@ -457,15 +457,12 @@ test('四场景入口加载真实 v4 WASM，侧栏切换不推进周次且无资
 // 这里只按核心流程把中途事件查看并处理掉（真实按钮、真实命令），让剧本回到事件接入前的等价路径：
 // 不改规则、不改数值，也不改动第 6 周探班本身的断言。
 async function clearMidStoryEvents(page, drawer) {
+  let handled = 0
   for (let guard = 0; guard < 3; guard += 1) {
-    const view = drawer.getByRole('button', { name: '查看事件（核心）' })
-    if (await view.count() === 0) return
-    await view.click()
-    await drawer.getByRole('radio').first().check()
-    await drawer.getByRole('button', { name: '确认处理（核心）' }).click()
-    await page.waitForFunction(() => [...document.querySelectorAll('button')]
-      .some((button) => button.textContent === '推进本周' && !button.disabled))
+    if (!await drainPendingEvent(page, drawer)) return handled
+    handled += 1
   }
+  return handled
 }
 
 test('真实 v4 招聘、锁定承接、周推进与事件确认均提交核心状态', async () => {
@@ -519,7 +516,7 @@ test('真实 v4 招聘、锁定承接、周推进与事件确认均提交核心�
       if (await drainPendingEvent(page, drawer)) handled += 1
       await advance.click()
       await waitForPrototypeWeek(page, week)
-      if (week < 6) await clearMidStoryEvents(page, drawer)
+      if (week < 6) handled += await clearMidStoryEvents(page, drawer)
     }
     assert.ok(handled >= 1, '六周内应至少抽到并处理一条事件，否则本用例没有覆盖事件链')
     // 第 6 周推进自身可能又抽到一条新事件（抽取发生在周结算末尾），所以这里再走一遍通用路径：

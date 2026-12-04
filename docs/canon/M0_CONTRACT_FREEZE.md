@@ -583,6 +583,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - 委员会诉求事件可在 pending 快照中携带可选 `description`、`source_partner_id`、`source_channel`；三字段仅用于冻结展示正文与来源，不回查后续变化的内容目录。`source_partner_id` 与 `source_channel` 必须同时提供或同时缺省；若事件选项包含 `relationship` 效果，必须提供来源。带来源的事件必须归属委员会模式项目，且来源伙伴与渠道必须匹配该项目当前有效委员会成员；关系变化只作用于该来源伙伴。无来源的一般事件不得包含 `relationship` 效果。
 - 同一事件选项的 `cost` 与 `funds` 效果在同周产生多条流水时，账本条目 id 必须互不相同（INV-02）；事件强制支出以当前余额封顶，不得让现金转负。
 - 本条登记已实现语义：内容卡 `expires_weeks` 允许 0..8；非 0 卡必须为负面事件并带 `abandon`，运行时以该冻结快照作为默认消极/保守分支。触发周计入期限，`expires_week = triggered_week + expires_weeks - 1`；仅已查看事件在阶段 7 到期处理，自动支出按当前现金封顶，只移除目标 `(work_id,event_id)`。§14.11 的升级规则已由 DEC-EVENT-003 冻结：首次超时执行轻罚并升级一次，沿用原事件身份替换 pending，标记已升级，升级后期限固定2周；二次超时自动执行升级事件预设的强制处理/硬罚并移除 pending，不采用双倍处罚。内容字段与 PendingEvent 快照已按 #13/#53/#49 对齐并落地：`timeout_option_id` / `escalated` / `escalation` 三字段随 pending 持久化，旧存档缺字段按「无升级」处理；合法升级配置在加载期放行，非法配置整卡拒绝。运行时语义与对账见 `docs/canon/events/EVENT_ESCALATION.md`。
+- **裁决三（2026-12-04）· 事件作用范围随快照冻结**：内容卡 `scope`（`project` / `company`）不再是只参与校验的死字段，触发时写入 `PendingEvent`，处理、到期默认分支与升级后的强制处理一律按冻结值选人。`scope="project"` 只作用于该项目当前在册员工，**项目无人在册时效果零命中**，不再回落到「全体核心员工」；`scope="company"` 作用于公司名册全员（含未分配员工与在任临时员工）。存档形状保持向后兼容：`scope` 为可选键，`project` 不回写该键，旧存档缺键按 `project` 解码且哈希不变；出现该键时必须是 `project`/`company`，否则按非法输入拒绝，不用默认值洗白。`funds`、`relationship` 效果的现金封顶与来源伙伴约束口径不变。
 
 ### 14.13 Q3 招聘池与 Q4 定金锁定的字段契约（2026-11-25，依 #53 裁决）
 

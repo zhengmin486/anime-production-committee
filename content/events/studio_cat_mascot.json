@@ -55,5 +55,5 @@
       ]
     }
   ],
-  "content_note": "scope=company 目前只被 C++ 校验器接受，runtime.cpp apply_event_effects 仍按「本项目在册员工，无则回落全体 core」选目标，未读 card scope。因此本卡的实际结算范围与 project 事件一致，「作用于全体 core」属于待系统侧落地的语义，不视为已验收。"
+  "content_note": "裁决三（2026-12-04）后 scope=company 已真实生效：runtime 在触发时把卡片 scope 冻结进 pending 快照，apply_event_effects 按冻结值选人——company 作用于公司名册全员（含未分配员工与在任临时员工），project 仅作用该项目在册员工且无人时零命中，不再回落全体 core。本卡士气正收益因此覆盖全公司，属已实现语义；效果数值仍为 M7_TEMP 待 #64 标定。"
 }

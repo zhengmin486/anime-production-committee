@@ -19,6 +19,9 @@ on:
       - "scripts/check-market-cases.mjs"
       - "docs/fixtures/market_cases.json"
       - "scripts/v4.test.mjs"
+      - "scripts/production-calibration.test.mjs"
+      - "scripts/economy-calibration.test.mjs"
+      - "content/opening/starting_team.json"
       - "scripts/audit-v4-contract.mjs"
       - "docs/fixtures/v4-contract-shape.json"
       - "docs/fixtures/v4_finance_cases.json"
@@ -49,6 +52,9 @@ on:
       - "scripts/check-market-cases.mjs"
       - "docs/fixtures/market_cases.json"
       - "scripts/v4.test.mjs"
+      - "scripts/production-calibration.test.mjs"
+      - "scripts/economy-calibration.test.mjs"
+      - "content/opening/starting_team.json"
       - "scripts/audit-v4-contract.mjs"
       - "docs/fixtures/v4-contract-shape.json"
       - "docs/fixtures/v4_finance_cases.json"
@@ -140,3 +146,5 @@ jobs:
         run: npm run test:v4
       - name: Audit v4 contract shape against the data dictionary
         run: node scripts/audit-v4-contract.mjs
+      - name: Run #63/#64 production and economy calibration oracles against the same WASM
+        run: node --test scripts/production-calibration.test.mjs scripts/economy-calibration.test.mjs

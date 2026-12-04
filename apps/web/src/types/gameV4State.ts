@@ -336,6 +336,8 @@ export interface V4PendingEvent {
   work_id: string
   source_partner_id?: string | null
   source_channel?: string | null
+  // 裁决三：卡片作用范围随快照冻结；缺键等价于 project（旧存档形状不变）。
+  scope?: 'project' | 'company'
   triggered_week: number
   expires_week: number | null
   cooldown_weeks: number
@@ -649,7 +651,7 @@ const isV4EventEscalation = (value: unknown): value is V4EventEscalation => exac
 const isV4PendingEvent = (value: unknown): value is V4PendingEvent => {
   if (!exactFieldsWithOptional(value,
     ['event_id', 'name', 'work_id', 'triggered_week', 'expires_week', 'cooldown_weeks', 'once_per_project', 'viewed', 'options'],
-    ['timeout_option_id', 'escalated', 'escalation', 'description', 'source_partner_id', 'source_channel'])) return false
+    ['timeout_option_id', 'escalated', 'escalation', 'description', 'source_partner_id', 'source_channel', 'scope'])) return false
   if (!isText(value.event_id) || !isText(value.name) || !isText(value.work_id) || !integer(value.triggered_week)
     || !nullableInteger(value.expires_week) || !integer(value.cooldown_weeks) || typeof value.once_per_project !== 'boolean'
     || typeof value.viewed !== 'boolean' || !arrayOf(value.options, isV4EventOption) || value.options.length === 0) return false
@@ -657,6 +659,7 @@ const isV4PendingEvent = (value: unknown): value is V4PendingEvent => {
   if (value.description !== undefined && value.description !== null && typeof value.description !== 'string') return false
   if (value.source_partner_id !== undefined && value.source_partner_id !== null && typeof value.source_partner_id !== 'string') return false
   if (value.source_channel !== undefined && value.source_channel !== null && typeof value.source_channel !== 'string') return false
+  if (value.scope !== undefined && value.scope !== 'project' && value.scope !== 'company') return false
   if ((value.source_partner_id == null) !== (value.source_channel == null)) return false
   const hasRelationship = value.options.some((option) => option.effects.some((effect) => effect.target === 'relationship'))
   if (hasRelationship !== Boolean(value.source_partner_id)) return false
