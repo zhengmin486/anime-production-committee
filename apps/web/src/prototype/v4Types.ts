@@ -24,6 +24,8 @@ export interface V4WorkItem {
   deliver_at: number
   deps: string[]
   is_gate: boolean
+  /* 蓝图声明的可外包标记；旧档没有这个键时按不可外包处理，别把人骗进来。 */
+  outsourceable?: boolean
   quality: V4Quality
   contributors: string[]
 }
@@ -45,6 +47,20 @@ export interface V4WorkPlan {
   outsourcing: 'none' | 'gap_fill' | 'aggressive'
   overtime: boolean
   target: { kind: 'episode' | 'stage'; id: string } | null
+}
+
+/* 员工原创提案：核心 refresh_staff_proposal 的输出，字段与之一一对应。 */
+export interface V4StaffProposal {
+  id: string
+  card_id: string
+  name: string
+  source: string
+  scale: string
+  genre: string
+  logline: string
+  proposed_by: string
+  proposed_week: number
+  expires_week: number
 }
 
 export interface V4Offer {
@@ -175,6 +191,8 @@ export interface V4PendingEvent {
   event_id: string
   name: string
   work_id: string
+  /* 裁决三：只有公司级才落这个键，项目级保持旧存档形状，所以按可选读、缺省 project。 */
+  scope?: 'project' | 'company'
   triggered_week: number
   expires_week: number | null
   cooldown_weeks: number
@@ -282,13 +300,29 @@ export interface V4GameState {
   }
   staff: V4Staff[]
   temporary_candidates?: { staff: V4Staff; expires_week: number | null; origin: string }[]
-  recruitment: { pool: { staff: V4Staff; expires_week: number | null; origin: string }[]; pity: { since_sr: number; since_ssr: number }; last_scout_week: number | null }
+  recruitment: {
+    pool: { staff: V4Staff; expires_week: number | null; origin: string }[]
+    /* 人物卡内容候选：与常规池物理分开的独立供给源；旧档没有这个键。 */
+    content_candidates?: { staff: V4Staff; expires_week: number | null; origin: string }[]
+    pity: { since_sr: number; since_ssr: number }
+    last_scout_week: number | null
+  }
   works: V4Project[]
   suppliers: V4Supplier[]
   contracts: V4OutsourcingContract[]
   partners: V4Partner[]
   committees: V4Committee[]
-  market: { heat: Record<string, { level: string; changed_week: number }>; slots: V4Offer[]; custom_offer: V4Offer | null; proposal: V4Offer | null; refresh_week: number; [key: string]: unknown }
+  market: {
+    heat: Record<string, { level: string; changed_week: number }>
+    slots: V4Offer[]
+    custom_offer: V4Offer | null
+    /* 外部机构提案：合作方递来的，走 adopt_proposal / reject_proposal。 */
+    proposal: V4Offer | null
+    /* 员工原创提案：自家社员提的，走 review_staff_proposal；与上面那条是两回事。 */
+    staff_proposal: V4StaffProposal | null
+    refresh_week: number
+    [key: string]: unknown
+  }
   events: { pending: V4PendingEvent[]; last_event_week: number | null; per_work: Record<string, unknown> }
   finance: {
     opening_funds: number

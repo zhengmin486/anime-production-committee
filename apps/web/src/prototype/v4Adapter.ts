@@ -1,5 +1,5 @@
 import { EPISODE_STAGES, sumWork } from './model'
-import type { Ability, CompanyClosing, EpisodeStage, Facility, LedgerCategory, LedgerEntry, MarketOffer, Mode, PartnerRelationship, Project, ProjectWeekLine, PrototypeData, RiskSignal, StaffWeekLine, WeeklyReceipt, WorkItem, WorkRecord, WorkState } from './model'
+import type { Ability, CompanyClosing, EpisodeStage, Facility, LedgerCategory, LedgerEntry, MarketOffer, Mode, PartnerRelationship, Project, ProjectWeekLine, PrototypeData, RiskSignal, Role, Scale, StaffWeekLine, WeeklyReceipt, WorkItem, WorkRecord, WorkState } from './model'
 import type { V4GameState, V4LedgerEntry, V4OutsourcingContract, V4PendingEvent, V4Project, V4WeekReport, V4WorkItem, V4WorkPlan } from './v4Types'
 import { HORIZON_WEEKS } from './v4Types'
 import type { V4WeekPreview } from '../types/gameV4'
@@ -123,7 +123,8 @@ function adaptEvent(event: V4PendingEvent) {
   const effectText = (effect: { target: string; stage: string; value: number }) =>
     `${pick(eventEffectNames, effect.target, ui.unknown)}${effect.stage ? `（${pick(episodeStageShortNames, effect.stage, ui.unknown)}）` : ''} ${effect.value >= 0 ? '+' : ''}${effect.value}`
   return {
-    id: event.event_id, scope: 'project' as const, projectId: event.work_id, tier: 'normal' as const,
+    /* 作用范围由核心的快照键决定：缺失即项目级（与核心解码同一口径），不按事件名猜。 */
+    id: event.event_id, scope: event.scope === 'company' ? 'company' as const : 'project' as const, projectId: event.work_id, tier: 'normal' as const,
     title, description: fmt(narration.eventDescription, { week: event.triggered_week, count: event.options.length }),
     signals: event.options.map((option) => studioText(option.risk_hint)).filter(Boolean),
     options: event.options.map((option) => ({
@@ -318,7 +319,39 @@ export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [],
       specialty: Object.entries(candidate.staff.abilities).sort((a, b) => b[1] - a[1])[0][0] as Ability,
       signingFee: candidate.staff.signing_fee,
     })),
+    /* 人物卡候选：核心单独供的一批人，字段照搬，不并进常规池。 */
+    contentCandidates: (state.recruitment.content_candidates ?? []).map((candidate) => {
+      const best = Object.entries(candidate.staff.abilities).sort((a, b) => b[1] - a[1])[0]
+      return {
+        id: candidate.staff.id, name: candidate.staff.name,
+        role: candidate.staff.role as Role,
+        talentType: candidate.staff.talent_type,
+        specialty: (best?.[0] ?? 'planning') as Ability,
+        primary: best?.[1] ?? 0,
+        signingFee: candidate.staff.signing_fee,
+        expiresWeek: candidate.expires_week,
+      }
+    }),
+    staffProposal: adaptStaffProposal(state),
     facilityExpansion: expansionOf(state),
+  }
+}
+
+/* 员工原创提案：提案人名与职位从名册里查，查不到就照实写未知，不猜。 */
+function adaptStaffProposal(state: V4GameState): PrototypeData['staffProposal'] {
+  const proposal = state.market.staff_proposal
+  if (!proposal) return null
+  const proposer = state.staff.find((member) => member.id === proposal.proposed_by)
+  return {
+    id: proposal.id,
+    name: proposal.name,
+    scale: proposal.scale as Scale,
+    genre: proposal.genre,
+    logline: proposal.logline,
+    proposerId: proposal.proposed_by,
+    proposerName: proposer?.name ?? ui.unknown,
+    proposerRole: proposer ? (proposer.role as Role) : null,
+    expiresWeek: proposal.expires_week,
   }
 }
 

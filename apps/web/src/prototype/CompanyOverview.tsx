@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { abilityNames, amount, buttons, channelNames, employmentNames, fmt, heatNames, markNames, modeNames, notices, offerOriginNames, panels, pick, points, roleNames, scaleNames, shell, sourceNames, ui } from '../copy'
+import { abilityNames, amount, buttons, channelNames, employmentNames, fmt, heatNames, markNames, modeNames, notices, offerOriginNames, panels, pick, points, roleNames, scaleNames, shell, shortTalentNames, sourceNames, ui } from '../copy'
 import type { Facility, PrototypeData, RiskLevel, Staff } from './model'
 import type { MainScene } from './AssetScenes'
 import { Bar, Panel, RiskTag, Stat } from './bits'
@@ -25,10 +25,12 @@ export function CompanyOverview({ data, state, busy, execute, onOpen, onOpenProf
   focus: CompanyFocus
   onNavigate: (scene: MainScene) => void
 }) {
-  const { company, projects, staff, allocations, marketOffers, relationships, temporaryCandidates, facilityExpansion } = data
+  const { company, projects, staff, allocations, marketOffers, relationships, temporaryCandidates, contentCandidates, facilityExpansion } = data
   const [confirmDismiss, setConfirmDismiss] = useState(false)
   const [tempTargets, setTempTargets] = useState<Record<string, string>>({})
   const coreStaffCount = state.staff.filter((person) => person.employment === 'core').length
+  /* 编制口径与核心 core_staff_capacity 同一张表：满了就不让点，不让玩家点了才吃报错。 */
+  const staffFull = coreStaffCount >= facilityExpansion.capacity
   const scoutBlocked = state.recruitment.last_scout_week === company.week ? panels.recruit.blocked.scouted : state.events.pending.length > 0 ? panels.recruit.blocked.events : null
   const allocationOf = (staffId: string) => allocations.find((item) => item.staffId === staffId)
   const titleOf = (projectId: string | null) => projectId ? projects.find((project) => project.id === projectId)?.title ?? data.history.find((work) => work.id === projectId)?.title ?? ui.unknown : panels.people.values.idle
@@ -147,15 +149,30 @@ export function CompanyOverview({ data, state, busy, execute, onOpen, onOpenProf
           aside={<button className="button secondary" disabled={busy || scoutBlocked !== null || state.company.status !== 'running'} onClick={() => execute(() => scoutV4(state))}>{busy ? ui.coreBusy : buttons.scout}</button>}
           note={panels.recruit.note}>
           <p className="proto-footnote">{scoutBlocked ? `${ui.unavailablePrefix}${scoutBlocked}。` : panels.recruit.feeHint}</p>
+          {staffFull && <p className="disabled-reason">{panels.recruit.staffFull}</p>}
           {state.recruitment.pool.length === 0 ? <p className="proto-inline-note">{panels.recruit.empty}</p> : <ul className="candidate-list">{state.recruitment.pool.map((candidate) => {
             const expired = candidate.expires_week !== null && company.week >= candidate.expires_week
             const bestAbility = Object.entries(candidate.staff.abilities).sort((a, b) => b[1] - a[1])[0]
             return <li key={candidate.staff.id}>
               <div><strong>{candidate.staff.name}</strong><span>{pick(roleNames, candidate.staff.role)} · {panels.recruit.mainAbility} {bestAbility ? pick(abilityNames, bestAbility[0]) : ui.unknown} {bestAbility?.[1] ?? 0}</span><small>{fmt(panels.recruit.signNote, { amount: amount(candidate.staff.signing_fee) })}{candidate.expires_week === null ? '' : ` · ${fmt(panels.recruit.expiresNote, { week: candidate.expires_week })}`}</small></div>
-              <button className="button secondary" disabled={busy || expired || state.company.status !== 'running'} onClick={() => execute(() => hireCoreV4(state, candidate.staff.id))}>{buttons.hireCore}</button>
+              <button className="button secondary" disabled={busy || expired || staffFull || state.company.status !== 'running'} onClick={() => execute(() => hireCoreV4(state, candidate.staff.id))}>{buttons.hireCore}</button>
               {expired && <span className="disabled-reason">{panels.recruit.expiredLabel}</span>}
             </li>
           })}</ul>}
+          <div className="temp-hire content-hire">
+            <h4 className="sub-heading">{panels.recruit.contentTitle}</h4>
+            <p className="proto-footnote">{panels.recruit.contentNote}</p>
+            {contentCandidates.length === 0
+              ? <p className="proto-inline-note">{panels.recruit.contentEmpty}</p>
+              : <ul className="candidate-list">{contentCandidates.map((candidate) => {
+                const expired = candidate.expiresWeek !== null && company.week >= candidate.expiresWeek
+                return <li key={candidate.id}>
+                  <div><strong>{candidate.name}</strong><span>{pick(roleNames, candidate.role)} · {pick(shortTalentNames, candidate.talentType, ui.unknown)} · {panels.recruit.mainAbility} {pick(abilityNames, candidate.specialty)} {candidate.primary}</span><small>{fmt(panels.recruit.signNote, { amount: amount(candidate.signingFee) })}{candidate.expiresWeek === null ? '' : ` · ${fmt(panels.recruit.expiresNote, { week: candidate.expiresWeek })}`}</small></div>
+                  <button className="button secondary" disabled={busy || expired || staffFull || state.company.status !== 'running'} onClick={() => execute(() => hireCoreV4(state, candidate.id))}>{buttons.hireCore}</button>
+                  {expired && <span className="disabled-reason">{panels.recruit.expiredLabel}</span>}
+                </li>
+              })}</ul>}
+          </div>
           <div className="temp-hire">
             <h4 className="sub-heading">{panels.recruit.tempTitle}</h4>
             <p className="proto-footnote">{panels.recruit.tempNote}</p>

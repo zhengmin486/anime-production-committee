@@ -6,6 +6,8 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PrototypeApp from './PrototypeApp'
+import { MarketOffers } from './MarketBusiness'
+import { adaptV4State } from './v4Adapter'
 import { clearGuideSeen } from './guideSeen'
 import { loadGameV4 } from '../services/gameV4'
 import { rejectReason, studioText } from '../copy'
@@ -42,6 +44,7 @@ vi.mock('../services/gameV4', async (importOriginal) => {
     hireTemporaryV4: (state: V4GameState, workId: string, candidateId: string) => invoke('hire_temporary', { state, work_id: workId, candidate_id: candidateId }),
     packageEpisodeV4: (state: V4GameState, workId: string, episodeId: string, supplierId: string) => invoke('package_episode', { state, work_id: workId, episode_id: episodeId, supplier_id: supplierId }),
     upgradeFacilityExpansionV4: (state: V4GameState) => invoke('upgrade_facility_expansion', { state }),
+    reviewStaffProposalV4: (state: V4GameState, action: 'adopt' | 'modify' | 'reject', overrides: { scale?: string; style?: string } = {}) => invoke('review_staff_proposal', { state, action, ...overrides }),
     /* 存档要过核心校验：这里也走同一份内存核心，别让真 WASM 加载器在测试里拦路。 */
     validateStateV4: async (state: unknown) => {
       const response = JSON.parse(core.validate_state(JSON.stringify({ state })))
@@ -73,6 +76,23 @@ const closeDrawer = async (user: User, drawer?: HTMLElement) => {
   const target = drawer ?? screen.getByRole('dialog')
   /* 各类卡片的关闭名不同（详情 / 菜单 / 助理），这里只认「关掉」这一动作。 */
   await user.click(within(target).getByRole('button', { name: /^关掉/ }))
+}
+
+/* 全员派进唯一在制作品：不派人的话核心不会产出，外包永远等不到上游过线。 */
+async function assignEveryone(user: User) {
+  const drawer = await openWorkspace(user, '公司')
+  const names = within(drawer).getAllByRole('button', { name: /看这个人/ })
+    .map((button) => (button.getAttribute('aria-label') ?? '').replace('看这个人 ', ''))
+    .filter(Boolean)
+  for (const name of names) {
+    await user.click(within(drawer).getByRole('button', { name: `看这个人 ${name}` }))
+    const select = within(drawer).getByRole<HTMLSelectElement>('combobox', { name: `${name} 这周在` })
+    const option = Array.from(select.options).find((entry) => entry.value)
+    if (!option) continue
+    await user.selectOptions(select, option.value)
+    await waitFor(() => expect(select).toHaveValue(option.value))
+  }
+  await closeDrawer(user, drawer)
 }
 
 async function renderApp() {
@@ -280,28 +300,33 @@ describe('v4 四工作区接入', () => {
     await waitFor(() => expect(within(drawer).queryByRole('button', { name: `看这个人 ${hiredName}` })).not.toBeInTheDocument())
   })
 
-  it('作品资源视图签约外包后读取核心合同与预付流水', async () => {
+  it('外包候选先过上游门槛：开局全卡在上游就写明原因并禁用', async () => {
     const user = userEvent.setup()
     await renderApp()
     await startFirstProject(user)
     const drawer = await openWorkspace(user, '作品', '单集六阶段')
-    const itemSelect = within(drawer).getByRole<HTMLSelectElement>('combobox', { name: '哪件活' })
+    /* 首作的活都要等前面几步到交付门槛，核心会回 DEPENDENCY_UNMET；界面提前说清，不列假候选。 */
+    expect(within(drawer).getByRole('button', { name: '下单并占住档期' })).toBeDisabled()
+    expect(within(drawer).getByText(/等上游到交付门槛才接得出去/)).toBeVisible()
+  })
+
+  it('上游过线后外包下单进合同与预付流水', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    await startFirstProject(user)
+    /* 全员派进这部片，推到第 6 周彩指定这一层解锁，才有能整件外注的活。 */
+    await assignEveryone(user)
+    await advanceWeeks(user, 6)
+    const drawer = await openWorkspace(user, '作品', '单集六阶段')
     const supplierSelect = within(drawer).getByRole<HTMLSelectElement>('combobox', { name: '供应商' })
-    const supplierOptions = Array.from(supplierSelect.options)
-    const supplierId = supplierOptions.find((option) => option.value)?.value
-    if (!supplierId) {
-      expect(within(drawer).getByRole('button', { name: '下单并占住档期' })).toBeDisabled()
-      expect(within(drawer).getByText(/对口的供应商还没开放/)).toBeVisible()
-      return
-    }
-    await user.selectOptions(supplierSelect, supplierId)
-    const selectedItem = itemSelect.value
+    const supplierId = Array.from(supplierSelect.options).find((option) => option.value)?.value
+    expect(supplierId).toBeTruthy()
+    await user.selectOptions(supplierSelect, supplierId!)
     const beforeCash = screen.getByRole('button', { name: '看公司现金' }).textContent
     await user.click(within(drawer).getByRole('button', { name: '下单并占住档期' }))
     await waitFor(() => expect(within(drawer).getAllByRole('row').some((row) => row.textContent?.includes(supplierSelect.selectedOptions[0].textContent?.split(' · ')[0]))).toBe(true))
-    expect(selectedItem).not.toBe('')
     expect(screen.getByRole('button', { name: '看公司现金' })).not.toHaveTextContent(beforeCash!)
-  })
+  }, 25_000)
 
   it('周推进由核心原子结算并生成真实周报', async () => {
     const user = userEvent.setup()
@@ -373,6 +398,18 @@ describe('v4 四工作区接入', () => {
     await user.click(within(drawer).getByRole('button', { name: '借调进组' }))
     await waitFor(() => expect(within(drawer).getAllByRole('button', { name: /看这个人/ })).toHaveLength(before + 1))
     expect(screen.getByRole('button', { name: '看公司现金' })).not.toHaveTextContent(cashBefore!)
+  })
+
+  it('人物卡候选单独成组，开局编制已满时按核心口径禁用签约', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    const drawer = await openWorkspace(user, '公司')
+    const group = within(drawer).getByRole('heading', { name: '人物卡候选' }).closest('.content-hire') as HTMLElement
+    /* 核心开局就供两名人物卡候选，与猎头池分开列，名字照实显示。 */
+    expect(within(group).getByText('泽野鸿志')).toBeVisible()
+    /* Lv.0 编制 4 人、开局已有 4 名核心：核心会回 CAPACITY_EXCEEDED，界面提前禁用。 */
+    expect(within(group).getAllByRole('button', { name: '签下他' })[0]).toBeDisabled()
+    expect(within(drawer).getByText('正式社员编制满了，先扩建场地才签得下')).toBeVisible()
   })
 
   it('整话打包在没人能整包接下时写明原因并禁用', async () => {
@@ -536,5 +573,61 @@ describe('v4 四工作区接入', () => {
       expect(source).toMatch(/<svg[^>]+width="1280" height="1120" viewBox="0 0 1280 1120"/)
       expect(source).toMatch(/<image width="1280" height="1120"/)
     }
+  })
+})
+
+describe('员工原创提案', () => {
+  /* 提案由核心按周抽取，声望门槛 120；这里不手造字段，走真核心推到它自己冒出来。 */
+  const buildProposalState = async () => {
+    const core = await loadGameV4()
+    const call = (method: string, input: unknown) =>
+      JSON.parse((core as unknown as Record<string, (text: string) => string>)[method](JSON.stringify(input)))
+    let state = call('initialize_game', { seed: 20261127 }).state as V4GameState
+    state = call('start_work', { state, offer_id: state.market.slots[0].id, mode: 'contract' }).state
+    for (let week = 0; week < 6 && !state.market.staff_proposal; week += 1) {
+      state.company.reputation = 130
+      let next = call('advance_week', { state })
+      if (next.error) {
+        /* 现场有事时核心会挡住推进：先查看并把第一条选项了结，再推。 */
+        const event = state.events.pending[0]
+        if (!event) throw new Error(next.error.message)
+        const viewed = call('view_event', { state, work_id: event.work_id, event_id: event.event_id })
+        state = (viewed.state ?? state) as V4GameState
+        state = call('resolve_event', {
+          state, work_id: event.work_id, event_id: event.event_id, option_id: event.options[0].id,
+        }).state
+        next = call('advance_week', { state })
+      }
+      if (next.error) throw new Error(next.error.message)
+      state = next.state as V4GameState
+      state.company.reputation = 130
+    }
+    return state
+  }
+
+  it('提案卡写明提案人、规模与到期，采纳前说清只转成草稿', async () => {
+    const state = await buildProposalState()
+    const proposal = state.market.staff_proposal
+    expect(proposal).not.toBeNull()
+    const proposer = state.staff.find((member) => member.id === proposal?.proposed_by)
+    render(<MarketOffers data={adaptV4State(state)} state={state} selectedId="" onSelect={vi.fn()} busy={false} execute={async () => true} onOpenDetail={vi.fn()} />)
+    const card = screen.getByRole('region', { name: proposal!.name })
+    expect(within(card).getByText(proposal!.logline)).toBeVisible()
+    expect(within(card).getByText(new RegExp(proposer!.name))).toBeVisible()
+    expect(within(card).getByText(`第 ${proposal!.expires_week} 周前有效`)).toBeVisible()
+    /* 默认沿用提案原定规模，所以按钮是「采纳成草稿」而不是改规模那一档。 */
+    expect(within(card).getByRole('button', { name: '采纳成草稿' })).toBeEnabled()
+  })
+
+  it('草稿槽被占时不给采纳，并写明原因', async () => {
+    const state = await buildProposalState()
+    const proposal = state.market.staff_proposal
+    state.market.custom_offer = { ...state.market.slots[0], id: 'draft_busy', name: '手上这份还没立项' }
+    render(<MarketOffers data={adaptV4State(state)} state={state} selectedId="" onSelect={vi.fn()} busy={false} execute={async () => true} onOpenDetail={vi.fn()} />)
+    const card = screen.getByRole('region', { name: proposal!.name })
+    expect(within(card).getByRole('button', { name: '采纳成草稿' })).toBeDisabled()
+    expect(within(card).getByText('草稿槽被占着，先处理手上那份')).toBeVisible()
+    /* 婉拒不受草稿槽影响，仍然可点。 */
+    expect(within(card).getByRole('button', { name: '婉拒这份提案' })).toBeEnabled()
   })
 })
