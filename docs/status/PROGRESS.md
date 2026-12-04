@@ -495,6 +495,13 @@ superseded_by: []
 - 其余四个旧分支只做核对：`feat/issue-182-stage-mapping` 与当前 main 的六阶段映射逐项一致（仅两处命名差异）；`feat/project-content-cards` 被 #235 裁决取代；`feat/m5-staff-growth` 已由 PR #249 完整合入；`feat/random-systems-20261130` 的机制与现行生产/市场/机会模型存在耦合，暂缓保留，结论见 #252。
 - 验证：`npm run typecheck` 通过；`loadRetry` 5/5；线上检查脚本经本地静态站点实测（直连与代理两入口均通过）。WASM 相关本地用例仍受无 Emscripten 限制，由 CI 覆盖。
 
+## Issue #54 成长体系前置修正与默契规则核对（2026-12-05）
+
+- C-4 收口：`kernel.cpp` 的共用 `kSecondaryExperiencePermille` 拆为 `kSecondaryAbilityExperiencePermille`（工作项辅能力次要经验）与 `kCoordinationExperiencePermille`（主责带有效协力的统筹经验），初值同为 280‰ 且各自标记 `[M7_TEMP]`；Runtime 两个调用点分别走 `experience_for_secondary()` / `experience_for_coordination()`，参数清单 §4 同步。
+- 潜力随机子坐标拆开：主能力由 `sub(9)` 改 `sub(11)%31+10`，非主能力由 `sub(9)` 改 `sub(12)%41`，避免两路分布共用坐标且与第 7 维能力抽样重叠；招聘 Oracle 与参数清单同步，新增定向用例。
+- C-5（老搭档默契）：按 DECISION_LOG §老搭档效应核对，现实现取本周全体 assigned、无 A/S 评级过滤、非逐对去重；权威规则要求只查监督/脚本主责/作画主责三人且逐对不重复叠加。因改为逐对会改变玩家可观察的磨合减免幅度，按四类授权第 4 类登记为需 zm 裁决项，不擅自改写规则。
+- 验证：原生 162/162、招聘 Oracle 23/23、`check:docs` 通过；未跑 520 周模拟，WASM 对拍由 CI 覆盖。证据见 `docs/evidence/ISSUE54_GROWTH_SYSTEM_CLOSEOUT_2026-12-05.md`。
+
 ## Issue #58 随机基础设施收口与存档复现证据（2026-12-05）
 
 - `event.cpp` 的本地 `fnv1a()` 第二实现删除，两处事件 purpose 派生统一走 `kernel::hash_text()`；算法逐行相同，行为不变，避免任一改动造成事件流漂移。

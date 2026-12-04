@@ -54,8 +54,10 @@ bool is_supervisor_role(const std::string& role);
 
 // ---- 员工成长 ----
 int experience_for_participation(bool primary);
-// 主责带有效协力或监督履职时额外结算 coordination：按主责经验的一定倍率。
+// 工作项辅能力的次要经验（与统筹经验分开标定）。
 int experience_for_secondary();
+// 主责带有效协力时额外结算的 coordination 经验（与辅能力经验分开标定）。
+int experience_for_coordination();
 struct GrowthResult {
     std::array<int, kAbilityCount> experience_gain{};
     std::array<int, kAbilityCount> ability_gain{};
