@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Sensitivity checks for in-house capacity, outsourcing prices, channel count and penalties."""
+"""HISTORICAL / NON-V4: sensitivity sweep over the legacy economic_simulator.py.
+
+This is not the V4 runtime and its outputs must not be used to claim V4 balance.
+V4 authority: packages/game-core/src/v4/runtime.cpp, scripts/lib/economy-oracle.mjs,
+scripts/economy-calibration.test.mjs. See scripts/README.md.
+"""
 import csv, json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))

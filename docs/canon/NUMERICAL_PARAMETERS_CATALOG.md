@@ -344,7 +344,7 @@ superseded_by: []
 | 临时员工签约费 | 周薪 × 2 | 元 | `runtime.cpp:1030` 附近 | 即时入账 |
 | 工资分桶 | 核心进 `salary`、临时进 `temporary`；分配到项目的按 `assignment_work_id` 归项目账 | — | `runtime.cpp:6548-6556` | DEC-ECON-001 |
 
-**内容侧分歧（登记，不擅改）：** `content/opening/starting_team.json` 用四名员工卡（225,000/224,000/224,000/207,000 = **880,000 元/周**）作为开局名册，与 M0 冻结的 786,000 元/周并存；`validate-content-assets.mjs` 只复核该文件自身现金流与 `kernel.cpp` 三张表一致，**从不与运行时名册对账**。本批已把该文件里"周薪等常量全部来自 Runtime 现值"的假声明改成显式分歧标注，并补了一条断言防止假声明回归；把哪一套扶正属 #7/#8 开局名册归属，待负责人裁决。
+**内容侧分歧（2026-12-04 收口）：** `content/opening/starting_team.json` 用四名员工卡（225,000/224,000/224,000/207,000 = **880,000 元/周**）作为开局名册，与 M0 冻结的 786,000 元/周并存；`validate-content-assets.mjs` 只复核该文件自身现金流与 `kernel.cpp` 三张表一致，**从不与运行时名册对账**。当前经济基线以 V4 Runtime / M0 的 786,000 元/周为准；内容卡 880,000 元/周保留为 #7/#8 开局名册的 `[M7_TEMP]` 候选，不得表述为 Runtime 现值或当前现金流结论，也不在本议题内改数。该文件原有的“全部来自 Runtime 现值”假声明已改为显式分歧标注，并有断言防回归。
 
 **决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
@@ -362,7 +362,7 @@ superseded_by: []
 - 自主原创草稿开发费及扣费时点。
 - 制作费收入与实际制作成本的差额、制作毛利及亏损幅度。
 
-**已确认成本分类**：项目直接制作成本包括核心员工分摊周薪、临时员工签约费及周薪、供应商外包费用、加班溢价；电视服务等项目级商业/档期费用另列；闲置员工工资、公司固定租金和维护费属于公司级成本。
+**已确认成本分类**：项目直接制作成本包括核心员工分摊周薪、临时员工签约费及周薪、供应商外包费用、加班溢价，以及有成员在制项目的周制作消耗（含加班/打磨附加）；电视服务等项目级商业/档期费用另列；闲置员工工资、公司固定租金和维护费属于公司级成本。2026-12-04 的 DEC-ECON-001 补充同时确认：定金是公司级预付款，接单时抵扣投资额，不进入项目直接成本、不重复计支出。
 
 **决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
@@ -376,11 +376,15 @@ superseded_by: []
 | 专项打磨附加 | 本周该项目制作费 × **300‰** | 元/周 | `runtime.cpp:79/6496` `[M7_TEMP]` |
 | Lv.0 周固定支出锚点 | 786,000 + 200,000 + 60,000 = **1,046,000** | 元/周 | 开局四人单项目在制 |
 | 设施扩建费 Lv.0→1→… | 0 / 24,000,000 / 48,000,000 / 85,000,000 / 135,000,000 / 210,000,000 / 0 | 元（一次性） | `kernel.cpp:1105`；Lv.1 由首部作品正常直接交付免费发放 |
-| 延播费 | 250,000 元一次 + 4 周，仅委员会模式 | 元 | `runtime.cpp:7765-7766` |
+| 延播费 `request_extension::kExtensionFee/kExtensionWeeks` | 250,000 元一次 + 4 周，仅委员会模式；记 `production`/`detail_type=extension`/`work_id=项目` | 元 | `runtime.cpp:7765-7766` |
+| 电视服务费 `kTvServiceFeeTotal` | 600,000 元总额；玩家按投资比例实付 `600,000 × percent / 100`，仅委员会模式；记 `distribution`/`work_id=项目`；已有电视台委员会成员时免费 | 元（一次性） | `runtime.cpp:112/8259-8270`；DEC-COMM-002 |
+| 固定前置商业成本 `fixed_prelaunch_cost` | 缺省 = 制作费 × 10%（企划可显式覆盖）；结算时按可支付额记 `distribution`，超出记 `*_waived` | 元 | `runtime.cpp:186-187`；DEC-COMM-008、DEC-FINANCE-002 |
 | 强制交付扣罚 | 制作费 × (1 − 门槛完成度) × **300‰** ＋ 质量违约（每低 1 分 20‰，封顶 300‰） | 元 | `runtime.cpp:4335/4768-4775` |
 | 中止（承制、已完成 >50%） | 退款 = 制作费 × 剩余比例；≤50% 时改罚 150‰ | 元 | `runtime.cpp:4860-4866` |
 
-**#64 的登记项（第 1、3 条已修复，第 2 条保留登记）：**
+**归因边界（2026-12-04 收口）：** 上表周制作费、加班附加、打磨附加均记 `category=production`、`work_id=项目`，进入项目成本聚合与 `finance_summary`；定金同样借 `production` 类目，但 `work_id=null`，只作公司级预付款，接单时抵扣投资额，不进入项目直接成本、不重复计支出。因此 `report.funds.costs.production`（只含项目周制作消耗等）与账本 `category=production` 的全量之和仍是两个口径，按 D-13 登记，不得相互冒充。
+
+**#64 的登记项（第 1、3 条已修复，第 2 条按 D-13 保留登记）：**
 
 1. ~~**打磨是阶段 2 预检的第六项刚性支出，却没有回执桶。**~~ **已修复（#170，2026-12-04）**：`report.funds.costs` 由五桶补为六桶，新增 `polish`，与阶段 2 预检共用同一份 `compute_rigid_weekly_costs`；DATA_DICTIONARY §3.6 同步改为六桶之和，回归用例改为断言两者恒等。
 2. **定金借用 `production` 类目且不带项目归属。** `lock_offer` 记 `w{week}.production.{offer_id}.deposit`、category=`production`、`work_id=null`，于是回执的 `costs.production`（只含周制作费）与账本 `category=production` 之和不同口径。体系核对已把完整 category 对账边界登记为 D-13，本批不重复开项。
@@ -480,7 +484,7 @@ superseded_by: []
 | 热度档 `heat_factor` | boom 1200 / high 1100 / mid 1000 / low 900（`runtime.cpp:4296-4305`） | ‰ | 未标 |
 | 市场热度刷新 | **无实现且当前不可达**：`market.heat` 仅在初始化写入（`runtime.cpp:4086-4089`，`changed_week` 恒 0），键集 `sf/drama/family/romance` 与企划题材 `kOfferGenres`（`action/fantasy/scifi/daily/idol/sports`）无交集 → `heat_factor()` 对随机企划恒返回 1000‰ | — | M0 声明的 `"market/heat"` 坐标落空，见体系核对 C-17 |
 | 应急外包 `kOutsourceModeEmergency` | 速度 135‰、价格 140‰ | ‰ | 未标；`supplier.test.mjs:75` 断言的是 40% 加价 |
-| 整集打包 | 单价 1200‰、供应商周产能门槛 40 点、覆盖率阈值 700‰ | ‰ / 点 | 仅 700‰ 已登记为 `[M7_TEMP]`，前两项未登记 |
+| 整集打包 `kPackagePricePermille/kPackageMinCapacity/kPackageCoverageThresholdPermille` | 单价 1200‰、供应商周产能门槛 40 点、覆盖率阈值 700‰ | ‰ / 点 | `runtime.cpp:1317-1319`；700‰ 为 `[M7_TEMP]`，单价与门槛仍为 `[PLACEHOLDER]` |
 | 不可外包比例 ±5% 微扰 | **无实现** | — | DEC-MARKET-003 唯一未接入轴，DECISION_LOG 已点名移交 #59 |
 
 **决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)。
@@ -545,6 +549,15 @@ superseded_by: []
 - 企划会议室等设施对原创筹备消耗的降低幅度。
 
 **已确认：** 草稿创建与正式开工分两级准入；创建草稿不检查全部投资资金；正式开工时检查全部应付款。草稿开发费金额和扣费时点仍待标定。
+
+**当前实现值登记（2026-12-04，全部 `[PLACEHOLDER]`）：** 下列常量已在运行时集中配置，但此前只在正文写“待标定”。`draft_budget/draft_weeks` 是草稿生成时的合同预算与工期，不是草稿开发费；草稿开发费当前记 `development_fee=0`。
+
+| 参数 | 实现值 | 单位 | 生效位置 |
+|---|---|---|---|
+| `kDraftMinReputation` | 120 | 声望点 | 原创草稿创建、员工原创提案采纳 |
+| 草稿合同预算 `draft_budget(scale)` | ova 600,000 / short 900,000 / tv 1,200,000 / movie 3,000,000（movie 当前无已注册蓝图，实际不可达） | 元 | `runtime.cpp:115-120` |
+| 草稿工期 `draft_weeks(scale)` | ova 12 / short 20 / tv 26 / movie 32（movie 实际不可达） | 周 | `runtime.cpp:121-127` |
+| 草稿开发费 `development_fee` | 0（未冻结，也未扣费） | 元 | `runtime.cpp:1605/7571` |
 
 **决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[PRODUCT.md](../archive/legacy/PRODUCT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 
@@ -723,6 +736,8 @@ superseded_by: []
 - 项目电视服务费用按玩家投资比例承担的金额计算。
 
 **已确认：** 有委员会对应成员时渠道手续费 0%；无对应成员时按公司声望或该类渠道历史成功合作次数取较高档位：声望≥100 或合作≥1 次为普通代理（45%），声望≥190 或合作≥3 次为优质代理（40%），声望≥350 或合作≥5 次为核心代理（35%）。两项条件均不满足时渠道关闭、收入为 0；合作次数按渠道类型独立累计。电视倍率 100/115/125/130 已冻结。
+
+**当前实现值登记（2026-12-04，`[PLACEHOLDER]`）：** 电视服务总额 `kTvServiceFeeTotal=600,000` 元；玩家按投资比例实付 `600,000 × percent / 100`，其余视为委员会共同出资，结算不重复扣款。购买后倍率 1300‰；已有电视台委员会成员时默认强力播出 1250‰ 且免费；外部代理普通播出 1150‰。流水记 `category=distribution`、`work_id=项目`（`runtime.cpp:112/8259-8270`，DEC-COMM-002）。
 
 **决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[委员会商业审计](../reviews/COMMITTEE_BUSINESS_AUDIT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 

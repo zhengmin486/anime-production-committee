@@ -185,6 +185,33 @@ test('#64 定金、合同款、投资额分开记账：承制不抵扣、委员�
     '抵扣过的定金不得出现退款流水')
 })
 
+test('#64 C-13 定金留在公司级、周制作费按项目归因，二者不重复进项目成本', () => {
+  const { state, workId, offer } = openingProject({ cell: 'ova_large', mode: 'contract' })
+  const deposit = state.finance.entries.find((entry) => /\.deposit$/.test(entry.id))
+  assert.ok(deposit, '锁单必须留下定金流水')
+  assert.equal(deposit.category, 'production')
+  assert.equal(deposit.work_id ?? null, null, '定金是公司级预付款，不属于任何项目直接成本')
+  assert.equal(deposit.counterparty, offer.id, '定金的 Offer 归因走 counterparty=offer_id，不伪造 work_id')
+  const week = state.company.week
+  const advanced = ok('advance_week', { state: clearPendingEvents(state) })
+  const cursor = advanced.state
+  const weekly = cursor.finance.entries.find((entry) => entry.id === `w${week}.production.${workId}`)
+  assert.ok(weekly, '有成员在制的项目必须产生周制作费流水')
+  assert.equal(weekly.amount, -E.weeklyProductionCost(currentWork(cursor, workId).plan.intensity))
+  assert.equal(weekly.work_id, workId, '周制作费必须归入项目直接成本')
+  const projectProduction = cursor.finance.entries
+    .filter((entry) => entry.work_id === workId && entry.category === 'production')
+    .reduce((sum, entry) => sum - entry.amount, 0)
+  assert.equal(projectProduction, Math.abs(weekly.amount), '项目 production 只含周制作费及附加，不含定金')
+  const companyProduction = cursor.finance.entries
+    .filter((entry) => (entry.work_id ?? null) === null && entry.category === 'production')
+    .reduce((sum, entry) => sum - entry.amount, 0)
+  assert.equal(companyProduction, Math.abs(deposit.amount), '定金只记一次且留在公司级')
+  assert.equal(advanced.report.funds.costs.production, Math.abs(weekly.amount),
+    '回执 production 桶只含项目周制作消耗，不含定金（D-13 口径边界）')
+  assert.equal(cursor.finance.balance, financeLedgerBalance(cursor), 'INV-16 余额恒等式必须成立')
+})
+
 test('#64 破产预检原子性：刚性支出不足时整周不扣款、不推进、直接终局', () => {
   const { state, workId } = openingProject()
   // 先清掉 pending（事件处理本身会动现金），再把余额削到刚好差 1 元付不起本周刚性支出。
@@ -327,4 +354,28 @@ test('#64 内容侧开局配置的现金流不再自称来自 Runtime 现值', (
   assert.deepEqual(costs, [...E.WEEKLY_OPERATIONS_COST_BY_LEVEL], 'Oracle 的运营维护表必须与 kernel.cpp 同表同序')
   const capacities = kernel.match(/constexpr int capacities\[\] = \{([^}]*)\}/)
   assert.deepEqual(capacities[1].split(',').map((v) => Number(v.trim())), [...E.CORE_STAFF_CAPACITY_BY_LEVEL])
+})
+
+test('#61 公司编制三张表在 kernel、Oracle、前端类型层逐值一致（防第二权威源漂移）', () => {
+  // 前端 gameV4State.ts 复制了编制/扩建费/维护费三张表。它不是新权威源：
+  // 本用例只做一致性守卫，任何一侧改数都必须三处同改，否则先在这里失败。
+  const kernel = readFileSync('packages/game-core/src/v4/kernel.cpp', 'utf8')
+  const kernelArray = (name) => {
+    const match = kernel.match(new RegExp(`constexpr (?:int|int64_t) ${name}\\[\\] = \\{([^}]*)\\}`))
+    assert.ok(match, `kernel.cpp 缺少 ${name}`)
+    return match[1].split(',').map((value) => Number(value.trim()))
+  }
+  assert.deepEqual(kernelArray('capacities'), [...E.CORE_STAFF_CAPACITY_BY_LEVEL])
+  assert.deepEqual(kernelArray('costs'), [...E.FACILITY_UPGRADE_COST_BY_LEVEL])
+  assert.deepEqual(kernelArray('maintenance'), [...E.WEEKLY_OPERATIONS_COST_BY_LEVEL])
+
+  const ts = readFileSync('apps/web/src/types/gameV4State.ts', 'utf8')
+  const tsArray = (name) => {
+    const match = ts.match(new RegExp(`export const ${name} = \\[([^\\]]*)\\]`))
+    assert.ok(match, `gameV4State.ts 缺少 ${name}`)
+    return match[1].split(',').map((value) => Number(value.trim()))
+  }
+  assert.deepEqual(tsArray('V4_FACILITY_EXPANSION_CAPACITIES'), [...E.CORE_STAFF_CAPACITY_BY_LEVEL])
+  assert.deepEqual(tsArray('V4_FACILITY_EXPANSION_UPGRADE_COSTS'), [...E.FACILITY_UPGRADE_COST_BY_LEVEL])
+  assert.deepEqual(tsArray('V4_FACILITY_EXPANSION_MAINTENANCE'), [...E.WEEKLY_OPERATIONS_COST_BY_LEVEL])
 })

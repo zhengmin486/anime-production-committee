@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-"""Reproducible 520-week Monte Carlo model with stage-gated workload progression."""
+"""HISTORICAL / NON-V4: legacy 520-week Monte Carlo experiment, not the V4 runtime.
+
+Kept only as a historical sensitivity experiment. Its defaults (50M initial cash,
+50k/week salary, 6,000-point TV workload, five-stage table) predate and do not
+match the frozen V4 model. Do not use its output to claim V4 economic balance.
+
+V4 authority: packages/game-core/src/v4/runtime.cpp,
+scripts/lib/economy-oracle.mjs, scripts/economy-calibration.test.mjs.
+See docs/canon/TESTING_AND_CI_POLICY.md and scripts/README.md.
+"""
 from __future__ import annotations
 import argparse, csv, json, math, random, statistics
 from dataclasses import dataclass, asdict

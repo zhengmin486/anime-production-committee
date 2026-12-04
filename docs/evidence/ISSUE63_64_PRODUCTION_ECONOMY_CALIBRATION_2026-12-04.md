@@ -195,6 +195,12 @@ node --test scripts/economy-calibration.test.mjs      # 9 条（含 §7 新增 1
   回归用例由「登记待裁决」改为正向断言：结算周余额归零且非负、实付+豁免=名义扣罚、
   项目归档移出在制、下一周按 §14.7 破产终局而非重复 `INSUFFICIENT_FUNDS`；另补一条
   可达门槛项目在到期周自动交付时同样封顶的用例。
-- **② 定金类目**：仍按 D-13 保留登记，本批不动。
-- 复验（本批）：`npm run test:v4` **375/375**；`production-calibration` 10/10；
-  `economy-calibration` 9/9。
+- **② 定金类目**：已由 #61/#64 2026-12-04 收口批次写入 DEC-ECON-001 补充：
+  定金保留 `production`/`work_id=null`/`counterparty=offer_id`，作为公司级预付款接单抵扣，
+  不重复进项目成本；`report.funds.costs.production` 与账本全量 `production` 仍按 D-13 登记为两个口径。
+  `economy-calibration.test.mjs` 增加正向用例，详见
+  [议题 #61/#64 收口记录](ISSUE61_64_ECON_COMPANY_CLOSEOUT_2026-12-04.md)。
+- 开局名册口径同批写入参数目录 §9.1：Runtime/M0 786,000 元/周为当前基线，
+  内容卡 880,000 元/周保留为 #7/#8 的 `[M7_TEMP]` 候选。
+- 复验（本批之后）：`npm run test:v4` **380/380**；`economy-calibration` 11/11；
+  `test:calibration` 32/32。早先快照的 375/375、9/9 保留为当时记录。
