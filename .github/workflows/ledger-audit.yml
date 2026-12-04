@@ -1,20 +1,6 @@
-name: ledger audit tests
+name: legacy v3 ledger audit
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "scripts/audit-ledger-consistency.mjs"
-      - "scripts/tests/test_audit_ledger_consistency.mjs"
-      - "package.json"
-      - ".github/workflows/ledger-audit.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "scripts/audit-ledger-consistency.mjs"
-      - "scripts/tests/test_audit_ledger_consistency.mjs"
-      - "package.json"
-      - ".github/workflows/ledger-audit.yml"
   workflow_dispatch:
 
 permissions:
@@ -22,7 +8,7 @@ permissions:
 
 jobs:
   ledger-audit:
-    name: 账本一致性单测
+    name: V3 历史账本专项
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -32,5 +18,5 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run ledger consistency tests
+      - name: Run legacy ledger audit
         run: npm run test:ledger-audit

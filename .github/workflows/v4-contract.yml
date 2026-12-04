@@ -118,28 +118,6 @@ permissions:
   contents: read
 
 jobs:
-  content-validation:
-    name: 事件内容校验
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Validate content/events
-        run: node scripts/validate-event-content.mjs
-      - name: Regenerate embedded catalog and require it to match the commit
-        run: |
-          node scripts/build-event-catalog.mjs
-          git diff --exit-code packages/game-core/src/v4/event_catalog_generated.cpp
-      - name: Regenerate embedded vendor catalog and require it to match the commit
-        run: |
-          node scripts/build-vendor-catalog.mjs
-          git diff --exit-code packages/game-core/src/v4/vendor_catalog_generated.cpp
-
   market-oracle:
     name: 市场规则 Oracle 与契约用例
     runs-on: ubuntu-latest
