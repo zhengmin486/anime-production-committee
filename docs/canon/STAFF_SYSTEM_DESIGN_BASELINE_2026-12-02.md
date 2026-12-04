@@ -14,6 +14,7 @@ superseded_by: []
 > **状态：负责人已确认的目标玩法规则；本文件与 DECISION_LOG.md、M0 契约修订共同生效。**
 > **实现状态：** 七维能力、职业/监督规则、员工成长与周反馈已接入当前 Runtime、TS 类型及前端；WorkItem 的主能力/`secondary_ability`/`polish_work_done`/`polish_weeks` 已进入 Schema、蓝图、INV-31 与存档校验，但主辅产能质量、专项打磨收益仍按对应专项议题继续推进。具体以源码与回归为准。
 > **2026-12-03 补充：** PR #200 已合并，主辅能力有效值计算、主辅成长候选接入与周末撤回消费已进入 Runtime；经验算法仍按 DEC-STAFF-013 暂不冻结，当前沿用 Runtime 实现。主辅产能/质量倍率、打磨收益和监督质量协作机制仍需专项验收。
+> **2026-12-04 补充（#55/#63）：** 工作项主责职业映射已按蓝图 `item.key` 接入（能力维兜底，不新增持久字段），`allocate()` 据此标记主责并在同条件下优先主责职业；主责/协力经验与统筹经验改按该标记归属。打磨与事件正修正已统一受工作项 Q_cap/Q_ext_cap 约束，Archive 六维固定 0–100，全片终评仍保留 105。证据见 [收口记录](../evidence/ISSUE63_55_QUALITY_PROFESSION_CLOSEOUT_2026-12-04.md)。
 > 关联议题：[#171 员工系统重构](https://github.com/zhengmin486/anime-production-committee/issues/171)；前序讨论：[成长讨论归档](../archive/reviews/STAFF_GROWTH_DESIGN_DISCUSSION_2026-12-02.md)、[长期价值与招聘讨论归档](../archive/reviews/STAFF_LONG_TERM_VALUE_AND_RECRUITMENT_DESIGN_DISCUSSION_2026-12-02.md)。
 > 现实制作依据：东映动画[制作工程与职种说明](https://recruit.toei-anim.co.jp/recruit_grad/production/)、JAniCA[制作工作流资料](https://www.bunka.go.jp/seisaku/bunkashingikai/kondankaito/media_art/pdf/2_doc04-1.pdf)、日本中小企业厅[动画制作业界结构与交易](https://www.chusho.meti.go.jp/keiei/torihiki/2013/130426animehonnbun.pdf)、万代南梦宫影像制作[制作进行工作说明](https://www.bnfw.co.jp/recruit/jobs/making/)。
 

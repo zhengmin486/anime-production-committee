@@ -74,6 +74,7 @@ struct ItemAssignment {
     std::string ability;         // 该工作项驱动能力
     int points = 0;              // 本周投入该工作项的点数（已受工序周产能上限约束）
     bool polish = false;         // 设计基线 §10.3：本职做完后的专项打磨投入，不占 work_done
+    bool primary = false;        // 设计基线 §3：该员工职业是否为本工作项主责职业
 };
 
 struct ItemCandidate {
@@ -88,6 +89,8 @@ struct ItemCandidate {
 };
 
 bool is_unlocked(const Project& work, const WorkItem& item);
+// 设计基线 §3：工作项主责职业表。职业按 role 归一化后比对，不新增持久化字段。
+bool is_lead_profession(const std::string& role, const WorkItem& item);
 std::vector<ItemCandidate> order_candidates(const Project& work);
 // team_permille：团队级系数（监督换项目的团队磨合），默认 1000 表示无惩罚。
 std::vector<ItemAssignment> allocate(const Project& work, const std::vector<const Staff*>& staff, int team_permille = 1000);
@@ -119,10 +122,12 @@ struct PolishResult {
 // 把一次打磨投入记账到工作项：先补基准线（不倒退、不越过），补齐后的下一周起才产生基准线拔高。
 // points 必须已由 allocate 受周产能与工作项每周打磨上限约束；非完成态工作项直接返回空结果。
 // advance_week=false 用于同一周内的后续打磨者：只累加工时与收益，不推进递减周次。
+// supervisor_milli：监督 S 值（千分之一分）；0 表示无监督。修复只补到"当前质量"（含监督修型）与基准线的差额。
 PolishResult apply_polish(WorkItem& item, const Staff& staff, int points, int eligibility_permille,
-                          bool advance_week = true);
+                          bool advance_week = true, std::int64_t supervisor_milli = 0);
 // 只读预估：在副本上跑同一套公式，供 preview_next_week 展示"本周打磨能补回/拔高多少"，不写状态。
-PolishResult preview_polish(const WorkItem& item, const Staff& staff, int points, int eligibility_permille);
+PolishResult preview_polish(const WorkItem& item, const Staff& staff, int points, int eligibility_permille,
+                            std::int64_t supervisor_milli = 0);
 
 // 打磨后的工作项质量（千分之一分）= item_quality_milli + 修复 + 拔高，受工序上限与全片 105 约束。
 int polished_item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli);
@@ -166,10 +171,11 @@ int apply_outsourced_quality(WorkItem& item, int supplier_quality, int points, s
                              const std::string& stage_key, const std::string& contract_id,
                              const std::array<int, kDimensionCount>& caps);
 
-void adjust_quality(Project& work, const std::string& stage_key, int delta);
+void adjust_quality(Project& work, const std::string& stage_key, int delta, std::int64_t supervisor_milli = 0);
 int add_work_points(Project& work, const std::string& stage_key, int points);
 void adjust_staff_condition(Staff& staff, int fatigue_delta, int morale_delta);
-bool apply_project_effect(Project& work, const std::string& target, const std::string& stage_key, int value);
+bool apply_project_effect(Project& work, const std::string& target, const std::string& stage_key, int value,
+                          std::int64_t supervisor_milli = 0);
 bool apply_staff_effect(Staff& staff, const std::string& target, int value);
 
 // ---- 磨合 ----
@@ -222,6 +228,8 @@ int effective_ability_centi(const Staff& staff, const std::string& primary, cons
 // 工作项最终质量 Q_item（千分之一分），按 DEC-STAFF-008 的四段修型：
 // Q_base（贡献加权）→ Q_sup（监督修型）→ Q_cap（主责上限）→ Q_ext_cap（协力木桶）取最小。
 int item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli);
+// 工作项质量上限（千分之一分）：Q_cap 与 Q_ext_cap 取小；事件/特效加质量时不得越过该上限。
+int item_quality_ceiling_milli(const WorkItem& item, std::int64_t supervisor_milli);
 
 // ---- 设施扩建与费用 ----
 int core_staff_capacity(int facility_expansion_level);
