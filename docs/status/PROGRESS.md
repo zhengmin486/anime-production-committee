@@ -494,3 +494,10 @@ superseded_by: []
 - 从旧分支 `fix/live-v4-loader-retry-20261201` 提取载入容错：新增 `apps/web/src/services/loadRetry.ts`（暂态下载失败重试、确定性失败不重试、错误原因分级），接入 `gameV4.ts` 与 `gameCoreV4.ts`；启动失败界面补「重新载入」入口。旧分支的临时预热与旧页面断言不再保留。
 - 其余四个旧分支只做核对：`feat/issue-182-stage-mapping` 与当前 main 的六阶段映射逐项一致（仅两处命名差异）；`feat/project-content-cards` 被 #235 裁决取代；`feat/m5-staff-growth` 已由 PR #249 完整合入；`feat/random-systems-20261130` 的机制与现行生产/市场/机会模型存在耦合，暂缓保留，结论见 #252。
 - 验证：`npm run typecheck` 通过；`loadRetry` 5/5；线上检查脚本经本地静态站点实测（直连与代理两入口均通过）。WASM 相关本地用例仍受无 Emscripten 限制，由 CI 覆盖。
+
+## Issue #58 随机基础设施收口与存档复现证据（2026-12-05）
+
+- `event.cpp` 的本地 `fnv1a()` 第二实现删除，两处事件 purpose 派生统一走 `kernel::hash_text()`；算法逐行相同，行为不变，避免任一改动造成事件流漂移。
+- `saveGameV4.wasm.test.ts` 新增真实写盘→读档→继续推进 3 周专项：seed 7 开局承制、3 名员工归属、加班计划、IndexedDB 写读、真实核心推进；断言读档后与连续运行状态及 `hash_state` 逐字段一致，且疲劳确实发生变化（覆盖加班/疲劳链）。
+- 不扩大实现：工作量随机波动仍不列为 M7 前置阻塞；C-17 题材热度归 #59；特殊商业机会 `trigger_permille` 无 Runtime 消费者不算已生效参数；分布形状未定义不凭直觉补造；520 周脚本仍为 L3 专项。
+- 验证：原生 162/162、`apps/web` typecheck 通过；WASM 用例由 CI 覆盖；未跑 520 周模拟。证据见 `docs/evidence/ISSUE58_RANDOM_INFRA_CLOSEOUT_2026-12-05.md`。
