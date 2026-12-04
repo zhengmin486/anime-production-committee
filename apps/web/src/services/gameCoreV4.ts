@@ -10,9 +10,11 @@ export const V4_CORE_METHODS = [
   'start_work',
   'set_work_plan',
   'assign_staff',
+  'assign_dispatch',
   'hire_core',
   'hire_temporary',
   'sign_outsourcing',
+  'package_episode',
   'scout',
   'dismiss_staff',
   'deliver_work',
@@ -28,6 +30,7 @@ export const V4_CORE_METHODS = [
   'lock_offer',
   'upgrade_facility_expansion',
   'hash_state',
+  'preview_week',
 ] as const
 
 export type V4CoreMethod = typeof V4_CORE_METHODS[number]

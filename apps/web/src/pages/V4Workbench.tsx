@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useGameStoreV4 } from '../stores/gameStoreV4'
-import { commercialRecordsV4 } from '../services/gameV4'
+import { commercialRecordsV4, previewWeekV4 } from '../services/gameV4'
 import { companyReputationProfile, type V4CommercialRecords, type V4CompanyResult, type V4CooperationMode, type V4TeamMember, type V4WorkRecord } from '../types/gameV4'
-import { V4_ABILITIES, V4_FACILITY_EXPANSION_CAPACITIES, V4_FACILITY_EXPANSION_MAX_LEVEL, V4_FACILITY_EXPANSION_MAINTENANCE, V4_FACILITY_EXPANSION_UPGRADE_COSTS, facilityExpansionLevel, type V4GameState, type V4JsonObject, type V4Project, type V4Staff, type V4WeekReport, type V4WorkItem } from '../types/gameV4State'
-import { abilityNames, bench, channelNames, committeeStatusNames, companyEndingNames, companyStatusNames, deliveryOutcomeNames, effortNames, endReasonNames, evalModelStatusNames, evaluationLabels, eventCardOf, eventCategoryNames, eventNames, eventPolarityNames, eventTierNames, experience, fmt, genreNames, heatLevelNames, ledgerNames, modeNames, money, offerOriginNames, outsourceModeNames, outsourcePolicyNames, pick, priorityNames, professionFitCounts, rejectReason, roleNames, scaleNames, signedMoney, sourceNames, studioText, styleNames, talentNames, thousandRate, workItemNames, workProgressStatusNames } from '../copy'
+import { V4_ABILITIES, V4_STAGES, V4_FACILITY_EXPANSION_CAPACITIES, V4_FACILITY_EXPANSION_MAX_LEVEL, V4_FACILITY_EXPANSION_MAINTENANCE, V4_FACILITY_EXPANSION_UPGRADE_COSTS, facilityExpansionLevel, type V4GameState, type V4JsonObject, type V4Project, type V4Staff, type V4WeekReport, type V4WorkItem } from '../types/gameV4State'
+import type { V4WeekPreview } from '../types/weekPreview'
+import { abilityNames, bench, channelNames, committeeStatusNames, companyEndingNames, companyStatusNames, deliveryOutcomeNames, effortNames, endReasonNames, evalModelStatusNames, evaluationLabels, eventCardOf, eventCategoryNames, eventNames, eventPolarityNames, eventTierNames, experience, fmt, genreNames, heatLevelNames, ledgerNames, modeNames, money, offerOriginNames, outsourceModeNames, outsourcePolicyNames, pick, priorityNames, professionFitCounts, rejectReason, roleNames, scaleNames, signedMoney, shortTalentNames, sourceNames, studioText, styleNames, talentNames, thousandRate, workItemNames, workProgressStatusNames } from '../copy'
 import './V4Workbench.css'
 
 const number = (value: unknown) => Number(value ?? 0)
@@ -37,6 +38,51 @@ function progressOf(work: V4Project) {
   const done = items.reduce((sum, item) => sum + item.work_done, 0)
   return { total, done, percent: total ? Math.floor(done * 100 / total) : 0 }
 }
+
+function WeekPreviewPanel({ preview, workNames, staffNames }: {
+  preview: V4WeekPreview | null
+  workNames: Record<string, string>
+  staffNames: Record<string, string>
+}) {
+  if (!preview) return null
+  return <section className="v4-week-preview" aria-label={bench.preview.title}>
+    <div className="v4-subheading"><h3>{bench.preview.title}</h3><span>{bench.preview.badge}</span></div>
+    <p className="v4-fineprint">{bench.preview.hint}</p>
+    <div className="v4-preview-summary">
+      <span>{fmt(bench.preview.rigid, { value: money(preview.finance.rigid_total) })}</span>
+      <span>{fmt(bench.preview.balanceAfter, { value: money(preview.finance.balance_after) })}</span>
+      <span className={preview.finance.affordable ? '' : 'v4-error'}>{preview.finance.affordable
+        ? bench.preview.affordable
+        : fmt(bench.preview.shortfall, { value: money(preview.finance.gap) })}</span>
+      <span className={preview.qualification.ok ? '' : 'v4-error'}>{preview.qualification.ok
+        ? bench.preview.qualificationOk
+        : fmt(bench.preview.qualificationIssue, { count: preview.qualification.issues.length })}</span>
+    </div>
+    {preview.projects.length > 0 && <div className="v4-preview-projects">{preview.projects.map((project) => {
+      const eta = project.eta_week_best !== null && project.eta_week_worst !== null
+        ? fmt(bench.preview.eta, { best: project.eta_week_best, worst: project.eta_week_worst })
+        : bench.preview.noEstimate
+      const margin = project.deadline_margin_weeks === null ? ''
+        : project.deadline_margin_weeks >= 0
+          ? fmt(bench.preview.marginSafe, { weeks: project.deadline_margin_weeks })
+          : fmt(bench.preview.marginLate, { weeks: -project.deadline_margin_weeks })
+      return <article className="v4-preview-project" key={project.work_id}>
+        <header><strong>{workNames[project.work_id] ?? project.work_id}</strong><span>{eta}</span></header>
+        <p>{fmt(bench.preview.output, { base: project.base_weekly_points, low: project.effective_weekly_points_low, high: project.effective_weekly_points_high })}</p>
+        <p>{fmt(bench.preview.quality, { primary: project.quality_hint.in_house_points, external: project.quality_hint.external_points, ratio: project.quality_hint.external_ratio_permille })}</p>
+        <p>{margin}{project.handover_loss_points > 0 ? ` · ${fmt(bench.preview.handover, { points: project.handover_loss_points })}` : ''}</p>
+      </article>
+    })}</div>}
+    <details className="v4-preview-staff"><summary>{bench.preview.staffDetails}</summary>
+      {preview.staff.map((member) => <p key={member.staff_id}><strong>{staffNames[member.staff_id] ?? member.staff_id}</strong>
+        {fmt(bench.preview.staffFit, { primary: member.primary_items, support: member.support_items, handover: member.handover_items })}
+        {' · '}{fmt(bench.preview.staffFatigue, { now: member.fatigue_now, low: member.fatigue_after_min, high: member.fatigue_after_max })}
+        {member.resting ? ` · ${fmt(bench.preview.staffResting, { week: member.rest_until_week })}` : member.rest_triggered ? ` · ${bench.preview.staffRestNext}` : ''}</p>)}
+    </details>
+    <p className="v4-fineprint">{bench.preview.notModeledTitle}：{preview.not_modeled.map((item) => item.label).join('；')}</p>
+  </section>
+}
+
 export default function V4Workbench() {
   const store = useGameStoreV4()
   const { game, lastReport, busy, error, notice, rulesWarning, saveConflict } = store
@@ -48,6 +94,7 @@ export default function V4Workbench() {
   const [selectedWorkId, setSelectedWorkId] = useState<string | null>(null)
   const [confirmClose, setConfirmClose] = useState(false)
   const [confirmLoad, setConfirmLoad] = useState(false)
+  const [weekPreview, setWeekPreview] = useState<V4WeekPreview | null>(null)
 
   const selectedOffer = game?.market.slots.find((offer) => offer.id === selectedOfferId) ?? null
   const selectedWork = game?.works.find((work) => work.id === selectedWorkId) ?? game?.works[0] ?? null
@@ -62,6 +109,19 @@ export default function V4Workbench() {
     setMode(selectedOffer.allowed_modes[0])
     setPartners(candidatePartners.slice(0, 2))
   }, [selectedOfferId])
+  useEffect(() => {
+    if (!game) {
+      setWeekPreview(null)
+      return
+    }
+    let active = true
+    void previewWeekV4(game).then((result) => {
+      if (active) setWeekPreview(result)
+    }).catch(() => {
+      if (active) setWeekPreview(null)
+    })
+    return () => { active = false }
+  }, [game])
 
   const ledgerTotal = game?.finance.entries.reduce((sum, entry) => sum + entry.amount, 0) ?? 0
   const reconciled = game ? game.finance.opening_funds + ledgerTotal === game.finance.balance : false
@@ -118,6 +178,8 @@ export default function V4Workbench() {
     used: game.contracts.filter((contract) => contract.status === 'active' && contract.supplier_id === supplier.id)
       .reduce((sum, contract) => sum + number(contract.weekly_cap), 0),
   }))
+  const previewWorkNames = Object.fromEntries(game.works.map((work) => [work.id, work.offer.name]))
+  const previewStaffNames = Object.fromEntries(game.staff.map((member) => [member.id, member.name]))
 
   return <main className="v4-shell">
     <header className="v4-masthead v4-running-head">
@@ -141,6 +203,8 @@ export default function V4Workbench() {
       </div></div>
       <div className="v4-week-control"><button className="v4-button v4-primary" data-testid="advance-week" disabled={busy || game.company.status !== 'running' || unviewedEvents > 0} onClick={() => store.command('advance_week')}>{bench.dash.advance} <span aria-hidden="true">→</span></button><small>{unviewedEvents ? bench.dash.advanceBlocked : game.events.pending.length ? bench.dash.advancePending : bench.dash.advanceHint}</small></div>
     </section>
+
+    <WeekPreviewPanel preview={weekPreview} workNames={previewWorkNames} staffNames={previewStaffNames} />
 
     <nav className="v4-tabs" aria-label={bench.tabs.aria}>
       {([['market', bench.tabs.market], ['production', bench.tabs.production], ['staff', bench.tabs.staff], ['committee', bench.tabs.committee], ['ledger', bench.tabs.ledger]] as const).map(([id, tabLabel]) =>
@@ -366,9 +430,26 @@ function StaffGrowthPanel({ game, lastReport, busy, run }: { game: V4GameState; 
   const reports = new Map(lastReport?.staff.map((entry) => [entry.staff_id, entry]) ?? [])
   const changedCount = lastReport?.staff.filter((entry) => Object.keys(entry.growth.experience_gain).length > 0
     || Object.keys(entry.growth.ability_gain).length > 0 || entry.growth.potential_revealed.length > 0).length ?? 0
+  const activeDispatch = game.staff.filter((member) => member.dispatch_until_week === game.company.week + 1)
   return <section className="v4-section" aria-labelledby="staff-growth-title">
     <div className="v4-section-title"><div><p className="v4-index">{bench.growth.index}</p><h2 id="staff-growth-title">{bench.growth.title}</h2></div><p>{bench.growth.note}</p></div>
     <FacilityExpansionPanel game={game} busy={busy} run={run} />
+    <div className="v4-dispatch-panel"><h3>{bench.growth.dispatchTitle}</h3><p>{bench.growth.dispatchNote}</p>
+      <div className="v4-dispatch-grid">{game.staff.map((member) => {
+        const resting = member.rest_until_week > 0 && member.rest_until_week >= game.company.week
+        const dispatching = member.dispatch_until_week === game.company.week + 1
+        const blocked = busy || resting || member.employment === 'temporary'
+        return <label key={member.id}><span>{member.name}{dispatching ? ` · ${fmt(bench.growth.dispatchState, { ability: pick(abilityNames, member.dispatch_ability, member.dispatch_ability) })}` : ''}</span>
+          <select aria-label={fmt(bench.growth.dispatchSelect, { name: member.name })} value={dispatching ? member.dispatch_ability : ''} disabled={blocked}
+            onChange={(event) => run('assign_dispatch', { staff_id: member.id, ability: event.target.value })}>
+            <option value="">{bench.growth.dispatchNone}</option>
+            {V4_ABILITIES.map((ability) => <option value={ability} key={ability}>{fmt(bench.growth.dispatchOption, { ability: pick(abilityNames, ability) })}</option>)}
+          </select>
+          {blocked && !busy && <small className="v4-fineprint">{bench.growth.dispatchDisabled}</small>}
+        </label>
+      })}</div>
+      {activeDispatch.length > 0 && <p className="v4-fineprint">{fmt(bench.growth.dispatchSummary, { count: activeDispatch.length })}</p>}
+    </div>
     <div className="v4-growth-receipt" role="status" aria-live="polite">
       <strong>{lastReport ? fmt(bench.growth.receipt, { week: String(lastReport.week).padStart(3, '0') }) : bench.growth.receiptNone}</strong>
       <span>{lastReport ? ` · ${changedCount > 0 ? fmt(bench.growth.changed, { count: changedCount }) : bench.growth.unchanged}` : bench.growth.receiptHint}</span>
@@ -524,8 +605,9 @@ function ProjectPanel({ game, work, busy, run }: { game: V4GameState; work: V4Pr
     <div className="v4-plan-grid"><label>{bench.project.planIntensity}<select value={work.plan.intensity} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ intensity: event.target.value })}>{(['low', 'standard', 'high'] as const).map((value) => <option value={value} key={value}>{pick(effortNames, value)}</option>)}</select></label><label>{bench.project.planFocus}<select value={work.plan.focus} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ focus: event.target.value })}>{(['quality', 'schedule', 'cost'] as const).map((value) => <option value={value} key={value}>{pick(priorityNames, value)}</option>)}</select></label><label>{bench.project.planOutsource}<select value={work.plan.outsourcing} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ outsourcing: event.target.value })}>{(['none', 'gap_fill', 'aggressive'] as const).map((value) => <option value={value} key={value}>{pick(outsourcePolicyNames, value)}</option>)}</select></label><label className="v4-check"><input type="checkbox" checked={work.plan.overtime} disabled={busy || work.status !== 'producing'} onChange={(event) => changePlan({ overtime: event.target.checked })} />{bench.project.planOvertime}</label></div>
     <div className="v4-project-columns"><section aria-labelledby={`staff-${work.id}`}><div className="v4-subheading"><h4 id={`staff-${work.id}`}>{bench.project.staffSection}</h4><span>{bench.project.staffSectionHint}</span></div>{game.staff.map((member) => {
       const supervisor = work.supervisor_staff_id === member.id
+      const resting = member.rest_until_week > 0 && member.rest_until_week >= game.company.week
       const fit = professionFitCounts(itemsOf(work), member.role)
-      return <label className="v4-staff-row" key={member.id}><span><strong>{member.name}</strong><small>{fmt(bench.project.staffRow, { role: label(roleNames, member.role), fatigue: member.fatigue, salary: money(member.weekly_salary) })}</small><small>{fmt(bench.project.staffFit, fit)}</small></span><select aria-label={fmt(bench.project.staffAria, { name: member.name })} value={member.assignment_work_id ?? ''} disabled={busy || supervisor || work.status !== 'producing'} onChange={(event) => run('assign_staff', { staff_id: member.id, work_id: event.target.value || null })}><option value="">{bench.project.idleOption}</option>{game.works.filter((entry) => entry.status === 'producing').map((entry) => <option value={entry.id} key={entry.id}>{entry.offer.name}</option>)}</select>{supervisor && <small className="v4-fineprint">{bench.project.staffBlocked}</small>}</label>
+      return <label className="v4-staff-row" key={member.id}><span><strong>{member.name}</strong><small>{fmt(bench.project.staffRow, { role: label(roleNames, member.role), talent: label(shortTalentNames, member.talent_type), fatigue: member.fatigue, salary: money(member.weekly_salary) })}</small><small>{fmt(bench.project.staffFit, fit)}</small></span><select aria-label={fmt(bench.project.staffAria, { name: member.name })} value={member.assignment_work_id ?? ''} disabled={busy || supervisor || resting || work.status !== 'producing'} onChange={(event) => run('assign_staff', { staff_id: member.id, work_id: event.target.value || null })}><option value="">{bench.project.idleOption}</option>{game.works.filter((entry) => entry.status === 'producing').map((entry) => <option value={entry.id} key={entry.id}>{entry.offer.name}</option>)}</select>{resting && <small className="v4-fineprint">{fmt(bench.project.staffResting, { week: member.rest_until_week })}</small>}{supervisor && <small className="v4-fineprint">{bench.project.staffBlocked}</small>}</label>
     })}</section><section aria-labelledby={`items-${work.id}`}><div className="v4-subheading"><h4 id={`items-${work.id}`}>{bench.project.itemSection}</h4><span>{fmt(bench.project.gateCount, { done: gates.filter((item) => item.work_done * 1000 >= item.deliver_at * item.work_total).length, total: gates.length })}</span></div><div className="v4-item-list">{itemsOf(work).map((item) => <div key={item.id} className={item.is_gate ? 'is-gate' : ''}><span>{pick(workItemNames, item.key, bench.project.itemUnknown)}{item.is_gate ? bench.project.gateTag : ''}<small>{fmt(bench.project.itemMeta, { ability: pick(abilityNames, item.ability), rate: thousandRate(item.deliver_at) })}</small></span><strong>{item.work_done}/{item.work_total}</strong></div>)}</div></section></div>
     {work.status === 'producing' && <div className="v4-project-actions">
       <button className="v4-button v4-primary" disabled={busy || !ready || game.company.status !== 'running'} onClick={() => run('deliver_work', { work_id: work.id })}>{bench.project.deliver}<small>{ready ? bench.project.deliverReady : bench.project.deliverNotReady}</small></button>
@@ -569,6 +651,8 @@ function SupplierPanel({ game, work, busy, run }: { game: V4GameState; work: V4P
   const [supplierId, setSupplierId] = useState('')
   const [amount, setAmount] = useState(1)
   const [mode, setMode] = useState<'normal' | 'emergency'>('normal')
+  const [packageEpisodeId, setPackageEpisodeId] = useState('')
+  const [packageSupplierId, setPackageSupplierId] = useState('')
   const item = items.find((entry) => entry.id === itemId) ?? items[0]
   const suppliers = game.suppliers.filter((supplier) => number(supplier.unlocked_week) <= game.company.week)
   const matchingSuppliers = suppliers.filter((entry) => (entry.specialties as string[] ?? []).includes(item?.ability))
@@ -583,6 +667,24 @@ function SupplierPanel({ game, work, busy, run }: { game: V4GameState; work: V4P
   const room = item ? item.work_total - item.work_done - game.contracts.filter((contract) => contract.status === 'active' && contract.item_id === item.id).reduce((sum, contract) => sum + number(contract.work_total) - number(contract.work_done), 0) : 0
   const capacity = supplier ? number(supplier.capacity_per_week) - reserved : 0
   const fee = supplier && amount > 0 ? Math.floor(amount * number(supplier.price_per_unit) * (mode === 'emergency' ? 1.4 : 1)) : 0
+
+  // DEC-Q10-001：整集打包的前端只读预筛选，真正的原子预检在规则核心。
+  const packageEpisodes = useMemo(() => (work?.episodes ?? []).filter((episode) => episode.stages.some((stage) => {
+    const order = V4_STAGES.indexOf(stage.key)
+    return order >= 1 && order <= 4 && stage.items.some((item) => item.outsourceable && !item.is_gate && item.work_done < item.work_total)
+  })), [work])
+  const packageEpisode = packageEpisodes.find((episode) => episode.id === packageEpisodeId) ?? packageEpisodes[0]
+  const packageItems = useMemo(() => (packageEpisode?.stages ?? []).flatMap((stage) => {
+    const order = V4_STAGES.indexOf(stage.key)
+    return order >= 1 && order <= 4 ? stage.items.filter((item) => item.outsourceable && !item.is_gate && item.work_done < item.work_total) : []
+  }), [packageEpisode])
+  const packageAbilities = useMemo(() => new Set(packageItems.map((item) => item.ability)), [packageItems])
+  const packageSuppliers = suppliers.filter((entry) => number(entry.capacity_per_week) >= 40
+    && [...packageAbilities].every((ability) => (entry.specialties as string[] ?? []).includes(ability)))
+  const packageSupplier = packageSuppliers.find((entry) => entry.id === packageSupplierId) ?? packageSuppliers[0]
+  const packageFee = packageSupplier ? Math.floor(packageItems.reduce((sum, item) => sum + (item.work_total - item.work_done) * number(packageSupplier.price_per_unit), 0) * 1.2) : 0
+  const packageCapacity = packageSupplier ? Math.floor(number(packageSupplier.capacity_per_week) * number(packageSupplier.speed) / 100) : 0
+
   const itemKeys = useMemo(() => new Map(game.works.flatMap(itemsOf).map((item) => [item.id, item.key])), [game.works])
   const itemLabel = (id: unknown) => {
     const key = itemKeys.get(text(id))
@@ -600,6 +702,18 @@ function SupplierPanel({ game, work, busy, run }: { game: V4GameState; work: V4P
       <div className="v4-quote"><span>{bench.outsource.quote}</span><strong>{money(fee)}</strong><small>{fmt(bench.outsource.capacityHint, { value: capacity })}</small></div>
       <button className="v4-button v4-primary" disabled={busy || !item || !supplier || amount < 1 || amount > Math.min(room, capacity) || fee > game.finance.balance}>{bench.outsource.sign}</button>
     </form>}
+    <div className="v4-dispatch-panel">
+      <h3>{bench.outsource.packageTitle}</h3>
+      <p>{bench.outsource.packageNote}</p>
+      {packageEpisodes.length === 0 ? <p className="v4-empty">{bench.outsource.packageNoEligible}</p>
+        : packageSuppliers.length === 0 ? <p className="v4-empty">{bench.outsource.packageNoSupplier}</p>
+        : <form className="v4-outsource-form" onSubmit={(event) => { event.preventDefault(); if (packageEpisode && packageSupplier) run('package_episode', { work_id: work.id, episode_id: packageEpisode.id, supplier_id: packageSupplier.id }) }}>
+          <label>{bench.outsource.packageEpisodeLabel}<select value={packageEpisode.id} onChange={(event) => { setPackageEpisodeId(event.target.value); setPackageSupplierId('') }}>{packageEpisodes.map((episode) => <option key={episode.id} value={episode.id}>{fmt(bench.outsource.packageEpisodeOption, { index: episode.index, id: episode.id })}</option>)}</select></label>
+          <label>{bench.outsource.packageSupplierLabel}<select value={text(packageSupplier.id, '')} onChange={(event) => setPackageSupplierId(event.target.value)}>{packageSuppliers.map((entry) => <option key={text(entry.id)} value={text(entry.id)}>{fmt(bench.outsource.supplierOption, { name: text(entry.name), left: number(entry.capacity_per_week) - game.contracts.filter((contract) => contract.status === 'active' && contract.supplier_id === entry.id).reduce((sum, contract) => sum + number(contract.weekly_cap), 0) })}</option>)}</select></label>
+          <div className="v4-quote"><span>{fmt(bench.outsource.packageHint, { fee: money(packageFee), capacity: packageCapacity })}</span></div>
+          <button className="v4-button v4-primary" disabled={busy || packageItems.length === 0 || packageFee > game.finance.balance}>{bench.outsource.packageAction}</button>
+        </form>}
+    </div>
     {activeContracts.length === 0 ? <p className="v4-empty">{bench.outsource.noContracts}</p> : <div className="v4-contract-list">{activeContracts.map((contract) => <div key={text(contract.id)}><strong>{text(game.suppliers.find((supplier) => supplier.id === contract.supplier_id)?.name)}</strong><span>{fmt(bench.outsource.contractMeta, { work: text(game.works.find((entry) => entry.id === contract.work_id)?.offer.name), item: itemLabel(contract.item_id) })}</span><span>{fmt(bench.outsource.contractProgress, { done: number(contract.work_done), total: number(contract.work_total), cap: number(contract.weekly_cap) })}</span></div>)}</div>}
   </section>
 }

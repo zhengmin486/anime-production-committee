@@ -1,9 +1,13 @@
 import { isV4State, isV4WeekResponse, V4_METHODS } from '../prototype/v4Types'
 import { isV4CommercialRecords } from '../types/gameV4'
 import type { V4CommercialRecords } from '../types/gameV4'
+import { isV4WeekPreview, type V4WeekPreview } from '../types/weekPreview'
 import type { V4GameState as V4TypedGameState } from '../types/gameV4State'
 import type { V4GameState, V4Method, V4StateResponse, V4VendorReceipt, V4WeekResponse, V4WorkActionResponse } from '../prototype/v4Types'
 import { fmt, money, notices, signedMoney } from '../copy'
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export type V4Module = Record<V4Method, (input: string) => string> & { hash_state: (input: string) => string }
 export type V4ServiceErrorCode = 'LOAD_FAILED' | 'CALL_FAILED' | 'INVALID_RESPONSE' | 'INVALID_STATE' | 'INVALID_INPUT' | 'NOT_FOUND' | 'INVALID_PHASE' | 'INSUFFICIENT_FUNDS' | 'CAPACITY_EXCEEDED' | 'DEPENDENCY_UNMET' | 'COMPANY_ENDED' | 'MODE_NOT_ALLOWED' | 'GATE_UNMET' | 'NOT_IMPLEMENTED' | 'INTERNAL_ERROR'
@@ -105,6 +109,10 @@ export function assignStaffV4(state: V4GameState, staffId: string, workId: strin
   return stateResponse('assign_staff', { state, staff_id: staffId, work_id: workId })
 }
 
+export function assignDispatchV4(state: V4GameState, staffId: string, ability: string): Promise<V4StateResponse> {
+  return stateResponse('assign_dispatch', { state, staff_id: staffId, ability })
+}
+
 export function scoutV4(state: V4GameState): Promise<V4StateResponse & { added_ids?: string[] }> {
   return stateResponse('scout', { state })
 }
@@ -127,6 +135,14 @@ export async function signOutsourcingV4(state: V4GameState, input: { workId: str
     work_total: input.workTotal, mode: input.mode,
   }) as V4StateResponse & V4VendorReceipt & { message?: string }
   result.message = fmt(notices.service.outsourceSigned, { contract: result.contract_id, fee: money(result.fee_total), capacity: result.weekly_cap })
+  return result
+}
+
+export async function packageEpisodeV4(state: V4GameState, workId: string, episodeId: string, supplierId: string): Promise<V4StateResponse & { contracts: unknown[]; fee_total: number; item_count: number }> {
+  const result = await stateResponse('package_episode', {
+    state, work_id: workId, episode_id: episodeId, supplier_id: supplierId,
+  }) as V4StateResponse & { contracts: unknown[]; fee_total: number; item_count: number; message?: string }
+  result.message = fmt(notices.service.packageEpisodeDone, { count: result.item_count, fee: money(result.fee_total) })
   return result
 }
 
@@ -179,6 +195,14 @@ export async function commercialRecordsV4(state: V4TypedGameState): Promise<V4Co
   const response = await call('commercial_records', { state })
   if (!isV4CommercialRecords(response)) throw new GameV4Error('INVALID_RESPONSE', '规则核心返回了无效长期商业记录。')
   return response
+}
+
+export async function previewWeekV4(state: V4TypedGameState): Promise<V4WeekPreview> {
+  const response = await call('preview_week', { state })
+  if (!isRecord(response.preview) || !isV4WeekPreview(response.preview)) {
+    throw new GameV4Error('INVALID_RESPONSE', '规则核心返回了无效的本周预览。')
+  }
+  return response.preview
 }
 
 export async function validateStateV4(state: V4GameState): Promise<void> {
