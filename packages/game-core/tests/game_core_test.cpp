@@ -3338,6 +3338,186 @@ TEST(V4StaffFlow, PreviewNextWeekIsReadOnlyAndMatchesSettlement) {
     }
 }
 
+TEST(V4StaffFlow, ForcedRestTriggersAfterOvertimeWeekAndKeepsSalaryAndAssignment) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_rest"}, {"duration_weeks", 26}}).at("state");
+    state = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", "staff_dir"},
+        {"work_id", "work_rest"}}).at("state");
+    for (auto& work : state["works"]) {
+        work["plan"]["outsourcing"] = "none";
+        work["plan"]["overtime"] = true;
+    }
+    for (auto& member : state["staff"]) {
+        if (member.at("id") == "staff_dir") member["fatigue"] = 77;   // 77+8+6=91，触发 1 周休养
+    }
+
+    const auto preview = v4_call(apc::v4::preview_next_week, Json{{"state", state}});
+    ASSERT_FALSE(preview.contains("error")) << preview.dump();
+    const Json* preview_line = nullptr;
+    for (const auto& line : preview.at("staff_fatigue")) {
+        if (line.at("staff_id") == "staff_dir") preview_line = &line;
+    }
+    ASSERT_NE(preview_line, nullptr) << preview.dump();
+    EXPECT_EQ(preview_line->at("status"), "work");
+    EXPECT_EQ(preview_line->at("fatigue_after_min").get<int>(), 91);
+    EXPECT_EQ(preview_line->at("forced_rest_weeks_next").get<int>(), 1);
+
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    const auto& report_staff = advanced.at("report").at("staff");
+    auto report_it = std::find_if(report_staff.begin(), report_staff.end(), [](const Json& member) {
+        return member.at("staff_id") == "staff_dir";
+    });
+    ASSERT_NE(report_it, report_staff.end());
+    EXPECT_GT(report_it->at("produced").get<int>(), 0);
+    bool salary_paid = false;
+    for (const auto& entry : advanced.at("state").at("finance").at("entries")) {
+        if (entry.at("week") == 0 && entry.at("id") == "w0.salary.staff_dir") salary_paid = true;
+    }
+    EXPECT_TRUE(salary_paid);
+    for (const auto& member : advanced.at("state").at("staff")) {
+        if (member.at("id") != "staff_dir") continue;
+        EXPECT_EQ(member.at("forced_rest_weeks").get<int>(), 1);
+        EXPECT_EQ(member.at("assignment_work_id"), "work_rest");
+    }
+
+    // 休养周：保留归属与工资，但不产出；周结后倒计时归零。
+    Json resting_state = advanced.at("state");
+    resting_state["events"]["pending"] = Json::array();
+    const auto resting = v4_call(apc::v4::advance_week, Json{{"state", resting_state}});
+    ASSERT_FALSE(resting.contains("error")) << resting.dump();
+    for (const auto& member : resting.at("report").at("staff")) {
+        if (member.at("staff_id") == "staff_dir") EXPECT_EQ(member.at("produced").get<int>(), 0);
+    }
+    for (const auto& member : resting.at("state").at("staff")) {
+        if (member.at("id") != "staff_dir") continue;
+        EXPECT_EQ(member.at("forced_rest_weeks").get<int>(), 0);
+        EXPECT_EQ(member.at("assignment_work_id"), "work_rest");
+    }
+}
+
+TEST(V4StaffFlow, NormalWeekKeepsHighFatigueRecordedWithoutRedLight) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_no_red"}, {"duration_weeks", 26}}).at("state");
+    state = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", "staff_dir"},
+        {"work_id", "work_no_red"}}).at("state");
+    for (auto& work : state["works"]) work["plan"]["outsourcing"] = "none";
+    for (auto& member : state["staff"]) {
+        if (member.at("id") == "staff_dir") member["fatigue"] = 95;
+    }
+
+    const auto preview = v4_call(apc::v4::preview_next_week, Json{{"state", state}});
+    ASSERT_FALSE(preview.contains("error")) << preview.dump();
+    for (const auto& line : preview.at("staff_fatigue")) {
+        if (line.at("staff_id") != "staff_dir") continue;
+        EXPECT_EQ(line.at("fatigue_after_min").get<int>(), 100);
+        EXPECT_EQ(line.at("forced_rest_weeks_next").get<int>(), 0);
+    }
+
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
+    ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
+    for (const auto& member : advanced.at("state").at("staff")) {
+        if (member.at("id") != "staff_dir") continue;
+        EXPECT_EQ(member.at("fatigue").get<int>(), 100);
+        EXPECT_EQ(member.at("forced_rest_weeks").get<int>(), 0);
+    }
+}
+
+TEST(V4StaffFlow, ForcedRestSevereOvertimeFatigueLastsTwoWeeks) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_rest_long"}, {"duration_weeks", 26}}).at("state");
+    state = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", "staff_dir"},
+        {"work_id", "work_rest_long"}}).at("state");
+    for (auto& work : state["works"]) {
+        work["plan"]["outsourcing"] = "none";
+        work["plan"]["overtime"] = true;
+    }
+    for (auto& member : state["staff"]) {
+        if (member.at("id") == "staff_dir") member["fatigue"] = 82;   // 82+8+6=96 → 2 周
+    }
+    auto advance = [](Json current) {
+        auto result = v4_call(apc::v4::advance_week, Json{{"state", current}});
+        EXPECT_FALSE(result.contains("error")) << result.dump();
+        Json next = result.at("state");
+        next["events"]["pending"] = Json::array();   // 本用例只测休养倒计时，不处理事件
+        return next;
+    };
+    state = advance(state);
+    auto fatigue_of = [&state]() {
+        for (const auto& member : state.at("staff")) {
+            if (member.at("id") == "staff_dir") return member.at("forced_rest_weeks").get<int>();
+        }
+        return -1;
+    };
+    EXPECT_EQ(fatigue_of(), 2);
+    state = advance(state);
+    EXPECT_EQ(fatigue_of(), 1);
+    state = advance(state);
+    EXPECT_EQ(fatigue_of(), 0);
+}
+
+TEST(V4StaffFlow, ForcedRestBlocksNewAssignmentButAllowsReleaseAndSupervisorHandoff) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_a"}, {"duration_weeks", 26}}).at("state");
+    // 第二个项目需要独立监督，避免同一人同时监督两部在制作品（INV-27）。
+    Json spare;
+    for (const auto& member : state["staff"]) {
+        if (member.at("role") == "监督") { spare = member; break; }
+    }
+    ASSERT_FALSE(spare.is_null());
+    spare["id"] = "staff_pm";
+    spare["name"] = "Spare supervisor";
+    spare["assignment_work_id"] = nullptr;
+    spare["last_participation"] = nullptr;
+    state["staff"].push_back(spare);
+    state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_b"}, {"duration_weeks", 26}}).at("state");
+    state = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", "staff_dir"},
+        {"work_id", "work_a"}}).at("state");
+    state = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", "staff_anim"},
+        {"work_id", "work_a"}}).at("state");
+    for (auto& work : state["works"]) work["plan"]["outsourcing"] = "none";
+    for (auto& member : state["staff"]) {
+        if (member.at("id") == "staff_dir") member["forced_rest_weeks"] = 1;
+        if (member.at("id") == "staff_anim") {
+            // 临时候选：让动画师具备监督通道资格，用于测试交接。
+            member["role"] = "监督";
+            member["abilities"] = Json{{"planning", 80}, {"direction", 80}, {"original_art", 80},
+                                       {"animation", 80}, {"photography", 80}, {"sound", 80}, {"coordination", 80}};
+            member["potential"] = member["abilities"];
+        }
+    }
+
+    const auto cross = v4_call(apc::v4::assign_staff, Json{{"state", state}, {"staff_id", "staff_dir"},
+        {"work_id", "work_b"}});
+    ASSERT_TRUE(cross.contains("error")) << cross.dump();
+    EXPECT_EQ(cross.at("error").at("code"), "INVALID_PHASE");
+
+    const auto locked_item = v4_call(apc::v4::assign_work_item, Json{{"state", state}, {"staff_id", "staff_dir"},
+        {"item_id", "work_a.common.series_comp"}});
+    ASSERT_TRUE(locked_item.contains("error")) << locked_item.dump();
+    EXPECT_EQ(locked_item.at("error").at("code"), "INVALID_PHASE");
+
+    // 取消归属与交接替补在休养期仍然可用。
+    const auto handoff = v4_call(apc::v4::appoint_supervisor, Json{{"state", state},
+        {"work_id", "work_a"}, {"staff_id", "staff_anim"}});
+    ASSERT_FALSE(handoff.contains("error")) << handoff.dump();
+    Json handed_state = handoff.at("state");
+    const auto released = v4_call(apc::v4::assign_staff, Json{{"state", handed_state},
+        {"staff_id", "staff_dir"}, {"work_id", nullptr}});
+    ASSERT_FALSE(released.contains("error")) << released.dump();
+
+    Json blocked_state = released.at("state");
+    const auto blocked = v4_call(apc::v4::appoint_supervisor, Json{{"state", blocked_state},
+        {"work_id", "work_a"}, {"staff_id", "staff_dir"}});
+    ASSERT_TRUE(blocked.contains("error")) << blocked.dump();
+    EXPECT_EQ(blocked.at("error").at("code"), "INVALID_PHASE");
+}
+
 TEST(V4StaffFlow, SynergyFromSharedDeliveriesLowersHandoverLoss) {
     EXPECT_EQ(apc::v4::kernel::synergy_permille(0), 0);
     EXPECT_EQ(apc::v4::kernel::synergy_permille(1), 50);

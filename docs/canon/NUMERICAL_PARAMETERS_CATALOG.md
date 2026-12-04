@@ -150,16 +150,16 @@ superseded_by: []
 |---|---|---|---|
 | 疲劳取值范围 | 疲劳状态的上下限 | **已确认**：0–100 | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M0 契约](M0_CONTRACT_FREEZE.md) |
 | 士气取值范围 | 士气状态的上下限 | **已确认**：0–100 | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[M0 契约](M0_CONTRACT_FREEZE.md) |
-| 正常工作疲劳增长 | 有产出一周增加多少疲劳 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 无产出疲劳恢复 | 待命、休息一周降低多少疲劳 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 正常工作疲劳增长 | 有产出一周增加多少疲劳 | **`[M7_TEMP]` 首版**：+8；只记录/展示，不参与产能或质量乘数，也不作为红灯触发依据 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 无产出疲劳恢复 | 待命、休息一周降低多少疲劳 | **`[M7_TEMP]` 首版**：−4 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
 | 外派疲劳倍率 | 外派工作比普通工作增加多少疲劳 | **临时参考**：1.15 倍 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 加班疲劳增量 | 不同加班强度对疲劳的额外影响 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 疲劳对产能的影响 | 疲劳值到产能倍率的映射 | **待标定** | [M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 加班疲劳增量 | 不同加班强度对疲劳的额外影响 | **`[M7_TEMP]` 首版**：+6/周（叠加在正常工作 +8 之上）；加班同时 −4 士气 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 疲劳对产能的影响 | 疲劳值到产能倍率的映射 | **已确认：不接连续乘数**（0）；疲惫只通过离散红灯休养改变工作资格 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
 | 士气变化 | 工作、待命、休息对士气的增减 | **待标定** | [M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
 | 士气对产能的影响 | 士气值到产能倍率的映射 | **待标定** | [M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp) |
 | 黄灯阈值 | 疲劳或士气何时进入轻提醒 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[事件/提醒规则](../decisions/DECISION_LOG.md) |
-| 红灯阈值 | 进入强制休养状态的条件 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 红灯休养期 | 强制休养持续几周 | **临时参考**：1–2 周；须核对现行规则 | [DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 红灯阈值 | 进入强制休养状态的条件 | **`[M7_TEMP]` 首版**：本周加班叠加后的 `fatigue ≥ 90`；常规周高疲劳只记录，不触发红灯 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 红灯休养期 | 强制休养持续几周 | **`[M7_TEMP]` 首版**：90–94 → K=1 周；≥95 → K=2 周。触发周照常工作/计薪，下一周开局生效，阶段 7 每周末减 1；休养周疲劳 −25、士气 +1 | [DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
 | 限时事件有效期 | 事件从触发周起可响应的周数 | **待标定**；触发当周计入，阶段 7 末到期 | [DECISION_LOG](../decisions/DECISION_LOG.md)、事件模块设计 |
 | 关键事件升级门槛 | 哪些事件可配置一次超时升级 | **待标定/内容配置**；最多一次 | [DECISION_LOG](../decisions/DECISION_LOG.md)、事件内容指南 |
 | 超时默认分支效果 | 普通事件首次超时自动执行的保守/消极分支效果 | **逐事件配置**；不得统一假设同一惩罚 | [DECISION_LOG](../decisions/DECISION_LOG.md)、事件内容指南 |
@@ -994,8 +994,12 @@ superseded_by: []
 | 质量维度抽样示例 | 700/300 | 同上 |
 | 普通磨合损失 | 当前 M1 公式/实现中存在 25% 扣减 | [v4 内核](../../packages/game-core/src/v4/kernel.cpp)；架构文档和旧 M1 叙述中出现过其他值，必须以正式规则和最新实现审计为准 |
 | 监督切换损失 | 当前 M1 实现 10% | [v4 内核](../../packages/game-core/src/v4/kernel.cpp) |
-| 疲劳变化 | 有产出 +8、无产出 -4 | [M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp) |
-| 士气变化 | 有产出 -2、无产出 +1 | 同上 |
+| 疲劳变化 | 有产出 +8、无产出 -4；本周加班再 +6 | [M1 运行切片](../plans/M1_RUNTIME_SLICE.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp) |
+| 士气变化 | 有产出 -2、无产出 +1；本周加班再 -4 | 同上 |
+| 红灯阈值 | 本周加班叠加后 `fatigue ≥ 90`（`[M7_TEMP]`） | [v4 运行时代码](../../packages/game-core/src/v4/runtime.cpp)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 强制休养周数 K | 90–94 → 1 周；≥95 → 2 周（`[M7_TEMP]`） | 同上 |
+| 强制休养疲劳恢复 | 每休养周 −25（下限 0），士气 +1（`[M7_TEMP]`） | 同上 |
+| 加班产能/费用 | 产能 ×1.3；本周制作费加收 500‰（`[M7_TEMP]`） | [v4 运行时代码](../../packages/game-core/src/v4/runtime.cpp)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
 | 周运营成本 | 按扩编等级计提：Lv.0–Lv.6 = 200,000 / 350,000 / 550,000 / 850,000 / 1,250,000 / 1,750,000 / 2,450,000 元/周（`kernel.cpp` 的 `weekly_operations_cost`）。**旧记录「30,000」为 M1 占位值，已废止** | [v4 内核](../../packages/game-core/src/v4/kernel.cpp)、[DECISION_LOG](../decisions/DECISION_LOG.md) DEC-COMPANY-004 |
 | 周制作费 | 60,000 × 强度系数（`kernel.cpp` 的 `weekly_production_cost`）；**只影响费用，不影响产能与疲劳** | 同上、[体系核对](../evidence/NUMERICAL_CALIBRATION_PREM7_AUDIT_2026-12-04.md) §5 |
 | 投入强度系数 | low 0.8 / standard 1.0 / high 1.3 | 同上 |

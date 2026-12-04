@@ -16,8 +16,10 @@ const LEGACY_KEYS = ['drawing', 'management', 'postproduction']
 const V4_STAFF_KEYS = [
   'id', 'name', 'role', 'employment', 'abilities', 'experience', 'potential', 'revealed_potential',
   'talent_type', 'weekly_salary', 'signing_fee', 'fatigue', 'morale', 'release_after_week',
-  'departure_warning', 'assignment_work_id', 'last_participation', 'temporary_contract',
+  'departure_warning', 'forced_rest_weeks', 'assignment_work_id', 'last_participation', 'temporary_contract',
 ]
+// 人物卡源文件只写内容字段；forced_rest_weeks 是入职时注入的运行期状态。
+const CONTENT_STAFF_KEYS = V4_STAFF_KEYS.filter((field) => field !== 'forced_rest_weeks')
 
 // DEC-PROD-006 矩阵中尚无对应蓝图的格（剧场版独立建模、TV-大 待裁决）：
 // 内容目录允许引用，但必须显式标 blueprint_status="pending"，不得伪装成已注册。
@@ -62,8 +64,8 @@ for (const file of staffFiles) {
   if (staffIds.has(s.id)) fail(path, `重复 id: ${s.id}`)
   staffIds.add(s.id)
 
-  const missingStaffKeys = V4_STAFF_KEYS.filter((field) => !(field in s))
-  const unknownStaffKeys = Object.keys(s).filter((field) => !V4_STAFF_KEYS.includes(field))
+  const missingStaffKeys = CONTENT_STAFF_KEYS.filter((field) => !(field in s))
+  const unknownStaffKeys = Object.keys(s).filter((field) => !CONTENT_STAFF_KEYS.includes(field))
   if (missingStaffKeys.length > 0) fail(path, `缺少当前 V4 Staff 字段: ${missingStaffKeys.join(', ')}`)
   if (unknownStaffKeys.length > 0) fail(path, `包含当前 V4 Staff Schema 未定义字段: ${unknownStaffKeys.join(', ')}`)
   const abKeys = Object.keys(s.abilities ?? {})

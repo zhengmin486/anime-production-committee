@@ -279,11 +279,26 @@ export interface V4WeekPreviewCash {
   drivers: V4WeekPreviewCashDriver[]
 }
 
+// DEC-TIME-003：只读预演给出每名员工的预计疲劳变化区间与休养状态，min=max 表示无随机波动。
+export interface V4WeekPreviewStaffFatigue {
+  staff_id: string
+  staff_name: string
+  fatigue: number
+  fatigue_delta_min: number
+  fatigue_delta_max: number
+  fatigue_after_min: number
+  fatigue_after_max: number
+  status: 'work' | 'idle' | 'forced_rest'
+  forced_rest_weeks: number
+  forced_rest_weeks_next: number
+}
+
 export interface V4WeekPreview {
   week: number
   next_week: number
   basis: string
   cash: V4WeekPreviewCash
+  staff_fatigue: V4WeekPreviewStaffFatigue[]
   works: V4WeekPreviewWork[]
 }
 
@@ -701,9 +716,20 @@ const isV4WeekPreviewCash = (value: unknown): value is V4WeekPreviewCash => {
     && arrayOf(value.drivers, isV4WeekPreviewCashDriver)
 }
 
+const isV4WeekPreviewStaffFatigue = (value: unknown): value is V4WeekPreviewStaffFatigue =>
+  exactFields(value, ['staff_id', 'staff_name', 'fatigue', 'fatigue_delta_min', 'fatigue_delta_max',
+    'fatigue_after_min', 'fatigue_after_max', 'status', 'forced_rest_weeks', 'forced_rest_weeks_next'])
+  && nonEmpty(value.staff_id) && nonEmpty(value.staff_name) && integer(value.fatigue, 0, 100)
+  && integer(value.fatigue_delta_min, -100, 100) && integer(value.fatigue_delta_max, -100, 100)
+  && integer(value.fatigue_after_min, 0, 100) && integer(value.fatigue_after_max, 0, 100)
+  && choice(value.status, ['work', 'idle', 'forced_rest'])
+  && integer(value.forced_rest_weeks, 0, 2) && integer(value.forced_rest_weeks_next, 0, 2)
+
 export const isV4WeekPreview = (value: unknown): value is V4WeekPreview => {
-  if (!exactFields(value, ['week', 'next_week', 'basis', 'cash', 'works']) || !week(value.week) || !week(value.next_week)) return false
-  return nonEmpty(value.basis) && isV4WeekPreviewCash(value.cash) && arrayOf(value.works, isV4WeekPreviewWork)
+  if (!exactFields(value, ['week', 'next_week', 'basis', 'cash', 'staff_fatigue', 'works']) || !week(value.week) || !week(value.next_week)) return false
+  return nonEmpty(value.basis) && isV4WeekPreviewCash(value.cash)
+    && arrayOf(value.staff_fatigue, isV4WeekPreviewStaffFatigue)
+    && arrayOf(value.works, isV4WeekPreviewWork)
 }
 
 const isV4CompanyCoreMember = (value: unknown): value is V4CompanyCoreMember => {

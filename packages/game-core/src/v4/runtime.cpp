@@ -84,6 +84,20 @@ constexpr int kOvertimeCostPermille = 500;
 constexpr int kOvertimeFatigueGain = 6;
 constexpr int kOvertimeMoralePenalty = 4;
 
+// DECISION_LOG 828 / DEC-TIME-003：红灯后 W+1..W+K 强制休养，本周仍正常出活与发薪。
+// 阈值与 K 仍是标定参数，当前基线全部标记 [M7_TEMP]。
+constexpr int kRedLightFatigueThreshold = 90;   // [M7_TEMP] 疲劳达到该值即红灯
+constexpr int kRedLightSevereThreshold = 95;    // [M7_TEMP] 达到该值休养 2 周，否则 1 周
+constexpr int kForcedRestWeeksShort = 1;        // [M7_TEMP]
+constexpr int kForcedRestWeeksLong = 2;         // [M7_TEMP]
+constexpr int kForcedRestFatigueLoss = 25;      // [M7_TEMP] 休养周疲劳恢复高于普通闲置
+constexpr int kMaxForcedRestWeeks = kForcedRestWeeksLong;
+
+int forced_rest_weeks_for_fatigue(int fatigue) {
+    if (fatigue < kRedLightFatigueThreshold) return 0;
+    return fatigue >= kRedLightSevereThreshold ? kForcedRestWeeksLong : kForcedRestWeeksShort;
+}
+
 // 设计基线 §10.3 / §12：专项打磨的额外工时费用按本周制作费千分比计提（与加班同一口径），
 // 数值待 M7 模拟器标定。疲劳与士气沿用"本周有产出"的既有结算，不另造一套惩罚。
 constexpr int kPolishCostPermille = 300;  // [M7_TEMP]
@@ -531,6 +545,8 @@ GameState decode_state(const Json& request) {
         require(member, "fatigue", where);
         require(member, "morale", where);
         require(member, "departure_warning", where);
+        // INV-28：休养剩余周数必须显式落档，缺键不得被 from_json 默认成 0。
+        require(member, "forced_rest_weeks", where);
         require(member, "assignment_work_id", where);
     };
     for (const auto& member : state.at("staff")) require_staff(member, "staff[]");
@@ -729,6 +745,7 @@ bool supervises_another_project(const GameState& state, const std::string& staff
 // §14.8 替补池：只取同项目员工与公司空闲员工；临时员工不得担任监督。
 bool supervisor_candidate_eligible(const Staff& member, const Project& work) {
     if (member.employment == "temporary") return false;
+    if (member.forced_rest_weeks > 0) return false;   // INV-28：休养期不贡献监督产能
     if (!supervisor_qualified(member, work)) return false;
     if (member.assignment_work_id && *member.assignment_work_id != work.id) return false;
     return true;
@@ -3338,6 +3355,9 @@ std::vector<std::string> validate(const GameState& state) {
         }
         if (member.fatigue < 0 || member.fatigue > 100) error("INV-01 staff.fatigue 越界: " + member.id);
         if (member.morale < 0 || member.morale > 100) error("INV-01 staff.morale 越界: " + member.id);
+        if (member.forced_rest_weeks < 0 || member.forced_rest_weeks > kMaxForcedRestWeeks) {
+            error("INV-01 staff.forced_rest_weeks 越界: " + member.id);
+        }
         if (member.signing_fee < 0) error("INV-01 staff.signing_fee 不能为负: " + member.id);
         if (member.weekly_salary <= 0) error("INV-01 staff.weekly_salary 必须为正: " + member.id);
         if (member.employment != "core" && member.employment != "temporary") {
@@ -5904,6 +5924,11 @@ std::string assign_staff(const std::string& input) {
             return encode(error_body("INVALID_INPUT", "work_id 必须是字符串或 null"));
         }
 
+        // INV-28：休养期保留原归属与岗位占位，但不得被调入新的项目；取消归属仍允许。
+        if (destination && member->forced_rest_weeks > 0) {
+            return encode(error_body("INVALID_PHASE", "员工处于强制休养期，不能分配新项目"));
+        }
+
         if (member->employment == "temporary" && member->temporary_contract.is_object() &&
             destination.value_or("") != member->temporary_contract.at("work_id").get<std::string>()) {
             return encode(error_body("INVALID_PHASE", "临时员工只能分配到合同项目，不可跨项目调动或取消归属"));
@@ -5973,6 +5998,10 @@ std::string assign_work_item(const std::string& input) {
         }
         const std::string item_id = request.at("item_id").get<std::string>();
         if (item_id.empty()) return encode(error_body("INVALID_INPUT", "item_id 不能为空字符串"));
+        // INV-28：休养期不承接新的工作项指派；显式取消指派仍然允许（null 分支已在上面返回）。
+        if (member->forced_rest_weeks > 0) {
+            return encode(error_body("INVALID_PHASE", "员工处于强制休养期，不能指派工作项"));
+        }
         if (!member->assignment_work_id) {
             return encode(error_body("INVALID_PHASE", "员工尚未归属项目，无法指派工作项"));
         }
@@ -6093,6 +6122,7 @@ std::string appoint_supervisor(const std::string& input) {
             return encode(error_body("INVALID_PHASE", "该员工已是本项目监督"));
         }
         if (successor->employment == "temporary") return encode(error_body("INVALID_INPUT", "临时员工不得担任监督"));
+        if (successor->forced_rest_weeks > 0) return encode(error_body("INVALID_PHASE", "强制休养期员工不得接任监督"));
         if (successor->assignment_work_id && *successor->assignment_work_id != work_id) {
             return encode(error_body("INVALID_PHASE", "候选员工归属其他项目，不得跨项目借调"));
         }
@@ -6826,7 +6856,10 @@ std::string advance_week(const std::string& input) {
         // 预检失败一律整周不提交：不推进、不记账、不生产，按 §14.7 直接破产。
         std::map<std::string, int> assigned_count;
         for (const Staff* member : ordered_staff) {
-            if (member->assignment_work_id) ++assigned_count[*member->assignment_work_id];
+            // INV-28：强制休养保留归属占位但不贡献产能，也不能把项目算作"有人投入"。
+            if (member->assignment_work_id && member->forced_rest_weeks == 0) {
+                ++assigned_count[*member->assignment_work_id];
+            }
         }
         // 周薪按账本同一口径拆两个桶：核心员工 salary、临时员工 temporary。
         // 预检与回执都用同一份 compute_rigid_weekly_costs，避免"预检算一套、流水记另一套"。
@@ -6914,7 +6947,7 @@ std::string advance_week(const std::string& input) {
             }
         }
 
-        // ---- 阶段 4：外包周交付先于社内生产；截止周仍未完成即失败并释放产能 ----
+        // ---- 阶段 4 前置：外包周交付先于社内生产；截止周仍未完成即失败并释放产能 ----
         std::map<std::string, std::map<std::string, int>> week_start_progress;
         for (Project* work : ordered) {
             if (work->status != "producing") continue;
@@ -6946,9 +6979,10 @@ std::string advance_week(const std::string& input) {
             });
         }
 
-        // ---- 阶段 5：项目生产推进与阶段切换 ----
+        // ---- 阶段 4：项目生产推进与阶段切换 ----
         std::map<std::string, std::array<int, kAbilityCount>> experience_gains;
         std::set<std::string> overtime_staff;   // #147：本周在加班项目上出活的员工
+        std::set<std::string> red_light_staff;  // DEC-TIME-003：本周触发强制休养，跳过本周倒计时
         for (Project* work : ordered) {
             if (work->status != "producing") continue;
 
@@ -6956,6 +6990,7 @@ std::string advance_week(const std::string& input) {
             bool supervisor_switch = false;
             for (const auto& member : state.staff) {
                 if (!member.assignment_work_id || *member.assignment_work_id != work->id) continue;
+                if (member.forced_rest_weeks > 0) continue;   // INV-28：休养期不贡献产能
                 assigned.push_back(&member);
                 const bool appointed = work->supervisor_staff_id &&
                                        *work->supervisor_staff_id == member.id;
@@ -7099,7 +7134,8 @@ std::string advance_week(const std::string& input) {
             }
             if ((internal_points > 0 || positive_outsourcing.count(work->id) > 0) && work->supervisor_staff_id) {
                 Staff* supervisor = find_staff(state, *work->supervisor_staff_id);
-                if (supervisor != nullptr && supervisor->employment != "temporary") {
+                if (supervisor != nullptr && supervisor->employment != "temporary" &&
+                    supervisor->forced_rest_weeks == 0) {
                     const int gain = kernel::experience_for_participation(true);
                     for (const char* ability_name : {"direction", "coordination"}) {
                         const int ability = ability_index(ability_name);
@@ -7119,7 +7155,7 @@ std::string advance_week(const std::string& input) {
                                         {"quality", Json{{"dims", dims}, {"mean", aggregated.mean}}}});
         }
 
-        // ---- 阶段 6：人员经验、疲劳与红灯 ----
+        // ---- 阶段 5：人员经验、疲劳与红灯 ----
         Json staff_report = Json::array();
         std::vector<Staff*> ordered_members;
         for (auto& member : state.staff) ordered_members.push_back(&member);
@@ -7141,7 +7177,13 @@ std::string advance_week(const std::string& input) {
             }
             const int produced = produced_by_staff[member->id];
             const bool overtime_assigned = overtime_staff.count(member->id) > 0;
-            if (produced > 0) {
+            const bool was_resting = member->forced_rest_weeks > 0;
+            if (was_resting) {
+                // 强制休养：本周不贡献产能，疲劳按休养口径恢复；工资仍按归属照发。
+                member->fatigue = clamp_int(member->fatigue - kForcedRestFatigueLoss, 0, 100);
+                member->morale = clamp_int(member->morale + kMoraleRestGain, 0, 100);
+                member->last_participation.reset();
+            } else if (produced > 0) {
                 member->fatigue = clamp_int(member->fatigue + kFatigueWorkGain +
                                                 (overtime_assigned ? kOvertimeFatigueGain : 0), 0, 100);
                 member->morale = clamp_int(member->morale - kMoraleWorkPenalty -
@@ -7152,6 +7194,16 @@ std::string advance_week(const std::string& input) {
                 // INV-11：参与记录只允许是"上周"或 null。本周没产出就清空，
                 // 不能留着两周前的记录让校验器与磨合判定各说一套。
                 member->last_participation.reset();
+            }
+            // DECISION_LOG 828：红灯只在本周正常结算后触发；W 周仍出活、照发工资，
+            // W+1..W+K 才进入休养。倒计时在本周阶段 7 不递减。
+            // #57：常规周疲劳仍只记录/展示，离散红灯状态仅由本周加班叠加的疲劳触发。
+            const int rest_weeks = (was_resting || !overtime_assigned)
+                                       ? 0
+                                       : forced_rest_weeks_for_fatigue(member->fatigue);
+            if (rest_weeks > 0) {
+                member->forced_rest_weeks = rest_weeks;
+                red_light_staff.insert(member->id);
             }
             // DEC-STAFF-011 / M0 §14.20：周末撤回计划在本周结算末尾消费。
             // 校验已保证：核心员工、值等于当前周、仍归属项目、在任监督不得携带，
@@ -7177,7 +7229,8 @@ std::string advance_week(const std::string& input) {
                                                     {"potential_revealed", potential_revealed}}}});
         }
 
-        // ---- 阶段 5.5：WorkPlan 外包策略（#147）——按工作项缺口确定性外购，合同下周开始交付 ----
+        // ---- 阶段 5 后置：WorkPlan 外包策略（#147 子步骤，尚未并入权威八阶段）----
+        // 按工作项缺口确定性外购，合同下周开始交付。Stage 编号留待契约收口，见 C-8。
         // 消费 plan.outsourcing（none/gap_fill/aggressive）：每个可外包工作项的
         // 周需求 pace = ceil(剩余量 / 剩余生产周)，aggressive ×2；
         // 缺口 = pace − 本周已产出（社内+外包交付）− 已签合同周覆盖（weekly_cap）。
@@ -7249,7 +7302,7 @@ std::string advance_week(const std::string& input) {
                     const std::string code = result.at("error").value("code", std::string{});
                     if (code == "INTERNAL_ERROR") {
                         // 签约后状态校验失败属于核心缺陷，不能静默换供应商继续（失败零变化原则）。
-                        return fail_stage(5, "INTERNAL_ERROR", "阶段 5.5 自动外包签约后状态非法: " +
+                        return fail_stage(5, "INTERNAL_ERROR", "阶段 5 后置自动外包签约后状态非法: " +
                                                                     result.at("error").value("message", std::string{}));
                     }
                     if (code == "INVALID_PHASE" || code == "DEPENDENCY_UNMET" || code == "NOT_FOUND") break;
@@ -7338,6 +7391,12 @@ std::string advance_week(const std::string& input) {
             }
             expired.push_back(Json{{"work_id", pending.work_id}, {"event_id", pending.event_id},
                                    {"option_id", option->id}, {"automatic", true}});
+        }
+
+        // ---- 阶段 7：强制休养倒计时（DEC-TIME-003；触发周跳过）----
+        for (Staff& member : state.staff) {
+            if (member.forced_rest_weeks <= 0 || red_light_staff.count(member.id) > 0) continue;
+            --member.forced_rest_weeks;
         }
 
         // ---- 阶段 7：下一周开场状态步（先于阶段 8 事件抽取）----
@@ -8510,12 +8569,15 @@ std::string preview_next_week(const std::string& input) {
         if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
         Json works = Json::array();
         std::set<std::string> staffed_work_ids;
+        std::set<std::string> productive_staff;
+        std::set<std::string> overtime_productive_staff;
         for (const auto& work : state.works) {
             if (work.status != "producing") continue;
             std::vector<const Staff*> assigned;
             bool supervisor_switch = false;
             for (const auto& member : state.staff) {
                 if (!member.assignment_work_id || *member.assignment_work_id != work.id) continue;
+                if (member.forced_rest_weeks > 0) continue;   // INV-28：休养期无产能
                 assigned.push_back(&member);
                 const bool appointed = work.supervisor_staff_id.has_value() && *work.supervisor_staff_id == member.id;
                 if (kernel::supervisor_switched(member, work.id, appointed)) supervisor_switch = true;
@@ -8570,6 +8632,10 @@ std::string preview_next_week(const std::string& input) {
                     simulated_remaining[item->id] = remaining_now - gain;
                     const auto locked_it = locked_items.find(member->id);
                     const bool locked = locked_it != locked_items.end() && locked_it->second == assignment.item_id;
+                    if (assignment.points > 0) {
+                        productive_staff.insert(member->id);
+                        if (work.plan.overtime) overtime_productive_staff.insert(member->id);
+                    }
                     lines.push_back(Json{{"staff_id", member->id},
                                          {"staff_name", member->name},
                                          {"item_id", assignment.item_id},
@@ -8587,7 +8653,7 @@ std::string preview_next_week(const std::string& input) {
                                          {"priority", target_hit ? "定向目标" : delivered ? "阶段推进" : "未达门槛"}});
                 }
             }
-            // 外包/产能缺口：复用周结算阶段 5.5 的同一套缺口口径，只把「本周已产出」换成预计社内投入。
+            // 外包/产能缺口：复用周结算阶段 5 后置的同一套缺口口径，只把「本周已产出」换成预计社内投入。
             // 未启用策略或无人投入时核心不会自动外购，items 留空并在界面给出说明，不伪造缺口。
             const int remaining_weeks = std::max(0, work.deadline_week - (state.company.week + 1));
             Json outsourcing_items = Json::array();
@@ -8710,10 +8776,46 @@ std::string preview_next_week(const std::string& input) {
                                {"shortfall", shortfall},
                                {"runway_band", runway_band},
                                {"drivers", driver_lines}};
+        // M0 §14：只读预演必须给出预计疲劳变化区间。结算口径是确定性的，
+        // min=max 表示没有随机波动；只投影变化，不剧透未触发事件。
+        std::vector<const Staff*> preview_staff;
+        for (const auto& member : state.staff) preview_staff.push_back(&member);
+        std::sort(preview_staff.begin(), preview_staff.end(),
+                  [](const Staff* a, const Staff* b) { return a->id < b->id; });
+        Json staff_fatigue = Json::array();
+        for (const Staff* member : preview_staff) {
+            const bool resting = member->forced_rest_weeks > 0;
+            const bool producing = productive_staff.count(member->id) > 0;
+            int delta = -kFatigueRestLoss;
+            std::string status = "idle";
+            if (resting) {
+                delta = -kForcedRestFatigueLoss;
+                status = "forced_rest";
+            } else if (producing) {
+                delta = kFatigueWorkGain +
+                        (overtime_productive_staff.count(member->id) > 0 ? kOvertimeFatigueGain : 0);
+                status = "work";
+            }
+            const int after = clamp_int(member->fatigue + delta, 0, 100);
+            const bool overtime_next = overtime_productive_staff.count(member->id) > 0;
+            const int rest_next = resting ? std::max(0, member->forced_rest_weeks - 1)
+                                          : (overtime_next ? forced_rest_weeks_for_fatigue(after) : 0);
+            staff_fatigue.push_back(Json{{"staff_id", member->id},
+                                         {"staff_name", member->name},
+                                         {"fatigue", member->fatigue},
+                                         {"fatigue_delta_min", delta},
+                                         {"fatigue_delta_max", delta},
+                                         {"fatigue_after_min", after},
+                                         {"fatigue_after_max", after},
+                                         {"status", status},
+                                         {"forced_rest_weeks", member->forced_rest_weeks},
+                                         {"forced_rest_weeks_next", rest_next}});
+        }
         return encode(Json{{"week", state.company.week},
                            {"next_week", state.company.week + 1},
                            {"basis", "按当前进度预演，实际以周结算为准"},
                            {"cash", cash},
+                           {"staff_fatigue", staff_fatigue},
                            {"works", works}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));

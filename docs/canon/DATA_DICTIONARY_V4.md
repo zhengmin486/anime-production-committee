@@ -121,7 +121,7 @@ GameState {
 
 ### 3.2 `Staff`
 
-实测键：`abilities, assignment_work_id, departure_warning, employment, experience, fatigue, id, last_participation, morale, name, potential, release_after_week, revealed_potential, role, signing_fee, talent_type, temporary_contract, weekly_salary`。
+实测键：`abilities, assignment_work_id, departure_warning, employment, experience, fatigue, forced_rest_weeks, id, last_participation, morale, name, potential, release_after_week, revealed_potential, role, signing_fee, talent_type, temporary_contract, weekly_salary`。
 
 | 字段 | 类型 | 可空/默认 | 状态 | 备注 |
 | --- | --- | --- | --- | --- |
@@ -132,14 +132,14 @@ GameState {
 | `assignment_work_id` | string\|null | 是 | `实现` | INV-09/10；核心员工单项目归属，临时员工归属必须与合同项目一致；临时员工职业必须是八招聘职业之一，周薪按 `(20,000+主能力×300)×120%`、签约费 = 两周薪资硬校验（挡坏存档注入低价临时工） |
 | `last_participation` | `{work_id,item_id,week}\|null` | 是 | `实现` | INV-11 |
 | `temporary_contract` | `{work_id,start_week,end_week}\|null` | 是 | `形状校验、签约与延期联动实现` | core 必须为 null；temp 必须指向 producing 项目且 `end_week=project.deadline_week`；签约时快照、成功延期时同步更新，仅作预计结束周，不触发自动解约；`closing/delivering` 过渡态保留合同，`finalize_delivery` 实际结清时退出；临时员工不积累长期经验，团队快照保留贡献 |
-| `forced_rest`（休养期） | — | — | `待实现` | 红灯后的离散休养状态转换仍未接入 Runtime；疲劳/士气不作为连续产能或质量乘数 |
+| `forced_rest_weeks` | int 0..2 | 必填（旧字段默认 0 仅服务内部快照） | `实现`（#57 首版） | 红灯后的离散休养剩余周数；0 表示不在休养期。触发周照常工作/计薪，下一周开局进入 K 周休养；休养期不贡献产能、不可被分配新项目或工作项、不得接任监督，取消归属仍允许。触发口径当前仅统计本周加班叠加的疲劳，常规周疲劳仍只记录/展示；阈值与 K 映射为 M7_TEMP |
 | 监督岗位 | `Project.supervisor_staff_id` | string\|null | `实现`（D-03 双门槛） | 项目内岗位，不修改 `Staff.role`；任职/分配时校验资格，INV-27 校验唯一性与 `assignment_work_id` 归属 |
 
 **监督岗位当前实现**：`Project.supervisor_staff_id` 在 producing 项目上严格校验；PR #190 已集成职业通道与项目类型/规模 S 门槛分离判定、显式监督转职命令及演出职业短篇/OVA 特殊通道。具体准入矩阵以 DEC-STAFF-011 与员工正式设计基线为准；旧 `direction/management` 70/70 双门槛仅作历史记录。
 
 **开局员工与能力口径**：现金 `opening_funds=balance=14,000,000`，核心编制 4；员工当前能力按七维 Schema 保存。历史资料中的 S=75/70/60/60 是综合能力梯队锚点，不等于七维能力值，也不用于反推能力字段。任一在任监督的执行预算按普通预算的 50% 计算，与监督换项目的团队系数独立叠乘。
 
-**疲劳与士气当前没有连续产能/质量乘数**：DEC-STAFF-008 的产能只读 `abilities`（S_eff），`fatigue`/`morale` 仍每周记账、仍可在事件里被修改、仍出现在周回执 `report.staff[]`，但不参与产能也不参与质量。红灯强制休养是独立离散状态，但其 Runtime 状态转换仍未接入；事件卡文案与前端不得暗示疲劳会连续拖慢产量。
+**疲劳与士气当前没有连续产能/质量乘数**：DEC-STAFF-008 的产能只读 `abilities`（S_eff），`fatigue`/`morale` 仍每周记账、仍可在事件里被修改、仍出现在周回执 `report.staff[]`，但不参与产能也不参与质量。红灯强制休养是独立离散状态，`forced_rest_weeks` 已接入 Runtime：触发周照常工作/计薪，下一周开局进入 1–2 个完整周休养，休养期不贡献产能并在阶段 7 倒计时；首版仅由本周加班叠加的疲劳触发，常规周疲劳仍只记录/展示。事件卡文案与前端不得暗示疲劳会连续拖慢产量。
 
 **S_eff 值域边界**：DEC-STAFF-008 的产能公式域为 S_eff 30–100，而当前招聘允许更低的有效能力，runtime 仍沿用既有线性外推。该数值/映射问题转入 #55 与 M7 跟踪，不属于十二集结构出口；在正式收口前不得把外推行为写成已冻结公式。
 
@@ -348,7 +348,7 @@ v4 `CompanyResult` 固定 15 个根字段：`reason/weeks/final_funds/net_cash_c
 
 `preview_next_week(state)` 是独立只读查询，不是 M0 §5 玩家命令，不进入 `V4_METHODS`，不修改 `GameState`、不消耗随机数。输入必须只有 `state`；非法状态返回 `INVALID_STATE`，额外参数返回 `INVALID_INPUT`。
 
-返回根固定为 `{week, next_week, basis, cash, works}`；`cash` 固定 6 字段 `balance/due_next_week/sufficient/shortfall/runway_band/drivers`，`drivers[]` 固定 2 字段 `category/share`（`category` 取 `salary/temporary/operations/production/overtime/polish`，`share` 取 `dominant/notable`，按金额降序、同额按类目名排序、最多 3 条）；`works[]` 固定 12 字段 `work_id/title/overtime/auto_flow/polish/item_locks/releasable/supervisor_switch/team_capacity_permille/synergy_permille/outsourcing/assignments`，`item_locks[]` 固定 3 字段 `staff_id/item_id/item_key`（无指派时为空数组），`releasable[]` 固定 3 字段 `staff_id/staff_name/reason`（本周排不到任何投入的核心员工名单，§11.1 第 3 档的「本职已完结，可申请撤回」；在任监督不进该名单），`assignments[]` 固定 14 字段 `staff_id/staff_name/item_id/item_key/episode_id/episode_index/stage/ability/points/reason/locked/polish/polish_preview/priority`，`polish_preview` 为对象或 `null`，对象固定 5 字段 `eligibility_permille/points/recovery_milli/uplift_milli/recovered`，`outsourcing` 固定 5 字段 `strategy/remaining_weeks/staffed/gap_total/items`，`outsourcing.items[]` 固定 11 字段 `item_id/item_key/episode_id/episode_index/stage/ability/remaining/inhouse_points/committed_per_week/demand_per_week/gap`。
+返回根固定为 `{week, next_week, basis, cash, staff_fatigue, works}`；`cash` 固定 6 字段 `balance/due_next_week/sufficient/shortfall/runway_band/drivers`，`drivers[]` 固定 2 字段 `category/share`（`category` 取 `salary/temporary/operations/production/overtime/polish`，`share` 取 `dominant/notable`，按金额降序、同额按类目名排序、最多 3 条）；`works[]` 固定 12 字段 `work_id/title/overtime/auto_flow/polish/item_locks/releasable/supervisor_switch/team_capacity_permille/synergy_permille/outsourcing/assignments`，`item_locks[]` 固定 3 字段 `staff_id/item_id/item_key`（无指派时为空数组），`releasable[]` 固定 3 字段 `staff_id/staff_name/reason`（本周排不到任何投入的核心员工名单，§11.1 第 3 档的「本职已完结，可申请撤回」；在任监督不进该名单），`assignments[]` 固定 14 字段 `staff_id/staff_name/item_id/item_key/episode_id/episode_index/stage/ability/points/reason/locked/polish/polish_preview/priority`，`polish_preview` 为对象或 `null`，对象固定 5 字段 `eligibility_permille/points/recovery_milli/uplift_milli/recovered`，`outsourcing` 固定 5 字段 `strategy/remaining_weeks/staffed/gap_total/items`，`outsourcing.items[]` 固定 11 字段 `item_id/item_key/episode_id/episode_index/stage/ability/remaining/inhouse_points/committed_per_week/demand_per_week/gap`。
 
 - 分派口径与周结算阶段 5 完全同源：`team_capacity_permille(supervisor_switch)`、加班 `×1.3`、`kernel::order_candidates` 排序、`kernel::allocate` 分配；不另写预测公式。
 - `reason` 只解释既有分派结果：人工指派 / 继续本职 / 跨集同岗 / 同阶段补位 / 下游协力 / 回补上游 / 转入本项目 / 首次投入 / 补位 / 专项打磨；`priority` 取定向目标 / 未达门槛 / 阶段推进。
@@ -358,6 +358,7 @@ v4 `CompanyResult` 固定 15 个根字段：`reason/weeks/final_funds/net_cash_c
 - `outsourcing` 复用周结算阶段 5.5 的同一份缺口口径（`compute_outsourcing_needs`）：需求 `pace = ceil(剩余量 / 剩余生产周)`、`aggressive ×2`、缺口 `= pace × 倍率 − 预计社内投入 − 已签合同周覆盖`，并按同工作项未交付量封顶。`inhouse_points` 与 `apply_production` 同口径（接手磨合扣减 + 剩余量封顶），但不计入已签合同下周的随机交付（延误/返工），因此缺口可能偏保守。
 - `strategy` 为 `none` 或 `staffed=false` 时核心不会自动外购，`items` 必须为空数组、`gap_total=0`，界面不得用缺口暗示会签约。`gap` 是「本策略下计划外购量」，不是承诺；实际签约还受现金与供应商剩余产能限制。
 - `cash` 是 #170 D-2 的只读现金续航投影，与 `advance_week` 阶段 2 的刚性支出预检同源（`compute_rigid_weekly_costs` + `DEC-FIN-003` 口径），不另写预测公式：`due_next_week` 为下周刚性支出合计，`shortfall = max(0, due_next_week − balance)`，`sufficient` 等价于 `shortfall == 0`；`runway_band` 取 `no_burn/under_one/one_to_three/three_to_eight/over_eight` 五档，只用于界面分级（「够不够、大概撑多久」），不承诺逐项现金流预测。`drivers` 只给支出占比不低于 200‰ 的类目（≥500‰ 记 `dominant`，其余记 `notable`），用于回答「压力主要来自哪」。界面不得展示内部千分比阈值或逐项换算公式。
+- `staff_fatigue[]` 固定 10 字段 `staff_id/staff_name/fatigue/fatigue_delta_min/fatigue_delta_max/fatigue_after_min/fatigue_after_max/status/forced_rest_weeks/forced_rest_weeks_next`，覆盖 M0 §14.7 要求的预计疲劳变化区间。当前结算确定性，故 `min=max`；`status` 取 `idle/work/forced_rest`。`forced_rest_weeks_next` 为下周开局后的预计剩余休养周数：休养员工按周末阶段 7 减 1，常规周保持 0，仅本周加班叠加后达到阈值的员工给出 K。预览只投影，不写入状态。
 - `basis` 固定提示这是预测值；界面必须同时展示「实际以周结算为准」。终局或已结束公司没有在制项目，`works` 为空数组。
 
 ### 3.10 `Supplier` / `OutsourceContract` / `Partner` / `Committee` / `MarketState`
@@ -578,7 +579,7 @@ report {
 | `instantiate_work`（别名） | `state, work_id` | 当前别名入口 |
 | `hash_state` | `hash` | §4.4 |
 | `commercial_records`（只读查询） | `as_of_week, records, totals, net_cash_change` | §3.9.4；不是玩家命令，不返回 `state` |
-| `preview_next_week`（只读查询） | `week, next_week, basis, works` | §3.9.5；不是玩家命令，不返回 `state` |
+| `preview_next_week`（只读查询） | `week, next_week, basis, cash, staff_fatigue, works` | §3.9.5；不是玩家命令，不返回 `state` |
 | `validate_state` | `valid` | §4.5；只读内部工具，不是玩家命令 |
 
 ### 5.3 原子性与失败后状态
@@ -593,7 +594,7 @@ M0 §5 的“工作副本 + 一次提交”在已实现命令上成立：守卫�
 | 2 | 刚性支出预检 | `实现`；不足直接破产，pending 按冻结默认分支结清 |
 | 3 | 刚性支出扣款 | `实现`；核心/临时员工周薪均走唯一流水 |
 | 4 | 项目生产推进 | `实现` |
-| 5 | 经验/疲劳/红灯 | 正产出经验、成长回执与潜力揭示已有实现；主辅经验倍率、旁支成长预算及长期曲线仍待 M7 标定；疲劳/士气仅记录与展示；红灯后的离散 `forced_rest` 状态转换尚未实现 |
+| 5 | 经验/疲劳/红灯 | 正产出经验、成长回执与潜力揭示已有实现；主辅经验倍率、旁支成长预算及长期曲线仍待 M7 标定；疲劳/士气不参与连续产能与质量乘数；`forced_rest_weeks` 离散状态转换已实现（首版仅加班周触发，阈值与 K 为 M7_TEMP） |
 | 6 | 商业窗口与交付收入 | `实现`；含委员会分账与强制交付扣罚 |
 | 7 | 延迟状态倒计时 | 限时事件默认分支与一次升级/二次超时 `实现`；升级载荷见 `EVENT_ESCALATION.md` |
 | 8 | 随机事件与周数递增 | `实现`；第 520 周 pending 按冻结默认分支结清后关闭 |
@@ -602,7 +603,7 @@ M0 §5 的“工作副本 + 一次提交”在已实现命令上成立：守卫�
 
 ## 6. 不变式实现对照
 
-M0 §4 共 **30 条**。当前 `validate()` 实际断言 **23 条**：`INV-01/02/03/04/06/07/09/10/11/12/13/16/18/19/20/21/22/23/24/25/27/29/30`；部分覆盖另计，未断言条目不因命令入口存在而自动视为完成。
+M0 §4 共 **30 条**。当前 `validate()` 实际断言 **24 条**：`INV-01/02/03/04/06/07/09/10/11/12/13/16/18/19/20/21/22/23/24/25/27/28/29/30`；部分覆盖另计，未断言条目不因命令入口存在而自动视为完成。
 
 | INV | 断言 | 位置/缺口 |
 | --- | --- | --- |
@@ -633,7 +634,7 @@ M0 §4 共 **30 条**。当前 `validate()` 实际断言 **23 条**：`INV-01/02
 | 25 balance ≥0 / 预检失败破产 | 🔶 部分 | running 非负余额、无 pending 破产与 pending 终局默认分支已实现；bankrupt closing/ended 允许负余额，融资/贷款仍为未来预留 |
 | 26 存档无派生值 | ❌ | 无黑名单检查 |
 | 27 每项目恰一名监督 | ✅ | `Project.supervisor_staff_id` + 资格/归属/重复校验 |
-| 28 forced_rest | ❌ | 无字段 |
+| 28 forced_rest | ✅ | `Staff.forced_rest_weeks∈[0,2]`；休养期不贡献产能、不可新分配/指派/接任监督，取消归属与监督交接仍允许 |
 | 29 限时事件 | ✅ | 期限、默认分支、稳定顺序、一次升级与二次硬罚移除均已实现 |
 | 30 全片质量权重 | ✅ | 工作项 `quality_weight_permille∈[0,1000]`；公共层与各单集权重和一致，总计 1000‰ |
 
@@ -707,7 +708,7 @@ npm run test:v4 && npm run audit:v4
 
 审计失败必须指出字段、文件或命令以及原因。不得通过删除 reserved fields、恢复 22/23 条基线或放宽危机边界来消除真实冲突。
 
-解析必填同时覆盖 `fatigue/morale/departure_warning/assignment_work_id`：删除任一字段都必须返回 `INVALID_INPUT`，避免反序列化默认值掩盖坏存档。
+解析必填同时覆盖 `fatigue/morale/departure_warning/forced_rest_weeks/assignment_work_id`：删除任一字段都必须返回 `INVALID_INPUT`，避免反序列化默认值掩盖坏存档。
 
 旧 v4 存档兼容边界：WorkItem 的 `outsourceable/quality_weight_permille/core_aesthetic/in_house_points/in_house_ability_centi_sum/external_points/external_quality_milli_sum/external_min_quality`、`recruitment.free_pool` 及其条目字段、WorkRecord 的 `outsourcing_summary` 及其子字段均为必填项。缺少时必须明确返回 `INVALID_INPUT`，不得静默补 `false/0/null/[]`；TypeScript exactFields 与 C++ 解码均有回归。兼容例外只有两项：M0 §8.3 允许旧 v4 缺 `temporary_candidates` 时先迁移 pool 内临时候选，再按 0..1 项与来源分支严格校验，根字段已存在的新档不得迁移；Level B 允许旧 v4 缺 `company.facility_expansion_level` 时默认 0，字段存在时仍严格校验整数 0..6，新存档始终序列化，前端不新增静默迁移。
 

@@ -96,6 +96,8 @@ struct Staff {
     // M0 §14.20：周末撤回计划；仅核心员工可设置，空值表示不撤回。
     std::optional<int> release_after_week;
     bool departure_warning = false;
+    // DEC-TIME-003 / DECISION_LOG 828：红灯后的离散休养剩余周数；0 表示不在休养期。
+    int forced_rest_weeks = 0;
     std::optional<std::string> assignment_work_id;
     std::optional<Participation> last_participation;
     Json temporary_contract = nullptr;   // M2：临时合同，M1 不参与规则
