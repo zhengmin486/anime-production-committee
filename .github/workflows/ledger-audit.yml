@@ -1,0 +1,36 @@
+name: ledger audit tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/audit-ledger-consistency.mjs"
+      - "scripts/tests/test_audit_ledger_consistency.mjs"
+      - "package.json"
+      - ".github/workflows/ledger-audit.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/audit-ledger-consistency.mjs"
+      - "scripts/tests/test_audit_ledger_consistency.mjs"
+      - "package.json"
+      - ".github/workflows/ledger-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ledger-audit:
+    name: 账本一致性单测
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run ledger consistency tests
+        run: npm run test:ledger-audit
