@@ -224,10 +224,10 @@ superseded_by: []
 | 现金危机 / 融资 / solvency | runtime.cpp:3810-3818（INV-18 强制 `loans=[]`、`solvency="normal"`） | 危机机制关闭；预检失败直接破产（6500-6538） | — | DEC-FIN-002/003、清单 §10 | 一致 | 清单 §10 标未来候选 |
 | 现金覆盖 4–6 周提醒 | 无（v4Adapter.ts:253 `runwayWeeks:null`） | 未实现 | 周 | 清单 §20.2 临时参考 | 文档有代码无 | 文档已标非硬门槛 |
 | 开局四人周薪 | runtime.cpp:5407-5410 | 238k/208k/170k/170k = 786,000 | 元/周 | M0:848 逐项相同 | 一致 | 未标 |
-| `economic_simulator.py` 基线 | scripts/economic_simulator.py:11-12 | `initial_cash=50_000_000`、`weekly_fixed_cost=200_000`、`weekly_salary_per_employee=50_000` | 元 | Runtime 14M / 786k | **文档与代码不一致（标定工具与核心脱钩，本轮最严重口径漂移）** | 无标记 |
+| `economic_simulator.py` 基线 | scripts/economic_simulator.py:11-12 | `initial_cash=50_000_000`、`weekly_fixed_cost=200_000`、`weekly_salary_per_employee=50_000` | 元 | Runtime 14M / 786k | 值与核心脱钩；**已按 #61 明确标为 HISTORICAL / NON-V4，不再作为 V4 结论来源** | 文件头 + scripts/README |
 
 **记账核查**：项目成本聚合（5098-5109）**排除 `operations`**，`salary` 仅在 `work_id` 存在时计入项目 → 闲置员工工资留公司级，与 DEC-ECON-001 一致，**未发现重复计提**。
-三处真实缺口：① `lock_offer` 定金（7274-7277）记 `production` 但 `work_id=null`，既不进项目成本也不进投资额；② `extension`/`development` 为僵尸类目（延播费实记 `production` 7795，`development_fee` 恒 0 于 1476/7163）；③ `weekly_production_cost` 60,000/周（kernel.cpp:1114-1118）计入项目 `production`，但 DEC-ECON-001 四类直接成本清单里没有它。
+三处缺口已按 #61/#64 2026-12-04 收口（详见 §17）：① `lock_offer` 定金记 `production`、`work_id=null`、`counterparty=offer_id`，是公司级预付款，不进项目成本，接单时按 §14.13 抵扣、不重复支出；② `extension`/`development` 保持冻结未产出，延播费实记 `production`/`detail_type=extension`，不另造类目；③ `weekly_production_cost` 已由 DEC-ECON-001 补充明确为项目直接成本第五项，DEC-ECON-001 的目标比例不变。
 
 ## 9. #62 设施
 
@@ -275,7 +275,7 @@ superseded_by: []
 | 4 | 特性枚举 | runtime.cpp:843 | recruit-oracle.mjs:53-55 | 否 | 同上 |
 | 5 | 候选生成 | runtime.cpp:871-911 | recruit-oracle.mjs:120-150 | **是**（v4.test.mjs:6530/6554/6573/6600/7137） | 正面样本 |
 | 6 | 默契/磨合派生 | runtime.cpp:6654-6655（结算） | runtime.cpp:8092-8093（预览） | 否 | 同文件两份 |
-| 7 | 公司三张表 | kernel.cpp:1099-1111 | apps/web/src/types/gameV4State.ts:21-25 | 否 | 值一致，第二权威源；`apps/web/src/types/gameV4.ts:758-785` 又用 tier 独立重写弹性工位（`flexible_staff_capacity` 与 `runtime.cpp:1077` 语义一致而实现独立） |
+| 7 | 公司三张表 | kernel.cpp:1099-1111 | apps/web/src/types/gameV4State.ts:21-25 | **是（2026-12-04 新增逐值用例）** | 值一致，前端仍是第二权威源；`economy-calibration.test.mjs` 已守卫 kernel/Oracle/前端三处同值，改数必须三处同改。`apps/web/src/types/gameV4.ts:758-785` 又用 tier 独立重写弹性工位（`flexible_staff_capacity` 与 `runtime.cpp:1077` 语义一致而实现独立） |
 | 8 | purpose 哈希 | kernel.cpp:100-109 `hash_text` | event.cpp:18 `fnv1a()` | 否 | 任一改动即事件流漂移 |
 
 **对拍粒度不足（关键）**：v4.test.mjs:2703 的「逐位一致」只比 `floor(/1000)` 的整数分。以 staff_dir 基线 {60,80,45,40,40,40,70}（runtime.cpp:5407）为例，把 direction 改为 88/coordination 改为 74 后，C++ `S_sup=6100` centi 而 oracle `=6160` centi，差 600 milli 落在三个低能力工作项上，**被取整合并吞掉——用例通过 ≠ 规则一致**。
@@ -284,7 +284,7 @@ superseded_by: []
 
 ## 12. 提交 zm 裁决清单（本轮不暗改）
 
-以下各项都触及 DECISION_LOG:827 所列边界之一（核心规则、经济结算语义、状态所有权、M0 字段/不变式），按执行授权第 4 条只做登记与描述，**不改代码、不改 canon 契约文档**：
+以下各项都触及 DECISION_LOG:827 所列边界之一（核心规则、经济结算语义、状态所有权、M0 字段/不变式），按执行授权第 4 条只做登记与描述，**不改代码、不改 canon 契约文档**。例外：C-12/C-13 已由 #61/#64 的 2026-12-04 收口批次按议题明确口径处理，结果见 §17；其余条目仍按第 4 条登记。
 
 | 编号 | 议题 | 事实 | 位置 | 为什么需要裁决 |
 |---|---|---|---|---|
@@ -327,7 +327,7 @@ superseded_by: []
 - **#57**：`forced_rest` 属实现缺口（DECISION_LOG:827 已承认），归 #63 主流程；数值侧只需登记 K∈{1,2} 的候选映射表。
 - **#58**：决定工作量波动与市场热度是实现还是正式从清单删除；收口 event.cpp 的 `fnv1a` 重复实现。
 - **#59**：DEC-MARKET-003 的不可外包比例 ±5% 是唯一未接入轴（DL:1569 已点名移交本议题）；先解 C-17 的题材命名分家，否则四档热度值属于**无法验证的死参数**，标定无意义。
-- **#61**：先处理 C-12 的标定工具脱钩，否则后续任何经济模拟报告都与核心不同源。
+- **#61**：C-12/C-13 已收口（见 §17）；下一步只剩 M7 商业分账与 #7/#8 开局名册落地。
 - **#62**：等 C-14 定性。首版若确认不做设施实体，本议题应转为暂缓而非继续找参数。
 - **#65**：等 C-15。IP 名册是前置，无名册即无可标定对象。
 
@@ -348,3 +348,16 @@ superseded_by: []
 - 仍未处理：C-4/C-5（#54）、C-8（#57）、C-9–C-17；M7 停止线未动。
 
 详见 [议题 #63/#55 收口记录](ISSUE63_55_QUALITY_PROFESSION_CLOSEOUT_2026-12-04.md)。
+
+## 17. 后续收口（同日，#61/#64）
+
+本节不回改上文快照结论，只登记 #61/#64 经济/公司收口批次的结果：
+
+- **C-12 已收口（按“历史参考”而非对齐旧模型）**：`economic_simulator.py` 与 `run_sensitivity.py` 文件头已明确标为 `HISTORICAL / NON-V4`，并指向 V4 Runtime、`economy-oracle.mjs`、`economy-calibration.test.mjs`；其 50M/200k/50k 旧默认值保留为历史实验输入，不再作为 V4 结论来源。
+- **C-13 已收口（口径澄清 + 防回归）**： `DEC-ECON-001` 补充明确 `weekly_production_cost`、加班附加、打磨附加属于项目直接成本；定金记 `production`、`work_id=null`、`counterparty=offer_id`，是公司级预付款，接单抵扣、不重复计入项目成本；`extension`/`development` 保持冻结未产出。`economy-calibration.test.mjs` 新增用例同时断言：项目 `production` 只含周制作费、公司级 `production` 只含定金、`report.funds.costs.production` 不含定金、`counterparty` 保留 Offer 归因。
+- **开局名册已定口径**：当前经济基线以 V4 Runtime / M0 的 786,000 元/周为准；`starting_team.json` 的 880,000 元/周保留为 #7/#8 开局名册的 `[M7_TEMP]` 候选，不改内容数值。
+- **公司三张表**：新增 kernel/Oracle/前端 `gameV4State.ts` 三处逐值一致性用例；前端仍属第二权威源，改数必须三处同改。弹性工位在 `gameV4.ts` 的独立 tier 实现仍登记在本轮 §11 第 7 条。
+- **参数补登**：电视服务 600,000 元、固定前置商业成本 制作费×10%、延播费常量名、整集打包 1200‰/40 点、草稿声望 120 与 `draft_budget/weeks`、`development_fee=0` 已补入数值参数目录。
+- **验收**：`test:v4` 380/380、`test:native` 161/161、`test:calibration` 32/32、`test:ledger-audit` 14/14、`audit:v4` 通过、`validate:content-assets` 通过、`typecheck` 通过、`check:docs` 通过（137 文件）。未启动 520 周模拟，未据模拟结果调参。
+
+详见 [议题 #61/#64 经济/公司收口记录](ISSUE61_64_ECON_COMPANY_CLOSEOUT_2026-12-04.md)。
