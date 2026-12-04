@@ -211,7 +211,7 @@ GameState {
 
 **版本边界**：`loans/solvency` 是后续更新预留，不是废弃设计，也不是非法扩展。当前不产生 `Loan` 实体，不启用借款、利息、还款、`arrange_financing`、危机周推进或危机结算。`financing_in/loan_repayment/loan_interest` 属于未来机制候选，不是当前冻结账本类目。未来恢复融资必须作为独立规则变更重新评审。
 
-**周回执 `report.funds.costs` 口径**：固定五桶 `{salary, temporary, operations, production, overtime}`；前四桶与账本类目一一对应——核心员工周薪进 `salary`，项目临时员工周薪进 `temporary`，不再把临时工资并进 `salary`；第五桶 `overtime` 是 #147 加班开关带来的制作费加成 [PLACEHOLDER]（同走 `production` 账本类目，仅供回拆展示）。刚性预检用的合计数是五桶之和；`delta` 仍取余额差，因此与五桶之和的差额只能来自结算、事件等非刚性收支。
+**周回执 `report.funds.costs` 口径**：固定六桶 `{salary, temporary, operations, production, overtime, polish}`；前四桶与账本类目一一对应——核心员工周薪进 `salary`，项目临时员工周薪进 `temporary`，不再把临时工资并进 `salary`；第五桶 `overtime` 是 #147 加班开关带来的制作费加成 [PLACEHOLDER]，第六桶 `polish` 是 #171 专项打磨额外工时费（#170 起补入；两者同走 `production` 账本类目，仅供回拆展示）。刚性预检用的合计数是六桶之和；`delta` 仍取余额差，因此与六桶之和的差额只能来自结算、事件等非刚性收支。
 
 ### 3.7 `LedgerEntry.id` 与 `category` 约定（记账命令责任矩阵）
 
@@ -246,7 +246,7 @@ GameState {
 - 同一命令内所有 id 全局唯一（INV-02，`claim_id`）。
 - 路径段用单数 `event`，category 用复数 `events`，登记 D-08。
 - DA §7.5 冻结 **15** 个当前 category：3 个流入（`contract_received`/`commercial_share_received`/`success_reward_received`）+ 12 个流出（含 `contract_refund`，见 DEC-FINANCE-001）。INV-17 断言每条流水的类目落在这 15 个内，且符号与方向一致（流入 `amount>0`、流出 `amount<0`）；`financing_in`/`loan_repayment`/`loan_interest` 属未来机制候选，出现即拒绝。
-- 当前 v4 实际产出 13 个类目；`extension` 与 `development` 已冻结但尚无产出：延播费走 id `w{week}.extension.{work_id}` 但 category 记 `production`（为保持周回执 `report.funds.costs` 的五桶口径，见 §3.6），改记 `extension` 需要同时调整回执分桶、Archive `costs` 归因与 TS 读模型，属 #51 提交 zm 的待裁决项；`development` 只在 Archive `costs` 允许类目中占位，当前无记账命令。
+- 当前 v4 实际产出 13 个类目；`extension` 与 `development` 已冻结但尚无产出：延播费走 id `w{week}.extension.{work_id}` 但 category 记 `production`（为保持周回执 `report.funds.costs` 的六桶口径，见 §3.6），改记 `extension` 需要同时调整回执分桶、Archive `costs` 归因与 TS 读模型，属 #51 提交 zm 的待裁决项；`development` 只在 Archive `costs` 允许类目中占位，当前无记账命令。
 - 临时员工签约费与周薪走 `temporary` 并通过 `work_id` 归因合同项目，不复用核心 `salary`。BD 公司所得与委员会净池份额均记 `commercial_share_received`，靠 id 段 `bd`/`commercial` 与 `memo` 区分。
 - 事件正向现金收入无冻结类目：内容目录校验拒绝 `funds>0`（`event.cpp`），运行时也只对 `funds<0` 记账，因此不存在无流水的现金增加（INV-16）。事件收入若要做成玩法，须先定类目与归属，属 #51 待裁决项。
 - `contract_refund` 的符号口径已由 #227 F-1 裁决收口（DEC-FINANCE-001，方案②）：退款是还给合作方的现金，流水按 `amount<0` 出账，流入集合收窄为三类。裁决前 DA §7.5 的「流入」标注与 M0 §Archive 的 `profit = contract_received − contract_refund + …` 相差 2×退款（FN-07 原实测差 85,131,782），现两口径合一。
@@ -348,7 +348,7 @@ v4 `CompanyResult` 固定 15 个根字段：`reason/weeks/final_funds/net_cash_c
 
 `preview_next_week(state)` 是独立只读查询，不是 M0 §5 玩家命令，不进入 `V4_METHODS`，不修改 `GameState`、不消耗随机数。输入必须只有 `state`；非法状态返回 `INVALID_STATE`，额外参数返回 `INVALID_INPUT`。
 
-返回根固定为 `{week, next_week, basis, works}`；`works[]` 固定 12 字段 `work_id/title/overtime/auto_flow/polish/item_locks/releasable/supervisor_switch/team_capacity_permille/synergy_permille/outsourcing/assignments`，`item_locks[]` 固定 3 字段 `staff_id/item_id/item_key`（无指派时为空数组），`releasable[]` 固定 3 字段 `staff_id/staff_name/reason`（本周排不到任何投入的核心员工名单，§11.1 第 3 档的「本职已完结，可申请撤回」；在任监督不进该名单），`assignments[]` 固定 14 字段 `staff_id/staff_name/item_id/item_key/episode_id/episode_index/stage/ability/points/reason/locked/polish/polish_preview/priority`，`polish_preview` 为对象或 `null`，对象固定 5 字段 `eligibility_permille/points/recovery_milli/uplift_milli/recovered`，`outsourcing` 固定 5 字段 `strategy/remaining_weeks/staffed/gap_total/items`，`outsourcing.items[]` 固定 11 字段 `item_id/item_key/episode_id/episode_index/stage/ability/remaining/inhouse_points/committed_per_week/demand_per_week/gap`。
+返回根固定为 `{week, next_week, basis, cash, works}`；`cash` 固定 6 字段 `balance/due_next_week/sufficient/shortfall/runway_band/drivers`，`drivers[]` 固定 2 字段 `category/share`（`category` 取 `salary/temporary/operations/production/overtime/polish`，`share` 取 `dominant/notable`，按金额降序、同额按类目名排序、最多 3 条）；`works[]` 固定 12 字段 `work_id/title/overtime/auto_flow/polish/item_locks/releasable/supervisor_switch/team_capacity_permille/synergy_permille/outsourcing/assignments`，`item_locks[]` 固定 3 字段 `staff_id/item_id/item_key`（无指派时为空数组），`releasable[]` 固定 3 字段 `staff_id/staff_name/reason`（本周排不到任何投入的核心员工名单，§11.1 第 3 档的「本职已完结，可申请撤回」；在任监督不进该名单），`assignments[]` 固定 14 字段 `staff_id/staff_name/item_id/item_key/episode_id/episode_index/stage/ability/points/reason/locked/polish/polish_preview/priority`，`polish_preview` 为对象或 `null`，对象固定 5 字段 `eligibility_permille/points/recovery_milli/uplift_milli/recovered`，`outsourcing` 固定 5 字段 `strategy/remaining_weeks/staffed/gap_total/items`，`outsourcing.items[]` 固定 11 字段 `item_id/item_key/episode_id/episode_index/stage/ability/remaining/inhouse_points/committed_per_week/demand_per_week/gap`。
 
 - 分派口径与周结算阶段 5 完全同源：`team_capacity_permille(supervisor_switch)`、加班 `×1.3`、`kernel::order_candidates` 排序、`kernel::allocate` 分配；不另写预测公式。
 - `reason` 只解释既有分派结果：人工指派 / 继续本职 / 跨集同岗 / 同阶段补位 / 下游协力 / 回补上游 / 转入本项目 / 首次投入 / 补位 / 专项打磨；`priority` 取定向目标 / 未达门槛 / 阶段推进。
@@ -357,6 +357,7 @@ v4 `CompanyResult` 固定 15 个根字段：`reason/weeks/final_funds/net_cash_c
 - `synergy_permille` 是由 Archive 共同交付履历派生的团队默契（每部 +50‰、上限 200‰，`[M7_TEMP]`），只降低接手磨合损失，不写入存档。
 - `outsourcing` 复用周结算阶段 5.5 的同一份缺口口径（`compute_outsourcing_needs`）：需求 `pace = ceil(剩余量 / 剩余生产周)`、`aggressive ×2`、缺口 `= pace × 倍率 − 预计社内投入 − 已签合同周覆盖`，并按同工作项未交付量封顶。`inhouse_points` 与 `apply_production` 同口径（接手磨合扣减 + 剩余量封顶），但不计入已签合同下周的随机交付（延误/返工），因此缺口可能偏保守。
 - `strategy` 为 `none` 或 `staffed=false` 时核心不会自动外购，`items` 必须为空数组、`gap_total=0`，界面不得用缺口暗示会签约。`gap` 是「本策略下计划外购量」，不是承诺；实际签约还受现金与供应商剩余产能限制。
+- `cash` 是 #170 D-2 的只读现金续航投影，与 `advance_week` 阶段 2 的刚性支出预检同源（`compute_rigid_weekly_costs` + `DEC-FIN-003` 口径），不另写预测公式：`due_next_week` 为下周刚性支出合计，`shortfall = max(0, due_next_week − balance)`，`sufficient` 等价于 `shortfall == 0`；`runway_band` 取 `no_burn/under_one/one_to_three/three_to_eight/over_eight` 五档，只用于界面分级（「够不够、大概撑多久」），不承诺逐项现金流预测。`drivers` 只给支出占比不低于 200‰ 的类目（≥500‰ 记 `dominant`，其余记 `notable`），用于回答「压力主要来自哪」。界面不得展示内部千分比阈值或逐项换算公式。
 - `basis` 固定提示这是预测值；界面必须同时展示「实际以周结算为准」。终局或已结束公司没有在制项目，`works` 为空数组。
 
 ### 3.10 `Supplier` / `OutsourceContract` / `Partner` / `Committee` / `MarketState`
@@ -540,7 +541,7 @@ report {
 
 - 破产回执使用 `mode="bankrupt"`、`bankrupt=true`、`skipped=true`、`gap`，`works/staff/settlements` 为空，`funds.delta=0`。
 - `works[].items[].points` 是本周工作项净推进，包含社内生产与外包交付；外包返工倒扣时可为负数。`staff[].produced` 仍只统计社内生产，`quality_gain` 记录社内生产引起的质量变化。
-- `funds.costs` 固定为 `salary/temporary/operations/production/overtime` 五个键；核心与临时工资分桶，完整 category 对账边界仍登记 D-13。
+- `funds.costs` 固定为 `salary/temporary/operations/production/overtime/polish` 六个键；核心与临时工资分桶，`overtime` 与 `polish` 同走 `production` 账本类目，完整 category 对账边界仍登记 D-13。
 - `report.staff[].growth` 是周成长增量快照：`experience_gain` 与 `ability_gain` 只含正增长能力键，内部经验单位为 **0.1 EXP**（`10` = `1.0 EXP`）；`potential_revealed` 只含本周新揭示的能力。临时员工仍返回三键，但增长为空。该回执不持久化，新游戏和读档后前端清空。
 - 同一员工本周参与多个工作项时，同一能力取最高经验系数，不重复叠加；监督仅在本项目发生实际正产出、且为核心员工时按主责系数获得 `direction/coordination` 经验。社内或外包任一合同出现正交付即构成实际活动，即使同周返工使项目净增量归零；空挂监督不成长。这是待 M7 标定的模块内假设，不是新增冻结规则。
 - `report.settlements[].growth.potential_revealed[]` 在非中止且非强制交付时返回 `{staff_id, potential_revealed[]}`，记录本次完整交付实际核心贡献者（含监督）新揭示的潜力维度；中止与强制交付为空数组。当前每次完整交付按能力数组顺序揭示首个未揭示维度，尚未记录跨作品的 1–2 部计数。
@@ -698,7 +699,7 @@ npm run test:v4 && npm run audit:v4
 6. **字段分类**：`reserved_fields` 必须存在；`historical_fields` 不得进入 V4；`contract_required_missing` 与 `future_contract` 不得悄悄实现。
 7. **当前行为**：reserved 默认值、非空 loans、crisis、非默认 solvency 子字段、负余额、未来融资类目与 `arrange_financing` 边界。
 8. **账本**：产出类目、冻结类目、INV-02 唯一性，以及 §3.7 记账命令责任矩阵——闭环内每条流水的 id 必须匹配矩阵中的某个模式、类目与现金方向逐条一致；`kLedgerCategories`/`kInflowCategories` 与 fixture 的冻结集合逐项相等；已冻结但无产出的类目若被产出即红。
-9. **手算对账**：`npm run test:v4` 内的 `docs/fixtures/v4_finance_cases.json` 用例逐笔复现立项、委员会出资、定金抵扣、延播费、周结算五桶、中止违约金/退款与交付奖励的期望金额与余额。
+9. **手算对账**：`npm run test:v4` 内的 `docs/fixtures/v4_finance_cases.json` 用例逐笔复现立项、委员会出资、定金抵扣、延播费、周结算六桶、中止违约金/退款与交付奖励的期望金额与余额。
 10. **多项目场景表**：`docs/fixtures/v4_multi_project_cases.json` 由同一测试用真实 WASM 复现 MP-01…MP-06，覆盖归属唯一性、并行贡献集合、五种数组顺序的周回执与哈希一致、结项后别项目零扰动，以及待处理事件只阻塞本项目结项；断言口径见领域架构 §22.5。
 11. **fixture 自洽性**：两张场景表的 op、变体、断言键必须都有实现，权威引用的 `§章节` 与 `INV/DEC` 编号必须在 DOMAIN_ARCHITECTURE、M0、DECISION_LOG 中真实存在（由 `npm run audit:v4` 校验）。
 12. **源码口径**：INV 标签与错误码登记。

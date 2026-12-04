@@ -163,6 +163,14 @@ superseded_by: []
 - D 类 4 项（瓶颈预测阈值、现金可支撑周数明细、外包质量上限展示、冲突提示优先级）仍需先统一口径，裁决前不实现前端派生预测，避免另造公式。
 - 验证：`npm run typecheck` 通过；`V4Workbench.test.tsx` 25/25 通过（新增 3 条）。
 
+## 跨系统反馈可解释性（issue #170 D 类裁决落地，2026-12-04）
+
+- 负责人 2026-12-03 在 #170 的 D 类裁决给出统一口径：展示经营信息、风险后果与可采取的行动，不暴露底层公式、内部阈值和冗余精度；复用 Runtime 既有事实，不另建平行预测公式。本批只做到「M7 模拟前」：实现、验收与文档齐备，未运行 520 周模拟、未据预演调参。
+- 核心只改两处：① `preview_next_week` 新增只读 `cash` 节点（充足性、粗略续航档、主要压力来源），与 `advance_week` 阶段 2 刚性预检共用同一份 `compute_rigid_weekly_costs`（DEC-FIN-003），不是第二套公式；② `report.funds.costs` 由五桶补为六桶，新增 `polish`——此前专项打磨费已入账写流水但没进回执分桶，导致现金变化与各桶之和对不上，属既有对账缺陷，本批同批修复。
+- 工作台消费：新增「下周就绪提示」面板（现金续航结论 + 按影响排序的冲突列表，可一键跳到对应分区）；瓶颈预览改为默认只给影响分级、精确缺口表收进可展开明细并移除公式说明；外包面板增加按供应商质量档位与本作目标质量的定性说明，不显示 700‰ 封顶阈值；Archive 卡标注外包覆盖较高集数的封顶 B 与改善方向；本周结算补「专项打磨」桶。
+- 零新增玩家命令、零新增存档字段、零新增错误码；规则记录见 [M0 §14.23](../canon/M0_CONTRACT_FREEZE.md)，决策见 [DEC-FEEDBACK-001](../decisions/DECISION_LOG.md)，字段形状见 [DATA_DICTIONARY §3.9](../canon/DATA_DICTIONARY_V4.md) 与 `docs/fixtures/v4-contract-shape.json`。
+- 验证：真实 WASM `npm run test:v4` 374/374（含六桶对账与 `cash` 用例）、原生 `npm run test:native` 156/156、前端 `npm run test:unit` 462/462、`npm run typecheck`、`npm run check:docs`（133 篇）、`npm run audit:v4` 全通过。**未运行 520 周模拟**；续航档位、缺口占位阈值等仍为 `[M7_TEMP]`。
+
 ## V4 模块耦合度审查补正与验收（issue #189，2026-12-03）
 
 - 审查报告 `docs/reviews/ARCHITECTURE_COUPLING_REVIEW_2026-12-02.md` 已按复核意见补正，结论维持：Runtime 继续承担应用层编排、GameState 继续作为组合根、Kernel 保持纯计算边界；不因 JSON 字段、命令样板或单点写入提前抽象模块，不拆分 Runtime、不重构 GameState。

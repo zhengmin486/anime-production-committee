@@ -1611,3 +1611,17 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 - **genre ↔ heat 词表不在本批扩列**：企划卡题材走内容侧词表（daily/scifi/sports），与 `market.heat` 的系统四键（sf/drama/family/romance）不同源；未命中时沿用 `heat_factor` 的中性 1000‰，不为接线新增映射表或系统词表，口味映射待内容标定。
 - 本条**不**建立独立 IP 授权系统（负责人裁决四：暂缓），授权成本与条件继续由市场 Offer 的既有商业条件承载；也不接入设施卡、伙伴邀请/退出与独立商业分成。
 - 证据：`runtime.cpp` 的 `project_card_catalog`/`refresh_staff_proposal`/`review_staff_proposal`/`build_custom_draft`、`scripts/lib/project-content.mjs` 的 `loadOriginalProjectCards`/`staffProposalFor`、`scripts/v4.test.mjs` 的 9 条 `裁决二：…` 用例（含与 TS Oracle 逐周同式、经济口径与 `create_custom_offer` 逐字段相等、四槽身份不变、两条来源交付后 WorkRecord 与 Archive 同构、失败原子、同 seed 重放与存档 round-trip）及原生 `V4StaffProposal.AdoptModifyRejectShareTheCustomDraftEconomy` 一例。
+
+## 30. 跨系统反馈与经营决策可解释性（2026-12-03 裁决，2026-12-04 落地，issue #170）
+
+### DEC-FEEDBACK-001｜经营提示给结论与行动，不给公式与内部阈值
+
+**状态：裁决已确认（issue #170 负责人 2026-12-03 D 类裁决）；2026-12-04 按「推进到 M7 模拟前」落地，数值全部留 M7。**
+
+- 展示原则：展示经营信息、风险后果与可采取的行动，不暴露底层公式、内部阈值和没有决策价值的冗余精度；优先复用 Runtime 已有事实与状态，不另建平行预测公式；提示必须能说明风险原因和玩家可采取的行动。
+- 瓶颈预测（D-1）：不展示阈值、推算公式或精确工时。默认只给影响分级（停摆风险／进度风险／按截止周结算／进度偏紧／按计划）与原因，精确缺口数字与相关工作项收进可展开明细。
+- 现金续航（D-2）：不做公式或逐项现金流预测。由核心只读预演给出「是否充足、粗略可支撑区间、主要压力来源」，界面不自行换算；为此在 `preview_next_week` 增加 `cash` 只读节点，与阶段 2 刚性预检同源。
+- 外包质量上限（D-3）：不展示数值封顶。改为按供应商质量档位与本作目标质量给出「可覆盖／可能限制最终表现」的分级说明，并提示降低外包占比或监督修型；Archive 单集封顶 B 沿用既有 `grade_cap` 标注，不显示 700‰ 阈值。
+- 冲突优先级（D-4）：按真实影响排序——硬阻塞（未查看事件）→ 停摆/延期（无人归属、已到截止周）→ 资金（下周刚性支出缺口）→ 进度（外购缺口），同档按发生/截止周次排序；每条给原因与去向动作。
+- 同批修正：`report.funds.costs` 补第六桶 `polish`，使打磨费与回执分桶重新对齐；此前该费用已入账但未进分桶，属对账缺陷，不是新增支出。
+- 边界：零新增玩家命令、零新增存档字段、零新增错误码；不做 M7 标定、不运行 520 周模拟。工程契约见 [M0 §14.23](../canon/M0_CONTRACT_FREEZE.md)，形状见 [DATA_DICTIONARY §3.9](../canon/DATA_DICTIONARY_V4.md) 与 `docs/fixtures/v4-contract-shape.json`。
