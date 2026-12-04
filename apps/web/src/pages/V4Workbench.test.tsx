@@ -975,3 +975,28 @@ it('已完结工作项显示专项打磨账本，监督行提供交接下拉并�
   expect(screen.getByText('交接资格由核心按职业通道与项目 S 门槛判定')).toBeInTheDocument()
   expect(screen.queryByLabelText('他组戊 的监督交接对象')).not.toBeInTheDocument()
 })
+it('系列谱系与 Archive 卡展示续作继承系数，旧档缺字段按中性显示', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  const inherited = {
+    ...endedWork(), id: 'work_01', ip_id: 'ip_a',
+    channel_breakdown: [{ ...endedWork().channel_breakdown[0], series_factor: 1180 }],
+  }
+  const neutral = { ...endedWork(), id: 'work_02', ip_id: 'ip_a', end_week: 60 }
+  state.archive = {
+    works: [inherited, neutral],
+    series: [{ ip_id: 'ip_a', title: '星海邮差', works: ['work_01', 'work_02'], last_week: 60 }],
+    company_result: null,
+  }
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '委员会与 Archive' }))
+  const card = screen.getByTestId('series-card')
+  const rows = within(card).getAllByRole('row')
+  expect(rows[0]).toHaveTextContent('续作继承系数')
+  expect(rows[1]).toHaveTextContent('继承 ×1.180')
+  expect(rows[2]).toHaveTextContent('中性 ×1.000')
+  expect(screen.getAllByText(/BD 质量兑现率 760‰ · 前作继承系数 1180‰/).length).toBeGreaterThan(0)
+  expect(screen.getAllByText(/前作继承系数 1000‰/).length).toBeGreaterThan(0)
+  expect(screen.getAllByText(/候选档位，正式标定留给 M7/).length).toBeGreaterThan(0)
+})

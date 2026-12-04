@@ -156,7 +156,7 @@ superseded_by: []
 - 本次只修正既有测试预期与撤回状态断言，不新增测试断言：原生 C++ 协力经验预期同步为当前实现值；JS 撤回测试直接核对空闲归属值。
 - PR #200 已于 2026-12-03 合并（合并提交 `5b0613c7f248ef878bd7c2fd22deef8103fee306`）。同步最新 main 后本次未重新运行全量测试；此前验证记录不作为本次合并后的新验证。主辅产能/质量的完整标定、高规格排产工期与最终质量平衡仍留待 #171/#182 与 M7 后续验收。
 
-## 议题 #8：续作商业基础继承与 M7 场景输入包（2026-12-03，分支待验收）
+## 议题 #8：续作商业基础继承与 M7 场景输入包（2026-12-03，PR #203 已合并）
 
 - 按 GAME_RULES「前作积累与续作系数」与 DEC-SERIES-001 落地续作继承：前作 BD 质量兑现率（`bd_dvd` 渠道 `quality_factor`，只受质量影响）分档（300/550/750/900‰）→ 最近三部按 600/300/100 加权 → 五档系数 880/1000/1080/1180/1300‰，题材变更降一档且下限 -1；**只继承商业/受众基础，质量与评级仍由本作独立计算**，热度/声望/前作系数不进入积累以免复利，分支关系不改写历史 Archive 记录。
 - 同一套档位逻辑三侧同表：C++ `runtime.cpp`、TS 只读投影 `apps/web/src/types/gameV4.ts`、测试 oracle `scripts/lib/series-oracle.mjs`，原生用例另按冻结口径独立重写；`archive.works[].channel_breakdown[].series_factor` 为可选字段，整组存在或整体缺省，INV-22 只对已带该字段的记录重算核对，旧档按 1000‰ 中性处理且不迁移。
@@ -170,7 +170,19 @@ superseded_by: []
 - `scripts/v4-pressure.test.mjs`（520 周双项目压力）在两次合并后仍于第 0 周失败：`assign_staff INVALID_PHASE 监督关键岗位锁定：同项目与公司空闲名册中无合格替补`，#202 与 `abf8c6c` 的员工 Schema 对齐都未消除，属员工卡七维规范化后的既有回归（分账表 C）。此前的真实 520 周压力通过记录属于 `5b0613c` 基线，不能沿用为本次结论。
 - 原生 `npm run test:native`：合并 `4d825e6` 后为 **128/128 全通过**，早先的 3 条 `INV-22 archive.works[].costs.distribution` 失败由 #213 的归档投影夹具修正解决（分账表 D）；本分支新增的 `V4SeriesInheritance` 与 `v4_series_accumulation` 用例通过。
 - PR #203 自查评审已修：系列积累改为直接读 `bd_dvd` 渠道的 `quality_factor`（原先用 `bd_gross / potential` 毛利比，与 GAME_RULES「BD 销量只受作品质量影响」冲突，会让热度/声望复利进续作系数），四侧实现、两处测试与三份规范文档同步；M7 模拟器补上登记表深冻结、`planWeek` 自带命令守卫、分叉周独立计数上下文、周数与分叉周越界拒绝、IP 观测按周逐槽计数；`audit-v4-contract.mjs` 的 M0 命令行扫描限定在 §5，§14.21 的登记检查真正读到该小节；证据文档撤掉不可复现的点状结论，并把「存档往返」改写为内存态 JSON 往返（真实三种存档格式仍是缺口 1）。
-- 状态：功能与证据在分支 `feat/issue8-m5-archive-20261203`，等待负责人验收；Issue #8 不因此关闭，M5 的设施效果、办公场地经济、完整声望校准、排名、竞争公司结算与终局平衡仍未收口，520 周经营路线比较与数值标定归 M7。
+- 状态：PR #203 已于 2026-12-04 自查评审后 squash 合并为 main `b1499cf`（CI 7/7 绿），功能分支 `feat/issue8-m5-archive-20261203` 的验收已完成；本节的验证数字属合并前基线，保留为历史事实。
+
+## 议题 #8 收口批次（2026-12-04，M5 切片口径）
+
+- 负责人 2026-12-04 定口径：**按 M5 切片收口后关闭 #8**——§7.1/§7.2 逐条给证据，§7.3 的 5 条模拟标准整体移交 M7，本议题不评估；挡住证据的 main 侧既有红灯**一起修**。逐条对照见 [议题 #8 M5 收口证据](../evidence/ISSUE8_M5_CLOSEOUT_2026-12-04.md)。
+- 缺口 1 已补：新增 [apps/web/src/services/saveGameV4.wasm.test.ts](../../apps/web/src/services/saveGameV4.wasm.test.ts)，把前端存档服务接到**真实 v4 WASM**（非 mock 校验器），7 例覆盖 M0 §8.2 矩阵与 §8.3 硬规则——合法信封读档后继续推进与连续运行逐字段一致（含 `hash_state`）、INV-16/INV-02/INV-09 与正数 `contract_refund` 在核心与前端两层同口径拒绝且原档不被改写、派生字段/循环引用在解码阶段拒绝、v1/v2/v3 与未知高版本 `SAVE_VERSION_UNSUPPORTED`、旧六维与缺 `temporary_candidates` 形状迁移后被核心接受且与未迁移原档同周同哈希。此前的三套形状用例仅用 mock 的 `validateStateV4`，等于只证明前端自身判断，已不再是存档证据的全部。
+- 前端接入（缺口 3/5）：工作台系列谱系表新增「续作继承系数」列、Archive 卡补 BD 质量兑现率与前作继承系数说明，并对旧档缺 `series_factor` 按 1000‰ 中性显示；文案明确数值正式标定留给 M7。`CompanyResultPanel` 的四维评价、正负经营评价与终局快照沿用 #203 已合并实现，本批次只补继承展示。
+- main 侧红灯按「一起修」处理：C（压力夹具第 0 周 `INVALID_PHASE`）与 G（`#171 专项打磨上界` 撞 §14.1 未查看事件守卫）在本批次改夹具/用例，不动核心规则与数值；F（工作台 27 例缺 `blueprint_id`）已由 main 自行修复并在本基线复验转绿。归因与处理见 [main 既有回归红灯分账](../reviews/MAIN_REGRESSION_TRIAGE_2026-12-03.md) 的 2026-12-04 复验小节。
+- 数据字典口径修正：`DATA_DICTIONARY_V4.md` 中「`grade_cap`/外部覆盖率尚未接入校验器与前端」一句已被 #230 落地推翻，改为指向 §3.2 `episodes[]` 行并标注 700‰ 阈值为 `[M7_TEMP]`，避免文档超前于代码。同一方向的滞后还有 `DECISION_LOG.md` 的 DEC-SERIES-001（2026-11-30 行末仍写「继承系数仍未接入商业公式」），main 的 [M7 前置体系核对](../evidence/NUMERICAL_CALIBRATION_PREM7_AUDIT_2026-12-04.md) §10 已把它登记为决策条目滞后；本批次补 2026-12-04 接入状态更新取代该句，决策内容不变。
+- 收口基线（`origin/main@28c33ab`，含 #231/#232/#233）复验：真实 v4 WASM **346/346**、C++ 原生 **151/151**、M7 场景 **9/9**、`npm run audit:v4`、`npm run typecheck`、`python scripts/check_docs.py`（130 篇）全通过；`node --test scripts/v4-pressure.test.mjs` 520 周双项目长跑**通过**（约 918s，`starts=34 / contracts=24 / resolved=568 / archive=34 / saveReplayVerified=true`），属**状态不变量回归**，不作为 M7 平衡证据，也不改变 §7.3 移交口径。
+- Web 单测在收口批次为 **459/459**：新增的 `saveGameV4.wasm.test.ts` 7 例与 `V4Workbench.test.tsx` 35 例全通过；`src/prototype/PrototypeApp.test.tsx` 的 2 例失败（main 侧新红灯 H）已随测试剧本同步转绿。
+- H 与 I 同根因（均登记于 [main 既有回归红灯分账](../reviews/MAIN_REGRESSION_TRIAGE_2026-12-03.md)）：#232 把 `content/events/reference_bg_misuse.json` 接入 Runtime 事件 catalog 后，种子 `20261127` 的开局剧本第 1 周即出现未查看事件，被 M0 §14.1 挡住推进，「连续 6 个干净周 + 第 6 周电视台探班」的剧本前提失效；`asset-browser.yml` 的 `browser-verification` job 自 #232 合并起在 main 上就是 X（PR #236 同样失败）。本批次只在 `PrototypeApp.test.tsx` 与 `scripts/browser.test.mjs` 的测试剧本里按真实按钮补事件清理，探班断言、核心规则、事件目录与数值一律不动。v3 用例本机缺 Emscripten 4.0.23 无法构建 dist，故由 PR #240 的 CI job 验证，不声称本地已跑。
+- 仍未收口且不由 #8 关闭动作消解：`forced_rest` 的 Runtime 状态转换（按 2026-12-02 章节登记为独立缺口）、续作场景所需的 #65 `ip_id`、10 张待接入事件卡（#232 停在 `content/events/incoming/`）、以及 M5 的设施效果/办公场地经济/完整声望校准/排名/竞争公司结算与全部数值标定（归 M7）。
 
 ## WorkItem 主辅能力与 polish 字段（2026-12-02，PR #196/#200 已合并）
 
