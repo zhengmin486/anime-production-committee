@@ -1081,6 +1081,7 @@
       "penalty_paid",
       "penalty_waived",
       "q_final",
+      "q_final_milli",
       "q_min",
       "quality_gap",
       "quality_penalty",
@@ -2827,6 +2828,14 @@
       "type": "integer",
       "min": 0,
       "max": 105
+    },
+    "q_final_milli": {
+      "paths": [
+        "report.settlements[].q_final_milli"
+      ],
+      "type": "integer",
+      "min": 0,
+      "max": 105000
     },
     "q_min": {
       "paths": [
