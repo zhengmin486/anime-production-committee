@@ -3,6 +3,7 @@ import type { Ability, CompanyClosing, EpisodeStage, Facility, LedgerCategory, L
 import type { V4GameState, V4LedgerEntry, V4OutsourcingContract, V4PendingEvent, V4Project, V4WeekReport, V4WorkItem, V4WorkPlan } from './v4Types'
 import { HORIZON_WEEKS } from './v4Types'
 import type { V4WeekPreview } from '../types/weekPreview'
+import { V4_FACILITY_EXPANSION_CAPACITIES, V4_FACILITY_EXPANSION_MAINTENANCE, V4_FACILITY_EXPANSION_MAX_LEVEL, V4_FACILITY_EXPANSION_UPGRADE_COSTS } from '../types/gameV4State'
 import { cashCategoryNames, companyStatusNames, deliveryOutcomeNames, endReasonNames, episodeStageNames, episodeStageShortNames, eventEffectNames, eventNames, eventOptionKindNames, fmt, genreNames, ledgerNames, money, narration, panels, partnerStatusNames, pick, riskLevel, studioText, ui, workItemNames } from '../copy'
 
 const itemName = (key: string) => workItemNames[key] ?? ui.unknownItem
@@ -254,6 +255,8 @@ export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [],
       talentType: staff.talent_type, signingFee: staff.signing_fee,
       lastParticipation: staff.last_participation ? { workId: staff.last_participation.work_id, itemId: staff.last_participation.item_id, week: staff.last_participation.week } : null,
       temporaryContract: staff.temporary_contract ? { workId: staff.temporary_contract.work_id, startWeek: staff.temporary_contract.start_week, endWeek: staff.temporary_contract.end_week } : null,
+      dispatchUntilWeek: staff.dispatch_until_week ?? 0,
+      dispatchAbility: staff.dispatch_ability ? staff.dispatch_ability as Ability : null,
     })),
     allocations: state.staff.map((staff) => ({ staffId: staff.id, projectId: staff.assignment_work_id, previousProjectId: staff.last_participation?.work_id ?? null, focus: Object.entries(staff.abilities).sort((a, b) => b[1] - a[1])[0][0] as Ability })),
     suppliers: state.suppliers.map((supplier) => ({
@@ -271,6 +274,26 @@ export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [],
     })),
     history,
     pendingEvents: state.events.pending.map(adaptEvent),
+    temporaryCandidates: (state.temporary_candidates ?? []).map((candidate) => ({
+      id: candidate.staff.id, name: candidate.staff.name,
+      role: candidate.staff.role as PrototypeData['staff'][number]['role'],
+      specialty: Object.entries(candidate.staff.abilities).sort((a, b) => b[1] - a[1])[0][0] as Ability,
+      signingFee: candidate.staff.signing_fee,
+    })),
+    facilityExpansion: expansionOf(state),
+  }
+}
+
+/* 场地等级表在核心 kernel 里，前端只按当前等级取同一张表的同一行。 */
+function expansionOf(state: V4GameState): PrototypeData['facilityExpansion'] {
+  const raw = state.company.facility_expansion_level ?? 0
+  const level = Math.min(Math.max(raw, 0), V4_FACILITY_EXPANSION_MAX_LEVEL)
+  return {
+    level, maxLevel: V4_FACILITY_EXPANSION_MAX_LEVEL,
+    capacity: V4_FACILITY_EXPANSION_CAPACITIES[level],
+    maintenance: V4_FACILITY_EXPANSION_MAINTENANCE[level],
+    /* Lv.0 靠首作赠送，Lv.6 已封顶，两者都没有价码。 */
+    nextCost: level === 0 || level >= V4_FACILITY_EXPANSION_MAX_LEVEL ? null : V4_FACILITY_EXPANSION_UPGRADE_COSTS[level],
   }
 }
 

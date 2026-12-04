@@ -126,6 +126,8 @@ export interface V4Staff {
   assignment_work_id: string | null
   last_participation: { work_id: string; item_id: string; week: number } | null
   temporary_contract: { work_id: string; start_week: number; end_week: number } | null
+  dispatch_until_week?: number
+  dispatch_ability?: string
 }
 
 export interface V4LedgerEntry {
@@ -275,8 +277,11 @@ export interface V4GameState {
     end_reason: string | null
     reputation: number
     reputation_log: { week: number; reason: string; delta: number; after: number }[]
+    /* 旧档没有这个字段时按 Lv.0 处理（DATA_DICTIONARY §company.facility_expansion_level）。 */
+    facility_expansion_level?: number
   }
   staff: V4Staff[]
+  temporary_candidates?: { staff: V4Staff; expires_week: number | null; origin: string }[]
   recruitment: { pool: { staff: V4Staff; expires_week: number | null; origin: string }[]; pity: { since_sr: number; since_ssr: number }; last_scout_week: number | null }
   works: V4Project[]
   suppliers: V4Supplier[]

@@ -5,7 +5,7 @@ import { EPISODE_STAGES, itemsByStage } from './model'
 import type { Episode, Project, PrototypeData } from './model'
 import { Bar, Panel, RiskTag, Stat } from './bits'
 import type { V4GameState } from './v4Types'
-import { setWorkPlanV4, signOutsourcingV4, workActionV4 } from '../services/gameV4'
+import { packageEpisodeV4, setWorkPlanV4, signOutsourcingV4, workActionV4 } from '../services/gameV4'
 
 export type WorkFocus = 'overview' | 'common' | 'episodes' | 'pipeline' | 'resources'
 
@@ -27,6 +27,8 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
   const [outsourceSupplierId, setOutsourceSupplierId] = useState('')
   const [outsourceAmount, setOutsourceAmount] = useState(1)
   const [outsourceMode, setOutsourceMode] = useState<'normal' | 'emergency'>('normal')
+  const [packageEpisodeId, setPackageEpisodeId] = useState('')
+  const [packageSupplierId, setPackageSupplierId] = useState('')
   const episode: Episode = project.episodes.find((item) => item.index === episodeIndex) ?? project.episodes[0]
   const allItems = [...project.commonItems, ...project.episodes.flatMap((item) => item.workItems)]
   const itemOf = (key: string) => allItems.find((item) => item.key === key)
@@ -41,6 +43,12 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
   const outsourceSuppliers = state.suppliers.filter((supplier) => supplier.unlocked_week <= company.week && supplier.specialties.includes(outsourceItem?.ability ?? 'planning'))
   const outsourceSupplier = outsourceSuppliers.find((supplier) => supplier.id === outsourceSupplierId) ?? outsourceSuppliers[0]
   const outsourceRemaining = outsourceItem ? outsourceItem.work_total - outsourceItem.work_done : 0
+  /* 整话打包：供应商要覆盖这一话的全部工种、且每周能交 40 点以上，这是核心的准入条件。 */
+  const packageEpisode = coreProject.episodes.find((item) => item.id === packageEpisodeId) ?? coreProject.episodes[0]
+  const packageAbilities = packageEpisode ? [...new Set(packageEpisode.stages.flatMap((stage) => stage.items).map((item) => item.ability))] : []
+  const packageSuppliers = state.suppliers.filter((supplier) => supplier.unlocked_week <= company.week
+    && supplier.capacity_per_week >= 40 && packageAbilities.every((ability) => supplier.specialties.includes(ability)))
+  const packageSupplier = packageSuppliers.find((supplier) => supplier.id === packageSupplierId) ?? packageSuppliers[0]
   const deliverable = [...coreProject.common.items, ...coreProject.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))].filter((item) => item.is_gate).every((item) => BigInt(item.work_done) * 1000n >= BigInt(item.deliver_at) * BigInt(item.work_total))
   const gateItems = episode.workItems.filter((item) => item.isGate)
 
@@ -49,6 +57,8 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
     setOutsourceSupplierId('')
     setOutsourceAmount(1)
     setOutsourceMode('normal')
+    setPackageEpisodeId('')
+    setPackageSupplierId('')
   }, [project.id])
 
   useEffect(() => {
@@ -208,6 +218,18 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
             <button className="button primary" disabled={busy || !outsourceItem || !outsourceSupplier || !Number.isInteger(outsourceAmount) || outsourceAmount < 1 || outsourceAmount > outsourceRemaining || coreProject.status !== 'producing' || state.company.status !== 'running'}>{panels.outsourceDesk.action}</button>
           </form>
           <p className="proto-footnote">{outsourceItems.length === 0 ? panels.resources.footnotes.nothing : outsourceSuppliers.length === 0 ? panels.resources.footnotes.noSupplier : panels.resources.footnotes.normal}</p>
+          <h4 className="sub-heading">{panels.outsourceDesk.packageTitle}</h4>
+          <p className="proto-footnote">{panels.outsourceDesk.packageNote}</p>
+          <form className="proto-outsource-form is-package" onSubmit={async (event) => {
+            event.preventDefault()
+            if (!packageEpisode || !packageSupplier) return
+            await execute(() => packageEpisodeV4(state, project.id, packageEpisode.id, packageSupplier.id))
+          }}>
+            <label>{panels.outsourceDesk.packageEpisode}<select aria-label={panels.outsourceDesk.packageEpisode} value={packageEpisode?.id ?? ''} onChange={(event) => { setPackageEpisodeId(event.target.value); setPackageSupplierId('') }}>{coreProject.episodes.map((item) => <option key={item.id} value={item.id}>{fmt(panels.episodeList.noLabel, { no: item.index })}</option>)}</select></label>
+            <label>{panels.outsourceDesk.packageSupplier}<select aria-label={panels.outsourceDesk.packageSupplier} value={packageSupplier?.id ?? ''} disabled={packageSuppliers.length === 0} onChange={(event) => setPackageSupplierId(event.target.value)}>{packageSuppliers.length === 0 && <option value="">{ui.none}</option>}{packageSuppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select></label>
+            <button className="button primary" disabled={busy || !packageEpisode || !packageSupplier || coreProject.status !== 'producing' || state.company.status !== 'running'}>{panels.outsourceDesk.packageAction}</button>
+          </form>
+          <p className="proto-footnote">{packageSuppliers.length === 0 ? panels.outsourceDesk.packageEmpty : panels.outsourceDesk.packageNeed}</p>
         </Panel>
       </section>
     </div>

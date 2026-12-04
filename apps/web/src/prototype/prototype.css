@@ -2623,3 +2623,13 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
 @media (max-width: 620px) {
   .scene-topbar .hud-time-pop { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; }
 }
+
+/* C17：临时借调、外派与整话打包三处新控件。候选行里多一个项目选择，
+   档案里多一个能力选择，打包表单列宽比单件下单少两列。 */
+.temp-hire { margin-top: 18px; padding-top: 14px; border-top: 2px solid var(--px-quiet); }
+.temp-hire .sub-heading { margin-top: 0; }
+.temp-hire .candidate-list select { max-width: 168px; }
+.dispatch-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dispatch-row select { min-width: 108px; }
+.facility-expansion { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 2px solid var(--px-quiet); }
+.proto-outsource-form.is-package { grid-template-columns: 1.4fr 1.4fr auto; }

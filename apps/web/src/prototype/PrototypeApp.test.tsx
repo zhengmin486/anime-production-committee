@@ -39,6 +39,10 @@ vi.mock('../services/gameV4', async (importOriginal) => {
     viewEventV4: (state: V4GameState, workId: string, eventId: string) => invoke('view_event', { state, work_id: workId, event_id: eventId }),
     resolveEventV4: (state: V4GameState, workId: string, eventId: string, optionId: string) => invoke('resolve_event', { state, work_id: workId, event_id: eventId, option_id: optionId }),
     createCustomOfferV4: (state: V4GameState, name: string, source: string, scale: string, style: string) => invoke('create_custom_offer', { state, name, source, scale, style }),
+    hireTemporaryV4: (state: V4GameState, workId: string, candidateId: string) => invoke('hire_temporary', { state, work_id: workId, candidate_id: candidateId }),
+    assignDispatchV4: (state: V4GameState, staffId: string, ability: string) => invoke('assign_dispatch', { state, staff_id: staffId, ability }),
+    packageEpisodeV4: (state: V4GameState, workId: string, episodeId: string, supplierId: string) => invoke('package_episode', { state, work_id: workId, episode_id: episodeId, supplier_id: supplierId }),
+    upgradeFacilityExpansionV4: (state: V4GameState) => invoke('upgrade_facility_expansion', { state }),
     /* 预览是只读纯函数，测试里同样走真实核心，别让界面读不到预览。 */
     previewWeekV4: async (state: unknown) => {
       const response = JSON.parse(core.preview_week(JSON.stringify({ state })))
@@ -340,6 +344,48 @@ describe('v4 四工作区接入', () => {
     expect(within(pop).getByText('下周要付')).toBeVisible()
     expect(within(pop).getByText('付完还剩')).toBeVisible()
     expect(within(pop).getByText('¥13,014,000')).toBeVisible()
+  })
+
+  it('临时借调经核心签约后才进入名册并扣签约费', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    await startFirstProject(user)
+    const drawer = await openWorkspace(user, '公司')
+    const before = within(drawer).getAllByRole('button', { name: /看这个人/ }).length
+    const cashBefore = screen.getByRole('button', { name: '看公司现金' }).textContent
+    await user.click(within(drawer).getByRole('button', { name: '借调进组' }))
+    await waitFor(() => expect(within(drawer).getAllByRole('button', { name: /看这个人/ })).toHaveLength(before + 1))
+    expect(screen.getByRole('button', { name: '看公司现金' })).not.toHaveTextContent(cashBefore!)
+  })
+
+  it('外派按能力派出去，核心回执写明派到第几周', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    await startFirstProject(user)
+    const drawer = await openWorkspace(user, '公司')
+    await user.click(within(drawer).getByRole('button', { name: '看这个人 陈原画' }))
+    const ability = within(drawer).getByRole('combobox', { name: '陈原画 外派' })
+    await user.selectOptions(ability, 'original_art')
+    await user.click(within(drawer).getByRole('button', { name: '外派这一项' }))
+    await waitFor(() => expect(within(drawer).getByText(/外派到第 1 周/)).toBeVisible())
+  })
+
+  it('整话打包在没人能整包接下时写明原因并禁用', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    await startFirstProject(user)
+    const drawer = await openWorkspace(user, '作品', '单集六阶段')
+    expect(within(drawer).getByRole('button', { name: '整话打包下单' })).toBeDisabled()
+    expect(within(drawer).getByText('现在没有能整包接下的外注商')).toBeVisible()
+  })
+
+  it('场地等级读核心的编制表，首作交付前不能付费扩建', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    const drawer = await openWorkspace(user, '公司', '场地与外包商')
+    expect(within(drawer).getByText('Lv.0 / Lv.6')).toBeVisible()
+    expect(within(drawer).getByRole('button', { name: '扩建一级' })).toBeDisabled()
+    expect(within(drawer).getAllByText(/首部作品交付后免费/).length).toBeGreaterThan(0)
   })
 
   it('场景位空白时入口仍贴在画框四角，画面里不放可点对象', async () => {

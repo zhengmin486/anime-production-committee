@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { abilityNames, amount, buttons, channelNames, employmentNames, fmt, heatNames, markNames, modeNames, notices, offerOriginNames, panels, pick, points, roleNames, scaleNames, shell, sourceNames, ui } from '../copy'
-import type { Facility, PrototypeData, RiskLevel, Staff } from './model'
+import type { Ability, Facility, PrototypeData, RiskLevel, Staff } from './model'
+import { ABILITIES } from './model'
 import type { MainScene } from './AssetScenes'
 import { Bar, Panel, RiskTag, Stat } from './bits'
 import { PixelIcon } from './PixelIcons'
 import { FinanceArchive } from './FinanceArchive'
 import type { V4GameState } from './v4Types'
-import { assignStaffV4, dismissStaffV4, hireCoreV4, scoutV4 } from '../services/gameV4'
+import { assignDispatchV4, assignStaffV4, dismissStaffV4, hireCoreV4, hireTemporaryV4, scoutV4, upgradeFacilityExpansionV4 } from '../services/gameV4'
 
 const riskOrder: Record<RiskLevel, number> = { high: 0, medium: 1, low: 2 }
 
@@ -25,8 +26,10 @@ export function CompanyOverview({ data, state, busy, execute, onOpen, onOpenProf
   focus: CompanyFocus
   onNavigate: (scene: MainScene) => void
 }) {
-  const { company, projects, staff, allocations, marketOffers, relationships } = data
+  const { company, projects, staff, allocations, marketOffers, relationships, temporaryCandidates, facilityExpansion } = data
   const [confirmDismiss, setConfirmDismiss] = useState(false)
+  const [tempTargets, setTempTargets] = useState<Record<string, string>>({})
+  const [dispatchAbility, setDispatchAbility] = useState<Ability>('original_art')
   const coreStaffCount = state.staff.filter((person) => person.employment === 'core').length
   const scoutBlocked = state.recruitment.last_scout_week === company.week ? panels.recruit.blocked.scouted : state.events.pending.length > 0 ? panels.recruit.blocked.events : null
   const allocationOf = (staffId: string) => allocations.find((item) => item.staffId === staffId)
@@ -41,6 +44,8 @@ export function CompanyOverview({ data, state, busy, execute, onOpen, onOpenProf
 
   useEffect(() => {
     setConfirmDismiss(false)
+    setDispatchAbility(selectedStaff?.specialty ?? 'original_art')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selection?.kind, selection?.id])
 
   useEffect(() => {
@@ -114,11 +119,19 @@ export function CompanyOverview({ data, state, busy, execute, onOpen, onOpenProf
           <div className="selection-detail-head"><div><p className="eyebrow">{panels.people.detailKicker}</p><h3>{selectedStaff.name} · {pick(roleNames, selectedStaff.role)}</h3></div><div className="selection-detail-actions"><button className="button secondary" onClick={() => onOpenProfile(selectedStaff.id)}>{shell.staffProfile.open}</button><button className="text-button" onClick={() => onSelect(null)}>{ui.collapse}</button></div></div>
           <dl className="portfolio-facts">
             <div><dt>{panels.people.fields.belongs}</dt><dd><select aria-label={`${selectedStaff.name} ${panels.people.fields.belongs}`} value={allocationOf(selectedStaff.id)?.projectId ?? ''} disabled={busy || state.company.status !== 'running'} onChange={(event) => execute(() => assignStaffV4(state, selectedStaff.id, event.target.value || null))}><option value="">{panels.people.values.idle}</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></dd></div>
-            <div><dt>{panels.people.fields.specialty}</dt><dd>{pick(abilityNames, selectedStaff.specialty)}</dd></div>
-            <div><dt>{panels.people.fields.fatigue} / {panels.people.fields.morale}</dt><dd>{selectedStaff.fatigue} / {selectedStaff.morale}</dd></div>
+            <div><dt>{panels.people.dispatch.field}</dt><dd className="dispatch-row">
+              <select aria-label={`${selectedStaff.name} ${panels.people.dispatch.field}`} value={dispatchAbility} disabled={busy || selectedStaff.employment === 'temporary' || state.company.status !== 'running'} onChange={(event) => setDispatchAbility(event.target.value as Ability)}>
+                {ABILITIES.map((ability) => <option key={ability} value={ability}>{pick(abilityNames, ability)}</option>)}
+              </select>
+              <button className="button secondary" disabled={busy || selectedStaff.employment === 'temporary' || state.company.status !== 'running'} onClick={() => execute(() => assignDispatchV4(state, selectedStaff.id, dispatchAbility))}>{panels.people.dispatch.action}</button>
+            </dd></div>
+            <div><dt>{panels.people.fields.specialty}</dt><dd>{pick(abilityNames, selectedStaff.specialty)}</dd></div>            <div><dt>{panels.people.fields.fatigue} / {panels.people.fields.morale}</dt><dd>{selectedStaff.fatigue} / {selectedStaff.morale}</dd></div>
             <div><dt>{panels.people.fields.pay}</dt><dd>{selectedStaff.employment === 'temporary' ? `${panels.people.payLabels.project} ${amount(selectedStaff.projectFee)}` : `${panels.people.payLabels.weekly} ${amount(selectedStaff.weeklySalary)}`}</dd></div>
           </dl>
           <p>{selectedStaff.statusNote}</p>
+          <p className="proto-footnote">{selectedStaff.dispatchUntilWeek && selectedStaff.dispatchUntilWeek > 0
+            ? fmt(panels.people.dispatch.until, { week: selectedStaff.dispatchUntilWeek, ability: pick(abilityNames, selectedStaff.dispatchAbility ?? 'planning') })
+            : selectedStaff.employment === 'temporary' ? panels.people.dispatch.blockedTemp : panels.people.dispatch.hint}</p>
           <p className="proto-footnote">{panels.people.hints.assign}</p>
           {selectedStaff.employment === 'core' && <div className="closing-actions">
             <button className="text-button" disabled={busy || coreStaffCount <= 1 || state.company.status !== 'running'} onClick={async () => {
@@ -155,6 +168,23 @@ export function CompanyOverview({ data, state, busy, execute, onOpen, onOpenProf
               {expired && <span className="disabled-reason">{panels.recruit.expiredLabel}</span>}
             </li>
           })}</ul>}
+          <div className="temp-hire">
+            <h4 className="sub-heading">{panels.recruit.tempTitle}</h4>
+            <p className="proto-footnote">{panels.recruit.tempNote}</p>
+            {temporaryCandidates.length === 0
+              ? <p className="proto-inline-note">{panels.recruit.tempEmpty}</p>
+              : <ul className="candidate-list">{temporaryCandidates.map((candidate) => {
+                const target = tempTargets[candidate.id] ?? projects[0]?.id ?? ''
+                return <li key={candidate.id}>
+                  <div><strong>{candidate.name}</strong><span>{pick(roleNames, candidate.role)} · {panels.recruit.mainAbility} {pick(abilityNames, candidate.specialty)}</span><small>{fmt(panels.recruit.tempFee, { amount: amount(candidate.signingFee) })}</small></div>
+                  <select aria-label={`${candidate.name} ${panels.recruit.tempTarget}`} value={target} disabled={busy || projects.length === 0} onChange={(event) => setTempTargets((current) => ({ ...current, [candidate.id]: event.target.value }))}>
+                    {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
+                  </select>
+                  <button className="button secondary" disabled={busy || !target || state.company.status !== 'running'} onClick={() => execute(() => hireTemporaryV4(state, target, candidate.id))}>{panels.recruit.tempAction}</button>
+                </li>
+              })}</ul>}
+            {projects.length === 0 && <p className="disabled-reason">{panels.recruit.tempNoProject}</p>}
+          </div>
         </Panel>
 
         <Panel eyebrow={panels.capacity.kicker} title={panels.capacity.title} marks={['confirmed']} note={panels.capacity.note}>
@@ -171,6 +201,18 @@ export function CompanyOverview({ data, state, busy, execute, onOpen, onOpenProf
     <section className="proto-focus-target" data-company-focus="facilities" tabIndex={-1} aria-label={panels.facilities.title}>
       <Panel eyebrow={panels.facilities.kicker} title={panels.facilities.title} marks={['confirmed']}
         note={panels.facilities.note}>
+        <div className="facility-expansion">
+          <dl className="proto-stats proto-stats-tight">
+            <Stat label={panels.facilities.expansion.levelLabel} value={fmt(panels.facilities.expansion.level, { level: facilityExpansion.level, max: facilityExpansion.maxLevel })} hint={panels.facilities.expansion.note} />
+            <Stat label={panels.facilities.expansion.capacityLabel} value={fmt(panels.facilities.expansion.capacity, { count: facilityExpansion.capacity })} />
+            <Stat label={panels.facilities.expansion.maintenanceLabel} value={amount(facilityExpansion.maintenance)} />
+            <Stat label={panels.facilities.expansion.costLabel} value={facilityExpansion.level === 0 ? panels.facilities.expansion.costPending : facilityExpansion.nextCost === null ? panels.facilities.expansion.maxNote : amount(facilityExpansion.nextCost)} />
+          </dl>
+          <div className="closing-actions">
+            <button className="button secondary" disabled={busy || state.company.status !== 'running' || facilityExpansion.nextCost === null || state.finance.balance < facilityExpansion.nextCost} onClick={() => execute(() => upgradeFacilityExpansionV4(state))}>{panels.facilities.expansion.action}</button>
+            <span>{facilityExpansion.level === 0 ? panels.facilities.expansion.firstWork : facilityExpansion.nextCost === null ? panels.facilities.expansion.maxed : state.finance.balance < facilityExpansion.nextCost ? panels.facilities.expansion.shortCash : panels.facilities.expansion.ready}</span>
+          </div>
+        </div>
         <div className="facility-grid">{data.facilities.map((facility) => <button type="button" key={facility.id} className={`facility-card facility-${facility.status}${selection?.kind === 'facility' && selection.id === facility.id ? ' is-selected' : ''}`} onClick={() => onSelect({ kind: 'facility', id: facility.id })} aria-pressed={selection?.kind === 'facility' && selection.id === facility.id} aria-label={`${panels.facilities.viewAction} ${facility.name}`}>
           <span className="facility-card-head"><strong>{facility.name}</strong><span>{facility.statusLabel}</span></span>
           <span>{facility.detail}</span>

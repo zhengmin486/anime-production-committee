@@ -66,6 +66,27 @@ export interface Staff {
   lastParticipation?: StaffTrace | null
   temporaryContract?: TemporaryContract | null
   signingFee?: number
+  /* DEC-Q2-001：外派是一种互斥周归属，dispatchUntilWeek=0 表示没外派。 */
+  dispatchUntilWeek?: number
+  dispatchAbility?: Ability | null
+}
+
+/* 临时借调候选：核心只在有候选时才列出来，界面不做第二套来源。 */
+export interface TemporaryCandidate {
+  id: string
+  name: string
+  role: Role
+  specialty: Ability
+  signingFee: number
+}
+
+/* 场地编制：Lv.0 起算，首作交付赠送 Lv.1；数字全部来自核心的等级表。 */
+export interface FacilityExpansion {
+  level: number
+  maxLevel: number
+  capacity: number
+  maintenance: number
+  nextCost: number | null
 }
 
 /* DEC-STAFF-001 / D1：核心员工每周严格归属一个项目，不存在同周支援、借调或拆分工时。 */
@@ -397,4 +418,6 @@ export interface PrototypeData {
   relationships: PartnerRelationship[]
   history: WorkRecord[]
   pendingEvents: EventCard[]
+  temporaryCandidates: TemporaryCandidate[]
+  facilityExpansion: FacilityExpansion
 }

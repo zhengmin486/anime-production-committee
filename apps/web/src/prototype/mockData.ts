@@ -482,4 +482,6 @@ export const prototypeData: PrototypeData = {
     { id: 'h3', title: '通勤星座', source: 'light_novel', scale: 'short', endWeek: 5, quality: 70, commercial: 62, profit: 96_000, rating: 'B', note: '短篇试水，回款稳定' },
   ],
   pendingEvents: [],
+  temporaryCandidates: [],
+  facilityExpansion: { level: 1, maxLevel: 6, capacity: 8, maintenance: 350_000, nextCost: 24_000_000 },
 }
