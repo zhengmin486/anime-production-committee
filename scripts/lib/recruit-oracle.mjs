@@ -127,8 +127,10 @@ export function generateCandidate(seed, week, index, opts = {}) {
 
   const abilityValues = ABILITIES.map((ability, i) =>
     ability === primaryAbility ? primary : 5 + subBelow(3 + i, 41))
+  // #54：主能力与非主能力的潜力分别使用稳定子坐标 k=11 / k=12；
+  // 旧实现共用 k=9 且与第 7 维能力抽样重叠，两路分布无法独立标定。
   const potentialValues = abilityValues.map((value, i) =>
-    Math.min(100, value + (ABILITIES[i] === primaryAbility ? 10 + subBelow(9, 31) : subBelow(9, 41))))
+    Math.min(100, value + (ABILITIES[i] === primaryAbility ? 10 + subBelow(11, 31) : subBelow(12, 41))))
   const abilitySum = abilityValues.reduce((sum, value) => sum + value, 0)
   const toAbilityObject = (values) => Object.fromEntries(ABILITIES.map((ability, i) => [ability, values[i]]))
 

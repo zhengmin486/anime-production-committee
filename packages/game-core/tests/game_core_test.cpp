@@ -2261,6 +2261,13 @@ TEST(V4StaffGrowth, ParticipationUsesPrimaryAndAssistCoefficients) {
     EXPECT_EQ(apc::v4::kernel::experience_for_participation(false), 7);
 }
 
+TEST(V4StaffGrowth, SecondaryAbilityAndCoordinationExperienceAreSeparateParameters) {
+    // #54 C-4：两处语义拆成独立常量；初值同为 280‰ 只是为了不改变当前行为，
+    // M7 可分别标定，不再由同一个常量隐式绑定（各自仍为 [M7_TEMP]）。
+    EXPECT_EQ(apc::v4::kernel::experience_for_secondary(), 2);
+    EXPECT_EQ(apc::v4::kernel::experience_for_coordination(), 2);
+}
+
 TEST(V4StaffGrowth, AppliesThresholdsAcrossMultipleLevelsAndKeepsRemainder) {
     auto member = growth_staff();
     member.experience[0] = 25;
