@@ -1488,6 +1488,18 @@
       "overseas",
       "tv"
     ],
+    "state.market.staff_proposal": [
+      "card_id",
+      "expires_week",
+      "genre",
+      "id",
+      "logline",
+      "name",
+      "proposed_by",
+      "proposed_week",
+      "scale",
+      "source"
+    ],
     "state.partners[].history[]": [
       "delta",
       "reason",

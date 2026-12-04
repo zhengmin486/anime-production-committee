@@ -1589,8 +1589,10 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 
 - 按**项目来源**分轨，而不是合并成一种项目卡：员工原创提案走原创企划卡通道；玩家自主原创走 `create_custom_offer`，不依赖企划卡、不受企划卡限制；漫改/游戏改等改编与其他外部商业合作一律走市场 Offer。
 - 新增 M0 命令 29 `review_staff_proposal(action, scale?, style?)`：`adopt` 按卡片设定采纳，`modify` 只开放规模与风格两个自由度，`reject` 只清空提案槽。提案槽为 `market.staff_proposal`（对象或 `null`，与 #146 的外部提案槽并列，互不堆叠），采纳后写入既有的 `market.custom_offer` 并保留 `proposed_by` 快照。
-- **企划卡不作为数值权威**：预算、工期、定金、工作量、蓝图与可外包量一律由 `build_custom_draft` 按 DEC-PROD-006 矩阵行现算，与玩家自主原创走同一段代码；卡片只投影作品设定（片名/规模/档位/题材/梗概）。因此不存在「卡上 `contract_budget`」与「矩阵预算」两套账。
+- **企划卡不作为数值权威**：预算、工期、定金、工作量、蓝图与可外包量一律由 `build_custom_draft` 按 DEC-PROD-006 矩阵行现算，与玩家自主原创走同一段代码；卡片只投影作品设定（片名/规模/档位/题材/梗概）。因此不存在「卡上 `contract_budget`」与「矩阵预算」两套账。`create_custom_offer`（命令 12）的玩家入口语义与 DEC-PLAN-001「草稿 → 正式开工」的分阶段准入不变；共用的是内核构造函数，不是玩家命令面。
 - 来源约束在**构建期**落地：`scripts/build-project-catalog.mjs` 只收 `source_type="original"` 且规模有已注册蓝图的卡（当前 6 张）；11 张改编卡与 3 张 `blueprint_status=pending`（TV-大、剧场版）卡被显式排除并打印原因，不静默跳过，也不进四槽市场。
 - 两种来源最终进入**同一套制作系统**：采纳后的草稿由既有 `start_work` 委员会模式立项，走同一份周结算、交付与归档路径；本条不新增项目类型、不新增制作阶段。
+- **提案人生成与开局推荐的关系**：提案人只取在册核心员工（按 id 定序后坐标抽取），不接受玩家代填；`content/opening/starting_team.json#recommended_opening_projects` 指向改编卡（light_novel），属市场 Offer 轨，不接入本通道。
+- **genre ↔ heat 词表不在本批扩列**：企划卡题材走内容侧词表（daily/scifi/sports），与 `market.heat` 的系统四键（sf/drama/family/romance）不同源；未命中时沿用 `heat_factor` 的中性 1000‰，不为接线新增映射表或系统词表，口味映射待内容标定。
 - 本条**不**建立独立 IP 授权系统（负责人裁决四：暂缓），授权成本与条件继续由市场 Offer 的既有商业条件承载；也不接入设施卡、伙伴邀请/退出与独立商业分成。
-- 证据：`runtime.cpp` 的 `project_card_catalog`/`refresh_staff_proposal`/`review_staff_proposal`/`build_custom_draft`、`scripts/lib/project-content.mjs` 的 `loadOriginalProjectCards`/`staffProposalFor`、`scripts/v4.test.mjs` 的 8 条 `裁决二：…` 用例（含与 TS Oracle 逐周同式、经济口径与 `create_custom_offer` 逐字段相等、失败原子、同 seed 重放与存档 round-trip）。
+- 证据：`runtime.cpp` 的 `project_card_catalog`/`refresh_staff_proposal`/`review_staff_proposal`/`build_custom_draft`、`scripts/lib/project-content.mjs` 的 `loadOriginalProjectCards`/`staffProposalFor`、`scripts/v4.test.mjs` 的 9 条 `裁决二：…` 用例（含与 TS Oracle 逐周同式、经济口径与 `create_custom_offer` 逐字段相等、四槽身份不变、两条来源交付后 WorkRecord 与 Archive 同构、失败原子、同 seed 重放与存档 round-trip）及原生 `V4StaffProposal.AdoptModifyRejectShareTheCustomDraftEconomy` 一例。

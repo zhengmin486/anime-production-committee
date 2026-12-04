@@ -7157,9 +7157,6 @@ std::string advance_week(const std::string& input) {
 // 草稿开发费金额与扣费时点未冻结，本实现记 development_fee=0 并在文档标 PLACEHOLDER。
 // 裁决二（issue #235）：原创草稿的唯一构造入口。玩家自主原创（create_custom_offer）与员工原创提案
 // 采纳（review_staff_proposal）共用同一条经济口径——预算、工期、定金、工作量一律按 DEC-PROD-006
-// 矩阵行与已注册蓝图现算；企划卡只提供作品设定（片名/题材/规模），不提供数值权威。
-// 裁决二（issue #235）：原创草稿的唯一构造入口。玩家自主原创（create_custom_offer）与员工原创提案
-// 采纳（review_staff_proposal）共用同一条经济口径——预算、工期、定金、工作量一律按 DEC-PROD-006
 // 矩阵行与已注册蓝图现算；企划卡只提供作品设定（片名/题材/规模），不作为数值权威。
 Json build_custom_draft(GameState& state, const std::string& name, const std::string& source,
                         const std::string& scale, const std::string& style, const std::string& genre,
