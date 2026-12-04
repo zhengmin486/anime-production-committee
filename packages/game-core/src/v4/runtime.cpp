@@ -947,8 +947,9 @@ GeneratedCandidate generate_candidate(std::uint32_t seed, int week, int index, s
         const int value = is_primary ? primary : 5 + static_cast<int>(sub(3 + i) % 41);
         member.abilities[static_cast<std::size_t>(i)] = value;
         ability_sum += value;
-        // 注意：潜力子坐标固定 k=9（与 oracle 一致），不按能力维度展开。
-        const int gain = is_primary ? 10 + static_cast<int>(sub(9) % 31) : static_cast<int>(sub(9) % 41);
+        // 潜力子坐标按主/非主拆开：主能力 k=11、非主能力 k=12（与 oracle 一致）。
+        // 旧实现两路共用 k=9，且该坐标与第 7 维能力抽样重叠，分布无法分离（#54）。
+        const int gain = is_primary ? 10 + static_cast<int>(sub(11) % 31) : static_cast<int>(sub(12) % 41);
         member.potential[static_cast<std::size_t>(i)] = std::min(100, value + gain);
     }
     member.id = "cand_" + hex32(purpose) + "_" + std::to_string(week) + "_" + std::to_string(index);
@@ -7149,7 +7150,7 @@ std::string advance_week(const std::string& input) {
                     if (has_primary && has_assist && contributions.size() > 1) {
                         const int coordination = ability_index("coordination");
                         if (coordination >= 0) {
-                            const int gain = kernel::experience_for_secondary();
+                            const int gain = kernel::experience_for_coordination();
                             for (const auto& contribution : contributions) {
                                 if (!contribution.primary) continue;
                                 int& current = experience_gains[contribution.staff_id][static_cast<std::size_t>(coordination)];

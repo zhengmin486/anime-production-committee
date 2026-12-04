@@ -14,8 +14,11 @@ constexpr int kWeeklyExperience = 10;        // 1.0 EXP，内部以 0.1 EXP 为�
 constexpr int kPrimaryExperiencePermille = 1000;
 // [M7_TEMP] DEC-STAFF-011 基线 §7.2：协力经验候选区间 70–80%，取 75%。
 constexpr int kAssistExperiencePermille = 750;
-// [M7_TEMP] 主责带有效协力/监督履职的 coordination 额外经验，按主责经验的比例。
-constexpr int kSecondaryExperiencePermille = 280;
+// [M7_TEMP] DEC-STAFF-011 §7.1：工作项辅能力经验，候选区间 25–30%，取 28%。
+constexpr int kSecondaryAbilityExperiencePermille = 280;
+// [M7_TEMP] DEC-STAFF-011 §7.2：主责带有效协力的 coordination 额外经验；倍率待 M7，初值沿用 28%。
+// 与辅能力经验拆成两个独立常量，避免一个值承担两种语义、M7 无法分别标定（#54 C-4）。
+constexpr int kCoordinationExperiencePermille = 280;
 // DEC-STAFF-011：有辅能力时 80/20，无辅能力时 85/15（其余六维均值）。
 constexpr int kPrimaryWithSecondaryPermille = 800;
 constexpr int kSecondaryWeightPermille = 200;
@@ -264,7 +267,11 @@ int experience_for_participation(bool primary) {
 }
 
 int experience_for_secondary() {
-    return kWeeklyExperience * kSecondaryExperiencePermille / 1000;
+    return kWeeklyExperience * kSecondaryAbilityExperiencePermille / 1000;
+}
+
+int experience_for_coordination() {
+    return kWeeklyExperience * kCoordinationExperiencePermille / 1000;
 }
 
 namespace {

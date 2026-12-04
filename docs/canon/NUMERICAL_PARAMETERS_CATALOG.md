@@ -89,7 +89,7 @@ superseded_by: []
 | 职业—工作项映射 | 每种工作项允许哪些主责职业和协力职业 | **已接入首版映射**（蓝图 `item.key` 驱动，能力维兜底；无新增持久字段；见 [收口证据](../evidence/ISSUE63_55_QUALITY_PROFESSION_CLOSEOUT_2026-12-04.md)） | [DECISION_LOG](../decisions/DECISION_LOG.md)、[蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](../blueprints/tv_standard.blueprint.json)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
 | 初始能力分布 | 不同职业员工的能力起点、范围、偏科程度 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
 | 副能力分布 | 多面手、专才和复合能力员工的比例及能力差异 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
-| 潜力上限分布 | 各能力独立 potential_cap 的生成范围与职业差异 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 潜力上限分布 | 各能力独立 potential_cap 的生成范围与职业差异 | **待标定**；主能力/非主能力使用不同稳定随机子坐标（`k=11` / `k=12`，各自按 31 / 41 取模，主能力另加 10），与招聘 Oracle 同口径；旧实现共用 `k=9` 且与第 7 维能力抽样重叠 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 潜力展示档位 | 综合潜力档位/区间如何映射到各能力潜力 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 候选人的初始薪资 | 能力、职业、潜力、特性和雇佣形态对应的报酬 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64) |
 | 合作方关系值范围 | relationship 的取值范围 | **已确认**：0–100 | [DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DECISION_LOG](../decisions/DECISION_LOG.md) |
@@ -126,8 +126,8 @@ superseded_by: []
 |---|---|---|---|
 | 主责经验系数 | 有效主责产出对应的经验倍率 | **已确认**：100% | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 协力经验系数 | 有效协力产出对应的经验倍率 | **首版候选接入 [M7_TEMP]**：75%（[STAFF 基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) §7.2 给出 70–80% 初始候选，不在此冻结；旧 60% 已废弃） | [DECISION_LOG](../decisions/DECISION_LOG.md)、[STAFF 基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 辅能力经验系数 | 工作项辅助能力获得的经验占主责基准的比例 | **首版候选接入 [M7_TEMP]**：28%（基线 §7.1 候选 25–30%，不在此冻结） | [STAFF 基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)、[DECISION_LOG](../decisions/DECISION_LOG.md) |
-| 主责统筹经验 | 主责在同一工作项带领有效协力时额外获得的 coordination 经验 | **首版候选接入 [M7_TEMP]**：主责基准的 28%（基线 §7.2 只确认"额外获得统筹经验"，倍率待标定） | [STAFF 基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)、[DECISION_LOG](../decisions/DECISION_LOG.md) |
+| 辅能力经验系数 | 工作项辅助能力获得的经验占主责基准的比例 | **首版候选接入 [M7_TEMP]**：28%（基线 §7.1 候选 25–30%，不在此冻结）；Runtime 独立常量 `kSecondaryAbilityExperiencePermille`，经 `experience_for_secondary()` 生效 | [STAFF 基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)、[DECISION_LOG](../decisions/DECISION_LOG.md) |
+| 主责统筹经验 | 主责在同一工作项带领有效协力时额外获得的 coordination 经验 | **首版候选接入 [M7_TEMP]**：主责基准的 28%（基线 §7.2 只确认"额外获得统筹经验"，倍率待标定）；Runtime 独立常量 `kCoordinationExperiencePermille`，经 `experience_for_coordination()` 生效，不再与辅能力经验共用常量 | [STAFF 基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)、[DECISION_LOG](../decisions/DECISION_LOG.md) |
 | 主辅能力有效权重 | 工作项声明辅助能力时主/辅能力的有效能力权重 | **首版候选接入 [M7_TEMP]**：有辅能力 80/20；无辅能力 85% 主 + 15% 其余六维均值（基线 §2 只确认主辅影响有效能力，未锁公式） | [STAFF 基线](STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md)、[DECISION_LOG](../decisions/DECISION_LOG.md) |
 | 外派经验系数 | 外派实际参与工作带来的对应能力经验 | **临时参考**：常规产出的 50% | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 基础经验增量 | 每点有效产出或每周工作如何转化为经验 | **首版候选接入**：每个有正产出的活跃制作周主责 1.0 EXP、协力 0.75 EXP [M7_TEMP]；内部以 0.1 EXP 整数存储；仍待 M7 标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
