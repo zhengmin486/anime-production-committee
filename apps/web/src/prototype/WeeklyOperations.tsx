@@ -180,7 +180,7 @@ export function WeeklyOperations({ data, state, preview, onOpenProject, initialW
 
     <section className="proto-focus-target" data-week-focus="event" tabIndex={-1} aria-label={panels.event.kicker}>
       {data.pendingEvents.length > 0 && event ? <Panel eyebrow={panels.event.kicker} title={event.title} marks={['confirmed']}
-        aside={<p className="proto-since">{panels.event.fields.belongs}：{data.projects.find((project) => project.id === event.projectId)?.title ?? ui.unknown} · {event.deadlineWeek === null ? panels.event.values.noDeadline : fmt(panels.event.values.deadlineBy, { week: event.deadlineWeek })}</p>}
+        aside={<p className="proto-since">{event.scope === 'company' ? panels.event.fields.scope : panels.event.fields.belongs}：{event.scope === 'company' ? panels.event.scopeValues.company : data.projects.find((project) => project.id === event.projectId)?.title ?? ui.unknown} · {event.deadlineWeek === null ? panels.event.values.noDeadline : fmt(panels.event.values.deadlineBy, { week: event.deadlineWeek })}</p>}
         note={event.description}>
         {data.pendingEvents.length > 1 && <div className="filter-chips" role="group" aria-label={panels.event.fields.options}>{data.pendingEvents.map((item) => <button key={item.id} className={item.id === event.id ? 'is-active' : ''} onClick={() => setEventId(item.id)}>{item.title}</button>)}</div>}
         <ul className="signal-list">{event.signals.map((signal, index) => <li key={`${signal}-${index}`}>{signal}</li>)}</ul>

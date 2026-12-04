@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { amount, buttons, channelNames, fmt, heatNames, modeNames, offerOriginNames, panels, pick, releaseStatusNames, scaleNames, signedMoney, sourceNames, ui } from '../copy'
+import { amount, buttons, channelNames, fmt, genreNames, heatNames, modeNames, offerOriginNames, panels, pick, releaseStatusNames, roleNames, scaleNames, signedMoney, sourceNames, ui } from '../copy'
 import type { Mode, PrototypeData, Scale } from './model'
 import { Bar, Panel, Stat } from './bits'
 import { FinanceArchive } from './FinanceArchive'
 import type { V4GameState } from './v4Types'
-import { createCustomOfferV4, lockOfferV4, proposalActionV4, startWorkV4 } from '../services/gameV4'
+import { createCustomOfferV4, lockOfferV4, proposalActionV4, reviewStaffProposalV4, startWorkV4 } from '../services/gameV4'
 
 type Execute = (command: () => Promise<{ state: V4GameState }>) => Promise<boolean>
 
@@ -25,6 +25,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
   const [source, setSource] = useState<'original' | 'manga' | 'light_novel' | 'game'>('original')
   const [scale, setScale] = useState<Scale>('tv')
   const [style, setStyle] = useState<'normal' | 'meme' | 'ai'>('normal')
+  const staffProposal = data.staffProposal
 
   useEffect(() => {
     if (!selected) return
@@ -33,12 +34,23 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
     setPercent(10)
   }, [selected?.id])
 
+  useEffect(() => {
+    if (!staffProposal) return
+    setProposalScale(staffProposal.scale === 'movie' ? 'tv' : staffProposal.scale)
+  }, [staffProposal?.id])
+
   const start = () => selected ? execute(() => startWorkV4(state, selected.id, mode, mode === 'committee' ? percent : 0, partners)) : Promise.resolve(false)
   const lock = () => selected ? execute(() => lockOfferV4(state, selected.id)) : Promise.resolve(false)
   const closed = state.company.status !== 'running'
+  /* 采纳会占原创草稿槽；槽被占、公司收摊、提案过期，三种情况各自说清。 */
+  const proposalBlocked = closed ? panels.staffProposal.blockedEnded
+    : state.market.custom_offer !== null ? panels.staffProposal.blockedDraft
+    : staffProposal !== null && state.company.week >= staffProposal.expiresWeek ? panels.staffProposal.expired
+    : null
   const blocked = selected?.blockedBy != null
   const draftUnavailable = selected?.origin === 'self_original' && selected.allowedModes.includes('committee') && selected.committeeCandidates.length === 0
   const proposal = state.market.proposal
+  const [proposalScale, setProposalScale] = useState<Scale>('tv')
   const depositRate = selected?.offerSourceType === 'ip_visit' ? 100 : 50
   const depositPreview = Math.floor((selected?.depositBasis ?? 0) * depositRate / 1000)
   const lockActive = selected?.lockedUntil != null && state.company.week < selected.lockedUntil
@@ -103,6 +115,26 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
         {state.market.custom_offer && <p>{fmt(panels.originalDraft.exists, { name: state.market.custom_offer.name })}</p>}
       </div>
     </Panel>
+
+    {staffProposal && <Panel eyebrow={panels.staffProposal.kicker} title={staffProposal.name} marks={['proposal']}
+      note={panels.staffProposal.note}>
+      <dl className="portfolio-facts">
+        <div><dt>{panels.staffProposal.proposer}</dt><dd>{staffProposal.proposerRole ? `${staffProposal.proposerName} · ${pick(roleNames, staffProposal.proposerRole)}` : staffProposal.proposerName}</dd></div>
+        <div><dt>{panels.staffProposal.scaleField}</dt><dd>{pick(scaleNames, staffProposal.scale)}</dd></div>
+        <div><dt>{panels.staffProposal.genreField}</dt><dd>{pick(genreNames, staffProposal.genre)}</dd></div>
+        <div><dt>{panels.staffProposal.expires}</dt><dd>{fmt(panels.staffProposal.expires, { week: staffProposal.expiresWeek })}</dd></div>
+      </dl>
+      <p>{staffProposal.logline}</p>
+      <div className="closing-preview">
+        <label>{panels.staffProposal.scaleField}<select value={proposalScale} disabled={busy || closed} onChange={(event) => setProposalScale(event.target.value as Scale)}>{(['short', 'ova', 'tv'] as const).map((item) => <option key={item} value={item}>{pick(scaleNames, item)}</option>)}</select></label>
+        <p className="proto-footnote">{panels.staffProposal.scaleNote}</p>
+      </div>
+      <div className="closing-actions">
+        <button className="button primary" disabled={busy || proposalBlocked !== null} onClick={() => execute(() => reviewStaffProposalV4(state, proposalScale === staffProposal.scale ? 'adopt' : 'modify', proposalScale === staffProposal.scale ? {} : { scale: proposalScale }))}>{proposalScale === staffProposal.scale ? panels.staffProposal.adopt : panels.staffProposal.modify}</button>
+        <button className="button secondary" disabled={busy || closed} onClick={() => execute(() => reviewStaffProposalV4(state, 'reject'))}>{panels.staffProposal.reject}</button>
+      </div>
+      {proposalBlocked && <p className="disabled-reason">{proposalBlocked}</p>}
+    </Panel>}
 
     {proposal && <Panel eyebrow={panels.proposal.kicker} title={proposal.name} marks={['proposal']}
       note={panels.proposal.note}>

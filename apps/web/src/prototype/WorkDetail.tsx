@@ -40,16 +40,43 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
   const weeksLeft = project.deadlineWeek - company.week
   const coreProject = state.works.find((work) => work.id === project.id)!
   const coreItems = [...coreProject.common.items, ...coreProject.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
-  const outsourceItems = coreItems.filter((item) => item.work_done < item.work_total)
+  // 外包准入照核心的 sign_outsourcing：可外包、非门槛、没做完、上游已到交付门槛。
+  // 界面先筛一遍，让列出来的项基本都能被核心接受；核心校验仍是最终权威。
+  const outsourceItems = coreItems.filter((item) => {
+    if (!item.outsourceable || item.is_gate || item.work_done >= item.work_total) return false
+    return item.deps.every((id) => {
+      const dependency = coreItems.find((entry) => entry.id === id)
+      return dependency !== undefined && BigInt(dependency.work_done) * 1000n >= BigInt(dependency.deliver_at) * BigInt(dependency.work_total)
+    })
+  })
   const outsourceItem = outsourceItems.find((item) => item.id === outsourceItemId) ?? outsourceItems[0]
-  const outsourceSuppliers = state.suppliers.filter((supplier) => supplier.unlocked_week <= company.week && supplier.specialties.includes(outsourceItem?.ability ?? 'planning'))
+  /* 供应商要还留着周产能：签约时正常与加急共用同一份额度。 */
+  const activeContracts = state.contracts.filter((contract) => contract.status === 'active')
+  const supplierRoom = (supplierId: string) => {
+    const supplier = state.suppliers.find((entry) => entry.id === supplierId)
+    if (!supplier) return 0
+    const reserved = activeContracts.filter((contract) => contract.supplier_id === supplierId)
+      .reduce((sum, contract) => sum + contract.weekly_cap, 0)
+    return supplier.capacity_per_week - reserved
+  }
+  const outsourceSuppliers = state.suppliers.filter((supplier) => supplier.unlocked_week <= company.week
+    && supplier.specialties.includes(outsourceItem?.ability ?? 'planning') && supplierRoom(supplier.id) > 0)
   const outsourceSupplier = outsourceSuppliers.find((supplier) => supplier.id === outsourceSupplierId) ?? outsourceSuppliers[0]
-  const outsourceRemaining = outsourceItem ? outsourceItem.work_total - outsourceItem.work_done : 0
+  /* 剩余工作量要扣掉已经在跑的外注合同，否则会重复承诺同一段活。 */
+  /* 有可外包的活、但都卡在上游：这是开局最常见的情况，别笼统说成「没有活」。 */
+  const waitingOnUpstream = outsourceItems.length === 0
+    && coreItems.some((item) => item.outsourceable && !item.is_gate && item.work_done < item.work_total)
+  const outsourceRemaining = outsourceItem
+    ? outsourceItem.work_total - outsourceItem.work_done - activeContracts
+        .filter((contract) => contract.item_id === outsourceItem.id)
+        .reduce((sum, contract) => sum + (contract.work_total - contract.work_done), 0)
+    : 0
   /* 整话打包：供应商要覆盖这一话的全部工种、且每周能交 40 点以上，这是核心的准入条件。 */
   const packageEpisode = coreProject.episodes.find((item) => item.id === packageEpisodeId) ?? coreProject.episodes[0]
   const packageAbilities = packageEpisode ? [...new Set(packageEpisode.stages.flatMap((stage) => stage.items).map((item) => item.ability))] : []
   const packageSuppliers = state.suppliers.filter((supplier) => supplier.unlocked_week <= company.week
-    && supplier.capacity_per_week >= 40 && packageAbilities.every((ability) => supplier.specialties.includes(ability)))
+    && supplier.capacity_per_week >= 40 && supplierRoom(supplier.id) >= 40
+    && packageAbilities.every((ability) => supplier.specialties.includes(ability)))
   const packageSupplier = packageSuppliers.find((supplier) => supplier.id === packageSupplierId) ?? packageSuppliers[0]
   const deliverable = [...coreProject.common.items, ...coreProject.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))].filter((item) => item.is_gate).every((item) => BigInt(item.work_done) * 1000n >= BigInt(item.deliver_at) * BigInt(item.work_total))
   const gateItems = episode.workItems.filter((item) => item.isGate)
@@ -220,7 +247,7 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
             <label>{panels.outsourceDesk.fields.mode}<select aria-label={panels.outsourceDesk.fields.mode} value={outsourceMode} onChange={(event) => setOutsourceMode(event.target.value as 'normal' | 'emergency')}><option value="normal">{pick(outsourceModeNames, 'normal')}</option><option value="emergency">{pick(outsourceModeNames, 'emergency')}</option></select></label>
             <button className="button primary" disabled={busy || !outsourceItem || !outsourceSupplier || !Number.isInteger(outsourceAmount) || outsourceAmount < 1 || outsourceAmount > outsourceRemaining || coreProject.status !== 'producing' || state.company.status !== 'running'}>{panels.outsourceDesk.action}</button>
           </form>
-          <p className="proto-footnote">{outsourceItems.length === 0 ? panels.resources.footnotes.nothing : outsourceSuppliers.length === 0 ? panels.resources.footnotes.noSupplier : panels.resources.footnotes.normal}</p>
+          <p className="proto-footnote">{outsourceItems.length === 0 ? (waitingOnUpstream ? panels.resources.footnotes.waiting : panels.resources.footnotes.nothing) : outsourceSuppliers.length === 0 ? panels.resources.footnotes.noSupplier : panels.resources.footnotes.normal}</p>
           <h4 className="sub-heading">{panels.outsourceDesk.packageTitle}</h4>
           <p className="proto-footnote">{panels.outsourceDesk.packageNote}</p>
           <form className="proto-outsource-form is-package" onSubmit={async (event) => {

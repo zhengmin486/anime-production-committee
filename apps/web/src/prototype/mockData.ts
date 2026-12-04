@@ -484,5 +484,7 @@ export const prototypeData: PrototypeData = {
   ],
   pendingEvents: [],
   temporaryCandidates: [],
+  contentCandidates: [],
+  staffProposal: null,
   facilityExpansion: { level: 1, maxLevel: 6, capacity: 8, maintenance: 350_000, nextCost: 24_000_000 },
 }

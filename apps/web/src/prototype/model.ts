@@ -83,6 +83,33 @@ export interface TemporaryCandidate {
   signingFee: number
 }
 
+/* 员工原创提案：由核心按周抽取，提案人一定是名册里的核心社员。
+   采纳后不是直接开工，而是转成一份原创草稿（占草稿槽），这一点界面要写明白。 */
+export interface StaffProposal {
+  id: string
+  name: string
+  scale: Scale
+  genre: string
+  logline: string
+  proposerId: string
+  proposerName: string
+  proposerRole: Role | null
+  expiresWeek: number
+}
+
+/* 人物卡内容候选：核心的独立供给源，与常规招聘池物理分开；
+   签约走同一条 hire_core，所以这里只做展示，不另造一套入册流程。 */
+export interface ContentCandidate {
+  id: string
+  name: string
+  role: Role
+  talentType: string
+  specialty: Ability
+  primary: number
+  signingFee: number
+  expiresWeek: number | null
+}
+
 /* 场地编制：Lv.0 起算，首作交付赠送 Lv.1；数字全部来自核心的等级表。 */
 export interface FacilityExpansion {
   level: number
@@ -426,5 +453,8 @@ export interface PrototypeData {
   history: WorkRecord[]
   pendingEvents: EventCard[]
   temporaryCandidates: TemporaryCandidate[]
+  contentCandidates: ContentCandidate[]
+  /* 员工原创提案：核心 market.staff_proposal 的原样搬运，null 表示本周没有。 */
+  staffProposal: StaffProposal | null
   facilityExpansion: FacilityExpansion
 }

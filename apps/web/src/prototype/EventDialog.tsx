@@ -30,7 +30,7 @@ export function EventDialog({ event, projectTitle, busy, onClose, onView, onReso
           <p className="eyebrow">{panels.event.kicker}</p>
           <h2>{event.title}</h2>
           <p className="event-dialog-meta">
-            {fmt(shell.eventDialog.belongs, { title: projectTitle })}
+            {event.scope === 'company' ? shell.eventDialog.scopeCompany : fmt(shell.eventDialog.belongs, { title: projectTitle })}
             <span> · </span>
             {event.deadlineWeek === null ? shell.eventDialog.noDeadline : fmt(shell.eventDialog.deadline, { week: event.deadlineWeek })}
           </p>
