@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { validateCard } from './lib/event-schema.mjs'
-import { generateCandidate, generateTemporary, refreshTemporary, scout as oracleScout, rotatePool, PURPOSE } from './lib/recruit-oracle.mjs'
+import { generateCandidate, generateTemporary, refreshTemporary, refreshContentCandidates, scout as oracleScout, rotatePool, PURPOSE } from './lib/recruit-oracle.mjs'
+import { loadStaffCards } from './lib/staff-card-catalog.mjs'
 import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount, generateProposal,
   MATRIX_CELLS, OPENING_CORE_SLOTS, capacityCentiPerWeek, capacityLimitCenti,
   blueprintMetrics, minProfitableBudget,
@@ -7280,6 +7281,179 @@ test('scout 窗口：expires_week 是首个不可签约周，regular 不受影�
   assert.ok(!state.recruitment.pool.some((candidate) => candidate.staff.id === scoutId))
   assert.ok(state.recruitment.pool.every((candidate) => candidate.origin !== 'regular' || candidate.expires_week === null))
 })
+
+// ---- 内容候选（议题 #234 / 裁决一）：content/staff 人物卡的独立供给源 ----
+
+const { cards: staffCatalogCards, blocked: staffCatalogBlocked } = loadStaffCards()
+const staffCatalogIds = staffCatalogCards.map((card) => card.staff.id)
+const contentOf = (state) => state.recruitment.content_candidates
+const contentOracle = (state, week, pool = contentOf(state)) =>
+  refreshContentCandidates(pool, state.seed, week, staffCatalogCards,
+    { hiredIds: state.staff.map((member) => member.id) })
+
+test('人物卡目录：26 张合法卡入目录且 id 唯一定序，lu_zhaoran 以未就绪挡下', () => {
+  assert.equal(staffCatalogCards.length, 26)
+  assert.equal(new Set(staffCatalogIds).size, 26)
+  assert.deepEqual([...staffCatalogIds].sort(), staffCatalogIds)
+  assert.ok(staffCatalogCards.every((card) => card.staff.employment === 'core'))
+  assert.equal(staffCatalogBlocked.length, 1)
+  assert.equal(staffCatalogBlocked[0].staff_id, 'staff_lu_zhaoran')
+  assert.match(staffCatalogBlocked[0].reason, /contract_injection_ready/)
+  assert.ok(!staffCatalogIds.includes('staff_lu_zhaoran'))
+})
+
+test('initialize 内容候选：独立供给源、目录白名单、与常规/临时槽互不混放', () => {
+  for (const seed of [42, 20261127]) {
+    const state = ok('initialize', { seed }).state
+    const content = contentOf(state)
+    assert.equal(content.length, 2)
+    assert.equal(state.recruitment.pool.length, 6)
+    assert.equal(state.temporary_candidates.length, 1)
+    assert.deepEqual(content, contentOracle(state, 0, []))
+    for (const candidate of content) {
+      assert.equal(candidate.origin, 'content')
+      assert.equal(candidate.expires_week, 3)
+      assert.equal(candidate.staff.employment, 'core')
+      assert.ok(staffCatalogIds.includes(candidate.staff.id))
+      assert.ok(!state.staff.some((member) => member.id === candidate.staff.id))
+    }
+    assert.notEqual(content[0].staff.id, content[1].staff.id)
+  }
+})
+
+test('advance_week 内容候选：窗口到期移除并按坐标补位，与 oracle 逐周一致', () => {
+  let state = ok('initialize', { seed: 42 }).state
+  for (let week = 1; week <= 9; week += 1) {
+    const previous = contentOf(state)
+    state = ok('advance_week', { state }).state
+    assert.equal(state.company.week, week)
+    assert.deepEqual(contentOf(state), contentOracle(state, week, previous), `week ${week}`)
+    assert.ok(contentOf(state).every((candidate) => candidate.expires_week > week
+      && candidate.expires_week <= week + 3))
+  }
+})
+
+test('内容候选不参与常规轮换、不推进保底计数', () => {
+  const state = ok('initialize', { seed: 42 }).state
+  const advanced = ok('advance_week', { state }).state
+  const rotated = rotatePool(state.recruitment.pool, 42, 1, { freePool: state.recruitment.free_pool })
+  assert.deepEqual(advanced.recruitment.pool, rotated.pool)
+  assert.deepEqual(advanced.recruitment.free_pool, rotated.freePool)
+  assert.deepEqual(advanced.recruitment.pity, { since_sr: 0, since_ssr: 0 })
+  const ids = [...advanced.recruitment.pool, ...contentOf(advanced), ...advanced.temporary_candidates]
+    .map((candidate) => candidate.staff.id)
+  assert.equal(new Set(ids).size, ids.length)
+})
+
+test('内容候选：同周候选跨周稳定，同 seed 不同 seed 抽取互不影响', () => {
+  const a = ok('initialize', { seed: 42 }).state
+  const b = ok('initialize', { seed: 43 }).state
+  assert.notDeepEqual(contentOf(a).map((c) => c.staff.id), contentOf(b).map((c) => c.staff.id))
+  const again = ok('initialize', { seed: 42 }).state
+  assert.deepEqual(contentOf(again), contentOf(a))
+})
+
+test('内容候选：纯 oracle 周推进可覆盖全部 26 张卡（不重不漏）', () => {
+  const seen = new Set()
+  let pool = []
+  for (let week = 0; week <= 3000 && seen.size < staffCatalogIds.length; week += 1) {
+    pool = refreshContentCandidates(pool, 42, week, staffCatalogCards, { hiredIds: [] })
+    for (const candidate of pool) seen.add(candidate.staff.id)
+  }
+  assert.equal(seen.size, staffCatalogIds.length)
+  for (const id of staffCatalogIds) assert.ok(seen.has(id), `未出现: ${id}`)
+})
+
+test('hire_core 可从内容供给源解包入册：包装字段不残留、候选移除、流水一致', () => {
+  let state = ok('initialize', { seed: 42 }).state
+  state = ok('dismiss_staff', { state, staff_id: 'staff_post' }).state
+  const candidate = contentOf(state)[0]
+  const before = state.finance.balance
+  const result = ok('hire_core', { state, staff_id: candidate.staff.id })
+  assert.equal(result.state.staff.length, 4)
+  const hired = result.state.staff.find((member) => member.id === candidate.staff.id)
+  assert.deepEqual(hired, candidate.staff)
+  assert.equal('origin' in hired, false)
+  assert.equal('expires_week' in hired, false)
+  assert.equal(contentOf(result.state).length, 1)
+  const entry = result.state.finance.entries.find((item) => item.id === `w0.salary.${candidate.staff.id}.signing`)
+  assert.equal(entry.amount, -candidate.staff.signing_fee)
+  assert.equal(result.state.finance.balance, before - candidate.staff.signing_fee)
+  // 已入册的卡不再出现在后续补位中
+  const next = ok('advance_week', { state: result.state }).state
+  assert.ok(!contentOf(next).some((item) => item.staff.id === candidate.staff.id))
+})
+
+test('hire_core：过期的内容候选与 scout 同规则不可签约且失败原子', () => {
+  let state = ok('initialize', { seed: 42 }).state
+  const candidate = contentOf(state)[0]
+  state.company.week = candidate.expires_week
+  const before = ok('hash_state', { state }).hash
+  const result = call('hire_core', { state, staff_id: candidate.staff.id })
+  assert.equal(result.error.code, 'NOT_FOUND')
+  assert.equal('state' in result, false)
+  assert.equal(ok('hash_state', { state }).hash, before)
+})
+
+test('INV-01：内容候选来源合法性（origin/employment/窗口/目录外 id）', () => {
+  const base = ok('initialize', { seed: 42 }).state
+  const probes = [
+    [(entry) => { entry.origin = 'regular' }, /内容候选 origin/],
+    [(entry) => { entry.staff.employment = 'temporary' }, /内容候选必须是核心候选/],
+    [(entry) => { entry.expires_week = null }, /必须带签约窗口/],
+    [(entry) => { entry.staff.id = 'staff_not_in_catalog' }, /不在人物卡目录内/],
+  ]
+  for (const [mutate, expected] of probes) {
+    const state = structuredClone(base)
+    mutate(contentOf(state)[0])
+    const result = call('advance_week', { state })
+    assert.equal(result.error?.code, 'INVALID_STATE')
+    assert.match(result.error.message, expected)
+    assert.equal('state' in result, false)
+  }
+})
+
+test('26 张合法人物卡都能经 hire_core 进入名册（含卡值薪资与签约费）', () => {
+  let state = rich(ok('initialize', { seed: 42 }).state)
+  state.company.facility_expansion_level = 6
+  for (const card of staffCatalogCards) {
+    state.recruitment.content_candidates = [{
+      staff: structuredClone(card.staff),
+      origin: 'content',
+      expires_week: 3,
+    }]
+    const result = ok('hire_core', { state, staff_id: card.staff.id })
+    state = result.state
+    const hired = state.staff.find((member) => member.id === card.staff.id)
+    assert.deepEqual(hired, card.staff)
+  }
+  assert.equal(state.staff.length, 30)
+  assert.equal(new Set(state.staff.map((member) => member.id)).size, 30)
+})
+
+test('旧存档（无内容候选字段）可读，推进后按常规补位', () => {
+  const state = ok('initialize', { seed: 42 }).state
+  const legacy = structuredClone(state)
+  delete legacy.recruitment.content_candidates
+  assert.equal(typeof ok('hash_state', { state: legacy }).hash, 'string')
+  const advanced = ok('advance_week', { state: legacy }).state
+  assert.equal(contentOf(advanced).length, 2)
+  assert.deepEqual(contentOf(advanced), contentOracle(advanced, 1, []))
+})
+
+test('内容候选：同 seed 同操作序列哈希一致，存档往返稳定', () => {
+  const run = () => {
+    let state = ok('initialize', { seed: 20261127 }).state
+    for (let i = 0; i < 6; i += 1) state = ok('advance_week', { state }).state
+    return state
+  }
+  const a = run()
+  const b = run()
+  assert.deepEqual(contentOf(b), contentOf(a))
+  assert.equal(ok('hash_state', { state: b }).hash, ok('hash_state', { state: a }).hash)
+  assert.equal(ok('hash_state', { state: structuredClone(a) }).hash, ok('hash_state', { state: a }).hash)
+})
+
 
 // ---- 市场生命周期（M0 命令 23 / §14.13.2）：与 scripts/lib/market-oracle.mjs 逐位对拍 ----
 

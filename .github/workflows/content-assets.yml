@@ -13,6 +13,8 @@ on:
       - "scripts/build-blueprint-catalog.mjs"
       - "scripts/build-event-catalog.mjs"
       - "scripts/build-vendor-catalog.mjs"
+      - "scripts/build-staff-catalog.mjs"
+      - "scripts/lib/staff-card-catalog.mjs"
       - "scripts/lib/supplier-oracle.mjs"
       - "scripts/lib/event-schema.mjs"
       - "scripts/lib/event-content.mjs"
@@ -23,6 +25,7 @@ on:
       - "packages/game-core/src/v4/blueprint_catalog_generated.cpp"
       - "packages/game-core/src/v4/event_catalog_generated.cpp"
       - "packages/game-core/src/v4/vendor_catalog_generated.cpp"
+      - "packages/game-core/src/v4/staff_catalog_generated.cpp"
       - "package.json"
       - ".github/workflows/content-assets.yml"
   pull_request:
@@ -37,6 +40,8 @@ on:
       - "scripts/build-blueprint-catalog.mjs"
       - "scripts/build-event-catalog.mjs"
       - "scripts/build-vendor-catalog.mjs"
+      - "scripts/build-staff-catalog.mjs"
+      - "scripts/lib/staff-card-catalog.mjs"
       - "scripts/lib/supplier-oracle.mjs"
       - "scripts/lib/event-schema.mjs"
       - "scripts/lib/event-content.mjs"
@@ -47,6 +52,7 @@ on:
       - "packages/game-core/src/v4/blueprint_catalog_generated.cpp"
       - "packages/game-core/src/v4/event_catalog_generated.cpp"
       - "packages/game-core/src/v4/vendor_catalog_generated.cpp"
+      - "packages/game-core/src/v4/staff_catalog_generated.cpp"
       - "package.json"
       - ".github/workflows/content-assets.yml"
   workflow_dispatch:
@@ -78,6 +84,10 @@ jobs:
         run: |
           node scripts/build-vendor-catalog.mjs
           git diff --exit-code packages/game-core/src/v4/vendor_catalog_generated.cpp
+      - name: Regenerate staff card catalog and require it to match the commit
+        run: |
+          node scripts/build-staff-catalog.mjs
+          git diff --exit-code packages/game-core/src/v4/staff_catalog_generated.cpp
       - name: Validate all blueprints
         run: npm run validate:blueprint
       - name: Run content asset tests

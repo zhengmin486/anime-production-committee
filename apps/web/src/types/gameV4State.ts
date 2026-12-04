@@ -267,6 +267,8 @@ export interface V4PoolCandidate {
 export interface V4Recruitment {
   pool: V4PoolCandidate[]
   free_pool?: V4PoolCandidate[]
+  // 内容候选：content/staff 人物卡的独立供给源（议题 #234），旧存档可缺省。
+  content_candidates?: V4PoolCandidate[]
   pity: { since_sr: number; since_ssr: number }
   last_scout_week: number | null
 }
@@ -596,10 +598,14 @@ export const isV4Project = (value: unknown): value is V4Project => {
 
 const isV4PoolCandidate = (value: unknown): value is V4PoolCandidate => exactFields(value, ['staff', 'expires_week', 'origin'])
   && isV4Staff(value.staff) && choice(value.staff.role, V4_RECRUIT_PROFESSIONS)
-  && nullableInteger(value.expires_week) && choice(value.origin, ['regular', 'scout', 'temporary'])
+  && nullableInteger(value.expires_week) && choice(value.origin, ['regular', 'scout', 'temporary', 'content'])
 
 const isV4CorePoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
   && choice(value.origin, ['regular', 'scout']) && value.staff.employment === 'core'
+  && value.staff.assignment_work_id === null && value.staff.temporary_contract === null
+
+const isV4ContentPoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
+  && value.origin === 'content' && value.staff.employment === 'core' && value.expires_week !== null
   && value.staff.assignment_work_id === null && value.staff.temporary_contract === null
 
 const isV4TemporaryPoolCandidate = (value: unknown): value is V4PoolCandidate => isV4PoolCandidate(value)
@@ -607,8 +613,9 @@ const isV4TemporaryPoolCandidate = (value: unknown): value is V4PoolCandidate =>
   && value.staff.assignment_work_id === null && value.staff.temporary_contract === null
 
 const isV4Recruitment = (value: unknown): value is V4PersistedRecruitment => {
-  if (!exactFields(value, ['pool', 'free_pool', 'pity', 'last_scout_week'])
+  if (!exactFieldsWithOptional(value, ['pool', 'free_pool', 'pity', 'last_scout_week'], ['content_candidates'])
     || !arrayOf(value.pool, isV4CorePoolCandidate) || !arrayOf(value.free_pool, isV4CorePoolCandidate)
+    || (value.content_candidates !== undefined && !arrayOf(value.content_candidates, isV4ContentPoolCandidate))
     || !exactFields(value.pity, ['since_sr', 'since_ssr'])
     || !integer(value.pity.since_sr) || !integer(value.pity.since_ssr) || !nullableInteger(value.last_scout_week)) return false
   if (!value.pool.every((candidate) => (candidate.origin !== 'regular' || candidate.expires_week === null)
@@ -752,7 +759,8 @@ export const isV4GameState = (value: unknown): value is V4GameState => {
   const candidateIds = new Set<string>()
   const recruitment = state.recruitment as V4PersistedRecruitment
   if (recruitment.last_scout_week !== null && recruitment.last_scout_week > state.company.week) return false
-  for (const candidate of [...recruitment.pool, ...recruitment.free_pool, ...state.temporary_candidates]) {
+  for (const candidate of [...recruitment.pool, ...recruitment.free_pool,
+    ...(recruitment.content_candidates ?? []), ...state.temporary_candidates]) {
     if (candidateIds.has(candidate.staff.id) || staffIds.has(candidate.staff.id)
       || candidate.staff.assignment_work_id !== null || candidate.staff.temporary_contract !== null) return false
     candidateIds.add(candidate.staff.id)

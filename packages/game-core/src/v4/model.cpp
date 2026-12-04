@@ -859,8 +859,15 @@ void to_json(Json& j, const Recruitment& value) {
                                  {"expires_week", candidate.expires_week ? Json(*candidate.expires_week) : Json(nullptr)},
                                  {"origin", candidate.origin}});
     }
+    Json content_candidates = Json::array();
+    for (const auto& candidate : value.content_candidates) {
+        content_candidates.push_back(Json{{"staff", candidate.staff},
+                                          {"expires_week", candidate.expires_week ? Json(*candidate.expires_week) : Json(nullptr)},
+                                          {"origin", candidate.origin}});
+    }
     j = Json{{"pool", pool},
              {"free_pool", free_pool},
+             {"content_candidates", content_candidates},
              {"pity", Json{{"since_sr", value.pity.since_sr}, {"since_ssr", value.pity.since_ssr}}},
              {"last_scout_week", value.last_scout_week ? Json(*value.last_scout_week) : Json(nullptr)}};
 }
@@ -889,6 +896,19 @@ void from_json(const Json& j, Recruitment& value) {
                 candidate.expires_week = raw.at("expires_week").get<int>();
             }
             value.free_pool.push_back(std::move(candidate));
+        }
+    }
+    // 内容候选供给源是议题 #234 新增的可选字段：旧存档缺省为空，读档不需要迁移。
+    if (j.contains("content_candidates") && j.at("content_candidates").is_array()) {
+        for (const auto& raw : j.at("content_candidates")) {
+            if (!raw.is_object()) continue;
+            PoolCandidate candidate;
+            candidate.staff = raw.at("staff").get<Staff>();
+            candidate.origin = raw.value("origin", std::string{"content"});
+            if (raw.contains("expires_week") && raw.at("expires_week").is_number_integer()) {
+                candidate.expires_week = raw.at("expires_week").get<int>();
+            }
+            value.content_candidates.push_back(std::move(candidate));
         }
     }
     if (j.contains("pity") && j.at("pity").is_object()) {
