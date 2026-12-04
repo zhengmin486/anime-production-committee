@@ -30,6 +30,10 @@ namespace apc::v4::vendor {
 const char* embedded_vendors();
 }  // namespace apc::v4::vendor
 
+namespace apc::v4::projectcard {
+const char* embedded_project_cards();
+}  // namespace apc::v4::projectcard
+
 // 人物卡目录来自 content/staff/*.json（议题 #234 / 裁决一）：构建期只打包 contract_injection_ready 的卡，
 // 运行期解析为内容候选白名单。
 namespace apc::v4::staff {
@@ -1687,6 +1691,84 @@ void apply_competition(Json& slots, Json& next, const Json& roster, int week, in
 // 周结算市场步（开局边界）：先释放到期锁定（定金不退），再自然过期（锁定期内受保护），
 // 最后补满空槽——不是清空重抽，存活企划逐字段不变。
 // core_slots 决定 DEC-MARKET-003 的产能可达上界，故补位结果随公司阶段变化。
+// ---- 裁决二（issue #235）：员工原创提案通道 ----
+//
+// 只有 content/projects 里 source_type="original"、规模有已注册蓝图的企划卡会进这份内嵌目录
+// （改编类与未注册蓝图卡由 scripts/build-project-catalog.mjs 在构建期就排除）。
+// 与市场外部提案（#146）同规：占用时不重复堆叠，空槽按坐标确定性抽取；
+// 玩家可采纳、修改（换规模/风格）或拒绝，采纳后走与 create_custom_offer 相同的草稿构造口径。
+struct ProjectCard {
+    std::string id;
+    std::string name;
+    std::string scale;
+    std::string genre;
+    std::string logline;
+};
+
+const std::vector<ProjectCard>& project_card_catalog() {
+    static const std::vector<ProjectCard> catalog = [] {
+        std::vector<ProjectCard> parsed;
+        try {
+            const Json bundle = Json::parse(apc::v4::projectcard::embedded_project_cards());
+            for (const auto& raw : bundle.at("cards")) {
+                parsed.push_back(ProjectCard{raw.value("id", std::string{}), raw.value("name", std::string{}),
+                                             raw.value("scale", std::string{}), raw.value("genre", std::string{}),
+                                             raw.value("logline", std::string{})});
+            }
+        } catch (const Json::exception&) {
+            parsed.clear();   // 目录损坏时退化为「没有员工原创提案」，其余市场行为不受影响
+        }
+        std::sort(parsed.begin(), parsed.end(), [](const ProjectCard& left, const ProjectCard& right) { return left.id < right.id; });
+        return parsed;
+    }();
+    return catalog;
+}
+
+std::uint32_t purpose_staff_proposal() { return kernel::hash_text("staff_proposal"); }
+// [M7_TEMP] 提案节奏与展示窗口，标定归 #59/M7；与 scripts/lib/project-content.mjs 同值。
+constexpr int kStaffProposalEveryWeeks = 3;
+constexpr int kStaffProposalWindowWeeks = 4;
+
+// 每周开场步：过期清理 → 占用保留 → 空槽按坐标补一条员工原创提案。
+// 提案人取在册核心员工（按 id 定序，避免数组顺序影响结果），并排除与现有草稿重名的作品。
+void refresh_staff_proposal(GameState& state, int week) {
+    if (!state.market.is_object()) return;
+    if (state.market.contains("staff_proposal") && state.market.at("staff_proposal").is_object()) {
+        const int expires = state.market.at("staff_proposal").value("expires_week", 0);
+        if (week < expires) return;
+        state.market["staff_proposal"] = nullptr;
+    }
+    std::vector<const ProjectCard*> eligible;
+    const bool draft_busy = state.market.contains("custom_offer") && state.market.at("custom_offer").is_object();
+    for (const auto& card : project_card_catalog()) {
+        if (draft_busy && state.market.at("custom_offer").value("name", std::string{}) == card.name) continue;
+        eligible.push_back(&card);
+    }
+    std::vector<std::string> proposers;
+    for (const auto& member : state.staff) {
+        if (member.employment == "core") proposers.push_back(member.id);
+    }
+    std::sort(proposers.begin(), proposers.end());
+    // 原创草稿有基础声望门槛（DEC-PLAN-001），够不到门槛时不提出玩家接不了的提案。
+    if (eligible.empty() || proposers.empty() || state.company.reputation < kDraftMinReputation) return;
+    const std::uint32_t gate = kernel::draw(state.seed, week, kernel::Stream::market, purpose_staff_proposal(), 0);
+    if (static_cast<int>(gate % static_cast<std::uint32_t>(kStaffProposalEveryWeeks)) != 0) return;
+    const std::uint32_t card_roll = kernel::draw(state.seed, week, kernel::Stream::market, purpose_staff_proposal(), 1);
+    const std::uint32_t staff_roll = kernel::draw(state.seed, week, kernel::Stream::market, purpose_staff_proposal(), 2);
+    const ProjectCard& card = *eligible[static_cast<std::size_t>(card_roll % static_cast<std::uint32_t>(eligible.size()))];
+    const std::string& proposer = proposers[static_cast<std::size_t>(staff_roll % static_cast<std::uint32_t>(proposers.size()))];
+    state.market["staff_proposal"] = Json{{"id", "staff_proposal_" + std::to_string(week)},
+                                          {"card_id", card.id},
+                                          {"name", card.name},
+                                          {"source", "original"},
+                                          {"scale", card.scale},
+                                          {"genre", card.genre},
+                                          {"logline", card.logline},
+                                          {"proposed_by", proposer},
+                                          {"proposed_week", week},
+                                          {"expires_week", week + kStaffProposalWindowWeeks}};
+}
+
 Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int reputation, const Json& partners,
                         int core_slots) {
     Json next = market;
@@ -7145,6 +7227,8 @@ std::string advance_week(const std::string& input) {
         state.recruitment.pool = rotate_pool(state.recruitment.pool, state.recruitment.free_pool,
                                              state.seed, next_week);
         refresh_temporary_slot(state, next_week);
+        // 裁决二：员工原创提案与外部提案（#146）各占一个槽位，互不堆叠。
+        refresh_staff_proposal(state, next_week);
         refresh_content_candidates(state, next_week);
         unlock_partners(state);
         state.market = weekly_market_step(state.market, state.seed, next_week, state.company.reputation,
@@ -7209,6 +7293,72 @@ std::string advance_week(const std::string& input) {
 
 // M0 命令 12：只创建原创草稿并检查基础声望资格；不建 Project、不扣全部投资资金。
 // 草稿开发费金额与扣费时点未冻结，本实现记 development_fee=0 并在文档标 PLACEHOLDER。
+// 裁决二（issue #235）：原创草稿的唯一构造入口。玩家自主原创（create_custom_offer）与员工原创提案
+// 采纳（review_staff_proposal）共用同一条经济口径——预算、工期、定金、工作量一律按 DEC-PROD-006
+// 矩阵行与已注册蓝图现算；企划卡只提供作品设定（片名/题材/规模），不作为数值权威。
+Json build_custom_draft(GameState& state, const std::string& name, const std::string& source,
+                        const std::string& scale, const std::string& style, const std::string& genre,
+                        const std::string& proposed_by) {
+    const ScaleSpec& spec = *registered_spec_for_scale(scale);
+    const std::string draft_id = next_id(state, "custom_", static_cast<int>(state.archive.value("works", Json::array()).size()));
+    const std::int64_t budget = draft_budget(scale);
+    const int weeks = draft_weeks(scale);
+    const auto potential = [budget](int permille) { return budget * permille / 1000; };
+    Json committee_candidates = Json::array();
+    std::set<std::string> committee_channels;
+    for (const auto& partner : state.partners) {
+        if (partner.at("status") != "known") continue;
+        const auto& channels = partner.at("channels");
+        if (committee_channels.insert(channels.front().get<std::string>()).second) {
+            committee_candidates.push_back(partner.at("id"));
+        }
+    }
+    Json draft = Json{{"id", draft_id},
+                     {"name", name},
+                     {"source", source},
+                     {"scale", scale},
+                     {"tier", spec.size},
+                     {"matrix_cell", spec.cell},
+                     {"style", style},
+                     {"genre", genre},
+                     {"origin", "custom"},
+                     {"offer_source_type", "custom"},
+                     {"draft_status", "valid"},
+                     {"created_week", state.company.week},
+                     {"contract_budget", budget},
+                     {"duration_weeks", weeks},
+                     {"target_quality", 70},
+                     {"audience_base", 0},
+                     {"commercial_potential", 0},
+                     {"blueprint_id", spec.blueprint_id},
+                     {"episode_count", spec.episodes},
+                     {"workload_scale_permille", 1000},
+                     {"total_work", blueprint_work_metrics(spec.blueprint_id).total},
+                     {"non_outsourceable_work", blueprint_work_metrics(spec.blueprint_id).non_outsourceable},
+                     {"deposit_basis", budget},
+                     {"deposit_rate_permille", kDepositRegularPermille},
+                     {"deposit_amount", (budget / 1000) * kDepositRegularPermille + (budget % 1000) * kDepositRegularPermille / 1000},
+                     {"expires_week", kMaxWeek},
+                     {"locked_until", nullptr},
+                     {"lock_used", false},
+                     {"deposit_paid", 0},
+                     {"channel_potentials", Json{{"domestic_streaming", potential(2000)},
+                                                 {"overseas", potential(1200)},
+                                                 {"merchandise", potential(1000)},
+                                                 {"music", potential(500)},
+                                                 {"tv", potential(500)},
+                                                 {"bd_dvd", potential(400)}}},
+                     {"channels_baseline", Json::array({"domestic_streaming"})},
+                     {"allowed_modes", Json::array({"committee"})},
+                     {"committee_candidates", committee_candidates},
+                     {"min_reputation", 0},
+                     {"required_works", Json::array()},
+                     {"development_fee", 0},
+                     {"rules_status", "placeholder"}};
+    if (!proposed_by.empty()) draft["proposed_by"] = proposed_by;   // 仅员工原创提案带提案人
+    return draft;
+}
+
 std::string create_custom_offer(const std::string& input) {
     try {
         const Json request = Json::parse(input);
@@ -7237,73 +7387,18 @@ std::string create_custom_offer(const std::string& input) {
         if (!one_of_text(scale, {"ova", "short", "tv"})) {
             return encode(error_body("INVALID_INPUT", "scale 非法"));
         }
-        const ScaleSpec& spec = *registered_spec_for_scale(scale);
         if (!one_of_text(style, {"normal", "meme", "ai"})) {
             return encode(error_body("INVALID_INPUT", "style 非法"));
         }
         if (state.company.reputation < kDraftMinReputation) {
             return encode(error_body("INVALID_INPUT", "声望不足，无法创建原创草稿"));
         }
-        const std::string draft_id = next_id(state, "custom_", static_cast<int>(state.archive.value("works", Json::array()).size()));
-        const std::int64_t budget = draft_budget(scale);
-        const int weeks = draft_weeks(scale);
-        const auto potential = [budget](int permille) { return budget * permille / 1000; };
-        Json committee_candidates = Json::array();
-        std::set<std::string> committee_channels;
-        for (const auto& partner : state.partners) {
-            if (partner.at("status") != "known") continue;
-            const auto& channels = partner.at("channels");
-            if (committee_channels.insert(channels.front().get<std::string>()).second) {
-                committee_candidates.push_back(partner.at("id"));
-            }
-        }
-        state.market["custom_offer"] = Json{{"id", draft_id},
-                                            {"name", request.at("name")},
-                                            {"source", source},
-                                            {"scale", scale},
-                                            {"tier", spec.size},
-                                            {"matrix_cell", spec.cell},
-                                            {"style", style},
-                                            {"genre", "original"},
-                                            {"origin", "custom"},
-                                            {"offer_source_type", "custom"},
-                                            {"draft_status", "valid"},
-                                            {"created_week", state.company.week},
-                                            {"contract_budget", budget},
-                                            {"duration_weeks", weeks},
-                                            {"target_quality", 70},
-                                            {"audience_base", 0},
-                                            {"commercial_potential", 0},
-                                            {"blueprint_id", spec.blueprint_id},
-                                            {"episode_count", spec.episodes},
-                                            {"workload_scale_permille", 1000},
-                                            {"total_work", blueprint_work_metrics(spec.blueprint_id).total},
-                                            {"non_outsourceable_work", blueprint_work_metrics(spec.blueprint_id).non_outsourceable},
-                                            {"deposit_basis", budget},
-                                            {"deposit_rate_permille", kDepositRegularPermille},
-                                            {"deposit_amount", (budget / 1000) * kDepositRegularPermille +
-                                                               (budget % 1000) * kDepositRegularPermille / 1000},
-                                            {"expires_week", kMaxWeek},
-                                            {"locked_until", nullptr},
-                                            {"lock_used", false},
-                                            {"deposit_paid", 0},
-                                            {"channel_potentials", Json{{"domestic_streaming", potential(2000)},
-                                                                        {"overseas", potential(1200)},
-                                                                        {"merchandise", potential(1000)},
-                                                                        {"music", potential(500)},
-                                                                        {"tv", potential(500)},
-                                                                        {"bd_dvd", potential(400)}}},
-                                            {"channels_baseline", Json::array({"domestic_streaming"})},
-                                            {"allowed_modes", Json::array({"committee"})},
-                                            {"committee_candidates", committee_candidates},
-                                            {"min_reputation", 0},
-                                            {"required_works", Json::array()},
-                                            {"development_fee", 0},
-                                            {"rules_status", "placeholder"}};
+        state.market["custom_offer"] = build_custom_draft(state, request.at("name").get<std::string>(), source, scale, style, "original", std::string{});
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", "草稿创建后状态非法: " + errors.front()));
-        return encode(Json{{"state", state}, {"offer_id", draft_id},
-                           {"contract_budget", budget}, {"rules_status", "placeholder"}});
+        const Json& draft = state.market.at("custom_offer");
+        return encode(Json{{"state", state}, {"offer_id", draft.at("id")},
+                           {"contract_budget", draft.at("contract_budget")}, {"rules_status", draft.at("rules_status")}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
     } catch (...) {
@@ -7358,6 +7453,81 @@ std::string reject_proposal(const std::string& input) {
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", "拒绝后状态非法: " + errors.front()));
         return encode(Json{{"state", state}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
+// 命令 29（M0 §5 / 裁决二，issue #235）：处理员工原创提案。
+// adopt=按卡片设定采纳，modify=玩家改规模或风格后采纳，reject=退回提案。
+// 三条铁律：只接受 source_type=original 的卡片来源；改编与外部商业合作一律走市场 Offer；
+// 无论哪条来源，采纳后都进同一个原创草稿槽、同一套制作与交付系统。
+std::string review_staff_proposal(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        if (state.company.status != "running") return encode(error_body("COMPANY_ENDED", "公司已结束"));
+        if (!request.contains("action") || !request.at("action").is_string()) {
+            return encode(error_body("INVALID_INPUT", "action 必须是字符串"));
+        }
+        const std::string action = request.at("action").get<std::string>();
+        if (!one_of_text(action, {"adopt", "modify", "reject"})) return encode(error_body("INVALID_INPUT", "action 非法"));
+        if (!state.market.is_object() || !state.market.contains("staff_proposal") ||
+            !state.market.at("staff_proposal").is_object()) {
+            return encode(error_body("NOT_FOUND", "没有待处理的员工原创提案"));
+        }
+        const Json proposal = state.market.at("staff_proposal");
+        const std::string proposal_id = proposal.value("id", std::string{});
+        if (action == "reject") {
+            state.market["staff_proposal"] = nullptr;
+            const auto errors = validate(state);
+            if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", "拒绝后状态非法: " + errors.front()));
+            return encode(Json{{"state", state}, {"proposal_id", proposal_id}, {"action", action}, {"accepted", false}});
+        }
+        if (state.market.contains("custom_offer") && state.market.at("custom_offer").is_object()) {
+            return encode(error_body("INVALID_PHASE", "原创草稿槽已被占用，请先开工或清空草稿"));
+        }
+        // 修改只开放 create_custom_offer 本来就接受的三个自由度：规模、风格。
+        std::string scale = proposal.value("scale", std::string{});
+        if (request.contains("scale")) {
+            if (!request.at("scale").is_string()) return encode(error_body("INVALID_INPUT", "scale 必须是字符串"));
+            scale = request.at("scale").get<std::string>();
+        }
+        if (scale == "movie") {
+            return encode(error_body("INVALID_INPUT", "剧场版尚无已注册蓝图（DEC-PROD-006 矩阵无 movie 行）"));
+        }
+        if (!one_of_text(scale, {"ova", "short", "tv"})) return encode(error_body("INVALID_INPUT", "scale 非法"));
+        std::string style = "normal";
+        if (request.contains("style")) {
+            if (!request.at("style").is_string()) return encode(error_body("INVALID_INPUT", "style 必须是字符串"));
+            style = request.at("style").get<std::string>();
+        }
+        if (!one_of_text(style, {"normal", "meme", "ai"})) return encode(error_body("INVALID_INPUT", "style 非法"));
+        if (state.company.reputation < kDraftMinReputation) {
+            return encode(error_body("INVALID_INPUT", "声望不足，无法采纳原创提案"));
+        }
+        const std::string proposer = proposal.value("proposed_by", std::string{});
+        state.market["custom_offer"] = build_custom_draft(state, proposal.value("name", std::string{}),
+                                                          "original", scale, style,
+                                                          proposal.value("genre", std::string{"original"}), proposer);
+        state.market["staff_proposal"] = nullptr;
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", "采纳后状态非法: " + errors.front()));
+        const Json& draft = state.market.at("custom_offer");
+        return encode(Json{{"state", state},
+                          {"proposal_id", proposal_id},
+                          {"action", action},
+                          {"accepted", true},
+                          {"offer_id", draft.at("id")},
+                          {"scale", scale},
+                          {"style", style},
+                          {"contract_budget", draft.at("contract_budget")},
+                          {"proposed_by", proposer},
+                          {"rules_status", draft.at("rules_status")}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
     } catch (...) {

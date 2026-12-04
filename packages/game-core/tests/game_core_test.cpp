@@ -4331,6 +4331,94 @@ TEST(V4StaffHandover, AppointmentGuardsRejectUnqualifiedSuccessors) {
     EXPECT_EQ(response.at("error").at("code").get<std::string>(), "INVALID_PHASE") << response.dump();
 }
 
+// 命令 29（裁决二 / issue #235）：员工原创提案的采纳 / 修改 / 拒绝与守卫。
+// 原生侧只核契约口径（同一草稿构造、失败原子、提案槽生命周期），内容目录与逐周供给对拍由真实 WASM 用例覆盖。
+TEST(V4StaffProposal, AdoptModifyRejectShareTheCustomDraftEconomy) {
+    auto state = v4_ok(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    state["company"]["reputation"] = 200;   // 高于原创草稿门槛 kDraftMinReputation=120
+    std::string proposer;
+    for (int week = 0; week < 12 && proposer.empty(); ++week) {
+        const auto advanced = v4_ok(apc::v4::advance_week, Json{{"state", state}});
+        state = advanced.at("state");
+        state["events"]["pending"] = Json::array();
+        if (state.at("market").contains("staff_proposal") && state.at("market").at("staff_proposal").is_object()) {
+            proposer = state.at("market").at("staff_proposal").at("proposed_by").get<std::string>();
+        }
+    }
+    ASSERT_FALSE(proposer.empty()) << "12 周内应出现员工原创提案";
+    const Json proposal = state.at("market").at("staff_proposal");
+    EXPECT_EQ(proposal.at("source").get<std::string>(), "original");
+    EXPECT_EQ(proposal.at("expires_week").get<int>(), proposal.at("proposed_week").get<int>() + 4);
+    EXPECT_EQ(state.at("market").at("slots").size(), std::size_t{4});   // 提案不占市场四槽
+    bool proposer_is_core = false;
+    for (const auto& member : state.at("staff")) {
+        if (member.at("id") == proposer && member.at("employment") == "core") proposer_is_core = true;
+    }
+    EXPECT_TRUE(proposer_is_core) << proposer;
+
+    // 玩家自主原创的对照草稿：清掉提案槽后走同一条 create_custom_offer。
+    auto reference_base = state;
+    reference_base["market"]["staff_proposal"] = nullptr;
+    const auto reference = v4_ok(apc::v4::create_custom_offer, Json{{"state", reference_base},
+        {"name", proposal.at("name")}, {"source", "original"}, {"scale", proposal.at("scale")}, {"style", "normal"}});
+
+    const auto adopted = v4_ok(apc::v4::review_staff_proposal, Json{{"state", state}, {"action", "adopt"}});
+    const auto& after_adopt = adopted.at("state");
+    EXPECT_TRUE(after_adopt.at("market").at("staff_proposal").is_null());
+    const auto& draft = after_adopt.at("market").at("custom_offer");
+    EXPECT_EQ(draft.at("source").get<std::string>(), "original");
+    EXPECT_EQ(draft.at("proposed_by").get<std::string>(), proposer);
+    EXPECT_EQ(adopted.at("offer_id").get<std::string>(), draft.at("id").get<std::string>());
+    EXPECT_EQ(adopted.at("contract_budget"), draft.at("contract_budget"));
+    // 两条来源共用一套经济口径：除身份字段外草稿逐字段相同，卡片设定值不是第二套数值权威。
+    const auto strip = [](Json entry) {
+        for (const char* key : {"id", "created_week", "name", "genre", "proposed_by"}) entry.erase(key);
+        return entry;
+    };
+    EXPECT_EQ(strip(draft), strip(reference.at("state").at("market").at("custom_offer")));
+
+    // 修改只开放规模与风格，经济字段仍按 DEC-PROD-006 矩阵行重算。
+    const auto modified = v4_ok(apc::v4::review_staff_proposal, Json{{"state", state},
+        {"action", "modify"}, {"scale", "tv"}, {"style", "meme"}});
+    const auto& modified_draft = modified.at("state").at("market").at("custom_offer");
+    EXPECT_EQ(modified.at("scale").get<std::string>(), "tv");
+    EXPECT_EQ(modified_draft.at("scale").get<std::string>(), "tv");
+    EXPECT_EQ(modified_draft.at("style").get<std::string>(), "meme");
+    const auto tv_reference = v4_ok(apc::v4::create_custom_offer, Json{{"state", reference_base},
+        {"name", proposal.at("name")}, {"source", "original"}, {"scale", "tv"}, {"style", "meme"}});
+    const auto& tv_draft = tv_reference.at("state").at("market").at("custom_offer");
+    EXPECT_EQ(modified_draft.at("contract_budget"), tv_draft.at("contract_budget"));
+    EXPECT_EQ(modified_draft.at("duration_weeks"), tv_draft.at("duration_weeks"));
+    EXPECT_EQ(modified_draft.at("total_work"), tv_draft.at("total_work"));
+    EXPECT_EQ(modified_draft.at("blueprint_id"), tv_draft.at("blueprint_id"));
+
+    // 拒绝只清空提案槽，其余状态逐字段不变。
+    const auto rejected = v4_ok(apc::v4::review_staff_proposal, Json{{"state", state}, {"action", "reject"}});
+    EXPECT_FALSE(rejected.at("accepted").get<bool>());
+    auto cleared = state;
+    cleared["market"]["staff_proposal"] = nullptr;
+    EXPECT_EQ(apc::v4::state_hash(rejected.at("state")), apc::v4::state_hash(cleared));
+
+    // 守卫齐全且失败原子：非法 action/规模/风格、无提案、草稿槽被占用都不写状态。
+    const auto baseline_hash = apc::v4::state_hash(state);
+    const auto expect_rejected = [&state, baseline_hash](const Json& request, const char* code) {
+        const auto response = v4_call(apc::v4::review_staff_proposal, request);
+        ASSERT_TRUE(response.contains("error")) << response.dump();
+        EXPECT_EQ(response.at("error").at("code").get<std::string>(), code) << response.dump();
+        EXPECT_EQ(apc::v4::state_hash(state), baseline_hash) << "被拒命令不得写入状态";
+    };
+    expect_rejected(Json{{"state", state}, {"action", "publish"}}, "INVALID_INPUT");
+    expect_rejected(Json{{"state", state}, {"action", 1}}, "INVALID_INPUT");
+    expect_rejected(Json{{"state", state}, {"action", "modify"}, {"scale", "movie"}}, "INVALID_INPUT");
+    expect_rejected(Json{{"state", state}, {"action", "modify"}, {"style", 3}}, "INVALID_INPUT");
+    auto empty = state;
+    empty["market"]["staff_proposal"] = nullptr;
+    expect_rejected(Json{{"state", empty}, {"action", "adopt"}}, "NOT_FOUND");
+    auto occupied = state;
+    occupied["market"]["custom_offer"] = Json{{"id", "custom_01"}};
+    expect_rejected(Json{{"state", occupied}, {"action", "adopt"}}, "INVALID_PHASE");
+}
+
 
 // #182 高规格企划变体（DEC-PROD-007）：原生侧必须与 JS oracle / 真实 WASM 给出同一批字段值。
 // 同坐标普通基准（scripts/lib/market-oracle.mjs, seed=42 week=1 index=1, 24 核心工位）：

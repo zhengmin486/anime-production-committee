@@ -410,7 +410,7 @@ export interface V4WorkActionResponse extends V4StateResponse { report?: Record<
 export const V4_METHODS = [
   'initialize_game', 'start_work', 'create_custom_offer', 'adopt_proposal', 'reject_proposal',
   'assign_staff', 'assign_work_item', 'request_release', 'appoint_supervisor', 'change_staff_profession', 'scout', 'hire_core', 'hire_temporary', 'dismiss_staff', 'sign_outsourcing', 'set_work_plan', 'deliver_work', 'abort_work', 'buy_tv_service', 'request_extension',
-  'advance_week', 'view_event', 'resolve_event', 'lock_offer', 'upgrade_facility_expansion', 'end_company', 'finalize_delivery', 'finalize_company',
+  'advance_week', 'view_event', 'resolve_event', 'lock_offer', 'upgrade_facility_expansion', 'end_company', 'finalize_delivery', 'finalize_company', 'review_staff_proposal',
 ] as const
 export type V4Method = typeof V4_METHODS[number]
 

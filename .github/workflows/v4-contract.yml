@@ -63,6 +63,8 @@ on:
       - "scripts/build-event-catalog.mjs"
       - "scripts/build-staff-catalog.mjs"
       - "scripts/build-v4.mjs"
+      - "scripts/build-project-catalog.mjs"
+      - "scripts/lib/project-content.mjs"
       - "scripts/validate-event-content.mjs"
       - ".github/workflows/v4-contract.yml"
   pull_request:
@@ -114,6 +116,8 @@ on:
       - "scripts/build-event-catalog.mjs"
       - "scripts/build-staff-catalog.mjs"
       - "scripts/build-v4.mjs"
+      - "scripts/build-project-catalog.mjs"
+      - "scripts/lib/project-content.mjs"
       - "scripts/validate-event-content.mjs"
       - ".github/workflows/v4-contract.yml"
   workflow_dispatch:

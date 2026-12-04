@@ -11,6 +11,15 @@ import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount, generate
 import { draw, hashText, Stream } from './lib/coordinate-random.mjs'
 import { finalQualityMilli } from './lib/quality-oracle.mjs'
 import { SERIES_NEUTRAL_FACTOR, SERIES_TIER_PERMILLE, seriesAccumulation, seriesBaseFactor, seriesTierFrom, syntheticPrior } from './lib/series-oracle.mjs'
+import { readdirSync } from 'node:fs'
+import { loadOriginalProjectCards, staffProposalFor } from './lib/project-content.mjs'
+
+// 可提案的原创企划卡集合（与内嵌目录同一构建期口径），用于断言提案来源。
+const registeredBlueprintIds = new Set(readdirSync('docs/blueprints')
+  .filter((name) => name.endsWith('.blueprint.json'))
+  .map((name) => name.replace(/\.blueprint\.json$/, '')))
+const originalProjectCards = loadOriginalProjectCards(registeredBlueprintIds).cards
+const originalCardIds = new Set(originalProjectCards.map((card) => card.id))
 import { PARTNER_FIELDS, PARTNER_TYPES, PARTNER_CHANNELS, initialPartners, unlockPartners,
   partnerUnlockReputation } from './lib/partner-oracle.mjs'
 
@@ -3170,6 +3179,226 @@ test('M0 命令 12-14：原创草稿创建、提案采纳/拒绝', () => {
   const rejected = ok('reject_proposal', { state: withProposal })
   assert.equal(rejected.state.market.proposal, null)
   assert.equal(call('adopt_proposal', { state: rejected.state }).error.code, 'NOT_FOUND')
+})
+
+// ---- 裁决二（issue #235）：员工原创提案与市场 Offer 按项目来源分轨 ----
+
+function staffProposalState(seed = 7, weeks = 2) {
+  let state = funded(ok('initialize', { seed }).state)
+  state.company.reputation = 200   // 高于原创草稿门槛 kDraftMinReputation=120（DEC-PLAN-001）
+  for (let week = 0; week < weeks; week += 1) {
+    state.events.pending = []   // 本组用例测提案通道，不是事件仲裁
+    state = ok('advance_week', { state }).state
+  }
+  return state
+}
+
+test('裁决二：员工原创提案按坐标确定性出现，且不占市场四槽', () => {
+  const state = staffProposalState()
+  const proposal = state.market.staff_proposal
+  assert.ok(proposal && typeof proposal === 'object', '两周后应有一条员工原创提案')
+  assert.equal(proposal.source, 'original', '提案通道只接受原创来源')
+  assert.ok(originalCardIds.has(proposal.card_id), `提案卡必须在可提案目录里: ${proposal.card_id}`)
+  assert.equal(state.staff.some((member) => member.id === proposal.proposed_by && member.employment === 'core'), true,
+    '提案人必须是在册核心员工')
+  assert.equal(proposal.expires_week, proposal.proposed_week + 4, '提案窗口 [M7_TEMP] 4 周')
+  // 裁决二：原创企划卡不进四个市场 Offer 槽位。
+  assert.equal(state.market.slots.length, 4)
+  assert.deepEqual(state.market.slots.map((slot) => `${slot.id}:${slot.source}`),
+    ['offer_01:publisher', 'offer_02:publisher', 'offer_03:studio', 'offer_04:publisher'],
+    '提案通道不得增删或替换市场四槽的身份')
+  assert.equal(state.works.length, 0, '提案本身不建项目')
+  assert.equal(state.finance.entries.filter((entry) => String(entry.id).includes('proposal')).length, 0,
+    '提案出现本身不得产生任何流水')
+  assert.equal(state.finance.balance, financeLedgerBalance(state), '提案槽不得破坏余额恒等式')
+})
+
+test('裁决二：采纳走与玩家自主原创完全相同的经济口径，并能委员会立项', () => {
+  const state = staffProposalState()
+  const proposal = state.market.staff_proposal
+  const adopted = ok('review_staff_proposal', { state, action: 'adopt' })
+  assert.equal(adopted.state.market.staff_proposal, null, '采纳后提案槽必须清空')
+  const draft = adopted.state.market.custom_offer
+  assert.equal(draft.id, adopted.offer_id)
+  assert.equal(draft.name, proposal.name, '草稿沿用卡片的片名设定')
+  assert.equal(draft.origin, 'custom')
+  assert.equal(draft.source, 'original')
+  assert.equal(draft.scale, proposal.scale)
+  assert.equal(draft.proposed_by, proposal.proposed_by, '提案人身份随草稿冻结')
+  assert.equal(draft.draft_status, 'valid')
+  // 与同规模玩家自主原创的草稿逐字段一致（除 id/created_week/name/genre/proposed_by）：
+  // 证明两条来源共用一套经济口径，卡片上的设定值不是第二套数值权威。
+  const clean = structuredClone(state)
+  clean.market.staff_proposal = null
+  const reference = ok('create_custom_offer', {
+    state: clean, name: proposal.name, source: 'original', scale: proposal.scale, style: 'normal' })
+  const volatileKeys = new Set(['id', 'created_week', 'name', 'genre', 'proposed_by'])
+  const strip = (entry) => Object.fromEntries(Object.entries(entry).filter(([key]) => !volatileKeys.has(key)))
+  assert.deepEqual(strip(draft), strip(reference.state.market.custom_offer))
+  const knownPartners = adopted.state.partners.filter((partner) => partner.status === 'known').slice(0, 1).map((partner) => partner.id)
+  const started = startWork({ state: adopted.state, offer_id: adopted.offer_id, mode: 'committee', percent: 10,
+    committee_partner_ids: knownPartners })
+  assert.equal(started.state.works.length, 1)
+  assert.equal(started.state.works[0].status, 'producing')
+})
+
+test('裁决二：修改只开放规模与风格，经济字段仍按矩阵重算', () => {
+  const state = staffProposalState()
+  const modified = ok('review_staff_proposal', { state, action: 'modify', scale: 'tv', style: 'meme' })
+  const draft = modified.state.market.custom_offer
+  assert.equal(modified.scale, 'tv')
+  assert.equal(draft.scale, 'tv')
+  assert.equal(draft.style, 'meme')
+  const clean = structuredClone(state)
+  clean.market.staff_proposal = null
+  const reference = ok('create_custom_offer', { state: clean, name: draft.name, source: 'original', scale: 'tv', style: 'meme' })
+  assert.equal(draft.contract_budget, reference.state.market.custom_offer.contract_budget, '预算必须由矩阵行决定，不取卡片值')
+  assert.equal(draft.duration_weeks, reference.state.market.custom_offer.duration_weeks)
+  assert.equal(draft.total_work, reference.state.market.custom_offer.total_work)
+  assert.equal(draft.blueprint_id, reference.state.market.custom_offer.blueprint_id)
+  for (const bad of [{ scale: 'movie' }, { scale: 'novella' }, { style: 'retro' }]) {
+    const rejected = call('review_staff_proposal', { state, action: 'modify', ...bad })
+    assert.equal(rejected.error?.code, 'INVALID_INPUT', JSON.stringify(bad))
+  }
+})
+
+test('裁决二：拒绝只清空提案槽，其余状态逐字段不变', () => {
+  const state = staffProposalState()
+  const rejected = ok('review_staff_proposal', { state, action: 'reject' })
+  assert.equal(rejected.state.market.staff_proposal, null)
+  const before = structuredClone(state)
+  before.market.staff_proposal = null
+  const after = structuredClone(rejected.state)
+  after.market.staff_proposal = null
+  assert.deepEqual(after, before)
+})
+
+test('裁决二：改编类与未注册蓝图企划卡不会成为员工原创提案', () => {
+  const seen = new Set()
+  for (const seed of [7, 42]) {
+    let state = staffProposalState(seed)
+    state.company.reputation = 300
+    for (let week = 0; week < 40; week += 1) {
+      state.events.pending = []
+      state = ok('advance_week', { state }).state
+      const proposal = state.market.staff_proposal
+      if (proposal && typeof proposal === 'object') seen.add(proposal.card_id)
+      if (proposal && typeof proposal === 'object' && !state.market.custom_offer) {
+        state = ok('review_staff_proposal', { state, action: 'reject' }).state
+      }
+    }
+  }
+  assert.ok(seen.size >= 2, `四十周内应出现至少两张不同的原创卡，实际 ${[...seen].join(',')}`)
+  const strays = [...seen].filter((id) => !originalCardIds.has(id))
+  assert.deepEqual(strays, [], `不该出现改编或未注册蓝图来源: ${strays.join(',')}`)
+})
+
+test('裁决二：提案命令的守卫齐全且失败原子', () => {
+  const state = staffProposalState()
+  const beforeHash = ok('hash_state', { state }).hash
+  const cases = [
+    [{ action: 'publish' }, 'INVALID_INPUT'],
+    [{ action: 1 }, 'INVALID_INPUT'],
+    [{ action: 'adopt', scale: 'movie' }, 'INVALID_INPUT'],
+    [{ action: 'adopt', style: 3 }, 'INVALID_INPUT'],
+  ]
+  for (const [extra, code] of cases) {
+    const rejected = call('review_staff_proposal', { state, ...extra })
+    assert.equal(rejected.error?.code, code, JSON.stringify(extra))
+    assert.equal('state' in rejected, false, '失败不得返回半条状态')
+  }
+  const empty = structuredClone(state)
+  empty.market.staff_proposal = null
+  assert.equal(call('review_staff_proposal', { state: empty, action: 'adopt' }).error?.code, 'NOT_FOUND')
+  const occupied = structuredClone(state)
+  occupied.market.custom_offer = { id: 'custom_01' }
+  assert.equal(call('review_staff_proposal', { state: occupied, action: 'adopt' }).error?.code, 'INVALID_PHASE')
+  assert.equal(ok('hash_state', { state }).hash, beforeHash, '所有失败路径都必须零变化')
+})
+
+test('裁决二：提案供给与 TS Oracle 逐周同式（含被占用与到期清理）', () => {
+  for (const seed of [7, 42, 20261127]) {
+    let state = funded(ok('initialize', { seed }).state)
+    state.company.reputation = 260
+    let expectedSlot = null
+    for (let week = 1; week <= 12; week += 1) {
+      state.events.pending = []
+      state = ok('advance_week', { state }).state
+      // 与 C++ 同序：占用且未过期就保留，过期先清空，再判是否补新提案。
+      if (expectedSlot !== null && week >= expectedSlot.expires_week) expectedSlot = null
+      if (expectedSlot === null) {
+        expectedSlot = staffProposalFor({
+          seed,
+          week,
+          cards: originalProjectCards,
+          rosterIds: state.staff.filter((member) => member.employment === 'core').map((member) => member.id),
+          draftName: state.market.custom_offer?.name ?? null,
+          reputation: state.company.reputation
+        })
+      }
+      const actual = state.market.staff_proposal && typeof state.market.staff_proposal === 'object'
+        ? state.market.staff_proposal : null
+      if (expectedSlot === null) {
+        assert.equal(actual, null, `seed ${seed} 第 ${week} 周不应有提案`)
+        continue
+      }
+      assert.ok(actual, `seed ${seed} 第 ${week} 周应有提案`)
+      assert.equal(actual.card_id, expectedSlot.card_id)
+      assert.equal(actual.proposed_by, expectedSlot.proposed_by)
+      assert.equal(actual.proposed_week, expectedSlot.proposed_week)
+      assert.equal(actual.expires_week, expectedSlot.expires_week)
+    }
+  }
+})
+
+test('裁决二：提案供给与处理同 seed 可复现，存档 round-trip 保留提案槽', () => {
+  const first = staffProposalState(20261127, 3)
+  const second = staffProposalState(20261127, 3)
+  assert.deepEqual(first.market.staff_proposal, second.market.staff_proposal)
+  assert.equal(ok('hash_state', { state: second }).hash, ok('hash_state', { state: first }).hash)
+  const roundTrip = JSON.parse(JSON.stringify(first))
+  assert.deepEqual(roundTrip.market.staff_proposal, first.market.staff_proposal)
+  assert.equal(ok('hash_state', { state: roundTrip }).hash, ok('hash_state', { state: first }).hash)
+  assert.deepEqual(ok('validate_state', { state: roundTrip }), { valid: true })
+})
+
+test('裁决二：两条来源交付后 WorkRecord 与 Archive 结构同构', () => {
+  const base = staffProposalState()
+  const proposal = base.market.staff_proposal
+  assert.ok(proposal && typeof proposal === 'object')
+  const knownPartners = base.partners.filter((partner) => partner.status === 'known').slice(0, 1).map((partner) => partner.id)
+  const deliver = (startedState, workId) => {
+    let next = completeWork(startedState, workId, 80)
+    next = ok('advance_week', { state: next }).state
+    next.events.pending = []
+    return ok('deliver_work', { state: next, work_id: workId }).state
+  }
+
+  const adopted = ok('review_staff_proposal', { state: base, action: 'adopt' })
+  const staffStarted = ok('start_work', { state: adopted.state, offer_id: adopted.offer_id, mode: 'committee',
+    percent: 10, committee_partner_ids: knownPartners })
+  const staffDelivered = deliver(staffStarted.state, staffStarted.work_id)
+  const staffRecord = staffDelivered.archive.works.at(-1)
+
+  const clean = structuredClone(base)
+  clean.market.staff_proposal = null
+  const custom = ok('create_custom_offer', { state: clean, name: proposal.name, source: 'original',
+    scale: proposal.scale, style: 'normal' })
+  const customStarted = ok('start_work', { state: custom.state, offer_id: custom.offer_id, mode: 'committee',
+    percent: 10, committee_partner_ids: knownPartners })
+  const customDelivered = deliver(customStarted.state, customStarted.work_id)
+  const customRecord = customDelivered.archive.works.at(-1)
+
+  // 来源只体现在冻结设定上（题材/片名），记录与归档字段集完全相同。
+  assert.equal(staffRecord.genre, proposal.genre)
+  assert.equal(customRecord.genre, 'original')
+  assert.deepEqual(Object.keys(staffRecord).sort(), Object.keys(customRecord).sort(),
+    'WorkRecord 字段不得因来源分叉')
+  assert.deepEqual(Object.keys(staffDelivered.archive).sort(), Object.keys(customDelivered.archive).sort(),
+    'Archive 字段不得因来源分叉')
+  assert.deepEqual(Object.keys(staffRecord.channel_breakdown[0]).sort(),
+    Object.keys(customRecord.channel_breakdown[0]).sort(), '渠道明细字段不得因来源分叉')
+  assert.equal(staffDelivered.archive.works.length, customDelivered.archive.works.length)
 })
 
 test('原创草稿委员会候选排除不可用伙伴与重复首渠道，并支持真实立项', () => {

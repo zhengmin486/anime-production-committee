@@ -59,6 +59,14 @@ superseded_by: []
 - 验证（合并 main 至 `359ba83`，含 #226 六阶段映射、#229 `package_episode`、#230 `grade_cap` 与 #231 契约裁决后的最终计数；最后两个 main 提交仅改文档）：原生 `npm run test:native` 151/151（新增 `V4StaffPolish` 8 条 + `V4StaffHandover` 2 条）；真实 em++ 构建后 `npm run test:v4` 346/346 通过（含新增 4 条 WASM 用例：开关与撤回前提、上界与封顶、存档边界与畸形输入、命令 28 原子性）；`npm run audit:v4` 通过（80 形状 / 30 条可观测成功回执 / 28 条命令，新增 `appoint_supervisor=28` 编号断言与打磨样本；§5 仍 28 条，绑定入口因 #229 的 `package_episode` 兼容增量增至 38 个）；`npm run typecheck` 无错；`npm run test:unit` 451/451、17 个文件（`gameV4.test.ts` 新增 2 条真实 WASM 走前端严格 Schema 的用例、`V4Workbench.test.tsx` 新增 3 条界面用例）；`npm run check:docs` 通过；`npm run test:browser:v4` 8/8（Edge 与 `BROWSER_CHANNEL=chromium` 各跑一次）。本机未跑 `npm run build` / `verify:dist` / `test:browser`（v3）—— 本机 `.tools/emsdk` 缺 `scripts/build-core.mjs` 期望的 Emscripten 4.0.23，本批未改 v3 核心与素材，由 CI 的 `browser-verification` job 覆盖。
 - 留给 M7（不得对外宣称已定稿）：每周有效工时换算、修复每点系数、拔高递减与尾部值、外岗折扣、费用千分比、单项封顶、§11.1 流转优先级权重等全部 `[M7_TEMP]` 数值，以及四名单独的设计（§13「四名初始员工继续按 #171 原边界暂缓」的其余项）。模拟器运行与调参须待负责人明确「开启 M7 模拟器验证」。
 
+## 项目来源分轨：员工原创提案卡与市场 Offer（issue #235，2026-12-04）
+
+- 按负责人 2026-12-04「裁决二」落地，决策记 DEC-PLAN-002：员工原创提案走原创企划卡通道（新增 `market.staff_proposal` 槽与 M0 命令 29 `review_staff_proposal`），玩家自主原创继续走 `create_custom_offer`，改编与其他外部商业合作一律走市场 Offer。两条原创来源共用 `build_custom_draft` 同一段经济口径，采纳后由既有 `start_work` 委员会模式立项，制作/交付/归档路径不分叉。
+- 内容侧新增 `scripts/build-project-catalog.mjs` + `scripts/lib/project-content.mjs`，只打包 `source_type="original"` 且规模有已注册蓝图的企划卡（当前 6 张）；11 张改编卡与 3 张 `blueprint_status=pending`（TV-大、剧场版）在构建期显式排除并打印原因，不进四槽市场。
+- 提案供给予 `(seed, week)` 坐标确定性：`stream=market`、`purpose=hash("staff_proposal")`、子坐标 0=节奏门 / 1=卡片 / 2=提案人；提案人取在册核心员工按 id 定序。节奏 1/3、窗口 4 周与 `kDraftMinReputation=120` 均为 `[M7_TEMP]`，归 #59/M7；`scripts/lib/project-content.mjs` 的 `staffProposalFor` 是同一式的 TS 镜像。
+- 待确定设计点的结论：①提案人由在册核心员工确定性产生；`content/opening/starting_team.json#recommended_opening_projects` 指向改编卡，属市场 Offer 轨，不接入本通道。②企划卡只投影作品设定，卡上 `contract_budget` / `deposit_rate_permille` / `target_quality` 不作为数值权威——采纳时一律按 DEC-PROD-006 矩阵行与已注册蓝图现算；改编卡接线进 Offer 时同样以矩阵为权威，卡值只作设定展示。③`genre` ↔ `heat` 词表不扩列也不新增映射表：企划卡题材（daily/scifi/sports）不在 `market.heat` 的四键（sf/drama/family/romance）内，未命中时沿用既有 `heat_factor` 的中性 1000‰，口味映射待内容标定。④`modify` 只开放规模与风格，采纳时按新规模重算预算、工期、定金与工作量。
+- 验证（合并 main `27f32d0` 后重建真实 WASM 实测）：`test:v4` 373/373（含 9 条 `裁决二：…`）、原生 ctest 156/156（含 `V4StaffProposal.AdoptModifyRejectShareTheCustomDraftEconomy`）、`test:calibration` 18/18、`audit:v4` 通过（86 形状 / 30 回执 / 29 命令）、`validate:market` 35/35、`test:market` 35/35、`validate:recruit` 19/19、`validate:content-assets` 通过、`test:ledger-audit` 14/14、`typecheck` 无错、`check:docs` 通过（133 篇）。
+
 ## Finance、多项目契约与资金错误信封收口（#225、#227，2026-12-04）
 
 - **#225 已关闭**：PR [#231](https://github.com/zhengmin486/anime-production-committee/pull/231)（合并提交 `96579d7`）将 `INSUFFICIENT_FUNDS.gap` 正式登记为失败信封唯一可选键。前端现在透传缺口金额并显示于工作台；`audit:v4` 校验合法 `gap` 及非法额外键，避免合法业务失败被误报为 `INVALID_RESPONSE`。

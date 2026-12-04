@@ -18,6 +18,7 @@ EMSCRIPTEN_BINDINGS(apc_v4) {
     emscripten::function("create_custom_offer", &apc::v4::create_custom_offer);
     emscripten::function("adopt_proposal", &apc::v4::adopt_proposal);
     emscripten::function("reject_proposal", &apc::v4::reject_proposal);
+    emscripten::function("review_staff_proposal", &apc::v4::review_staff_proposal);
     emscripten::function("assign_staff", &apc::v4::assign_staff);
     emscripten::function("assign_work_item", &apc::v4::assign_work_item);
     emscripten::function("change_staff_profession", &apc::v4::change_staff_profession);

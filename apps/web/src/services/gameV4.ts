@@ -190,6 +190,16 @@ export function proposalActionV4(method: 'adopt_proposal' | 'reject_proposal', s
   return stateResponse(method, { state })
 }
 
+// 裁决二（issue #235）：员工原创提案的采纳 / 修改 / 拒绝。modify 只开放规模与风格两个自由度，
+// 经济字段仍由核心按 DEC-PROD-006 矩阵与已注册蓝图现算，前端不传预算与工期。
+export function reviewStaffProposalV4(
+  state: V4GameState,
+  action: 'adopt' | 'modify' | 'reject',
+  overrides: { scale?: 'ova' | 'short' | 'tv' | 'movie'; style?: 'normal' | 'meme' | 'ai' } = {}
+): Promise<V4StateResponse> {
+  return stateResponse('review_staff_proposal', { state, action, ...overrides })
+}
+
 export async function workActionV4(method: 'deliver_work' | 'abort_work' | 'buy_tv_service' | 'request_extension' | 'end_company' | 'finalize_delivery' | 'finalize_company', state: V4GameState, workId?: string): Promise<V4WorkActionResponse> {
   const result = await stateResponse(method, { state, ...(workId === undefined ? {} : { work_id: workId }) }) as V4WorkActionResponse
   if (method === 'deliver_work' || method === 'abort_work') {

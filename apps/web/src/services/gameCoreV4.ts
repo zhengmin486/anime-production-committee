@@ -13,6 +13,7 @@ export const V4_CORE_METHODS = [
   'assign_work_item',
   'request_release',
   'appoint_supervisor',
+  'review_staff_proposal',
   'hire_core',
   'hire_temporary',
   'sign_outsourcing',

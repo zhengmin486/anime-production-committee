@@ -13,6 +13,8 @@ on:
       - "scripts/build-blueprint-catalog.mjs"
       - "scripts/build-event-catalog.mjs"
       - "scripts/build-vendor-catalog.mjs"
+      - "scripts/build-project-catalog.mjs"
+      - "scripts/lib/project-content.mjs"
       - "scripts/build-staff-catalog.mjs"
       - "scripts/lib/staff-card-catalog.mjs"
       - "scripts/lib/supplier-oracle.mjs"
@@ -40,6 +42,8 @@ on:
       - "scripts/build-blueprint-catalog.mjs"
       - "scripts/build-event-catalog.mjs"
       - "scripts/build-vendor-catalog.mjs"
+      - "scripts/build-project-catalog.mjs"
+      - "scripts/lib/project-content.mjs"
       - "scripts/build-staff-catalog.mjs"
       - "scripts/lib/staff-card-catalog.mjs"
       - "scripts/lib/supplier-oracle.mjs"
@@ -84,6 +88,10 @@ jobs:
         run: |
           node scripts/build-vendor-catalog.mjs
           git diff --exit-code packages/game-core/src/v4/vendor_catalog_generated.cpp
+      - name: Regenerate embedded project card catalog and require it to match the commit
+        run: |
+          node scripts/build-project-catalog.mjs
+          git diff --exit-code packages/game-core/src/v4/project_catalog_generated.cpp
       - name: Regenerate staff card catalog and require it to match the commit
         run: |
           node scripts/build-staff-catalog.mjs
