@@ -248,7 +248,7 @@ function openDatabase(): Promise<DatabaseLike> {
   })
 }
 
-export async function loadGameV4(): Promise<{ state: V4GameState; rulesVersion: string } | null> {
+export async function loadGameV4(): Promise<{ state: V4GameState; rulesVersion: string; savedAt: string } | null> {
   const database = await openDatabase()
   return new Promise((resolve, reject) => {
     try {
@@ -258,7 +258,7 @@ export async function loadGameV4(): Promise<{ state: V4GameState; rulesVersion: 
         database.close()
         try {
           const decoded = decodeV4SaveRecord(request.result)
-          resolve(decoded ? { state: decoded.state, rulesVersion: decoded.rules_version } : null)
+          resolve(decoded ? { state: decoded.state, rulesVersion: decoded.rules_version, savedAt: decoded.savedAt } : null)
         } catch (error) {
           reject(error)
         }
@@ -278,7 +278,9 @@ export async function loadGameV4(): Promise<{ state: V4GameState; rulesVersion: 
   })
 }
 
-export async function saveGameV4(state: V4GameState, overwrite = false): Promise<'saved' | 'occupied'> {
+/* 入参只做运行时校验：界面侧用的是自己的读模型类型，字段是核心 JSON 的子集，
+   类型上对不齐但磁盘上写进去的是同一份状态。isV4GameState 是唯一的准入门槛。 */
+export async function saveGameV4(state: unknown, overwrite = false): Promise<'saved' | 'occupied'> {
   if (!isV4GameState(state)) throw new V4SaveError('SAVE_CORRUPT', '经营数据无效，已有存档未被覆盖。')
   const database = await openDatabase()
   return new Promise((resolve, reject) => {

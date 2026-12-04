@@ -178,7 +178,7 @@ function adaptReceipt(state: V4GameState, report?: V4WeekReport): WeeklyReceipt 
     week: state.company.week, state: closing ? 'closing' : event ? 'event_pending' : 'normal',
     stateNote: closing ? `${pick(companyStatusNames, state.company.status)}${state.company.end_reason ? ` · ${pick(endReasonNames, state.company.end_reason)}` : ''}` : event ? narration.stateNote.event : narration.stateNote.normal,
     rejected: report?.bankrupt ? { cash: report.funds.balance, requiredNextWeek: report.funds.balance + (report.gap ?? 0), shortfall: report.gap ?? 0, reason: narration.rejectedReason } : null,
-    closing: companyClosing, headline: report ? fmt(narration.headline.settled, { week: report.week }) : narration.headline.beforeStart, cashDelta: report?.funds.delta ?? 0,
+    closing: companyClosing, headline: report ? fmt(narration.headline.settled, { week: report.week }) : state.company.week > 0 ? fmt(narration.headline.resumed, { week: state.company.week }) : narration.headline.beforeStart, cashDelta: report?.funds.delta ?? 0,
     costLines: report ? ([
       { category: 'salary', label: ledgerNames.salary, amount: -(report.funds.costs?.salary ?? 0) }, { category: 'operations', label: ledgerNames.operations, amount: -(report.funds.costs?.operations ?? 0) },
       { category: 'production', label: ledgerNames.production, amount: -(report.funds.costs?.production ?? 0) },

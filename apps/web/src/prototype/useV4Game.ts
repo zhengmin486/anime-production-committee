@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GameV4Error, initializeGameV4 } from '../services/gameV4'
-import { isV4WeekResponse } from './v4Types'
+import { V4_RULES_VERSION, V4SaveError, loadGameV4 as readSave, saveGameV4 as writeSave } from '../services/saveGameV4'
+import { isV4State, isV4WeekResponse } from './v4Types'
 import type { V4GameState, V4WeekReport } from './v4Types'
 import { adaptReceipt, adaptV4State, refreshReceipt } from './v4Adapter'
 import { notices, studioText } from '../copy'
 import type { WeeklyReceipt } from './model'
+import { resolveSeed } from './seed'
 
 type CommandResult = { state: V4GameState; report?: unknown; message?: string }
+
+/* 标题页要知道「本机有没有档、存到第几周」，只读这几项，不把整份状态放到界面上。 */
+export type SaveSummary = { week: number; savedAt: string }
+export type SaveOutcome = 'saved' | 'occupied' | 'failed'
+export type LoadOutcome = 'loaded' | 'missing' | 'failed'
+
+const summaryOf = (state: V4GameState, savedAt: string): SaveSummary => ({ week: state.company.week, savedAt })
 
 export function useV4Game() {
   const [state, setState] = useState<V4GameState | null>(null)
@@ -14,6 +23,7 @@ export function useV4Game() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [saveInfo, setSaveInfo] = useState<SaveSummary | null>(null)
   const lock = useRef(false)
   const started = useRef(false)
   const stateRef = useRef<V4GameState | null>(null)
@@ -52,12 +62,75 @@ export function useV4Game() {
     }
   }, [commit])
 
+  /* 本机存档探测：只读，不占 execute 的锁；失败当没有档，不把标题页拖成错误页。 */
+  const probeSave = useCallback(async () => {
+    try {
+      const found = await readSave()
+      if (found && isV4State(found.state)) { setSaveInfo(summaryOf(found.state, found.savedAt)); return }
+      setSaveInfo(null)
+    } catch {
+      setSaveInfo(null)
+    }
+  }, [])
+
+  /* 存档：一个槽位；已有档时先返回 occupied，覆盖必须由界面再问一次。 */
+  const save = useCallback(async (overwrite = false): Promise<SaveOutcome> => {
+    const current = stateRef.current
+    if (lock.current || current === null) return 'failed'
+    lock.current = true
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const outcome = await writeSave(current, overwrite)
+      setNotice(outcome === 'saved' ? notices.save.saved : notices.save.occupied)
+      if (outcome === 'saved') setSaveInfo(summaryOf(current, new Date().toISOString()))
+      else await probeSave()
+      return outcome
+    } catch (cause) {
+      setError(cause instanceof V4SaveError ? cause.message : notices.save.failed)
+      return 'failed'
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }, [probeSave])
+
+  /* 读档：整局替换。回执按读回来的那一周重建，旧周报不跨局保留。 */
+  const load = useCallback(async (): Promise<LoadOutcome> => {
+    if (lock.current) return 'failed'
+    lock.current = true
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const found = await readSave()
+      if (!found) { setNotice(notices.save.missing); await probeSave(); return 'missing' }
+      if (!isV4State(found.state)) throw new V4SaveError('SAVE_CORRUPT', notices.save.corrupt)
+      receiptsRef.current = []
+      commit(found.state)
+      setSaveInfo(summaryOf(found.state, found.savedAt))
+      setNotice(found.rulesVersion === V4_RULES_VERSION ? notices.save.loaded : notices.save.rulesUpdated)
+      return 'loaded'
+    } catch (cause) {
+      setError(cause instanceof V4SaveError ? cause.message : notices.save.failed)
+      return 'failed'
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }, [commit, probeSave])
+
+  useEffect(() => {
+    void probeSave()
+  }, [probeSave])
+
   useEffect(() => {
     if (started.current) return
     started.current = true
     lock.current = true
     setBusy(true)
-    initializeGameV4(20261127).then((result) => {
+    initializeGameV4(resolveSeed()).then((result) => {
       commit(result.state)
     }).catch((cause: unknown) => {
       setError(cause instanceof GameV4Error ? `${cause.code}：${cause.message}` : notices.service.loadFailed)
@@ -68,5 +141,5 @@ export function useV4Game() {
   }, [commit])
 
   const data = useMemo(() => state ? adaptV4State(state, receipts) : null, [state, receipts])
-  return { state, data, receipts, busy, error, notice, execute, clearError: () => setError(null), dismissNotice: () => setNotice(null) }
+  return { state, data, receipts, busy, error, notice, saveInfo, execute, save, load, clearError: () => setError(null), dismissNotice: () => setNotice(null) }
 }

@@ -93,7 +93,7 @@ function PanelLikeStatus({ busy, error }: { busy: boolean; error: string | null 
 }
 
 export default function PrototypeApp() {
-  const { state, data, busy, error, notice, execute, clearError, dismissNotice } = useV4Game()
+  const { state, data, busy, error, notice, saveInfo, execute, save, load, clearError, dismissNotice } = useV4Game()
   const [stack, setStack] = useState<Card[]>([])
   const [menuOpen, setMenuOpen] = useState(false)
   const [sceneProjectIds, setSceneProjectIds] = useState<Record<MainScene, string>>({ office: '', studio: '', meeting: '', market: '' })
@@ -261,7 +261,31 @@ export default function PrototypeApp() {
     return () => document.removeEventListener('click', capture, true)
   }, [stack.length, menuOpen, assistantOpen])
 
-  if (!begun) return <StartScreen busy={busy} onStart={() => setBegun(true)} />
+  /* 读档是整局替换：导航栈、选中项、当周回执和飘字全部归零，免得指向上一个局的 id。 */
+  const resetRunView = () => {
+    setStack([])
+    setMenuOpen(false)
+    setAssistantOpen(false)
+    setSelectedOfferId('')
+    setCompanySelection(null)
+    setDismissedEvents([])
+    setActiveEventId('')
+    setSceneProjectIds({ office: '', studio: '', meeting: '', market: '' })
+    setSceneEpisodes({ office: 1, studio: 1, meeting: 1, market: 1 })
+    setReceiptWeek(0)
+    setWeekDiff({ cash: 0, reputation: 0, run: 0 })
+  }
+  const startFromSave = async () => {
+    const outcome = await load()
+    if (outcome === 'loaded') { resetRunView(); setBegun(true) }
+  }
+  const loadFromMenu = async () => {
+    const outcome = await load()
+    if (outcome === 'loaded') resetRunView()
+    return outcome
+  }
+
+  if (!begun) return <StartScreen busy={busy} save={saveInfo} error={error} onStart={() => setBegun(true)} onLoad={() => void startFromSave()} />
   if (!data || !state || !receipt || !currentReceipt) return <div className="proto-root"><main className="prototype-main"><section className="proto-screen"><PanelLikeStatus busy={busy} error={error} /></section></main></div>
 
   const dialogEvent = (activeEventId ? data.pendingEvents.find((item) => item.id === activeEventId) : undefined)
@@ -419,7 +443,7 @@ export default function PrototypeApp() {
           <aside className="drawer-panel drawer-menu" role="dialog" aria-modal="true" aria-label={shell.menu.title} ref={drawerRef}>
             <header className="drawer-header"><div><p className="eyebrow">{shell.nav.home}</p><h2>{shell.menu.title}</h2></div><button className="drawer-close" onClick={() => setMenuOpen(false)} aria-label={shell.menu.close} autoFocus><PixelIcon name="close" size={16} /></button></header>
             <div className="drawer-content">
-              <MenuSettings soundOn={soundOn} onToggleSound={() => { const next = !soundOn; setSoundOn(next); writeSoundEnabled(next) }} onHome={goHome} version={shell.menu.about.value} />
+              <MenuSettings soundOn={soundOn} onToggleSound={() => { const next = !soundOn; setSoundOn(next); writeSoundEnabled(next) }} onHome={goHome} version={shell.menu.about.value} hasSave={saveInfo !== null} onSave={save} onLoad={loadFromMenu} />
             </div>
           </aside>
         </div>}

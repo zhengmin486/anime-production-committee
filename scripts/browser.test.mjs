@@ -69,7 +69,8 @@ async function settleEntry(page) {
 
 // 标题页 → 开始经营 → 办公室。
 async function openGame(page) {
-  await page.goto(baseUrl)
+  // 开局种子改成随机，界面数值随局面变；契约用例要固定局面，走 URL 指定种子。
+  await page.goto(`${baseUrl}/?seed=20261127`)
   await page.getByRole('main', { name: '标题页' }).waitFor()
   await page.getByRole('button', { name: '开始经营', exact: true }).click()
   await cashButton(page).waitFor()
@@ -94,7 +95,7 @@ test('标题页是唯一入口：读档明确置灰，开始经营后才加载�
     const page = await context.newPage()
     const watcher = watchErrors(page)
     const wasmResponse = page.waitForResponse((response) => response.url().endsWith('/wasm/v4.wasm'))
-    await page.goto(baseUrl)
+    await page.goto(`${baseUrl}/?seed=20261127`)
     await page.getByRole('main', { name: '标题页' }).waitFor()
     assert.equal(await page.getByRole('button', { name: '读取本地存档', exact: true }).isDisabled(), true)
     assert.equal(await page.getByRole('navigation', { name: '切换工作区' }).count(), 0)
@@ -158,20 +159,34 @@ test('业务按住并接下企划后进入在制，本周推进一周提交核�
   } finally { await context.close() }
 })
 
-test('菜单里存档/读档明确置灰，回到标题会离开本局', async () => {
-  const context = await browser.newContext()
+test('菜单存档写进本机，回标题后读档接回同一周', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
   try {
     const page = await context.newPage()
+    const watcher = watchErrors(page)
     await openGame(page)
+    await openWorkspace(page, '本周')
+    await page.getByRole('button', { name: '推进一周', exact: true }).click()
+    await page.waitForFunction(() => /1\s*\/\s*520/.test(document.body.innerText))
+    const cash = (await cashButton(page).innerText()).match(/¥[\d,]+/)?.[0]
+    assert.ok(cash)
+    await closeDetail(page)
+
     await page.getByRole('button', { name: '打开菜单' }).click()
     const menu = page.getByRole('dialog', { name: '设置' })
     await menu.waitFor()
-    assert.equal(await menu.getByRole('button', { name: '存档', exact: true }).isDisabled(), true)
-    assert.equal(await menu.getByRole('button', { name: '读档', exact: true }).isDisabled(), true)
+    await menu.getByRole('button', { name: '存档', exact: true }).click()
+    await menu.getByText('已经存到这台设备。').waitFor()
     await menu.getByRole('button', { name: '回到标题' }).click()
+
     await page.getByRole('main', { name: '标题页' }).waitFor()
-    await page.getByRole('button', { name: '开始经营', exact: true }).waitFor()
-    assert.equal(await page.getByRole('navigation', { name: '切换工作区' }).count(), 0)
+    await page.getByText('本机存档 · 第 1 周').waitFor()
+    await page.getByRole('button', { name: '读取本地存档', exact: true }).click()
+    await cashButton(page).filter({ hasText: cash }).waitFor()
+    assert.match(hudNumber(await weekButton(page).innerText()), /1\/520/)
+    await settleEntry(page)
+    await page.screenshot({ path: resolve(screenshots, 'save-load.png'), fullPage: true, animations: 'disabled' })
+    watcher.assertClean()
   } finally { await context.close() }
 })
 

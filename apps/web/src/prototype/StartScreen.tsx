@@ -1,9 +1,16 @@
-import { shell, ui } from '../copy'
+import { fmt, rejectReason, shell, ui } from '../copy'
+import type { SaveSummary } from './useV4Game'
 import { PixelIcon } from './PixelIcons'
 
 // 标题页：先摆身份与「开始经营」，不把办公室直接铺在 URL 上。
-// 读档能力还没接，按钮置灰并写明原因——和设置页同一套坦白口径。
-export function StartScreen({ busy, onStart }: { busy: boolean; onStart: () => void }) {
+// 本机有档时「读取本地存档」才可点，并写明档停在第几周；没有档就摆一句实话。
+export function StartScreen({ busy, save, error, onStart, onLoad }: {
+  busy: boolean
+  save: SaveSummary | null
+  error: string | null
+  onStart: () => void
+  onLoad: () => void
+}) {
   return <div className="proto-root prototype-shell proto-start">
     <main className="proto-start-main" aria-label={shell.start.aria}>
       <section className="proto-start-card">
@@ -16,9 +23,10 @@ export function StartScreen({ busy, onStart }: { busy: boolean; onStart: () => v
             <PixelIcon name="flag" size={16} />
             {busy ? ui.loading : shell.start.begin}
           </button>
-          <button className="button secondary" disabled aria-describedby="start-load-note">{shell.start.load}</button>
+          <button className="button secondary" disabled={busy || save === null} aria-describedby="start-load-note" onClick={onLoad}>{shell.start.load}</button>
         </div>
-        <p id="start-load-note" className="proto-footnote">{shell.start.loadNote}</p>
+        <p id="start-load-note" className="proto-footnote">{save ? fmt(shell.start.saveNote, { week: save.week }) : shell.start.noSaveNote}</p>
+        {error && <p className="disabled-reason" role="alert">{rejectReason(error)}</p>}
       </section>
       <footer className="proto-start-foot">
         <span>{shell.start.foot}</span>

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PrototypeApp from './PrototypeApp'
@@ -92,10 +92,19 @@ async function advanceWeeks(user: User, count: number) {
   return drawer
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks()
   /* 引导去重存在本地：不重置的话，起名卡只在文件里的第一条用例出现一次。 */
   clearGuideSeen()
+  /* 开局种子改由 URL 决定：不给 ?seed= 就是随机局，这套断言要的是固定局面。 */
+  window.history.replaceState({}, '', '/?seed=20261127')
+  /* 存档走的是真 IndexedDB（fake-indexeddb），文件内多个用例共用一份库，先清掉。 */
+  await new Promise<void>((resolve) => {
+    const request = indexedDB.deleteDatabase('anime-production-committee')
+    request.onsuccess = () => resolve()
+    request.onerror = () => resolve()
+    request.onblocked = () => resolve()
+  })
 })
 
 describe('v4 四工作区接入', () => {
@@ -137,6 +146,33 @@ describe('v4 四工作区接入', () => {
     expect(mainSource).toMatch(/view === 'v4'/)
     expect(mainSource).not.toMatch(/from '\.\/App'/)
     expect(mainSource).not.toMatch(/<App \/>/)
+  })
+
+  it('菜单存档写进本机，重新进入标题页能从存档接着经营', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    await startFirstProject(user)
+    const week = await advanceWeeks(user, 1)
+    await closeDrawer(user, week)
+    await user.click(screen.getByRole('button', { name: '打开菜单' }))
+    const menu = screen.getByRole('dialog', { name: '设置' })
+    await user.click(within(menu).getByRole('button', { name: '存档' }))
+    await waitFor(() => expect(within(menu).getByText('已经存到这台设备。')).toBeVisible())
+
+    cleanup()
+    render(<PrototypeApp />)
+    const load = await screen.findByRole('button', { name: '读取本地存档' })
+    await waitFor(() => expect(load).toBeEnabled())
+    expect(screen.getByText('本机存档 · 第 1 周')).toBeVisible()
+    await user.click(load)
+    await waitFor(() => expect(screen.getByRole('button', { name: '看本周经营' })).toHaveTextContent('1'))
+    expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥182,954,000')
+  }, 20_000)
+
+  it('没有本机存档时标题页读档置灰，并写明原因', async () => {
+    render(<PrototypeApp />)
+    expect(await screen.findByRole('button', { name: '读取本地存档' })).toBeDisabled()
+    expect(screen.getByText('这台设备还没有存档，开始就是新的一局。')).toBeVisible()
   })
 
   it('工作区切换只换卡片入口，不推进核心周次', async () => {
