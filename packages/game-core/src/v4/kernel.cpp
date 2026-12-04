@@ -156,6 +156,64 @@ std::string staff_specialty(const Staff& staff) {
     return kAbilities[static_cast<std::size_t>(best_index)];
 }
 
+// 设计基线 §3：工作项主责职业。角色先归一到八职业，再与工作项 key（优先）或主能力（兜底）比对。
+// 这是资格映射，不是评分公式：能力仍由七维 S_eff 决定。
+namespace {
+std::string normalized_profession(const std::string& role) {
+    if (role == "director" || role == "production_manager" || role == "监督") return "监督";
+    if (role == "animation_director" || role == "演出") return "演出";
+    if (role == "key_animator" || role == "animator" || role == "作画") return "作画";
+    if (role == "scriptwriter" || role == "脚本") return "脚本";
+    if (role == "postproduction" || role == "后期" || role == "摄影") return "摄影";
+    if (role == "音乐" || role == "声优" || role == "美术") return role;
+    return role;
+}
+
+std::vector<std::string> lead_professions(const WorkItem& item) {
+    static const std::map<std::string, std::vector<std::string>> by_key{
+        {"series_composition", {"脚本"}},
+        {"series_comp", {"脚本"}},
+        {"character_design", {"美术", "作画"}},
+        {"art_setting", {"美术", "作画"}},
+        {"op_ed", {"演出"}},
+        {"music", {"音乐"}},
+        {"script", {"脚本"}},
+        {"episode_direction_plan", {"演出"}},
+        {"storyboard", {"演出"}},
+        {"layout", {"作画"}},
+        {"key_animation", {"作画"}},
+        {"inbetween", {"作画"}},
+        {"coloring", {"作画"}},
+        {"background", {"美术"}},
+        {"color_design", {"美术"}},
+        {"composite", {"摄影"}},
+        {"editing", {"摄影"}},
+        {"sound_control", {"声优", "音乐"}},
+        {"sound_mix", {"声优", "音乐"}},
+        {"delivery_master", {"监督"}},
+        {"master", {"监督"}},
+    };
+    const auto hit = by_key.find(item.key);
+    if (hit != by_key.end()) return hit->second;
+    if (item.ability == "planning") return {"脚本"};
+    if (item.ability == "direction") return {"演出"};
+    if (item.ability == "original_art") return {"作画", "美术"};
+    if (item.ability == "animation" || item.ability == "drawing") return {"作画"};
+    if (item.ability == "photography" || item.ability == "postproduction") return {"摄影"};
+    if (item.ability == "sound") return {"声优", "音乐"};
+    if (item.ability == "coordination" || item.ability == "management") return {"监督"};
+    return {};
+}
+}  // namespace
+
+bool is_lead_profession(const std::string& role, const WorkItem& item) {
+    const std::string profession = normalized_profession(role);
+    for (const auto& candidate : lead_professions(item)) {
+        if (candidate == profession) return true;
+    }
+    return false;
+}
+
 // 工序有效能力 → 产能倍率。DEC-STAFF-008 的公式域是 S_eff ∈ [30,100]，
 // 但当前招聘生成会产出低能力候选（非主能力 5–45），S_eff 可以低于 30；
 // 这里的线性外推是临时行为，尚未按"越界属于非法状态"收口（缺口登记在 #55）。
@@ -397,9 +455,25 @@ std::vector<ItemAssignment> allocate(const Project& work, const std::vector<cons
             if (locked_index < candidates.size()) order.push_back(locked_index);
         } else {
             if (locked_index < candidates.size()) order.push_back(locked_index);
+            std::vector<std::size_t> rest;
             for (std::size_t i = 0; i < candidates.size(); ++i) {
-                if (i != locked_index) order.push_back(i);
+                if (i != locked_index) rest.push_back(i);
             }
+            // 设计基线 §3：同一优先层内，主责职业优先承接本工作项，再退回 id 稳定序。
+            std::stable_sort(rest.begin(), rest.end(), [&](std::size_t a, std::size_t b) {
+                const ItemCandidate& ca = candidates[a];
+                const ItemCandidate& cb = candidates[b];
+                if (ca.target_hit != cb.target_hit) return ca.target_hit;
+                if (ca.delivered != cb.delivered) return !ca.delivered;
+                if (ca.stage_order != cb.stage_order) return ca.stage_order < cb.stage_order;
+                const WorkItem* item_a = find_item(work, ca.item_id);
+                const WorkItem* item_b = find_item(work, cb.item_id);
+                const bool lead_a = item_a != nullptr && is_lead_profession(member->role, *item_a);
+                const bool lead_b = item_b != nullptr && is_lead_profession(member->role, *item_b);
+                if (lead_a != lead_b) return lead_a;
+                return a < b;
+            });
+            order.insert(order.end(), rest.begin(), rest.end());
         }
         // 保留既有周预算与稳定顺序；每项投入再受该工序 S_eff 周产能上限约束。
         int budget = points_from_capacity(capacity_permille(*member, staff_specialty(*member)));
@@ -420,8 +494,9 @@ std::vector<ItemAssignment> allocate(const Project& work, const std::vector<cons
                     : capacity_permille(*member, candidate.ability));
             const int take = std::min({budget, available, weekly_cap});
             if (take <= 0) continue;
+            const bool primary = candidate_item != nullptr && is_lead_profession(member->role, *candidate_item);
             assignments.push_back(ItemAssignment{work.id, candidate.item_id, candidate.episode_id, candidate.stage_key,
-                                                 member->id, candidate.ability, take});
+                                                 member->id, candidate.ability, take, false, primary});
             remaining[candidate.item_id] -= take;
             budget -= take;
         }
@@ -498,16 +573,20 @@ int polish_eligibility_permille(const WorkItem& item, const Staff& staff) {
 // advance_week：本周是否为该项的第一个打磨投入。同一工作项一周内多人打磨只推进一个打磨周次，
 // 各自的点数都按当前档折算，避免"三人同周"把递减曲线提前跑完。
 PolishResult apply_polish(WorkItem& item, const Staff& staff, int points, int eligibility_permille,
-                          bool advance_week) {
+                          bool advance_week, std::int64_t supervisor_milli) {
     PolishResult result;
     if (points <= 0 || eligibility_permille <= 0 || !item.complete()) return result;
     const int effective_points = points * eligibility_permille / 1000;
     if (effective_points <= 0) return result;
 
-    const std::int64_t target = polisher_line_milli(staff, item);
-    // 已含修复的社内水准：修复只加账不加权重，所以基准线 + 修复量就是当前实际评级基准。
-    const std::int64_t lifted = in_house_baseline_milli(item) + item.polish_recovery_milli;
-    const std::int64_t gap = std::max<std::int64_t>(0, target - lifted);
+    // C-2 收口：打磨不得越过工作项质量上限（Q_cap / Q_ext_cap）。
+    // 修复与拔高都只在该上限以内结算，避免"只 clamp 105"造成的旁路。
+    const std::int64_t ceiling = item_quality_ceiling_milli(item, supervisor_milli);
+    const std::int64_t target = std::min<std::int64_t>(polisher_line_milli(staff, item), ceiling);
+    // 当前实际质量已含监督修型；修复只补"当前质量 → 打磨者应有水准"的差额，不再与监督抬升叠加。
+    const std::int64_t current = static_cast<std::int64_t>(item_quality_milli(item, supervisor_milli)) +
+                                 item.polish_recovery_milli;
+    const std::int64_t gap = std::max<std::int64_t>(0, target - current);
     item.polish_work_done += points;
     if (advance_week) item.polish_weeks += 1;
     result.points = points;
@@ -522,7 +601,7 @@ PolishResult apply_polish(WorkItem& item, const Staff& staff, int points, int el
     }
     // §10.3「打磨只作用于对应工作项，不能把低能力团队无限磨成高质量作品」：
     // 打磨者自己的水准低于该项现有水准时，本周只记额外工时，不产生基准线以上拔高。
-    if (lifted > target) return result;
+    if (current > target) return result;
     // 第二段：基准线以上的额外拔高，按拔高周次递减（1000‰ / 500‰ / 100‰），单项累计封顶 +5 分。
     const int week = item.polish_uplift_weeks + (advance_week ? 1 : 0);
     const int marginal = week <= 1 ? kPolishDecayFirstPermille
@@ -537,15 +616,18 @@ PolishResult apply_polish(WorkItem& item, const Staff& staff, int points, int el
     return result;
 }
 
-PolishResult preview_polish(const WorkItem& item, const Staff& staff, int points, int eligibility_permille) {
+PolishResult preview_polish(const WorkItem& item, const Staff& staff, int points, int eligibility_permille,
+                            std::int64_t supervisor_milli) {
     WorkItem copy = item;      // 只读预估：副本上跑同一套公式，避免预演与结算两套口径
-    return apply_polish(copy, staff, points, eligibility_permille, true);
+    return apply_polish(copy, staff, points, eligibility_permille, true, supervisor_milli);
 }
 
 int polished_item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli) {
     const std::int64_t polished = static_cast<std::int64_t>(item_quality_milli(item, supervisor_milli)) +
                                   item.polish_recovery_milli + item.polish_quality_milli;
-    return static_cast<int>(std::clamp<std::int64_t>(polished, 0, 105000));
+    // C-2：打磨后质量仍受工作项上限约束；105 只作为全片终评的硬上限（C-3 的终评侧）。
+    const std::int64_t ceiling = std::min<std::int64_t>(item_quality_ceiling_milli(item, supervisor_milli), 105000);
+    return static_cast<int>(std::clamp<std::int64_t>(polished, 0, ceiling));
 }
 
 std::array<int, kDimensionCount> dimension_weights(const std::string& stage_key, const std::string& ability) {
@@ -615,9 +697,14 @@ int apply_outsourced_quality(WorkItem& item, int supplier_quality, int points, s
     return after - before;
 }
 
-void adjust_quality(Project& work, const std::string& stage_key, int delta) {
-    const auto adjust_item = [delta](WorkItem& item) {
-        for (auto& value : item.quality.dims) value = clamp(value + delta, 0, kQualityMax);
+void adjust_quality(Project& work, const std::string& stage_key, int delta, std::int64_t supervisor_milli) {
+    const auto adjust_item = [delta, supervisor_milli](WorkItem& item) {
+        // C-1 收口：事件/特效对质量的加减不得越过该项 Q_cap / Q_ext_cap（且不超过 105 硬上限）。
+        // 负向修正仍按原值下探到 0，避免未产出的工作项因上限为 0 而无法承受负面事件。
+        const int ceiling = std::min(item_quality_ceiling_milli(item, supervisor_milli) / 1000, kQualityMax);
+        for (auto& value : item.quality.dims) {
+            value = delta >= 0 ? std::min(value + delta, ceiling) : std::max(value + delta, 0);
+        }
     };
     if (stage_key.empty()) {
         for (auto& item : work.common.items) adjust_item(item);
@@ -660,11 +747,12 @@ void adjust_staff_condition(Staff& staff, int fatigue_delta, int morale_delta) {
     staff.morale = clamp(staff.morale + morale_delta, 0, 100);
 }
 
-bool apply_project_effect(Project& work, const std::string& target, const std::string& stage_key, int value) {
+bool apply_project_effect(Project& work, const std::string& target, const std::string& stage_key, int value,
+                          std::int64_t supervisor_milli) {
     if (!stage_key.empty() && stage_index(stage_key) < 0) return false;
     if (target == "quality") {
         if (value < -kQualityMax || value > kQualityMax) return false;
-        adjust_quality(work, stage_key, value);
+        adjust_quality(work, stage_key, value, supervisor_milli);
         return true;
     }
     if (target == "work_done") {
@@ -929,27 +1017,34 @@ int effective_ability_centi(const Staff& staff, const std::string& primary_abili
     return effective_ability_centi(staff, primary_ability);
 }
 
-int item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli) {
+namespace {
+struct LedgerQuality {
+    std::int64_t q_base = 0;
+    std::int64_t q_sup = 0;
+    std::int64_t ceiling = 0;
+};
+
+LedgerQuality ledger_quality(const WorkItem& item, std::int64_t supervisor_milli) {
+    LedgerQuality result;
     const std::int64_t total = static_cast<std::int64_t>(item.in_house_points) + item.external_points;
-    if (total <= 0) return 0;
+    if (total <= 0) return result;
 
     // Q_base：社内贡献用 S_eff、外包贡献用 Supplier.quality，按实际有效点数加权
     const std::int64_t in_house_milli_sum = item.in_house_ability_centi_sum * 10;
     const std::int64_t base_sum = in_house_milli_sum + item.external_quality_milli_sum;
-    const std::int64_t q_base = base_sum / total;
+    result.q_base = base_sum / total;
 
     // Q_sup：监督修型，只向上抬 35%，且不得超过监督自身水准
-    const std::int64_t q_sup = q_base + 35 * std::max<std::int64_t>(0, supervisor_milli - q_base) / 100;
+    result.q_sup = result.q_base + 35 * std::max<std::int64_t>(0, supervisor_milli - result.q_base) / 100;
 
     // Q_cap：主责团队质量上限（整数分 half-up 后再 +8）
     // DEC-QUALITY-002：没有社内核心产出时，用 Q_base 代替 Q_inhouse 代入上限公式
     const std::int64_t q_inhouse =
-        item.in_house_points > 0 ? in_house_milli_sum / item.in_house_points : q_base;
+        item.in_house_points > 0 ? in_house_milli_sum / item.in_house_points : result.q_base;
     const std::int64_t cap_inner = 60 * std::max(q_inhouse, supervisor_milli) + 40 * q_inhouse + 50000;
     const std::int64_t q_cap =
         std::min<std::int64_t>(100000, 1000 * (cap_inner / 100000) + 8000);
-
-    std::int64_t q_item = std::min(q_sup, q_cap);
+    result.ceiling = q_cap;
 
     // Q_ext_cap：存在外包时再压一层木桶——最低供应商质量 + 监督抬升 + 外包占比折扣
     if (item.external_points > 0 && item.external_min_quality > 0) {
@@ -958,9 +1053,21 @@ int item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli) {
         const std::int64_t ext_cap =
             ext_min + 25 * std::max<std::int64_t>(0, supervisor_milli - ext_min) / 100 +
             (10000 - r_ext_bp) * 12000 / 10000;
-        q_item = std::min(q_item, ext_cap);
+        result.ceiling = std::min(result.ceiling, ext_cap);
     }
-    return static_cast<int>(std::clamp<std::int64_t>(q_item, 0, 100000));
+    result.ceiling = std::clamp<std::int64_t>(result.ceiling, 0, 100000);
+    return result;
+}
+}  // namespace
+
+int item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli) {
+    const LedgerQuality quality = ledger_quality(item, supervisor_milli);
+    if (quality.ceiling <= 0 && quality.q_base <= 0) return 0;
+    return static_cast<int>(std::clamp<std::int64_t>(std::min(quality.q_sup, quality.ceiling), 0, 100000));
+}
+
+int item_quality_ceiling_milli(const WorkItem& item, std::int64_t supervisor_milli) {
+    return static_cast<int>(ledger_quality(item, supervisor_milli).ceiling);
 }
 
 int final_quality_milli(const Project& work, const Staff* supervisor) {

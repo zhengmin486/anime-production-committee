@@ -467,7 +467,8 @@ test('M5 正产出按主责 100%、协力 75% [M7_TEMP] 获取经验，监督另
   state = assign(state, 'staff_ka')
   const advanced = ok('advance_week', { state })
   const reports = Object.fromEntries(advanced.report.staff.map((entry) => [entry.staff_id, entry.growth]))
-  assert.deepEqual([reports.staff_dir.experience_gain.planning, reports.staff_ka.experience_gain.planning].sort((a, b) => b - a), [10, 7])
+  // 系列构成的主责职业是脚本；开局没有脚本，监督与作画都按协力结算 75%。
+  assert.deepEqual([reports.staff_dir.experience_gain.planning, reports.staff_ka.experience_gain.planning].sort((a, b) => b - a), [7, 7])
   assert.equal(reports.staff_dir.experience_gain.direction, 10)
   assert.equal(reports.staff_dir.experience_gain.coordination, 10)
   assert.deepEqual(reports.staff_anim, { experience_gain: {}, ability_gain: {}, potential_revealed: [] })
@@ -486,9 +487,9 @@ test('M5 升级扣除阈值、保留溢出并允许连续跨级', () => {
   const advanced = ok('advance_week', { state })
   const grown = advanced.state.staff.find((entry) => entry.id === 'staff_dir')
   assert.equal(grown.abilities.planning, 33)
-  assert.equal(grown.experience.planning, 5)
+  assert.equal(grown.experience.planning, 2)
   const report = advanced.report.staff.find((entry) => entry.staff_id === 'staff_dir').growth
-  assert.equal(report.experience_gain.planning, 10)
+  assert.equal(report.experience_gain.planning, 7)
   assert.equal(report.ability_gain.planning, 3)
 })
 
@@ -601,7 +602,7 @@ test('M5 离任监督保留历史快照并进入归档团队', () => {
   assert.ok(teamIds.includes('staff_ka'), JSON.stringify(teamIds))
 })
 
-test('M5 同工作项同点按员工 ID 定主责，跨工作项同能力取最高系数', () => {
+test('M5 同工作项按主责职业 100%/协力 75%，跨工作项同能力取最高系数', () => {
   let tied = setupTiny()
   for (const item of allItems(tied, 'work_01')) item.work_done = item.work_total
   const common = findItem(tied, 'work_01', 'common.series_comp')
@@ -612,6 +613,8 @@ test('M5 同工作项同点按员工 ID 定主责，跨工作项同能力取最�
     member.abilities = Object.fromEntries(Object.keys(member.abilities).map((ability) => [ability, 60]))
     member.potential = Object.fromEntries(Object.keys(member.potential).map((ability) => [ability, 80]))
   }
+  // 系列构成主责职业是脚本：把 staff_ka 设为脚本，staff_dir 保持监督（协力）。
+  tied.staff.find((entry) => entry.id === 'staff_ka').role = '脚本'
   tied = addIdleSupervisor(tied)
   tied = assign(tied, 'staff_dir')
   tied = assign(tied, 'staff_pm')
@@ -619,8 +622,8 @@ test('M5 同工作项同点按员工 ID 定主责，跨工作项同能力取最�
   tied = assign(tied, 'staff_ka')
   const tiedAdvanced = ok('advance_week', { state: tied })
   const tieReports = Object.fromEntries(tiedAdvanced.report.staff.map((entry) => [entry.staff_id, entry.growth]))
-  assert.equal(tieReports.staff_dir.experience_gain.planning, 10, JSON.stringify(tiedAdvanced.report))
-  assert.equal(tieReports.staff_ka.experience_gain.planning, 7, JSON.stringify(tiedAdvanced.report))
+  assert.equal(tieReports.staff_ka.experience_gain.planning, 10, JSON.stringify(tiedAdvanced.report))
+  assert.equal(tieReports.staff_dir.experience_gain.planning, 7, JSON.stringify(tiedAdvanced.report))
 
   let sharedAbility = setupTiny()
   sharedAbility = assign(sharedAbility, 'staff_dir', 'work_01')
@@ -630,13 +633,14 @@ test('M5 同工作项同点按员工 ID 定主责，跨工作项同能力取最�
   }).state
   sharedAbility = assign(sharedAbility, 'staff_pm', 'work_02')
   sharedAbility = assign(sharedAbility, 'staff_ka', 'work_02')
+  sharedAbility.staff.find((entry) => entry.id === 'staff_ka').role = '脚本'
   for (const workId of ['work_01', 'work_02']) {
     for (const item of allItems(sharedAbility, workId)) {
       item.work_done = item.id === `${workId}.common.series_comp` ? 0 : item.work_total
     }
   }
   const reports = Object.fromEntries(ok('advance_week', { state: sharedAbility }).report.staff.map((entry) => [entry.staff_id, entry.growth]))
-  assert.equal(reports.staff_dir.experience_gain.planning, 10)
+  assert.equal(reports.staff_dir.experience_gain.planning, 7)
   assert.equal(reports.staff_ka.experience_gain.planning, 10)
 })
 
@@ -732,7 +736,7 @@ test('M5 int32 经验上界不溢出，越界数值在入口拒绝', () => {
   state = assign(state, 'staff_dir')
   const grown = ok('advance_week', { state }).state.staff.find((entry) => entry.id === 'staff_dir')
   assert.equal(grown.abilities.planning, 31)
-  assert.equal(grown.experience.planning, 2_147_483_647)
+  assert.equal(grown.experience.planning, 2_147_483_644)
 
   const invalid = structuredClone(state)
   invalid.staff.find((entry) => entry.id === 'staff_dir').experience.planning = Number.MAX_SAFE_INTEGER
@@ -1403,6 +1407,18 @@ test('质量：全片按公共 200‰ / 单集 800‰ 合成，单集内按工�
   assert.equal(oneWeight, 14, '单集内单个 140‰ 工作项满分应贡献 14 分')
 })
 
+test('C-3：Archive 六维固定 0–100，全片终评仍保留 105 上限', () => {
+  let state = setupTiny(31)
+  completeWork(state, 'work_01', 105)
+  state.events.pending = []
+  const delivered = ok('deliver_work', { state, work_id: 'work_01' })
+  const record = delivered.state.archive.works[0]
+  const dims = Object.values(record.quality.dims)
+  assert.ok(dims.every((value) => value >= 0 && value <= 100), JSON.stringify(record.quality))
+  assert.equal(record.quality.mean, meanOf(record.quality.dims), 'Archive mean 必须按截断后的六维重算')
+  assert.ok(record.quality_score >= 0 && record.quality_score <= 105)
+})
+
 test('质量：公共制作通过依赖上限影响下游与作品层', () => {
   const dependent = {
     ...tiny,
@@ -1922,6 +1938,9 @@ function timedEventState() {
   event.options[0].effects = [{ scope: 'stage', target: 'quality', stage: 'storyboard_key_animation', value: -7 }]
   const storyboard = findItem(state, 'work_01', 'ep01.storyboard')
   for (const dim of Object.keys(storyboard.quality)) storyboard.quality[dim] = 50
+  // C-1：事件加质量受 Q_cap 约束；给夹具一条真实社内账本，使上限为 100 而非 0。
+  storyboard.in_house_points = 100
+  storyboard.in_house_ability_centi_sum = 100 * 100 * 100
   return state
 }
 
@@ -1985,7 +2004,7 @@ test('INV-29：到期只执行一次 abandon 快照并进入 Finance 流水', ()
   assert.equal(again.state.finance.entries.filter((entry) => entry.category === 'events' && entry.memo === 'schedule_slip').length, 1)
 })
 
-test('事件质量效果：正向截顶 105、负向截底 0', () => {
+test('事件质量效果：正向受 Q_cap 截顶、负向截底 0', () => {
   const upper = timedEventState()
   upper.events.pending[0].options[0].effects[0].value = 10
   const upperItem = findItem(upper, 'work_01', 'ep01.storyboard')
@@ -1994,7 +2013,9 @@ test('事件质量效果：正向截顶 105、负向截底 0', () => {
     state: upper, work_id: 'work_01', event_id: 'schedule_slip', option_id: 'accept'
   }).state
   const raisedItem = findItem(raised, 'work_01', 'ep01.storyboard')
-  assert.ok(Object.values(raisedItem.quality).every((value) => value === 105))
+  // C-1：事件正向加成不得越过工作项 Q_cap（本夹具 S=100 → 上限 100），而不是 105。
+  assert.ok(Object.values(raisedItem.quality).every((value) => value === 100),
+    JSON.stringify(raisedItem.quality))
 
   const lower = timedEventState()
   const lowerItem = findItem(lower, 'work_01', 'ep01.storyboard')
@@ -2008,6 +2029,12 @@ test('事件质量效果：正向截顶 105、负向截底 0', () => {
 
 test('P1-G2：事件效果经 Staff/Project owner helper，四类效果隔离到归属项目', () => {
   const base = ok('advance_week', { state: twoProjectsNearDeadline() }).state
+  // C-1：给两侧 storyboard 真实社内账本（S=100），事件 +4 才在 Q_cap 内生效。
+  for (const workId of ['work_a', 'work_b']) {
+    const storyboard = findItem(base, workId, 'ep01.storyboard')
+    storyboard.in_house_points = 100
+    storyboard.in_house_ability_centi_sum = 100 * 100 * 100
+  }
   const pending = base.events.pending.find((event) => event.work_id === 'work_a')
   pending.options.find((option) => option.id === 'accept').effects = [
     { scope: 'stage', target: 'quality', stage: 'storyboard_key_animation', value: 4 },
@@ -2732,15 +2759,18 @@ test('DEC-STAFF-008：Q_final 的 C++ 实现与 TS Oracle 逐位一致', () => {
         item.external_min_quality = supplierQuality
       }
       item.core_aesthetic = index % 3 === 0
+      if (index % 4 === 0) item.polish_recovery_milli = 1200 + index
+      if (index % 7 === 0) item.polish_quality_milli = 900
     })
     return state
   }
 
   const state = build()
-  const expected = Math.floor(finalQualityMilli(state.works[0], state.staff.find((m) => m.id === 'staff_dir')) / 1000)
+  const expectedMilli = finalQualityMilli(state.works[0], state.staff.find((m) => m.id === 'staff_dir'))
   const delivered = ok('deliver_work', { state, work_id: 'work_01' })
-  assert.ok(expected > 0 && expected <= 105, `oracle 应给出有效分：${expected}`)
-  assert.equal(delivered.report.q_final, expected, 'C++ 与 Oracle 必须逐位一致')
+  assert.ok(expectedMilli > 0 && expectedMilli <= 105000, `oracle 应给出有效分：${expectedMilli}`)
+  assert.equal(delivered.report.q_final_milli, expectedMilli, 'C++ 与 Oracle 必须逐位一致（milli 精度）')
+  assert.equal(delivered.report.q_final, Math.floor(expectedMilli / 1000))
 })
 
 test('DEC-QUALITY-001：Q_min 未达标按 2%/分扣罚、扣声望与委员会好感', () => {
@@ -8628,17 +8658,17 @@ test('M2 出口：固定 seed 真实推进十二集 TV-medium 并贯通事件、
   assert.equal(first.diagnostics.failed_contracts, 0, detail)
   assert.equal(first.diagnostics.contracts, 79, detail)
   assert.equal(first.diagnostics.delivered_contracts, 79, detail)
-  // M5 成长与外包封顶重分配基线：总工作量不变，外包合同少 7 点。
-  assert.equal(first.diagnostics.contract_work_total, 16333, detail)
-  assert.equal(first.diagnostics.contract_work_done, 16333, detail)
-  assert.equal(first.diagnostics.inhousePoints, 13667, detail)
+  // M5 成长与职业主责映射基线：总工作量不变，外包合同少 79 点。
+  assert.equal(first.diagnostics.contract_work_total, 16254, detail)
+  assert.equal(first.diagnostics.contract_work_done, 16254, detail)
+  assert.equal(first.diagnostics.inhousePoints, 13746, detail)
   assert.equal(first.diagnostics.inhouseCorePoints, 11760, detail)
-  assert.equal(first.diagnostics.inhouseOutsourcePoints, 1907, detail)
-  assert.equal(first.diagnostics.outsourcePoints, 16333, detail)
-  assert.equal(first.diagnostics.outsourceSpend, 65332000, detail)
-  // M7_TEMP：事件目录 12→22 张后同 seed 的事件链重排，品质均值（纯诊断量）随之下移；
-  // 决定档位的 quality_score / rating 与工期、合同、交付门槛逐项不变，均值待数值平衡后回收。
-  assert.equal(first.diagnostics.quality_mean, 41, detail)
+  assert.equal(first.diagnostics.inhouseOutsourcePoints, 1986, detail)
+  assert.equal(first.diagnostics.outsourcePoints, 16254, detail)
+  assert.equal(first.diagnostics.outsourceSpend, 65016000, detail)
+  // 主责职业映射改变了同 seed 的排产与事件链，纯诊断量 quality_mean 随之下移；
+  // 决定档位的 quality_score / rating 与工期、合同、交付门槛逐项不变。
+  assert.equal(first.diagnostics.quality_mean, 56, detail)
   assert.equal(first.diagnostics.quality_score, 61, detail)
   assert.equal(first.diagnostics.rating, 'C', detail)
   assert.equal(first.diagnostics.temporaryIds.length, 1, detail)

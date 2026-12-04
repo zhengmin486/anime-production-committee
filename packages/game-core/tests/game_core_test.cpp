@@ -3926,12 +3926,50 @@ apc::v4::Staff polish_fixture_staff(const std::string& id, int planning) {
 }  // namespace
 
 // 内核公式：先补基准线（最多到主责应有水准），补齐的下一周起才递减拔高，单项累计封顶 +5 分。
+TEST(V4StaffProfession, WorkItemLeadProfessionMapping) {
+    apc::v4::WorkItem item;
+    item.key = "script";
+    item.ability = "planning";
+    EXPECT_TRUE(apc::v4::kernel::is_lead_profession("scriptwriter", item));
+    EXPECT_TRUE(apc::v4::kernel::is_lead_profession("脚本", item));
+    EXPECT_FALSE(apc::v4::kernel::is_lead_profession("监督", item));
+
+    item.key = "layout";
+    item.ability = "original_art";
+    EXPECT_TRUE(apc::v4::kernel::is_lead_profession("作画", item));
+    EXPECT_FALSE(apc::v4::kernel::is_lead_profession("美术", item));
+
+    item.key = "background";
+    EXPECT_TRUE(apc::v4::kernel::is_lead_profession("美术", item));
+    EXPECT_FALSE(apc::v4::kernel::is_lead_profession("作画", item));
+
+    item.key = "composite";
+    item.ability = "photography";
+    EXPECT_TRUE(apc::v4::kernel::is_lead_profession("摄影", item));
+    EXPECT_TRUE(apc::v4::kernel::is_lead_profession("postproduction", item));
+
+    item.key = "sound_mix";
+    item.ability = "sound";
+    EXPECT_TRUE(apc::v4::kernel::is_lead_profession("声优", item));
+    EXPECT_TRUE(apc::v4::kernel::is_lead_profession("音乐", item));
+
+    item.key = "delivery_master";
+    item.ability = "coordination";
+    EXPECT_TRUE(apc::v4::kernel::is_lead_profession("监督", item));
+
+    // 未登记 key 时按主能力兜底，不因蓝图扩展而失去主责判定。
+    item.key = "custom_item";
+    item.ability = "direction";
+    EXPECT_TRUE(apc::v4::kernel::is_lead_profession("演出", item));
+    EXPECT_FALSE(apc::v4::kernel::is_lead_profession("脚本", item));
+}
+
 TEST(V4StaffPolish, RecoversToBaselineThenUpliftsWithDecay) {
     auto item = polish_fixture_item();
     const auto owner = polish_fixture_staff("staff_ka", 30);
     EXPECT_EQ(apc::v4::kernel::polish_eligibility_permille(item, owner), 1000);
 
-    // 第 1 周：70 点 × 80‰/点 = 5600‰ 修复，缺口 10000‰ 未补满，不产生拔高。
+    // 第 1 周：70 点 × 80‰/点 = 5600‰ 修复；目标线被 Q_cap 28 分封顶，剩余缺口 8000‰。
     auto first = apc::v4::kernel::apply_polish(item, owner, 70, 1000);
     EXPECT_EQ(first.points, 70);
     EXPECT_EQ(first.recovery_milli, 5600);
@@ -3942,11 +3980,11 @@ TEST(V4StaffPolish, RecoversToBaselineThenUpliftsWithDecay) {
     EXPECT_EQ(item.polish_recovery_milli, 5600);
     EXPECT_EQ(item.polish_quality_milli, 0);
 
-    // 第 2 周：剩余缺口 4400‰ 补满，本周仍只有修复，拔高周次尚未开始。
+    // 第 2 周：剩余缺口 2400‰ 补满（目标被 Q_cap 28 分封顶），本周仍只有修复，拔高周次尚未开始。
     auto second = apc::v4::kernel::apply_polish(item, owner, 70, 1000);
-    EXPECT_EQ(second.recovery_milli, 4400);
+    EXPECT_EQ(second.recovery_milli, 2400);
     EXPECT_TRUE(second.recovered);
-    EXPECT_EQ(item.polish_recovery_milli, 10000);
+    EXPECT_EQ(item.polish_recovery_milli, 8000);
     EXPECT_EQ(item.polish_weeks, 2);
     EXPECT_EQ(item.polish_uplift_weeks, 0);
 
@@ -3961,8 +3999,8 @@ TEST(V4StaffPolish, RecoversToBaselineThenUpliftsWithDecay) {
     for (int i = 0; i < 40; ++i) apc::v4::kernel::apply_polish(item, owner, 70, 1000);
     EXPECT_EQ(item.polish_quality_milli, apc::v4::kernel::kPolishUpliftCapMilli);
     EXPECT_LE(item.polish_recovery_milli, 10000) << "修复不得超过主责基准线";
-    // 拔高后单项评级受全片 105 硬上限约束（20 分基准 + 1 分修复到 30 分主责线 + 5 分拔高）。
-    EXPECT_EQ(apc::v4::kernel::polished_item_quality_milli(item, 0), 35000);
+    // C-2：打磨后的单项评级仍受 Q_cap 28 分约束，拔高不能把它推到 105。
+    EXPECT_EQ(apc::v4::kernel::polished_item_quality_milli(item, 0), 28000);
 }
 
 // 非原主责必须"抬得动基准线"才合格，且效率打折；低于基准的临时工与弱者不得借打磨绕过质量规则。
@@ -4025,7 +4063,7 @@ TEST(V4StaffPolish, SameWeekPolishersShareOneUpliftWeek) {
     EXPECT_EQ(item.polish_uplift_weeks, 2);
 }
 
-// 全片 105 硬上限对打磨同样生效：单项拔高不得绕过 clamp。
+// C-2：打磨后的单项质量仍受 Q_cap 约束，不能靠 +5 拔高越过主责上限。
 TEST(V4StaffPolish, FinalQualityStillClampsAtOneHundredFive) {
     auto item = polish_fixture_item();
     item.in_house_ability_centi_sum = 100 * 10000;   // 主责水准 100 分
@@ -4033,7 +4071,8 @@ TEST(V4StaffPolish, FinalQualityStillClampsAtOneHundredFive) {
     item.polish_recovery_milli = 0;
     item.polish_quality_milli = apc::v4::kernel::kPolishUpliftCapMilli;
     EXPECT_EQ(apc::v4::kernel::item_quality_milli(item, 0), 100000);
-    EXPECT_EQ(apc::v4::kernel::polished_item_quality_milli(item, 0), 105000);
+    EXPECT_EQ(apc::v4::kernel::item_quality_ceiling_milli(item, 0), 100000);
+    EXPECT_EQ(apc::v4::kernel::polished_item_quality_milli(item, 0), 100000);
 }
 
 // 项目级开关：缺省关闭时本周闲置并标「可申请撤回」，开启后剩余产能转为专项打磨并挡住撤回。

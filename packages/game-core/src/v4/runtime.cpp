@@ -4905,7 +4905,8 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
             if (member.id == *work.supervisor_staff_id) supervisor = &member;
         }
     }
-    const int q_final = kernel::final_quality_milli(work, supervisor) / 1000;
+    const int q_final_milli = kernel::final_quality_milli(work, supervisor);
+    const int q_final = q_final_milli / 1000;
     const int raw_score = q_final;
     const int correction = forced ? std::min(kForcedScorePenaltyMax, (1000 - gcp) / 100) : 0;
     const int score = clamp_int(raw_score - correction, 0, 105);
@@ -5317,8 +5318,15 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     for (const auto& episode : work.episodes) {
         const auto ep = kernel::aggregate_episode(episode);
         Json dims = Json::object();
-        for (int i = 0; i < kDimensionCount; ++i) dims[kDimensions[static_cast<std::size_t>(i)]] = ep.dims[static_cast<std::size_t>(i)];
-        Json record{{"id", episode.id}, {"quality", Json{{"dims", dims}, {"mean", ep.mean}}}};
+        // C-3：Archive 的六维展示固定 0–100；终评的 105 上限只在最终质量/评级侧使用。
+        int dim_sum = 0;
+        for (int i = 0; i < kDimensionCount; ++i) {
+            const int value = std::min(ep.dims[static_cast<std::size_t>(i)], 100);
+            dims[kDimensions[static_cast<std::size_t>(i)]] = value;
+            dim_sum += value;
+        }
+        const int dim_mean = (dim_sum + kDimensionCount / 2) / kDimensionCount;
+        Json record{{"id", episode.id}, {"quality", Json{{"dims", dims}, {"mean", dim_mean}}}};
         // DEC-Q10-001：单集第 2–5 阶段可外包项的实际外包覆盖率 R_ext；仅在确有外部交付点数时
         // 记录（可选字段，未外包集仍为 {id, quality}）。达阈值 700‰ [M7_TEMP] ⇒ 该集封顶 B。
         std::int64_t elig = 0;
@@ -5386,7 +5394,13 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
         }
     }
     Json dims = Json::object();
-    for (int i = 0; i < kDimensionCount; ++i) dims[kDimensions[static_cast<std::size_t>(i)]] = quality.dims[static_cast<std::size_t>(i)];
+    int archived_dim_sum = 0;
+    for (int i = 0; i < kDimensionCount; ++i) {
+        const int value = std::min(quality.dims[static_cast<std::size_t>(i)], 100);
+        dims[kDimensions[static_cast<std::size_t>(i)]] = value;
+        archived_dim_sum += value;
+    }
+    const int archived_dim_mean = (archived_dim_sum + kDimensionCount / 2) / kDimensionCount;
 
     // DEC-ECON-001：只汇总归因到本项目的直接成本；公司固定成本保持 work_id=null。
     static const std::set<std::string> kCostCategories{"salary", "production", "temporary", "outsourcing", "events",
@@ -5435,8 +5449,8 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
                        {"gate_completion_permille", gcp},
                        {"aborted_week", aborted ? Json(week) : Json(nullptr)},
                        {"penalty_paid", penalty},
-                       // 归档 quality 保留六维聚合（展示用），评级与 Q_min 走 quality_score / Q_final
-                       {"quality", Json{{"dims", dims}, {"mean", quality.mean}}},
+                       // 归档 quality 保留六维聚合（展示用，0–100）；评级与 Q_min 走 quality_score / Q_final（≤105）
+                       {"quality", Json{{"dims", dims}, {"mean", archived_dim_mean}}},
                        {"quality_score", score},
                        {"rating", rating},
                        {"commercial_revenue", gross_total},
@@ -5510,6 +5524,7 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
                           {"contract_refund", contract_refund},
                           {"q_min", q_min},
                           {"q_final", q_final},
+                          {"q_final_milli", q_final_milli},
                           {"quality_gap", quality_gap},
                           {"quality_penalty", quality_penalty},
                           {"penalty", penalty},
@@ -6973,7 +6988,17 @@ std::string advance_week(const std::string& input) {
             });
 
             std::map<std::string, Json> item_reports;
-            std::map<std::string, std::vector<std::pair<std::string, int>>> item_contributions;
+            struct ProducedContribution {
+                std::string staff_id;
+                int points = 0;
+                bool primary = false;
+            };
+            std::map<std::string, std::vector<ProducedContribution>> item_contributions;
+            // C-1/C-2：质量封顶与打磨修复都要用当前监督 S 值，避免事件/打磨绕过 Q_cap。
+            const Staff* work_supervisor =
+                work->supervisor_staff_id ? find_staff(state, *work->supervisor_staff_id) : nullptr;
+            const std::int64_t supervisor_milli =
+                work_supervisor != nullptr ? static_cast<std::int64_t>(kernel::supervisor_ability_centi(*work_supervisor)) * 10 : 0;
             std::set<std::string> polished_this_week;   // 同一工作项一周内多人打磨只推进一个打磨周次
             std::vector<std::string> order;
             for (const auto& [item_id, delta] : outsource_changes) {
@@ -7002,7 +7027,8 @@ std::string advance_week(const std::string& input) {
                         // 但记真实额外工时（疲劳按"本周有产出"结算，工资按归属照计）。
                         const int eligibility = kernel::polish_eligibility_permille(*item, *member);
                         const bool new_week = polished_this_week.insert(item->id).second;
-                        const auto polish = kernel::apply_polish(*item, *member, assignment.points, eligibility, new_week);
+                        const auto polish = kernel::apply_polish(*item, *member, assignment.points, eligibility, new_week,
+                                                                 supervisor_milli);
                         if (polish.points <= 0) continue;
                         produced_by_staff[member->id] += polish.points;
                         member->last_participation = Participation{work->id, item->id, week};
@@ -7053,39 +7079,47 @@ std::string advance_week(const std::string& input) {
                     if (result.points > 0) {
                         internal_points += result.points;
                         member->last_participation = Participation{work->id, item->id, week};
-                        item_contributions[item->id].push_back({member->id, result.points});
+                        item_contributions[item->id].push_back({member->id, result.points, assignment.primary});
                     }
                 }
 
                 for (auto& [item_id, contributions] : item_contributions) {
                     std::sort(contributions.begin(), contributions.end(), [](const auto& a, const auto& b) {
-                        if (a.second != b.second) return a.second > b.second;
-                        return a.first < b.first;
+                        if (a.points != b.points) return a.points > b.points;
+                        return a.staff_id < b.staff_id;
                     });
                     WorkItem* item = find_item(*work, item_id);
                     const int ability = item == nullptr ? -1 : ability_index(item->ability);
                     if (ability < 0) continue;
-                    for (std::size_t rank = 0; rank < contributions.size(); ++rank) {
-                        const int gain = kernel::experience_for_participation(rank == 0);
-                        int& current = experience_gains[contributions[rank].first][static_cast<std::size_t>(ability)];
+                    const bool has_primary = std::any_of(contributions.begin(), contributions.end(),
+                                                         [](const auto& c) { return c.primary; });
+                    const bool has_assist = std::any_of(contributions.begin(), contributions.end(),
+                                                        [](const auto& c) { return !c.primary; });
+                    for (const auto& contribution : contributions) {
+                        // 设计基线 §3：只有主责职业拿主责经验，其余职业按协力结算；纯协力团队不凭空产生主责。
+                        const int gain = kernel::experience_for_participation(contribution.primary);
+                        int& current = experience_gains[contribution.staff_id][static_cast<std::size_t>(ability)];
                         current = std::max(current, gain);
                         // DEC-STAFF-011：工作项声明了辅能力时，参与者另按辅能力获得次要经验。
                         if (item->secondary_ability) {
                             const int secondary = ability_index(*item->secondary_ability);
                             if (secondary >= 0 && secondary != ability) {
                                 const int secondary_gain = kernel::experience_for_secondary();
-                                int& side = experience_gains[contributions[rank].first][static_cast<std::size_t>(secondary)];
+                                int& side = experience_gains[contribution.staff_id][static_cast<std::size_t>(secondary)];
                                 side = std::max(side, secondary_gain);
                             }
                         }
                     }
-                    // 有效协力带来主责的统筹经验：主责（产出排名第一）带至少一名有实际产出的协力时结算。
-                    if (contributions.size() > 1) {
+                    // 有效协力带来主责的统筹经验：主责与至少一名协力都有实际产出时，主责结算统筹经验。
+                    if (has_primary && has_assist && contributions.size() > 1) {
                         const int coordination = ability_index("coordination");
                         if (coordination >= 0) {
                             const int gain = kernel::experience_for_secondary();
-                            int& current = experience_gains[contributions[0].first][static_cast<std::size_t>(coordination)];
-                            current = std::max(current, gain);
+                            for (const auto& contribution : contributions) {
+                                if (!contribution.primary) continue;
+                                int& current = experience_gains[contribution.staff_id][static_cast<std::size_t>(coordination)];
+                                current = std::max(current, gain);
+                            }
                         }
                     }
                 }
@@ -8270,11 +8304,16 @@ bool apply_event_effects(GameState& state, Project& work, const std::vector<Effe
         }
         if (member.assignment_work_id && *member.assignment_work_id == work.id) targets.push_back(&member);
     }
+    const Staff* effect_supervisor =
+        work.supervisor_staff_id ? find_staff(state, *work.supervisor_staff_id) : nullptr;
+    const std::int64_t supervisor_milli =
+        effect_supervisor != nullptr ? static_cast<std::int64_t>(kernel::supervisor_ability_centi(*effect_supervisor)) * 10 : 0;
     for (std::size_t index = 0; index < effects.size(); ++index) {
         const auto& effect = effects[index];
         if (effect.target == "quality" || effect.target == "work_done") {
             if (!kernel::apply_project_effect(work, effect.target,
-                                              effect.scope == "stage" ? effect.stage : std::string{}, effect.value)) {
+                                              effect.scope == "stage" ? effect.stage : std::string{}, effect.value,
+                                              supervisor_milli)) {
                 return false;
             }
             continue;
@@ -8488,10 +8527,10 @@ const char* flow_reason(const Staff& member, const Project& work, const WorkItem
 
 // §10.3 打磨只读预估：与周结算共用 kernel::apply_polish 的公式（在副本上跑），不写状态。
 // 不合格（eligibility=0）时返回 null，前端据此不显示预估行。
-Json polish_preview_json(const WorkItem& item, const Staff& staff, int points) {
+Json polish_preview_json(const WorkItem& item, const Staff& staff, int points, std::int64_t supervisor_milli) {
     const int eligibility = kernel::polish_eligibility_permille(item, staff);
     if (eligibility <= 0) return Json();
-    const auto preview = kernel::preview_polish(item, staff, points, eligibility);
+    const auto preview = kernel::preview_polish(item, staff, points, eligibility, supervisor_milli);
     return Json{{"eligibility_permille", eligibility},
                 {"points", preview.points},
                 {"recovery_milli", preview.recovery_milli},
@@ -8529,6 +8568,16 @@ std::string preview_next_week(const std::string& input) {
             std::map<std::string, int> predicted_gain;
             std::map<std::string, int> simulated_remaining;
             std::map<std::string, const kernel::ItemCandidate*> candidates;
+            const Staff* preview_supervisor = nullptr;
+            if (work.supervisor_staff_id) {
+                for (const auto& entry : state.staff) {
+                    if (entry.id == *work.supervisor_staff_id) preview_supervisor = &entry;
+                }
+            }
+            const std::int64_t preview_supervisor_milli =
+                preview_supervisor != nullptr
+                    ? static_cast<std::int64_t>(kernel::supervisor_ability_centi(*preview_supervisor)) * 10
+                    : 0;
             const auto ordered_candidates = kernel::order_candidates(work);
             for (const auto& candidate : ordered_candidates) candidates[candidate.item_id] = &candidate;
             // 指派锁只在被指派的项上标记，被指派员工溢出的其余产能仍按自动流转原因显示。
@@ -8581,7 +8630,7 @@ std::string preview_next_week(const std::string& input) {
                                          {"points", assignment.points},
                                          {"locked", locked},
                                          {"polish", assignment.polish},
-                                         {"polish_preview", assignment.polish ? polish_preview_json(*item, *member, assignment.points) : Json()},
+                                         {"polish_preview", assignment.polish ? polish_preview_json(*item, *member, assignment.points, preview_supervisor_milli) : Json()},
                                          {"reason", assignment.polish ? "专项打磨"
                                                                        : flow_reason(*member, work, *item, assignment.stage_key, locked)},
                                          {"priority", target_hit ? "定向目标" : delivered ? "阶段推进" : "未达门槛"}});

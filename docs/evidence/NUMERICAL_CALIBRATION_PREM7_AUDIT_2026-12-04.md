@@ -336,3 +336,15 @@ superseded_by: []
 - 未跑 520 周模拟、未跑 M7 场景、未据任何模拟结果改数（M7 停止线）。
 - 未重建 WASM/原生核心，未跑 `npm run test:v4`、`test:native`、`audit:v4`：本轮为纯文档变更，不含代码改动。
 - 已执行：`python scripts/check_docs.py`（见 PR 说明）。
+
+## 16. 后续收口（同日，#63/#55）
+
+本节不回改上文快照结论，只登记当日后续分支的状态：
+
+- **C-1 / C-2 / C-3 已收口**：事件正修正与打磨统一受工作项 Q_cap/Q_ext_cap 约束；Archive 六维固定 0–100，全片终评保留 105。
+- **C-6 / C-7 已收口**：`quality-oracle.mjs` 迁移为七维与打磨后质量；对拍改用 `q_final_milli` 精确相等。
+- **#55 职业映射已接入**：蓝图 `item.key` 驱动主责职业，能力维兜底，无新增持久字段。
+- 本轮双运行时结果：`test:v4` 376/376、`test:native` 157/157、`check:docs` 通过。
+- 仍未处理：C-4/C-5（#54）、C-8（#57）、C-9–C-17；M7 停止线未动。
+
+详见 [议题 #63/#55 收口记录](ISSUE63_55_QUALITY_PROFESSION_CLOSEOUT_2026-12-04.md)。
