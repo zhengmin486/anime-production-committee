@@ -1248,7 +1248,7 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 **状态：规则、默认基准及字段映射已确认；Finance/Archive 与对账已在本批实现。**
 
 - `fixed_prelaunch_cost` 默认按制作费的10%标定，并允许按类型×规模固定标定覆盖；标准12集TV为20M。当前建议区间：OVA/短篇3M–12M，剧场版20M–50M。
-- 项目交付通过并进入发行准备时一次性扣除；取消或中止不退。现金扣款与商业池扣除是同一笔成本的两个账务视角，不得重复扣款。正常交付现金不足时整次原子拒绝；破产/第 520 周终局按可支付额记录实付与豁免，不产生负现金（局部 ASSUMPTION，沿用 #120 边界）。
+- 项目交付通过并进入发行准备时一次性扣除；取消或中止不退。现金扣款与商业池扣除是同一笔成本的两个账务视角，不得重复扣款。正常交付现金不足时整次原子拒绝；到期强制交付（deadline）与破产/第 520 周终局按可支付额记录实付与豁免，不产生负现金（局部 ASSUMPTION，沿用 #120 边界；deadline 口径见 DEC-FINANCE-002）。
 - 非BD净商业池按 DEC-COMM-003 计算：非BD渠道毛收入扣除适用前置商业成本及适用渠道费用后形成净商业池，再按投资比例使用最大余数法分配。
 - 电视播出与BD/DVD的 channel_overhead_bps 均为0；BD/DVD毛收入50%直接归制作公司，剩余50%不作为委员会池收入，也不重复记作现金成本。
 - 若渠道挂载外部代理，代理费率直接替代该渠道 channel_overhead_bps；二者互斥，禁止叠加。
@@ -1541,6 +1541,16 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 
 
 **实施边界**：本决策只统一账本符号与口径，不改变中止规则本身（50% 边界、退款比例、违约金比例、声望处罚均沿用 DEC-PROJECT-001），也不启动 520 周模拟。
+
+### DEC-FINANCE-002｜到期强制交付沿用可支付额封顶（issue #63/#64）
+
+**状态：已裁决并落地（负责人 2026-12-04 选定「沿用 #120 封顶」口径）；本批只修结算死锁，不调参、不启动 520 周模拟。**
+
+- 触发：未达门槛的项目在截止周由 `advance_week` 阶段 6 强制交付（`end_reason=deadline`）。此前 `settle_project` 只在 `!aborted && !forced_terminal` 时做余额原子拒绝，而 #120 封顶只覆盖 `bankrupt`/`time_limit`，导致现金不足时既不结算也不推进，公司永久停在同一周，同时落空 #63「按真实周推进完成或按规则失败」与 #64「失败路径原子」。
+- 裁决：`deadline` 强制交付与强制终局共用同一可支付额口径。本次结清的固定前置成本先按「现有现金 + 本次商业收入」封顶，剩余额度再收扣罚；两者超出部分分别记 `fixed_prelaunch_cost_waived` / `penalty_waived`，不产生欠款、递延或负现金，名义扣罚公式不变。
+- 不变：玩家主动 `deliver_work`（正常交付）与玩家主动关闭（voluntary）仍维持原口径——现金不足整次原子拒绝；`advance_week` 到期周的自动结算不适用原子拒绝（含已达门槛的 `completed` 与未达门槛的 `deadline`），否则公司仍会无路可走。
+- 对账：账本只记实付（`distribution` / `penalty`），Archive `finance_summary.penalty` 同步只记实付；回执保留名义值与豁免拆分。不新增持久字段、不新增错误码、不改变扣罚公式。
+- 影响面与证据：`runtime.cpp` 的 `settle_project` 现金封顶参数更名为 `cash_capped`，`advance_week` 阶段 6 在 `deadline` 分支传入；`scripts/economy-calibration.test.mjs` 的死锁用例改为正向断言（余额归零、实付+豁免=名义、项目归档、下一周走破产终局而非重试同错）。相关口径同步到 DATA_DICTIONARY §3.6/§4 与 EVENT_TERMINAL_SETTLEMENT §5。
 
 ### DEC-CONTRACT-001｜失败信封的已登记可选键 INSUFFICIENT_FUNDS.gap
 

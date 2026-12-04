@@ -125,17 +125,18 @@ S_eff<30 的线性外推本身是 `kernel.cpp:161-163` 注释承认的临时行�
 
 ### 3.3 三项待裁决（只登记、不改语义）
 
-1. **打磨是阶段 2 预检的第六项刚性支出，却没有回执桶。** `runtime.cpp:6499-6500` 的预检合计含
-   `polish_total`；`report.funds.costs` 按 DATA_DICTIONARY §3.6/§3.7 固定五桶，且成文写"刚性预检
-   用的合计数是五桶之和"。开打磨的周，按回执规划现金的调用方会少算 制作费 × 300‰。
-   补桶触回执字段＝第 4 级，改 §3.6 措辞＝契约文档 zm 专属，两条都超出本批授权。
+> **2026-12-04 后续更新**：① 已由 #170/PR #248 补为六桶（`DATA_DICTIONARY §3.6` 已改六桶之和）；
+> ③ 已由 DEC-FINANCE-002 修复（按负责人选定「沿用 #120 封顶」口径）。② 仍作为 D-13 边界保留。
+
+1. ~~**打磨是阶段 2 预检的第六项刚性支出，却没有回执桶。**~~ **已修复（#170，2026-12-04）**：
+   `report.funds.costs` 已补 `polish` 第六桶，`DATA_DICTIONARY §3.6` 同步为六桶之和。
 2. **定金借用 `production` 类目且不带项目归属**（`w{week}.production.{offer_id}.deposit`，`work_id=null`），
    于是回执 `costs.production` 与账本 `category=production` 之和不同口径。体系核对已把该边界登记为 D-13。
-3. **截止周强制交付无扣罚封顶 → 公司永久卡死。** `runtime.cpp:4886` 的原子拒绝只在
-   `!aborted && !forced_terminal` 触发，#120 的可支付额封顶只管 bankrupt / time_limit 终局。
-   实测构造（ova_large，抽走合同款留 3M，死线 +2 周）在余额 11,754,000 元时触发，
-   重试两次同因、`company.status` 仍 `running`、项目仍在制、一分未扣。
-   #63 验收"按真实周推进完成或按规则失败"与 #64 验收"失败路径原子"在此同时落空。
+3. ~~**截止周强制交付无扣罚封顶 → 公司永久卡死。**~~ **已修复（DEC-FINANCE-002，2026-12-04）**：
+   `advance_week` 到期周的自动结算（含已达门槛的 `completed` 与未达门槛的 `deadline`）沿用
+   「现有现金 + 本次商业收入」封顶，固定前置成本与扣罚超出部分记 `*_waived`，结算周正常推进；
+   现金归零后的下一周按 §14.7 破产终局。玩家主动 `deliver_work` 与 voluntary 主动关闭仍原子拒绝。
+   回归见 `scripts/economy-calibration.test.mjs` 的两条「#64 …封顶，公司不再卡死」用例。
 
 ### 3.4 已核实为"不是缺陷"的两点
 
@@ -159,7 +160,7 @@ S_eff<30 的线性外推本身是 `kernel.cpp:161-163` 注释承认的临时行�
 ```bash
 node scripts/build-v4.mjs
 node --test scripts/production-calibration.test.mjs   # 10 条
-node --test scripts/economy-calibration.test.mjs      # 8 条
+node --test scripts/economy-calibration.test.mjs      # 9 条（含 §7 新增 1 条）
 ```
 
 用例名即结论索引：
@@ -171,13 +172,29 @@ node --test scripts/economy-calibration.test.mjs      # 8 条
 - `#63 有效核心产能…` — 12 周逐周逐工作项与同状态预览全等（含接手扣减与剩余量钳制）
 - `#64 开局现金流…` / `#64 周刚性支出…` / `#64 专项打磨是第六项刚性支出…`
 - `#64 定金、合同款、投资额分开记账…` / `#64 破产预检原子性…`
-- `#64 截止周强制交付的扣罚没有可支付额封顶…` / `#64 外包单价与企划过滤单价…`
+- `#64 截止周强制交付沿用可支付额封顶，公司不再卡死` / `#64 外包单价与企划过滤单价…`
 - `#64 内容侧开局配置的现金流不再自称来自 Runtime 现值`
 
 ## 6. 边界
 
 - 未启动 520 周模拟，未据任何模拟结果调参；最长观测 12 周（M7 预演上限 24 周以内）。
-- 未修改 M0 / DECISION_LOG / DATA_DICTIONARY / v4-contract-shape 等受保护契约文档。
-- 未新增命令、字段、错误码或状态归属；三份裁决项全部只登记。
+- 未修改 M0 / DECISION_LOG / DATA_DICTIONARY / v4-contract-shape 等受保护契约文档（本批基线时点；
+  后续裁决改动见 §7）。
+- 未新增命令、字段、错误码或状态归属；三份裁决项在本批基线时点只登记。
 - 未关闭 #63/#64：#63 剩余部分是 Q_min/交付门槛的精细平衡（M7），#64 剩余部分是
   开局名册归属（#7/#8）与商业分账标定（M7）。
+
+## 7. 2026-12-04 后续收口（本快照之后）
+
+- **① 打磨回执桶**：由 #170/PR #248 修复，`report.funds.costs` 固定六桶（含 `polish`），
+  `DATA_DICTIONARY §3.6` 改为六桶之和；本批不再重复登记。
+- **③ 截止周死锁**：负责人 2026-12-04 选定「沿用 #120 封顶」，入册为 DEC-FINANCE-002。
+  `settle_project` 的封顶参数更名 `cash_capped`；`advance_week` 到期周的自动结算（`completed`
+  与 `deadline`）与 `bankrupt/time_limit` 共用可支付额上限，固定前置成本与扣罚超出部分分别记
+  `fixed_prelaunch_cost_waived` / `penalty_waived`；玩家主动 `deliver_work` 与 voluntary 主动关闭不变。
+  回归用例由「登记待裁决」改为正向断言：结算周余额归零且非负、实付+豁免=名义扣罚、
+  项目归档移出在制、下一周按 §14.7 破产终局而非重复 `INSUFFICIENT_FUNDS`；另补一条
+  可达门槛项目在到期周自动交付时同样封顶的用例。
+- **② 定金类目**：仍按 D-13 保留登记，本批不动。
+- 复验（本批）：`npm run test:v4` **375/375**；`production-calibration` 10/10；
+  `economy-calibration` 9/9。

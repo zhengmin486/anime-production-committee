@@ -548,10 +548,10 @@ report {
 - `report` 不是 DA §9.4 的 `WeekReceipt`；后者是前端派生读模型，边界见 D-14。
 - `report.outsourcing[]` 在正常周回执中恒存在，无活动合同时为空数组；每项固定九字段。`result` 为 normal/delay/rework，`kind` 为 normal/delay/rework/delivered/failed，`points` 是合同本周正交付或返工倒扣，`status` 为结算后的合同状态；`id` 与 `contract_id` 同源，`item_id` 标明交付工作项。`report.outsourcing_plan[]` 记录 #147 外包策略当周新签合同（策略/供应商/工作量/费用），与手动签约的 tick 回执分开，不影响 `report` 根字段。
 - 交付/结清的 `report.settlements[]` 同时记录 `bd_gross`（BD/DVD 毛收入）与 `bd_revenue`（公司 50% 所得）；`commercial_revenue` 为全部开放窗口毛收入，`committee_pool` 为非 BD 净池，`commercial_share + investor_share = committee_pool`。
-- `report.settlements[].penalty_waived`（#120 裁决 B1）：仅在 `bankrupt` / `time_limit` 终局清算中可能出现，等于名义扣罚与实付扣罚之差，语义为「因终局可用现金不足而未能收取的部分」，不是规则豁免、不改变名义扣罚金额；主动 `voluntary` 关闭不封顶、该字段恒为 0（现金不足原子拒绝，无回执）。归档 `archive.works[].finance_summary.penalty` 只记实付，与账本一致。
+- `report.settlements[].penalty_waived`（#120 裁决 B1，DEC-FINANCE-002 扩展）：在 `advance_week` 到期周自动结算（`end_reason` 为 `completed` 或 `deadline`）与 `bankrupt` / `time_limit` 终局清算中可能出现，等于名义扣罚与实付扣罚之差，语义为「因本次可支付现金不足而未能收取的部分」，不是规则豁免、不改变名义扣罚金额；玩家主动 `deliver_work` 与主动 `voluntary` 关闭不封顶、该字段恒为 0（现金不足原子拒绝，无回执）。归档 `archive.works[].finance_summary.penalty` 只记实付，与账本一致。
 - 外部代理按 DEC-COMM-001 使用 450/400/350‰；当前“同类成功合作”从 Archive 中 `end_reason=completed` 且 `channel_breakdown[]` 对应渠道 `net>0` 的已完成作品派生，不新增持久化计数字段。
 - 非整除净池按 M0 §14.14.2 最大余数法分配：新委员会按公司和各外部伙伴的 `share_bps` 先取 floor，再按余数降序补发，并列时按 participant_id 字典序；`commercial_allocations` 持久化逐伙伴结果并严格对账净池。旧委员会继续使用 `company.id/committee_id` 两份额，不猜外部伙伴比例。公司所得再按非 BD 渠道净额权重、净额上限和稳定索引拆分，BD 所得独立保留；逐渠道 `0 ≤ company_received ≤ net`，非 BD 展示拆分之和必须等于 `report.settlements[].commercial_share`。
-- `fixed_prelaunch_cost/channel_overhead_bps` 在 `start_work` 成对冻结进 Project.offer；结算时非 BD 毛收入先扣渠道费，再按非 BD 净额权重和上限扣除已付固定成本形成净池。固定成本只产生一条 `distribution` 负流水，现金扣款与池扣除是同一笔成本的两种视角；破产/第 520 周终局现金不足时按可支付额记录已付与豁免，池只扣已付部分。`net_received=公司收入+合同退款-固定成本实付-扣罚实付`。取消/中止不进入发行，不产生该成本支出，也不把未发生成本记为已发生费用。
+- `fixed_prelaunch_cost/channel_overhead_bps` 在 `start_work` 成对冻结进 Project.offer；结算时非 BD 毛收入先扣渠道费，再按非 BD 净额权重和上限扣除已付固定成本形成净池。固定成本只产生一条 `distribution` 负流水，现金扣款与池扣除是同一笔成本的两种视角；到期周自动结算与破产/第 520 周终局现金不足时按可支付额记录已付与豁免（DEC-FINANCE-002），池只扣已付部分。`net_received=公司收入+合同退款-固定成本实付-扣罚实付`。取消/中止不进入发行，不产生该成本支出，也不把未发生成本记为已发生费用。
 
 ### 5.2 其余命令与只读工具回执
 
