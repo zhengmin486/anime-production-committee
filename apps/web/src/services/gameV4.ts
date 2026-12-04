@@ -165,6 +165,15 @@ export function setWorkPlanV4(state: V4GameState, workId: string, plan: Record<s
   return stateResponse('set_work_plan', { state, work_id: workId, plan })
 }
 
+/* 整话打包：把这一话剩下的活一次交给同一家外注商（DEC-Q10-001）。 */
+export async function packageEpisodeV4(state: V4GameState, workId: string, episodeId: string, supplierId: string): Promise<V4StateResponse & { contracts: unknown[]; fee_total: number; item_count: number; message?: string }> {
+  const result = await stateResponse('package_episode', {
+    state, work_id: workId, episode_id: episodeId, supplier_id: supplierId,
+  }) as V4StateResponse & { contracts: unknown[]; fee_total: number; item_count: number; message?: string }
+  result.message = `整话打包成功：${result.item_count} 件活，当场付款 ¥${result.fee_total.toLocaleString('zh-CN')}。`
+  return result
+}
+
 export async function advanceWeekV4(state: V4GameState): Promise<V4WeekResponse> {
   const response = await call('advance_week', { state })
   if (!isV4WeekResponse(response)) throw new GameV4Error('INVALID_RESPONSE', '规则核心返回了无效周报或状态。')
@@ -222,7 +231,8 @@ export async function commercialRecordsV4(state: V4TypedGameState): Promise<V4Co
   return response
 }
 
-export async function previewNextWeekV4(state: V4TypedGameState): Promise<V4WeekPreview> {
+/* 只读预演：界面拿到的是原型侧的状态快照，形状由 isV4WeekPreview 在运行时把关。 */
+export async function previewNextWeekV4(state: unknown): Promise<V4WeekPreview> {
   const response = await call('preview_next_week', { state })
   if (!isV4WeekPreview(response)) throw new GameV4Error('INVALID_RESPONSE', '规则核心返回了无效的下周安排预览。')
   return response

@@ -1,0 +1,142 @@
+{
+ "canvas": 64,
+ "frames": 4,
+ "fps": 6,
+ "roles": {
+  "director": {
+   "file": "staff_director_short_stand.png",
+   "hairLen": "short",
+   "states": [
+    "stand"
+   ],
+   "canvas": 64,
+   "frames": 4,
+   "fps": 6,
+   "colors": [
+    "#3A4A66",
+    "#2A3650",
+    "#5C6068"
+   ]
+  },
+  "episode": {
+   "file": "staff_episode_short_stand.png",
+   "hairLen": "short",
+   "states": [
+    "stand"
+   ],
+   "canvas": 64,
+   "frames": 4,
+   "fps": 6,
+   "colors": [
+    "#3E5A4E",
+    "#2C443A",
+    "#2C2220"
+   ]
+  },
+  "script": {
+   "file": "staff_script_short_stand.png",
+   "hairLen": "short",
+   "states": [
+    "stand"
+   ],
+   "canvas": 64,
+   "frames": 4,
+   "fps": 6,
+   "colors": [
+    "#5E4A38",
+    "#46362A",
+    "#6A462C"
+   ]
+  },
+  "animation": {
+   "file": "staff_animation_short_stand.png",
+   "hairLen": "short",
+   "states": [
+    "stand"
+   ],
+   "canvas": 64,
+   "frames": 4,
+   "fps": 6,
+   "colors": [
+    "#807666",
+    "#645C4E",
+    "#68462C"
+   ]
+  },
+  "photo": {
+   "file": "staff_photo_short_stand.png",
+   "hairLen": "short",
+   "states": [
+    "stand"
+   ],
+   "canvas": 64,
+   "frames": 4,
+   "fps": 6,
+   "colors": [
+    "#2F4E5A",
+    "#203A44",
+    "#2C2624"
+   ]
+  },
+  "music": {
+   "file": "staff_music_long_stand.png",
+   "hairLen": "long",
+   "states": [
+    "stand"
+   ],
+   "canvas": 64,
+   "frames": 4,
+   "fps": 6,
+   "colors": [
+    "#6A3A3E",
+    "#4E2A2E",
+    "#7C4C38"
+   ]
+  },
+  "voice": {
+   "file": "staff_voice_long_stand.png",
+   "hairLen": "long",
+   "states": [
+    "stand"
+   ],
+   "canvas": 64,
+   "frames": 4,
+   "fps": 6,
+   "colors": [
+    "#4C3C4A",
+    "#362A34",
+    "#241E22"
+   ]
+  },
+  "art": {
+   "file": "staff_art_long_stand.png",
+   "hairLen": "long",
+   "states": [
+    "stand"
+   ],
+   "canvas": 64,
+   "frames": 4,
+   "fps": 6,
+   "colors": [
+    "#6E5C46",
+    "#544434",
+    "#8A5A3A"
+   ]
+  },
+  "producer": {
+   "file": "staff_producer_short_stand.png",
+   "hairLen": "short",
+   "states": [
+    "stand"
+   ],
+   "canvas": 64,
+   "frames": 4,
+   "fps": 6,
+   "colors": [
+    "#444E5E",
+    "#313A48",
+    "#342A30"
+   ]
+  }
+ }
+}

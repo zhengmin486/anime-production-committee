@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { FileText, Flag } from 'lucide-react'
-import { episodeStageShortNames, ledgerNames, riskNames, weekStateNames } from './model'
+import { PixelIcon } from './PixelIcons'
+import { amount, buttons, episodeStageShortNames, fmt, ledgerNames, notices, panels, pick, rejectReason, riskNames, shell, signedMoney, signedPoint, ui, weekStateNames } from '../copy'
 import type { PrototypeData, WeeklyReceipt } from './model'
-import { Panel, RiskTag, signedPoint, signedYuan, Stat, yuan } from './bits'
+import { Panel, RiskTag, Stat } from './bits'
 import type { V4GameState } from './v4Types'
-import { advanceWeekV4, resolveEventV4, viewEventV4, workActionV4 } from '../services/gameV4'
+import type { V4WeekPreview } from '../types/gameV4'
+import { WeekSpendPreview } from './WeekSpendPreview'
+import { resolveEventV4, viewEventV4, workActionV4 } from '../services/gameV4'
 
 const stateTones = { normal: 'state-normal', event_pending: 'state-event', settlement_rejected: 'state-rejected', closing: 'state-closing' } as const
 
@@ -16,14 +18,15 @@ type Execute = (command: () => Promise<{ state: V4GameState }>) => Promise<boole
 
 export function WeeklyReceiptPreview({ receipt, onOpen }: { receipt: WeeklyReceipt; onOpen: () => void }) {
   return <div className="receipt-preview">
-    <div><strong>{receipt.headline}</strong><p>现金变化 {signedYuan(receipt.cashDelta)} · 有产出项目 {producingProjectCount(receipt)} 部 · 待处理事件 {receipt.event ? 1 : 0} 项</p></div>
-    <button className="button secondary" onClick={onOpen}>查看完整回执</button>
+    <div><strong>{receipt.headline}</strong><p>{fmt(panels.weeklyReport.previewLine, { delta: signedMoney(receipt.cashDelta), count: producingProjectCount(receipt), pending: receipt.event ? 1 : 0 })}</p></div>
+    <button className="button secondary" onClick={onOpen}>{panels.weeklyReport.openReceipt}</button>
   </div>
 }
 
-export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWeekChange, focus, busy, error, execute }: {
+export function WeeklyOperations({ data, state, preview, onOpenProject, initialWeek, onWeekChange, focus, busy, error, execute, onAdvance }: {
   data: PrototypeData
   state: V4GameState
+  preview: V4WeekPreview | null
   onOpenProject: (projectId: string) => void
   initialWeek?: number
   onWeekChange?: (week: number) => void
@@ -31,6 +34,8 @@ export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWe
   busy: boolean
   error: string | null
   execute: Execute
+  /* 推进必须走 PrototypeApp 那条处理器：场记板、周数滚轮、现金飘字与音效都挂在那里。 */
+  onAdvance: () => void
 }) {
   const [week, setWeek] = useState(initialWeek ?? data.company.week)
   const [eventId, setEventId] = useState(data.pendingEvents[0]?.id ?? '')
@@ -39,7 +44,7 @@ export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWe
   const receipt = data.receipts.find((item) => item.week === week) ?? data.receipts.at(-1)!
   const producedProjects = producingProjectCount(receipt)
   const event = data.pendingEvents.find((item) => item.id === eventId) ?? data.pendingEvents[0]
-  const staffName = (staffId: string) => data.staff.find((person) => person.id === staffId)?.name ?? staffId
+  const staffName = (staffId: string) => data.staff.find((person) => person.id === staffId)?.name ?? ui.unknown
   const itemOf = (projectId: string, key: string | null) => {
     const project = data.projects.find((item) => item.id === projectId)
     if (!project || !key) return undefined
@@ -66,133 +71,132 @@ export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWe
     setSelectedOption('')
   }, [data.pendingEvents, eventId])
 
-  const advance = () => execute(() => advanceWeekV4(state))
+  const advance = () => onAdvance()
   const viewEvent = () => event ? execute(() => viewEventV4(state, event.projectId!, event.id)) : Promise.resolve(false)
   const resolveEvent = () => event ? execute(() => resolveEventV4(state, event.projectId!, event.id, selectedOption)) : Promise.resolve(false)
   const closingAction = (workId?: string) => execute(() => workActionV4(state.company.status === 'ended' ? 'finalize_company' : 'finalize_delivery', state, workId))
 
   return <div className="proto-screen">
-    <div className="week-tabs" role="group" aria-label="周次快照">
+    <div className="week-tabs" role="group" aria-label={panels.weeklyReport.tabsAria}>
       {data.receipts.map((item) => <button key={item.week} className={`week-tab${item.week === week ? ' is-active' : ''}`} onClick={() => selectWeek(item.week)} aria-pressed={item.week === week}>
-        <span>第 {item.week} 周</span><span className={`tab-state tab-${item.state}`}>{weekStateNames[item.state]}</span>{item.event && <Flag size={13} aria-hidden="true" />}
+        <span>{fmt(panels.financeFlow.values.weekOption, { week: item.week })}</span><span className={`tab-state tab-${item.state}`}>{pick(weekStateNames, item.state)}</span>{item.event && <PixelIcon name="flag" size={16} />}
       </button>)}
-      <span className="week-note">历史来自本次会话的核心周报；场景切换不推进周次</span>
+      <span className="week-note">{notices.transaction.historyNote}</span>
     </div>
 
-    <section className="proto-focus-target" data-week-focus="receipt" tabIndex={-1} aria-label="周回报执定位">
+    <section className="proto-focus-target" data-week-focus="receipt" tabIndex={-1} aria-label={panels.weeklyReport.focusAria}>
       <div className={`state-banner ${stateTones[receipt.state]}`} role="status">
-        <p className="state-name">{weekStateNames[receipt.state]}</p>
+        <p className="state-name">{pick(weekStateNames, receipt.state)}</p>
         <p className="state-note">{receipt.stateNote}</p>
-        {unviewed > 0 && !closed && <p className="disabled-reason">推进不可用：还有 {unviewed} 条未查看事件，需先逐条查看。</p>}
-        {error && <p className="disabled-reason" role="alert">{error}</p>}
+        {unviewed > 0 && !closed && <p className="disabled-reason">{ui.unavailablePrefix}{fmt(notices.weekControl.blocked, { count: unviewed })}</p>}
+        {error && <p className="disabled-reason" role="alert">{rejectReason(error)}</p>}
         {receipt.rejected && <dl className="crisis-facts">
-          <div><dt>回滚前现金</dt><dd>{yuan(receipt.rejected.cash)}</dd></div>
-          <div><dt>下周刚性支出</dt><dd>{yuan(receipt.rejected.requiredNextWeek)}</dd></div>
-          <div><dt>缺口</dt><dd className="cell-behind">{yuan(receipt.rejected.shortfall)}</dd></div>
-          <div><dt>处理结果</dt><dd>整周未提交，核心进入破产关闭</dd></div>
+          <div><dt>{notices.crisis.facts.before}</dt><dd>{amount(receipt.rejected.cash)}</dd></div>
+          <div><dt>{notices.crisis.facts.nextWeek}</dt><dd>{amount(receipt.rejected.requiredNextWeek)}</dd></div>
+          <div><dt>{notices.crisis.facts.shortfall}</dt><dd className="cell-behind">{amount(receipt.rejected.shortfall)}</dd></div>
+          <div><dt>{notices.crisis.facts.verdict}</dt><dd>{notices.crisis.verdictValue}</dd></div>
         </dl>}
       </div>
       <div className="closing-actions">
-        <button className="button primary" disabled={busy || closed || unviewed > 0} onClick={advance}>{busy ? '核心处理中…' : '推进本周'}</button>
-        <span>{closed ? '不可用：公司已进入关闭或结束流程。' : unviewed > 0 ? '不可用：请先查看全部事件。' : '执行 v4 advance_week，成功后才采用新状态。'}</span>
+        <button className="button primary" disabled={busy || closed || unviewed > 0} onClick={advance}>{busy ? ui.coreBusy : buttons.advanceWeek}</button>
+        <span>{closed ? panels.weeklyReport.blocked.closed : unviewed > 0 ? fmt(panels.weeklyReport.blocked.unviewed, { count: unviewed }) : panels.weeklyReport.advanceHint}</span>
       </div>
+      {!closed && <WeekSpendPreview preview={preview} />}
+      {!closed && preview && <p className="proto-footnote">{shell.weekShow.previewUnmodeled}</p>}
     </section>
 
-    {receipt.closing && <Panel eyebrow="CLOSING / 公司关闭" title="关闭中：只允许结清与总结" marks={['confirmed']}
-      note={state.company.end_reason === 'bankrupt' ? '刚性支出预检失败已触发结束流程。系统不继续生产，不自动借款或追加投资。' : '公司已主动进入结束流程，后续动作与破产关闭相同。'}>
+    {receipt.closing && <Panel eyebrow={panels.closing.kicker} title={panels.closing.title} marks={['confirmed']}
+      note={state.company.end_reason === 'bankrupt' ? panels.closing.notes.bankrupt : panels.closing.notes.voluntary}>
       <dl className="proto-stats proto-stats-tight">
-        <Stat strong label="公司现金" value={yuan(state.finance.balance)} hint="唯一公司现金池" />
-        <Stat label="待结清项目" value={`${state.works.length} 部`} hint="按每部门槛达成情况由核心结清" />
-        <Stat label="经营周" value="停止推进" hint="advance_week 不再接受操作" />
+        <Stat strong label={panels.closing.fields.cash} value={amount(state.finance.balance)} hint={panels.closing.hints.cash} />
+        <Stat label={panels.closing.fields.pending} value={fmt(panels.closing.values.pendingCount, { count: state.works.length })} hint={panels.closing.hints.pending} />
+        <Stat label={panels.closing.fields.week} value={panels.closing.values.stopped} hint={panels.closing.hints.week} />
       </dl>
       <div className="closing-actions">
-        <button disabled>推进本周</button><span>不可用：公司已进入结束流程。</span>
-        <button className="button secondary" disabled={busy || state.company.status !== 'running' || !confirmClose} onClick={() => setConfirmClose(true)}>{confirmClose ? '再次点击确认结束' : '结束公司（需二次确认）'}</button>
-        <button className="button secondary" disabled={busy || !confirmClose || state.company.status !== 'running'} onClick={() => execute(() => workActionV4('end_company', state))}>确认结束经营</button>
+        <button disabled>{buttons.advanceWeek}</button><span>{ui.unavailablePrefix}{panels.weeklyReport.blocked.closed}</span>
+        <button className="button secondary" disabled={busy || state.company.status !== 'running' || !confirmClose} onClick={() => setConfirmClose(true)}>{confirmClose ? buttons.endCompanyConfirm : buttons.endCompany}</button>
+        <button className="button secondary" disabled={busy || !confirmClose || state.company.status !== 'running'} onClick={() => execute(() => workActionV4('end_company', state))}>{panels.closing.confirmEnd}</button>
       </div>
       <div className="proto-two-col">
-        <ul className="quiet-list">{receipt.closing.allowedActions.map((line) => <li key={line}>允许：{line}</li>)}</ul>
-        <ul className="quiet-list">{receipt.closing.blockedActions.map((line) => <li key={line}>禁止：{line}</li>)}</ul>
+        <ul className="quiet-list">{receipt.closing.allowedActions.map((line) => <li key={line}>{panels.closing.allowed}：{line}</li>)}</ul>
+        <ul className="quiet-list">{receipt.closing.blockedActions.map((line) => <li key={line}>{panels.closing.blocked}：{line}</li>)}</ul>
       </div>
-      {state.works.map((project) => <div className="closing-preview" key={project.id} role="region" aria-label={`${project.offer.name}关闭结清`}>
+      {state.works.map((project) => <div className="closing-preview" key={project.id} role="region" aria-label={fmt(panels.closing.workAria, { name: project.offer.name })}>
         <h3 className="sub-heading">{project.offer.name}</h3>
-        <p>门槛状态由核心判定；未达门槛将按强制交付规则结算，不伪报完成。</p>
-        <button className="button secondary" disabled={busy} onClick={() => closingAction(project.id)}>结清这部作品</button>
+        <p>{panels.closing.values.gateVerdict}</p>
+        <button className="button secondary" disabled={busy} onClick={() => closingAction(project.id)}>{buttons.finalizeDelivery}</button>
       </div>)}
-      {state.company.status === 'ended' && <div className="closing-preview"><h3 className="sub-heading">经营总结</h3><button className="button secondary" disabled={busy || state.archive.company_result !== null} onClick={() => closingAction()}>生成核心经营总结</button></div>}
+      {state.company.status === 'ended' && <div className="closing-preview"><h3 className="sub-heading">{panels.closing.summaryTitle}</h3><button className="button secondary" disabled={busy || state.archive.company_result !== null} onClick={() => closingAction()}>{buttons.finalizeCompany}</button></div>}
     </Panel>}
 
-    <Panel eyebrow={`WEEKLY REPORT / 第 ${receipt.week} 周`} title={receipt.headline} marks={['confirmed']}>
+    <Panel eyebrow={fmt(panels.weeklyReport.weekKicker, { week: receipt.week })} title={receipt.headline} marks={['confirmed']}>
       <dl className="proto-stats">
-        <Stat strong label="本周现金变化" value={signedYuan(receipt.cashDelta)} hint="由核心统一结算" />
-        <Stat label="有产出的项目" value={`${producedProjects} 部`} hint={`公司共 ${data.projects.length} 部在制`} />
-        <Stat label="待处理事件" value={`${data.pendingEvents.length} 项`} hint="已查看未处理事件不阻塞推进，但会继续计时" />
-        <Stat label="状态明显变化的员工" value={`${receipt.staffLines.length} 人`} hint="疲劳与士气由核心更新" />
+        <Stat strong label={panels.weeklyReport.fields.cashDelta} value={signedMoney(receipt.cashDelta)} hint={panels.weeklyReport.hints.cashDelta} />
+        <Stat label={panels.weeklyReport.fields.producedProjects} value={fmt(ui.units.works, { count: producedProjects })} hint={fmt(panels.weeklyReport.hints.producedProjects, { count: data.projects.length })} />
+        <Stat label={panels.weeklyReport.fields.events} value={fmt(ui.units.items, { count: data.pendingEvents.length })} hint={panels.weeklyReport.hints.events} />
+        <Stat label={panels.weeklyReport.fields.staffChanges} value={fmt(ui.units.people, { count: receipt.staffLines.length })} hint={panels.weeklyReport.hints.staffChanges} />
       </dl>
       {receipt.costLines.length > 0 && <ul className="cost-lines">{receipt.costLines.map((line) => <li key={line.category}>
-        <span className="cost-cat">{ledgerNames[line.category]}</span><span className="cost-label">{line.label}</span><span className={line.amount < 0 ? 'cost-out' : 'cost-in'}>{signedYuan(line.amount)}</span>
+        <span className="cost-cat">{pick(ledgerNames, line.category)}</span><span className="cost-label">{line.label}</span><span className={line.amount < 0 ? 'cost-out' : 'cost-in'}>{signedMoney(line.amount)}</span>
       </li>)}</ul>}
-      {(receipt.outsourcingLines?.length ?? 0) > 0 && <>
-        <h3 className="sub-heading">外包周结果与自动签约</h3>
-        <ul className="quiet-list">{receipt.outsourcingLines?.map((line) => <li key={line}>{line}</li>)}</ul>
-      </>}
     </Panel>
 
-    {((receipt.eventOutcomes?.length ?? 0) > 0 || (receipt.settlements?.length ?? 0) > 0) && <Panel eyebrow="CORE OUTCOME / 核心自动结果" title="本周自动执行与交付结算" marks={['confirmed']}
-      note="以下内容来自 advance_week 的核心周报；事件到期默认分支与期限交付不会在前端模拟。">
-      {(receipt.eventOutcomes?.length ?? 0) > 0 && <><h3 className="sub-heading">事件到期结果</h3><ul className="quiet-list">{receipt.eventOutcomes?.map((line) => <li key={line}>{line}</li>)}</ul></>}
-      {(receipt.settlements?.length ?? 0) > 0 && <><h3 className="sub-heading">作品结算结果</h3><ul className="quiet-list">{receipt.settlements?.map((line) => <li key={line}>{line}</li>)}</ul></>}
+    {((receipt.eventOutcomes?.length ?? 0) > 0 || (receipt.settlements?.length ?? 0) > 0 || (receipt.outsourcingLines?.length ?? 0) > 0) && <Panel eyebrow={panels.weeklyOutcome.kicker} title={panels.weeklyOutcome.title} marks={['confirmed']}
+      note={panels.weeklyOutcome.note}>
+      {(receipt.eventOutcomes?.length ?? 0) > 0 && <><h3 className="sub-heading">{panels.weeklyOutcome.sections.expired}</h3><ul className="quiet-list">{receipt.eventOutcomes?.map((line) => <li key={line}>{line}</li>)}</ul></>}
+      {(receipt.settlements?.length ?? 0) > 0 && <><h3 className="sub-heading">{panels.weeklyOutcome.sections.settlements}</h3><ul className="quiet-list">{receipt.settlements?.map((line) => <li key={line}>{line}</li>)}</ul></>}
+      {(receipt.outsourcingLines?.length ?? 0) > 0 && <><h3 className="sub-heading">{panels.weeklyOutcome.sections.outsourcing}</h3><ul className="quiet-list">{receipt.outsourcingLines?.map((line) => <li key={line}>{line}</li>)}</ul></>}
     </Panel>}
 
     <div className="proto-two-col">
-      <Panel eyebrow="PRODUCTION / 本周各项目做了什么" title="产出与原因" marks={['confirmed']}
-        note="一次推进，所有项目在同一核心事务中结算；失败时整周回滚。">
-        {receipt.projectLines.length === 0 ? <p className="proto-inline-note"><FileText size={16} aria-hidden="true" /> 本周没有项目产出。</p> :
+      <Panel eyebrow={panels.weeklyProduction.kicker} title={panels.weeklyProduction.title} marks={['confirmed']}
+        note={panels.weeklyProduction.note}>
+        {receipt.projectLines.length === 0 ? <p className="proto-inline-note">{panels.weeklyProduction.empty}</p> :
           <ul className="week-projects">{receipt.projectLines.map((line) => {
             const item = itemOf(line.projectId, line.itemKey)
             return <li key={line.itemId ?? `${line.projectId}-${line.episodeIndex ?? 'common'}-${line.stage ?? 'none'}-${line.itemKey}`}>
-              <div className="week-project-head"><button className="link-button" onClick={() => onOpenProject(line.projectId)}>{line.title}</button><span className="chip">{line.episodeIndex === null ? '公共制作' : `第 ${line.episodeIndex} 集`}</span>{line.stage && <span className="chip">{episodeStageShortNames[line.stage]}</span>}{item && <span className="chip chip-item">{item.name}</span>}</div>
-              <p className="week-deltas">工作量 <strong>{signedPoint(line.workDelta)}</strong> · 质量 <strong>{signedPoint(line.qualityDelta)}</strong></p><p className="week-detail">{line.detail}</p><p className="week-reason">原因：{line.reason}</p>
+              <div className="week-project-head"><button className="link-button" onClick={() => onOpenProject(line.projectId)}>{line.title}</button><span className="chip">{line.episodeIndex === null ? panels.commonWork.kicker : fmt(panels.episodeList.noLabel, { no: line.episodeIndex })}</span>{line.stage && <span className="chip">{pick(episodeStageShortNames, line.stage)}</span>}{item && <span className="chip chip-item">{item.name}</span>}</div>
+              <p className="week-deltas">{panels.weeklyProduction.labels.workload} <strong>{signedPoint(line.workDelta)}</strong> · {panels.weeklyProduction.labels.quality} <strong>{signedPoint(line.qualityDelta)}</strong></p><p className="week-detail">{line.detail}</p><p className="week-reason">{panels.weeklyProduction.labels.reason}：{line.reason}</p>
             </li>
           })}</ul>}
-        <ul className="people-list staff-changes">{receipt.staffLines.map((line) => <li key={line.staffId}>
-          <div className="people-head"><strong>{staffName(line.staffId)}</strong><span>疲劳 {signedPoint(line.fatigueDelta)} · 士气 {signedPoint(line.moraleDelta)}</span></div><p className="people-note">{line.note}</p>
-        </li>)}</ul>
+        {receipt.staffLines.length > 0 && <ul className="people-list staff-changes">{receipt.staffLines.map((line) => <li key={line.staffId}>
+          <div className="people-head"><span className="people-head-id"><span className="staff-block staff-block-sm" aria-hidden="true"><PixelIcon name="person" size={16} /></span><strong>{staffName(line.staffId)}</strong></span><span>{panels.people.fields.fatigue} {signedPoint(line.fatigueDelta)} · {panels.people.fields.morale} {signedPoint(line.moraleDelta)}</span></div><p className="people-note">{line.note}</p>
+        </li>)}</ul>}
       </Panel>
       <div className="proto-stack">
-        <section className="proto-focus-target" data-week-focus="decisions" tabIndex={-1} aria-label="必须决定定位">
-          <Panel eyebrow="DECIDE / 必须决定" title="人员、计划、事件与交付" marks={['confirmed']}
-            note="持续计划自动执行；人员调配、计划修改、事件与整部作品交付由玩家在左侧明确操作。v4 不提供单集独立交付命令。">
-            <ul className="quiet-list"><li>人员调配：办公室 → 员工详情</li><li>持续计划：制作现场 → 作品详情</li><li>事件：本页事件区</li><li>交付：制作现场 → 作品详情</li></ul>
+        <section className="proto-focus-target" data-week-focus="decisions" tabIndex={-1} aria-label={panels.weeklyDecide.title}>
+          <Panel eyebrow={panels.weeklyDecide.kicker} title={panels.weeklyDecide.title} marks={['confirmed']}
+            note={panels.weeklyDecide.note}>
+            <ul className="quiet-list">{Object.values(panels.weeklyDecide.paths).map((line) => <li key={line}>{line}</li>)}</ul>
           </Panel>
         </section>
-        <Panel eyebrow="NO ACTION / 不用管的部分" title="自动执行与仅报告" marks={['confirmed']}>
-          <h3 className="sub-heading">持续方针自动执行</h3><ul className="quiet-list">{receipt.autoExecuted.map((line) => <li key={line}>{line}</li>)}</ul>
-          <h3 className="sub-heading">仅报告</h3><ul className="quiet-list">{receipt.reportOnly.map((line) => <li key={line}>{line}</li>)}</ul>
+        <Panel eyebrow={panels.weeklyAuto.kicker} title={panels.weeklyAuto.title} marks={['confirmed']}>
+          <h3 className="sub-heading">{panels.weeklyAuto.sections.auto}</h3><ul className="quiet-list">{receipt.autoExecuted.map((line) => <li key={line}>{line}</li>)}</ul>
+          <h3 className="sub-heading">{panels.weeklyAuto.sections.report}</h3><ul className="quiet-list">{receipt.reportOnly.map((line) => <li key={line}>{line}</li>)}</ul>
         </Panel>
-        <section className="proto-focus-target" data-week-focus="next" tabIndex={-1} aria-label="下周关注定位"><Panel eyebrow="NEXT WEEK / 下周关注" title="最值得盯住的事"><ol className="focus-list">{receipt.nextFocus.map((line) => <li key={line}>{line}</li>)}</ol></Panel></section>
+        <section className="proto-focus-target" data-week-focus="next" tabIndex={-1} aria-label={panels.weeklyNext.title}><Panel eyebrow={panels.weeklyNext.kicker} title={panels.weeklyNext.title}><ol className="focus-list">{receipt.nextFocus.map((line) => <li key={line}>{line}</li>)}</ol></Panel></section>
       </div>
     </div>
 
-    <section className="proto-focus-target" data-week-focus="event" tabIndex={-1} aria-label="制作异常事件定位">
-      {data.pendingEvents.length > 0 && event ? <Panel eyebrow="EVENT / 制作异常" title={event.title} marks={['confirmed']}
-        aside={<p className="proto-since">归属：{data.projects.find((project) => project.id === event.projectId)?.title ?? '—'} · {event.deadlineWeek === null ? '无期限' : `第 ${event.deadlineWeek} 周前`}</p>}
+    <section className="proto-focus-target" data-week-focus="event" tabIndex={-1} aria-label={panels.event.kicker}>
+      {data.pendingEvents.length > 0 && event ? <Panel eyebrow={panels.event.kicker} title={event.title} marks={['confirmed']}
+        aside={<p className="proto-since">{panels.event.fields.belongs}：{data.projects.find((project) => project.id === event.projectId)?.title ?? ui.unknown} · {event.deadlineWeek === null ? panels.event.values.noDeadline : fmt(panels.event.values.deadlineBy, { week: event.deadlineWeek })}</p>}
         note={event.description}>
-        {data.pendingEvents.length > 1 && <div className="filter-chips" role="group" aria-label="待处理事件选择">{data.pendingEvents.map((item) => <button key={item.id} className={item.id === event.id ? 'is-active' : ''} onClick={() => setEventId(item.id)}>{item.title}</button>)}</div>}
+        {data.pendingEvents.length > 1 && <div className="filter-chips" role="group" aria-label={panels.event.fields.options}>{data.pendingEvents.map((item) => <button key={item.id} className={item.id === event.id ? 'is-active' : ''} onClick={() => setEventId(item.id)}>{item.title}</button>)}</div>}
         <ul className="signal-list">{event.signals.map((signal, index) => <li key={`${signal}-${index}`}>{signal}</li>)}</ul>
         <div className="proto-table-wrap"><table className="proto-table event-options">
-          <thead><tr><th>选择</th><th>选项</th><th>确定代价</th><th>核心效果快照</th><th>风险</th><th>选项类型</th></tr></thead>
+          <thead><tr><th>{panels.event.fields.pick}</th><th>{panels.event.fields.options}</th><th>{panels.event.fields.cost}</th><th>{panels.event.fields.effect}</th><th>{panels.event.fields.risk}</th><th>{panels.event.fields.kind}</th></tr></thead>
           <tbody>{event.options.map((option) => <tr key={option.id} className={selectedOption === option.id ? 'is-selected' : undefined}>
-            <td><input type="radio" name={`event-${event.id}`} value={option.id} checked={selectedOption === option.id} disabled={!event.viewed || busy} onChange={() => setSelectedOption(option.id)} aria-label={`选择${option.label}`} /></td>
-            <th scope="row">{option.label}</th><td>{option.cost === 0 ? '不额外支出' : yuan(option.cost)}</td><td>{option.gain}</td>
-            <td><RiskTag level={option.risk} label={riskNames[option.risk]} /><span className="cell-sub">{option.riskNote}</span></td><td>{option.fits}</td>
+            <td><input type="radio" name={`event-${event.id}`} value={option.id} checked={selectedOption === option.id} disabled={!event.viewed || busy} onChange={() => setSelectedOption(option.id)} aria-label={fmt(panels.event.values.pickLabel, { label: option.label })} /></td>
+            <th scope="row">{option.label}</th><td>{option.cost === 0 ? panels.event.values.noCost : amount(option.cost)}</td><td>{option.gain}</td>
+            <td><RiskTag level={option.risk} label={pick(riskNames, option.risk)} /><span className="cell-sub">{option.riskNote}</span></td><td>{option.fits}</td>
           </tr>)}</tbody>
         </table></div>
-        {!event.viewed ? <div className="event-confirm"><p>查看事件不会应用选项、扣款或移除事件。</p><button className="button secondary" disabled={busy} onClick={viewEvent}>查看事件（核心）</button></div> :
-          <div className="event-confirm"><p>已选择：<strong>{event.options.find((option) => option.id === selectedOption)?.label ?? '尚未选择'}</strong></p><button className="button primary" disabled={busy || selectedOption === ''} onClick={resolveEvent}>确认处理（核心）</button></div>}
-        <p className="proto-footnote">查看后允许推进周；若到期仍未处理，核心按冻结的默认分支自动执行。</p>
-      </Panel> : <Panel eyebrow="EVENT / 制作异常" title="本周没有需要处理的事件" marks={['confirmed']}><p className="proto-inline-note"><FileText size={16} aria-hidden="true" /> 普通周只呈现经营回执。</p></Panel>}
+        {!event.viewed ? <div className="event-confirm"><p>{panels.event.hints.viewFirst}</p><button className="button secondary" disabled={busy} onClick={viewEvent}>{buttons.viewEvent}</button></div> :
+          <div className="event-confirm"><p>{panels.event.selected}<strong>{event.options.find((option) => option.id === selectedOption)?.label ?? panels.event.values.noOption}</strong></p><button className="button primary" disabled={busy || selectedOption === ''} onClick={resolveEvent}>{buttons.resolveEvent}</button></div>}
+        <p className="proto-footnote">{panels.event.hints.viewed}</p>
+      </Panel> : <Panel eyebrow={panels.event.kicker} title={panels.event.emptyTitle} marks={['confirmed']}><p className="proto-inline-note">{panels.event.emptyBody}</p></Panel>}
     </section>
-    <p className="proto-legend">规则来源：v4 C++ 核心。外包与加班计划字段当前只保存；招聘、外包签约与人员调配分别在公司总览和作品详情中接入真实命令。中止作品已在作品详情中接入核心命令。</p>
+    <p className="proto-legend">{notices.weeklyLegend}</p>
   </div>
 }
