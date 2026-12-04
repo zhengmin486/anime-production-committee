@@ -711,7 +711,7 @@ v3 的单项目、五阶段、全局 phase、单事件槽、双份财务汇总�
 - BD/DVD继续按 DEC-BD-001 独立处理，不重复扣作委员会前置成本。
 - 新立项在 `start_work` 将 `fixed_prelaunch_cost`（默认制作费 10%）与完整六渠道 `channel_overhead_bps` 成对冻结进 `Project.offer`；两个字段同时缺省的旧快照保留迁移前两份额、无新增成本行为，不追溯补扣；只缺一个字段属于非法快照。
 - 新委员会成员全部携带 `share_bps`，外部份额与公司 `investment.percent×100` 合计 10000；旧委员会成员全体缺省时继续公司/委员会聚合两份额，不允许混合形状。委员会份额形状必须与所属 Project.offer 或 Archive 的 M4 商业输入版本一致；新项目配旧委员会、旧项目配新委员会均拒绝。
-- 固定成本进入发行准备时只记一条 `distribution` 负流水，同时从非 BD 净池扣除一次；代理费替代通用抽成，不叠加。破产/第 520 周终局现金不足时记录名义、已付、豁免金额，池成本只扣已付部分，不产生负现金（局部 ASSUMPTION，沿用 #120）；正常交付现金不足仍原子拒绝。
+- 固定成本进入发行准备时只记一条 `distribution` 负流水，同时从非 BD 净池扣除一次；代理费替代通用抽成，不叠加。到期周自动结算与破产/第 520 周终局现金不足时记录名义、已付、豁免金额，池成本只扣已付部分，不产生负现金（局部 ASSUMPTION，沿用 #120；deadline 口径见 DEC-FINANCE-002）；玩家主动 `deliver_work` 与 voluntary 主动关闭现金不足仍原子拒绝。
 - 回执与 Archive 记录 `commercial_allocations{participant_id,share_bps,amount}`、固定成本三额，以及渠道 `channel_fee_permille/channel_fee`。分配按 participant_id 排序，Σamount=committee_pool、Σshare_bps=10000；已付+豁免=名义成本；旧 Archive 可整体缺省四个 M4 根字段。
 
 > **M4 实现边界：** 新委员会按逐伙伴最大余数法，旧委员会保留 `company.id/committee_id` 两份额；公司所得再按非 BD 渠道净额权重与上限拆分，逐渠道不超过净额且合计精确回到公司份额，BD 所得独立保留。固定成本按非 BD 净额权重和上限拆分到渠道，`gross=channel_fee+fixed_cost_share+net`；现金与池使用同一笔实付成本，不建平行账本。

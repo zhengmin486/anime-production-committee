@@ -333,7 +333,7 @@ superseded_by: []
 
 **已确认**：核心员工签约即入职，当周即可分配；签约费立即入账，首周周薪从签约后的下一次周结算起计提。临时员工绑定项目，签约费和周薪均归属合同项目。
 
-**当前实现值登记（2026-12-04，#64）：** 对拍基准是新增的 [economy-oracle](../../scripts/lib/economy-oracle.mjs)，回归是 [economy-calibration.test.mjs](../../scripts/economy-calibration.test.mjs)（8 条，真实 WASM 逐条流水对账）。
+**当前实现值登记（2026-12-04，#64）：** 对拍基准是新增的 [economy-oracle](../../scripts/lib/economy-oracle.mjs)，回归是 [economy-calibration.test.mjs](../../scripts/economy-calibration.test.mjs)（9 条，真实 WASM 逐条流水对账）。
 
 | 参数 | 实现值 | 单位 | 生效位置 | 标记 |
 |---|---|---|---|---|
@@ -380,11 +380,11 @@ superseded_by: []
 | 强制交付扣罚 | 制作费 × (1 − 门槛完成度) × **300‰** ＋ 质量违约（每低 1 分 20‰，封顶 300‰） | 元 | `runtime.cpp:4335/4768-4775` |
 | 中止（承制、已完成 >50%） | 退款 = 制作费 × 剩余比例；≤50% 时改罚 150‰ | 元 | `runtime.cpp:4860-4866` |
 
-**#64 的登记项（第 1 条已由 #170 修复，其余待裁决）：**
+**#64 的登记项（第 1、3 条已修复，第 2 条保留登记）：**
 
 1. ~~**打磨是阶段 2 预检的第六项刚性支出，却没有回执桶。**~~ **已修复（#170，2026-12-04）**：`report.funds.costs` 由五桶补为六桶，新增 `polish`，与阶段 2 预检共用同一份 `compute_rigid_weekly_costs`；DATA_DICTIONARY §3.6 同步改为六桶之和，回归用例改为断言两者恒等。
 2. **定金借用 `production` 类目且不带项目归属。** `lock_offer` 记 `w{week}.production.{offer_id}.deposit`、category=`production`、`work_id=null`，于是回执的 `costs.production`（只含周制作费）与账本 `category=production` 之和不同口径。体系核对已把完整 category 对账边界登记为 D-13，本批不重复开项。
-3. **截止周强制交付的扣罚没有可支付额封顶，会把公司永久卡在同一周。** `runtime.cpp:4886` 的 `INSUFFICIENT_FUNDS` 原子拒绝只在 `!aborted && !forced_terminal` 时触发，而 #120 的可支付额封顶只管 bankrupt / time_limit 终局。两条规则拼起来：到期强制交付在现金不足时既不收钱也不推进，同一状态重试返回完全相同的错误，`company.status` 仍是 `running`、项目仍在制。实测构造（ova_large，抽走合同款留 3M，死线压到 +2 周）在余额 **11,754,000 元**时即触发，重试点两次同因。后果是 #63 验收「典型项目能按真实周推进完成或按规则失败」与 #64 验收「失败路径原子」同时落空——现状是既不完成也不失败，只停在无法行动的一周。修法（把 #120 封顶扩到到期结算，或让到期结算失败走 §14.7 破产终局）都改经济结算语义＝第 4 级裁决。
+3. ~~**截止周强制交付的扣罚没有可支付额封顶，会把公司永久卡在同一周。**~~ **已修复（DEC-FINANCE-002，2026-12-04，issue #63/#64）**：`settle_project` 的现金封顶参数改为 `cash_capped`，`advance_week` 到期周的自动结算（`completed` 与 `deadline`）与 `bankrupt/time_limit` 终局共用「现有现金 + 本次商业收入」上限；固定前置成本与扣罚只收可支付部分，超出分别记 `*_waived`，公司按真实周推进，零现金的下一周走 §14.7 破产终局。玩家主动 `deliver_work` 与 voluntary 主动关闭仍原子拒绝。回归见 `scripts/economy-calibration.test.mjs` 的两条「#64 …封顶，公司不再卡死」用例。
 
 ### 9.3 公司固定成本
 

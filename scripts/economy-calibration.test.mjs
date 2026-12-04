@@ -208,35 +208,77 @@ test('#64 破产预检原子性：刚性支出不足时整周不扣款、不推�
   assert.ok(workId)
 })
 
-test('#64 截止周强制交付的扣罚没有可支付额封顶，会把公司永久卡在同一周（登记待裁决）', () => {
-  // runtime.cpp:4886 的 INSUFFICIENT_FUNDS 原子拒绝只在 !aborted && !forced_terminal 时触发，
-  // 而 #120 的可支付额封顶只管 bankrupt / time_limit 强制终局。两条规则拼起来的结果是：
-  // 到期强制交付在现金不足时既不收钱也不推进，重试点返回完全相同的错误。
+test('#64 截止周强制交付沿用可支付额封顶，公司不再卡死（DEC-FINANCE-002）', () => {
+  // 到期强制交付此前只在 !aborted && !forced_terminal 时原子拒绝，#120 的可支付额封顶
+  // 又只管 bankrupt / time_limit，两条规则拼起来会让公司永久停在同一周。
+  // DEC-FINANCE-002 把封顶扩到 deadline 强制交付：固定前置成本与扣罚都只收可支付部分，
+  // 超出部分记 *_waived，公司按真实周推进。
   const { state, workId } = openingProject({ cell: 'ova_large' })
   // 抽走立项当周的合同款，只留 3M 现金：现实中对应"钱已花在别处"的常态。
   const received = state.finance.entries.find((entry) => entry.category === 'contract_received').amount
   let cursor = shiftBalance(state, -(received - 3000000))
   currentWork(cursor, workId).deadline_week = cursor.company.week + 2
+  const budget = currentWork(cursor, workId).offer.contract_budget
   assert.deepEqual(ok('validate_state', { state: cursor }), { valid: true }, '构造前提后状态非法')
   cursor = clearPendingEvents(cursor)
   cursor = ok('advance_week', { state: cursor }).state
-  const balanceBefore = cursor.finance.balance
-  assert.ok(balanceBefore > 1000000, `死锁前的余额已有 ${balanceBefore}，说明扣罚超过可支付额`)
+  assert.ok(cursor.finance.balance > 1000000, '死锁前提：余额不足以覆盖名义扣罚')
   cursor = clearPendingEvents(cursor)
-  const stuck = call('advance_week', { state: cursor })
-  assert.ok(stuck.error, '前提失效：本轮没有触发到期结算')
-  assert.equal(stuck.error.code, 'INSUFFICIENT_FUNDS')
-  assert.match(stuck.error.message, /阶段 6 失败/)
-  // 死锁证据：同一状态再试两次仍是同一错误，公司既没结束也没推进、一分未扣。
-  for (const attempt of [1, 2]) {
-    const retry = call('advance_week', { state: cursor })
-    assert.equal(retry.error?.code, 'INSUFFICIENT_FUNDS', `第 ${attempt} 次重试应仍被同一原因挡住`)
+  const advanced = ok('advance_week', { state: cursor })
+  cursor = advanced.state
+  const settlement = advanced.report.settlements.find((entry) => entry.work_id === workId)
+  assert.ok(settlement, '到期周必须产生交付结算')
+  assert.equal(settlement.end_reason, 'deadline')
+  const forcedNominal = Math.floor(Math.floor(budget * (1000 - settlement.gate_completion_permille) / 1000) * 300 / 1000)
+  const nominal = forcedNominal + settlement.quality_penalty
+  assert.equal(settlement.penalty + settlement.penalty_waived, nominal,
+    '名义扣罚 = 实付 + 豁免，不得改变扣罚公式')
+  assert.ok(settlement.penalty > 0, '有可支付额时必须至少收走该部分')
+  assert.ok(settlement.penalty_waived > 0, '超出可支付额的部分记 penalty_waived')
+  assert.equal(cursor.finance.balance, 0, '封顶后现金归零且不得为负')
+  assert.equal(cursor.company.status, 'running', '结算周本身必须推进，公司不进入 closing')
+  assert.equal(cursor.works.length, 0, '到期项目必须完成归档并移出在制列表')
+  const penaltyEntries = cursor.finance.entries.filter((entry) => entry.category === 'penalty')
+  assert.equal(penaltyEntries.length, 1)
+  assert.equal(penaltyEntries[0].amount, -settlement.penalty, '账本只记实付扣罚')
+  // 下一周按常规预检推进：现金为 0 会走破产终局，但绝不能再返回同一个 INSUFFICIENT_FUNDS。
+  cursor = clearPendingEvents(cursor)
+  const next = call('advance_week', { state: cursor })
+  assert.equal(next.error, undefined, `下一周不得再被到期结算挡住：${next.error?.code ?? ''}`)
+  assert.equal(next.report.bankrupt, true, '零现金的下一周按 §14.7 破产终局，而不是卡死')
+  assert.ok(['closing', 'ended'].includes(next.state.company.status),
+    `破产终局应进入 closing/ended，实际 ${next.state.company.status}`)
+})
+
+test('#64 到期周已达门槛项目自动交付时同样封顶，不再因前置成本卡死（DEC-FINANCE-002）', () => {
+  // 玩家提前做完但没点 deliver_work 时，项目会在到期周被自动交付；
+  // 这条路径同样不能因为固定前置成本付不起而把公司锁死。
+  // 直接置满工作项来构造"已达门槛"，贡献账本留空 → 质量扣罚必然触发，顺带覆盖两条封顶。
+  const { state, workId } = openingProject({ cell: 'ova_large' })
+  let cursor = state
+  // 只留 2M 现金：够付本周刚性支出，但远不够 84M 预算的 10% 前置成本。
+  cursor = shiftBalance(cursor, -(cursor.finance.balance - 2000000))
+  const work = currentWork(cursor, workId)
+  for (const item of work.common.items) item.work_done = item.work_total
+  for (const episode of work.episodes) {
+    for (const stage of episode.stages) {
+      for (const item of stage.items) item.work_done = item.work_total
+    }
   }
-  assert.equal(cursor.company.status, 'running')
-  assert.equal(currentWork(cursor, workId).status, 'producing')
-  assert.equal(cursor.finance.balance, balanceBefore, '原子拒绝必须一分不动')
-  // 这条不是"设计如此"：#63 验收要求典型项目能完成或按规则失败，#64 验收要求失败路径原子。
-  // 现状是既不完成也不失败，只停在无法行动的一周，因此按待裁决登记而不是按通过归档。
+  work.deadline_week = cursor.company.week + 1
+  assert.deepEqual(ok('validate_state', { state: cursor }), { valid: true }, '构造完成态后状态非法')
+  cursor = clearPendingEvents(cursor)
+  const advanced = ok('advance_week', { state: cursor })
+  cursor = advanced.state
+  const settlement = advanced.report.settlements.find((entry) => entry.work_id === workId)
+  assert.ok(settlement, '到期周必须产生结算')
+  assert.equal(settlement.end_reason, 'completed')
+  assert.ok(settlement.fixed_prelaunch_cost > 0)
+  assert.ok(settlement.fixed_prelaunch_cost_waived > 0, '现金不足时前置成本按可支付额封顶')
+  assert.equal(settlement.fixed_prelaunch_cost_paid + settlement.fixed_prelaunch_cost_waived,
+    settlement.fixed_prelaunch_cost, '名义前置成本 = 实付 + 豁免')
+  assert.equal(cursor.finance.balance, 0, '封顶后现金归零且不得为负')
+  assert.equal(cursor.works.length, 0, '到期自动交付必须完成归档并移出在制列表')
 })
 
 test('#64 外包单价与企划过滤单价是两个不同常量，不得合并', async () => {

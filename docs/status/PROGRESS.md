@@ -46,6 +46,14 @@ superseded_by: []
 - 验证：`node --test scripts/production-calibration.test.mjs` 10/10、`node --test scripts/economy-calibration.test.mjs` 8/8（真实 em++ 构建的 WASM）；`npm run test:v4` 346 例中 345 通过、1 例为 main 既有红灯（`#171 专项打磨上界`，main 推送 CI 同样失败，由 PR #239/#240 各自处置，本批未改 `scripts/v4.test.mjs` 以免撞车）；`validate:content-assets`、`test:content-assets` 4/4、`test:ledger-audit` 14/14、`check:docs` 通过（130 篇）。
 - 停止线：未启动 520 周模拟、未据模拟结果调参、未改 M0/DECISION_LOG/DATA_DICTIONARY/契约形状 fixture、未新增命令或字段。#63/#64 保持 open——剩余是 M7 调参与 #6/#7 前置实现。
 
+### 到期强制交付死锁修复（#63/#64，2026-12-04）
+
+- 负责人 2026-12-04 选定「沿用 #120 封顶」口径，入册 DEC-FINANCE-002。`settle_project` 的 `forced_terminal` 更名 `cash_capped`；`advance_week` 到期周的自动结算（含已达门槛的 `completed` 与未达门槛的 `deadline`）与 `bankrupt/time_limit` 共用「现有现金 + 本次商业收入」上限：固定前置成本先封顶（超出记 `fixed_prelaunch_cost_waived`），剩余额度再收扣罚（超出记 `penalty_waived`），不产生欠款、递延或负现金；玩家主动 `deliver_work` 与 voluntary 主动关闭仍原子拒绝。
+- 回归：`scripts/economy-calibration.test.mjs` 的「登记待裁决」死锁用例改为正向断言——结算周余额归零且非负、实付+豁免=名义扣罚、项目归档移出在制、下一周按 §14.7 破产终局而非重复 `INSUFFICIENT_FUNDS`；另补一条可达门槛项目在到期周自动交付时同样封顶的用例。
+- 验证：`npm run test:v4` 375/375、`production-calibration` 10/10、`economy-calibration` 9/9；其余门禁（native/docs/content/ledger/audit）见 PR。
+- 文档：DECISION_LOG §26 新增 DEC-FINANCE-002；DATA_DICTIONARY §3.6、EVENT_TERMINAL_SETTLEMENT §5–§7、NUMERICAL_PARAMETERS_CATALOG §9.2 与证据文档 §3.3/§7 同步；三项待裁决中 ① 由 #170 修复、③ 由本批修复，②（定金类目，D-13）继续保留登记。
+- 停止线未越：#63/#64 的 M7 调参与 #59/#60 后置标定仍不在本批。
+
 ## 专项打磨、监督替补交接与 #171 收尾（issue #171，2026-12-04）
 
 - 本节是 #171「员工系统重新设计」在 M7 模拟前的最后一批，按负责人同日四条裁决落地：打磨入口＝项目级开关 + 核心自动留人；打磨收益＝按设计基线候选全做、数值一律 `[M7_TEMP]`；撤回前置＝新增指定交接命令；统筹稳态＝视为既有机制已覆盖、只把数值留给 M7。决策记 DEC-STAFF-014，工程契约记 M0 §14.22。

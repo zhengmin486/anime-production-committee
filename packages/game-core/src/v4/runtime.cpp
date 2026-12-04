@@ -4784,8 +4784,10 @@ bool advance_outsourcing(GameState& state, int week, Json& log, std::string& err
     return true;
 }
 
+// cash_capped：允许把本次结清的固定前置成本与扣罚压到可支付现金之内（超出部分记 *_waived）。
+// 适用于到期强制交付（deadline）与强制终局（bankrupt / time_limit）；主动关闭与正常交付仍原子拒绝。
 SettlementOutcome settle_project(GameState& state, Project& work, const std::string& end_reason, bool forced,
-                                  bool forced_terminal = false,
+                                  bool cash_capped = false,
                                   std::optional<int> settlement_week = std::nullopt);
 
 // 关闭公司前先在副本逐项预演结清，确保进入不可逆 closing 后仍有合法后继。
@@ -4795,9 +4797,9 @@ SettlementOutcome close_company(GameState& state, const std::string& reason) {
     for (const auto& work : state.works) {
         Project* preview_work = find_work(preview, work.id);
         // 只有强制终局（破产 / 第 520 周）允许把扣罚压到可支付现金；主动关闭仍按原口径原子拒绝。
-        const bool forced_terminal = reason == "bankrupt" || reason == "time_limit";
+        const bool cash_capped = reason == "bankrupt" || reason == "time_limit";
         const auto settlement =
-            settle_project(preview, *preview_work, "company_closed", !preview_work->deliverable(), forced_terminal);
+            settle_project(preview, *preview_work, "company_closed", !preview_work->deliverable(), cash_capped);
         if (!settlement.ok) return settlement;
     }
     for (const auto& work : state.works) fail_active_outsourcing(state, work.id);
@@ -4822,7 +4824,7 @@ SettlementOutcome close_company(GameState& state, const std::string& reason) {
 // 一次交付结算：质量聚合 → 评级 → 渠道收入 → 分账/奖励/扣罚 → 声望 → 委员会 →
 // Archive → 清理。调用方负责守卫（producing / 门槛 / 截止）与最终 validate。
 SettlementOutcome settle_project(GameState& state, Project& work, const std::string& end_reason, bool forced,
-                                  bool forced_terminal, std::optional<int> settlement_week) {
+                                  bool cash_capped, std::optional<int> settlement_week) {
     SettlementOutcome outcome;
     const int week = settlement_week.value_or(state.company.week);
     const std::string work_id = work.id;
@@ -5007,12 +5009,12 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     const std::int64_t fixed_prelaunch_cost = m4_commercial && !aborted
         ? offer.at("fixed_prelaunch_cost").get<std::int64_t>() : 0;
     std::int64_t fixed_prelaunch_cost_paid = fixed_prelaunch_cost;
-    if (forced_terminal && fixed_prelaunch_cost > 0) {
+    if (cash_capped && fixed_prelaunch_cost > 0) {
         std::int64_t company_income_before_fixed = 0;
         if (!archive_add(company_income_before_fixed, bd_revenue) ||
             !archive_add(company_income_before_fixed, reward)) {
             outcome.code = "INTERNAL_ERROR";
-            outcome.message = "终局公司收入计算溢出";
+            outcome.message = "现金封顶的公司收入计算溢出";
             return outcome;
         }
         const auto can_pay = [&](std::int64_t paid, std::int64_t& company_income) {
@@ -5080,14 +5082,13 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     // 质量违约与强制交付扣罚可以同时发生（未做完且做砸了），DEC-QUALITY-001 未规定互斥。
     penalty += quality_penalty;
     const std::int64_t company_revenue = bd_revenue + company_share + reward;
-    // #120：强制终局（破产 / 第 520 周）不能再让扣罚把现金推到负数，否则 INV-25 与
-    // §14.7「直接破产终局」互相矛盾，公司会被永久卡在无法关闭的状态。可支付额 = 现有现金 + 本次收入；
-    // 超出部分只在回执里记为 penalty_waived，不产生欠款、递延或负现金。
-    // #120 裁决 B1（2026-11-27）：上限只适用于 bankrupt / time_limit 强制终局清算；
-    // penalty_waived = 因终局可用现金不足而未能收取的部分，不是规则豁免，不改变名义扣罚金额。
-    // voluntary 主动关闭不封顶，现金不足仍原子拒绝；调用方用 forced_terminal 区分两种路径。
+    // #120 裁决 B1（2026-11-27）+ 2026-12-04 裁决（issue #63/#64）：强制结清不能把现金推到负数，
+    // 否则 INV-25 与 §14.7 互相矛盾，公司会永久卡在无法行动的一周。可支付额 = 现有现金 + 本次收入 −
+    // 已付固定前置成本；超出部分只在回执里记 penalty_waived，不产生欠款、递延或负现金。
+    // 封顶适用于到期强制交付（deadline）与 bankrupt / time_limit 强制终局；
+    // voluntary 主动关闭与正常交付不封顶，现金不足仍原子拒绝。
     std::int64_t penalty_waived = 0;
-    if (forced_terminal && penalty > 0) {
+    if (cash_capped && penalty > 0) {
         const std::int64_t payable = state.finance.balance + company_revenue - fixed_prelaunch_cost_paid;
         if (penalty > payable) {
             penalty_waived = penalty - std::max<std::int64_t>(0, payable);
@@ -5096,7 +5097,7 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     }
     const std::int64_t balance_after_settlement =
         state.finance.balance + company_revenue - contract_refund - fixed_prelaunch_cost_paid - penalty;
-    if (balance_after_settlement < 0 && !aborted && !forced_terminal) {
+    if (balance_after_settlement < 0 && !aborted && !cash_capped) {
         outcome.code = "INSUFFICIENT_FUNDS";
         outcome.message = "交付结算后现金余额将为负，已原子拒绝";
         return outcome;
@@ -7190,8 +7191,10 @@ std::string advance_week(const std::string& input) {
             Project* target = find_work(state, id);
             if (target == nullptr) continue;
             const bool complete = target->deliverable();
+            // 到期周的自动结算（含已达门槛的 completed）一律按可支付额封顶，避免无路可走的死锁；
+            // 玩家主动 deliver_work 仍按正常交付口径原子拒绝（DEC-FINANCE-002）。
             const auto settled =
-                settle_project(state, *target, complete ? "completed" : "deadline", !complete, false, week + 1);
+                settle_project(state, *target, complete ? "completed" : "deadline", !complete, true, week + 1);
             if (!settled.ok) return fail_stage(6, settled.code, settled.message);
             settlements.push_back(settled.report);
         }
@@ -8709,13 +8712,13 @@ std::string finalize_delivery(const std::string& input) {
         // 关闭路径的“强制”与否只看门槛是否达成：已完成的作品仍按正常交付计价，
         // 只有未达门槛才吃强制交付的商业折扣与扣罚。
         const bool forced = !work->deliverable();
-        // #120：破产 / 第 520 周这类强制终局才允许扣罚按可支付现金封顶；
+        // #120 + DEC-FINANCE-002：破产 / 第 520 周这类强制终局允许扣罚按可支付现金封顶；
         // 主动关闭（voluntary）保持原口径，仍以“无法非负结清即原子拒绝”防止用关闭逃避扣罚。
-        const bool forced_terminal =
+        const bool cash_capped =
             reason == "company_closed" &&
             (state.company.end_reason == "bankrupt" || state.company.end_reason == "time_limit");
 
-        const auto outcome = settle_project(state, *work, reason, forced, forced_terminal);
+        const auto outcome = settle_project(state, *work, reason, forced, cash_capped);
         if (!outcome.ok) return encode(error_body(outcome.code, outcome.message));
 
         if (state.works.empty()) state.company.status = "ended";
