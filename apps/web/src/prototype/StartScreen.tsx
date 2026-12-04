@@ -27,6 +27,7 @@ export function StartScreen({ busy, save, error, onStart, onLoad }: {
         </div>
         <p id="start-load-note" className="proto-footnote">{save ? fmt(shell.start.saveNote, { week: save.week }) : shell.start.noSaveNote}</p>
         {error && <p className="disabled-reason" role="alert">{rejectReason(error)}</p>}
+        {error && <button className="button secondary" onClick={() => window.location.reload()}>{shell.boot.reload}</button>}
       </section>
       <footer className="proto-start-foot">
         <span>{shell.start.foot}</span>

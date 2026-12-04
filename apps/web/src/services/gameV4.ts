@@ -1,5 +1,6 @@
 import { isV4State, isV4WeekResponse, V4_METHODS } from '../prototype/v4Types'
 import { isV4CommercialRecords, isV4WeekPreview } from '../types/gameV4'
+import { describeLoadError, loadWithRetry } from './loadRetry'
 import type { V4GameState, V4Method, V4StateResponse, V4VendorReceipt, V4WeekResponse, V4WorkActionResponse } from '../prototype/v4Types'
 import type { V4CommercialRecords, V4WeekPreview } from '../types/gameV4'
 import type { V4GameState as V4TypedGameState } from '../types/gameV4State'
@@ -22,23 +23,22 @@ export class GameV4Error extends Error {
 
 let modulePromise: Promise<V4Module> | undefined
 
+async function loadGameV4Module(): Promise<V4Module> {
+  const url = new URL(`${import.meta.env.BASE_URL}wasm/v4.mjs`, window.location.href)
+  const { default: createGameCoreV4 } = await import(/* @vite-ignore */ url.href)
+  const module: V4Module = await createGameCoreV4({ locateFile: (file: string) => new URL(file, url).href })
+  for (const method of [...V4_METHODS, 'hash_state', 'commercial_records', 'validate_state'] as const) {
+    if (typeof module?.[method] !== 'function') throw new Error(`缺少 ${method} 导出`)
+  }
+  return module
+}
+
 export function loadGameV4(): Promise<V4Module> {
   if (!modulePromise) {
-    modulePromise = (async () => {
-      try {
-        const url = new URL(`${import.meta.env.BASE_URL}wasm/v4.mjs`, window.location.href)
-        const { default: createGameCoreV4 } = await import(/* @vite-ignore */ url.href)
-        const module: V4Module = await createGameCoreV4({ locateFile: (file: string) => new URL(file, url).href })
-        for (const method of [...V4_METHODS, 'hash_state', 'commercial_records', 'validate_state'] as const) {
-          if (typeof module?.[method] !== 'function') throw new Error(`缺少 ${method} 导出`)
-        }
-        return module
-      } catch (cause) {
-        throw new GameV4Error('LOAD_FAILED', 'v4 规则核心加载失败，请确认 WASM 已编译并可访问。', { cause })
-      }
-    })().catch((error: unknown) => {
+    /* 暂态下载失败自动重试；确定性失败（版本过低、导出缺失）不重试，直接给出原因。 */
+    modulePromise = loadWithRetry(() => loadGameV4Module()).catch((error: unknown) => {
       modulePromise = undefined
-      throw error
+      throw new GameV4Error('LOAD_FAILED', describeLoadError(error), { cause: error })
     })
   }
   return modulePromise

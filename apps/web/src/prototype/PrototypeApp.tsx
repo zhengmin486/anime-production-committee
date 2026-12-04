@@ -90,7 +90,7 @@ function cardTitle(card: Card): string {
 }
 
 function PanelLikeStatus({ busy, error }: { busy: boolean; error: string | null }) {
-  return <><p className="eyebrow">{shell.boot.kicker}</p><h1>{busy ? shell.boot.loading : shell.boot.failed}</h1>{error && <p className="disabled-reason" role="alert">{rejectReason(error)}</p>}<p>{shell.boot.howto}</p></>
+  return <><p className="eyebrow">{shell.boot.kicker}</p><h1>{busy ? shell.boot.loading : shell.boot.failed}</h1>{error && <p className="disabled-reason" role="alert">{rejectReason(error)}</p>}<p>{shell.boot.howto}</p>{error && <button className="button secondary" onClick={() => window.location.reload()}>{shell.boot.reload}</button>}</>
 }
 
 export default function PrototypeApp() {
