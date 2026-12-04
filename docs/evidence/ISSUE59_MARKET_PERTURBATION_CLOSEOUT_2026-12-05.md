@@ -24,7 +24,8 @@ superseded_by: []
 
 - `node --test scripts/market.test.mjs`：32/32（新增用例逐 seed/week/index 对 `k=11` 的 ±5% 公式与钳制做断言）。
 - `npm run test:native`：162/162；高规格用例把原硬编码的不可外包点数改为 ±5% 区间断言（基准 2299 为中心）。
-- `npm run check:docs`：通过（139 篇）。
+- `node scripts/check-market-cases.mjs`：35/35；MC-23、MC-28–34 的期望值按微扰后的产能回退与不可外包点数更新（8 处最小改动），不是放宽断言。
+- `npm run check:docs`：通过（138 篇）。
 - `test:v4` 的真实 WASM 对拍由 CI 覆盖；本机无 Emscripten 不宣称本地通过。
 
 ## 3. 本议题其余登记项（不扩大本轮实现）
