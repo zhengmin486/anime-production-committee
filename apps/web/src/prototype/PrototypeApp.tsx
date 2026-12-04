@@ -1,241 +1,239 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Bell, Building2, CalendarDays, Clapperboard, Coins, FileCheck2, FolderKanban, Handshake, Megaphone, Monitor, Trophy, UsersRound, X } from 'lucide-react'
+import type { CSSProperties } from 'react'
 import { AssetScene } from './AssetScenes'
-import type { MainScene, SceneAction } from './AssetScenes'
+import type { MainScene } from './AssetScenes'
 import { CompanyOverview } from './CompanyOverview'
 import type { CompanyFocus, CompanySelection } from './CompanyOverview'
 import { FinanceArchive } from './FinanceArchive'
-import { MarketArchive, MarketOffers, MarketPerformance, ReleaseStatus } from './MarketBusiness'
-import { episodeStageShortNames, EPISODE_STAGES, heatNames, scaleNames, weekStateNames } from './model'
-import type { Project, PrototypeData, WeeklyReceipt } from './model'
-import { Bar, yuan } from './bits'
-import { WeeklyOperations, WeeklyReceiptPreview } from './WeeklyOperations'
+import { MarketArchive, MarketOffers, ReleaseStatus } from './MarketBusiness'
+import { PartnersView } from './PartnersView'
+import { OfferDetail, WorkRecordDetail } from './DetailCards'
+import { MenuSettings } from './MenuSettings'
+import { useCountUp, useWeekShow } from './effects'
+import { DeltaFloat, WeekShowSkipLayer, WeekSlate } from './WeekShow'
+import { WeekSpendPreview } from './WeekSpendPreview'
+import { playCash, playSlate, readSoundEnabled, soundVolume, writeSoundEnabled } from './sound'
+import { amount, fmt, rejectReason, scenes, shell, ui } from '../copy'
+import type { EventCard } from './model'
+import { Ticker } from './bits'
+import { PixelIcon } from './PixelIcons'
+import type { PixelIconName } from './PixelIcons'
+import { WeeklyOperations } from './WeeklyOperations'
 import type { WeekFocus } from './WeeklyOperations'
 import { WorkDetail } from './WorkDetail'
 import type { WorkFocus } from './WorkDetail'
+import { StaffProfile } from './StaffProfile'
+import { StartScreen } from './StartScreen'
+import { Assistant } from './Assistant'
+import type { AssistantAction } from './Assistant'
+import { AssistantPage } from './AssistantPage'
+import { readStudioName, writeStudioName } from './studioName'
 import { useV4Game } from './useV4Game'
+import { advanceWeekV4, resolveEventV4, startWorkV4, viewEventV4 } from '../services/gameV4'
+import { EventDialog } from './EventDialog'
 import './prototype.css'
 
-const sceneOrder: MainScene[] = ['office', 'studio', 'meeting', 'market']
-const sceneMeta: Record<MainScene, { title: string; english: string; description: string; icon: typeof Building2 }> = {
-  office: { title: '办公室', english: 'COMPANY', description: '观察公司状态、人员归属与设施。', icon: Building2 },
-  studio: { title: '制作现场', english: 'PRODUCTION', description: '从作品到单集，再到每集的六个制作阶段。', icon: Clapperboard },
-  meeting: { title: '会议室', english: 'DECISION', description: '把有分量的企划、合作与突发事项集中决策。', icon: UsersRound },
-  market: { title: '发行与市场', english: 'MARKET', description: '在同一场景承接企划、查看作品发行，并复盘市场业绩。', icon: Megaphone },
+/* ---- Navigation model (plan §3/§9.3) ---------------------------------------
+   Each stack entry is one card: a level-2 workspace or a level-3 detail.
+   - Level-2 view tabs do not push; they only change the top view.
+   - Back/Esc: level-3 -> level-2 (scroll kept), level-2 -> main screen.
+   - Cross-branch jumps record their source as the back target.
+--------------------------------------------------------------------------- */
+type Workspace = 'company' | 'work' | 'week' | 'business'
+const workspaceOrder: Workspace[] = ['company', 'work', 'week', 'business']
+const workspaceIcons: Record<Workspace, PixelIconName> = {
+  company: 'company', work: 'work', week: 'week', business: 'business',
+}
+const workspaceLabels: Record<Workspace, string> = {
+  company: shell.workspace.company, work: shell.workspace.work,
+  week: shell.workspace.week, business: shell.workspace.business,
+}
+type View = CompanyFocus | WorkFocus | WeekFocus | 'archive' | 'finance' | 'release' | 'market' | 'partners'
+type Detail =
+  | { detail: 'staff'; staffId: string; from: 'scene' | 'roster' }
+  | { detail: 'offer'; offerId: string; fromView: View }
+  | { detail: 'workRecord'; workId: string; fromView: View }
+type Card = { kind: 'workspace'; panel: Workspace; view: View } | ({ kind: 'detail' } & Detail)
+
+const defaultView = (panel: Workspace): View => panel === 'company' ? 'people' : panel === 'work' ? 'overview' : panel === 'week' ? 'receipt' : 'market'
+
+function viewsOf(panel: Workspace): Array<{ key: View; label: string }> {
+  if (panel === 'company') return [
+    { key: 'people', label: shell.workspace.views.people },
+    { key: 'facilities', label: shell.workspace.views.facilities },
+  ]
+  if (panel === 'work') return [
+    { key: 'overview', label: shell.workspace.views.producing },
+    { key: 'pipeline', label: shell.workspace.views.pipeline },
+    { key: 'common', label: shell.workspace.views.common },
+    { key: 'episodes', label: shell.workspace.views.episodes },
+    { key: 'archive', label: shell.workspace.views.archive },
+  ]
+  if (panel === 'week') return [
+    { key: 'receipt', label: shell.workspace.views.receipt },
+    { key: 'finance', label: shell.workspace.views.finance },
+  ]
+  return [
+    { key: 'market', label: shell.workspace.views.market },
+    { key: 'release', label: shell.workspace.views.release },
+    { key: 'partners', label: shell.workspace.views.partners },
+  ]
 }
 
-type PanelName = 'company' | 'work' | 'week' | 'finance' | 'market' | 'release' | 'archive' | 'performance'
-const panelNames: Record<PanelName, string> = {
-  company: '公司详情', work: '作品详情', week: '每周经营', finance: '财务与历史',
-  market: '市场企划', release: '作品发行', archive: '作品 Archive', performance: '业绩与历史',
-}
-
-type SceneActionOption = {
-  action: SceneAction
-  label: string
-  description: string
-  icon: typeof Building2
-  primary?: boolean
-  focus?: CompanyFocus | WorkFocus | WeekFocus
-  offerId?: string
-}
-
-const sceneActions: Record<MainScene, SceneActionOption[]> = {
-  office: [
-    { action: 'company', label: '查看员工与设施', description: '人员归属、设施状态与公司账目', icon: UsersRound, primary: true, focus: 'people' },
-    { action: 'company', label: '查看公司信息', description: '现金承诺、声望与项目组合', icon: Building2, focus: 'company' },
-    { action: 'company', label: '查看办公室设施', description: '可用、占用、维修与锁定状态', icon: FileCheck2, focus: 'facilities' },
-    { action: 'work', label: '打开在制作品', description: '公共制作、单集与六阶段进度', icon: FolderKanban, focus: 'overview' },
-    { action: 'finance', label: '查看公司现金', description: '现金流水与项目归因', icon: Coins },
-    { action: 'week', label: '打开周经营', description: '周次快照、事件与经营状态', icon: CalendarDays, focus: 'receipt' },
-  ],
-  studio: [
-    { action: 'work', label: '查看当前单集', description: '聚焦所选单集的六阶段制作进度', icon: Clapperboard, primary: true, focus: 'pipeline' },
-    { action: 'work', label: '查看公共制作', description: '角色设定与作品公共制作工作项', icon: FileCheck2, focus: 'common' },
-    { action: 'work', label: '查看单集列表', description: '比较各集进度并切换单集', icon: FolderKanban, focus: 'episodes' },
-    { action: 'work', label: '打开作品详情', description: '完整作品、资源与交付状态', icon: FolderKanban, focus: 'overview' },
-    { action: 'week', label: '打开周经营', description: '从制作现场进入周经营', icon: CalendarDays, focus: 'receipt' },
-  ],
-  meeting: [
-    { action: 'week', label: '处理待决议题', description: '查看核心事件并选择合法选项', icon: CalendarDays, primary: true, focus: 'decisions' },
-    { action: 'week', label: '查看决策文件', description: '查看事件代价、可能收益与风险', icon: FileCheck2, focus: 'event' },
-    { action: 'week', label: '打开周经营', description: '查看周报、回滚与关闭快照', icon: FolderKanban, focus: 'receipt' },
-  ],
-  market: [
-    { action: 'market', label: '企划承接', description: '查看预算、周期与承接条件', icon: Handshake, primary: true },
-    { action: 'release', label: '作品发行', description: '在制作品与已发行作品反馈', icon: Monitor, primary: true },
-    { action: 'market', label: '查看业务公告板', description: '新企划、委托与合作机会', icon: Bell },
-    { action: 'archive', label: '查看公司作品墙', description: '已交付作品与商业表现', icon: Clapperboard },
-    { action: 'performance', label: '查看业绩看板', description: '收入、声望与历史成绩', icon: Trophy },
-    { action: 'week', label: '打开周经营', description: '查看当前经营周与事件', icon: CalendarDays, focus: 'receipt' },
-  ],
-}
-
-function CashCard({ data, label = '公司现金' }: { data: PrototypeData; label?: string }) {
-  return <div className="scene-cash-card">
-    <span>{label}</span>
-    <strong>{yuan(data.company.cash)}</strong>
-    <small>唯一现金池 · {data.company.runwayWeeks === null ? '预检由核心判定' : `可支撑 ${data.company.runwayWeeks} 周`}</small>
-  </div>
-}
-
-function ProjectRow({ project, active, onClick }: { project: Project; active: boolean; onClick: () => void }) {
-  return <button className={`scene-project-row${active ? ' is-active' : ''}`} onClick={onClick} aria-pressed={active}>
-    <span className="project-row-top"><strong>{project.title}</strong><small>{scaleNames[project.scale]}</small></span>
-    <span className="project-row-meta"><span>{project.episodeCount} 集 · 整部交付</span><b>{project.completion}%</b></span>
-    <Bar value={project.completion} tone="neutral" />
-  </button>
-}
-
-function SceneSidebar({ scene, data, project, episodeIndex, receipt, onSelectProject, onSelectEpisode, onAction }: {
-  scene: MainScene
-  data: PrototypeData
-  project?: Project
-  episodeIndex?: number
-  receipt: WeeklyReceipt
-  onSelectProject: (id: string) => void
-  onSelectEpisode: (index: number) => void
-  onAction: (option: SceneActionOption) => void
-}) {
-  const actions = sceneActions[scene]
-  return <aside className="scene-sidebar" role="region" aria-label={`${sceneMeta[scene].title}信息`}>
-    <div className="scene-side-heading"><p className="eyebrow">{sceneMeta[scene].english} / SCENE ACTIONS</p><h2>{sceneMeta[scene].title}交互</h2><p>当前场景的全部操作集中在这里；右侧画面保持纯净展示。</p></div>
-    <section className="scene-action-panel" aria-label="场景交互选项">
-      <div className="scene-section-title"><h3>场景交互</h3><span>{actions.length} 项操作</span></div>
-      <div className="scene-action-list">{actions.map((item) => {
-        const Icon = item.icon
-        return <button key={item.label} className={`scene-action-button${item.primary ? ' is-primary' : ''}`} onClick={() => onAction(item)}>
-          <span className="scene-action-icon"><Icon size={17} aria-hidden="true" /></span>
-          <span className="scene-action-copy"><strong>{item.label}</strong><small>{item.description}</small></span>
-          <ArrowUpRight size={15} aria-hidden="true" />
-        </button>
-      })}</div>
-    </section>
-
-    {scene === 'office' && <>
-      <CashCard data={data} />
-      <dl className="scene-quick-stats">
-        <div><dt>公司声望</dt><dd>{data.company.reputation}</dd></div>
-        <div><dt>核心 / 临时</dt><dd>{data.staff.filter((person) => person.employment === 'core').length} / {data.staff.filter((person) => person.employment === 'temporary').length}</dd></div>
-        <div><dt>在制作品</dt><dd>{data.projects.length} 部</dd></div>
-      </dl>
-      <div className="scene-side-section"><div className="scene-section-title"><h3>在制作品</h3><span>快捷进入</span></div>
-        <div className="scene-project-list">{data.projects.length === 0 && <p className="proto-inline-note">尚无在制作品，请前往发行与市场承接企划。</p>}{data.projects.map((item) => <ProjectRow key={item.id} project={item} active={item.id === project?.id} onClick={() => { onSelectProject(item.id); onAction({ action: 'work', label: '', description: '', icon: FolderKanban, focus: 'overview' }) }} />)}</div>
-      </div>
-    </>}
-
-    {scene === 'studio' && (project && episodeIndex !== undefined ? (() => {
-      const focusEpisode = project.episodes.find((episode) => episode.index === episodeIndex) ?? project.episodes[0]
-      return <>
-        <div className="scene-project-switch" role="group" aria-label="作品切换">{data.projects.map((item) => <button key={item.id} className={item.id === project.id ? 'is-active' : ''} aria-pressed={item.id === project.id} onClick={() => onSelectProject(item.id)}>{item.title}</button>)}</div>
-        <div className="scene-focus-project"><span>{scaleNames[project.scale]} · {project.mode === 'committee' ? '制作委员会' : '承制'}</span><h3>{project.title}</h3><div><strong>{project.completion}%</strong><small>{project.episodeCount} 集 · 整部交付</small></div><Bar value={project.completion} tone="neutral" /></div>
-        <div className="scene-side-section"><div className="scene-section-title"><h3>第 {focusEpisode.index} 集《{focusEpisode.title}》</h3><span>六阶段</span></div>
-          <div className="scene-stage-grid" aria-label="当前单集六阶段">{EPISODE_STAGES.map((stage) => {
-            const work = focusEpisode.stages[stage]
-            return <div key={stage}><span>{episodeStageShortNames[stage]}</span><strong>{work.percent}%</strong><i><b style={{ width: `${work.percent}%` }} /></i></div>
-          })}</div>
-          <div className="episode-quick-switch" role="group" aria-label="快捷单集切换">{project.episodes.map((episode) => <button key={episode.index} className={episode.index === focusEpisode.index ? 'is-active' : ''} aria-pressed={episode.index === focusEpisode.index} onClick={() => onSelectEpisode(episode.index)}>EP {String(episode.index).padStart(2, '0')}</button>)}</div>
-        </div>
-        <div className="scene-common-work"><div><span>公共制作</span><strong>{project.commonWork.done} / {project.commonWork.total} 点</strong></div><Bar value={project.commonWork.percent} tone="neutral" /></div>
-      </>
-    })() : <div className="scene-side-section"><p className="proto-inline-note">尚无在制作品。请前往发行与市场明确承接企划。</p><button className="button primary" onClick={() => onAction(sceneActions.market[0])}>前往企划承接</button></div>)}
-
-    {scene === 'meeting' && <>
-      <div className={`meeting-agenda-card${receipt.event ? ' is-active' : ''}`}><span className="agenda-state">{receipt.event ? `待处理 · ${receipt.event.deadlineWeek === null ? '无期限' : `第 ${receipt.event.deadlineWeek} 周前`}` : '本期无待决议题'}</span><h3>{receipt.event?.title ?? '桌案已准备好'}</h3><p>{receipt.event?.description ?? '有待处理事件时，议题会出现在这里并可直接进入处理。'}</p><button className="button secondary" onClick={() => onAction(sceneActions.meeting[receipt.event ? 1 : 2])}>{receipt.event ? '查看决策文件' : '查看本周回执'}</button></div>
-      <div className="scene-side-section"><div className="scene-section-title"><h3>会议结构</h3><span>只读预览</span></div>
-        <ul className="meeting-structure"><li><span>01</span><div><strong>待决议题</strong><small>来自事件卡与合法选项</small></div></li><li><span>02</span><div><strong>参会方</strong><small>产业关系尚未开放</small></div></li><li><span>03</span><div><strong>决策文件</strong><small>确定代价、可能收益与风险</small></div></li></ul>
-      </div>
-      <p className="scene-boundary-note">待处理事件由 v4 核心按项目维护。未查看会阻塞推进；查看后未处理仍会继续计时。</p>
-    </>}
-
-    {scene === 'market' && <>
-      <CashCard data={data} label="结算后公司现金" />
-      <div className="scene-side-section"><div className="scene-section-title"><h3>市场企划</h3><span>{data.marketOffers.length} 个机会</span></div>
-        <div className="market-offer-list">{data.marketOffers.slice(0, 3).map((offer) => <button key={offer.id} onClick={() => onAction({ action: 'market', label: '', description: '', icon: Bell, offerId: offer.id })}><span><strong>{offer.title}</strong><small>{scaleNames[offer.scale]} · 热度{heatNames[offer.heat]}</small></span><b>{yuan(offer.budget)}</b></button>)}</div>
-      </div>
-      <dl className="scene-quick-stats market-stats"><div><dt>已交付履历</dt><dd>{data.history.length} 部</dd></div><div><dt>在制作品</dt><dd>{data.projects.length} 部</dd></div><div><dt>合作关系</dt><dd>{data.relationships.length} 组</dd></div></dl>
-    </>}
-  </aside>
+function cardTitle(card: Card): string {
+  if (card.kind === 'detail') {
+    if ('staffId' in card) return shell.nav.detailTitles.staff
+    if ('offerId' in card) return shell.nav.detailTitles.offer
+    return shell.nav.detailTitles.workRecord
+  }
+  return workspaceLabels[card.panel]
 }
 
 function PanelLikeStatus({ busy, error }: { busy: boolean; error: string | null }) {
-  return <><p className="eyebrow">ANIME PRODUCTION COMMITTEE / V4 CORE</p><h1>{busy ? '正在载入规则核心…' : '规则核心未能启动'}</h1>{error && <p className="disabled-reason" role="alert">{error}</p>}<p>确认 WASM 构建产物已生成并可通过本地服务器访问；核心失败时不会使用 Mock 状态替代。</p></>
+  return <><p className="eyebrow">{shell.boot.kicker}</p><h1>{busy ? shell.boot.loading : shell.boot.failed}</h1>{error && <p className="disabled-reason" role="alert">{rejectReason(error)}</p>}<p>{shell.boot.howto}</p></>
 }
 
 export default function PrototypeApp() {
-  const { state, data, busy, error, notice, saveConflict, rulesWarning, execute, save, load, clearError, dismissNotice, cancelSaveConflict } = useV4Game()
-  const [scene, setScene] = useState<MainScene>('office')
-  const [panel, setPanel] = useState<PanelName | null>(null)
+  const { state, data, busy, error, notice, saveInfo, preview, execute, save, load, clearError, dismissNotice } = useV4Game()
+  const [stack, setStack] = useState<Card[]>([])
+  const [menuOpen, setMenuOpen] = useState(false)
   const [sceneProjectIds, setSceneProjectIds] = useState<Record<MainScene, string>>({ office: '', studio: '', meeting: '', market: '' })
   const [sceneEpisodes, setSceneEpisodes] = useState<Record<MainScene, number>>({ office: 1, studio: 1, meeting: 1, market: 1 })
   const [companySelection, setCompanySelection] = useState<CompanySelection>(null)
-  const [companyFocus, setCompanyFocus] = useState<CompanyFocus>('people')
-  const [workFocus, setWorkFocus] = useState<WorkFocus>('overview')
-  const [weekFocus, setWeekFocus] = useState<WeekFocus>('receipt')
   const [receiptWeek, setReceiptWeek] = useState(0)
   const [selectedOfferId, setSelectedOfferId] = useState('')
-  const [transactionExpanded, setTransactionExpanded] = useState(false)
-  const [confirmLoad, setConfirmLoad] = useState(false)
+  const [dismissedEvents, setDismissedEvents] = useState<string[]>([])
+  const [activeEventId, setActiveEventId] = useState('')
+  const [assistantOpen, setAssistantOpen] = useState(false)
+  const [timeOpen, setTimeOpen] = useState(false)
+  const show = useWeekShow()
+  const [weekDiff, setWeekDiff] = useState({ cash: 0, reputation: 0, run: 0 })
+  const [slate, setSlate] = useState({ from: 1, to: 1 })
+  const [soundOn, setSoundOn] = useState(readSoundEnabled)
+  const [studioName, setStudioName] = useState<string | null>(readStudioName)
+  const [portraitHint, setPortraitHint] = useState(false)
+  /* 标题页：游戏只从「开始经营」进入；在此之前不渲染办公室与 HUD。 */
+  const [begun, setBegun] = useState(false)
   const drawerRef = useRef<HTMLElement>(null)
+  const portraitRef = useRef<HTMLElement>(null)
   const lastTriggerRef = useRef<HTMLElement | null>(null)
-  const project = data?.projects.find((item) => item.id === sceneProjectIds[scene]) ?? data?.projects[0]
-  const episodeIndex = project ? (project.episodes.some((episode) => episode.index === sceneEpisodes[scene]) ? sceneEpisodes[scene] : (project.episodes.find((episode) => episode.isFocus) ?? project.episodes[0]).index) : undefined
+  const scrollMemo = useRef<Record<string, number>>({})
+
+  /* 竖屏提示层：只建议不强制；关过一次后本次会话不再出现。 */
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia('(orientation: portrait) and (max-width: 900px)')
+    const sync = () => {
+      let dismissed = false
+      try { dismissed = sessionStorage.getItem('apc-orientation-hint') === '1' } catch { dismissed = false }
+      setPortraitHint(query.matches && !dismissed)
+    }
+    sync()
+    query.addEventListener?.('change', sync)
+    return () => query.removeEventListener?.('change', sync)
+  }, [])
+  const dismissPortrait = () => {
+    try { sessionStorage.setItem('apc-orientation-hint', '1') } catch { /* ignore */ }
+    setPortraitHint(false)
+  }
+
+  const top = stack.at(-1)
+  const panel: Workspace | null = top ? (top.kind === 'workspace' ? top.panel : baseWorkspace(top)) : null
+  const scrollKey = top ? (top.kind === 'workspace' ? `${top.panel}:${top.view}` : `detail:${top.kind}:${'staffId' in top ? top.staffId : 'offerId' in top ? top.offerId : top.workId}`) : ''
+
+  const rollDuration = show.reduceMotion ? 0 : show.active ? 450 : 380
+  const cashShown = useCountUp(data?.company.cash ?? 0, rollDuration, 300, show.skipToken)
+  const repShown = useCountUp(data?.company.reputation ?? 0, rollDuration, 300, show.skipToken)
+  const project = data?.projects.find((item) => item.id === sceneProjectIds.office) ?? data?.projects[0]
+  const episodeIndex = project ? (project.episodes.some((episode) => episode.index === sceneEpisodes.office) ? sceneEpisodes.office : (project.episodes.find((episode) => episode.isFocus) ?? project.episodes[0]).index) : undefined
   const receipt = data?.receipts.find((item) => item.week === receiptWeek) ?? data?.receipts.at(-1)
   const currentEvent = data?.pendingEvents[0]
   const currentReceipt = data?.receipts.find((item) => item.week === data.company.week) ?? data?.receipts.at(-1)
+  const unhandledCount = data?.pendingEvents.filter((item) => item.viewed).length ?? 0
 
-  const selectScene = (next: MainScene) => { setScene(next); setPanel(null) }
   const selectProject = (id: string) => {
     const next = data?.projects.find((item) => item.id === id)
     if (!next) return
-    setSceneProjectIds((current) => ({ ...current, [scene]: next.id }))
-    setSceneEpisodes((current) => ({ ...current, [scene]: (next.episodes.find((episode) => episode.isFocus) ?? next.episodes[0]).index }))
+    setSceneProjectIds((current) => ({ ...current, office: next.id }))
+    setSceneEpisodes((current) => ({ ...current, office: (next.episodes.find((episode) => episode.isFocus) ?? next.episodes[0]).index }))
   }
-  const selectEpisode = (index: number) => setSceneEpisodes((current) => ({ ...current, [scene]: index }))
-  const openProject = (id: string) => {
-    selectProject(id)
-    setWorkFocus('overview')
-    if (data?.projects.some((item) => item.id === id)) setPanel('work')
-    else { setScene('market'); setPanel('market') }
+
+  /* Open workspace (plan §9.3.1): same panel only switches the view.
+     mode='navigate' resets to a single card (bottom nav / corners / number keys);
+     mode='jump' keeps the source on the stack so Back returns to that card. */
+  const openWorkspace = (next: Workspace, nextView?: View, mode: 'navigate' | 'jump' = 'navigate') => {
+    setAssistantOpen(false)
+    setMenuOpen(false)
+    const view = nextView ?? defaultView(next)
+    const current = stack.at(-1)
+    if (current?.kind === 'workspace' && current.panel === next) {
+      setStack((cards) => cards.map((card, index) => index === cards.length - 1 && card.kind === 'workspace' ? { ...card, view } : card))
+    } else if (mode === 'jump') {
+      setStack((cards) => [...cards.filter((card) => card.kind === 'workspace' && card.panel === next ? false : true), { kind: 'workspace', panel: next, view }])
+    } else {
+      setStack([{ kind: 'workspace', panel: next, view }])
+    }
   }
-  const openWeek = (focus: WeekFocus = 'receipt') => { setWeekFocus(focus); setPanel('week') }
-  const handleAction = (option: SceneActionOption) => {
-    if (option.offerId) setSelectedOfferId(option.offerId)
-    if (option.action === 'company') setCompanyFocus((option.focus as CompanyFocus | undefined) ?? 'people')
-    if (option.action === 'work' && !project) { setScene('market'); setPanel('market'); return }
-    if (option.action === 'work') setWorkFocus((option.focus as WorkFocus | undefined) ?? 'overview')
-    if (option.action === 'week') setWeekFocus((option.focus as WeekFocus | undefined) ?? 'receipt')
-    setPanel(option.action)
+  const openProject = (id: string, view: View = 'overview', mode: 'navigate' | 'jump' = 'navigate') => { selectProject(id); openWorkspace('work', view, mode) }
+  const openWeek = (focus: WeekFocus = 'receipt') => openWorkspace('week', focus)
+  const openBusiness = (nextView: View = 'market', offerId?: string) => {
+    if (offerId) setSelectedOfferId(offerId)
+    openWorkspace('business', nextView)
   }
+  /* 压一张 3 级详情卡。 */
+  const pushDetail = (detail: Detail) => setStack((cards) => [...cards, { kind: 'detail', ...detail }] as Card[])
+  const openOfferDetail = (offerId: string, fromView: View = 'market') => pushDetail({ detail: 'offer', offerId, fromView })
+  const openWorkRecord = (workId: string, fromView: View = 'archive') => pushDetail({ detail: 'workRecord', workId, fromView })
+  const openProfile = (staffId: string, from: 'scene' | 'roster' = 'roster') => pushDetail({ detail: 'staff', staffId, from })
+
+  /* 返回：一步（方案 §9.3）。3 级 → 2 级并恢复来源视图；2 级 → 主屏。 */
+  const back = () => setStack((cards) => {
+    const current = cards.at(-1)
+    if (!current) return cards
+    const rest = cards.slice(0, -1)
+    if (current.kind === 'detail' && 'fromView' in current) {
+      let lastWorkspace = -1
+      for (let i = rest.length - 1; i >= 0; i -= 1) {
+        if (rest[i].kind === 'workspace') { lastWorkspace = i; break }
+      }
+      if (lastWorkspace >= 0) {
+        return rest.map((card, index) => index === lastWorkspace && card.kind === 'workspace' ? { ...card, view: current.fromView } : card)
+      }
+    }
+    return rest
+  })
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (panel !== null || event.altKey || event.ctrlKey || event.metaKey) return
+      if (stack.length > 0 || menuOpen || assistantOpen || event.altKey || event.ctrlKey || event.metaKey) return
       const target = event.target
       if (target instanceof HTMLElement && target.closest('input, select, textarea, [contenteditable="true"]')) return
       const index = Number(event.key) - 1
-      if (index >= 0 && index < sceneOrder.length) { event.preventDefault(); setScene(sceneOrder[index]); setPanel(null) }
+      if (index >= 0 && index < workspaceOrder.length) { event.preventDefault(); openWorkspace(workspaceOrder[index]) }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [panel])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stack.length, menuOpen, assistantOpen])
 
+  /* 卡片层焦点陷阱 + Esc。Esc 只退一步（方案 §9.3）。关闭时恢复滚动位置。 */
   useEffect(() => {
-    if (data) setReceiptWeek(data.company.week)
-  }, [data?.company.week])
-
-  useEffect(() => {
-    if (panel === 'work' && !project) setPanel(null)
-  }, [panel, project])
-
-  useEffect(() => {
-    if (panel === null) return
+    if (stack.length === 0 && !menuOpen && !assistantOpen && !portraitHint) return
+    if (drawerRef.current && scrollKey) drawerRef.current.scrollTop = scrollMemo.current[scrollKey] ?? 0
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); setPanel(null); return }
-      if (event.key !== 'Tab' || drawerRef.current === null) return
-      const focusable = [...drawerRef.current.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')].filter((element) => element.getClientRects().length > 0)
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        if (portraitHint) dismissPortrait()
+        else if (menuOpen) setMenuOpen(false)
+        else if (assistantOpen) setAssistantOpen(false)
+        else back()
+        return
+      }
+      const activeDrawer = portraitHint ? portraitRef.current : drawerRef.current
+      if (event.key !== 'Tab' || activeDrawer === null) return
+      const focusable = [...activeDrawer.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')].filter((element) => element.getClientRects().length > 0)
       if (focusable.length === 0) return
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
@@ -246,75 +244,268 @@ export default function PrototypeApp() {
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = previousOverflow
+      if (drawerRef.current && scrollKey) scrollMemo.current[scrollKey] = drawerRef.current.scrollTop
       lastTriggerRef.current?.focus()
     }
-  }, [panel])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stack.length, menuOpen, assistantOpen, portraitHint, scrollKey])
 
+  /* 记住触发展开卡片前的按钮，关闭后把焦点还回去。 */
+  useEffect(() => {
+    const capture = (event: MouseEvent) => {
+      if (stack.length === 0 && !menuOpen && !assistantOpen && event.target instanceof Element) {
+        const trigger = event.target.closest<HTMLElement>('button')
+        if (trigger) lastTriggerRef.current = trigger
+      }
+    }
+    document.addEventListener('click', capture, true)
+    return () => document.removeEventListener('click', capture, true)
+  }, [stack.length, menuOpen, assistantOpen])
+
+  /* 读档是整局替换：导航栈、选中项、当周回执和飘字全部归零，免得指向上一个局的 id。 */
+  const resetRunView = () => {
+    setStack([])
+    setMenuOpen(false)
+    setAssistantOpen(false)
+    setSelectedOfferId('')
+    setCompanySelection(null)
+    setDismissedEvents([])
+    setActiveEventId('')
+    setSceneProjectIds({ office: '', studio: '', meeting: '', market: '' })
+    setSceneEpisodes({ office: 1, studio: 1, meeting: 1, market: 1 })
+    setReceiptWeek(0)
+    setWeekDiff({ cash: 0, reputation: 0, run: 0 })
+  }
+  const startFromSave = async () => {
+    const outcome = await load()
+    if (outcome === 'loaded') { resetRunView(); setBegun(true) }
+  }
+  const loadFromMenu = async () => {
+    const outcome = await load()
+    if (outcome === 'loaded') resetRunView()
+    return outcome
+  }
+
+  if (!begun) return <StartScreen busy={busy} save={saveInfo} error={error} onStart={() => setBegun(true)} onLoad={() => void startFromSave()} />
   if (!data || !state || !receipt || !currentReceipt) return <div className="proto-root"><main className="prototype-main"><section className="proto-screen"><PanelLikeStatus busy={busy} error={error} /></section></main></div>
 
-  return <div className="proto-root prototype-shell" onClickCapture={(event) => {
-    if (panel !== null || !(event.target instanceof Element)) return
-    const trigger = event.target.closest<HTMLElement>('button')
-    if (trigger !== null) lastTriggerRef.current = trigger
-  }}>
-    <header className="prototype-header">
-      <div className="prototype-brand-row">
-        <div className="prototype-brand"><p className="eyebrow">ANIME PRODUCTION COMMITTEE / V4 规则核心</p><h1>{data.company.name}<span className="title-period">。</span></h1><div className="prototype-save-actions"><button className="link-button" disabled={busy} onClick={() => setConfirmLoad(true)}>读取存档</button><button className="button secondary" disabled={busy} onClick={() => void save()}>保存进度</button></div></div>
-        <div className="prototype-company-stats" aria-label="公司状态">
-          <button onClick={() => openWeek('receipt')} aria-label="查看经营周"><span>经营周</span><strong>{data.company.week}<small> / {data.company.totalWeeks}</small></strong></button>
-          <button onClick={() => setPanel('finance')} aria-label="查看公司现金"><span>现金</span><strong>{yuan(data.company.cash)}</strong></button>
-          <button onClick={() => { setCompanyFocus('company'); setPanel('company') }} aria-label="查看公司声望"><span>声望</span><strong>{data.company.reputation}</strong></button>
-          <button onClick={() => selectScene('studio')} aria-label="查看在制作品"><span>在制</span><strong>{data.projects.length}<small> 部</small></strong></button>
-          <button onClick={() => { setWeekFocus('decisions'); setPanel('week') }} aria-label="查看待处理事项"><span>待处理</span><strong>{data.pendingEvents.length}<small> 项</small></strong></button>
-          <button onClick={() => openWeek(currentReceipt.state === 'settlement_rejected' ? 'receipt' : 'next')} aria-label="查看经营状态"><span>经营状态</span><strong>{state.company.status === 'running' ? (currentReceipt.state === 'settlement_rejected' ? '预检回滚' : '正常') : state.company.status === 'ended' ? '已结束' : '关闭中'}</strong></button>
-        </div>
-      </div>
-      <nav className="scene-nav" aria-label="场景切换">{sceneOrder.map((item, index) => {
-        const Icon = sceneMeta[item].icon
-        return <button key={item} className={scene === item ? 'is-active' : ''} onClick={() => selectScene(item)} aria-current={scene === item ? 'page' : undefined}>
-          <span className="scene-nav-index">0{index + 1}</span><Icon size={18} aria-hidden="true" /><span>{sceneMeta[item].title}</span>{item === 'meeting' && currentEvent && <i className="nav-alert">{data.pendingEvents.length}</i>}
-        </button>
-      })}</nav>
-    </header>
+  const dialogEvent = (activeEventId ? data.pendingEvents.find((item) => item.id === activeEventId) : undefined)
+    ?? data.pendingEvents.find((item) => !item.viewed && !dismissedEvents.includes(item.id))
+  const handleAssistantAction = (action: AssistantAction) => {
+    if (action.kind === 'advance') {
+      const before = { cash: state.finance.balance, reputation: state.company.reputation, week: state.company.week }
+      setSlate({ from: before.week, to: before.week + 1 })
+      show.play(880)
+      playSlate(soundVolume(soundOn))
+      void execute(() => advanceWeekV4(state), ({ state: next }) => {
+        const cashDelta = next.finance.balance - before.cash
+        setWeekDiff((current) => ({ cash: cashDelta, reputation: next.company.reputation - before.reputation, run: current.run + 1 }))
+        window.setTimeout(() => playCash(soundVolume(soundOn), cashDelta > 0), 300)
+      }).then((ok) => { if (!ok) show.skip() })
+      return
+    }
+    if (action.kind === 'view') {
+      const event = data.pendingEvents[0]
+      if (event?.projectId) void execute(() => viewEventV4(state, event.projectId!, event.id))
+      return
+    }
+    if (action.kind === 'open') {
+      const pending = data.pendingEvents[0]
+      if (pending) setDismissedEvents((current) => current.filter((id) => id !== pending.id))
+      return
+    }
+    if (action.kind === 'week') { openWeek(action.focus); return }
+    if (action.kind === 'profile') { openProfile(action.staffId, 'scene'); return }
+    openBusiness('market')
+  }
+  const openEvent = (event: EventCard) => { setActiveEventId(event.id); setAssistantOpen(false) }
+  const closeEvent = () => {
+    if (dialogEvent) setDismissedEvents((current) => current.includes(dialogEvent.id) ? current : [...current, dialogEvent.id])
+    setActiveEventId('')
+  }
 
-    {panel === null && (error || notice || rulesWarning || confirmLoad) && <div className={error ? 'prototype-global-feedback is-error' : 'prototype-global-feedback'} role={error ? 'alert' : 'status'}>
-      <span>{confirmLoad ? '读取存档会替换当前经营进度；未保存的内容将丢失。' : error ?? notice}{rulesWarning && !error && !confirmLoad ? ' 规则版本与当前核心不同，请谨慎继续。' : ''}</span>
-      {confirmLoad ? <div className="prototype-feedback-actions"><button className="button secondary" disabled={busy} onClick={() => { void load().then(() => setConfirmLoad(false)) }}>确认读取并替换</button><button className="link-button" disabled={busy} onClick={() => setConfirmLoad(false)}>取消读取</button></div> : saveConflict ? <div className="prototype-feedback-actions"><button className="button secondary" disabled={busy} onClick={() => void save(true)}>确认覆盖本地存档</button><button className="link-button" disabled={busy} onClick={cancelSaveConflict}>取消覆盖</button></div> : <button className="link-button" onClick={error ? clearError : dismissNotice}>关闭提示</button>}
-    </div>}
+  /* 跨分支直达 ③：企划详情立项成功 → 新片排班（0-2-1）。 */
+  const startFromDetail = (offerId: string) => {
+    const offer = data.marketOffers.find((item) => item.id === offerId)
+    const mode = offer?.allowedModes[0] ?? 'contract'
+    void execute(() => startWorkV4(state, offerId, mode, 0, []), ({ state: next }) => {
+      const known = new Set(data.projects.map((item) => item.id))
+      const fresh = next.works.find((work) => !known.has(work.id)) ?? next.works[0]
+      if (fresh) selectProject(fresh.id)
+      openWorkspace('work', 'overview', 'jump')
+    })
+  }
 
+  const goHome = () => { setMenuOpen(false); setStack([]); window.location.href = window.location.pathname }
+  const handleStudioName = (name: string) => { const saved = writeStudioName(name); if (saved) setStudioName(saved) }
+  const studioLabel = studioName ?? data.company.name
+
+  const hasCard = stack.length > 0 || menuOpen || portraitHint
+  return <div className={`proto-root prototype-shell${hasCard ? ' has-card' : ''}`}>
     <main className="prototype-main">
-      <div className="scene-intro"><div><p className="eyebrow">{sceneMeta[scene].english} / SCENE 0{sceneOrder.indexOf(scene) + 1}</p><h2>{sceneMeta[scene].title}</h2></div><p>{sceneMeta[scene].description}</p><span className="keyboard-hint"><kbd>1</kbd>—<kbd>4</kbd> 切换场景</span></div>
-      <div className="scene-layout">
-        <SceneSidebar scene={scene} data={data} project={project} episodeIndex={episodeIndex} receipt={receipt} onSelectProject={selectProject} onSelectEpisode={selectEpisode} onAction={handleAction} />
-        <div className="scene-frame" role="region" aria-label={`${sceneMeta[scene].title}画面`}><AssetScene scene={scene} week={data.company.week} project={project} /></div>
+      <div className="scene-stage" role="region" aria-label={fmt(shell.frameAria, { scene: scenes.office.title })}>
+        <div className="scene-frame">
+          {/* Top bar: brand / cash and reputation / workspace nav / week and advance share one base. */}
+          <div className="scene-topbar" aria-label={shell.topbar.aria}>
+            <div className="topbar-brand" aria-label={fmt(shell.topbar.brandAria, { org: shell.orgForm })}>
+              <span>{shell.brandKicker}</span>
+              <strong>{studioLabel}</strong>
+            </div>
+            <div className="topbar-stats">
+              <button className="hud-stat" aria-label={shell.stats.cash.aria} onClick={() => openWorkspace('week', 'finance')}>
+                <PixelIcon name="money" size={16} />
+                <span>{shell.stats.cash.label}</span>
+                <strong><Ticker value={data.company.cash}>{amount(Math.round(cashShown))}</Ticker><DeltaFloat value={weekDiff.cash} kind="cash" run={weekDiff.run} /></strong>
+              </button>
+              <button className="hud-stat" aria-label={shell.stats.reputation.aria} onClick={() => openWorkspace('company', 'people')}>
+                <PixelIcon name="star" size={16} />
+                <span>{shell.stats.reputation.label}</span>
+                <strong><Ticker value={data.company.reputation}>{Math.round(repShown)}</Ticker><DeltaFloat value={weekDiff.reputation} kind="reputation" run={weekDiff.run} /></strong>
+              </button>
+            </div>
+            <nav className="scene-nav" aria-label={shell.navAria}>{workspaceOrder.map((item) => {
+              return <button key={item} className={panel === item && top?.kind === 'workspace' ? 'is-active' : ''} onClick={() => openWorkspace(item)} aria-current={panel === item && top?.kind === 'workspace' ? 'page' : undefined}>
+                <PixelIcon name={workspaceIcons[item]} size={16} /><span>{workspaceLabels[item]}</span>{item === 'week' && currentEvent && <i className="nav-alert">{data.pendingEvents.length}</i>}
+              </button>
+            })}</nav>
+            <div className="topbar-week">
+              <button className="hud-stat hud-time" aria-label={shell.stats.week.aria} aria-expanded={timeOpen} onClick={() => setTimeOpen((current) => !current)}>
+                <PixelIcon name="week" size={16} />
+                <span>{shell.stats.week.label}</span>
+                <strong>{data.company.week}<small> / {data.company.totalWeeks}</small></strong>
+              </button>
+              {timeOpen && <div className="hud-time-pop" role="group" aria-label={shell.weekShow.nextWeekAria}>
+                <p>{fmt(shell.weekShow.nextWeekFrom, { week: data.company.week })}</p>
+                <WeekSpendPreview preview={preview} compact />
+                <button className="button primary" disabled={busy || data.pendingEvents.some((item) => !item.viewed)} onClick={() => { setTimeOpen(false); handleAssistantAction({ kind: 'advance' }) }}>{shell.weekShow.nextWeekButton}</button>
+              </div>}
+              {timeOpen && <div className="hud-time-layer" onClick={() => setTimeOpen(false)} />}
+            </div>
+          </div>
+
+          <AssetScene scene="office" week={data.company.week} staff={data.staff} project={project} />
+
+          {/* Named left/right slots: reserve space only; future features mount by data-slot. */}
+          <div className="scene-slot scene-slot-left" data-slot="left" aria-hidden="true" />
+          <div className="scene-slot scene-slot-right" data-slot="right" aria-hidden="true" />
+
+          {/* Card layer: only one at a time. Panels/events/menu have a backdrop; assistant/guide do not. */}
+        {stack.length > 0 && <div className="drawer-layer">
+          <div className="drawer-backdrop" onClick={back} aria-hidden="true" />
+          <aside className="drawer-panel" role="dialog" aria-modal="true" aria-label={top ? cardTitle(top) : ''} ref={drawerRef}>
+            {/* Breadcrumbs belong to the card, not the frame top bar. */}
+            <div className="card-crumbs" aria-label={shell.nav.to}>
+              {stack.map((card, index) => {
+                const isLast = index === stack.length - 1
+                const label = card.kind === 'detail'
+                  ? ('staffId' in card ? cardTitle(card) : 'offerId' in card ? data.marketOffers.find((o) => o.id === card.offerId)?.title ?? cardTitle(card) : data.history.find((w) => w.id === card.workId)?.title ?? cardTitle(card))
+                  : workspaceLabels[card.panel]
+                return <button key={index} className={isLast ? 'is-current' : ''} disabled={isLast} onClick={back} aria-current={isLast ? 'page' : undefined}>{index > 0 && <span aria-hidden="true">/</span>}{label}</button>
+              })}
+            </div>
+            <header className="drawer-header">
+              <div><p className="eyebrow">{top && 'staffId' in top ? shell.nav.threeLevels : shell.nav.home} · {top ? cardTitle(top) : ''}</p><h2>{top ? cardTitle(top) : ''}</h2></div>
+              <button className="drawer-close" onClick={back} aria-label={shell.drawer.close} autoFocus><PixelIcon name="close" size={16} /></button>
+            </header>
+            {top?.kind === 'workspace' && <div className="drawer-views" role="group" aria-label={shell.workspace.switchView}>
+              {viewsOf(top.panel).map((item) => <button key={item.key} className={top.view === item.key ? 'is-active' : ''} aria-pressed={top.view === item.key} onClick={() => setStack((cards) => cards.map((card, index) => index === cards.length - 1 && card.kind === 'workspace' ? { ...card, view: item.key } : card))}>{item.label}</button>)}
+            </div>}
+            <div className="drawer-content">
+              {(error || notice) && <div className={`proto-toast ${error ? 'is-error' : 'is-note'}`} role={error ? 'alert' : 'status'}><span>{error ? rejectReason(error) : notice}</span><button className="link-button" onClick={error ? clearError : dismissNotice}>{ui.closeTip}</button></div>}
+
+              {top?.kind === 'workspace' && top.panel === 'company' && <CompanyOverview data={data} state={state} busy={busy} execute={execute} onOpen={openProject} onOpenProfile={(id) => openProfile(id, 'roster')} selection={companySelection} onSelect={setCompanySelection} focus={(top.view === 'facilities' ? 'facilities' : 'people') as CompanyFocus} onNavigate={() => openWorkspace('work', 'overview')} />}
+              {top?.kind === 'workspace' && top.panel === 'work' && top.view === 'archive' && <MarketArchive data={data} onOpenRecord={(id) => openWorkRecord(id, 'archive')} />}
+              {top?.kind === 'workspace' && top.panel === 'work' && top.view !== 'archive' && project && <WorkDetail project={project} data={data} state={state} busy={busy} execute={execute} onBack={back} focus={top.view as WorkFocus} episodeIndex={episodeIndex!} onEpisodeChange={(index) => setSceneEpisodes((current) => ({ ...current, office: index }))} />}
+              {top?.kind === 'workspace' && top.panel === 'work' && top.view !== 'archive' && !project && <div className="proto-empty">
+                <span className="staff-block"><PixelIcon name="work" size={32} /></span>
+                <p>{shell.studio.empty}</p>
+                <button className="button primary" onClick={() => openBusiness()}><PixelIcon name="next" size={16} />{shell.studio.emptyAction}</button>
+              </div>}
+              {top?.kind === 'workspace' && top.panel === 'week' && top.view === 'finance' && <FinanceArchive data={data} />}
+              {top?.kind === 'workspace' && top.panel === 'week' && top.view !== 'finance' && <WeeklyOperations data={data} state={state} preview={preview} busy={busy} error={error} execute={execute} onAdvance={() => handleAssistantAction({ kind: 'advance' })} initialWeek={receipt.week} onWeekChange={setReceiptWeek} onOpenProject={(id) => openProject(id, 'pipeline', 'jump')} focus={top.view as WeekFocus} />}
+              {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'release' && <ReleaseStatus data={data} onOpen={openProject} />}
+              {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'partners' && <PartnersView data={data} />}
+              {top?.kind === 'workspace' && top.panel === 'business' && top.view !== 'release' && top.view !== 'partners' && <MarketOffers data={data} state={state} busy={busy} execute={execute} selectedId={selectedOfferId || data.marketOffers[0]?.id || ''} onSelect={setSelectedOfferId} onOpenDetail={(id) => openOfferDetail(id, 'market')} />}
+
+              {top?.kind === 'detail' && 'staffId' in top && data.staff.find((person) => person.id === top.staffId) && <StaffProfile staff={data.staff.find((person) => person.id === top.staffId)!} data={data} allocation={data.allocations.find((item) => item.staffId === top.staffId)} backLabel={top.from === 'scene' ? shell.staffProfile.backToScene : shell.staffProfile.back} onBack={back} />}
+              {top?.kind === 'detail' && 'offerId' in top && data.marketOffers.find((offer) => offer.id === top.offerId) && <OfferDetail offer={data.marketOffers.find((offer) => offer.id === top.offerId)!} busy={busy} onStarted={() => startFromDetail(top.offerId)} />}
+              {top?.kind === 'detail' && 'workId' in top && data.history.find((work) => work.id === top.workId) && <WorkRecordDetail work={data.history.find((work) => work.id === top.workId)!} />}
+
+              {/* Cross-branch jump: understaffed -> hiring. Shown at the bottom of the work card. */}
+              {top?.kind === 'workspace' && top.panel === 'work' && (project?.conflicts.length ?? 0) > 0 && <div className="cross-link">
+                <button className="text-button" onClick={() => openWorkspace('company', 'people', 'jump')}><PixelIcon name="back" size={16} />{shell.nav.crossLinks.hiring}</button>
+              </div>}
+            </div>
+          </aside>
+        </div>}
+
+        {/* Menu card (B3-1): same shell as panels, never stacked. */}
+        {menuOpen && <div className="drawer-layer">
+          <div className="drawer-backdrop" onClick={() => setMenuOpen(false)} aria-hidden="true" />
+          <aside className="drawer-panel drawer-menu" role="dialog" aria-modal="true" aria-label={shell.menu.title} ref={drawerRef}>
+            <header className="drawer-header"><div><p className="eyebrow">{shell.nav.home}</p><h2>{shell.menu.title}</h2></div><button className="drawer-close" onClick={() => setMenuOpen(false)} aria-label={shell.menu.close} autoFocus><PixelIcon name="close" size={16} /></button></header>
+            <div className="drawer-content">
+              <MenuSettings soundOn={soundOn} onToggleSound={() => { const next = !soundOn; setSoundOn(next); writeSoundEnabled(next) }} onHome={goHome} version={shell.menu.about.value} hasSave={saveInfo !== null} onSave={save} onLoad={loadFromMenu} />
+            </div>
+          </aside>
+        </div>}
+
+        {assistantOpen && <div className="drawer-layer">
+          <div className="drawer-backdrop" onClick={() => setAssistantOpen(false)} aria-hidden="true" />
+          <aside className="drawer-panel drawer-assistant" role="dialog" aria-modal="true" aria-label={shell.assistant.page.title} ref={drawerRef}>
+            <AssistantPage data={data} studioName={studioLabel} onOpenEvent={openEvent} onOpenWeek={() => { setAssistantOpen(false); openWeek('receipt') }} onClose={() => setAssistantOpen(false)} />
+          </aside>
+        </div>}
+
+        <Assistant data={data} state={state} canShow={stack.length === 0 && !assistantOpen && !menuOpen && dialogEvent === undefined && !show.active} named={studioName !== null} onName={handleStudioName} onAction={handleAssistantAction} />
       </div>
-      <section className="transaction-bar" aria-label="事务中心">
-        <div className="transaction-title"><p className="eyebrow">WEEKLY DESK</p><div><h3>事务中心</h3><span className={`transaction-state state-${receipt.state}`}>{weekStateNames[receipt.state]}</span></div></div>
-        <div className="transaction-weeks" role="group" aria-label="周次快照">{data.receipts.map((item) => <button key={item.week} className={item.week === receipt.week ? 'is-active' : ''} onClick={() => { setReceiptWeek(item.week); setTransactionExpanded(false) }} aria-label={`第 ${item.week} 周${item.event ? '，有待处理事件' : ''}`} aria-pressed={item.week === receipt.week}>W{item.week}{item.event && <i />}</button>)}</div>
-        <p className="transaction-summary">{currentEvent ? `${currentEvent.title} · ${currentEvent.viewed ? '已查看，待处理' : '未查看，阻塞推进'}` : receipt.nextFocus[0]}</p>
-        <button className="button secondary transaction-toggle" aria-expanded={transactionExpanded} aria-controls="weekly-receipt-preview" onClick={() => setTransactionExpanded((current) => !current)}>{transactionExpanded ? '收起周回执' : '展开周回执'}<ArrowUpRight size={16} aria-hidden="true" /></button>
-        {transactionExpanded && <div id="weekly-receipt-preview" className="transaction-detail"><WeeklyReceiptPreview receipt={receipt} onOpen={() => openWeek('receipt')} /></div>}
-      </section>
+
+      {/* Bottom row: assistant / projects / menu. Projects shrink first, then scroll. */}
+      <div className="scene-bottom">
+        <button className="hud-stat hud-assistant" aria-label={shell.assistant.aria} aria-expanded={assistantOpen} onClick={() => { setAssistantOpen(true); setMenuOpen(false); setStack([]) }}>
+          {unhandledCount > 0 && <i className="hud-assistant-badge">{unhandledCount > 9 ? shell.assistant.page.badgeMore : unhandledCount}</i>}
+          <PixelIcon name="note" size={16} />
+          <span>{shell.assistant.page.title}</span>
+        </button>
+        {data.projects.length > 0 && <div className="hud-projects" aria-label={shell.stats.producing.aria} style={{ '--project-count': data.projects.length } as CSSProperties}>
+          {data.projects.map((item) => <button key={item.id} className="hud-project" onClick={() => openProject(item.id)}>
+            <PixelIcon name="work" size={16} />
+            <strong>{item.title}</strong>
+            <span>{item.completion}%</span>
+          </button>)}
+        </div>}
+        <button className="hud-menu" aria-label={shell.menu.open} aria-expanded={menuOpen} onClick={() => { setMenuOpen((current) => !current); setAssistantOpen(false); setStack([]) }}><PixelIcon name="menu" size={16} /></button>
+      </div>
+      </div>
     </main>
 
-    <footer className="prototype-footer"><p>经营状态、流水、企划、生产与事件均由 v4 C++ WASM 核心提供；核心成功后才提交状态。场景素材：2dPig Pixel Office（CC0）· Antea（Free Furniture Office Equipment Set，作者署名）· 项目既有工作室、制作人立绘与动画单帧。</p><span>{project ? `${project.work.done} / ${project.work.total} 工作点 · 核心会话` : '尚无立项 · 核心会话'}{busy ? ' · 核心处理中' : ''}</span></footer>
+    {dialogEvent && !show.active && <EventDialog
+      event={dialogEvent}
+      projectTitle={data.projects.find((item) => item.id === dialogEvent.projectId)?.title ?? ui.unknown}
+      busy={busy}
+      onClose={closeEvent}
+      onView={() => { if (dialogEvent.projectId) void execute(() => viewEventV4(state, dialogEvent.projectId!, dialogEvent.id)) }}
+      onResolve={(optionId) => { if (dialogEvent.projectId) void execute(() => resolveEventV4(state, dialogEvent.projectId!, dialogEvent.id, optionId)) }}
+    />}
 
-    {panel !== null && <div className="drawer-layer">
-      <div className="drawer-backdrop" onClick={() => setPanel(null)} aria-hidden="true" />
-      <aside className="drawer-panel" role="dialog" aria-modal="true" aria-label={panelNames[panel]} ref={drawerRef}>
-        <header className="drawer-header"><div><p className="eyebrow">SCENE DETAIL / {sceneMeta[scene].english}</p><h2>{panelNames[panel]}</h2></div><button className="drawer-close" onClick={() => setPanel(null)} aria-label="关闭详情" autoFocus><X size={20} aria-hidden="true" /></button></header>
-        <div className="drawer-content">
-          {(error || notice) && <div className={error ? 'disabled-reason' : 'proto-inline-note'} role={error ? 'alert' : 'status'}><span>{error ?? notice}</span><button className="link-button" onClick={error ? clearError : dismissNotice}>关闭提示</button></div>}
-          {panel === 'company' && <CompanyOverview data={data} state={state} busy={busy} execute={execute} onOpen={openProject} selection={companySelection} onSelect={setCompanySelection} focus={companyFocus} onNavigate={selectScene} />}
-          {panel === 'work' && project && <WorkDetail project={project} data={data} state={state} busy={busy} execute={execute} onBack={() => setPanel(null)} focus={workFocus} episodeIndex={episodeIndex!} onEpisodeChange={selectEpisode} />}
-          {panel === 'week' && <WeeklyOperations data={data} state={state} busy={busy} error={error} execute={execute} initialWeek={receipt.week} onWeekChange={setReceiptWeek} onOpenProject={openProject} focus={weekFocus} />}
-          {panel === 'finance' && <FinanceArchive data={data} />}
-          {panel === 'market' && <MarketOffers data={data} state={state} busy={busy} execute={execute} selectedId={selectedOfferId || data.marketOffers[0]?.id || ''} onSelect={setSelectedOfferId} />}
-          {panel === 'release' && <ReleaseStatus data={data} onOpen={openProject} />}
-          {panel === 'archive' && <MarketArchive data={data} />}
-          {panel === 'performance' && <MarketPerformance data={data} />}
-        </div>
+    {portraitHint && <div className="drawer-layer portrait-layer">
+      <div className="drawer-backdrop" onClick={dismissPortrait} aria-hidden="true" />
+      <aside className="drawer-panel drawer-portrait" role="dialog" aria-modal="true" aria-label={shell.orientation.aria} ref={portraitRef}>
+        <p className="eyebrow">{shell.nav.home}</p>
+        <h2>{shell.orientation.title}</h2>
+        <p>{shell.orientation.body}</p>
+        <button className="button primary" onClick={dismissPortrait} autoFocus>{shell.orientation.stay}</button>
       </aside>
     </div>}
+
+    <WeekSlate active={show.active} from={slate.from} to={slate.to} />
+    <WeekShowSkipLayer active={show.active} onSkip={show.skip} />
   </div>
+}
+
+/* 3 级详情归属的工作区：员工档案→公司，企划详情→业务，作品档案→作品。 */
+function baseWorkspace(detail: Detail): Workspace {
+  if ('staffId' in detail) return 'company'
+  if ('offerId' in detail) return 'business'
+  return 'work'
 }

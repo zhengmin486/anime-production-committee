@@ -1,8 +1,9 @@
 /* WP10 静态原型：只描述界面要承载的信息，不代表已确认的规则与数值。
-   依据 docs/archive/reviews/CORE_GAMEPLAY_REBUILD_FRAMEWORK_2026-11-24.md 第 5/11/12 节、docs/decisions/DECISION_LOG.md 与 docs/blueprints/tv_standard.blueprint.json。 */
+   依据 docs/CORE_GAMEPLAY_REBUILD_FRAMEWORK.md 第 5/11/12 节、docs/DECISION_LOG.md 与 docs/blueprints/tv_standard.blueprint.json。 */
 
 export type EpisodeStage = 'content_design' | 'storyboard_key_animation' | 'animation' | 'art_visual' | 'photography_editing' | 'sound_delivery'
-export type Role = '作画' | '演出' | '脚本' | '摄影' | '监督' | '音乐' | '声优' | '美术'
+export type Role = 'director' | 'scriptwriter' | 'animation_director' | 'key_animator' | 'animator' | 'production_manager' | 'postproduction'
+/* 能力键与核心一致（M0 §14.20 七维）：作画=original_art、统筹=coordination，旧的后期一维拆成摄影与声音。 */
 export type Ability = 'planning' | 'direction' | 'original_art' | 'animation' | 'photography' | 'sound' | 'coordination'
 export type Source = 'manga' | 'light_novel' | 'game' | 'original' | 'publisher' | 'studio' | 'market'
 export type Scale = 'ova' | 'short' | 'tv' | 'movie'
@@ -14,44 +15,39 @@ export type OutsourcePolicy = 'off' | 'gap' | 'active' | 'gap_fill' | 'aggressiv
 export type RiskLevel = 'low' | 'medium' | 'high'
 export type Mark = 'confirmed' | 'proposal' | 'pending' | 'sample'
 
+/* DEC-PROD-002：六阶段属于单集制作，名称与顺序已由负责人冻结；它不是整部作品共用的一条阶段进度。
+   玩家可见的阶段名在 src/copy/labels.ts。 */
 export const EPISODE_STAGES: EpisodeStage[] = ['content_design', 'storyboard_key_animation', 'animation', 'art_visual', 'photography_editing', 'sound_delivery']
 export const ABILITIES: Ability[] = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination']
 
-/* DEC-PROD-002：六阶段属于单集制作，名称与顺序已由负责人冻结；它不是整部作品共用的一条阶段进度。 */
-export const episodeStageNames: Record<EpisodeStage, string> = {
-  content_design: '单集内容设计', storyboard_key_animation: '分镜与原画', animation: '动画制作',
-  art_visual: '美术与视觉制作', photography_editing: '摄影与剪辑', sound_delivery: '声音与最终交付',
-}
-export const episodeStageShortNames: Record<EpisodeStage, string> = {
-  content_design: '内容设计', storyboard_key_animation: '分镜与原画', animation: '动画',
-  art_visual: '美术视觉', photography_editing: '摄影剪辑', sound_delivery: '声音交付',
-}
-export const roleNames: Record<Role, string> = {
-  作画: '作画', 演出: '演出', 脚本: '脚本', 摄影: '摄影', 监督: '监督', 音乐: '音乐', 声优: '声优', 美术: '美术',
-}
-export const abilityNames: Record<Ability, string> = {
-  planning: '企划', direction: '演出', original_art: '原画', animation: '动画', photography: '摄影', sound: '声音', coordination: '统筹',
-}
-export const sourceNames: Record<Source, string> = { manga: '漫画改编', light_novel: '轻小说改编', game: '游戏改编', original: '原创', publisher: '出版委托', studio: '制作所企划', market: '市场企划' }
-export const scaleNames: Record<Scale, string> = { ova: 'OVA', short: '短篇', tv: '电视动画', movie: '剧场版' }
-export const modeNames: Record<Mode, string> = { contract: '承制', committee: '制作委员会' }
-export const channelNames: Record<Channel, string> = { bd: 'BD', publisher: '出版', toy: '玩具', music: '音乐', tv_broadcast: '电视', domestic_streaming: '国内配信', overseas: '海外', merchandise: '周边', bd_dvd: 'BD/DVD', tv: '电视', streaming: '配信', publishing: '出版' }
-export const effortNames: Record<Effort, string> = { conservative: '保守', standard: '标准', focused: '集中' }
-export const priorityNames: Record<Priority, string> = { quality: '质量', progress: '进度', schedule: '进度', cost: '成本' }
-export const outsourceNames: Record<OutsourcePolicy, string> = { off: '不主动外包', none: '不主动外包', gap: '按缺口补充', gap_fill: '按缺口补充', active: '积极外包', aggressive: '积极外包' }
-export const riskNames: Record<RiskLevel, string> = { low: '低', medium: '中', high: '高' }
-export const markNames: Record<Mark, string> = { confirmed: '已确认', proposal: '设计建议', pending: '待细化参数', sample: '原型样本' }
 
 export interface Company {
   name: string
   week: number
   totalWeeks: number
   cash: number
+  /* 下周刚性支出合计：核心 preview_next_week 的 cash.due_next_week，界面不自己加总。 */
   committedNextWeek: number | null
-  weeklyFixed: { salary: number; operations: number }
+  /* 付不出时的差额；够付就是 0，算不出来是 null。 */
+  cashShortfall: number | null
+  /* 压力来源，最多三条，已由核心按占比筛过。 */
+  cashDrivers: string[]
+  runwayBand: 'no_burn' | 'under_one' | 'one_to_three' | 'three_to_eight' | 'over_eight' | null
   reputation: number
-  runwayWeeks: number | null
   headline: string
+}
+
+/* DEC-STAFF-010：成长四层（能力/经验/潜力/天赋）来自核心存档，前端只做呈现。 */
+export interface StaffTrace {
+  workId: string
+  itemId: string
+  week: number
+}
+
+export interface TemporaryContract {
+  workId: string
+  startWeek: number
+  endWeek: number
 }
 
 export interface Staff {
@@ -60,9 +56,6 @@ export interface Staff {
   role: Role
   employment: 'core' | 'temporary'
   abilities: Record<Ability, number>
-  experience: Record<Ability, number>
-  potential: Record<Ability, number>
-  revealedPotential: Record<Ability, boolean>
   specialty: Ability
   fatigue: number
   morale: number
@@ -70,6 +63,33 @@ export interface Staff {
   projectFee: number
   departureWarning: boolean
   statusNote: string
+  experience?: Record<Ability, number>
+  potential?: Record<Ability, number>
+  revealedPotential?: Record<Ability, boolean>
+  talentType?: string
+  lastParticipation?: StaffTrace | null
+  temporaryContract?: TemporaryContract | null
+  signingFee?: number
+  /* 请假/放归：第几周之后算离组，null 表示没请。 */
+  releaseAfterWeek?: number | null
+}
+
+/* 临时借调候选：核心只在有候选时才列出来，界面不做第二套来源。 */
+export interface TemporaryCandidate {
+  id: string
+  name: string
+  role: Role
+  specialty: Ability
+  signingFee: number
+}
+
+/* 场地编制：Lv.0 起算，首作交付赠送 Lv.1；数字全部来自核心的等级表。 */
+export interface FacilityExpansion {
+  level: number
+  maxLevel: number
+  capacity: number
+  maintenance: number
+  nextCost: number | null
 }
 
 /* DEC-STAFF-001 / D1：核心员工每周严格归属一个项目，不存在同周支援、借调或拆分工时。 */
@@ -107,7 +127,7 @@ export interface OutsourceTask {
   status: 'active' | 'delivered' | 'at_risk'
 }
 
-/* 工作项是唯一的生产原子（DEC-PROD-003）。口径与 docs/canon/BLUEPRINT_SPEC.md 一致：
+/* 工作项是唯一的生产原子（DEC-PROD-003）。口径与 docs/BLUEPRINT_SPEC.md 一致：
    当前 v0.5 runtime 为 70 工作点/人周；deliverAt 是占 workTotal 的千分比门槛；
    delivered ⇔ workDone × 1000 ≥ deliverAt × workTotal。 */
 export type WorkState = 'blocked' | 'ready' | 'active' | 'delivered' | 'completed'
@@ -129,7 +149,6 @@ export interface WorkItem {
   isGate: boolean
   deps: string[]
   state: WorkState
-  contributors?: string[]
 }
 
 /* 每集固定六阶段；status 只描述该集整体：
@@ -144,10 +163,6 @@ export interface Episode {
   work: WorkSummary
   stages: Record<EpisodeStage, WorkSummary>
   note: string
-}
-
-export const episodeStatusNames: Record<Episode['status'], string> = {
-  not_started: '未开始', producing: '制作中', min_delivered: '可主动交付', delivered: '已交付',
 }
 
 export const sumWork = (items: WorkItem[]): WorkSummary => {
@@ -230,7 +245,7 @@ export interface Project {
   marks: Mark[]
 }
 
-export type LedgerCategory = 'contract' | 'investment' | 'commercial' | 'salary' | 'operations' | 'production' | 'temporary' | 'outsourcing' | 'event' | 'extension' | 'penalty' | 'development' | 'distribution'
+export type LedgerCategory = 'contract' | 'investment' | 'commercial' | 'salary' | 'operations' | 'production' | 'temporary' | 'outsourcing' | 'overtime' | 'polish' | 'event' | 'extension' | 'penalty' | 'development' | 'distribution'
 
 export interface LedgerEntry {
   id: string
@@ -240,11 +255,6 @@ export interface LedgerEntry {
   category: LedgerCategory
   label: string
   amount: number
-}
-
-export const ledgerNames: Record<LedgerCategory, string> = {
-  contract: '合同拨款', investment: '委员会投资', commercial: '商业分成', salary: '工资', operations: '运营', production: '制作费',
-  temporary: '临时人员', outsourcing: '外包', event: '事件支出', extension: '延期追加', penalty: '违约扣罚', development: '前期开发', distribution: '发行成本',
 }
 
 export interface ProjectWeekLine {
@@ -270,10 +280,6 @@ export interface StaffWeekLine {
 
 /* DEC-PLAY-002 / D2：只有这几类才允许打断玩家；持续方针与既有资源计划自动执行。 */
 export type DecisionKind = 'reassign' | 'new_outsource' | 'new_commitment' | 'delivery' | 'other'
-export const decisionKindNames: Record<DecisionKind, string> = {
-  reassign: '核心人员重新分配', new_outsource: '新增外包承诺', new_commitment: '新增花钱承诺', delivery: '交付动作', other: '其他',
-}
-
 export interface DecisionItem {
   id: string
   projectId: string | null
@@ -309,8 +315,6 @@ export interface EventCard {
 
 /* 正常、事件待处理、周结算回滚与关闭中的操作差异必须可辨认。 */
 export type WeekState = 'normal' | 'event_pending' | 'settlement_rejected' | 'closing'
-export const weekStateNames: Record<WeekState, string> = { normal: '正常经营', event_pending: '事件待处理', settlement_rejected: '周结算已回滚', closing: '关闭中' }
-
 export interface CompanyClosing {
   reason: 'bankrupt' | 'voluntary'
   cash: number
@@ -344,6 +348,7 @@ export interface WeeklyReceipt {
   event: EventCard | null
   eventOutcomes?: string[]
   settlements?: string[]
+  /* 外注交付结果与自动签约（#170）：只解释这一周外面那几家干了什么。 */
   outsourcingLines?: string[]
 }
 
@@ -368,11 +373,6 @@ export interface MarketOffer {
   depositBasis?: number
   offerSourceType?: string
 }
-
-export const offerOriginNames: Record<MarketOffer['origin'], string> = {
-  market: '市场企划', ip_incoming: 'IP 上门', self_original: '自定原创', staff_proposal: '员工提案',
-}
-export const heatNames: Record<MarketOffer['heat'], string> = { cold: '偏冷', warm: '平稳', hot: '正热' }
 
 export interface PartnerRelationship {
   id: string
@@ -423,4 +423,6 @@ export interface PrototypeData {
   relationships: PartnerRelationship[]
   history: WorkRecord[]
   pendingEvents: EventCard[]
+  temporaryCandidates: TemporaryCandidate[]
+  facilityExpansion: FacilityExpansion
 }

@@ -1,13 +1,10 @@
-import { ABILITIES, EPISODE_STAGES, sumWork } from './model'
+import { EPISODE_STAGES, sumWork } from './model'
 import type { Ability, Episode, EpisodeStage, Project, PrototypeData, WorkItem, WorkState, WorkSummary } from './model'
 
-const ab = (planning: number, direction: number, original_art: number, animation: number, photography: number, sound: number, coordination: number) => ({
-  planning, direction, original_art, animation, photography, sound, coordination,
-})
-const growth = (experience: number, potential: number, revealed: Ability[] = []) => ({
-  experience: Object.fromEntries(ABILITIES.map((ability) => [ability, experience])) as Record<Ability, number>,
-  potential: Object.fromEntries(ABILITIES.map((ability) => [ability, potential])) as Record<Ability, number>,
-  revealedPotential: Object.fromEntries(ABILITIES.map((ability) => [ability, revealed.includes(ability)])) as Record<Ability, boolean>,
+/* 能力键跟核心七维（M0 §14.20）：作画=original_art、统筹=coordination；
+   旧「后期」拆成摄影与声音，样本里两者同值。 */
+const ab = (planning: number, direction: number, original_art: number, animation: number, coordination: number, post: number) => ({
+  planning, direction, original_art, animation, photography: post, sound: post, coordination,
 })
 
 /* 单集工作项模板取自 docs/blueprints/tv_standard.blueprint.json 的 episode[]，
@@ -35,10 +32,10 @@ const EPISODE_ITEM_SPECS: ItemSpec[] = [
   { key: 'background', name: '背景', stage: 'art_visual', ability: 'original_art', workTotal: 62, deliverAt: 850, isGate: false, deps: ['layout', 'common:art_setting'] },
   { key: 'art_check', name: '美术检查', stage: 'art_visual', ability: 'original_art', workTotal: 20, deliverAt: 900, isGate: false, deps: ['background', 'common:color_design'] },
   { key: 'composite', name: '摄影合成', stage: 'photography_editing', ability: 'photography', workTotal: 52, deliverAt: 900, isGate: false, deps: ['animation_check', 'art_check'] },
-  { key: 'editing', name: '剪辑', stage: 'photography_editing', ability: 'photography', workTotal: 24, deliverAt: 950, isGate: false, deps: ['composite'] },
+  { key: 'editing', name: '剪辑', stage: 'photography_editing', ability: 'direction', workTotal: 24, deliverAt: 950, isGate: false, deps: ['composite'] },
   { key: 'dubbing', name: '配音收录', stage: 'sound_delivery', ability: 'sound', workTotal: 26, deliverAt: 900, isGate: false, deps: ['editing'] },
   { key: 'sound_mix', name: '音响调整', stage: 'sound_delivery', ability: 'sound', workTotal: 30, deliverAt: 950, isGate: false, deps: ['dubbing', 'common:music'] },
-  { key: 'delivery_master', name: '完成母版', stage: 'sound_delivery', ability: 'sound', workTotal: 12, deliverAt: 1000, isGate: true, deps: ['sound_mix', 'common:op_ed'] },
+  { key: 'delivery_master', name: '完成母版', stage: 'sound_delivery', ability: 'coordination', workTotal: 12, deliverAt: 1000, isGate: true, deps: ['sound_mix', 'common:op_ed'] },
 ]
 
 const FULL = EPISODE_ITEM_SPECS.map(() => 1000)
@@ -79,7 +76,7 @@ const COMMON_ITEM_SPECS: Array<{ key: string; name: string; ability: Ability; de
   { key: 'art_setting', name: '美术设定', ability: 'original_art', deliverAt: 850, deps: [] },
   { key: 'color_design', name: '色彩设计', ability: 'original_art', deliverAt: 850, deps: ['common:character_design'] },
   { key: 'music', name: '音乐', ability: 'sound', deliverAt: 800, deps: [] },
-  { key: 'op_ed', name: 'OP/ED', ability: 'sound', deliverAt: 800, deps: [] },
+  { key: 'op_ed', name: 'OP/ED', ability: 'photography', deliverAt: 800, deps: [] },
 ]
 
 const common = (totals: number[], rates: number[]): WorkItem[] => withStates(COMMON_ITEM_SPECS.map((spec, index) => ({
@@ -127,20 +124,21 @@ export const prototypeData: PrototypeData = {
     totalWeeks: 520,
     cash: 980_000,
     committedNextWeek: 428_000,
-    weeklyFixed: { salary: 186_000, operations: 92_000 },
+    cashShortfall: 0,
+    cashDrivers: ['salary', 'operations'],
+    runwayBand: 'one_to_three' as const,
     reputation: 58,
-    runwayWeeks: 2,
     headline: '三部作品同时在制，作画产能吃紧；第 16 周结算已回滚，第 17 周投资到账后恢复正常经营。',
   },
 
   staff: [
-    { id: 's1', name: '林岸', role: '监督', employment: 'core', abilities: ab(62, 78, 40, 32, 30, 30, 55), ...growth(40, 90, ['direction', 'coordination']), specialty: 'direction', fatigue: 61, morale: 72, weeklySalary: 42_000, projectFee: 0, departureWarning: false, statusNote: '上周在《小满》，本周切到《雾港II》；监督人员切换产生一次性团队磨合损失' },
-    { id: 's2', name: '陈砚', role: '作画', employment: 'core', abilities: ab(48, 66, 82, 58, 34, 34, 40), ...growth(60, 95, ['original_art']), specialty: 'original_art', fatigue: 74, morale: 58, weeklySalary: 36_000, projectFee: 0, departureWarning: false, statusNote: '本周归属《雾港II》，第 7 集原画返工都压在他的作画检查上；《夜行电车》要他只能等下周重新分配' },
-    { id: 's3', name: '苏未', role: '作画', employment: 'core', abilities: ab(30, 44, 74, 62, 26, 26, 22), ...growth(20, 90), specialty: 'original_art', fatigue: 69, morale: 55, weeklySalary: 28_000, projectFee: 0, departureWarning: false, statusNote: '本周加班一天，第 7 集原画仍有两张未修正' },
-    { id: 's4', name: '郑桥', role: '作画', employment: 'core', abilities: ab(24, 30, 52, 68, 30, 30, 20), ...growth(30, 85, ['animation']), specialty: 'animation', fatigue: 58, morale: 64, weeklySalary: 24_000, projectFee: 0, departureWarning: false, statusNote: '本周归属《夜行电车》第 1 集中割；《雾港II》第 7 集的动画只能等下周' },
-    { id: 's5', name: '何茵', role: '摄影', employment: 'core', abilities: ab(20, 34, 26, 30, 76, 76, 24), ...growth(50, 88, ['photography']), specialty: 'photography', fatigue: 44, morale: 70, weeklySalary: 26_000, projectFee: 0, departureWarning: false, statusNote: '本周归属《小满》完成母版，交付后下周可重新分配' },
-    { id: 's6', name: '周慕', role: '美术', employment: 'core', abilities: ab(56, 38, 26, 28, 30, 30, 72), ...growth(25, 90, ['coordination']), specialty: 'coordination', fatigue: 66, morale: 61, weeklySalary: 30_000, projectFee: 0, departureWarning: true, statusNote: '本周只能归一个项目，另两部的排产冲突要靠玩家下周重新分配解决' },
-    { id: 's7', name: '白鹭', role: '脚本', employment: 'temporary', abilities: ab(64, 46, 22, 18, 16, 16, 20), ...growth(0, 0), specialty: 'planning', fatigue: 35, morale: 78, weeklySalary: 0, projectFee: 90_000, departureWarning: false, statusNote: '按项目计酬，本周归《夜行电车》；临时员工的跨项目调度属于另一套资源规则' },
+    { id: 's1', name: '林岸', role: 'director', employment: 'core', abilities: ab(62, 78, 40, 32, 55, 30), specialty: 'direction', fatigue: 61, morale: 72, weeklySalary: 42_000, projectFee: 0, departureWarning: false, statusNote: '上周在《小满》，本周切到《雾港II》；监督人员切换产生一次性团队磨合损失' },
+    { id: 's2', name: '陈砚', role: 'animation_director', employment: 'core', abilities: ab(48, 66, 82, 58, 40, 34), specialty: 'original_art', fatigue: 74, morale: 58, weeklySalary: 36_000, projectFee: 0, departureWarning: false, statusNote: '本周归属《雾港II》，第 7 集原画返工都压在他的作画检查上；《夜行电车》要他只能等下周重新分配' },
+    { id: 's3', name: '苏未', role: 'key_animator', employment: 'core', abilities: ab(30, 44, 74, 62, 22, 26), specialty: 'original_art', fatigue: 69, morale: 55, weeklySalary: 28_000, projectFee: 0, departureWarning: false, statusNote: '本周加班一天，第 7 集原画仍有两张未修正' },
+    { id: 's4', name: '郑桥', role: 'animator', employment: 'core', abilities: ab(24, 30, 52, 68, 20, 30), specialty: 'animation', fatigue: 58, morale: 64, weeklySalary: 24_000, projectFee: 0, departureWarning: false, statusNote: '本周归属《夜行电车》第 1 集中割；《雾港II》第 7 集的动画只能等下周' },
+    { id: 's5', name: '何茵', role: 'postproduction', employment: 'core', abilities: ab(20, 34, 26, 30, 24, 76), specialty: 'photography', fatigue: 44, morale: 70, weeklySalary: 26_000, projectFee: 0, departureWarning: false, statusNote: '本周归属《小满》完成母版，交付后下周可重新分配' },
+    { id: 's6', name: '周慕', role: 'production_manager', employment: 'core', abilities: ab(56, 38, 26, 28, 72, 30), specialty: 'coordination', fatigue: 66, morale: 61, weeklySalary: 30_000, projectFee: 0, departureWarning: true, statusNote: '本周只能归一个项目，另两部的排产冲突要靠玩家下周重新分配解决' },
+    { id: 's7', name: '白鹭', role: 'scriptwriter', employment: 'temporary', abilities: ab(64, 46, 22, 18, 20, 16), specialty: 'planning', fatigue: 35, morale: 78, weeklySalary: 0, projectFee: 90_000, departureWarning: false, statusNote: '按项目计酬，本周归《夜行电车》；临时员工的跨项目调度属于另一套资源规则' },
   ],
 
   facilities: [
@@ -172,7 +170,7 @@ export const prototypeData: PrototypeData = {
     { id: 'o1', supplierId: 'sp1', projectId: 'p1', episodeIndex: 7, stage: 'storyboard_key_animation', itemKey: 'ep7:key_animation', ability: 'original_art', workTotal: 60, workDone: 42, rush: false, feePaid: 84_000, dueWeek: 21, status: 'active' },
     { id: 'o2', supplierId: 'sp1', projectId: 'p2', episodeIndex: 1, stage: 'storyboard_key_animation', itemKey: 'ep1:storyboard', ability: 'original_art', workTotal: 40, workDone: 12, rush: false, feePaid: 56_000, dueWeek: 24, status: 'at_risk' },
     { id: 'o3', supplierId: 'sp3', projectId: 'p1', episodeIndex: 6, stage: 'animation', itemKey: 'ep6:inbetween', ability: 'animation', workTotal: 50, workDone: 50, rush: false, feePaid: 45_000, dueWeek: 17, status: 'delivered' },
-    { id: 'o4', supplierId: 'sp2', projectId: 'p3', episodeIndex: 1, stage: 'photography_editing', itemKey: 'ep1:composite', ability: 'photography', workTotal: 30, workDone: 30, rush: false, feePaid: 44_000, dueWeek: 18, status: 'delivered' },
+    { id: 'o4', supplierId: 'sp2', projectId: 'p3', episodeIndex: 1, stage: 'photography_editing', itemKey: 'ep1:composite', ability: 'sound', workTotal: 30, workDone: 30, rush: false, feePaid: 44_000, dueWeek: 18, status: 'delivered' },
   ],
 
   projects: [
@@ -485,4 +483,6 @@ export const prototypeData: PrototypeData = {
     { id: 'h3', title: '通勤星座', source: 'light_novel', scale: 'short', endWeek: 5, quality: 70, commercial: 62, profit: 96_000, rating: 'B', note: '短篇试水，回款稳定' },
   ],
   pendingEvents: [],
+  temporaryCandidates: [],
+  facilityExpansion: { level: 1, maxLevel: 6, capacity: 8, maintenance: 350_000, nextCost: 24_000_000 },
 }

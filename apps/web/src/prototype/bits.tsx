@@ -1,11 +1,21 @@
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { markNames, riskNames } from './model'
+import { markNames, riskNames } from '../copy'
 import type { Mark, RiskLevel } from './model'
 
-export const money = (value: number) => Math.abs(value).toLocaleString('zh-CN')
-export const yuan = (value: number) => `${value < 0 ? '-' : ''}¥${money(value)}`
-export const signedYuan = (value: number) => `${value > 0 ? '+' : value < 0 ? '-' : '±'}¥${money(value)}`
-export const signedPoint = (value: number) => `${value > 0 ? '+' : value < 0 ? '-' : '±'}${Math.abs(value)}`
+/* 数值变化时短暂高亮：让「这一周真的变了」有可见的确认。首屏不闪。 */
+export function Ticker({ value, children }: { value: number; children: ReactNode }) {
+  const previous = useRef(value)
+  const [ticked, setTicked] = useState(false)
+  useEffect(() => {
+    if (previous.current === value) return
+    previous.current = value
+    setTicked(true)
+    const timer = window.setTimeout(() => setTicked(false), 700)
+    return () => window.clearTimeout(timer)
+  }, [value])
+  return <span className={`ticker${ticked ? ' is-ticked' : ''}`}>{children}</span>
+}
 
 export function Marks({ marks }: { marks: Mark[] }) {
   return <span className="proto-marks">{marks.map((mark) => <span key={mark} className={`mark mark-${mark}`}>{markNames[mark]}</span>)}</span>
@@ -31,7 +41,7 @@ export function Panel({ eyebrow, title, note, marks, children, aside }: {
       <div><p className="eyebrow">{eyebrow}</p><h2>{title}{marks && <Marks marks={marks} />}</h2></div>
       {aside}
     </header>
-    {note && <p className="proto-panel-note">{note}</p>}
+    {note && <p className="proto-panel-note" data-tip={note} tabIndex={0}>{note}</p>}
     {children}
   </section>
 }

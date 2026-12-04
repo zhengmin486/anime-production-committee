@@ -42,7 +42,7 @@ after(async () => {
 })
 
 async function open(page, seed = 3) {
-  await page.goto(`${baseUrl}/?seed=${seed}`)
+  await page.goto(`${baseUrl}/?view=v4&seed=${seed}`)
   await page.getByRole('button', { name: '开始新经营' }).click()
   try {
     await page.getByTestId('week').waitFor()

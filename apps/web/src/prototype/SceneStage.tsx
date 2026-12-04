@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
 import { ArrowUpRight, BriefcaseBusiness, CalendarDays, ChevronRight, Clapperboard, Coins, DoorOpen, Flag, Megaphone, MonitorPlay, PackageOpen, Users, WalletCards, X } from 'lucide-react'
-import { weekStateNames } from './model'
+import { amount, panels, pick, weekStateNames } from '../copy'
 import type { Project, PrototypeData, WeeklyReceipt } from './model'
 import { PixelRoom } from './PixelScenes'
-import { yuan } from './bits'
 
 export type Scene = 'office' | 'studio' | 'meeting' | 'market'
 
@@ -96,9 +95,9 @@ export function SceneStage({ scene, data, project, receipt, selectedHotspotId, o
         eyebrow: 'FINANCE / 公司账本', title: '公司现金与承诺',
         description: '公司只有一个现金池；项目账只解释现金归因，不形成独立钱包。周回执记录变化，不让界面自行结算。',
         facts: [
-          { label: '当前现金', value: yuan(cash) },
-          { label: '下周承诺', value: data.company.committedNextWeek === null ? '核心预检' : yuan(data.company.committedNextWeek) },
-          { label: '现金覆盖', value: data.company.runwayWeeks === null ? '核心判定' : `${data.company.runwayWeeks} 周` },
+          { label: '当前现金', value: amount(cash) },
+          { label: '下周承诺', value: data.company.committedNextWeek === null ? '核心预检' : amount(data.company.committedNextWeek) },
+          { label: '现金覆盖', value: data.company.runwayBand === null ? '核心判定' : pick(panels.cash.values.runwayBand, data.company.runwayBand) },
         ],
         actionLabel: '查看公司账本', onAction: () => scrollTo('company-ledger'),
       },
@@ -188,7 +187,7 @@ export function SceneStage({ scene, data, project, receipt, selectedHotspotId, o
         eyebrow: `WEEK ${receipt.week} / 本周回执`, title: receipt.headline,
         description: `${receipt.stateNote} 场景与周快照共享同一份模拟数据，切换不会改动样本。`,
         facts: [
-          { label: '现金变化', value: yuan(receipt.cashDelta) },
+          { label: '现金变化', value: amount(receipt.cashDelta) },
           { label: '需要决定', value: `${receipt.mustDecide.length} 项` },
           { label: '经营状态', value: weekStateNames[receipt.state] },
         ],
@@ -201,7 +200,7 @@ export function SceneStage({ scene, data, project, receipt, selectedHotspotId, o
         eyebrow: 'MAIN SCENE / 返回办公室', title: '办公室是经营中枢',
         description: '回到办公室查看作品组合、公司现金与人员分配；切换场景不会推进周数。',
         facts: [
-          { label: '当前现金', value: yuan(cash) },
+          { label: '当前现金', value: amount(cash) },
           { label: '待处理事件', value: `${receipt.event ? 1 : 0} 件` },
           { label: '在制作品', value: `${data.projects.length} 部` },
         ],
@@ -241,7 +240,7 @@ export function SceneStage({ scene, data, project, receipt, selectedHotspotId, o
         eyebrow: 'MAIN SCENE / 返回办公室', title: '办公室是经营中枢',
         description: '回到办公室查看作品组合、公司现金与人员分配；切换场景不会推进周数。',
         facts: [
-          { label: '当前现金', value: yuan(cash) },
+          { label: '当前现金', value: amount(cash) },
           { label: '待处理事件', value: `${receipt.event ? 1 : 0} 件` },
           { label: '在制作品', value: `${data.projects.length} 部` },
         ],
@@ -269,7 +268,7 @@ export function SceneStage({ scene, data, project, receipt, selectedHotspotId, o
         description: '作品质量、商业表现与利润分开记录；Archive 只包含已交付作品，市场热度不等于实际回款。',
         facts: [
           { label: '历史作品', value: `${data.history.length} 部` },
-          { label: '累计利润', value: yuan(historyProfit) },
+          { label: '累计利润', value: amount(historyProfit) },
           { label: '公司声望', value: `${data.company.reputation}` },
         ],
         actionLabel: '查看现金与历史', onAction: () => scrollTo('market-finance'),
@@ -281,7 +280,7 @@ export function SceneStage({ scene, data, project, receipt, selectedHotspotId, o
         eyebrow: 'MAIN SCENE / 返回办公室', title: '办公室是经营中枢',
         description: '回到办公室查看作品组合、公司现金与人员分配；切换场景不会推进周数。',
         facts: [
-          { label: '当前现金', value: yuan(cash) },
+          { label: '当前现金', value: amount(cash) },
           { label: '待处理事件', value: `${receipt.event ? 1 : 0} 件` },
           { label: '在制作品', value: `${data.projects.length} 部` },
         ],
@@ -303,7 +302,7 @@ export function SceneStage({ scene, data, project, receipt, selectedHotspotId, o
       {hotspots.map((hotspot) => <Hotspot key={hotspot.id} hotspot={hotspot} selected={hotspot.id === selectedHotspotId} onSelect={onSelectHotspot} />)}
       <div className="scene-bottomline"><p>{sceneNotes[scene]}</p><span><ArrowUpRight size={14} />点击发光定位点，查看设施与经营动作</span></div>
       <div className="scene-receipts" aria-label="经营窗口快照">{data.receipts.map((item) => <button key={item.week} className={item.week === receipt.week ? 'is-active' : ''} onClick={() => onSelectWeek(item.week)}><span>W{item.week}</span><span className={`status-dot status-${item.state}`} />{weekStateNames[item.state]}</button>)}</div>
-      {receipt.state === 'settlement_rejected' && <div className="crisis-ticker"><strong>结算回滚</strong> 本周未提交 · 不自动借款 · 缺口 {yuan(receipt.rejected?.shortfall ?? 0)}</div>}
+      {receipt.state === 'settlement_rejected' && <div className="crisis-ticker"><strong>结算回滚</strong> 本周未提交 · 不自动借款 · 缺口 {amount(receipt.rejected?.shortfall ?? 0)}</div>}
       {receipt.state === 'closing' && <div className="crisis-ticker closing"><strong>关闭中</strong> 停止周推进 · 仅允许达标结清与经营总结</div>}
     </section>
     {selected && <section className="scene-context" id="scene-context-panel" aria-label={`${selected.label}情境信息`} aria-live="polite">

@@ -335,6 +335,41 @@ export async function loadGameV4(): Promise<{ state: V4GameState; rulesVersion: 
   })
 }
 
+/* 标题页只想知道「有没有档、停在第几周」：读原始记录就够了，
+   不做迁移也不叫核心校验，免得开局前先把整份状态搬进内存。 */
+export async function peekSave(): Promise<{ week: number; savedAt: string } | null> {
+  const database = await openDatabase()
+  return new Promise<{ week: number; savedAt: string } | null>((resolve, reject) => {
+    try {
+      const transaction = database.transaction(storeName, 'readonly')
+      const request = transaction.objectStore(storeName).get(saveKey)
+      transaction.oncomplete = () => {
+        database.close()
+        const value = request.result
+        if (value === undefined) { resolve(null); return }
+        if (!isRecord(value) || value.version !== 4 || typeof value.savedAt !== 'string'
+          || !isRecord(value.state) || !isRecord(value.state.company) || !Number.isSafeInteger(value.state.company.week)) {
+          /* 版本不对或形状不对，就当没有可读的档；读档本身会给出具体原因。 */
+          resolve(null)
+          return
+        }
+        resolve({ week: value.state.company.week as number, savedAt: value.savedAt })
+      }
+      transaction.onerror = () => {
+        database.close()
+        reject(new V4SaveError('SAVE_CORRUPT', '读取失败，存档记录未被改写。', { cause: transaction.error }))
+      }
+      transaction.onabort = () => {
+        database.close()
+        reject(new V4SaveError('SAVE_CORRUPT', '读取失败，存档记录未被改写。', { cause: transaction.error }))
+      }
+    } catch (cause) {
+      database.close()
+      reject(new V4SaveError('SAVE_CORRUPT', '读取失败，存档记录未被改写。', { cause }))
+    }
+  })
+}
+
 export async function saveGameV4(state: unknown, overwrite = false): Promise<'saved' | 'occupied'> {
   assertNoDerivedSaveFields(state)
   if (!isV4GameState(state)) throw new V4SaveError('SAVE_CORRUPT', '经营数据无效，已有存档未被覆盖。')
