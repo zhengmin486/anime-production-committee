@@ -90,7 +90,7 @@
     "estimated_outsource_cost_at_4600_per_pt": 6494556,
     "total_direct_cost": 23854556,
     "net_cash_after_14w_contract_settlement": 18145444,
-    "tuning_note": "M7_TEMP: 周薪、外包单价、运营与制作费常量全部来自 Runtime 现值，最终标定归属议题 #64；本节只验证“固定 4 人 + 首作 OVA-小”在这些现值下逐周余额为正、闭环可支付，不宣称经济数值已平衡。",
+    "tuning_note": "M7_TEMP: 运营与制作费常量取自 Runtime 现值，外包单价是内容目录档位。**本文件四名员工与 880,000 元/周的合计不等同 Runtime 开局名册**：M0_CONTRACT_FREEZE:848 冻结的开局四人周薪是 238,000/208,000/170,000/170,000，合计 786,000 元/周（= 78.60 万元/周），Runtime initialize 用的就是这一套。本文件走 content/staff 员工卡口径，两者分歧属于开局名册归属（#7/#8 员工模块），负责人裁决前不得当作现值。最终标定归属议题 #64；本节只验证“固定 4 人 + 首作 OVA-小”在这些候选值下逐周余额为正、闭环可支付，不宣称经济数值已平衡。",
     "cashflow_model_note": "按 v4 Runtime 的真实成本项与扣款时点重算（见 runtime_cost_basis）：立项周 contract_received 全额入账；承制模式定金不抵扣不退款；外包改为本批已实现的 sign_outsourcing 签约周全额预付（旧模型按 w6/w10 分期，与运行时不符）；每周固定支出 = 周薪 880,000 + 运营 200,000（设施 Lv.0） + 制作 60,000 = 1,140,000。未计入的开局现金流出：临时员工签约与周薪、招聘 scout 费、事件选项扣款（单次上限 2,000,000）、设施扩建 24,000,000；委员会 10% 模式在交付周还要按渠道抽成与前置成本后再分账，本模型只覆盖到第 14 周结算。",
     "weekly_cashflow_contract_mode": {
       "min_balance": 12600000,
@@ -315,7 +315,7 @@
       ]
     },
     "runtime_cost_basis": {
-      "note": "成本项与扣款时点取自 v4 Runtime 实现，不是内容侧自拟口径；具体数值仍属 #64 经济参数标定范围，全部按 M7_TEMP 对待。",
+      "note": "成本项与扣款时点取自 v4 Runtime 实现，不是内容侧自拟口径；但**名册不是 Runtime 名册**——下表 operations/production/core_staff_capacity 与 kernel.cpp 逐值一致，而 `cashflow_inputs.weekly_core_payroll = 880,000` 来自本文件四名员工卡，与 M0_CONTRACT_FREEZE:848 冻结的运行时开局四人 786,000 存在分歧，属 #7/#8 开局名册归属，待负责人裁决。其余具体数值仍属 #64 经济参数标定范围，全部按 M7_TEMP 对待。",
       "operations_per_week": {
         "level_0": 200000,
         "level_1": 350000,

@@ -48,6 +48,7 @@
     "test:recruit": "node --test scripts/recruit.test.mjs",
     "validate:opportunities": "node scripts/validate-opportunity-catalog.mjs",
     "test:suppliers": "node --test scripts/supplier.test.mjs",
+    "test:calibration": "node scripts/build-v4.mjs && node --test scripts/production-calibration.test.mjs scripts/economy-calibration.test.mjs",
     "test:opportunities": "node --test scripts/opportunity.test.mjs",
     "validate:content-assets": "node scripts/validate-content-assets.mjs",
     "test:content-assets": "node --test scripts/content-assets.test.mjs",
