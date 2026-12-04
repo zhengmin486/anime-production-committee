@@ -83,10 +83,10 @@ superseded_by: []
 
 | 数值项 | 需要确定的内容 | 状态 | 决定前应查阅 |
 |---|---|---|---|
-| 六项专业能力范围 | planning、direction、drawing、animation、management、postproduction 的数值范围 | **已确认**：0–100 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
+| 七项专业能力范围 | planning、direction、original_art、animation、photography、sound、coordination 的数值范围（旧 drawing/management/postproduction 为别名） | **已确认**：0–100 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
 | 八种基础职业 | 作画、演出、脚本、摄影、监督、音乐、声优、美术 | **已确认**：8 类 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
 | 职业—能力映射 | 每种职业的主能力、副能力以及能力分布 | **待细化 / 待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
-| 职业—工作项映射 | 每种工作项允许哪些主责职业和协力职业 | **待细化** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](../blueprints/tv_standard.blueprint.json)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
+| 职业—工作项映射 | 每种工作项允许哪些主责职业和协力职业 | **已接入首版映射**（蓝图 `item.key` 驱动，能力维兜底；无新增持久字段；见 [收口证据](../evidence/ISSUE63_55_QUALITY_PROFESSION_CLOSEOUT_2026-12-04.md)） | [DECISION_LOG](../decisions/DECISION_LOG.md)、[蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](../blueprints/tv_standard.blueprint.json)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
 | 初始能力分布 | 不同职业员工的能力起点、范围、偏科程度 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
 | 副能力分布 | 多面手、专才和复合能力员工的比例及能力差异 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#55 职业](https://github.com/zhengmin486/anime-production-committee/issues/55) |
 | 潜力上限分布 | 各能力独立 potential_cap 的生成范围与职业差异 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
@@ -96,10 +96,10 @@ superseded_by: []
 
 ### 3.2 职业适配和监督资格
 
-**M5 当前接入假设（ASSUMPTION，2026-11-28）**：创始员工六维潜力统一为 `min(100, 当前能力 + 15)`，避免开局即触顶；该值仅用于让成长链路可运行，不代表正式创始人优势或潜力分布。标定后可改生成函数与初始化测试回退，现有员工存档不做自动迁移。
+**M5 当前接入假设（ASSUMPTION，2026-11-28）**：创始员工七维潜力统一为 `min(100, 当前能力 + 15)`，避免开局即触顶；该值仅用于让成长链路可运行，不代表正式创始人优势或潜力分布。标定后可改生成函数与初始化测试回退，现有员工存档不做自动迁移。
 
-- 各工作项的主责职业映射表。**待细化，且当前无数据模型可承载**：`WorkItem` 无职业字段，`allocate()`（[v4 内核](../../packages/game-core/src/v4/kernel.cpp)）全程不读 `staff.role`，见 [M7 前置体系核对](../evidence/NUMERICAL_CALIBRATION_PREM7_AUDIT_2026-12-04.md) §3。
-- 各工作项的协力职业映射表。**待细化**，同上。
+- 各工作项的主责职业映射表。**首版已接入（2026-12-04，#55/#63）**：不新增持久字段，按蓝图 `item.key` 判定主责职业，未命中时回落到工作项主能力维；`allocate()` 在同等排班条件下优先主责职业员工，并据此标记 `primary`。映射表与别名归一在 [v4 内核](../../packages/game-core/src/v4/kernel.cpp) 的 `lead_professions` / `is_lead_profession`，逐项对照见 [收口证据](../evidence/ISSUE63_55_QUALITY_PROFESSION_CLOSEOUT_2026-12-04.md) §1。
+- 各工作项的协力职业映射表。**未单独建表**：DEC-STAFF-011 只保留主责/协力两档，非主责职业不因职业被禁止协力；协力仍按 `S_eff` 贡献产能与质量。
 - 主责职业对产能的适配系数。**已确认锚点：100%**；其余配套公式待标定。
 - 协力职业对产能的适配系数。**当前实现不存在独立协力产能系数**：产能一律由 `S_eff` 曲线决定，能力按 DEC-STAFF-011 的有辅 80/20、无辅 85/15 合成（`kernel.cpp` 的 `kPrimaryWithSecondaryPermille` 等）。旧「协力 60%」属 DEC-STAFF-011 之前的历史值，不得再作为已确认锚点引用。
 - 不具备职业资格时的参与限制。**DEC-STAFF-011 已废止「不适配」第三档**，工作适配只有主责、协力两档；契约与架构文档中的残留措辞按 [体系核对](../evidence/NUMERICAL_CALIBRATION_PREM7_AUDIT_2026-12-04.md) §12 C-16 提交裁决，本清单不再登记第三档。
@@ -175,9 +175,9 @@ superseded_by: []
 | 外派经验 | 外派工作对应的能力经验增量 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 外派持续时间 | 每个外派机会的合同周数 | **临时参考**：约 1–2 周 | [DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[DECISION_LOG](../decisions/DECISION_LOG.md) |
 
-**M5 当前成长口径（ASSUMPTION，2026-11-28）**：
+**M5 当前成长口径（ASSUMPTION，2026-12-04 更新）**：
 
-- 主责/协力不新增持久字段：同一工作项本周实际正产出最高者为主责，协力为其余正产出者；并列按 staff id 升序，保证确定性。
+- 主责/协力不新增持久字段：主责由工作项职业映射判定（蓝图 `item.key` 优先、主能力维兜底，见 §3.2），同职业多人时 `allocate()` 用既定排序稳定选出；其余正产出者为协力。
 - 同一员工同一能力本周参与多个工作项时取最高系数，不重复叠加，以保持“每个活跃制作周 1.0 EXP”的候选口径；不同能力可分别增长。
 - 经验只在 `delta_work > 0` 时产生；临时员工不进入长期成长。升级逐级扣阈值并保留余量，可连续跨级；触顶后停止接收该维度新经验，但保留最后升级余量，其他维度继续。
 - 创始员工 +15 潜力、gap≤5 揭示、每次完整交付揭示一维，以及上述主责推导均为局部、可逆、待 #54/M7 标定的实现假设；可通过改 `kernel.cpp`/`runtime.cpp` 常数与对应测试回退，不改变存档字段。
@@ -1100,7 +1100,7 @@ BaseWP(S)=
 
 > **与运行时的关系（2026-12-04，#63）：** 上面的 `BaseWP(S)` 是 M2 遗留候选，**除 S=60 外与 Runtime 现值全线不一致**（S=30：候选 52 vs 实现 45；S=75：候选 88 vs 实现 77；S=100：候选 120 vs 实现 91）。实现曲线是 DEC-STAFF-008 的两档定点倍率，见 §7.1 登记表。M7 模拟输入一律取实现曲线，不得再引用 `BaseWP(S)` 推工期；要把候选曲线扶正，需负责人裁决后改 `kernel.cpp` 并重录锚点。
 
-- 工作项主责适配率：100%。**协力不再有独立适配率、也不存在「不适配」档**：DEC-STAFF-011 只保留主责/协力两档，产能统一由上文的 `BaseWP(S)` 曲线给出，能力按有辅 80/20、无辅 85/15 合成。旧「协力 60%」与「不适配不得分配」是 DEC-STAFF-011 之前的口径，本节路线样例中的 60% 折算随之作废，仅作历史推算留档。具体职业—工作项映射由 #55 给出，**当前无数据模型承载**。
+- 工作项主责适配率：100%。**协力不再有独立适配率、也不存在「不适配」档**：DEC-STAFF-011 只保留主责/协力两档，产能统一由上文的 `BaseWP(S)` 曲线给出，能力按有辅 80/20、无辅 85/15 合成。旧「协力 60%」与「不适配不得分配」是 DEC-STAFF-011 之前的口径，本节路线样例中的 60% 折算随之作废，仅作历史推算留档。具体职业—工作项映射由 #55 给出，**首版已接入**：按蓝图 `item.key` 判定、能力维兜底，不新增存档字段（见 [收口证据](../evidence/ISSUE63_55_QUALITY_PROFESSION_CLOSEOUT_2026-12-04.md) §1）。
 - 监督兼任执行时，执行产能折算为 **50%**（DEC-STAFF-008：监督统筹固定占用该员工本周 50% 可用执行产能；实现为 `kernel.cpp` 的 `budget / 2`）；专职监督不计执行产能。旧「60%」表述作废。
 - 路线测算采用全周期综合有效利用率85%，暂含爬坡、磨合和疲劳损耗。**模拟实现不得在85%之外再次重复扣除已经包含在该综合系数中的同一类损耗**；若改为逐周模拟疲劳/磨合，则应拆解或取消综合折算。
 - 路线A样例：1专职监督+13执行人员（8人S=65、5人S=60），理论958点/周，85%后814点/周，40周累计32,560点；按总量计算约37周完成30,000点。
@@ -1175,7 +1175,7 @@ Q_{cap}(d)=\min(100,S_{exec}(d)+\max(0,\lfloor(S_{dir}-S_{exec}(d))/3\rfloor))
 - 打磨工作量必须计入员工产能、疲劳、工资、项目制作消耗和工期；不可免费加分。每个任务绑定质量维度，300点是全片精修包门槛（12集均摊25点/集）的候选口径。
 - 维度提升后必须更新受影响的单集质量数据，再按统一质量函数重算全片评级；不得直接把 \(\lfloor\Delta Q\times weight\rfloor\) 当作总评增量。短板惩罚解除、首尾集权重和波动惩罚都可能改变最终增量。
 - 打磨上限公式、300点门槛、质量权重和短板惩罚均待模拟验证；“执行能力80即可达到85分”不成立，实际上限还取决于监督能力加成。
-- **现行实现口径（2026-12-04，DEC-STAFF-014 / M0 §14.22）：** 当前 Runtime 落地的不是上面这套「六个独立维度槽位 + 300 点触发结算」，而是设计基线 §10.3 的**工作项级两段账本**：`polish_recovery_milli` 把社内基准线补到实际打磨者的应有 \(S_{eff}\)（只进不退、不越线），`polish_quality_milli` 是补齐之后按拔高周次递减的基准线以上拔高（单项累计 ≤ +5000‰），两者与 `Q_item` 相加参与全片合成并受 105 clamp；六维展示账本不被打磨改写。上面的槽位方案保留为历史候选，是否与现行两段账本合并由 M7 标定决定，不得据此认为六槽已实现。
+- **现行实现口径（2026-12-04，DEC-STAFF-014 / M0 §14.22）：** 当前 Runtime 落地的不是上面这套「六个独立维度槽位 + 300 点触发结算」，而是设计基线 §10.3 的**工作项级两段账本**：`polish_recovery_milli` 把社内基准线补到实际打磨者的应有 \(S_{eff}\)（只进不退、不越线），`polish_quality_milli` 是补齐之后按拔高周次递减的基准线以上拔高（单项累计 ≤ +5000‰），两者与 `Q_item` 相加参与全片合成，并**先受工作项 Q_cap/Q_ext_cap 约束、最终再受全片 105 clamp**（#63 C-2，2026-12-04）；六维展示账本不被打磨改写。上面的槽位方案保留为历史候选，是否与现行两段账本合并由 M7 标定决定，不得据此认为六槽已实现。
 - 现行实现的候选参数（全部 `[M7_TEMP]`，`packages/game-core/src/v4/kernel.cpp` / `runtime.cpp`）：单个工作项每周打磨额度 70 点（多人共享）、每点有效工时最多修复 80‰、拔高换算 40 点 = 1000‰、拔高周次递减 1000‰/500‰/100‰、单项拔高封顶 5000‰、非原主责效率折扣 800‰、额外工时费为本周制作费的 300‰。逐项待 M7 模拟器标定。
 
 ### 25.5 交付、延期、中止与财务清算（#60、#61、#63、#64）
