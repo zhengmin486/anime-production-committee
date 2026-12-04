@@ -11,6 +11,7 @@ import { OfferDetail, WorkRecordDetail } from './DetailCards'
 import { MenuSettings } from './MenuSettings'
 import { useCountUp, useWeekShow } from './effects'
 import { DeltaFloat, WeekShowSkipLayer, WeekSlate } from './WeekShow'
+import { WeekSpendPreview } from './WeekSpendPreview'
 import { playCash, playSlate, readSoundEnabled, soundVolume, writeSoundEnabled } from './sound'
 import { amount, fmt, rejectReason, scenes, shell, ui } from '../copy'
 import type { EventCard } from './model'
@@ -93,7 +94,7 @@ function PanelLikeStatus({ busy, error }: { busy: boolean; error: string | null 
 }
 
 export default function PrototypeApp() {
-  const { state, data, busy, error, notice, saveInfo, execute, save, load, clearError, dismissNotice } = useV4Game()
+  const { state, data, busy, error, notice, saveInfo, preview, execute, save, load, clearError, dismissNotice } = useV4Game()
   const [stack, setStack] = useState<Card[]>([])
   const [menuOpen, setMenuOpen] = useState(false)
   const [sceneProjectIds, setSceneProjectIds] = useState<Record<MainScene, string>>({ office: '', studio: '', meeting: '', market: '' })
@@ -375,6 +376,7 @@ export default function PrototypeApp() {
               </button>
               {timeOpen && <div className="hud-time-pop" role="group" aria-label={shell.weekShow.nextWeekAria}>
                 <p>{fmt(shell.weekShow.nextWeekFrom, { week: data.company.week })}</p>
+                <WeekSpendPreview preview={preview} compact />
                 <button className="button primary" disabled={busy || data.pendingEvents.some((item) => !item.viewed)} onClick={() => { setTimeOpen(false); handleAssistantAction({ kind: 'advance' }) }}>{shell.weekShow.nextWeekButton}</button>
               </div>}
               {timeOpen && <div className="hud-time-layer" onClick={() => setTimeOpen(false)} />}
@@ -420,7 +422,7 @@ export default function PrototypeApp() {
                 <button className="button primary" onClick={() => openBusiness()}><PixelIcon name="next" size={16} />{shell.studio.emptyAction}</button>
               </div>}
               {top?.kind === 'workspace' && top.panel === 'week' && top.view === 'finance' && <FinanceArchive data={data} />}
-              {top?.kind === 'workspace' && top.panel === 'week' && top.view !== 'finance' && <WeeklyOperations data={data} state={state} busy={busy} error={error} execute={execute} onAdvance={() => handleAssistantAction({ kind: 'advance' })} initialWeek={receipt.week} onWeekChange={setReceiptWeek} onOpenProject={(id) => openProject(id, 'pipeline', 'jump')} focus={top.view as WeekFocus} />}
+              {top?.kind === 'workspace' && top.panel === 'week' && top.view !== 'finance' && <WeeklyOperations data={data} state={state} preview={preview} busy={busy} error={error} execute={execute} onAdvance={() => handleAssistantAction({ kind: 'advance' })} initialWeek={receipt.week} onWeekChange={setReceiptWeek} onOpenProject={(id) => openProject(id, 'pipeline', 'jump')} focus={top.view as WeekFocus} />}
               {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'release' && <ReleaseStatus data={data} onOpen={openProject} />}
               {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'partners' && <PartnersView data={data} />}
               {top?.kind === 'workspace' && top.panel === 'business' && top.view !== 'release' && top.view !== 'partners' && <MarketOffers data={data} state={state} busy={busy} execute={execute} selectedId={selectedOfferId || data.marketOffers[0]?.id || ''} onSelect={setSelectedOfferId} onOpenDetail={(id) => openOfferDetail(id, 'market')} />}

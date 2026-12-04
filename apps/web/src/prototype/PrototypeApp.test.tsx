@@ -39,6 +39,12 @@ vi.mock('../services/gameV4', async (importOriginal) => {
     viewEventV4: (state: V4GameState, workId: string, eventId: string) => invoke('view_event', { state, work_id: workId, event_id: eventId }),
     resolveEventV4: (state: V4GameState, workId: string, eventId: string, optionId: string) => invoke('resolve_event', { state, work_id: workId, event_id: eventId, option_id: optionId }),
     createCustomOfferV4: (state: V4GameState, name: string, source: string, scale: string, style: string) => invoke('create_custom_offer', { state, name, source, scale, style }),
+    /* 预览是只读纯函数，测试里同样走真实核心，别让界面读不到预览。 */
+    previewWeekV4: async (state: unknown) => {
+      const response = JSON.parse(core.preview_week(JSON.stringify({ state })))
+      if (response.error) throw new actual.GameV4Error(response.error.code, response.error.message)
+      return response.preview
+    },
   }
 })
 
@@ -226,7 +232,7 @@ describe('v4 四工作区接入', () => {
     const workId = assignment.options[1].value
     await user.selectOptions(assignment, workId)
     await waitFor(() => expect(assignment).toHaveValue(workId))
-    expect(within(drawer).getByText('要到下周才算数')).toBeVisible()
+    expect(within(drawer).getByText('这笔已经办妥。')).toBeVisible()
   })
 
   it('招募、签约和解雇经核心确认后更新名册与现金', async () => {
@@ -323,6 +329,17 @@ describe('v4 四工作区接入', () => {
     expect(within(pop).getByRole('button', { name: '进入下一周' })).toBeEnabled()
     await user.click(within(pop).getByRole('button', { name: '进入下一周' }))
     await waitFor(() => expect(time).toHaveTextContent('1'))
+  })
+
+  it('下周开销预览取核心真算的刚性支出，不再写死开销', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    await user.click(screen.getByRole('button', { name: '看本周经营' }))
+    const pop = screen.getByRole('group', { name: '推进到下一周' })
+    await waitFor(() => expect(within(pop).getByText('¥986,000')).toBeVisible())
+    expect(within(pop).getByText('下周要付')).toBeVisible()
+    expect(within(pop).getByText('付完还剩')).toBeVisible()
+    expect(within(pop).getByText('¥13,014,000')).toBeVisible()
   })
 
   it('场景位空白时入口仍贴在画框四角，画面里不放可点对象', async () => {
@@ -433,7 +450,7 @@ describe('v4 四工作区接入', () => {
   })
 
   it('玩家可见文案集中在 copy/，组件里不再留中文硬编码', () => {
-    for (const file of ['PrototypeApp.tsx', 'StartScreen.tsx', 'CompanyOverview.tsx', 'WeeklyOperations.tsx', 'MarketBusiness.tsx', 'WorkDetail.tsx', 'FinanceArchive.tsx', 'AssetScenes.tsx', 'OfficeCast.tsx', 'PlaceholderScene.tsx', 'castManifest.ts', 'StaffProfile.tsx', 'Assistant.tsx', 'AssistantPage.tsx', 'useV4Game.ts', 'v4Adapter.ts', '../pages/V4Workbench.tsx', '../stores/gameStoreV4.ts']) {
+    for (const file of ['PrototypeApp.tsx', 'StartScreen.tsx', 'WeekSpendPreview.tsx', 'CompanyOverview.tsx', 'WeeklyOperations.tsx', 'MarketBusiness.tsx', 'WorkDetail.tsx', 'FinanceArchive.tsx', 'AssetScenes.tsx', 'OfficeCast.tsx', 'PlaceholderScene.tsx', 'castManifest.ts', 'StaffProfile.tsx', 'Assistant.tsx', 'AssistantPage.tsx', 'useV4Game.ts', 'v4Adapter.ts', '../pages/V4Workbench.tsx', '../stores/gameStoreV4.ts']) {
       const source = readFileSync(resolve(prototypeDir, file), 'utf8')
       const body = source.split('\n').filter((line) => {
         const trimmed = line.trimStart()

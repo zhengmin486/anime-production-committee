@@ -1,6 +1,8 @@
 import { EPISODE_STAGES, sumWork } from './model'
 import type { Ability, CompanyClosing, EpisodeStage, Facility, LedgerCategory, LedgerEntry, MarketOffer, Mode, PartnerRelationship, Project, ProjectWeekLine, PrototypeData, RiskSignal, StaffWeekLine, WeeklyReceipt, WorkItem, WorkRecord, WorkState } from './model'
 import type { V4GameState, V4LedgerEntry, V4OutsourcingContract, V4PendingEvent, V4Project, V4WeekReport, V4WorkItem, V4WorkPlan } from './v4Types'
+import { HORIZON_WEEKS } from './v4Types'
+import type { V4WeekPreview } from '../types/weekPreview'
 import { cashCategoryNames, companyStatusNames, deliveryOutcomeNames, endReasonNames, episodeStageNames, episodeStageShortNames, eventEffectNames, eventNames, eventOptionKindNames, fmt, genreNames, ledgerNames, money, narration, panels, partnerStatusNames, pick, riskLevel, studioText, ui, workItemNames } from '../copy'
 
 const itemName = (key: string) => workItemNames[key] ?? ui.unknownItem
@@ -87,13 +89,16 @@ function adaptProject(source: V4Project, state: V4GameState): Project {
     }
   })
   const workItems = [...source.common.items.map((item) => adaptItem(item, null, allItems)), ...episodes.flatMap((episode) => episode.workItems)]
+  /* 单集算不算交出去：这一集的每件活都过了最低交付线，和 itemState 用同一把尺子。 */
+  const deliveredEpisodeCount = episodes.filter((episode) => episode.workItems.length > 0
+    && episode.workItems.every((item) => item.state === 'delivered' || item.state === 'completed')).length
   const entries = state.finance.entries.filter((entry) => entry.work_id === source.id)
   const amount = (category: string) => entries.filter((entry) => entry.category === category).reduce((sum, entry) => sum + entry.amount, 0)
   const committee = source.committee_id ? state.committees.find((item) => item.id === source.committee_id) : undefined
   return {
     id: source.id, title: source.offer.name, source: source.offer.source, scale: source.offer.scale, mode: source.mode,
     status: source.status === 'delivering' ? 'wrapping' : 'producing', startWeek: source.opened_week, deadlineWeek: source.deadline_week,
-    episodeCount: episodes.length, deliveredEpisodeCount: 0, work: sumWork(workItems), commonWork: sumWork(source.common.items.map((item) => adaptItem(item, null, allItems))),
+    episodeCount: episodes.length, deliveredEpisodeCount, work: sumWork(workItems), commonWork: sumWork(source.common.items.map((item) => adaptItem(item, null, allItems))),
     completion: sumWork(workItems).percent, commonItems: source.common.items.map((item) => adaptItem(item, null, allItems)), episodes,
     focusLabel: focusLabel(source.plan, source), plannedCompletion: null, quality: displayQuality(qualityMean(source)), audienceExpectation: null,
     commercialPotential: source.offer.commercial_potential, plan: plan(source.plan, source.opened_week), planGaps: [],
@@ -205,7 +210,7 @@ function adaptOutsourcing(state: V4GameState): PrototypeData['outsourcing'] {
   })
 }
 
-export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = []): PrototypeData {
+export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [], preview: V4WeekPreview | null = null): PrototypeData {
   const facilityEntries = panels.facilities.entries
   const facilities: Facility[] = [
     { id: 'workspace', name: facilityEntries.workspace.name, kind: 'workspace', status: 'available', statusLabel: panels.facilities.statusLabel, detail: facilityEntries.workspace.detail, note: panels.facilities.note, actionLabel: facilityEntries.workspace.action },
@@ -231,8 +236,11 @@ export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [])
   const ledger: LedgerEntry[] = state.finance.entries.map((entry) => ({ id: entry.id, week: entry.week, scope: entry.work_id ? 'project' : 'company', projectId: entry.work_id, category: ledgerCategory(entry.category), label: ledgerLabel(state, entry), amount: entry.amount }))
   return {
     company: {
-      name: state.company.name, week: state.company.week, totalWeeks: 520, cash: state.finance.balance, committedNextWeek: null,
-      weeklyFixed: { salary: state.staff.reduce((sum, staff) => sum + staff.weekly_salary, 0), operations: 30_000 }, reputation: state.company.reputation,
+      name: state.company.name, week: state.company.week, totalWeeks: HORIZON_WEEKS, cash: state.finance.balance,
+      /* 下周要付多少、周薪与日常开销各多少，全取核心的本周预览；预览没算出来就不装作知道。 */
+      committedNextWeek: preview ? preview.finance.rigid_total : null,
+      weeklyFixed: preview ? { salary: preview.finance.salary_total, operations: preview.finance.operations_total } : { salary: 0, operations: 0 },
+      reputation: state.company.reputation,
       runwayWeeks: null, headline: state.company.status === 'running' ? narration.companyHeadline : `${pick(companyStatusNames, state.company.status)}。`,
     },
     facilities,

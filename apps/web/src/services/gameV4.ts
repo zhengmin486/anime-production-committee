@@ -197,7 +197,8 @@ export async function commercialRecordsV4(state: V4TypedGameState): Promise<V4Co
   return response
 }
 
-export async function previewWeekV4(state: V4TypedGameState): Promise<V4WeekPreview> {
+/* 预览是只读纯函数，入参只校验形状；界面侧给的是自己的读模型，字段是核心 JSON 的子集。 */
+export async function previewWeekV4(state: unknown): Promise<V4WeekPreview> {
   const response = await call('preview_week', { state })
   if (!isRecord(response.preview) || !isV4WeekPreview(response.preview)) {
     throw new GameV4Error('INVALID_RESPONSE', '规则核心返回了无效的本周预览。')

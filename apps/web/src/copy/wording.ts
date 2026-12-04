@@ -137,6 +137,7 @@ export const panels = {
       cash: '全公司就这一个现金池，作品没有小金库',
       committed: '社员周薪 {salary} + 日常开销 {operations} + 制作开销，具体数额以真正扣款时为准',
       committedPending: '要到下周才算数',
+      committedUnavailable: '这份开销还没算出来，先按到真正扣款时为准',
       runway: '能撑几周不由界面猜：下周该付的付不出，这一周整周作废，公司直接进清算',
       runwayPending: '没人替你猜',
       reputation: '声望决定你接得到什么企划、请得到什么人、和谁走得长',
@@ -1158,6 +1159,12 @@ export const shell = {
     nextWeekFrom: '现在是第 {week} 周',
     nextWeekButton: '进入下一周',
     weekReceiptLink: '看本周回执',
+    previewAria: '下周开销预览',
+    previewRigid: '下周要付',
+    previewBalance: '付完还剩',
+    previewShort: '还差',
+    previewBlocked: '这一周会被整周打回',
+    previewUnmodeled: '预览只算已经定下来的账：加班疲劳、还没触发的事都不提前算。',
   },
   /* 竖屏提示层：只建议横过来，不强制旋转屏幕。 */
   orientation: {

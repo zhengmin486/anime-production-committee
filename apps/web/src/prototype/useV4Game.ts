@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { GameV4Error, initializeGameV4 } from '../services/gameV4'
+import { GameV4Error, initializeGameV4, previewWeekV4 } from '../services/gameV4'
 import { V4_RULES_VERSION, V4SaveError, loadGameV4 as readSave, saveGameV4 as writeSave } from '../services/saveGameV4'
 import { isV4State, isV4WeekResponse } from './v4Types'
 import type { V4GameState, V4WeekReport } from './v4Types'
 import { adaptReceipt, adaptV4State, refreshReceipt } from './v4Adapter'
 import { notices, studioText } from '../copy'
 import type { WeeklyReceipt } from './model'
+import type { V4WeekPreview } from '../types/weekPreview'
 import { resolveSeed } from './seed'
 
 type CommandResult = { state: V4GameState; report?: unknown; message?: string }
@@ -24,10 +25,17 @@ export function useV4Game() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [saveInfo, setSaveInfo] = useState<SaveSummary | null>(null)
+  const [preview, setPreview] = useState<V4WeekPreview | null>(null)
   const lock = useRef(false)
   const started = useRef(false)
   const stateRef = useRef<V4GameState | null>(null)
   const receiptsRef = useRef<WeeklyReceipt[]>([])
+
+  // 下周预览是核心的只读纯函数：每次状态一变就重算；算不出来（收尾、终局）就当没有，
+  // 界面据此把「下周要付」退回「要到下周才算数」，不拿旧数字硬撑。
+  const refreshPreview = useCallback((next: V4GameState) => {
+    previewWeekV4(next).then(setPreview).catch(() => setPreview(null))
+  }, [])
 
   const commit = useCallback((next: V4GameState, report?: V4WeekReport) => {
     let nextReceipts = receiptsRef.current.length > 0 ? [...receiptsRef.current] : [adaptReceipt(next)]
@@ -38,7 +46,8 @@ export function useV4Game() {
     stateRef.current = next
     setReceipts(nextReceipts)
     setState(next)
-  }, [])
+    refreshPreview(next)
+  }, [refreshPreview])
 
   const execute = useCallback(async (command: () => Promise<CommandResult>, onCommit?: (result: { state: V4GameState; report?: V4WeekReport }) => void): Promise<boolean> => {
     if (lock.current || stateRef.current === null) return false
@@ -140,6 +149,6 @@ export function useV4Game() {
     })
   }, [commit])
 
-  const data = useMemo(() => state ? adaptV4State(state, receipts) : null, [state, receipts])
-  return { state, data, receipts, busy, error, notice, saveInfo, execute, save, load, clearError: () => setError(null), dismissNotice: () => setNotice(null) }
+  const data = useMemo(() => state ? adaptV4State(state, receipts, preview) : null, [state, receipts, preview])
+  return { state, data, receipts, busy, error, notice, saveInfo, preview, execute, save, load, clearError: () => setError(null), dismissNotice: () => setNotice(null) }
 }

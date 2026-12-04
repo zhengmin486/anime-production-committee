@@ -2610,3 +2610,16 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
 /* C15：菜单里的存档/读档是二段确认，动作按钮并排且窄屏自动换行。 */
 .menu-row-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .menu-row-actions .button { min-width: 44px; }
+
+/* C16：下周开销预览（核心 preview_week 的只读结果），弹层里横排、卡片里分行。 */
+.week-spend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; }
+.week-spend div { min-width: 0; }
+.week-spend dt { font-size: 10px; letter-spacing: .08em; color: var(--px-dim); }
+.week-spend dd { margin: 2px 0 0; font: 700 13px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.week-spend.is-compact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+.week-spend.is-compact dd { font-size: 12px; }
+/* C16 修正：C2 的 `.scene-topbar .hud-time-pop { top: calc(100% + 4px) }` 比 620 断点里
+   的 `top: auto` 更具体、写在后面，于是窄屏底部抽屉一直只露出 36px。此处按同一权重补回。 */
+@media (max-width: 620px) {
+  .scene-topbar .hud-time-pop { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; }
+}

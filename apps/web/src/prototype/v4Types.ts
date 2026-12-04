@@ -320,6 +320,10 @@ export const V4_METHODS = [
 ] as const
 export type V4Method = typeof V4_METHODS[number]
 
+/* 经营上限：核心把 week 校验在 0..520，到 520 周按 time_limit 收尾。
+   界面只读这一条，别再把 520 写在组件里。 */
+export const HORIZON_WEEKS = 520
+
 const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const stringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string')
 

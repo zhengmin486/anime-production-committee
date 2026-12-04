@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { PixelIcon } from './PixelIcons'
-import { amount, buttons, episodeStageShortNames, fmt, ledgerNames, notices, panels, pick, rejectReason, riskNames, signedMoney, signedPoint, ui, weekStateNames } from '../copy'
+import { amount, buttons, episodeStageShortNames, fmt, ledgerNames, notices, panels, pick, rejectReason, riskNames, shell, signedMoney, signedPoint, ui, weekStateNames } from '../copy'
 import type { PrototypeData, WeeklyReceipt } from './model'
 import { Panel, RiskTag, Stat } from './bits'
 import type { V4GameState } from './v4Types'
+import type { V4WeekPreview } from '../types/weekPreview'
+import { WeekSpendPreview } from './WeekSpendPreview'
 import { resolveEventV4, viewEventV4, workActionV4 } from '../services/gameV4'
 
 const stateTones = { normal: 'state-normal', event_pending: 'state-event', settlement_rejected: 'state-rejected', closing: 'state-closing' } as const
@@ -21,9 +23,10 @@ export function WeeklyReceiptPreview({ receipt, onOpen }: { receipt: WeeklyRecei
   </div>
 }
 
-export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWeekChange, focus, busy, error, execute, onAdvance }: {
+export function WeeklyOperations({ data, state, preview, onOpenProject, initialWeek, onWeekChange, focus, busy, error, execute, onAdvance }: {
   data: PrototypeData
   state: V4GameState
+  preview: V4WeekPreview | null
   onOpenProject: (projectId: string) => void
   initialWeek?: number
   onWeekChange?: (week: number) => void
@@ -98,6 +101,8 @@ export function WeeklyOperations({ data, state, onOpenProject, initialWeek, onWe
         <button className="button primary" disabled={busy || closed || unviewed > 0} onClick={advance}>{busy ? ui.coreBusy : buttons.advanceWeek}</button>
         <span>{closed ? panels.weeklyReport.blocked.closed : unviewed > 0 ? fmt(panels.weeklyReport.blocked.unviewed, { count: unviewed }) : panels.weeklyReport.advanceHint}</span>
       </div>
+      {!closed && <WeekSpendPreview preview={preview} />}
+      {!closed && preview && <p className="proto-footnote">{shell.weekShow.previewUnmodeled}</p>}
     </section>
 
     {receipt.closing && <Panel eyebrow={panels.closing.kicker} title={panels.closing.title} marks={['confirmed']}

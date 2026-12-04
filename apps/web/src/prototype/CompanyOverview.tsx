@@ -56,7 +56,7 @@ export function CompanyOverview({ data, state, busy, execute, onOpen, onOpenProf
       note={company.headline}>
       <dl className="proto-stats">
         <Stat strong label={panels.cash.fields.cash} value={amount(company.cash)} hint={panels.cash.hints.cash} />
-        <Stat label={panels.cash.fields.committed} value={company.committedNextWeek === null ? panels.cash.hints.committedPending : amount(company.committedNextWeek)} hint={fmt(panels.cash.hints.committed, { salary: amount(company.weeklyFixed.salary), operations: amount(company.weeklyFixed.operations) })} />
+        <Stat label={panels.cash.fields.committed} value={company.committedNextWeek === null ? panels.cash.hints.committedPending : amount(company.committedNextWeek)} hint={company.committedNextWeek === null ? panels.cash.hints.committedUnavailable : fmt(panels.cash.hints.committed, { salary: amount(company.weeklyFixed.salary), operations: amount(company.weeklyFixed.operations) })} />
         <Stat label={panels.cash.fields.runway} value={company.runwayWeeks === null ? panels.cash.hints.runwayPending : fmt(panels.cash.values.runWeeks, { count: company.runwayWeeks })} hint={panels.cash.hints.runway} />
         <Stat label={panels.cash.fields.reputation} value={String(company.reputation)} hint={panels.cash.hints.reputation} />
       </dl>
