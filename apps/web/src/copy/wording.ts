@@ -1013,6 +1013,7 @@ export const shell = {
     loading: '正在启动工作室…',
     failed: '工作室没能开起来',
     howto: '确认游戏本体已经构建好，并且是通过本地服务打开的；开不起来时界面不会拿假数据接着演。',
+    reload: '重新载入',
   },
   panels: {
     company: '公司与人手', work: '这部片', week: '本周经营', finance: '流水与片单',

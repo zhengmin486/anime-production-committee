@@ -4,6 +4,7 @@ import {
   type V4CommandResponse,
   type V4GameState,
 } from '../types/gameV4State'
+import { describeLoadError, loadWithRetry } from './loadRetry'
 
 export const V4_CORE_METHODS = [
   'initialize_game',
@@ -49,29 +50,28 @@ export class V4GameCoreError extends Error {
 let modulePromise: Promise<V4CoreModule> | undefined
 let loadAttempt = 0
 
+async function loadGameCoreV4Module(attempt: number): Promise<V4CoreModule> {
+  const base = `${import.meta.env.BASE_URL}wasm/`
+  const url = new URL(`${base}v4.mjs`, window.location.href)
+  if (attempt > 0) url.searchParams.set('retry', String(attempt))
+  const moduleUrl = url.href
+  const { default: createGameCore } = await import(/* @vite-ignore */ moduleUrl)
+  const module: V4CoreModule = await createGameCore({
+    locateFile: (file: string) => new URL(file, moduleUrl).href,
+  })
+  for (const method of V4_CORE_METHODS) {
+    if (typeof module?.[method] !== 'function') throw new Error(`WASM 缺少 ${method} 导出`)
+  }
+  return module
+}
+
 export function loadGameCoreV4(): Promise<V4CoreModule> {
   if (!modulePromise) {
-    const base = `${import.meta.env.BASE_URL}wasm/`
-    const url = new URL(`${base}v4.mjs`, window.location.href)
-    if (loadAttempt > 0) url.searchParams.set('retry', String(loadAttempt))
-    const moduleUrl = url.href
-    modulePromise = (async () => {
-      try {
-        const { default: createGameCore } = await import(/* @vite-ignore */ moduleUrl)
-        const module: V4CoreModule = await createGameCore({
-          locateFile: (file: string) => new URL(file, moduleUrl).href,
-        })
-        for (const method of V4_CORE_METHODS) {
-          if (typeof module?.[method] !== 'function') throw new Error(`WASM 缺少 ${method} 导出`)
-        }
-        return module
-      } catch (cause) {
-        throw new V4GameCoreError('LOAD_FAILED', '游戏核心加载失败，请确认浏览器版 WASM 已编译并可访问，然后重试。', undefined, { cause })
-      }
-    })().catch((error: unknown) => {
+    /* 每次重试都换 retry 查询参数，绕开浏览器对失败模块的缓存。 */
+    modulePromise = loadWithRetry((attempt) => loadGameCoreV4Module(attempt + loadAttempt)).catch((error: unknown) => {
       loadAttempt += 1
       modulePromise = undefined
-      throw error
+      throw new V4GameCoreError('LOAD_FAILED', describeLoadError(error), undefined, { cause: error })
     })
   }
   return modulePromise
