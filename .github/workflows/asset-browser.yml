@@ -37,6 +37,9 @@ jobs:
   browser-verification:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      # 原型契约用 Playwright 自带 Chromium，不依赖本机 Edge 通道（Linux runner 没有）。
+      BROWSER_CHANNEL: chromium
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
