@@ -13,8 +13,33 @@ on:
       - "scripts/supplier.test.mjs"
       - "scripts/opportunity.test.mjs"
       - "scripts/validate-opportunity-catalog.mjs"
-      - "packages/game-core/**"
-      - "scripts/lib/**"
+      - "packages/game-core/include/**"
+      - "packages/game-core/src/v4/**"
+      - "packages/game-core/src/v4/event_catalog_generated.cpp"
+      - "packages/game-core/src/v4/vendor_catalog_generated.cpp"
+      - "scripts/build-vendor-catalog.mjs"
+      - "scripts/validate-content-assets.mjs"
+      - "scripts/content-assets.test.mjs"
+      - "scripts/validate-all-blueprints.mjs"
+      - "scripts/validate-event-fixtures.mjs"
+      - "scripts/build-core.mjs"
+      - "scripts/wasm.test.mjs"
+      - "scripts/lib/market-oracle.mjs"
+      - "scripts/lib/supplier-oracle.mjs"
+      - "scripts/lib/coordinate-random.mjs"
+      - "scripts/lib/event-schema.mjs"
+      - "scripts/lib/event-content.mjs"
+      - "scripts/lib/event-template-oracle.mjs"
+      - "scripts/lib/recruit-oracle.mjs"
+      - "scripts/lib/quality-oracle.mjs"
+      - "scripts/lib/series-oracle.mjs"
+      - "scripts/lib/partner-oracle.mjs"
+      - "scripts/build-blueprint-catalog.mjs"
+      - "scripts/build-partner-catalog.mjs"
+      - "scripts/build-vendor-catalog.mjs"
+      - "docs/blueprints/**"
+      - "content/partners/**"
+      - "content/vendors/**"
       - "scripts/market.test.mjs"
       - "scripts/check-market-cases.mjs"
       - "docs/fixtures/market_cases.json"
@@ -46,8 +71,24 @@ on:
       - "scripts/supplier.test.mjs"
       - "scripts/opportunity.test.mjs"
       - "scripts/validate-opportunity-catalog.mjs"
-      - "packages/game-core/**"
-      - "scripts/lib/**"
+      - "packages/game-core/include/**"
+      - "packages/game-core/src/v4/**"
+      - "scripts/lib/market-oracle.mjs"
+      - "scripts/lib/supplier-oracle.mjs"
+      - "scripts/lib/coordinate-random.mjs"
+      - "scripts/lib/event-schema.mjs"
+      - "scripts/lib/event-content.mjs"
+      - "scripts/lib/event-template-oracle.mjs"
+      - "scripts/lib/recruit-oracle.mjs"
+      - "scripts/lib/quality-oracle.mjs"
+      - "scripts/lib/series-oracle.mjs"
+      - "scripts/lib/partner-oracle.mjs"
+      - "scripts/build-blueprint-catalog.mjs"
+      - "scripts/build-partner-catalog.mjs"
+      - "scripts/build-vendor-catalog.mjs"
+      - "docs/blueprints/**"
+      - "content/partners/**"
+      - "content/vendors/**"
       - "scripts/market.test.mjs"
       - "scripts/check-market-cases.mjs"
       - "docs/fixtures/market_cases.json"
@@ -77,28 +118,6 @@ permissions:
   contents: read
 
 jobs:
-  content-validation:
-    name: 事件内容校验
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Validate content/events
-        run: node scripts/validate-event-content.mjs
-      - name: Regenerate embedded catalog and require it to match the commit
-        run: |
-          node scripts/build-event-catalog.mjs
-          git diff --exit-code packages/game-core/src/v4/event_catalog_generated.cpp
-      - name: Regenerate embedded vendor catalog and require it to match the commit
-        run: |
-          node scripts/build-vendor-catalog.mjs
-          git diff --exit-code packages/game-core/src/v4/vendor_catalog_generated.cpp
-
   market-oracle:
     name: 市场规则 Oracle 与契约用例
     runs-on: ubuntu-latest

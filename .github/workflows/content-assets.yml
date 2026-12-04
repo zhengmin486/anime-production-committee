@@ -70,8 +70,14 @@ jobs:
         run: npm run validate:content-assets
       - name: Validate event content
         run: npm run validate:content
-      - name: Validate vendor content catalog
-        run: node scripts/build-vendor-catalog.mjs
+      - name: Regenerate event catalog and require it to match the commit
+        run: |
+          node scripts/build-event-catalog.mjs
+          git diff --exit-code packages/game-core/src/v4/event_catalog_generated.cpp
+      - name: Regenerate vendor catalog and require it to match the commit
+        run: |
+          node scripts/build-vendor-catalog.mjs
+          git diff --exit-code packages/game-core/src/v4/vendor_catalog_generated.cpp
       - name: Validate all blueprints
         run: npm run validate:blueprint
       - name: Run content asset tests
