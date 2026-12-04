@@ -65,7 +65,7 @@ superseded_by: []
 - 内容侧新增 `scripts/build-project-catalog.mjs` + `scripts/lib/project-content.mjs`，只打包 `source_type="original"` 且规模有已注册蓝图的企划卡（当前 6 张）；11 张改编卡与 3 张 `blueprint_status=pending`（TV-大、剧场版）在构建期显式排除并打印原因，不进四槽市场。
 - 提案供给予 `(seed, week)` 坐标确定性：`stream=market`、`purpose=hash("staff_proposal")`、子坐标 0=节奏门 / 1=卡片 / 2=提案人；提案人取在册核心员工按 id 定序。节奏 1/3、窗口 4 周与 `kDraftMinReputation=120` 均为 `[M7_TEMP]`，归 #59/M7；`scripts/lib/project-content.mjs` 的 `staffProposalFor` 是同一式的 TS 镜像。
 - 待确定设计点的结论：①提案人由在册核心员工确定性产生；`content/opening/starting_team.json#recommended_opening_projects` 指向改编卡，属市场 Offer 轨，不接入本通道。②企划卡只投影作品设定，卡上 `contract_budget` / `deposit_rate_permille` / `target_quality` 不作为数值权威——采纳时一律按 DEC-PROD-006 矩阵行与已注册蓝图现算；改编卡接线进 Offer 时同样以矩阵为权威，卡值只作设定展示。③`genre` ↔ `heat` 词表不扩列也不新增映射表：企划卡题材（daily/scifi/sports）不在 `market.heat` 的四键（sf/drama/family/romance）内，未命中时沿用既有 `heat_factor` 的中性 1000‰，口味映射待内容标定。④`modify` 只开放规模与风格，采纳时按新规模重算预算、工期、定金与工作量。
-- 验证（合并 main `de28537` 后重建真实 WASM 实测）：`test:v4` 361/361（含 9 条 `裁决二：…`）、原生 ctest 152/152（含 `V4StaffProposal.AdoptModifyRejectShareTheCustomDraftEconomy`）、`test:calibration` 18/18、`audit:v4` 通过（80 形状 / 30 回执 / 29 命令）、`validate:market` 35/35、`test:market` 35/35、`validate:content-assets` 通过、`test:ledger-audit` 14/14、`typecheck` 无错、`check:docs` 通过（132 篇）。
+- 验证（合并 main `27f32d0` 后重建真实 WASM 实测）：`test:v4` 373/373（含 9 条 `裁决二：…`）、原生 ctest 156/156（含 `V4StaffProposal.AdoptModifyRejectShareTheCustomDraftEconomy`）、`test:calibration` 18/18、`audit:v4` 通过（86 形状 / 30 回执 / 29 命令）、`validate:market` 35/35、`test:market` 35/35、`validate:recruit` 19/19、`validate:content-assets` 通过、`test:ledger-audit` 14/14、`typecheck` 无错、`check:docs` 通过（133 篇）。
 
 ## Finance、多项目契约与资金错误信封收口（#225、#227，2026-12-04）
 
