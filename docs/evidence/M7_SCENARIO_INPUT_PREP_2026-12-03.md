@@ -20,6 +20,7 @@ superseded_by: []
 - 场景用例：[scripts/m7-scenarios.test.mjs](../../scripts/m7-scenarios.test.mjs)
 - 复现：`npm run build:v4` 后执行 `node --test scripts/m7-scenarios.test.mjs`
 - 正式运行入口需显式放行：`APC_M7_FULL_RUN=1`（未设置时 `runScenario` 抛 `M7_STOP_LINE`，且 `weeks > 24` 一律拒绝）
+- 声望指标（终局/峰值/档位、正负累计、强制/延期/Q_min 计数）、里程碑快照字段与 T6/T7 落点目标见 [ISSUE60_REPUTATION_PREM7_2026-12-04.md](ISSUE60_REPUTATION_PREM7_2026-12-04.md)；这些字段不改变下表路线输入。
 
 ## 登记范围
 
@@ -51,7 +52,7 @@ superseded_by: []
 | steady_normal/steady/seed=20261247 | 2 | 254,080,720 | 221.60 | 0 | 4 | running | 无 | 0 | 3 | 0 |
 | steady_normal/steady/seed=20261253 | 2 | 253,952,640 | 221.07 | 0 | 4 | running | 无 | 0 | 5 | 0 |
 
-上表是 PR #203 评审修复之后重跑 `node --test scripts/m7-scenarios.test.mjs` 的结果（9 个用例全绿，表由该用例的 `console.log` 直接打印，含新增的 IP 观测列）。此前版本基于合并 `origin/main@0a5d332`（PR #202，#6 的市场矩阵生成/IP 上门/竞品挤压/伙伴目录化交付）的早期代码登记，差异集中在拒绝计数的计数点与新增列，现金与覆盖率结论未变（`254,071,360` / `221.46` 等逐值相同）。再合并 `origin/main@4d825e6`（#205–#216）并重建 WASM 后重跑，12 行数值逐项不变，说明这批 main 改动（下周预览、团队默契、高规格变体、员工 Schema 对齐）未触及预演输入。市场槽位不再只有 `tv_standard`（170M/52 周），开始出现 `ova_small`（28M/15 周）等短档企划，因此双开在 12 周预演窗口内即可达成。**预登记区间未据新数字调整**（§7.5 停止线）：`started_projects` 等仍保持原 `min/max` 与 `M7_TEMP` 标记。
+上表是 PR #203 评审修复之后重跑 `node --test scripts/m7-scenarios.test.mjs` 的结果（9 个用例全绿，表由该用例的 `console.log` 直接打印，含新增的 IP 观测列）。加入 #60 声望指标与快照字段后，在 `origin/main@6483ae37` 基线重跑：12 条预演仍全部通过，声望字段为新增观测；预演期内没有交付，声望保持初始 100。由于该基线晚于本表登记时的 main，现金数值与本表历史快照不同，正式数值以 M7 运行记录为准，本表不据新结果调整区间。此前版本基于合并 `origin/main@0a5d332`（PR #202，#6 的市场矩阵生成/IP 上门/竞品挤压/伙伴目录化交付）的早期代码登记，差异集中在拒绝计数的计数点与新增列，现金与覆盖率结论未变（`254,071,360` / `221.46` 等逐值相同）。再合并 `origin/main@4d825e6`（#205–#216）并重建 WASM 后重跑，12 行数值逐项不变，说明这批 main 改动（下周预览、团队默契、高规格变体、员工 Schema 对齐）未触及预演输入。市场槽位不再只有 `tv_standard`（170M/52 周），开始出现 `ova_small`（28M/15 周）等短档企划，因此双开在 12 周预演窗口内即可达成。**预登记区间未据新数字调整**（§7.5 停止线）：`started_projects` 等仍保持原 `min/max` 与 `M7_TEMP` 标记。
 
 预演用例断言并全部通过：12 条运行终局 `validate_state` 合法；出现的命令全部在登记表内；起始资金恒为 Runtime 的 14,000,000（无注资）；预演期内最低现金 > 0；推进周数跑满 12 周；第 8 周把状态做一次内存态 JSON 往返（`JSON.parse(JSON.stringify(state))`），从该副本继续推进与连续运行在同一周得到相同 `hash_state`；每条路线首个固定 seed 的同 seed 重放快照逐项相等。此处验证的是**状态内存往返后推进结果可复现**，不是 M0 §8 存档信封的写入/读取，三种存档格式的往返一致性仍是缺口 1。
 

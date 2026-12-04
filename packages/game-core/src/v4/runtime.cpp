@@ -4582,10 +4582,68 @@ int scale_permille(const std::string& scale) {
     return 1000;
 }
 
-int abort_reputation_delta(int reputation, const std::string& scale) {
-    const int stage_percent = reputation < 600 ? 10 : reputation < 10000 ? 70 : reputation < 60000 ? 140 : 220;
-    const std::int64_t base = 35000LL * scale_permille(scale) / 1000;
-    return -static_cast<int>(base * stage_percent / 100);
+// DEC-REP-001/002 声望结算。除四段阶段倍率外，正负基准、履约比例与取整口径均标 [M7_TEMP]，
+// 由 #60 的 520 周模拟校准；当前取值为运行前登记的候选值，不代表已平衡。
+// 取整口径（#60 候选）：逐段整数截断，即 base × ScalePermille / 1000 × 修正 / 1000。
+enum class Fulfillment { Normal, SlightDelay, SevereDelayMet, Forced, Aborted };
+enum class ReputationPenalty { Light, Moderate, Heavy, Top };
+
+// 轻微延期的判定上界（周）。当前唯一延期机制 request_extension 固定 4 周，
+// 因此现阶段可达的延期都属于轻微延期；严重延期达标保留分类但当前机制不可达（见 #60 证据）。
+constexpr int kSlightDelayMaxWeeks = 4;
+// “中度负面”候选：重扣基准的 50%。DEC-REP-002 要求严重延期达标必须优于强制交付，
+// 故不能与强制交付共用 100% 重扣；该比例待 M7 校准。
+constexpr int kModeratePenaltyPermille = 500;
+
+int positive_reputation_base(const std::string& rating) {
+    static const std::map<std::string, int> kBase{{"S", 26000}, {"A", 9000}, {"B", 2400}, {"C", 550}, {"D", 0}};
+    const auto found = kBase.find(rating);
+    return found == kBase.end() ? 0 : found->second;
+}
+
+// DEC-REP-001 四段式阶段倍率，按变更前声望所属档位判定：
+// 早期 T0–T2 <600、中期 T3–T4 600–9,999、成熟期 T5 10,000–59,999、巨头期 T6–T7 ≥60,000。
+int reputation_stage_permille(ReputationPenalty penalty, std::int64_t reputation_before) {
+    const int band = reputation_before < 600 ? 0 : reputation_before < 10000 ? 1 : reputation_before < 60000 ? 2 : 3;
+    static constexpr int kLight[4] = {30, 250, 750, 1500};
+    static constexpr int kHeavy[4] = {80, 500, 1150, 2000};
+    static constexpr int kTop[4] = {100, 700, 1400, 2200};
+    if (penalty == ReputationPenalty::Light) return kLight[band];
+    if (penalty == ReputationPenalty::Top) return kTop[band];
+    return kHeavy[band];   // Heavy 与 Moderate 共用重扣的阶段倍率
+}
+
+int negative_reputation_delta(ReputationPenalty penalty, std::int64_t reputation_before, const std::string& scale) {
+    static const std::map<ReputationPenalty, int> kBase{
+        {ReputationPenalty::Light, 1500}, {ReputationPenalty::Heavy, 12000}, {ReputationPenalty::Top, 35000}};
+    int base = 0;
+    if (penalty == ReputationPenalty::Moderate) {
+        base = 12000 * kModeratePenaltyPermille / 1000;
+    } else {
+        const auto found = kBase.find(penalty);
+        base = found == kBase.end() ? 0 : found->second;
+    }
+    const std::int64_t scaled = static_cast<std::int64_t>(base) * scale_permille(scale) / 1000;
+    return -static_cast<int>(scaled * reputation_stage_permille(penalty, reputation_before) / 1000);
+}
+
+int positive_reputation_delta(const std::string& rating, const std::string& scale, int fulfillment_permille) {
+    const std::int64_t scaled = static_cast<std::int64_t>(positive_reputation_base(rating)) * scale_permille(scale) / 1000;
+    return static_cast<int>(scaled * fulfillment_permille / 1000);
+}
+
+// DEC-REP-002 互斥履约层级：交期维度只判定一次；正常/轻微延期取得正向收益，
+// 严重延期达标与强制交付不再取得正向收益，分别按中度/重扣处理。
+Fulfillment classify_fulfillment(const Project& work, bool forced, bool aborted, int delivery_week) {
+    if (aborted) return Fulfillment::Aborted;
+    if (forced) return Fulfillment::Forced;
+    int original_deadline = work.deadline_week;
+    if (work.extension.is_object() && work.extension.value("used", false)) {
+        original_deadline -= work.extension.value("weeks", 0);
+    }
+    if (delivery_week <= original_deadline) return Fulfillment::Normal;
+    return delivery_week - original_deadline <= kSlightDelayMaxWeeks ? Fulfillment::SlightDelay
+                                                                     : Fulfillment::SevereDelayMet;
 }
 
 struct SettlementOutcome {
@@ -5192,11 +5250,35 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
         state.finance.balance -= penalty;
     }
 
-    static const std::map<std::string, int> kReputationDelta{{"S", 8}, {"A", 5}, {"B", 2}, {"C", 0}, {"D", -5}};
-    const int reputation_delta = aborted ? abort_reputation_delta(state.company.reputation, offer.value("scale", std::string{"tv"}))
-                               : forced ? std::min(0, kReputationDelta.at(rating))
-                                        : kReputationDelta.at(rating);
-    change_reputation(state, reputation_delta, aborted ? "项目中止" : "作品交付 " + rating + (forced ? "（强制）" : ""), week);
+    // DEC-REP-001/002：按互斥履约层级结算；低于合同最低交付质量线时不计正向，
+    // 由下方 DEC-QUALITY-001 的 Q_min 扣分处理，避免正向收益抵消应有扣罚。
+    const std::string scale = offer.value("scale", std::string{"tv"});
+    const Fulfillment fulfillment = classify_fulfillment(work, forced, aborted, week);
+    int reputation_delta = 0;
+    std::string reputation_reason;
+    switch (fulfillment) {
+        case Fulfillment::Aborted:
+            reputation_delta = negative_reputation_delta(ReputationPenalty::Top, state.company.reputation, scale);
+            reputation_reason = "项目中止";
+            break;
+        case Fulfillment::Forced:
+            reputation_delta = negative_reputation_delta(ReputationPenalty::Heavy, state.company.reputation, scale);
+            reputation_reason = "作品交付 " + rating + "（强制交付）";
+            break;
+        case Fulfillment::SevereDelayMet:
+            reputation_delta = negative_reputation_delta(ReputationPenalty::Moderate, state.company.reputation, scale);
+            reputation_reason = "作品交付 " + rating + "（严重延期交付）";
+            break;
+        case Fulfillment::SlightDelay:
+            reputation_delta = quality_miss ? 0 : positive_reputation_delta(rating, scale, 700);
+            reputation_reason = "作品交付 " + rating + "（轻微延期）";
+            break;
+        case Fulfillment::Normal:
+            reputation_delta = quality_miss ? 0 : positive_reputation_delta(rating, scale, 1000);
+            reputation_reason = "作品交付 " + rating;
+            break;
+    }
+    change_reputation(state, reputation_delta, reputation_reason, week);
     if (quality_miss) {
         // DEC-QUALITY-001：未达 Q_min 另扣 5–10 点，具体值由企划/事件预设提供，缺省 5。
         const int preset_penalty = offer.value("q_min_reputation_penalty", 5);

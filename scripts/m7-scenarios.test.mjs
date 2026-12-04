@@ -12,9 +12,9 @@ const call = (name, payload) => JSON.parse(core[name](JSON.stringify(payload)))
 const {
   M7_COMMAND_WHITELIST, M7_SCENARIO_COMMAND_CONTRACT, M7_SCENARIO_EXTENSION_COMMANDS,
   M7_SCENARIO_EXTENSION_POSITIONS, M7_READ_ONLY_COMMANDS, M7_STOP_LINE,
-  M7_ROUTES, M7_METRICS, M7_METRIC_IDS, M7_EXTRA_OBSERVATIONS,
+  M7_ROUTES, M7_METRICS, M7_METRIC_IDS, M7_EXTRA_OBSERVATIONS, M7_REPUTATION_TARGETS,
   scenarioRuns, findVariant, variantCommands, assertStrategyCommand, runScenario, evaluateExpectations,
-  newScenarioContext, planWeek
+  evaluateReputationTargets, newScenarioContext, planWeek
 } = await import('./lib/m7-scenarios.mjs')
 
 function stubKernel() {
@@ -81,6 +81,26 @@ test('M7 场景登记：三条路线、固定 seed、里程碑与命令白名单
 
   for (const metric of M7_METRICS) assert.ok(metric.id && metric.label && typeof metric.read === 'function')
   for (const observation of M7_EXTRA_OBSERVATIONS) assert.ok(observation)
+  for (const id of ['final_reputation', 'final_reputation_tier', 'peak_reputation', 'reputation_gain_total',
+    'reputation_loss_total', 'forced_deliveries', 'delayed_deliveries', 'q_min_penalty_events',
+    'reputation_events_by_reason']) {
+    assert.ok(M7_METRIC_IDS.includes(id), `#60 声望指标 ${id} 必须登记`)
+  }
+  for (const route of M7_ROUTES) {
+    for (const variant of route.variants) {
+      const targets = M7_REPUTATION_TARGETS[`${route.id}/${variant.id}`]
+      assert.ok(targets, `#60 必须为 ${route.id}/${variant.id} 登记 M7 声望落点`)
+      for (const [id, range] of Object.entries(targets)) {
+        assert.ok(M7_METRIC_IDS.includes(id), `声望目标 ${id} 必须是指标口径`)
+        assert.equal(range.status, 'M7_TEMP', `${route.id}/${variant.id}/${id} 必须标记 M7_TEMP`)
+        assert.ok(range.min <= range.max)
+      }
+    }
+  }
+  assert.equal(M7_REPUTATION_TARGETS['steady_normal/steady'].final_reputation_tier.min, 6,
+    '普通玩家 520 周落点登记为 T6')
+  assert.equal(M7_REPUTATION_TARGETS['quality_single/single'].final_reputation_tier.min, 7,
+    '熟练玩家冲刺登记为 T7')
 
   const runs = scenarioRuns()
   assert.equal(runs.length, 12, '三条路线 × 固定 seed 的正式运行清单')
@@ -191,6 +211,10 @@ test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () 
       `${label} 分叉周的状态 JSON 往返推进与连续运行不一致`)
     assert.deepEqual(Object.keys(prep.metrics).sort(), [...M7_METRICS].map((metric) => metric.id).sort())
     for (const observation of M7_EXTRA_OBSERVATIONS) assert.ok(observation in prep.observations)
+    for (const snapshot of prep.snapshots) {
+      assert.ok(Number.isInteger(snapshot.reputation) && snapshot.reputation >= 0)
+      assert.ok(Number.isInteger(snapshot.reputation_tier) && snapshot.reputation_tier >= 0 && snapshot.reputation_tier <= 7)
+    }
 
     // 每个路线的首个固定 seed 做一次同 seed 重放，验证预演可复现（全量重放留给正式 M7）
     if (findVariant(run.route_id, run.variant_id).route.seeds[0] === run.seed) {
@@ -226,6 +250,26 @@ test('M7 预登记断言：判定器只读登记区间，缺指标时不猜测',
   assert.ok(ok.every((entry) => entry.verdict === 'pass'))
 })
 
+test('M7 声望落点判定器：T6/T7 目标可判定且缺指标不猜测', () => {
+  const steady = evaluateReputationTargets({
+    route_id: 'steady_normal', variant_id: 'steady',
+    metrics: { final_reputation_tier: 6, peak_reputation: 120000 }
+  })
+  assert.ok(steady.every((entry) => entry.verdict === 'pass'))
+  const quality = evaluateReputationTargets({
+    route_id: 'quality_single', variant_id: 'single',
+    metrics: { final_reputation_tier: 4, peak_reputation: 120000 }
+  })
+  assert.equal(quality.find((entry) => entry.id === 'final_reputation_tier').verdict, 'fail')
+  const missing = evaluateReputationTargets({
+    route_id: 'multi_project', variant_id: 'asset_light_dual',
+    metrics: { final_reputation_tier: 6 }
+  })
+  assert.equal(missing.find((entry) => entry.id === 'peak_reputation').verdict, 'missing_metric')
+  assert.throws(() => evaluateReputationTargets({ route_id: 'unknown', variant_id: 'unknown', metrics: {} }),
+    /unknown reputation target/)
+})
+
 test('M7 登记表运行前不可变：路线、seed、停止线与指标口径均拒绝改写', () => {
   assert.throws(() => { M7_ROUTES[0].variants[0].expectations.avg_quality.max = 1 }, TypeError,
     '§6.2 的运行前断言区间不得在运行前后被就地改写')
@@ -235,6 +279,8 @@ test('M7 登记表运行前不可变：路线、seed、停止线与指标口径�
   assert.throws(() => { M7_STOP_LINE.full_run_weeks = 1 }, TypeError)
   assert.throws(() => { M7_STOP_LINE.milestone_weeks.push(1040) }, TypeError)
   assert.throws(() => { M7_METRICS[0].read = () => 0 }, TypeError, '指标口径不得被替换成别的读法')
+  assert.throws(() => { M7_REPUTATION_TARGETS['steady_normal/steady'].final_reputation_tier.min = 1 }, TypeError,
+    '#60 的 M7 声望落点必须在运行前冻结')
   assert.throws(() => { M7_COMMAND_WHITELIST[7] = 'grant_funds' }, TypeError)
   assert.equal(M7_ROUTES[0].variants[0].expectations.avg_quality.max, 105)
 })
