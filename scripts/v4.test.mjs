@@ -8914,6 +8914,115 @@ test('#147 加班开关影响产能、疲劳/士气与费用（周结算消费�
             `加班产出应更高: over=${dOver.produced} normal=${dNormal.produced}`)
 })
 
+// ==================== #57：加班疲劳与红灯强制休养 ====================
+
+test('#57 加班周触发 1 周强制休养：预览、当周计薪、休养零产出与倒计时', () => {
+  let state = buildStrategyState('none', { overtime: true })
+  state.staff.find((member) => member.id === 'staff_dir').fatigue = 77   // 77+8+6=91 → K=1
+  const before = ok('hash_state', { state }).hash
+  const preview = ok('preview_next_week', { state })
+  assert.equal(ok('hash_state', { state }).hash, before, '疲劳预览不得修改状态')
+  const line = preview.staff_fatigue.find((entry) => entry.staff_id === 'staff_dir')
+  assert.equal(line.status, 'work')
+  assert.equal(line.fatigue_delta_min, 14)
+  assert.equal(line.fatigue_delta_max, 14)
+  assert.equal(line.fatigue_after_min, 91)
+  assert.equal(line.forced_rest_weeks, 0)
+  assert.equal(line.forced_rest_weeks_next, 1)
+
+  const advanced = ok('advance_week', { state })
+  const report = advanced.report.staff.find((entry) => entry.staff_id === 'staff_dir')
+  assert.ok(report.produced > 0, '触发周照常出活')
+  assert.equal(advanced.report.funds.costs.overtime > 0, true)
+  assert.ok(advanced.state.finance.entries.some((entry) =>
+    entry.week === 0 && entry.id === 'w0.salary.staff_dir'))
+  let resting = advanced.state.staff.find((member) => member.id === 'staff_dir')
+  assert.equal(resting.forced_rest_weeks, 1)
+  assert.equal(resting.assignment_work_id, 'work_plan')
+
+  const next = structuredClone(advanced.state)
+  next.events.pending = []
+  const rest = ok('advance_week', { state: next })
+  assert.equal(rest.report.staff.find((entry) => entry.staff_id === 'staff_dir').produced, 0)
+  assert.ok(rest.state.finance.entries.some((entry) =>
+    entry.week === 1 && entry.id === 'w1.salary.staff_dir'), '休养周薪资照付')
+  resting = rest.state.staff.find((member) => member.id === 'staff_dir')
+  assert.equal(resting.forced_rest_weeks, 0)
+  assert.equal(resting.assignment_work_id, 'work_plan')
+})
+
+test('#57 严重加班疲劳触发 2 周强制休养并在期满后恢复调度', () => {
+  let state = buildStrategyState('none', { overtime: true })
+  state.staff.find((member) => member.id === 'staff_dir').fatigue = 82   // 82+8+6=96 → K=2
+  const advanceQuiet = (current) => {
+    const result = ok('advance_week', { state: current })
+    const next = structuredClone(result.state)
+    next.events.pending = []
+    return { result, next }
+  }
+  const week0 = advanceQuiet(state)
+  assert.equal(week0.next.staff.find((member) => member.id === 'staff_dir').forced_rest_weeks, 2)
+  const week1 = advanceQuiet(week0.next)
+  assert.equal(week1.result.report.staff.find((entry) => entry.staff_id === 'staff_dir').produced, 0)
+  assert.equal(week1.next.staff.find((member) => member.id === 'staff_dir').forced_rest_weeks, 1)
+  const week2 = advanceQuiet(week1.next)
+  assert.equal(week2.result.report.staff.find((entry) => entry.staff_id === 'staff_dir').produced, 0)
+  assert.equal(week2.next.staff.find((member) => member.id === 'staff_dir').forced_rest_weeks, 0)
+  const week3 = advanceQuiet(week2.next)
+  assert.ok(week3.result.report.staff.find((entry) => entry.staff_id === 'staff_dir').produced > 0,
+            '休养期满后恢复产出')
+})
+
+test('#57 常规周高疲劳只记录，不触发红灯', () => {
+  let state = buildStrategyState('none')
+  state.staff.find((member) => member.id === 'staff_dir').fatigue = 95
+  const preview = ok('preview_next_week', { state })
+  const line = preview.staff_fatigue.find((entry) => entry.staff_id === 'staff_dir')
+  assert.equal(line.fatigue_after_min, 100)
+  assert.equal(line.forced_rest_weeks_next, 0)
+  const advanced = ok('advance_week', { state })
+  assert.ok(advanced.report.staff.find((entry) => entry.staff_id === 'staff_dir').produced > 0)
+  const member = advanced.state.staff.find((entry) => entry.id === 'staff_dir')
+  assert.equal(member.fatigue, 100)
+  assert.equal(member.forced_rest_weeks, 0)
+})
+
+test('#57 强制休养阻止新分配、工作项指派与接任监督，但允许取消归属和交接', () => {
+  let state = buildStrategyState('none')
+  const supervisorId = state.works[0].supervisor_staff_id
+  const spare = structuredClone(state.staff.find((member) => member.id === supervisorId))
+  spare.id = 'staff_pm_rest'
+  spare.name = '备用监督'
+  spare.assignment_work_id = null
+  spare.last_participation = null
+  spare.forced_rest_weeks = 0
+  state.staff.push(spare)
+  state.staff.find((member) => member.id === 'staff_dir').forced_rest_weeks = 1
+
+  const assigned = call('assign_staff', { state, staff_id: 'staff_dir', work_id: 'work_plan' })
+  assert.equal(assigned.error?.code, 'INVALID_PHASE')
+  assert.match(assigned.error.message, /强制休养/)
+  const item = call('assign_work_item', {
+    state, staff_id: 'staff_dir', item_id: 'work_plan.common.series_comp'
+  })
+  assert.equal(item.error?.code, 'INVALID_PHASE')
+  assert.match(item.error.message, /强制休养/)
+
+  const handoff = ok('appoint_supervisor', {
+    state, work_id: 'work_plan', staff_id: 'staff_pm_rest'
+  })
+  const blocked = call('appoint_supervisor', {
+    state: handoff.state, work_id: 'work_plan', staff_id: 'staff_dir'
+  })
+  assert.equal(blocked.error?.code, 'INVALID_PHASE')
+  assert.match(blocked.error.message, /强制休养/)
+
+  const released = ok('assign_staff', {
+    state: handoff.state, staff_id: 'staff_dir', work_id: null
+  })
+  assert.equal(released.state.staff.find((member) => member.id === 'staff_dir').assignment_work_id, null)
+})
+
 test('#170 打磨费用进入 funds.costs 第六桶，六桶与支出流水对账', () => {
   const plain = ok('advance_week', { state: buildStrategyState('none') })
   const polished = ok('advance_week', { state: buildStrategyState('none', { polish: true }) })

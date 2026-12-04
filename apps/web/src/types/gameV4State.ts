@@ -83,6 +83,7 @@ export interface V4Staff {
   morale: number
   release_after_week: number | null
   departure_warning: boolean
+  forced_rest_weeks: number
   assignment_work_id: string | null
   last_participation: V4Participation | null
   temporary_contract: V4TemporaryContract | null
@@ -506,12 +507,13 @@ const isV4TemporaryContract = (value: unknown): value is V4TemporaryContract => 
 export const isV4Staff = (value: unknown): value is V4Staff => {
   if (!exactFields(value,
     ['id', 'name', 'role', 'employment', 'abilities', 'experience', 'potential', 'revealed_potential', 'talent_type',
-      'weekly_salary', 'signing_fee', 'fatigue', 'morale', 'release_after_week', 'departure_warning', 'assignment_work_id', 'last_participation', 'temporary_contract'])
+      'weekly_salary', 'signing_fee', 'fatigue', 'morale', 'release_after_week', 'departure_warning', 'forced_rest_weeks',
+      'assignment_work_id', 'last_participation', 'temporary_contract'])
     || !isText(value.id) || !isText(value.name) || !isText(value.role) || !choice(value.employment, ['core', 'temporary'])
     || !scores(value.abilities) || !experienceScores(value.experience) || !scores(value.potential) || !flags(value.revealed_potential)
     || !isText(value.talent_type) || !integer(value.weekly_salary, 1) || !integer(value.signing_fee)
     || !integer(value.fatigue, 0, 100) || !integer(value.morale, 0, 100) || !nullableInteger(value.release_after_week, 0, 520)
-    || typeof value.departure_warning !== 'boolean'
+    || typeof value.departure_warning !== 'boolean' || !integer(value.forced_rest_weeks, 0, 2)
     || !nullableText(value.assignment_work_id) || (value.last_participation !== null && !isV4Participation(value.last_participation))
     || (value.temporary_contract !== null && !isV4TemporaryContract(value.temporary_contract))) return false
   const staff = value as unknown as V4Staff

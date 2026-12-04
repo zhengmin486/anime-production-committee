@@ -103,10 +103,12 @@ export function staffCardBlockReason(doc, scope) {
 }
 
 // 投影成运行时 Staff 的存档形状（键序与 to_json(Staff) 一致，employment 归一为核心）。
+// 人物卡只保存 18 个内容字段；forced_rest_weeks 是运行期状态，入职默认 0。
 export function projectStaffCard(staff) {
   const projected = {}
   for (const key of STAFF_ARCHIVE_KEYS) {
     projected[key] = key === 'employment' ? 'core' : staff[key]
+    if (key === 'departure_warning') projected.forced_rest_weeks = 0
   }
   return projected
 }

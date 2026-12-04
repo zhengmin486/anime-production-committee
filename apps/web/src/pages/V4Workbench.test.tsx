@@ -41,7 +41,7 @@ const candidateStaff = (id: string, name: string, employment: V4Staff['employmen
   potential: { planning: 50, direction: 50, original_art: 50, animation: 50, photography: 50, sound: 50, coordination: 50 },
   revealed_potential: { planning: false, direction: false, original_art: false, animation: false, photography: false, sound: false, coordination: false },
   talent_type: 'specialist', weekly_salary: 100, signing_fee: 0, fatigue: 0, morale: 80, release_after_week: null, departure_warning: false,
-  assignment_work_id: null, last_participation: null, temporary_contract: null,
+  forced_rest_weeks: 0, assignment_work_id: null, last_participation: null, temporary_contract: null,
 })
 
 const game = (): V4GameState => ({
@@ -63,7 +63,7 @@ const staff = (): V4Staff => ({
   potential: { planning: 50, direction: 60, original_art: 65, animation: 65, photography: 65, sound: 65, coordination: 65 },
   revealed_potential: { planning: false, direction: true, original_art: false, animation: false, photography: false, sound: false, coordination: false },
   talent_type: 'specialist', weekly_salary: 100, signing_fee: 0, fatigue: 8, morale: 78,
-  release_after_week: null, departure_warning: false, assignment_work_id: null, last_participation: null, temporary_contract: null,
+  release_after_week: null, departure_warning: false, forced_rest_weeks: 0, assignment_work_id: null, last_participation: null, temporary_contract: null,
 })
 
 const endedWork = (): V4WorkRecord => ({
@@ -150,6 +150,7 @@ beforeEach(() => {
   mocks.previewNextWeekV4.mockReset().mockImplementation(async (state: V4GameState) => ({
     week: state.company.week, next_week: state.company.week + 1, basis: '按当前进度预演，实际以周结算为准',
     cash: { balance: state.finance.balance, due_next_week: 0, sufficient: true, shortfall: 0, runway_band: 'no_burn', drivers: [] },
+    staff_fatigue: [],
     works: [],
   }))
   mocks.commercialRecordsV4.mockReset().mockImplementation(async (state: V4GameState) => ({
@@ -741,6 +742,7 @@ it('下周安排预览展示核心分派、点数与流转原因，且不发出�
     next_week: 4,
     basis: '按当前进度预演，实际以周结算为准',
     cash: { balance: 2000000, due_next_week: 0, sufficient: true, shortfall: 0, runway_band: 'no_burn' as const, drivers: [] },
+    staff_fatigue: [],
     works: [{
       work_id: 'work_01', title: '星海邮差', overtime: false, supervisor_switch: false, team_capacity_permille: 1000, synergy_permille: 150,
       outsourcing: {
@@ -781,6 +783,7 @@ it('产能缺口在未启用外包时给出口径说明，不伪造缺口表', a
   mocks.previewNextWeekV4.mockResolvedValue({
     week: 3, next_week: 4, basis: '按当前进度预演，实际以周结算为准',
     cash: { balance: 2000000, due_next_week: 0, sufficient: true, shortfall: 0, runway_band: 'no_burn' as const, drivers: [] },
+    staff_fatigue: [],
     works: [{
       work_id: 'work_01', title: '星海邮差', overtime: false, supervisor_switch: false,
       team_capacity_permille: 1000, synergy_permille: 0,
@@ -812,6 +815,7 @@ it('下周就绪提示按影响排序，并把现金续航压缩成结论与压�
       balance: 100000, due_next_week: 300000, sufficient: false, shortfall: 200000, runway_band: 'under_one',
       drivers: [{ category: 'salary', share: 'dominant' }, { category: 'production', share: 'notable' }],
     },
+    staff_fatigue: [],
     works: [],
   })
   render(<V4Workbench />)
@@ -904,6 +908,7 @@ it('关闭自动流转只提交计划字段，并说明未指派员工本周闲�
   mocks.previewNextWeekV4.mockResolvedValue({
     week: 3, next_week: 4, basis: '按当前进度预演，实际以周结算为准',
     cash: { balance: 2000000, due_next_week: 0, sufficient: true, shortfall: 0, runway_band: 'no_burn' as const, drivers: [] },
+    staff_fatigue: [],
     works: [{
       work_id: 'work_01', title: '星海邮差', overtime: false, auto_flow: false, polish: false,
       item_locks: [{ staff_id: 'staff_draw', item_id: 'work_01.common.character_design', item_key: 'character_design' }],
@@ -967,6 +972,7 @@ it('开启专项打磨只提交计划开关，并在预览里区分打磨行与�
   mocks.previewNextWeekV4.mockResolvedValue({
     week: 4, next_week: 5, basis: '按当前进度预演，实际以周结算为准',
     cash: { balance: 2000000, due_next_week: 0, sufficient: true, shortfall: 0, runway_band: 'no_burn' as const, drivers: [] },
+    staff_fatigue: [],
     works: [{
       work_id: 'work_01', title: '星海邮差', overtime: false, auto_flow: true, polish: true,
       item_locks: [], releasable: [{ staff_id: 'staff_third', staff_name: '演出丙', reason: '本职已完结，可申请撤回' }],

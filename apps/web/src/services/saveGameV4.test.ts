@@ -59,7 +59,7 @@ const staff = (id: string): V4Staff => ({
   potential: { planning: 50, direction: 50, original_art: 50, animation: 50, photography: 50, sound: 50, coordination: 50 },
   revealed_potential: { planning: false, direction: false, original_art: false, animation: false, photography: false, sound: false, coordination: false },
   talent_type: 'specialist', weekly_salary: 100, signing_fee: 0, fatigue: 0, morale: 80, release_after_week: null, departure_warning: false,
-  assignment_work_id: null, last_participation: null, temporary_contract: null,
+  forced_rest_weeks: 0, assignment_work_id: null, last_participation: null, temporary_contract: null,
 })
 
 beforeEach(async () => {

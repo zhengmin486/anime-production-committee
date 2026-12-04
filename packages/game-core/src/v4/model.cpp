@@ -350,6 +350,7 @@ void to_json(Json& j, const Staff& value) {
              {"morale", value.morale},
              {"release_after_week", value.release_after_week ? Json(*value.release_after_week) : Json(nullptr)},
              {"departure_warning", value.departure_warning},
+             {"forced_rest_weeks", value.forced_rest_weeks},
              {"assignment_work_id", value.assignment_work_id ? Json(*value.assignment_work_id) : Json(nullptr)},
              {"last_participation", last},
              {"temporary_contract", value.temporary_contract}};
@@ -385,6 +386,7 @@ void from_json(const Json& j, Staff& value) {
         value.release_after_week = release.get<int>();
     }
     value.departure_warning = j.value("departure_warning", false);
+    value.forced_rest_weeks = j.value("forced_rest_weeks", 0);
     if (j.contains("assignment_work_id") && j.at("assignment_work_id").is_string()) {
         value.assignment_work_id = j.at("assignment_work_id").get<std::string>();
     } else {
