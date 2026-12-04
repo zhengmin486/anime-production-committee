@@ -4,8 +4,9 @@ import {
   Stream, ABILITIES, PROFESSIONS, PROFESSION_ABILITY, DEFAULT_PARAMS,
   hashText, draw, drawBelow, PURPOSE,
   generateCandidate, advancePity, scoutGuard, scout,
-  expireCandidates, rotatePool, unpackOnHire,
+  expireCandidates, rotatePool, unpackOnHire, refreshContentCandidates,
 } from './lib/recruit-oracle.mjs'
+import { loadStaffCards } from './lib/staff-card-catalog.mjs'
 
 // ---- 坐标式随机：与 kernel.cpp 同一算法的性质测试 ----
 // 注：本机无 em++，无法与 C++ 逐位对拍；draw 为 kernel.cpp 的逐行 BigInt 镜像，
@@ -214,4 +215,49 @@ test('解包后包装字段不残留，Staff 字段原样保留', () => {
   assert.deepEqual(hired, staff)
   assert.equal('expires_week' in hired, false)
   assert.equal('origin' in hired, false)
+})
+// ---- 内容候选供给源（议题 #234 / 裁决一）----
+
+const { cards: staffCards } = loadStaffCards()
+
+test('内容候选补位：独立上限/窗口/目录定序，窗口内重复刷新不变', () => {
+  const first = refreshContentCandidates([], 42, 0, staffCards)
+  assert.equal(first.length, DEFAULT_PARAMS.content_pool_cap)
+  for (const candidate of first) {
+    assert.equal(candidate.origin, 'content')
+    assert.equal(candidate.expires_week, DEFAULT_PARAMS.content_window_weeks)
+    assert.ok(staffCards.some((card) => card.staff.id === candidate.staff.id))
+  }
+  assert.notEqual(first[0].staff.id, first[1].staff.id)
+  assert.deepEqual(refreshContentCandidates([], 42, 0, staffCards), first)
+  assert.deepEqual(refreshContentCandidates(first, 42, 1, staffCards), first)
+  // 到期周（首个不可签约周）两槽同时重抽，窗口顺延
+  const rolled = refreshContentCandidates(first, 42, 3, staffCards)
+  assert.equal(rolled.length, 2)
+  for (const candidate of rolled) {
+    assert.equal(candidate.expires_week, 3 + DEFAULT_PARAMS.content_window_weeks)
+  }
+})
+
+test('内容候选补位：已入册的卡不再出现，可选卡耗尽时不满额', () => {
+  const only = staffCards[0].staff.id
+  const hiredIds = staffCards.slice(1).map((card) => card.staff.id)
+  const pool = refreshContentCandidates([], 42, 0, staffCards, { hiredIds })
+  assert.equal(pool.length, 1)
+  assert.equal(pool[0].staff.id, only)
+  assert.equal(refreshContentCandidates(pool, 42, 4, staffCards, { hiredIds }).length, 1)
+  assert.equal(refreshContentCandidates([], 42, 0, [], {}).length, 0)
+})
+
+test('内容候选补位：不触碰常规池、scout 与保底计数', () => {
+  const pool = [{
+    staff: generateCandidate(42, 1, 0, { purpose: PURPOSE.recruit }).staff,
+    expires_week: null,
+    origin: 'regular',
+  }]
+  const content = refreshContentCandidates([], 42, 1, staffCards)
+  assert.equal(content.length, 2)
+  assert.equal(pool.length, 1)
+  assert.equal(pool[0].expires_week, null)
+  assert.equal(pool[0].staff.id, generateCandidate(42, 1, 0, { purpose: PURPOSE.recruit }).staff.id)
 })

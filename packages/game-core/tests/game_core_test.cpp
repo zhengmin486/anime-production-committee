@@ -4451,3 +4451,78 @@ TEST(V4HighSpec, InternalizedKeyAnimationAndBackgroundRejectOutsourcing) {
     EXPECT_EQ(v4_call(apc::v4::validate_state, Json{{"state", signed_contract.at("state")}}).at("valid").get<bool>(), true);
 }
 
+
+// ---- 内容候选供给源（议题 #234 / 裁决一）：content/staff 人物卡 ----
+
+TEST(V4ContentCandidates, InitializeSuppliesTwoCoreCardsExcludingUnreadyOnes) {
+    const auto created = v4_call(apc::v4::initialize, Json{{"seed", 42}});
+    ASSERT_FALSE(created.contains("error")) << created.dump();
+    const auto& state = created.at("state");
+    const auto& content = state.at("recruitment").at("content_candidates");
+    ASSERT_TRUE(content.is_array());
+    ASSERT_EQ(content.size(), 2);
+    for (const auto& candidate : content) {
+        EXPECT_EQ(candidate.at("origin"), "content");
+        EXPECT_EQ(candidate.at("expires_week"), 3);
+        EXPECT_EQ(candidate.at("staff").at("employment"), "core");
+        const auto id = candidate.at("staff").at("id").get<std::string>();
+        EXPECT_NE(id, "staff_lu_zhaoran");
+        for (const auto& member : state.at("staff")) EXPECT_NE(member.at("id"), id);
+    }
+    EXPECT_NE(content.at(0).at("staff").at("id"), content.at(1).at("staff").at("id"));
+    // 常规 6 槽与临时供给源不因内容候选而改变
+    EXPECT_EQ(state.at("recruitment").at("pool").size(), 6);
+    EXPECT_EQ(state.at("temporary_candidates").size(), 1);
+}
+
+TEST(V4ContentCandidates, ExpiredCandidatesRotateOutOnAdvance) {
+    auto state = v4_call(apc::v4::initialize, Json{{"seed", 42}}).at("state");
+    for (int week = 1; week <= 3; ++week) {
+        state = v4_call(apc::v4::advance_week, Json{{"state", state}}).at("state");
+    }
+    EXPECT_EQ(state.at("company").at("week"), 3);
+    const auto& content = state.at("recruitment").at("content_candidates");
+    ASSERT_EQ(content.size(), 2);
+    for (const auto& candidate : content) EXPECT_EQ(candidate.at("expires_week"), 6);
+    EXPECT_EQ(state.at("recruitment").at("pool").size(), 6);
+}
+
+TEST(V4ContentCandidates, HireUnpacksIntoRosterAndRemovesCandidate) {
+    auto state = v4_call(apc::v4::dismiss_staff,
+        Json{{"state", v4_call(apc::v4::initialize, Json{{"seed", 42}}).at("state")},
+             {"staff_id", "staff_post"}}).at("state");
+    const auto candidate = state.at("recruitment").at("content_candidates").at(0);
+    const auto balance = state.at("finance").at("balance").get<std::int64_t>();
+    const auto result = v4_call(apc::v4::hire_core,
+        Json{{"state", state}, {"staff_id", candidate.at("staff").at("id")}});
+    ASSERT_FALSE(result.contains("error")) << result.dump();
+    const auto& hired_state = result.at("state");
+    ASSERT_EQ(hired_state.at("staff").size(), 4);
+    const auto& hired = hired_state.at("staff").back();
+    EXPECT_EQ(hired.at("id"), candidate.at("staff").at("id"));
+    EXPECT_EQ(hired.at("weekly_salary"), candidate.at("staff").at("weekly_salary"));
+    EXPECT_FALSE(hired.contains("origin"));
+    EXPECT_FALSE(hired.contains("expires_week"));
+    EXPECT_EQ(hired_state.at("recruitment").at("content_candidates").size(), 1);
+    EXPECT_EQ(hired_state.at("finance").at("balance"),
+              balance - candidate.at("staff").at("signing_fee").get<std::int64_t>());
+}
+
+TEST(V4ContentCandidates, ValidationRejectsTamperedSource) {
+    const auto created = v4_call(apc::v4::initialize, Json{{"seed", 42}});
+    auto wrong_origin = created.at("state");
+    wrong_origin["recruitment"]["content_candidates"][0]["origin"] = "regular";
+    const auto rejected = v4_call(apc::v4::advance_week, Json{{"state", wrong_origin}});
+    ASSERT_TRUE(rejected.contains("error"));
+    EXPECT_EQ(rejected.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(rejected.at("error").at("message").get<std::string>().find("内容候选 origin"),
+              std::string::npos);
+
+    auto foreign_id = created.at("state");
+    foreign_id["recruitment"]["content_candidates"][0]["staff"]["id"] = "staff_not_in_catalog";
+    const auto missing = v4_call(apc::v4::advance_week, Json{{"state", foreign_id}});
+    ASSERT_TRUE(missing.contains("error"));
+    EXPECT_EQ(missing.at("error").at("code"), "INVALID_STATE");
+    EXPECT_NE(missing.at("error").at("message").get<std::string>().find("不在人物卡目录内"),
+              std::string::npos);
+}

@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "scripts/lib/recruit-oracle.mjs"
+      - "scripts/lib/staff-card-catalog.mjs"
+      - "content/staff/**"
       - "scripts/check-recruit-cases.mjs"
       - "scripts/recruit.test.mjs"
       - "docs/fixtures/recruit_cases.json"
@@ -14,6 +16,8 @@ on:
     branches: [main]
     paths:
       - "scripts/lib/recruit-oracle.mjs"
+      - "scripts/lib/staff-card-catalog.mjs"
+      - "content/staff/**"
       - "scripts/check-recruit-cases.mjs"
       - "scripts/recruit.test.mjs"
       - "docs/fixtures/recruit_cases.json"

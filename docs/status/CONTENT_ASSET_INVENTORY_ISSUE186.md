@@ -86,3 +86,14 @@ superseded_by: []
 **防过期机制**：`scripts/validate-content-assets.mjs` 不再只读 `min_balance`，而是用 `cashflow_inputs` 重算两种模式的整条逐周曲线，并把卡片声明的运营费 / 编制上限 / 制作费常量与 `packages/game-core/src/v4/kernel.cpp` 的实际数组交叉比对；Runtime 改常量或内容卡数字漂移都会让校验失败（已用篡改数值的负例验证两条检查确实会报错）。
 
 **仍不宣称完成的部分**：最终数值标定归议题 #64（本批只验证「现值下逐周余额为正、闭环可支付」）；临时员工与 scout 支出、事件扣款、设施扩建 `24,000,000`、委员会交付周分账未纳入本模型；未启动 520 周模拟。
+
+## 四、2026-12-04 议题 #234 批次增量（人物卡接入招聘候选池）
+
+> 本节只更新"是否进入运行时"这一列的口径；§三 的人物卡行是议题 #13 批次当时的快照。
+
+| 资产类别 | 当前仓库实测 | 本次处理 | 是否进入运行时 |
+| --- | --- | --- | --- |
+| 人物卡 | **27 张（26 张合法八职业 + 1 张待裁决）** | 新增 `scripts/build-staff-catalog.mjs`：构建期把 `contract_injection_ready=true` 且 `pending_fields` 为空的卡打包为内嵌目录（26 张），投影统一为 `employment=core`，薪资/签约费沿用卡值（`M7_TEMP`） | **是（候选来源）**：`npm run build:staff-catalog` → `packages/game-core/src/v4/staff_catalog_generated.cpp`；运行时挂 `recruitment.content_candidates`，`initialize_game` 与 `advance_week` 阶段 7 补位，`hire_core` 可解包入册 |
+| 待裁决卡 | `staff_lu_zhaoran`（职业「后期」，`contract_injection_ready=false`） | 构建脚本按未就绪挡下并打印理由，没有进入目录的路径 | **否**：运行时白名单不含该 id，读档时同样拒绝 |
+
+边界说明：开局 4 人仍由 `runtime.cpp` 的 `make_staff(...)` 固定生成，本批不改初始团队；内容候选是"只扩充候选来源"的第三条供给源，不占常规 6 槽、不参与轮换、不读写保底计数（DEC-STAFF-015）。上限 2 项、窗口 3 周为 `[M7_TEMP]`，卡值薪资与开局现金的关系留 M7 标定。
