@@ -1549,6 +1549,24 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
   .drawer-panel { position: absolute; top: 0; left: 0; transform: none; width: 100%; max-height: 100%; }
   .portrait-layer .drawer-panel { position: relative; top: auto; left: auto; height: auto; width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
 }
+/* 621–900 中段：画框按比例占满父容器，但 .scene-stage 基准是 width:fit-content，
+   不在这里补明确宽度的话，画框会被算成 0 宽、整屏塌成一条（768 档实测 3×2px）。 */
+@media (min-width: 621px) and (max-width: 900px) {
+  .scene-stage { width: 100%; }
+}
+
+/* 触屏没有悬停：面板注解不再收成一行省略号，直接展开成正文，
+   否则手机玩家永远读不到那句话（§8B 点 2）。 */
+@media (max-width: 620px) {
+  .proto-panel-note {
+    display: block; overflow: visible;
+    -webkit-line-clamp: unset; -webkit-box-orient: unset;
+    cursor: default;
+  }
+  /* 悬浮气泡同样依赖指针，触屏上永不出现，别让它继续占一层伪元素。 */
+  [data-tip]::after { display: none; }
+}
+
 @media (max-width: 620px) {
   .scene-stage { width: 100%; padding-top: 52px; }
   .scene-frame { overflow: visible; }
