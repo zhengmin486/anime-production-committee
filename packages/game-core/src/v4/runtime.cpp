@@ -456,6 +456,12 @@ GameState decode_state(const Json& request) {
         if (!event.at("viewed").is_boolean()) {
             throw Json::type_error::create(302, "events.pending[].viewed 必须是布尔值", nullptr);
         }
+        // 裁决三：scope 是可选快照键，出现时必须是合法枚举，不被默认值静默洗白。
+        if (event.contains("scope") && (!event.at("scope").is_string() ||
+                                        (event.at("scope").get<std::string>() != "project" &&
+                                         event.at("scope").get<std::string>() != "company"))) {
+            throw Json::type_error::create(302, "events.pending[].scope 只能是 project/company", nullptr);
+        }
     }
     require(state.at("company"), "id", "company");
     require(state.at("company"), "week", "company");
@@ -5266,7 +5272,8 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
 }
 
 bool apply_event_effects(GameState& state, Project& work, const std::vector<EffectView>& effects, int week,
-                         const std::string& event_id, const std::string& source_partner_id);
+                         const std::string& event_id, const std::string& source_partner_id,
+                         const std::string& scope);
 
 bool apply_event_option(GameState& state, const PendingEvent& pending, const EventOptionView& option, int week,
                         bool automatic) {
@@ -5280,7 +5287,8 @@ bool apply_event_option(GameState& state, const PendingEvent& pending, const Eve
             week, pending.work_id, "events", -cost, std::nullopt, pending.event_id});
         state.finance.balance -= cost;
     }
-    if (!apply_event_effects(state, *work, option.effects, week, pending.event_id, pending.source_partner_id)) return false;
+    if (!apply_event_effects(state, *work, option.effects, week, pending.event_id, pending.source_partner_id,
+                             pending.scope)) return false;
     auto& entry = state.events.per_work[pending.work_id];
     if (pending.cooldown_weeks > 0) entry.cooldowns[pending.event_id] = week + pending.cooldown_weeks;
     if (pending.once_per_project &&
@@ -7827,15 +7835,18 @@ namespace {
 
 // Event 只编排目标与事务；Staff/Project 效果分别通过领域 owner helper 提交。
 bool apply_event_effects(GameState& state, Project& work, const std::vector<EffectView>& effects, int week,
-                         const std::string& event_id, const std::string& source_partner_id) {
+                         const std::string& event_id, const std::string& source_partner_id,
+                         const std::string& scope) {
+    // 裁决三：员工类效果按卡片作用范围选人，取消「项目无人即回落全体核心」的旧行为——
+    // 那既不是 project 也不是 company 语义。project 无在册员工时效果零命中；
+    // company 作用于公司名册全员（含未分配与在任临时员工）。
     std::vector<Staff*> targets;
     for (auto& member : state.staff) {
-        if (member.assignment_work_id && *member.assignment_work_id == work.id) targets.push_back(&member);
-    }
-    if (targets.empty()) {
-        for (auto& member : state.staff) {
-            if (member.employment == "core") targets.push_back(&member);
+        if (scope == "company") {
+            targets.push_back(&member);
+            continue;
         }
+        if (member.assignment_work_id && *member.assignment_work_id == work.id) targets.push_back(&member);
     }
     for (std::size_t index = 0; index < effects.size(); ++index) {
         const auto& effect = effects[index];

@@ -93,11 +93,39 @@
   "m7_scenario_commands": {
     "authority": "docs/canon/M0_CONTRACT_FREEZE.md §14.21（负责人 2026-12-03 在议题 #8 裁决批准）",
     "issue_source": "issue #8 §6.1 + M0 §5",
-    "whitelist": ["initialize", "assign_staff", "hire_core", "hire_temporary", "sign_outsourcing", "advance_week", "resolve_event"],
-    "ratified_extension": ["start_work", "deliver_work", "upgrade_facility_expansion"],
-    "extension_positions": {"start_work": 2, "deliver_work": 10, "upgrade_facility_expansion": 24},
-    "read_only_observations": ["hash_state", "validate_state", "commercial_records"],
-    "forbidden_examples": ["grant_funds", "finalize_delivery", "finalize_company", "abort_work", "request_polish", "reroute_staff", "set_company_funds"],
+    "whitelist": [
+      "initialize",
+      "assign_staff",
+      "hire_core",
+      "hire_temporary",
+      "sign_outsourcing",
+      "advance_week",
+      "resolve_event"
+    ],
+    "ratified_extension": [
+      "start_work",
+      "deliver_work",
+      "upgrade_facility_expansion"
+    ],
+    "extension_positions": {
+      "start_work": 2,
+      "deliver_work": 10,
+      "upgrade_facility_expansion": 24
+    },
+    "read_only_observations": [
+      "hash_state",
+      "validate_state",
+      "commercial_records"
+    ],
+    "forbidden_examples": [
+      "grant_funds",
+      "finalize_delivery",
+      "finalize_company",
+      "abort_work",
+      "request_polish",
+      "reroute_staff",
+      "set_company_funds"
+    ],
     "total_scenario_commands": 10,
     "notes": "只扩充三条既有 §5 玩家命令；不新增调试或管理权限，越权命令必须被 Runtime 拒绝而不是绕过。"
   },
@@ -1670,6 +1698,7 @@
     ],
     "state.events.pending[]": [
       "description",
+      "scope",
       "source_channel",
       "source_partner_id"
     ],
@@ -2732,7 +2761,13 @@
       "min": 880,
       "max": 1300,
       "optional": true,
-      "allowed_values": [880, 1000, 1080, 1180, 1300],
+      "allowed_values": [
+        880,
+        1000,
+        1080,
+        1180,
+        1300
+      ],
       "validation_range": "0-2000",
       "absent_semantics": "缺省视为 1000（无系列继承），旧 Archive 记录不迁移",
       "formula": "series_tier_permille[tier]，tier 由同系列最近三部前作的 BD 兑现率区间积累值按 600/300/100 加权映射为 -1/0/1/2/3，更换主要题材降一档且不低于 -1；M7_TEMP 待 #65 标定"
@@ -2742,7 +2777,8 @@
     "missing_new_required_fields": "reject",
     "silent_defaults_allowed": false,
     "compatible_optional_defaults": {
-      "state.company.facility_expansion_level": 0
+      "state.company.facility_expansion_level": 0,
+      "state.events.pending[].scope": "project"
     },
     "required_paths_source": "required_on_parse",
     "temporary_candidates_migration": "缺少 state.temporary_candidates 的旧存档，将 recruitment.pool 中 origin=temporary 或 employment=temporary 的候选迁入独立数组；新存档出现混放则拒绝",

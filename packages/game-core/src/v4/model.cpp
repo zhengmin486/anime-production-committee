@@ -731,6 +731,8 @@ void to_json(Json& j, const EventState& value) {
                            {"escalated", event.escalated},
                            {"escalation", escalation}};
         if (!event.description.empty()) record["description"] = event.description;
+        // 裁决三：只有公司范围才回写 scope，project 保持旧存档形状（哈希不漂移）。
+        if (event.scope != "project") record["scope"] = event.scope;
         if (!event.source_partner_id.empty()) {
             record["source_partner_id"] = event.source_partner_id;
             record["source_channel"] = event.source_channel;
@@ -795,6 +797,8 @@ void from_json(const Json& j, EventState& value) {
             event.work_id = raw.value("work_id", std::string{});
             event.source_partner_id = raw.value("source_partner_id", std::string{});
             event.source_channel = raw.value("source_channel", std::string{});
+            // 旧存档没有 scope 键：按项目范围解码，与裁决三之前的行为等价。
+            event.scope = raw.value("scope", std::string{"project"});
             event.triggered_week = raw.value("triggered_week", 0);
             event.cooldown_weeks = raw.value("cooldown_weeks", 0);
             event.once_per_project = raw.value("once_per_project", false);
