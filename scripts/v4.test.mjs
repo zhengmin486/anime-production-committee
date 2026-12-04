@@ -5835,7 +5835,7 @@ test('#51 手算对账 fixture：真实 WASM 逐笔复现 v4_finance_cases', () 
   assert.equal(extended.state.finance.balance, c04.expect.balance)
   assert.equal(financeLedgerBalance(extended.state), extended.state.finance.balance, 'FN-04 INV-16')
 
-  // FN-05 周结算：五桶回执与本周新增流水逐桶对得上。
+  // FN-05 周结算：六桶回执与本周新增流水逐桶对得上。
   const weeklyBase = assign(contract, 'staff_dir')
   const beforeWeek = new Set(weeklyBase.finance.entries.map((entry) => entry.id))
   const advanced = ok('advance_week', { state: weeklyBase })

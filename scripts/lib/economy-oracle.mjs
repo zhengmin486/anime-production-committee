@@ -45,10 +45,10 @@ export function weeklyProductionCost(intensity) {
 }
 
 // runtime.cpp:73 / 79 —— 加班与专项打磨都按"本周该作品制作费"的千分比加收，
-// 且两笔都记 category=production，但只有 overtime 在 report.funds.costs 里单列成桶。
+// 且两笔都记 category=production；#170 起两者在 report.funds.costs 里各占一桶。
 export const OVERTIME_COST_PERMILLE = 500
 export const POLISH_COST_PERMILLE = 300   // [M7_TEMP]
-export const REPORTED_COST_BUCKETS = Object.freeze(['salary', 'temporary', 'operations', 'production', 'overtime'])
+export const REPORTED_COST_BUCKETS = Object.freeze(['salary', 'temporary', 'operations', 'production', 'overtime', 'polish'])
 
 export function overtimeCost(intensity) {
   return Math.floor(weeklyProductionCost(intensity) * OVERTIME_COST_PERMILLE / 1000)
@@ -75,9 +75,8 @@ export function temporarySigningFee(primaryAbility) {
 
 // ---- 阶段 2 刚性支出预检（唯一决定"这周能不能过"的合计数）----
 //
-// 关键事实：预检合计是**六项**，而 report.funds.costs 只有**五桶**（无 polish 桶）。
-// DATA_DICTIONARY_V4 §3.6/§3.7 成文写的是"刚性预检用的合计数是五桶之和"，
-// 与 runtime.cpp:6499-6500 不符。本模块把两个口径都算出来，差异交给回归用例显式钉住。
+// #170 起预检合计与 report.funds.costs 同为**六项/六桶**，两者恒等；
+// reportedTotal 保留旧名，供 #64 回归用例逐桶对账。
 export function weeklyRigidCosts(state) {
   const producing = state.works.filter((work) => work.status === 'producing')
   const assignedCount = new Map()
@@ -104,7 +103,7 @@ export function weeklyRigidCosts(state) {
   }
   return {
     salary, temporary, operations, production, overtime, polish,
-    reportedTotal: salary + temporary + operations + production + overtime,
+    reportedTotal: salary + temporary + operations + production + overtime + polish,
     precheckTotal: salary + temporary + operations + production + overtime + polish,
   }
 }

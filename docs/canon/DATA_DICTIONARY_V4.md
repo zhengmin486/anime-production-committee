@@ -246,7 +246,7 @@ GameState {
 - 同一命令内所有 id 全局唯一（INV-02，`claim_id`）。
 - 路径段用单数 `event`，category 用复数 `events`，登记 D-08。
 - DA §7.5 冻结 **15** 个当前 category：3 个流入（`contract_received`/`commercial_share_received`/`success_reward_received`）+ 12 个流出（含 `contract_refund`，见 DEC-FINANCE-001）。INV-17 断言每条流水的类目落在这 15 个内，且符号与方向一致（流入 `amount>0`、流出 `amount<0`）；`financing_in`/`loan_repayment`/`loan_interest` 属未来机制候选，出现即拒绝。
-- 当前 v4 实际产出 13 个类目；`extension` 与 `development` 已冻结但尚无产出：延播费走 id `w{week}.extension.{work_id}` 但 category 记 `production`（为保持周回执 `report.funds.costs` 的五桶口径，见 §3.6），改记 `extension` 需要同时调整回执分桶、Archive `costs` 归因与 TS 读模型，属 #51 提交 zm 的待裁决项；`development` 只在 Archive `costs` 允许类目中占位，当前无记账命令。
+- 当前 v4 实际产出 13 个类目；`extension` 与 `development` 已冻结但尚无产出：延播费走 id `w{week}.extension.{work_id}` 但 category 记 `production`（为保持周回执 `report.funds.costs` 的六桶口径，见 §3.6），改记 `extension` 需要同时调整回执分桶、Archive `costs` 归因与 TS 读模型，属 #51 提交 zm 的待裁决项；`development` 只在 Archive `costs` 允许类目中占位，当前无记账命令。
 - 临时员工签约费与周薪走 `temporary` 并通过 `work_id` 归因合同项目，不复用核心 `salary`。BD 公司所得与委员会净池份额均记 `commercial_share_received`，靠 id 段 `bd`/`commercial` 与 `memo` 区分。
 - 事件正向现金收入无冻结类目：内容目录校验拒绝 `funds>0`（`event.cpp`），运行时也只对 `funds<0` 记账，因此不存在无流水的现金增加（INV-16）。事件收入若要做成玩法，须先定类目与归属，属 #51 待裁决项。
 - `contract_refund` 的符号口径已由 #227 F-1 裁决收口（DEC-FINANCE-001，方案②）：退款是还给合作方的现金，流水按 `amount<0` 出账，流入集合收窄为三类。裁决前 DA §7.5 的「流入」标注与 M0 §Archive 的 `profit = contract_received − contract_refund + …` 相差 2×退款（FN-07 原实测差 85,131,782），现两口径合一。
@@ -699,7 +699,7 @@ npm run test:v4 && npm run audit:v4
 6. **字段分类**：`reserved_fields` 必须存在；`historical_fields` 不得进入 V4；`contract_required_missing` 与 `future_contract` 不得悄悄实现。
 7. **当前行为**：reserved 默认值、非空 loans、crisis、非默认 solvency 子字段、负余额、未来融资类目与 `arrange_financing` 边界。
 8. **账本**：产出类目、冻结类目、INV-02 唯一性，以及 §3.7 记账命令责任矩阵——闭环内每条流水的 id 必须匹配矩阵中的某个模式、类目与现金方向逐条一致；`kLedgerCategories`/`kInflowCategories` 与 fixture 的冻结集合逐项相等；已冻结但无产出的类目若被产出即红。
-9. **手算对账**：`npm run test:v4` 内的 `docs/fixtures/v4_finance_cases.json` 用例逐笔复现立项、委员会出资、定金抵扣、延播费、周结算五桶、中止违约金/退款与交付奖励的期望金额与余额。
+9. **手算对账**：`npm run test:v4` 内的 `docs/fixtures/v4_finance_cases.json` 用例逐笔复现立项、委员会出资、定金抵扣、延播费、周结算六桶、中止违约金/退款与交付奖励的期望金额与余额。
 10. **多项目场景表**：`docs/fixtures/v4_multi_project_cases.json` 由同一测试用真实 WASM 复现 MP-01…MP-06，覆盖归属唯一性、并行贡献集合、五种数组顺序的周回执与哈希一致、结项后别项目零扰动，以及待处理事件只阻塞本项目结项；断言口径见领域架构 §22.5。
 11. **fixture 自洽性**：两张场景表的 op、变体、断言键必须都有实现，权威引用的 `§章节` 与 `INV/DEC` 编号必须在 DOMAIN_ARCHITECTURE、M0、DECISION_LOG 中真实存在（由 `npm run audit:v4` 校验）。
 12. **源码口径**：INV 标签与错误码登记。

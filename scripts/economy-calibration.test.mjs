@@ -94,13 +94,13 @@ test('#64 周刚性支出：阶段 2 预检合计、阶段 3 流水与 Oracle �
     cursor = clearPendingEvents(cursor)
     const advanced = ok('advance_week', { state: cursor })
     cursor = advanced.state
-    // 五桶逐项对账
+    // 六桶逐项对账
     for (const bucket of E.REPORTED_COST_BUCKETS) {
       assert.equal(advanced.report.funds.costs[bucket], expected[bucket],
         `第 ${week} 周回执桶 ${bucket} 与 Oracle 不符`)
     }
     assert.equal(Object.keys(advanced.report.funds.costs).length, E.REPORTED_COST_BUCKETS.length,
-      'report.funds.costs 必须恰好是 DATA_DICTIONARY §3.6 冻结的五桶')
+      'report.funds.costs 必须恰好是 DATA_DICTIONARY §3.6 冻结的六桶')
     // 阶段 3 的刚性流水必须逐条同 id、同类目、同金额、同归属。
     // 注意定金流水也叫 w{week}.production.{offer_id}.deposit 且 category=production，
     // 所以只能按 Oracle 生成的精确 id 集合比对，不能按类目筛。
@@ -134,25 +134,24 @@ test('#64 周刚性支出：阶段 2 预检合计、阶段 3 流水与 Oracle �
   assert.equal(anchor.reportedTotal, 1046000)
 })
 
-test('#64 专项打磨是第六项刚性支出，却没有对应回执桶（登记待裁决）', () => {
-  // runtime.cpp:6499-6500 的预检合计含 polish_total，而 report.funds.costs 固定五桶（§3.6/§3.7）。
-  // 后果：按回执五桶求和做现金规划的调用方，会在开打磨的周少算 制作费×300‰。
-  // 本用例不断言"已修"，只把当前不一致钉成机器可观测的事实，避免它继续只存在于注释里。
+test('#64 专项打磨是第六项刚性支出，且已有对应回执桶（#170 已修复）', () => {
+  // #170 前 report.funds.costs 固定五桶，开打磨的周按回执求和做现金规划会少算 制作费×300‰；
+  // #170 起 Runtime 补入 polish 桶，预检合计与回执求和恢复恒等。
   const { state, workId } = openingProject({ plan: { polish: true, auto_flow: true } })
   const costs = E.weeklyRigidCosts(state)
   assert.ok(costs.polish > 0, '前提：开打磨必须产生额外刚性支出')
   assert.equal(costs.polish, E.polishCost(currentWork(state, workId).plan.intensity))
-  assert.notEqual(costs.precheckTotal, costs.reportedTotal,
-    '若 Runtime 补齐 polish 桶，本用例应改为相等并同步更新 DATA_DICTIONARY §3.6')
+  assert.equal(costs.precheckTotal, costs.reportedTotal, '预检合计必须等于六桶回执求和')
   const week = state.company.week
   const advanced = ok('advance_week', { state: clearPendingEvents(state) })
+  assert.equal(advanced.report.funds.costs.polish, costs.polish, '回执必须单列打磨支出')
   const reportedSum = E.REPORTED_COST_BUCKETS.reduce((sum, bucket) => sum + advanced.report.funds.costs[bucket], 0)
   const rigidIds = new Set(E.expectedWeeklyEntries(state, week).map((row) => row.id))
   const charged = advanced.state.finance.entries
     .filter((entry) => rigidIds.has(entry.id))
     .reduce((sum, entry) => sum - entry.amount, 0)
   assert.equal(charged, costs.precheckTotal, '阶段 3 实际扣款必须等于阶段 2 的六项预检合计')
-  assert.equal(charged - reportedSum, costs.polish, '缺口恰好等于未单列的打磨支出')
+  assert.equal(charged, reportedSum, '六桶回执求和必须等于阶段 3 实际扣款')
 })
 
 test('#64 定金、合同款、投资额分开记账：承制不抵扣、委员会锁定期内抵扣且不重复入账', () => {
