@@ -1,3 +1,14 @@
+---
+title: "Issue #273 正式内容体系运行时接入审查（2026-12-06）"
+kind: status
+status: active
+owner: content
+updated: 2026-12-06
+canonical_for: issue-273-runtime-content-integration-audit
+supersedes: []
+superseded_by: []
+---
+
 # #273 正式内容体系运行时接入审查（2026-12-06）
 
 ## 本次审查结论
