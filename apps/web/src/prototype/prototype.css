@@ -1016,7 +1016,14 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
 }
 
 /* ==== 审计修复第一批：镜像穿帮 / 双主按钮 / 箭头不翻转 ==== */
-.drawer-content .proto-two-col { grid-template-columns: 1fr; }
+/* 桌面宽屏给抽屉多留 120px：两列各 400 出头，表格和表单不用挤成一列。
+   窄于 1000 一律回到单列，别让两列在手机上变成两条细缝。 */
+@media (min-width: 1001px) {
+  .drawer-content .proto-two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1000px) {
+  .drawer-content .proto-two-col { grid-template-columns: 1fr; }
+}
 
 /* 制作现场曾被水平镜像，墙上时钟数字会反；取消镜像 */
 .studio-blueprint-backdrop { transform: none; }
@@ -1527,7 +1534,7 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
 
 /* 卡片：桌面让出顶栏并收窄；全屏卡片时遮罩自然盖住顶栏。 */
 .drawer-layer { top: calc(var(--topbar-h) + 12px); left: 12px; right: 12px; bottom: 12px; }
-.drawer-panel { top: 50%; width: min(720px, calc(100cqw - 2 * 40px)); max-height: calc(100% - 20px); }
+.drawer-panel { top: 50%; width: min(900px, calc(100cqw - 2 * 40px)); max-height: calc(100% - 20px); }
 .drawer-panel .card-crumbs {
   position: static; inset: auto; transform: none; z-index: auto; max-width: none;
   flex: none; padding: 5px 18px; border: 0; border-bottom: 1px solid var(--site-border); background: var(--site-surface);
@@ -2658,3 +2665,100 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
 .dispatch-row select { min-width: 108px; }
 .facility-expansion { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 2px solid var(--px-quiet); }
 .proto-outsource-form.is-package { grid-template-columns: 1.4fr 1.4fr auto; }
+
+/* C18：抽屉里一屏放下。面板、标题、说明各收紧一档，长名单由 FoldList 折叠，
+   列表末尾的「还有 N 条」是唯一的展开入口。 */
+.drawer-content .proto-screen { gap: 12px; }
+.drawer-content .proto-panel { padding: 14px 18px; }
+.drawer-content .proto-panel-head { padding-bottom: 8px; }
+.drawer-content .proto-panel-head .eyebrow { margin-bottom: 2px; }
+.drawer-content .proto-panel-note { margin: 6px 0 10px; font-size: 11.5px; line-height: 1.45; }
+.drawer-content .proto-footnote { margin-top: 10px; }
+.drawer-content .proto-stats { gap: 8px 18px; }
+.drawer-content .proto-inline-note { margin-top: 10px; }
+.fold-toggle { display: flex; justify-content: flex-end; padding-top: 4px; }
+.fold-toggle .text-button { font-size: 11.5px; }
+/* 名单密度再压一档：抽屉是「翻资料」，不是阅读页。 */
+.drawer-content :is(.offer-list, .relation-list, .risk-list, .quiet-list, .focus-list, .week-projects, .people-list, .archive-list) { gap: 8px; margin-top: 10px; }
+.drawer-content :is(.offer-list li, .relation-list li) { padding: 10px 12px; }
+.drawer-content .candidate-list { gap: 8px; margin-top: 10px; }
+.drawer-content .candidate-list li { padding: 10px; }
+.drawer-content .portfolio-grid { gap: 12px; }
+.drawer-content .portfolio-card { padding: 14px; gap: 8px; }
+.drawer-content .staff-load-row { padding: 9px 0; }
+.drawer-content .facility-card { min-height: 0; padding: 11px 12px; }
+.drawer-content .facility-grid { gap: 8px; }
+.drawer-content .proto-stack { gap: 12px; }
+.drawer-content .sub-heading { margin: 10px 0 4px; }
+.drawer-content .closing-actions { margin: 12px 0; }
+.drawer-content .portfolio-card { padding: 12px; gap: 8px; }
+.drawer-content .portfolio-card h3 { font-size: 17px; }
+/* 单集六阶段：一件活一行。名称、能力、工作量、门槛挤在同一行，点开才看依赖。 */
+.drawer-content .item-disclosure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-right: 34px; }
+.drawer-content .item-disclosure .item-meta { margin: 0; }
+.drawer-content .item-row { padding-top: 7px; }
+.drawer-content .stage-node { padding: 11px; }
+.drawer-content .stage-rail { gap: 10px; margin-top: 12px; }
+
+/* C18b：抽屉本身就是遮罩层，场景已经压暗，上沿不必再让出顶栏的位置。
+   贴到画框顶端能多出约 80px 正文高度，长页面就不用滚。 */
+@media (min-width: 1001px) {
+  .drawer-layer { top: 8px; bottom: 8px; }
+}
+
+/* 企划详情：标题与「看企划」同一行，事实表两列排紧。 */
+.drawer-content .offer-detail-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.drawer-content .offer-detail-head h3 { margin: 0; }
+.drawer-content .offer-detail-head .link-button { flex: none; }
+.drawer-content .market-offer-detail .portfolio-facts { gap: 6px 14px; }
+
+/* 桌面抽屉里按钮收到 40：鼠标指针精度够，44 是触摸的下限。 */
+@media (min-width: 1001px) {
+  .drawer-content :is(button, select, input:not([type="checkbox"])) { min-height: 40px; }
+  .drawer-content :is(.text-button, .link-button) { min-height: 32px; }
+}
+
+/* C18c：手机上的抽屉。标签栏改成横向一条（不再换行吃掉两行高度），
+   面板内距与名单间距再收一档。 */
+@media (max-width: 900px) {
+  .drawer-views { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px 12px 0; }
+  .drawer-views::-webkit-scrollbar { display: none; }
+  .drawer-views button { min-height: 40px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+  .drawer-content { padding: 12px 12px 20px; }
+  .drawer-content .proto-panel { padding: 14px; }
+  .drawer-content .proto-panel-note { margin: 4px 0 8px; }
+  .drawer-content .proto-screen { gap: 10px; }
+  .drawer-content :is(.offer-list, .relation-list, .risk-list, .quiet-list, .focus-list, .week-projects, .people-list, .archive-list, .candidate-list) { gap: 6px; }
+}
+
+/* 片单行：片名 + 进度条 + 人数。之前只有类名没有样式，才会挤成「0%1 人」。 */
+.project-summary { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.project-summary-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 0.9fr) auto;
+  align-items: center; gap: 14px; width: 100%; padding: 10px 12px;
+  border: 1px solid var(--site-border); background: var(--site-bg); color: var(--site-fg); text-align: left;
+}
+.project-summary-row:hover { border-color: var(--site-accent); }
+.project-summary-id { display: grid; gap: 2px; min-width: 0; }
+.project-summary-id small { color: var(--site-muted); font-size: 10.5px; }
+.project-summary-meter { display: flex; align-items: center; gap: 8px; }
+.project-summary-meter b { font: 700 11px ui-monospace, monospace; }
+.project-summary-people { font-size: 11px; color: var(--site-muted); white-space: nowrap; }
+@media (max-width: 640px) {
+  .project-summary-row { grid-template-columns: 1fr auto; }
+  .project-summary-meter { grid-column: 1 / -1; }
+}
+
+/* 抽屉里的提示条贴到视口底边，别横在卡片正文中间挡住进度条。 */
+.drawer-content .proto-toast { bottom: 12px; }
+
+/* 全局 .secondary 带 flex:1，进了面板标题栏就撑成一整条；标题栏里的按钮按内容收。 */
+.drawer-content .proto-panel-head .button { flex: 0 0 auto; }
+/* 折叠开关也套在名单里，别继承候选行的边框和底色。 */
+.drawer-content .candidate-list li.fold-toggle,
+.drawer-content .project-summary li.fold-toggle,
+.drawer-content .archive-list li.fold-toggle { padding: 4px 0; border: 0; background: transparent; }
+.drawer-content .fold-toggle .text-button { border: 0; }
+
+/* .secondary 的全局 flex:1 会让它在操作行里横过来；抽屉里按内容收。 */
+.drawer-content .closing-actions .button.secondary { flex: 0 0 auto; }

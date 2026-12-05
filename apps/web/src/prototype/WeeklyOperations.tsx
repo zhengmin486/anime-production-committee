@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { PixelIcon } from './PixelIcons'
 import { amount, buttons, episodeStageShortNames, fmt, ledgerNames, notices, panels, pick, rejectReason, riskNames, shell, signedMoney, signedPoint, ui, weekStateNames } from '../copy'
 import type { PrototypeData, WeeklyReceipt } from './model'
-import { Panel, RiskTag, Stat } from './bits'
+import { FoldList, Panel, RiskTag, Stat } from './bits'
 import type { V4GameState } from './v4Types'
 import type { V4WeekPreview } from '../types/gameV4'
 import { StaffRestPreview } from './StaffRestPreview'
@@ -11,7 +11,7 @@ import { resolveEventV4, viewEventV4, workActionV4 } from '../services/gameV4'
 
 const stateTones = { normal: 'state-normal', event_pending: 'state-event', settlement_rejected: 'state-rejected', closing: 'state-closing' } as const
 
-export type WeekFocus = 'receipt' | 'decisions' | 'event' | 'next'
+export type WeekFocus = 'receipt' | 'production' | 'decisions' | 'event'
 
 export const producingProjectCount = (receipt: WeeklyReceipt) => new Set(receipt.projectLines.map((line) => line.projectId)).size
 
@@ -85,7 +85,7 @@ export function WeeklyOperations({ data, state, preview, onOpenProject, initialW
       <span className="week-note">{notices.transaction.historyNote}</span>
     </div>
 
-    <section className="proto-focus-target" data-week-focus="receipt" tabIndex={-1} aria-label={panels.weeklyReport.focusAria}>
+    {focus === 'receipt' && <section className="proto-focus-target" data-week-focus="receipt" tabIndex={-1} aria-label={panels.weeklyReport.focusAria}>
       <div className={`state-banner ${stateTones[receipt.state]}`} role="status">
         <p className="state-name">{pick(weekStateNames, receipt.state)}</p>
         <p className="state-note">{receipt.stateNote}</p>
@@ -105,9 +105,9 @@ export function WeeklyOperations({ data, state, preview, onOpenProject, initialW
       {!closed && <WeekSpendPreview preview={preview} />}
       {!closed && <StaffRestPreview preview={preview} />}
       {!closed && preview && <p className="proto-footnote">{shell.weekShow.previewUnmodeled}</p>}
-    </section>
+    </section>}
 
-    {receipt.closing && <Panel eyebrow={panels.closing.kicker} title={panels.closing.title} marks={['confirmed']}
+    {focus === 'receipt' && receipt.closing && <Panel eyebrow={panels.closing.kicker} title={panels.closing.title} marks={['confirmed']}
       note={state.company.end_reason === 'bankrupt' ? panels.closing.notes.bankrupt : panels.closing.notes.voluntary}>
       <dl className="proto-stats proto-stats-tight">
         <Stat strong label={panels.closing.fields.cash} value={amount(state.finance.balance)} hint={panels.closing.hints.cash} />
@@ -131,7 +131,7 @@ export function WeeklyOperations({ data, state, preview, onOpenProject, initialW
       {state.company.status === 'ended' && <div className="closing-preview"><h3 className="sub-heading">{panels.closing.summaryTitle}</h3><button className="button secondary" disabled={busy || state.archive.company_result !== null} onClick={() => closingAction()}>{buttons.finalizeCompany}</button></div>}
     </Panel>}
 
-    <Panel eyebrow={fmt(panels.weeklyReport.weekKicker, { week: receipt.week })} title={receipt.headline} marks={['confirmed']}>
+    {focus === 'production' && <Panel eyebrow={fmt(panels.weeklyReport.weekKicker, { week: receipt.week })} title={receipt.headline} marks={['confirmed']}>
       <dl className="proto-stats">
         <Stat strong label={panels.weeklyReport.fields.cashDelta} value={signedMoney(receipt.cashDelta)} hint={panels.weeklyReport.hints.cashDelta} />
         <Stat label={panels.weeklyReport.fields.producedProjects} value={fmt(ui.units.works, { count: producedProjects })} hint={fmt(panels.weeklyReport.hints.producedProjects, { count: data.projects.length })} />
@@ -142,46 +142,49 @@ export function WeeklyOperations({ data, state, preview, onOpenProject, initialW
         <span className="cost-cat">{pick(ledgerNames, line.category)}</span><span className="cost-label">{line.label}</span><span className={line.amount < 0 ? 'cost-out' : 'cost-in'}>{signedMoney(line.amount)}</span>
       </li>)}</ul>}
       {receipt.costLines.length > 0 && <p className="proto-inline-note" data-testid="cost-scope-note">{panels.weeklyReport.costNote}</p>}
-    </Panel>
+    </Panel>}
 
-    {((receipt.eventOutcomes?.length ?? 0) > 0 || (receipt.settlements?.length ?? 0) > 0 || (receipt.outsourcingLines?.length ?? 0) > 0) && <Panel eyebrow={panels.weeklyOutcome.kicker} title={panels.weeklyOutcome.title} marks={['confirmed']}
+    {focus === 'production' && ((receipt.eventOutcomes?.length ?? 0) > 0 || (receipt.settlements?.length ?? 0) > 0 || (receipt.outsourcingLines?.length ?? 0) > 0) && <Panel eyebrow={panels.weeklyOutcome.kicker} title={panels.weeklyOutcome.title} marks={['confirmed']}
       note={panels.weeklyOutcome.note}>
       {(receipt.eventOutcomes?.length ?? 0) > 0 && <><h3 className="sub-heading">{panels.weeklyOutcome.sections.expired}</h3><ul className="quiet-list">{receipt.eventOutcomes?.map((line) => <li key={line}>{line}</li>)}</ul></>}
       {(receipt.settlements?.length ?? 0) > 0 && <><h3 className="sub-heading">{panels.weeklyOutcome.sections.settlements}</h3><ul className="quiet-list">{receipt.settlements?.map((line) => <li key={line}>{line}</li>)}</ul></>}
       {(receipt.outsourcingLines?.length ?? 0) > 0 && <><h3 className="sub-heading">{panels.weeklyOutcome.sections.outsourcing}</h3><ul className="quiet-list">{receipt.outsourcingLines?.map((line) => <li key={line}>{line}</li>)}</ul></>}
     </Panel>}
 
-    <div className="proto-two-col">
-      <Panel eyebrow={panels.weeklyProduction.kicker} title={panels.weeklyProduction.title} marks={['confirmed']}
-        note={panels.weeklyProduction.note}>
-        {receipt.projectLines.length === 0 ? <p className="proto-inline-note">{panels.weeklyProduction.empty}</p> :
-          <ul className="week-projects">{receipt.projectLines.map((line) => {
-            const item = itemOf(line.projectId, line.itemKey)
-            return <li key={line.itemId ?? `${line.projectId}-${line.episodeIndex ?? 'common'}-${line.stage ?? 'none'}-${line.itemKey}`}>
-              <div className="week-project-head"><button className="link-button" onClick={() => onOpenProject(line.projectId)}>{line.title}</button><span className="chip">{line.episodeIndex === null ? panels.commonWork.kicker : fmt(panels.episodeList.noLabel, { no: line.episodeIndex })}</span>{line.stage && <span className="chip">{pick(episodeStageShortNames, line.stage)}</span>}{item && <span className="chip chip-item">{item.name}</span>}</div>
-              <p className="week-deltas">{panels.weeklyProduction.labels.workload} <strong>{signedPoint(line.workDelta)}</strong> · {panels.weeklyProduction.labels.quality} <strong>{signedPoint(line.qualityDelta)}</strong></p><p className="week-detail">{line.detail}</p><p className="week-reason">{panels.weeklyProduction.labels.reason}：{line.reason}</p>
-            </li>
-          })}</ul>}
-        {receipt.staffLines.length > 0 && <ul className="people-list staff-changes">{receipt.staffLines.map((line) => <li key={line.staffId}>
-          <div className="people-head"><span className="people-head-id"><span className="staff-block staff-block-sm" aria-hidden="true"><PixelIcon name="person" size={16} /></span><strong>{staffName(line.staffId)}</strong></span><span>{panels.people.fields.fatigue} {signedPoint(line.fatigueDelta)} · {panels.people.fields.morale} {signedPoint(line.moraleDelta)}</span></div><p className="people-note">{line.note}</p>
-        </li>)}</ul>}
-      </Panel>
+    {focus === 'production' && <Panel eyebrow={panels.weeklyProduction.kicker} title={panels.weeklyProduction.title} marks={['confirmed']}
+      note={panels.weeklyProduction.note}>
+      {receipt.projectLines.length === 0 ? <p className="proto-inline-note">{panels.weeklyProduction.empty}</p> :
+        <ul className="week-projects">{receipt.projectLines.map((line) => {
+          const item = itemOf(line.projectId, line.itemKey)
+          return <li key={line.itemId ?? `${line.projectId}-${line.episodeIndex ?? 'common'}-${line.stage ?? 'none'}-${line.itemKey}`}>
+            <div className="week-project-head"><button className="link-button" onClick={() => onOpenProject(line.projectId)}>{line.title}</button><span className="chip">{line.episodeIndex === null ? panels.commonWork.kicker : fmt(panels.episodeList.noLabel, { no: line.episodeIndex })}</span>{line.stage && <span className="chip">{pick(episodeStageShortNames, line.stage)}</span>}{item && <span className="chip chip-item">{item.name}</span>}</div>
+            <p className="week-deltas">{panels.weeklyProduction.labels.workload} <strong>{signedPoint(line.workDelta)}</strong> · {panels.weeklyProduction.labels.quality} <strong>{signedPoint(line.qualityDelta)}</strong></p><p className="week-detail">{line.detail}</p><p className="week-reason">{panels.weeklyProduction.labels.reason}：{line.reason}</p>
+          </li>
+        })}</ul>}
+      {receipt.staffLines.length > 0 && <ul className="people-list staff-changes">{receipt.staffLines.map((line) => <li key={line.staffId}>
+        <div className="people-head"><span className="people-head-id"><span className="staff-block staff-block-sm" aria-hidden="true"><PixelIcon name="person" size={16} /></span><strong>{staffName(line.staffId)}</strong></span><span>{panels.people.fields.fatigue} {signedPoint(line.fatigueDelta)} · {panels.people.fields.morale} {signedPoint(line.moraleDelta)}</span></div><p className="people-note">{line.note}</p>
+      </li>)}</ul>}
+    </Panel>}
+
+    {focus === 'decisions' && <div className="proto-stack">
       <div className="proto-stack">
         <section className="proto-focus-target" data-week-focus="decisions" tabIndex={-1} aria-label={panels.weeklyDecide.title}>
           <Panel eyebrow={panels.weeklyDecide.kicker} title={panels.weeklyDecide.title} marks={['confirmed']}
             note={panels.weeklyDecide.note}>
-            <ul className="quiet-list">{Object.values(panels.weeklyDecide.paths).map((line) => <li key={line}>{line}</li>)}</ul>
+            <ul className="quiet-list"><FoldList initial={2}>{Object.values(panels.weeklyDecide.paths).map((line) => <li key={line}>{line}</li>)}</FoldList></ul>
           </Panel>
         </section>
         <Panel eyebrow={panels.weeklyAuto.kicker} title={panels.weeklyAuto.title} marks={['confirmed']}>
-          <h3 className="sub-heading">{panels.weeklyAuto.sections.auto}</h3><ul className="quiet-list">{receipt.autoExecuted.map((line) => <li key={line}>{line}</li>)}</ul>
-          <h3 className="sub-heading">{panels.weeklyAuto.sections.report}</h3><ul className="quiet-list">{receipt.reportOnly.map((line) => <li key={line}>{line}</li>)}</ul>
+          <h3 className="sub-heading">{panels.weeklyAuto.sections.auto}</h3><ul className="quiet-list"><FoldList initial={2}>{receipt.autoExecuted.map((line) => <li key={line}>{line}</li>)}</FoldList></ul>
+          <h3 className="sub-heading">{panels.weeklyAuto.sections.report}</h3><ul className="quiet-list"><FoldList initial={2}>{receipt.reportOnly.map((line) => <li key={line}>{line}</li>)}</FoldList></ul>
+          <section className="proto-focus-target" data-week-focus="next" tabIndex={-1} aria-label={panels.weeklyNext.title}>
+            <h3 className="sub-heading">{panels.weeklyNext.title}</h3><ol className="focus-list"><FoldList initial={2}>{receipt.nextFocus.map((line) => <li key={line}>{line}</li>)}</FoldList></ol>
+          </section>
         </Panel>
-        <section className="proto-focus-target" data-week-focus="next" tabIndex={-1} aria-label={panels.weeklyNext.title}><Panel eyebrow={panels.weeklyNext.kicker} title={panels.weeklyNext.title}><ol className="focus-list">{receipt.nextFocus.map((line) => <li key={line}>{line}</li>)}</ol></Panel></section>
       </div>
-    </div>
+    </div>}
 
-    <section className="proto-focus-target" data-week-focus="event" tabIndex={-1} aria-label={panels.event.kicker}>
+    {focus === 'event' && <section className="proto-focus-target" data-week-focus="event" tabIndex={-1} aria-label={panels.event.kicker}>
       {data.pendingEvents.length > 0 && event ? <Panel eyebrow={panels.event.kicker} title={event.title} marks={['confirmed']}
         aside={<p className="proto-since">{event.scope === 'company' ? panels.event.fields.scope : panels.event.fields.belongs}：{event.scope === 'company' ? panels.event.scopeValues.company : data.projects.find((project) => project.id === event.projectId)?.title ?? ui.unknown} · {event.deadlineWeek === null ? panels.event.values.noDeadline : fmt(panels.event.values.deadlineBy, { week: event.deadlineWeek })}</p>}
         note={event.description}>
@@ -199,7 +202,7 @@ export function WeeklyOperations({ data, state, preview, onOpenProject, initialW
           <div className="event-confirm"><p>{panels.event.selected}<strong>{event.options.find((option) => option.id === selectedOption)?.label ?? panels.event.values.noOption}</strong></p><button className="button primary" disabled={busy || selectedOption === ''} onClick={resolveEvent}>{buttons.resolveEvent}</button></div>}
         <p className="proto-footnote">{panels.event.hints.viewed}</p>
       </Panel> : <Panel eyebrow={panels.event.kicker} title={panels.event.emptyTitle} marks={['confirmed']}><p className="proto-inline-note">{panels.event.emptyBody}</p></Panel>}
-    </section>
+    </section>}
     <p className="proto-legend">{notices.weeklyLegend}</p>
   </div>
 }

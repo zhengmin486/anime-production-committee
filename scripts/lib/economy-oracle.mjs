@@ -16,16 +16,16 @@
 // scripts/economy-calibration.test.mjs 直接失败。
 
 // ---- 开局与编制（M0 §冻结 + kernel.cpp:1099-1111）----
-export const OPENING_FUNDS = 14000000
+export const OPENING_FUNDS = 10600000
 
-// M0_CONTRACT_FREEZE.md:848 冻结的开局四人周薪（单位：元/周）。
+// 开局四人周薪走招聘公式 20,000 + 主能力 × 300（2026-12-06 起不再手写档位）。
 export const M0_OPENING_SALARY = Object.freeze({
-  staff_dir: 238000,
-  staff_ka: 208000,
-  staff_anim: 170000,
-  staff_post: 170000,
+  staff_dir: 44600,
+  staff_ka: 45200,
+  staff_anim: 42800,
+  staff_post: 44600,
 })
-export const M0_OPENING_PAYROLL_TOTAL = 786000
+export const M0_OPENING_PAYROLL_TOTAL = 177200
 
 // kernel.cpp:1100 / 1105 / 1110 —— 下标即设施等级 Lv.0..6。
 export const CORE_STAFF_CAPACITY_BY_LEVEL = Object.freeze([4, 8, 12, 16, 20, 24, 30])

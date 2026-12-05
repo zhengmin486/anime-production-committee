@@ -82,8 +82,10 @@ for (const pending of [...contributorState.events.pending]) {
 const contributorDelivery = unwrap('deliver_work', {
   state: contributorState, work_id: 'work_audit'
 })
+// 只要求快照保留了该贡献者的身份（id 对上、姓名非空），不绑定具体人名：
+// 开局名册会按开局需求调整，审计要守的是「解雇后身份不丢」这件事本身。
 if (!contributorDelivery.state.archive.works[0].team.some((member) =>
-  member.id === 'staff_anim' && member.name === '许动画')) {
+  member.id === 'staff_anim' && typeof member.name === 'string' && member.name.length > 0)) {
   fail('Archive 团队快照未保留已解雇贡献者的身份')
 }
 const contributorSnapshot = contributorDismissal.state.works.find((work) => work.id === 'work_audit')

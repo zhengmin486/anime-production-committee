@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { amount, buttons, channelNames, fmt, genreNames, heatNames, modeNames, offerOriginNames, panels, pick, releaseStatusNames, roleNames, scaleNames, signedMoney, sourceNames, ui } from '../copy'
+import { amount, buttons, channelNames, fmt, genreNames, modeNames, offerOriginNames, panels, pick, releaseStatusNames, roleNames, scaleNames, signedMoney, sourceNames, ui } from '../copy'
 import type { Mode, PrototypeData, Scale } from './model'
 import { Bar, Panel, Stat } from './bits'
 import { FinanceArchive } from './FinanceArchive'
@@ -8,7 +8,8 @@ import { createCustomOfferV4, lockOfferV4, proposalActionV4, reviewStaffProposal
 
 type Execute = (command: () => Promise<{ state: V4GameState }>) => Promise<boolean>
 
-export function MarketOffers({ data, state, selectedId, onSelect, busy, execute, onOpenDetail }: {
+// view='market' 只看在售企划；view='draft' 才画原创草稿与两类提案，避免一页堆四块。
+export function MarketOffers({ data, state, selectedId, onSelect, busy, execute, onOpenDetail, view = 'market' }: {
   data: PrototypeData
   state: V4GameState
   selectedId: string
@@ -16,9 +17,12 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
   busy: boolean
   execute: Execute
   onOpenDetail: (id: string) => void
+  view?: 'market' | 'draft'
 }) {
   const selected = data.marketOffers.find((offer) => offer.id === selectedId) ?? data.marketOffers[0]
-  const [mode, setMode] = useState<Mode>(selected?.allowedModes[0] ?? 'contract')
+  /* 默认走直接接单：委员会参数要选份额与伙伴，等玩家主动点进来再展开。 */
+  const preferredMode = (offer?: { allowedModes: Mode[] }) => offer?.allowedModes.includes('contract') ? 'contract' : offer?.allowedModes[0] ?? 'contract'
+  const [mode, setMode] = useState<Mode>(preferredMode(selected))
   const [percent, setPercent] = useState(10)
   const [partners, setPartners] = useState<string[]>([])
   const [name, setName] = useState('')
@@ -29,7 +33,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
 
   useEffect(() => {
     if (!selected) return
-    setMode(selected.allowedModes[0] ?? 'contract')
+    setMode(preferredMode(selected))
     setPartners([])
     setPercent(10)
   }, [selected?.id])
@@ -42,7 +46,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
   const start = () => selected ? execute(() => startWorkV4(state, selected.id, mode, mode === 'committee' ? percent : 0, partners)) : Promise.resolve(false)
   const lock = () => selected ? execute(() => lockOfferV4(state, selected.id)) : Promise.resolve(false)
   const closed = state.company.status !== 'running'
-  /* 采纳会占原创草稿槽；槽被占、公司收摊、提案过期，三种情况各自说清。 */
+  // 采纳会占原创草稿槽；槽被占、公司收摊、提案过期，三种情况各自说清。
   const proposalBlocked = closed ? panels.staffProposal.blockedEnded
     : state.market.custom_offer !== null ? panels.staffProposal.blockedDraft
     : staffProposal !== null && state.company.week >= staffProposal.expiresWeek ? panels.staffProposal.expired
@@ -57,8 +61,8 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
   const lockUnavailable = !selected || selected.origin === 'self_original' || selected.lockUsed === true || state.company.week >= (selected.expiresWeek ?? Number.POSITIVE_INFINITY)
 
   return <div className="proto-screen">
-    <Panel eyebrow={panels.marketSlots.kicker} title={panels.marketSlots.title} marks={['confirmed']}
-      note={`${panels.marketSlots.note}${panels.marketSlots.noteRules}`}>
+    {view === 'market' && <Panel eyebrow={panels.marketSlots.kicker} title={panels.marketSlots.title} marks={['confirmed']}
+      note={`${panels.marketSlots.note}${panels.marketSlots.noteRules}${panels.opportunity.footnotes.lock}`}>
       <div className="market-offer-workspace">
         <div className="market-offer-selector" role="group" aria-label={panels.opportunity.values.listAria}>
           {data.marketOffers.map((offer) => <button key={offer.id} className={offer.id === selected?.id ? 'is-active' : ''} aria-pressed={offer.id === selected?.id} onClick={() => onSelect(offer.id)}>
@@ -69,14 +73,12 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
         </div>
         {selected && <article className="market-offer-detail" aria-live="polite" aria-label={fmt(panels.opportunity.values.detailAria, { title: selected.title })}>
           <p className="eyebrow">{pick(offerOriginNames, selected.origin)} · {pick(sourceNames, selected.source)}</p>
-          <h3>{selected.title}</h3>
-          <button className="link-button offer-detail-link" onClick={() => onOpenDetail(selected.id)}>{buttons.reviewOffer}</button>
+          <div className="offer-detail-head"><h3>{selected.title}</h3><button className="link-button offer-detail-link" onClick={() => onOpenDetail(selected.id)}>{buttons.reviewOffer}</button></div>
           <p>{selected.hook}</p>
           <dl className="portfolio-facts">
             <div><dt>{panels.opportunity.fields.budget}</dt><dd>{amount(selected.budget)}</dd></div>
             <div><dt>{panels.opportunity.fields.duration}</dt><dd>{fmt(panels.cash.values.runWeeks, { count: selected.durationWeeks })}</dd></div>
-            <div><dt>{panels.opportunity.fields.scale}</dt><dd>{pick(scaleNames, selected.scale)}</dd></div>
-            <div><dt>{panels.opportunity.fields.heat}</dt><dd>{pick(heatNames, selected.heat)}</dd></div>
+
             <div><dt>{panels.opportunity.fields.gate}</dt><dd>{selected.minReputation}</dd></div>
             <div><dt>{panels.opportunity.fields.state}</dt><dd>{selected.blockedBy ?? panels.opportunity.values.canReview}</dd></div>
             <div><dt>{panels.opportunity.fields.expires}</dt><dd>{selected.expiresWeek == null ? ui.unknown : fmt(panels.recruit.expiresNote, { week: selected.expiresWeek })}</dd></div>
@@ -99,12 +101,11 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
             <button className="button primary" disabled={busy || closed || blocked || draftUnavailable || (mode === 'committee' && partners.length === 0)} onClick={start}>{busy ? ui.coreBusy : buttons.startWork}</button>
           </div>
           <p className="disabled-reason">{closed ? panels.opportunity.blocked.closed : state.events.pending.length > 0 ? panels.opportunity.blocked.events : lockUnavailable ? panels.opportunity.blocked.lockUnavailable : blocked ? fmt(panels.opportunity.blockedNote, { reason: selected.blockedBy ?? '' }) : draftUnavailable ? panels.opportunity.blocked.draftCommittee : mode === 'committee' && partners.length === 0 ? panels.opportunity.blocked.needPartner : panels.opportunity.blocked.coreCheck}</p>
-          <p className="proto-footnote">{panels.opportunity.footnotes.lock}</p>
         </article>}
       </div>
-    </Panel>
+    </Panel>}
 
-    <Panel eyebrow={panels.originalDraft.kicker} title={panels.originalDraft.title} marks={['confirmed', 'pending']}
+    {view === 'draft' && <Panel eyebrow={panels.originalDraft.kicker} title={panels.originalDraft.title} marks={['confirmed', 'pending']}
       note={panels.originalDraft.note}>
       <div className="closing-preview">
         <label>{panels.originalDraft.fields.name}<input value={name} maxLength={40} onChange={(event) => setName(event.target.value)} /></label>
@@ -114,12 +115,12 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
         <button className="button secondary" disabled={busy || closed || !name.trim() || state.market.custom_offer !== null} onClick={() => execute(() => createCustomOfferV4(state, name.trim(), source, scale, style))}>{buttons.createDraft}</button>
         {state.market.custom_offer && <p>{fmt(panels.originalDraft.exists, { name: state.market.custom_offer.name })}</p>}
       </div>
-    </Panel>
+    </Panel>}
 
-    {staffProposal && <Panel eyebrow={panels.staffProposal.kicker} title={staffProposal.name} marks={['proposal']}
+    {view === 'draft' && staffProposal && <Panel eyebrow={panels.staffProposal.kicker} title={staffProposal.name} marks={['proposal']}
       note={panels.staffProposal.note}>
       <dl className="portfolio-facts">
-        <div><dt>{panels.staffProposal.proposer}</dt><dd>{staffProposal.proposerRole ? `${staffProposal.proposerName} · ${pick(roleNames, staffProposal.proposerRole)}` : staffProposal.proposerName}</dd></div>
+        <div><dt>{panels.staffProposal.proposer}</dt><dd>{staffProposal.proposerRole ? `${staffProposal.proposerName} · ${pick(roleNames, staffProposal.proposerRole, staffProposal.proposerRole)}` : staffProposal.proposerName}</dd></div>
         <div><dt>{panels.staffProposal.scaleField}</dt><dd>{pick(scaleNames, staffProposal.scale)}</dd></div>
         <div><dt>{panels.staffProposal.genreField}</dt><dd>{pick(genreNames, staffProposal.genre)}</dd></div>
         <div><dt>{panels.staffProposal.expires}</dt><dd>{fmt(panels.staffProposal.expires, { week: staffProposal.expiresWeek })}</dd></div>
@@ -136,7 +137,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
       {proposalBlocked && <p className="disabled-reason">{proposalBlocked}</p>}
     </Panel>}
 
-    {proposal && <Panel eyebrow={panels.proposal.kicker} title={proposal.name} marks={['proposal']}
+    {view === 'draft' && proposal && <Panel eyebrow={panels.proposal.kicker} title={proposal.name} marks={['proposal']}
       note={panels.proposal.note}>
       <button className="button primary" disabled={busy || closed || state.market.custom_offer !== null} onClick={() => execute(() => proposalActionV4('adopt_proposal', state))}>{panels.proposal.adopt}</button>
       <button className="button secondary" disabled={busy || closed} onClick={() => execute(() => proposalActionV4('reject_proposal', state))}>{panels.proposal.reject}</button>
@@ -145,8 +146,8 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
   </div>
 }
 
-/* 发行与业绩：两个面板合并成一个视图的上、下两段，共用一次打开。 */
-export function ReleaseStatus({ data, onOpen }: { data: PrototypeData; onOpen: (projectId: string) => void }) {
+// 发行与业绩：两个面板合并成一个视图的上、下两段，共用一次打开。
+export function ReleaseStatus({ data, onOpen, part = 'release' }: { data: PrototypeData; onOpen: (projectId: string) => void; part?: 'release' | 'library' }) {
   const [filter, setFilter] = useState<'all' | 'producing' | 'delivered'>('all')
   const archived = new Set(data.history.map((work) => work.id))
   const projects = filter === 'delivered' ? [] : data.projects.filter((project) => !archived.has(project.id))
@@ -155,11 +156,21 @@ export function ReleaseStatus({ data, onOpen }: { data: PrototypeData; onOpen: (
   const ledgerInflow = data.ledger.filter((entry) => entry.amount > 0).reduce((sum, entry) => sum + entry.amount, 0)
   const ledgerOutflow = data.ledger.filter((entry) => entry.amount < 0).reduce((sum, entry) => sum + entry.amount, 0)
   return <div className="proto-screen">
-    <Panel eyebrow={panels.release.kicker} title={panels.release.title} marks={['confirmed']}
+    {part === 'release' && <Panel eyebrow={panels.release.kicker} title={panels.release.title} marks={['confirmed']}
       note={panels.release.note}>
       <div className="filter-chips" role="group" aria-label={panels.release.kicker}>
         {([['all', panels.release.filters.all], ['producing', panels.release.filters.producing], ['delivered', panels.release.filters.delivered]] as const).map(([value, label]) => <button key={value} className={filter === value ? 'is-active' : ''} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
       </div>
+      {/* 业绩数字和片子卡片同一屏：进账、声望、累计利润不用再翻一页。 */}
+      <section className="release-perf" aria-label={panels.performance.title}>
+        <dl className="proto-stats proto-stats-tight">
+          <Stat strong label={panels.performance.fields.cash} value={amount(data.company.cash)} hint={panels.performance.values.singlePool} />
+          <Stat label={panels.performance.fields.reputation} value={String(data.company.reputation)} hint={panels.performance.values.fromOps} />
+          <Stat label={panels.performance.fields.profit} value={signedMoney(historyProfit)} hint={fmt(panels.performance.values.works, { count: data.history.length })} />
+          <Stat label={panels.performance.fields.in} value={signedMoney(ledgerInflow)} />
+          <Stat label={panels.performance.fields.out} value={signedMoney(ledgerOutflow)} />
+        </dl>
+      </section>
       <div className="portfolio-grid">{projects.map((project) => {
         const completion = project.completion
         return <article className="portfolio-card" key={project.id}>
@@ -187,20 +198,10 @@ export function ReleaseStatus({ data, onOpen }: { data: PrototypeData; onOpen: (
         </dl><p>{work.note}</p>
       </article>)}</div>
       {projects.length + history.length === 0 && <p className="proto-inline-note">{panels.release.empty}</p>}
-    </Panel>
+    </Panel>}
 
-    <Panel eyebrow={panels.performance.kicker} title={panels.performance.title} marks={['confirmed']}
-      note={panels.performance.note}>
-      <dl className="proto-stats proto-stats-tight">
-        <Stat strong label={panels.performance.fields.cash} value={amount(data.company.cash)} hint={panels.performance.values.singlePool} />
-        <Stat label={panels.performance.fields.reputation} value={String(data.company.reputation)} hint={panels.performance.values.fromOps} />
-        <Stat label={panels.performance.fields.profit} value={signedMoney(historyProfit)} hint={fmt(panels.performance.values.works, { count: data.history.length })} />
-        <Stat label={panels.performance.fields.in} value={signedMoney(ledgerInflow)} />
-        <Stat label={panels.performance.fields.out} value={signedMoney(ledgerOutflow)} />
-      </dl>
-    </Panel>
 
-    <Panel eyebrow={panels.audience.kicker} title={panels.audience.title} marks={['confirmed']}
+    {part === 'library' && <Panel eyebrow={panels.audience.kicker} title={panels.audience.title} marks={['confirmed']}
       note={panels.audience.note}>
       {data.history.length === 0 && <p className="proto-inline-note">{panels.audience.empty}</p>}
       <ul className="archive-list">{data.history.map((work) => <li key={work.id}>
@@ -212,7 +213,7 @@ export function ReleaseStatus({ data, onOpen }: { data: PrototypeData; onOpen: (
         </dl>
         <p>{work.note}</p>
       </li>)}</ul>
-    </Panel>
+    </Panel>}
   </div>
 }
 

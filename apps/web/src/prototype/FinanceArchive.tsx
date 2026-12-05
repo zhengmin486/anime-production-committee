@@ -3,7 +3,10 @@ import { amount, fmt, ledgerNames, panels, pick, scaleNames, signedMoney, source
 import type { LedgerCategory, PrototypeData } from './model'
 import { Panel, Stat } from './bits'
 
-export function FinanceArchive({ data }: { data: PrototypeData }) {
+/* part='ledger' 只看流水，part='archive' 只看片库；两头都只先摆 12/6 条，点开再看全部。 */
+export function FinanceArchive({ data, part = 'all' }: { data: PrototypeData; part?: 'ledger' | 'archive' | 'all' }) {
+  const [showAllEntries, setShowAllEntries] = useState(false)
+  const [showAllArchive, setShowAllArchive] = useState(false)
   const [week, setWeek] = useState('all')
   const [category, setCategory] = useState('all')
   const [projectId, setProjectId] = useState('all')
@@ -18,8 +21,11 @@ export function FinanceArchive({ data }: { data: PrototypeData }) {
   const titleOf = (id: string | null) => id ? projectTitles.get(id) ?? ui.unknown : ui.companyOnly
   const weeks = [...new Set(data.ledger.map((entry) => entry.week))].sort((a, b) => b - a)
 
+  const shownEntries = showAllEntries ? entries : entries.slice(0, 6)
+  const shownArchive = showAllArchive ? data.history : data.history.slice(0, 3)
+
   return <div id="finance-archive" className="proto-stack finance-archive">
-    <Panel eyebrow={panels.financeFlow.kicker} title={panels.financeFlow.title} marks={['confirmed']}
+    {part !== 'archive' && <Panel eyebrow={panels.financeFlow.kicker} title={panels.financeFlow.title} marks={['confirmed']}
       note={panels.financeFlow.note}>
       <div className="finance-filters" aria-label={panels.financeFlow.title}>
         <label>{panels.financeFlow.filters.week}<select value={week} onChange={(event) => setWeek(event.target.value)}>
@@ -40,7 +46,7 @@ export function FinanceArchive({ data }: { data: PrototypeData }) {
       </dl>
       <div className="proto-table-wrap"><table className="proto-table finance-table" aria-label={panels.financeFlow.title}>
         <thead><tr><th>{panels.financeFlow.table.week}</th><th>{panels.financeFlow.table.attribution}</th><th>{panels.financeFlow.table.category}</th><th>{panels.financeFlow.table.amount}</th></tr></thead>
-        <tbody>{entries.map((entry) => <tr key={entry.id}>
+        <tbody>{shownEntries.map((entry) => <tr key={entry.id}>
           <td>{fmt(panels.financeFlow.values.weekOption, { week: entry.week })}</td>
           <td>{titleOf(entry.projectId)}</td>
           <td><strong>{ledgerNames[entry.category]}</strong><span className="cell-sub">{entry.label}</span></td>
@@ -48,11 +54,12 @@ export function FinanceArchive({ data }: { data: PrototypeData }) {
         </tr>)}</tbody>
       </table></div>
       {entries.length === 0 && <p className="proto-inline-note">{panels.financeFlow.empty}</p>}
-    </Panel>
+      {entries.length > shownEntries.length && <button className="text-button" onClick={() => setShowAllEntries(true)}>{panels.financeFlow.more}</button>}
+    </Panel>}
 
-    <Panel eyebrow={panels.archiveWall.kicker} title={panels.archiveWall.title} marks={['confirmed']}
+    {part !== 'ledger' && <Panel eyebrow={panels.archiveWall.kicker} title={panels.archiveWall.title} marks={['confirmed']}
       note={panels.archiveWall.note}>
-      <ul className="archive-list">{data.history.map((work) => <li key={work.id}>
+      <ul className="archive-list">{shownArchive.map((work) => <li key={work.id}>
         <div className="archive-head"><h3>{work.title}</h3><span className="archive-rating">{fmt(panels.archiveWall.values.ratingTag, { value: work.rating })}</span></div>
         <p className="archive-meta">{pick(sourceNames, work.source)} · {pick(scaleNames, work.scale)} · {fmt(panels.archiveWall.values.deliveredAt, { week: work.endWeek })}</p>
         <dl className="portfolio-facts">
@@ -63,6 +70,7 @@ export function FinanceArchive({ data }: { data: PrototypeData }) {
         <p>{work.note}</p>
       </li>)}</ul>
       {data.history.length === 0 && <p className="proto-inline-note">{panels.archiveWall.empty}</p>}
-    </Panel>
+      {data.history.length > shownArchive.length && <button className="text-button" onClick={() => setShowAllArchive(true)}>{panels.archiveWall.more}</button>}
+    </Panel>}
   </div>
 }

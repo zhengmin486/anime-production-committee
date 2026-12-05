@@ -80,6 +80,7 @@ export interface TemporaryCandidate {
   name: string
   role: Role
   specialty: Ability
+  primary: number
   signingFee: number
 }
 

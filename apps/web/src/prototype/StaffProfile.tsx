@@ -39,7 +39,7 @@ export function StaffProfile({ staff, data, allocation, onBack, backLabel = shel
         <button className="link-button staff-profile-back" onClick={onBack}><PixelIcon name="back" size={16} />{backLabel}</button>
         <p className="eyebrow">{shell.staffProfile.kicker}</p>
         <h2>{staff.name}</h2>
-        <p className="staff-profile-role">{pick(roleNames, staff.role)} · {pick(employmentNames, staff.employment)}</p>
+        <p className="staff-profile-role">{pick(roleNames, staff.role, staff.role)} · {pick(employmentNames, staff.employment)}</p>
         <dl className="staff-profile-facts">
           <div><dt>{shell.staffProfile.assignment}</dt><dd>{assignedTitle || shell.staffProfile.idle}</dd></div>
           <div><dt>{shell.staffProfile.lastWork}</dt><dd>{lastTitle ? `${lastTitle} · ${fmt(shell.transaction.weekChip, { week: staff.lastParticipation!.week })}` : shell.staffProfile.lastWorkNone}</dd></div>

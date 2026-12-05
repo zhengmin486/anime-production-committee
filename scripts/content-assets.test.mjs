@@ -62,7 +62,10 @@ test('固定初始团队：4 人配置含 1 监督 1 演出，满足 DEC-STAFF-0
   assert.equal(roles.filter((r) => r === '监督').length, 1)
   assert.equal(roles.filter((r) => r === '演出').length, 1)
   const supervisor = openingDoc.members.find((m) => m.role === '监督')
-  assert.ok(supervisor.composite_s >= 65) // 满足 TV-大 (65) 监督门槛
+  // 开局只开放到 TV-中（55）：TV-大 与剧场版仍是 pending、不进四槽市场
+  // （DECISION_LOG DEC-PROD-006 段与「构建期排除 pending 规格」条），
+  // 因此这里守的是现行可接档位的门槛，而不是把人物强行抬到未开放规格。
+  assert.ok(supervisor.composite_s >= 55) // 满足 TV-中 (55) 监督门槛
   const fv = openingDoc.first_project_verification
   assert.ok(fv.estimated_14w_internal_capacity > fv.non_outsourceable_work)
   assert.ok(openingDoc.initial_company_state.opening_funds > fv.payroll_14w)

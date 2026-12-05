@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { PixelIcon } from './PixelIcons'
-import { abilityNames, amount, buttons, channelNames, effortNames, episodeStageNames, episodeStatusNames, fmt, ledgerNames, modeNames, narration, outsourceModeNames, outsourcePolicyNames, outsourceTaskStatusNames, panels, percent, pick, points, priorityNames, roleNames, rushNames, scaleNames, signedMoney, thousandRate, ui, workItemNames, workStateNames } from '../copy'
+import { abilityNames, amount, buttons, channelNames, effortNames, episodeStageNames, episodeStatusNames, fmt, ledgerNames, modeNames, narration, outsourceModeNames, outsourcePolicyNames, outsourceTaskStatusNames, panels, percent, pick, points, priorityNames, roleNames, rushNames, scaleNames, signedMoney, thousandRate, ui, workItemNames, workStateNames, workStateShortNames } from '../copy'
 import { EPISODE_STAGES, itemsByStage } from './model'
 import type { Episode, Project, PrototypeData } from './model'
-import { Bar, Panel, RiskTag, Stat } from './bits'
+import { Bar, FoldList, Panel, RiskTag, Stat } from './bits'
 import type { V4GameState } from './v4Types'
 import { packageEpisodeV4, setWorkPlanV4, signOutsourcingV4, workActionV4 } from '../services/gameV4'
 
-export type WorkFocus = 'overview' | 'common' | 'episodes' | 'pipeline' | 'resources'
+export type WorkFocus = 'overview' | 'common' | 'episodes' | 'pipeline' | 'resources' | 'account'
 
 export function WorkDetail({ project, data, state, busy, execute, onBack, focus, episodeIndex, onEpisodeChange }: {
   project: Project
@@ -99,7 +99,7 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
   const toggleItem = (key: string) => setExpandedItems((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key])
 
   return <div className="proto-screen">
-    <section className="proto-focus-target" data-work-focus="overview" tabIndex={-1} aria-label={`${project.title} ${panels.workOverview.kicker}`}>
+    {focus === 'overview' && <section className="proto-focus-target" data-work-focus="overview" tabIndex={-1} aria-label={`${project.title} ${panels.workOverview.kicker}`}>
       <Panel eyebrow={`${pick(scaleNames, project.scale)} · ${pick(modeNames, project.mode)} · ${panels.workOverview.kicker}`} title={project.title}
         marks={project.marks}
         aside={<button className="text-button" onClick={onBack}><PixelIcon name="back" size={16} />{buttons.back}</button>}
@@ -117,9 +117,9 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
         {project.focusLabel && <p className="proto-inline-note">{panels.workOverview.focusNote} {project.focusLabel}</p>}
         {project.series && <p className="proto-inline-note">{fmt(panels.workOverview.seriesLine, { parent: project.series.parentTitle, relation: project.series.relation, carried: project.series.carried })}</p>}
       </Panel>
-    </section>
+    </section>}
 
-    <section className="proto-focus-target" data-work-focus="common" tabIndex={-1} aria-label={panels.commonWork.kicker}>
+    {focus === 'common' && <section className="proto-focus-target" data-work-focus="common" tabIndex={-1} aria-label={panels.commonWork.kicker}>
       <Panel eyebrow={panels.commonWork.kicker} title={panels.commonWork.title} marks={['confirmed']}
         note={panels.commonWork.note}>
         <table className="proto-table">
@@ -135,26 +135,27 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
         </table>
         <p className="proto-footnote">{panels.commonWork.footnote}</p>
       </Panel>
-    </section>
+    </section>}
 
-    <section className="proto-focus-target" data-work-focus="episodes" tabIndex={-1} aria-label={panels.episodeList.kicker}>
+    {focus === 'episodes' && <section className="proto-focus-target" data-work-focus="episodes" tabIndex={-1} aria-label={panels.episodeList.kicker}>
       <Panel eyebrow={panels.episodeList.kicker} title={panels.episodeList.title} marks={['confirmed']}
         note={panels.episodeList.note}>
-        <div className="episode-list" role="group" aria-label={panels.episodeList.pickerLabel}>
+        <div className="episode-list" role="group" aria-label={panels.episodeList.pickerLabel}><FoldList initial={6}>
           {project.episodes.map((item) => <button key={item.index} className={`episode-row${item.index === episode.index ? ' is-active' : ''}`} onClick={() => onEpisodeChange(item.index)} aria-pressed={item.index === episode.index}>
             <span className="episode-no">{fmt(panels.episodeList.noLabel, { no: item.index })}</span>
-            <span className="episode-title">{item.title}</span>
+            {/* 核心给的话名本身就是「第 N 话」，别在行里重复一遍。 */}
+            <span className="episode-title">{item.title === fmt(panels.episodeList.noLabel, { no: item.index }) ? '' : item.title}</span>
             <span className={`episode-state state-${item.status}`}>{pick(episodeStatusNames, item.status)}</span>
             <span className="episode-bar"><Bar value={item.work.percent} tone={item.status === 'not_started' ? 'neutral' : 'lead'} /></span>
             <span className="episode-week">{fmt(panels.episodeList.targetNote, { week: item.targetWeek })}</span>
             {item.isFocus && <span className="focus-tag">{panels.episodeList.focusTag}</span>}
           </button>)}
-        </div>
+        </FoldList></div>
         <p className="proto-footnote">{panels.episodeList.footnote}</p>
       </Panel>
-    </section>
+    </section>}
 
-    <section className="proto-focus-target" data-work-focus="pipeline" tabIndex={-1} aria-label={panels.pipeline.kicker}>
+    {focus === 'pipeline' && <section className="proto-focus-target" data-work-focus="pipeline" tabIndex={-1} aria-label={panels.pipeline.kicker}>
       <Panel eyebrow={panels.pipeline.kicker} title={fmt(panels.episodeList.noLabel, { no: episode.index })} marks={['confirmed']}
         aside={<p className="proto-since">{fmt(panels.pipeline.titleNote, { status: pick(episodeStatusNames, episode.status), week: episode.targetWeek })}</p>}
         note={episode.note}>
@@ -166,11 +167,11 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
             <header><h3>{pick(episodeStageNames, stage)}</h3><span className="stage-state">{fmt(panels.pipeline.reachedNote, { done: items.filter((item) => item.state === 'delivered' || item.state === 'completed').length, total: items.length })}</span></header>
             <Bar value={stageWork.percent} tone={blocked ? 'behind' : 'lead'} />
             <p className="stage-line">{fmt(panels.pipeline.workloadNote, { done: stageWork.done, total: stageWork.total })}</p>
-            <ul className="item-list">{items.map((item) => {
+            <ul className="item-list"><FoldList initial={2}>{items.map((item) => {
               const expanded = expandedItems.includes(item.key)
               return <li className={`item-row item-${item.state}`} key={item.key}>
                 <button className="item-disclosure" aria-expanded={expanded} aria-controls={`details-${item.key}`} aria-label={`${expanded ? ui.collapse : ui.expand}${item.name}`} onClick={() => toggleItem(item.key)}>
-                  <span className="item-head"><strong>{item.name}</strong>{item.isGate && <span className="gate-tag">{panels.pipeline.gateTag}</span>}<span className={`state-tag state-${item.state}`}>{pick(workStateNames, item.state)}</span></span>
+                  <span className="item-head"><strong>{item.name}</strong>{item.isGate && <span className="gate-tag">{panels.pipeline.gateTag}</span>}<span className={`state-tag state-${item.state}`}>{pick(workStateShortNames, item.state)}</span></span>
                   <span className="item-meta"><span className="chip">{pick(abilityNames, item.ability)}</span> {points(item.workDone, item.workTotal)} · {panels.pipeline.fields.gate} {thousandRate(item.deliverAt)}</span>
                   <span className="item-toggle" aria-hidden="true">{expanded ? ui.collapse : ui.expand}</span>
                 </button>
@@ -179,7 +180,7 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
                   <p className="item-deps">{panels.pipeline.detail}</p>
                 </div>}
               </li>
-            })}</ul>
+            })}</FoldList></ul>
           </article>
         })}</div>
         <div className="gate-summary">
@@ -191,9 +192,9 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
         </div>
         <p className="proto-footnote">{fmt(panels.pipeline.episodeTotal, { done: episode.work.done, total: episode.work.total })}{panels.pipeline.parallel}</p>
       </Panel>
-    </section>
+    </section>}
 
-    <div className="proto-two-col">
+    {focus === 'resources' && <div className="proto-two-col">
       <Panel eyebrow={panels.plan.kicker} title={panels.plan.title} marks={['confirmed', 'pending']}
         aside={<p className="proto-since">{fmt(panels.plan.values.since, { week: project.plan.sinceWeek })}</p>}
         note={panels.plan.note}>
@@ -210,15 +211,15 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
       <section className="proto-focus-target" data-work-focus="resources" tabIndex={-1} aria-label={panels.resources.kicker}>
         <Panel eyebrow={panels.resources.kicker} title={panels.resources.title} marks={['confirmed']}
           note={panels.resources.note}>
-          <ul className="people-list">{people.map((person) => {
+          <ul className="people-list"><FoldList initial={2}>{people.map((person) => {
             const allocation = allocations.find((item) => item.staffId === person.id)
             const switched = (allocation?.previousProjectId ?? null) !== null && allocation?.previousProjectId !== project.id
             return <li key={person.id}>
-              <div className="people-head"><strong>{person.name}</strong><span>{pick(roleNames, person.role)} · {switched ? panels.people.values.switched : panels.people.fields.belongs}</span></div>
+              <div className="people-head"><strong>{person.name}</strong><span>{pick(roleNames, person.role, person.role)} · {switched ? panels.people.values.switched : panels.people.fields.belongs}</span></div>
               <p className="people-meta">{panels.people.fields.specialty} {pick(abilityNames, allocation?.focus ?? 'planning')} · {panels.people.fields.fatigue} {person.fatigue} · {panels.people.fields.morale} {person.morale}{person.employment === 'temporary' ? ` · ${panels.people.payLabels.project} ${amount(person.projectFee)}` : ` · ${panels.people.payLabels.weekly} ${amount(person.weeklySalary)}`}</p>
               <p className="people-note">{person.statusNote}</p>
             </li>
-          })}</ul>
+          })}</FoldList></ul>
           <ul className="conflict-list">{project.conflicts.map((text) => <li key={text}>{text}</li>)}</ul>
           <table className="proto-table">
             <thead><tr><th>{panels.resources.fields.outsourceTask}</th><th>{panels.resources.fields.supplier}</th><th>{panels.resources.fields.progress}</th><th>{panels.resources.fields.paid}</th><th>{panels.resources.fields.due}</th><th>{panels.resources.fields.state}</th></tr></thead>
@@ -262,9 +263,9 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
           <p className="proto-footnote">{packageSuppliers.length === 0 ? panels.outsourceDesk.packageEmpty : panels.outsourceDesk.packageNeed}</p>
         </Panel>
       </section>
-    </div>
+    </div>}
 
-    <Panel eyebrow={panels.risk.work.kicker} title={panels.risk.work.title} marks={['confirmed']}
+    {focus === 'account' && <><Panel eyebrow={panels.risk.work.kicker} title={panels.risk.work.title} marks={['confirmed']}
       note={panels.risk.work.note}>
       {project.risks.length === 0 && <p className="proto-inline-note">{panels.risk.work.empty}</p>}
       <ul className="risk-list">{project.risks.map((risk) => <li key={risk.label}>
@@ -298,6 +299,6 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
           <p className="proto-footnote">{project.mode === 'committee' ? panels.projectAccount.footnotes.committee : panels.projectAccount.footnotes.noCommittee}</p>
         </div>
       </div>
-    </Panel>
+    </Panel></>}
   </div>
 }

@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "card_id": "character_card_staff_lu_zhiyuan",
+  "status": "opening_custom_m7_temp",
+  "source": {
+    "space": "开局定制（2026-12-06）",
+    "document": "开局需求倒推（IMMEDIATE）",
+    "author": "项目内定制",
+    "url": ""
+  },
+  "staff": {
+    "id": "staff_lu_zhiyuan",
+    "name": "陆知远",
+    "role": "监督",
+    "employment": "core",
+    "abilities": {
+      "planning": 70,
+      "direction": 82,
+      "original_art": 55,
+      "animation": 48,
+      "photography": 45,
+      "sound": 40,
+      "coordination": 62
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 82,
+      "direction": 92,
+      "original_art": 64,
+      "animation": 56,
+      "photography": 54,
+      "sound": 50,
+      "coordination": 76
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "steady_floor",
+    "weekly_salary": 44600,
+    "signing_fee": 0,
+    "fatigue": 0,
+    "morale": 80,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "contract_injection_ready": false,
+  "pending_fields": [
+    "character_content 仍需内容团队补完（当前为开局定制简版）"
+  ],
+  "character_content": {
+    "age": 41,
+    "gender": "男",
+    "one_line": "拍过 OVA 世代的老监督，镜头稳、进度稳，不擅长跟人掰扯条件。",
+    "bio": "早年做原画，九十年代 OVA 潮里转演出，之后独立执导筒。习惯自己把分镜画到能直接进 Layout，宁可慢半周也不让工期往后滚。成立工作室时被推为带头的人，条件是别让他去谈钱。",
+    "personality": [],
+    "quote": "镜头先立住，其他再谈。",
+    "visual": "四十出头男性，深色夹克常年不换，随身一支削得很短的铅笔。"
+  },
+  "content_proposals": [],
+  "tuning": {
+    "opening_duty": "项目总监督：直接压住 TV-小与 OVA 全档，分集构成与终审母版。"
+  }
+}

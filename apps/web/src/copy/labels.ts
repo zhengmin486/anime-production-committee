@@ -109,6 +109,15 @@ export const workStateNames: LabelMap = {
   completed: '已做完',
 }
 
+/* 阶段卡片里一行一条活，状态只留两个字；完整说法放在展开后的明细里。 */
+export const workStateShortNames: LabelMap = {
+  blocked: '卡住',
+  ready: '可开工',
+  active: '在做',
+  delivered: '过线',
+  completed: '做完',
+}
+
 export const episodeStatusNames: LabelMap = {
   not_started: '还没开工',
   producing: '制作中',
@@ -267,15 +276,15 @@ export const workProgressStatusNames: LabelMap = {
   producing: '在制',
   delivering: '等结清',
   delivered: '已交付',
-  aborted: '已砍掉',
+  aborted: '已中止',
 }
 
 export const endReasonNames: LabelMap = {
-  voluntary: '主动关社',
+  voluntary: '主动停业',
   time_limit: '十年期满',
   bankrupt: '资金链断了',
   deadline: '踩着截止交付',
-  aborted: '中途砍掉',
+  aborted: '中途中止',
 }
 
 export const deliveryOutcomeNames: LabelMap = {
@@ -283,7 +292,7 @@ export const deliveryOutcomeNames: LabelMap = {
   delivered: '正常完工',
   forced: '强制交付',
   deadline: '强制交付',
-  aborted: '主动砍掉',
+  aborted: '主动中止',
 }
 
 export const decisionKindNames: LabelMap = {
@@ -297,7 +306,7 @@ export const decisionKindNames: LabelMap = {
 /* 现场异常的影响口径 */
 export const eventEffectNames: LabelMap = {
   morale: '干劲',
-  fatigue: '体力消耗',
+  fatigue: '疲劳',
   quality: '质量',
   work_done: '进度',
   funds: '现金',
@@ -322,17 +331,17 @@ export const partnerStatusNames: LabelMap = { known: '还在来往', unavailable
 
 /* 面板角标：保留「这条口径有没有定下来」的信息，但换成玩家能懂的说法 */
 export const markNames: LabelMap = {
-  confirmed: '按此执行',
-  proposal: '方案待定',
-  pending: '数值待调',
-  sample: '试玩样本',
+  confirmed: '已定案',
+  proposal: '待批方案',
+  pending: '待调整',
+  sample: '试映版',
 }
 
 export const markLegendNote: LabelMap = {
-  confirmed: '已经写进规则的口径',
+  confirmed: '已经定下的口径',
   proposal: '方向定了、细节还没定',
-  pending: '数值还在试玩期调整',
-  sample: '只做展示，不代表能操作',
+  pending: '仍在试映期调整',
+  sample: '仅作展示',
 }
 
 export const riskNames: LabelMap = { low: '风险不大', medium: '有风险', high: '风险很大' }

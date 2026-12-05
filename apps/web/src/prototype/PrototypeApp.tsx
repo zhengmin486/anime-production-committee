@@ -4,6 +4,8 @@ import { AssetScene } from './AssetScenes'
 import type { MainScene } from './AssetScenes'
 import { CompanyOverview } from './CompanyOverview'
 import type { CompanyFocus, CompanySelection } from './CompanyOverview'
+import { PersonnelPage } from './PersonnelPage'
+import type { PeopleFocus } from './PersonnelPage'
 import { FinanceArchive } from './FinanceArchive'
 import { MarketArchive, MarketOffers, ReleaseStatus } from './MarketBusiness'
 import { PartnersView } from './PartnersView'
@@ -40,27 +42,37 @@ import './prototype.css'
    - Back/Esc: level-3 -> level-2 (scroll kept), level-2 -> main screen.
    - Cross-branch jumps record their source as the back target.
 --------------------------------------------------------------------------- */
-type Workspace = 'company' | 'work' | 'week' | 'business'
-const workspaceOrder: Workspace[] = ['company', 'work', 'week', 'business']
+type Workspace = 'company' | 'people' | 'work' | 'week' | 'business'
+/* 顶栏四格只放公司 / 人事 / 本周 / 业务；作品不进顶栏，走底部作品条与公司页摘要进入。 */
+const workspaceOrder: Workspace[] = ['company', 'people', 'week', 'business']
 const workspaceIcons: Record<Workspace, PixelIconName> = {
-  company: 'company', work: 'work', week: 'week', business: 'business',
+  company: 'company', people: 'person', work: 'work', week: 'week', business: 'business',
 }
 const workspaceLabels: Record<Workspace, string> = {
-  company: shell.workspace.company, work: shell.workspace.work,
+  company: shell.workspace.company, people: shell.workspace.people, work: shell.workspace.work,
   week: shell.workspace.week, business: shell.workspace.business,
 }
-type View = CompanyFocus | WorkFocus | WeekFocus | 'archive' | 'finance' | 'release' | 'market' | 'partners'
+type View = CompanyFocus | PeopleFocus | WorkFocus | WeekFocus | 'archive' | 'ledger' | 'finance' | 'release' | 'library' | 'market' | 'draft' | 'partners'
 type Detail =
   | { detail: 'staff'; staffId: string; from: 'scene' | 'roster' }
   | { detail: 'offer'; offerId: string; fromView: View }
   | { detail: 'workRecord'; workId: string; fromView: View }
 type Card = { kind: 'workspace'; panel: Workspace; view: View } | ({ kind: 'detail' } & Detail)
 
-const defaultView = (panel: Workspace): View => panel === 'company' ? 'people' : panel === 'work' ? 'overview' : panel === 'week' ? 'receipt' : 'market'
+const defaultView = (panel: Workspace): View => panel === 'company' ? 'overview' : panel === 'people' ? 'roster' : panel === 'work' ? 'overview' : panel === 'week' ? 'receipt' : 'market'
 
 function viewsOf(panel: Workspace): Array<{ key: View; label: string }> {
   if (panel === 'company') return [
-    { key: 'people', label: shell.workspace.views.people },
+    { key: 'overview', label: shell.workspace.views.overview },
+    { key: 'opportunity', label: shell.workspace.views.opportunity },
+    { key: 'relations', label: shell.workspace.views.relations },
+    { key: 'ledger', label: shell.workspace.views.ledger },
+  ]
+  if (panel === 'people') return [
+    { key: 'roster', label: shell.workspace.views.roster },
+    { key: 'hiring', label: shell.workspace.views.hiring },
+    { key: 'content', label: shell.workspace.views.content },
+    { key: 'temp', label: shell.workspace.views.temp },
     { key: 'facilities', label: shell.workspace.views.facilities },
   ]
   if (panel === 'work') return [
@@ -68,15 +80,21 @@ function viewsOf(panel: Workspace): Array<{ key: View; label: string }> {
     { key: 'pipeline', label: shell.workspace.views.pipeline },
     { key: 'common', label: shell.workspace.views.common },
     { key: 'episodes', label: shell.workspace.views.episodes },
-    { key: 'archive', label: shell.workspace.views.archive },
+    { key: 'resources', label: shell.workspace.views.resources },
+    { key: 'account', label: shell.workspace.views.account },
   ]
   if (panel === 'week') return [
     { key: 'receipt', label: shell.workspace.views.receipt },
+    { key: 'production', label: shell.workspace.views.production },
+    { key: 'decisions', label: shell.workspace.views.decisions },
+    { key: 'event', label: shell.workspace.views.event },
     { key: 'finance', label: shell.workspace.views.finance },
   ]
   return [
     { key: 'market', label: shell.workspace.views.market },
+    { key: 'draft', label: shell.workspace.views.draft },
     { key: 'release', label: shell.workspace.views.release },
+    { key: 'library', label: shell.workspace.views.library },
     { key: 'partners', label: shell.workspace.views.partners },
   ]
 }
@@ -358,7 +376,7 @@ export default function PrototypeApp() {
                 <span>{shell.stats.cash.label}</span>
                 <strong><Ticker value={data.company.cash}>{amount(Math.round(cashShown))}</Ticker><DeltaFloat value={weekDiff.cash} kind="cash" run={weekDiff.run} /></strong>
               </button>
-              <button className="hud-stat" aria-label={shell.stats.reputation.aria} onClick={() => openWorkspace('company', 'people')}>
+              <button className="hud-stat" aria-label={shell.stats.reputation.aria} onClick={() => openWorkspace('people', 'roster')}>
                 <PixelIcon name="star" size={16} />
                 <span>{shell.stats.reputation.label}</span>
                 <strong><Ticker value={data.company.reputation}>{Math.round(repShown)}</Ticker><DeltaFloat value={weekDiff.reputation} kind="reputation" run={weekDiff.run} /></strong>
@@ -415,7 +433,8 @@ export default function PrototypeApp() {
             <div className="drawer-content">
               {(error || notice) && <div className={`proto-toast ${error ? 'is-error' : 'is-note'}`} role={error ? 'alert' : 'status'}><span>{error ? rejectReason(error) : notice}</span><button className="link-button" onClick={error ? clearError : dismissNotice}>{ui.closeTip}</button></div>}
 
-              {top?.kind === 'workspace' && top.panel === 'company' && <CompanyOverview data={data} state={state} busy={busy} execute={execute} onOpen={openProject} onOpenProfile={(id) => openProfile(id, 'roster')} selection={companySelection} onSelect={setCompanySelection} focus={(top.view === 'facilities' ? 'facilities' : 'people') as CompanyFocus} onNavigate={() => openWorkspace('work', 'overview')} />}
+              {top?.kind === 'workspace' && top.panel === 'company' && <CompanyOverview data={data} onOpen={openProject} focus={(top.view === 'opportunity' || top.view === 'relations' || top.view === 'ledger' ? top.view : 'overview') as CompanyFocus} />}
+              {top?.kind === 'workspace' && top.panel === 'people' && <PersonnelPage data={data} state={state} busy={busy} execute={execute} selection={companySelection} onSelect={setCompanySelection} onOpenProfile={(id) => openProfile(id, 'roster')} focus={(top.view === 'hiring' || top.view === 'content' || top.view === 'temp' || top.view === 'facilities' ? top.view : 'roster') as PeopleFocus} />}
               {top?.kind === 'workspace' && top.panel === 'work' && top.view === 'archive' && <MarketArchive data={data} onOpenRecord={(id) => openWorkRecord(id, 'archive')} />}
               {top?.kind === 'workspace' && top.panel === 'work' && top.view !== 'archive' && project && <WorkDetail project={project} data={data} state={state} busy={busy} execute={execute} onBack={back} focus={top.view as WorkFocus} episodeIndex={episodeIndex!} onEpisodeChange={(index) => setSceneEpisodes((current) => ({ ...current, office: index }))} />}
               {top?.kind === 'workspace' && top.panel === 'work' && top.view !== 'archive' && !project && <div className="proto-empty">
@@ -423,11 +442,12 @@ export default function PrototypeApp() {
                 <p>{shell.studio.empty}</p>
                 <button className="button primary" onClick={() => openBusiness()}><PixelIcon name="next" size={16} />{shell.studio.emptyAction}</button>
               </div>}
-              {top?.kind === 'workspace' && top.panel === 'week' && top.view === 'finance' && <FinanceArchive data={data} />}
+              {top?.kind === 'workspace' && top.panel === 'week' && top.view === 'finance' && <FinanceArchive data={data} part="ledger" />}
               {top?.kind === 'workspace' && top.panel === 'week' && top.view !== 'finance' && <WeeklyOperations data={data} state={state} preview={preview} busy={busy} error={error} execute={execute} onAdvance={() => handleAssistantAction({ kind: 'advance' })} initialWeek={receipt.week} onWeekChange={setReceiptWeek} onOpenProject={(id) => openProject(id, 'pipeline', 'jump')} focus={top.view as WeekFocus} />}
               {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'release' && <ReleaseStatus data={data} onOpen={openProject} />}
+              {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'library' && <ReleaseStatus data={data} onOpen={openProject} part="library" />}
               {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'partners' && <PartnersView data={data} />}
-              {top?.kind === 'workspace' && top.panel === 'business' && top.view !== 'release' && top.view !== 'partners' && <MarketOffers data={data} state={state} busy={busy} execute={execute} selectedId={selectedOfferId || data.marketOffers[0]?.id || ''} onSelect={setSelectedOfferId} onOpenDetail={(id) => openOfferDetail(id, 'market')} />}
+              {top?.kind === 'workspace' && top.panel === 'business' && (top.view === 'market' || top.view === 'draft') && <MarketOffers data={data} state={state} busy={busy} execute={execute} selectedId={selectedOfferId || data.marketOffers[0]?.id || ''} onSelect={setSelectedOfferId} onOpenDetail={(id) => openOfferDetail(id, 'market')} view={top.view} />}
 
               {top?.kind === 'detail' && 'staffId' in top && data.staff.find((person) => person.id === top.staffId) && <StaffProfile staff={data.staff.find((person) => person.id === top.staffId)!} data={data} allocation={data.allocations.find((item) => item.staffId === top.staffId)} backLabel={top.from === 'scene' ? shell.staffProfile.backToScene : shell.staffProfile.back} onBack={back} />}
               {top?.kind === 'detail' && 'offerId' in top && data.marketOffers.find((offer) => offer.id === top.offerId) && <OfferDetail offer={data.marketOffers.find((offer) => offer.id === top.offerId)!} busy={busy} onStarted={() => startFromDetail(top.offerId)} />}
@@ -435,7 +455,7 @@ export default function PrototypeApp() {
 
               {/* Cross-branch jump: understaffed -> hiring. Shown at the bottom of the work card. */}
               {top?.kind === 'workspace' && top.panel === 'work' && (project?.conflicts.length ?? 0) > 0 && <div className="cross-link">
-                <button className="text-button" onClick={() => openWorkspace('company', 'people', 'jump')}><PixelIcon name="back" size={16} />{shell.nav.crossLinks.hiring}</button>
+                <button className="text-button" onClick={() => openWorkspace('people', 'hiring', 'jump')}><PixelIcon name="back" size={16} />{shell.nav.crossLinks.hiring}</button>
               </div>}
             </div>
           </aside>

@@ -67,7 +67,7 @@ function openingProject({ cell = 'ova_large', mode = 'contract', plan = {}, seed
   return { state, workId: started.work_id, offer, started }
 }
 
-test('#64 开局现金流：M0 冻结的 14M 与四人周薪和 Runtime initialize 逐条一致', () => {
+test('#64 开局现金流：开局现金与四人算法薪资和 Runtime initialize 逐条一致', () => {
   const state = ok('initialize', { seed: SEED }).state
   assert.equal(state.finance.opening_funds, E.OPENING_FUNDS)
   assert.equal(state.finance.balance, E.OPENING_FUNDS)
@@ -79,8 +79,8 @@ test('#64 开局现金流：M0 冻结的 14M 与四人周薪和 Runtime initiali
       `${member.id} 的周薪必须等于 M0_CONTRACT_FREEZE:848 的冻结值`)
   }
   const payroll = state.staff.reduce((sum, member) => sum + member.weekly_salary, 0)
-  assert.equal(payroll, E.M0_OPENING_PAYROLL_TOTAL, '开局四人周薪合计必须 786,000 元/周（= 78.60 万元/周）')
-  assert.equal(payroll / 10000, 78.6, '#64 议题正文的"78.60 万元/周"候选就是 Runtime 现值')
+  assert.equal(payroll, E.M0_OPENING_PAYROLL_TOTAL, '开局四人周薪合计必须等于四人算法值之和（177,200 元/周）')
+  assert.equal(payroll, 177200, '开局四人周薪按 20,000 + 主能力 × 300 计算，不另立手写档位')
 })
 
 test('#64 周刚性支出：阶段 2 预检合计、阶段 3 流水与 Oracle 逐条一致', () => {
@@ -128,10 +128,10 @@ test('#64 周刚性支出：阶段 2 预检合计、阶段 3 流水与 Oracle �
   assert.equal(depositEntry.work_id ?? null, null, '定金流水不带项目归属')
   assert.match(depositEntry.id, /\.production\..*\.deposit$/)
   assert.equal(-depositEntry.amount, E.depositAmount(offer.contract_budget, offer.deposit_rate_permille))
-  // Lv.0 的周固定支出锚点：786,000 + 200,000 + 60,000 = 1,046,000 元/周。
+  // Lv.0 的周固定支出锚点：177,200 + 200,000 + 60,000 = 437,200 元/周。
   const anchor = E.weeklyRigidCosts(openingProject().state)
-  assert.deepEqual([anchor.salary, anchor.operations, anchor.production], [786000, 200000, 60000])
-  assert.equal(anchor.reportedTotal, 1046000)
+  assert.deepEqual([anchor.salary, anchor.operations, anchor.production], [177200, 200000, 60000])
+  assert.equal(anchor.reportedTotal, 437200)
 })
 
 test('#64 专项打磨是第六项刚性支出，且已有对应回执桶（#170 已修复）', () => {
@@ -339,12 +339,12 @@ test('#64 内容侧开局配置的现金流不再自称来自 Runtime 现值', (
   const basis = doc.first_project_verification.runtime_cost_basis
   const contentPayroll = doc.members.reduce((sum, m) => sum + m.weekly_salary_m7_temp, 0)
   assert.equal(contentPayroll, doc.first_project_verification.cashflow_inputs.weekly_core_payroll)
-  // 事实：内容侧员工卡的四人周薪合计 880,000，M0 冻结的运行时名册是 786,000。
-  // 这个分歧属于开局名册归属（#7/#8 员工模块），不在 #64 范围内擅自改数，
-  // 但内容文件必须显式标注，不得再声明"全部来自 Runtime 现值"。
-  assert.equal(contentPayroll, 880000)
-  assert.notEqual(contentPayroll, E.M0_OPENING_PAYROLL_TOTAL)
-  assert.match(basis.note, /不等同|分歧|非 Runtime 名册/, '内容侧必须注明与 M0 冻结名册的分歧，否则口径假声明回归')
+  // 2026-12-06 起内容侧开局名册与运行时同源：四人周薪走招聘公式，合计 177,200。
+  // 旧的双口径（内容 880,000 / M0 786,000）已作废，这里守的是"两处不得再漂移"。
+  assert.equal(contentPayroll, E.M0_OPENING_PAYROLL_TOTAL, '内容侧与运行时开局周薪必须同一套数')
+  assert.equal(contentPayroll, 177200)
+  assert.equal(doc.initial_company_state.opening_funds, E.OPENING_FUNDS, '内容侧期初现金必须与运行时一致')
+  assert.match(basis.note, /M7_TEMP/, '内容侧现金流结论必须仍标 M7_TEMP')
   assert.ok(!/全部来自 Runtime 现值/.test(JSON.stringify(doc)),
     'starting_team.json 不得再声称周薪等常量全部来自 Runtime 现值')
   // 与 kernel.cpp 三张表对齐的部分仍由 validate-content-assets.mjs 复核，这里补运行时名册一条。

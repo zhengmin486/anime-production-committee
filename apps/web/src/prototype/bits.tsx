@@ -1,7 +1,34 @@
-import { useEffect, useRef, useState } from 'react'
+import { Children, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { markNames, riskNames } from '../copy'
+import { buttons, fmt, markNames, riskNames } from '../copy'
 import type { Mark, RiskLevel } from './model'
+
+/* 长名单先摆前几条，剩下的折起来。列表高度是可预期的，卡片不用再整页滚。
+   手机上一屏只装得下两三行，所以窄屏另给一个更小的口子。 */
+export function FoldList({ initial, children }: { initial: number; children: ReactNode }) {
+  const items = Children.toArray(children)
+  const [open, setOpen] = useState(false)
+  const narrow = useNarrow()
+  const limit = narrow ? Math.min(initial, 2) : initial
+  if (items.length <= limit) return <>{items}</>
+  return <>
+    {open ? items : items.slice(0, limit)}
+    <li className="fold-toggle"><button type="button" className="text-button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? buttons.less : fmt(buttons.more, { count: items.length - limit })}</button></li>
+  </>
+}
+
+/* 窄屏判定：和 CSS 的 900 断点对齐，避免样式与折叠条数各说各话。 */
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 900px)').matches)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia('(max-width: 900px)')
+    const onChange = () => setNarrow(query.matches)
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [])
+  return narrow
+}
 
 /* 数值变化时短暂高亮：让「这一周真的变了」有可见的确认。首屏不闪。 */
 export function Ticker({ value, children }: { value: number; children: ReactNode }) {
