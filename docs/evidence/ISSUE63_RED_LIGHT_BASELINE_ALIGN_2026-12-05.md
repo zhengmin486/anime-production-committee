@@ -33,9 +33,10 @@ superseded_by: []
   - `V4StaffFlow.ForcedRestTriggersAfterOvertimeWeekAndKeepsSalaryAndAssignment`：91 分 → 2 周，休养一周后剩 1 周，归属与薪资保留。
   - `V4StaffFlow.NormalWeekHighFatigueAlsoTriggersRedLight`（原 `NormalWeekKeepsHighFatigueRecordedWithoutRedLight` 语义反转）：无加班、`fatigue=95` → 触发 2 周。
   - `V4StaffFlow.ForcedRestLastsTwoWeeksForSingleThreshold`：2 → 1 → 0 的倒计时与期满恢复。
+  - `V4StaffFlow.RedLightBoundaryIsExactlyNinetyOnWeekendFatigue`（2026-12-06 补）：阈值边界落在 90 本身——`F_end = 89` 不触发、`= 90` 触发，且预览与实际结算同口径。此前只覆盖 91/95/96，90 与 89 两侧都没断言。
 - `scripts/v4.test.mjs` 对应三条同步改写（`#63` 前缀），断言 91→2、常规周 95→2、倒计时序列 2/1/0。
 - `apps/web` `tsc --noEmit` 通过；`check:docs` 通过。
-- WASM 契约与原生编译由 CI 覆盖（本机沙箱命令黑名单拦截 `reg.exe`，`VsDevCmd` 无法初始化，原生无法本地编译）。
+- 原生本地可跑（2026-12-06）：`cmd //c .tools\native-test.bat` 164/164 通过；WASM 契约仍由 CI 覆盖（本机无 Emscripten）。
 
 ## 4. 文档同步
 
