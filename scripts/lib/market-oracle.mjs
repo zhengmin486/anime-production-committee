@@ -33,7 +33,7 @@ export const HEAT_LEVELS = Object.freeze(['low', 'mid', 'high', 'boom'])
 
 const REGISTERED_BLUEPRINTS = new Set(
   readdirSync('docs/blueprints').filter((name) => name.endsWith('.blueprint.json'))
-    .map((name) => name.replace(/\\.blueprint\\.json$/, '')))
+    .map((name) => name.replace(/\.blueprint\.json$/, '')))
 const MARKET_PROJECT_LOAD = loadMarketProjectCards(REGISTERED_BLUEPRINTS)
 if (MARKET_PROJECT_LOAD.issues.length > 0) {
   throw new Error(`正式市场企划卡目录无效: ${MARKET_PROJECT_LOAD.issues.join('; ')}`)
