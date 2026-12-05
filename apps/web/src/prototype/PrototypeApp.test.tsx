@@ -447,7 +447,7 @@ describe('v4 四工作区接入', () => {
     expect(within(group).getByText('泽野鸿志')).toBeVisible()
     /* 0 级编制 4 人、开局已有 4 名核心：核心会回 CAPACITY_EXCEEDED，界面提前禁用。 */
     expect(within(group).getAllByRole('button', { name: '签约' })[0]).toBeDisabled()
-    expect(within(drawer).getByText('正式社员编制满了，先扩建场地才签得下')).toBeVisible()
+    expect(within(drawer).getByText('正式社员编制已满，扩建场地后才能继续签约')).toBeVisible()
   })
 
   it('整话打包在没人能整包接下时写明原因并禁用', async () => {

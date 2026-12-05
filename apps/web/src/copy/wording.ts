@@ -237,7 +237,7 @@ export const panels = {
     contentTitle: '合作方推荐简历',
     contentNote: '合作方推荐的人选，逾期自动撤回。',
     contentEmpty: '眼下没有合作方推荐的人选。',
-    staffFull: '正式社员编制满了，先扩建场地才签得下',
+    staffFull: '正式社员编制已满，扩建场地后才能继续签约',
   },
   temporary: {
     kicker: '临时帮手',
