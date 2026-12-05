@@ -127,7 +127,7 @@ function WeekReceiptPanel({ game, report }: { game: V4GameState; report: V4WeekR
   })
   return <section className="v4-subsection" aria-labelledby="week-receipt-title" data-testid="week-receipt">
     <div className="v4-subheading"><h3 id="week-receipt-title">本周结算</h3><span>第 {number(report.week)} 周核心回执</span></div>
-    <p className="v4-fineprint">现金变化、六类支出、工作项产出、外包与交付结算都来自核心回执；界面不另算预测。</p>
+    <p className="v4-fineprint">现金变化、六类支出、工作项产出、外包与交付结算都来自核心回执；界面不另算预测。其中的「制作费」只算本周项目侧制作消耗（周制作费 + 加班附加 + 打磨附加），不含公司级企划定金；公司账本里另有一个同名的现金类目，两者统计范围不同，不能相加。</p>
     {bankrupt && <div className="v4-danger" role="alert" data-testid="week-receipt-gap">
       <p>刚性支出预检失败，本周未提交：结算后现金 {money(number(funds.balance))}，下周刚性支出缺口 {money(gap)}。核心已按破产流程关闭公司。</p>
       <p>该周不提交、不记账、不生产，因此没有支出与产出流水；缺口由核心预检直接给出，不是界面推算。</p>
@@ -447,7 +447,7 @@ export default function V4Workbench() {
     </section>}
 
     {tab === 'ledger' && <section className="v4-section" aria-labelledby="ledger-title">
-      <div className="v4-section-title"><div><p className="v4-index">05 / RECONCILIATION</p><h2 id="ledger-title">公司账本</h2></div><p>按周追加的公司现金流水；项目字段仅用于归因。</p></div>
+      <div className="v4-section-title"><div><p className="v4-index">05 / RECONCILIATION</p><h2 id="ledger-title">公司账本</h2></div><p>按周追加的公司现金流水；项目字段仅用于归因。同名的「制作开销」是现金流水分类，含公司级企划定金预付款，不等于项目制作成本，也不能与回执里的制作费相加。</p></div>
       <WeekReceiptPanel game={game} report={lastReport} />
       <div className="v4-ledger-summary"><div><span>期初资金</span><strong>{money(game.finance.opening_funds)}</strong></div><span aria-hidden="true">＋</span><div><span>流水合计</span><strong>{money(ledgerTotal)}</strong></div><span aria-hidden="true">＝</span><div><span>当前现金</span><strong>{money(game.finance.balance)}</strong></div><b className={reconciled ? 'v4-ok' : 'v4-error'}>{reconciled ? '对账通过' : '对账失败'}</b></div>
       <div className="v4-supplier-strip">{reserved.map((supplier) => <div key={text(supplier.id)}><span>{text(supplier.name)}</span><strong>{supplier.used} / {number(supplier.capacity_per_week)}</strong><small>周产能预留</small></div>)}</div>

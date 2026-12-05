@@ -1642,3 +1642,19 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 - 冲突优先级（D-4）：按真实影响排序——硬阻塞（未查看事件）→ 停摆/延期（无人归属、已到截止周）→ 资金（下周刚性支出缺口）→ 进度（外购缺口），同档按发生/截止周次排序；每条给原因与去向动作。
 - 同批修正：`report.funds.costs` 补第六桶 `polish`，使打磨费与回执分桶重新对齐；此前该费用已入账但未进分桶，属对账缺陷，不是新增支出。
 - 边界：零新增玩家命令、零新增存档字段、零新增错误码；不做 M7 标定、不运行 520 周模拟。工程契约见 [M0 §14.23](../canon/M0_CONTRACT_FREEZE.md)，形状见 [DATA_DICTIONARY §3.9](../canon/DATA_DICTIONARY_V4.md) 与 `docs/fixtures/v4-contract-shape.json`。
+
+## 31. Finance 的 `production` 双口径长期保留（2026-12-04，#64 裁决）
+
+### DEC-FINANCE-003｜公司账本与项目成本保持两个统计范围
+
+**状态：已裁决（负责人 2026-12-04，[#64](https://github.com/zhengmin486/anime-production-committee/issues/64)）；展示与文档口径 2026-12-05 落地。不新增账本、不新增字段、不重复堆测试。**
+
+- 两个口径并存，**不合并成一个数字**：
+  - `report.funds.costs.production`：项目侧本周制作消耗，含周制作费、加班附加、打磨附加，**不含**公司级 Offer 定金。
+  - Finance 账本中 `category=production` 的全量：公司现金流水分类，含公司级预付款定金记录（`work_id=null`、`counterparty=offer_id`），也含实际发生的制作支出。
+- 两者回答的问题不同：前者用于项目成本与毛利归因，后者用于公司现金流水对账。
+- **展示、报表与文档必须注明统计范围**；不得把两项相加，也不得把含定金的账本总额直接称为项目制作成本。
+- 不改变 C-13 已合入的预付款抵扣规则：定金只在锁定企划时扣一次现金，接单时按 `applied=min(deposit, paid)` 抵扣投资额，不退款、不再次计入项目直接成本。
+- 实施边界：不新增账本或持久字段、不新增错误码，也不为该口径重复堆断言；只补必要的口径说明。
+
+**影响面与证据**：`NUMERICAL_PARAMETERS_CATALOG` §周制作费归因边界、[DATA_DICTIONARY](../canon/DATA_DICTIONARY_V4.md) §3.6 的 `funds.costs` 六桶说明、周结算回执与公司账本两个面板的口径注；落地证据见 `docs/evidence/ISSUE64_D13_PRODUCTION_DUAL_CALIBER_2026-12-05.md`。

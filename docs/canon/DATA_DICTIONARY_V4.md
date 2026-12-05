@@ -542,7 +542,7 @@ report {
 
 - 破产回执使用 `mode="bankrupt"`、`bankrupt=true`、`skipped=true`、`gap`，`works/staff/settlements` 为空，`funds.delta=0`。
 - `works[].items[].points` 是本周工作项净推进，包含社内生产与外包交付；外包返工倒扣时可为负数。`staff[].produced` 仍只统计社内生产，`quality_gain` 记录社内生产引起的质量变化。
-- `funds.costs` 固定为 `salary/temporary/operations/production/overtime/polish` 六个键；核心与临时工资分桶，`overtime` 与 `polish` 同走 `production` 账本类目，完整 category 对账边界仍登记 D-13。
+- `funds.costs` 固定为 `salary/temporary/operations/production/overtime/polish` 六个键；核心与临时工资分桶，`overtime` 与 `polish` 同走 `production` 账本类目，完整 category 对账边界仍登记 D-13，按 [DEC-FINANCE-003](../decisions/DECISION_LOG.md)（DECISION_LOG §31）长期保留两个口径：`funds.costs.production` 是项目侧本周制作消耗（周制作费 + 加班附加 + 打磨附加），账本 `category=production` 的全量还含公司级企划定金预付款。展示、报表与文档必须注明统计范围，**不得相加，也不得把含定金的账本总额称为项目制作成本**。
 - `report.staff[].growth` 是周成长增量快照：`experience_gain` 与 `ability_gain` 只含正增长能力键，内部经验单位为 **0.1 EXP**（`10` = `1.0 EXP`）；`potential_revealed` 只含本周新揭示的能力。临时员工仍返回三键，但增长为空。该回执不持久化，新游戏和读档后前端清空。
 - 同一员工本周参与多个工作项时，同一能力取最高经验系数，不重复叠加；监督仅在本项目发生实际正产出、且为核心员工时按主责系数获得 `direction/coordination` 经验。社内或外包任一合同出现正交付即构成实际活动，即使同周返工使项目净增量归零；空挂监督不成长。这是待 M7 标定的模块内假设，不是新增冻结规则。
 - `report.settlements[].growth.potential_revealed[]` 在非中止且非强制交付时返回 `{staff_id, potential_revealed[]}`，记录本次完整交付实际核心贡献者（含监督）新揭示的潜力维度；中止与强制交付为空数组。当前每次完整交付按能力数组顺序揭示首个未揭示维度，尚未记录跨作品的 1–2 部计数。

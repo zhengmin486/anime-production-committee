@@ -533,3 +533,11 @@ superseded_by: []
 - 第 4 条之三（主责/协力回显）：工作台只写「系数由核心结算」，项目卡片只回显主能力标签与参与名单；全前端无 80%/75%/60% 倍率硬编码，回显链路无需改动。
 - 验证：`check:docs` 与 `apps/web` typecheck 通过；本轮只动文档与一个无引用的展示常量，不涉及 C++/WASM/存档。证据见 `docs/evidence/ISSUE63_RULING_CLEANUP_2026-12-05.md`。
 - 同批未合入：疲劳红灯按裁决改「≥90 统一 2 周、取消加班前置」的实现走 PR #266，因触发铁三角工期冲突（常规周也休养后稳态产能折损约 25%，十二集 TV-medium 由 week 48 completed 变为 deadline）停在草稿，等 zm 在 #63 就 A/B/C 方案裁决。
+
+## Issue #64 D-13 `production` 双口径展示落地（2026-12-05）
+
+- 按 2026-12-04 zm 裁决（`DEC-FINANCE-003`，DECISION_LOG §31）落地：两个口径长期保留、不合并，展示/报表/文档必须注明统计范围，不得相加，不得把含定金的账本总额称为项目制作成本。
+- 展示层：游戏界面的周报成本块新增 `cost-scope-note`，现金流水面板 note 补口径差；内测工作台的周结算回执 fineprint 与公司账本页头同步补同样声明。`StudioPage` 是 `main.tsx` 已不路由的废弃入口，未改。
+- 文档：新增 `DEC-FINANCE-003` 作为唯一引用锚点，`DATA_DICTIONARY_V4` §3.6 与 `NUMERICAL_PARAMETERS_CATALOG` 周制作费归因边界各补一句。
+- 按裁决边界未做：不新增账本/字段/错误码、不改 `validate`、不为该口径重复堆断言；账本表格「类目」列仍显示原始 category id，避免把口径修正和文案重构混在一个 PR。
+- 验证：`apps/web` typecheck、`check:docs` 通过；无 C++/WASM/存档改动。证据见 `docs/evidence/ISSUE64_D13_PRODUCTION_DUAL_CALIBER_2026-12-05.md`。
