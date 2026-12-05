@@ -1233,6 +1233,10 @@ export const shell = {
     previewBalance: '付完还剩',
     previewShort: '还差',
     previewBlocked: '这一周会被整周打回',
+    restPreviewAria: '下周强制休养预览',
+    restPreviewLead: '第 {week} 周强制休养',
+    restPreviewWeeks: '休养 {weeks} 周',
+    restPreviewNote: '强制休养期间照付周薪、不产出；倒计时归零后恢复调度。',
     previewUnmodeled: '预览只算已经定下来的账：加班疲劳、还没触发的事都不提前算。',
   },
   /* 竖屏提示层：只建议横过来，不强制旋转屏幕。 */

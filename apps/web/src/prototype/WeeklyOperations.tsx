@@ -5,6 +5,7 @@ import type { PrototypeData, WeeklyReceipt } from './model'
 import { Panel, RiskTag, Stat } from './bits'
 import type { V4GameState } from './v4Types'
 import type { V4WeekPreview } from '../types/gameV4'
+import { StaffRestPreview } from './StaffRestPreview'
 import { WeekSpendPreview } from './WeekSpendPreview'
 import { resolveEventV4, viewEventV4, workActionV4 } from '../services/gameV4'
 
@@ -102,6 +103,7 @@ export function WeeklyOperations({ data, state, preview, onOpenProject, initialW
         <span>{closed ? panels.weeklyReport.blocked.closed : unviewed > 0 ? fmt(panels.weeklyReport.blocked.unviewed, { count: unviewed }) : panels.weeklyReport.advanceHint}</span>
       </div>
       {!closed && <WeekSpendPreview preview={preview} />}
+      {!closed && <StaffRestPreview preview={preview} />}
       {!closed && preview && <p className="proto-footnote">{shell.weekShow.previewUnmodeled}</p>}
     </section>
 

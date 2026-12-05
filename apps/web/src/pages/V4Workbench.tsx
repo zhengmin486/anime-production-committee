@@ -737,6 +737,9 @@ function WeekPreviewPanel({ game, work }: { game: V4GameState; work: V4Project }
     })
     return () => { cancelled = true }
   }, [game, work.id, nonce])
+  // 2026-12-04 zm 裁决（#63）：status / forced_rest_weeks 属主界面反馈，推进前就要能看到。
+  const restingNextWeek = (preview?.staff_fatigue ?? []).filter((entry) =>
+    entry.status === 'forced_rest' || entry.forced_rest_weeks_next > 0)
   const line = preview?.works.find((entry) => entry.work_id === work.id) ?? null
   const outsourcing = line?.outsourcing ?? null
   const gapRows = (outsourcing?.items ?? []).filter((item) => item.gap > 0)
@@ -759,6 +762,7 @@ function WeekPreviewPanel({ game, work }: { game: V4GameState; work: V4Project }
     <p className="v4-fineprint">{preview?.basis ?? '按当前进度预演下一周分派；实际以周结算为准。'}</p>
     {line !== null && (line.auto_flow === false || (line.item_locks?.length ?? 0) > 0) && <p className="v4-fineprint" data-testid="week-preview-locks">人工指派 {line.item_locks?.length ?? 0} 人{line.auto_flow === false ? ' · 自动流转已关闭：未被指派的员工下周不产出，工资照结' : ' · 指派优先于自动流转，溢出产能仍按默认顺序投放'}</p>}
     {line !== null && (line.releasable?.length ?? 0) > 0 && <p className="v4-fineprint" data-testid="week-preview-releasable">本职已完结，可申请撤回：{line.releasable.map((entry) => entry.staff_name).join('、')}</p>}
+    {restingNextWeek.length > 0 && <p className="v4-fineprint" data-testid="week-preview-rest">下周强制休养：{restingNextWeek.map((entry) => `${entry.staff_name}（${entry.forced_rest_weeks_next} 周）`).join('、')} · 照付周薪、不产出</p>}
     {error && <p className="v4-error" role="alert">{error}</p>}
     {line === null
       ? <p className="v4-empty">当前项目没有可预览的分派。</p>
