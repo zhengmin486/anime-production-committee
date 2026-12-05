@@ -215,7 +215,7 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
             const allocation = allocations.find((item) => item.staffId === person.id)
             const switched = (allocation?.previousProjectId ?? null) !== null && allocation?.previousProjectId !== project.id
             return <li key={person.id}>
-              <div className="people-head"><strong>{person.name}</strong><span>{pick(roleNames, person.role)} · {switched ? panels.people.values.switched : panels.people.fields.belongs}</span></div>
+              <div className="people-head"><strong>{person.name}</strong><span>{pick(roleNames, person.role, person.role)} · {switched ? panels.people.values.switched : panels.people.fields.belongs}</span></div>
               <p className="people-meta">{panels.people.fields.specialty} {pick(abilityNames, allocation?.focus ?? 'planning')} · {panels.people.fields.fatigue} {person.fatigue} · {panels.people.fields.morale} {person.morale}{person.employment === 'temporary' ? ` · ${panels.people.payLabels.project} ${amount(person.projectFee)}` : ` · ${panels.people.payLabels.weekly} ${amount(person.weeklySalary)}`}</p>
               <p className="people-note">{person.statusNote}</p>
             </li>

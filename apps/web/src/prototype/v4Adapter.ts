@@ -315,12 +315,16 @@ export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [],
     })),
     history,
     pendingEvents: state.events.pending.map(adaptEvent),
-    temporaryCandidates: (state.temporary_candidates ?? []).map((candidate) => ({
-      id: candidate.staff.id, name: candidate.staff.name,
-      role: candidate.staff.role as PrototypeData['staff'][number]['role'],
-      specialty: Object.entries(candidate.staff.abilities).sort((a, b) => b[1] - a[1])[0][0] as Ability,
-      signingFee: candidate.staff.signing_fee,
-    })),
+    temporaryCandidates: (state.temporary_candidates ?? []).map((candidate) => {
+      const best = Object.entries(candidate.staff.abilities).sort((a, b) => b[1] - a[1])[0]
+      return {
+        id: candidate.staff.id, name: candidate.staff.name,
+        role: candidate.staff.role as PrototypeData['staff'][number]['role'],
+        specialty: (best?.[0] ?? 'planning') as Ability,
+        primary: best?.[1] ?? 0,
+        signingFee: candidate.staff.signing_fee,
+      }
+    }),
     /* 人物卡候选：核心单独供的一批人，字段照搬，不并进常规池。 */
     contentCandidates: (state.recruitment.content_candidates ?? []).map((candidate) => {
       const best = Object.entries(candidate.staff.abilities).sort((a, b) => b[1] - a[1])[0]

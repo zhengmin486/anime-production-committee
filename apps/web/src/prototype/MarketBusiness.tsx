@@ -120,7 +120,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
     {view === 'draft' && staffProposal && <Panel eyebrow={panels.staffProposal.kicker} title={staffProposal.name} marks={['proposal']}
       note={panels.staffProposal.note}>
       <dl className="portfolio-facts">
-        <div><dt>{panels.staffProposal.proposer}</dt><dd>{staffProposal.proposerRole ? `${staffProposal.proposerName} · ${pick(roleNames, staffProposal.proposerRole)}` : staffProposal.proposerName}</dd></div>
+        <div><dt>{panels.staffProposal.proposer}</dt><dd>{staffProposal.proposerRole ? `${staffProposal.proposerName} · ${pick(roleNames, staffProposal.proposerRole, staffProposal.proposerRole)}` : staffProposal.proposerName}</dd></div>
         <div><dt>{panels.staffProposal.scaleField}</dt><dd>{pick(scaleNames, staffProposal.scale)}</dd></div>
         <div><dt>{panels.staffProposal.genreField}</dt><dd>{pick(genreNames, staffProposal.genre)}</dd></div>
         <div><dt>{panels.staffProposal.expires}</dt><dd>{fmt(panels.staffProposal.expires, { week: staffProposal.expiresWeek })}</dd></div>

@@ -11,6 +11,13 @@ export type PeopleFocus = 'roster' | 'hiring' | 'content' | 'temp' | 'facilities
 
 const riskOrder: Record<RiskLevel, number> = { high: 0, medium: 1, low: 2 }
 
+/* 简历摘要的主项：岗种与主项撞名时不再重复一遍（「演出 · 专长 演出 40」）。 */
+function mainAbilityText(roleLabel: string, abilityLabel: string, value: number) {
+  return abilityLabel === roleLabel
+    ? `${panels.recruit.mainAbility} ${value}`
+    : `${panels.recruit.mainAbility} ${abilityLabel} ${value}`
+}
+
 // 人事独立页：人员负荷、招聘、场地各占一屏，按 focus 真分页，不再全量堆在 DOM 里。 和公司页共用选中状态，所以从列表点进档案再退回来，选中项还留着。
 export function PersonnelPage({ data, state, busy, execute, selection, onSelect, onOpenProfile, focus }: {
   data: PrototypeData
@@ -49,7 +56,7 @@ export function PersonnelPage({ data, state, busy, execute, selection, onSelect,
         const isSwitched = (allocation?.previousProjectId ?? null) !== null && allocation?.previousProjectId !== allocation?.projectId
         return <button type="button" className={`staff-load-row${selection?.kind === 'staff' && selection.id === person.id ? ' is-selected' : ''}`} key={person.id} onClick={() => onSelect({ kind: 'staff', id: person.id })} aria-pressed={selection?.kind === 'staff' && selection.id === person.id} aria-label={`${panels.people.viewAction} ${person.name}`}>
           <span className="staff-block staff-block-sm" aria-hidden="true"><PixelIcon name="person" size={16} /></span>
-          <span className="staff-load-id"><strong>{person.name}</strong><span>{pick(roleNames, person.role)}{person.employment === 'temporary' ? ` · ${employmentNames.temporary}` : ''}</span></span>
+          <span className="staff-load-id"><strong>{person.name}</strong><span>{pick(roleNames, person.role, person.role)}{person.employment === 'temporary' ? ` · ${employmentNames.temporary}` : ''}</span></span>
           <span className="staff-load-where"><strong>{titleOf(allocation?.projectId ?? null)}</strong>
             <span className="prev-tag">{panels.people.fields.previous}：{allocation?.previousProjectId ? titleOf(allocation.previousProjectId) : panels.people.values.noRecord}</span>
             {isSwitched && <span className="switch-tag">{panels.people.values.switched}</span>}
@@ -60,7 +67,7 @@ export function PersonnelPage({ data, state, busy, execute, selection, onSelect,
         </button>
       })}</FoldList></div>
       {selectedStaff && <div className="selection-detail" role="region" aria-label={`${selectedStaff.name} ${panels.people.detailKicker}`}>
-        <div className="selection-detail-head"><div><p className="eyebrow">{panels.people.detailKicker}</p><h3>{selectedStaff.name} · {pick(roleNames, selectedStaff.role)}</h3></div><div className="selection-detail-actions"><button className="button secondary" onClick={() => onOpenProfile(selectedStaff.id)}>{shell.staffProfile.open}</button><button className="text-button" onClick={() => onSelect(null)}>{ui.collapse}</button></div></div>
+        <div className="selection-detail-head"><div><p className="eyebrow">{panels.people.detailKicker}</p><h3>{selectedStaff.name} · {pick(roleNames, selectedStaff.role, selectedStaff.role)}</h3></div><div className="selection-detail-actions"><button className="button secondary" onClick={() => onOpenProfile(selectedStaff.id)}>{shell.staffProfile.open}</button><button className="text-button" onClick={() => onSelect(null)}>{ui.collapse}</button></div></div>
         <dl className="portfolio-facts">
           <div><dt>{panels.people.fields.belongs}</dt><dd><select aria-label={`${selectedStaff.name} ${panels.people.fields.belongs}`} value={allocationOf(selectedStaff.id)?.projectId ?? ''} disabled={busy || state.company.status !== 'running'} onChange={(event) => execute(() => assignStaffV4(state, selectedStaff.id, event.target.value || null))}><option value="">{panels.people.values.idle}</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></dd></div>
           <div><dt>{panels.people.fields.specialty}</dt><dd>{pick(abilityNames, selectedStaff.specialty)}</dd></div>
@@ -98,7 +105,7 @@ export function PersonnelPage({ data, state, busy, execute, selection, onSelect,
         const expired = candidate.expires_week !== null && company.week >= candidate.expires_week
         const bestAbility = Object.entries(candidate.staff.abilities).sort((a, b) => b[1] - a[1])[0]
         return <li key={candidate.staff.id}>
-          <div><strong>{candidate.staff.name}</strong><span>{pick(roleNames, candidate.staff.role)} · {panels.recruit.mainAbility} {bestAbility ? pick(abilityNames, bestAbility[0]) : ui.unknown} {bestAbility?.[1] ?? 0}</span><small>{fmt(panels.recruit.signNote, { amount: amount(candidate.staff.signing_fee) })}{candidate.expires_week === null ? '' : ` · ${fmt(panels.recruit.expiresNote, { week: candidate.expires_week })}`}</small></div>
+          <div><strong>{candidate.staff.name}</strong><span>{pick(roleNames, candidate.staff.role, candidate.staff.role)} · {mainAbilityText(pick(roleNames, candidate.staff.role, candidate.staff.role), bestAbility ? pick(abilityNames, bestAbility[0]) : ui.unknown, bestAbility?.[1] ?? 0)}</span><small>{fmt(panels.recruit.signNote, { amount: amount(candidate.staff.signing_fee) })}{candidate.expires_week === null ? '' : ` · ${fmt(panels.recruit.expiresNote, { week: candidate.expires_week })}`}</small></div>
           <button className="button secondary" disabled={busy || expired || staffFull || state.company.status !== 'running'} onClick={() => execute(() => hireCoreV4(state, candidate.staff.id))}>{buttons.hireCore}</button>
           {expired && <span className="disabled-reason">{panels.recruit.expiredLabel}</span>}
         </li>
@@ -114,7 +121,7 @@ export function PersonnelPage({ data, state, busy, execute, selection, onSelect,
           : <ul className="candidate-list">{contentCandidates.map((candidate) => {
             const expired = candidate.expiresWeek !== null && company.week >= candidate.expiresWeek
             return <li key={candidate.id}>
-              <div><strong>{candidate.name}</strong><span>{pick(roleNames, candidate.role)} · {pick(shortTalentNames, candidate.talentType, ui.unknown)} · {panels.recruit.mainAbility} {pick(abilityNames, candidate.specialty)} {candidate.primary}</span><small>{fmt(panels.recruit.signNote, { amount: amount(candidate.signingFee) })}{candidate.expiresWeek === null ? '' : ` · ${fmt(panels.recruit.expiresNote, { week: candidate.expiresWeek })}`}</small></div>
+              <div><strong>{candidate.name}</strong><span>{pick(roleNames, candidate.role, candidate.role)} · {pick(shortTalentNames, candidate.talentType, ui.unknown)} · {mainAbilityText(pick(roleNames, candidate.role, candidate.role), pick(abilityNames, candidate.specialty), candidate.primary)}</span><small>{fmt(panels.recruit.signNote, { amount: amount(candidate.signingFee) })}{candidate.expiresWeek === null ? '' : ` · ${fmt(panels.recruit.expiresNote, { week: candidate.expiresWeek })}`}</small></div>
               <button className="button secondary" disabled={busy || expired || staffFull || state.company.status !== 'running'} onClick={() => execute(() => hireCoreV4(state, candidate.id))}>{buttons.hireCore}</button>
               {expired && <span className="disabled-reason">{panels.recruit.expiredLabel}</span>}
             </li>
@@ -129,7 +136,7 @@ export function PersonnelPage({ data, state, busy, execute, selection, onSelect,
         : <ul className="candidate-list">{temporaryCandidates.map((candidate) => {
           const target = tempTargets[candidate.id] ?? projects[0]?.id ?? ''
           return <li key={candidate.id}>
-            <div><strong>{candidate.name}</strong><span>{pick(roleNames, candidate.role)} · {panels.recruit.mainAbility} {pick(abilityNames, candidate.specialty)}</span><small>{fmt(panels.recruit.tempFee, { amount: amount(candidate.signingFee) })}</small></div>
+            <div><strong>{candidate.name}</strong><span>{pick(roleNames, candidate.role, candidate.role)} · {mainAbilityText(pick(roleNames, candidate.role, candidate.role), pick(abilityNames, candidate.specialty), candidate.primary)}</span><small>{fmt(panels.recruit.tempFee, { amount: amount(candidate.signingFee) })}</small></div>
             <select aria-label={`${candidate.name} ${panels.recruit.tempTarget}`} value={target} disabled={busy || projects.length === 0} onChange={(event) => setTempTargets((current) => ({ ...current, [candidate.id]: event.target.value }))}>
               {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
             </select>

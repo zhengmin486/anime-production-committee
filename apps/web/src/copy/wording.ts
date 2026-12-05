@@ -222,7 +222,7 @@ export const panels = {
     feeHint: '猎头费从公司账上统一扣，实际数额以流水为准。',
     blocked: { scouted: '本周已委托过猎头', events: '现场还有待决事项' },
     expiredLabel: '已经过期',
-    mainAbility: '拿手',
+    mainAbility: '专长',
     signNote: '签约金 {amount}',
     expiresNote: '第 {week} 周前有效',
     tempKicker: '按片临时请人',
