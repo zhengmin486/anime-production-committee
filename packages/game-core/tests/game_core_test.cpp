@@ -2792,6 +2792,55 @@ TEST(V4SeriesInheritance, SequelCommercialBaseDerivesFromFrozenPrefixAndIsRevali
     EXPECT_FALSE(v4_call(apc::v4::validate_state, Json{{"state", legacy}}).contains("error"));
 }
 
+TEST(V4MarketHeat, GenreHeatMappingIsExplicitAndHeatRefreshesWeekly) {
+    // C-17：热度只有四个维度键；Offer 题材只经显式映射关联，不得同名直接当热度维度用。
+    static const std::array<const char*, 4> dimensions{{"sf", "drama", "family", "romance"}};
+    static const std::array<const char*, 4> levels{{"low", "mid", "high", "boom"}};
+    static const std::vector<std::string> genres{"action", "fantasy", "scifi", "daily", "idol", "sports"};
+
+    const auto opened = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
+    const auto& heat = opened.at("market").at("heat");
+    ASSERT_TRUE(heat.is_object());
+    EXPECT_EQ(heat.size(), dimensions.size());
+    for (const char* dimension : dimensions) {
+        ASSERT_TRUE(heat.contains(dimension)) << dimension;
+        const auto level = heat.at(dimension).at("level").get<std::string>();
+        EXPECT_NE(std::find(levels.begin(), levels.end(), level), levels.end()) << dimension;
+    }
+
+    // 开局企划的 genre 必须是 Offer 题材枚举，不能是热度维度名。
+    for (const auto& offer : opened.at("market").at("slots")) {
+        const auto genre = offer.at("genre").get<std::string>();
+        EXPECT_NE(std::find(genres.begin(), genres.end(), genre), genres.end()) << genre;
+        EXPECT_EQ(std::find(dimensions.begin(), dimensions.end(), genre), dimensions.end()) << genre;
+    }
+
+    // 推进一周后热度按坐标刷新，且同输入重放一致。
+    const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", opened}}).at("state");
+    const auto& next_heat = advanced.at("market").at("heat");
+    ASSERT_TRUE(next_heat.is_object());
+    EXPECT_EQ(next_heat.size(), dimensions.size());
+    const int current_week = advanced.at("company").at("week").get<int>();
+    for (const char* dimension : dimensions) {
+        ASSERT_TRUE(next_heat.contains(dimension)) << dimension;
+        const auto level = next_heat.at(dimension).at("level").get<std::string>();
+        EXPECT_NE(std::find(levels.begin(), levels.end(), level), levels.end()) << dimension;
+        const int changed_week = next_heat.at(dimension).at("changed_week").get<int>();
+        EXPECT_GE(changed_week, 0) << dimension;
+        EXPECT_LE(changed_week, current_week) << dimension;
+    }
+    const auto replay = v4_call(apc::v4::advance_week, Json{{"state", opened}}).at("state");
+    EXPECT_EQ(replay.at("market").at("heat").dump(), next_heat.dump());
+
+    // 反向：题材名混进 heat 键必须被存档校验拒绝（两套分类不得混用）。
+    auto tampered = advanced;
+    tampered["market"]["heat"]["scifi"] = Json{{"level", "high"}, {"changed_week", current_week}};
+    const auto response = v4_call(apc::v4::validate_state, Json{{"state", tampered}});
+    ASSERT_TRUE(response.contains("error")) << response.dump();
+    EXPECT_NE(response.at("error").at("message").get<std::string>().find("非热度维度键"), std::string::npos)
+        << response.dump();
+}
+
 TEST(V4CommercialRecords, RejectsMalformedArchiveAndAtomicOverflow) {
     auto state = v4_ended_state_with_delivery();
     auto unknown = state;

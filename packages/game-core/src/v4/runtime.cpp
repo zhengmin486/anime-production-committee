@@ -1267,6 +1267,36 @@ const char* const kCompetitorNames[kCompetitorNameCount] = {
 
 const char* const kOfferGenres[6] = {"action", "fantasy", "scifi", "daily", "idol", "sports"};
 
+// C-17（2026-12-04 zm 裁决）：Offer 题材与 Market 热度是两套分类，只能通过显式映射关联，
+// 不允许依赖字符串同名、默认值或隐式 fallback。热度侧固定四个维度；题材到维度的权重是
+// [M7_TEMP] 候选内容（每组和为 1000‰），不构成本轮市场平衡结论。
+constexpr int kHeatDimensionCount = 4;
+const char* const kHeatDimensions[kHeatDimensionCount] = {"sf", "drama", "family", "romance"};
+const char* const kHeatLevels[4] = {"low", "mid", "high", "boom"};
+
+struct GenreHeatWeight {
+    const char* genre;
+    const char* dimension;
+    int weight_permille;
+};
+
+// 覆盖检查：六个题材全部有映射；四个热度维度全部被至少一个题材引用。
+const GenreHeatWeight kGenreHeatWeights[] = {
+    {"action", "sf", 600},      {"action", "drama", 400},
+    {"fantasy", "family", 500}, {"fantasy", "drama", 300}, {"fantasy", "romance", 200},
+    {"scifi", "sf", 800},       {"scifi", "drama", 200},
+    {"daily", "family", 400},   {"daily", "romance", 400}, {"daily", "drama", 200},
+    {"idol", "romance", 600},   {"idol", "drama", 200},    {"idol", "family", 200},
+    {"sports", "drama", 600},   {"sports", "family", 400},
+};
+
+bool is_heat_dimension(const std::string& name) {
+    for (const char* dimension : kHeatDimensions) {
+        if (name == dimension) return true;
+    }
+    return false;
+}
+
 // DEC-PROD-006 4×3 矩阵（随机企划候选行）。集数/工期/制作费/Q_min/定金档为矩阵锚点，
 // 工作量口径不在此重复，统一由已注册蓝图推导（blueprint_work_metrics）。
 // [M7_TEMP] 候选行等概率抽取；TV-大与剧场版尚无蓝图，故不进入候选池。
@@ -1404,6 +1434,15 @@ const ScaleSpec* registered_spec_for_scale(const std::string& scale) {
 }
 
 std::uint32_t purpose_offer_gen() { return kernel::hash_text("offer_gen"); }
+// C-17：热度档位的周坐标 purpose，与 scripts/lib/market-oracle.mjs 的 PURPOSE.heat 同名同值。
+std::uint32_t purpose_heat() { return kernel::hash_text("heat"); }
+
+// C-17：热度按 (seed, week, 维度) 坐标抽取四档，与 market-oracle.heatLevel 同式同坐标。
+std::string heat_level_at(std::uint32_t seed, int week, const std::string& dimension) {
+    const std::uint32_t pick = kernel::draw_below(seed, week, kernel::Stream::market, purpose_heat(),
+                                                  kernel::hash_text(dimension), 4);
+    return kHeatLevels[pick];
+}
 // #146：外部提案槽的抽取 purpose，与 scripts/lib/market-oracle.mjs 的 PURPOSE.proposal_gen 同名同值。
 std::uint32_t purpose_proposal_gen() { return kernel::hash_text("proposal_gen"); }
 
@@ -1825,6 +1864,19 @@ Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int re
     apply_competition(slots, next, competitor_roster(seed, week), week, reputation);
     next["slots"] = std::move(slots);
     next["refresh_week"] = week;
+    // C-17：热度四档必须有真实更新路径——按 (seed, week, 维度) 坐标逐周刷新，
+    // 与 market-oracle.heatLevel 同式同坐标；档位未变的维度保留原 changed_week。
+    Json heat = next.contains("heat") && next.at("heat").is_object() ? next.at("heat") : Json::object();
+    for (const char* dimension : kHeatDimensions) {
+        const std::string level = heat_level_at(seed, week, dimension);
+        int changed_week = week;
+        if (heat.contains(dimension) && heat.at(dimension).is_object() &&
+            heat.at(dimension).value("level", std::string{}) == level) {
+            changed_week = heat.at(dimension).value("changed_week", week);
+        }
+        heat[dimension] = Json{{"level", level}, {"changed_week", changed_week}};
+    }
+    next["heat"] = std::move(heat);
     // #146：外部提案槽——占用时保留既有提案（不重复堆叠）；空槽按坐标确定性抽取，
     // 未命中时显式落 nullptr（"本周期无提案"）。采纳/拒绝命令复用既有语义。
     if (!market.contains("proposal") || !market.at("proposal").is_object()) {
@@ -3917,6 +3969,8 @@ std::vector<std::string> validate(const GameState& state) {
         }
         if (state.market.contains("heat") && state.market.at("heat").is_object()) {
             for (const auto& [genre, value] : state.market.at("heat").items()) {
+                // C-17：heat 只允许四个热度维度键，题材名混进来即数据口径错误。
+                if (!is_heat_dimension(genre)) error("INV-01 market.heat 含非热度维度键: " + genre);
                 const std::string level = value.value("level", std::string{});
                 if (!one_of_text(level, {"boom", "high", "mid", "low"})) error("INV-01 market.heat 档位非法: " + genre);
             }
@@ -4305,26 +4359,28 @@ Json initial_market() {
     const ScaleSpec& ova_small = require_scale_spec("ova", "small");
     const ScaleSpec& short_small = require_scale_spec("short", "small");
     Json slots = Json::array();
-    slots.push_back(make_offer("offer_01", "星海邮差", "publisher", "sf", tv_small, 600, 700,
+    slots.push_back(make_offer("offer_01", "星海邮差", "publisher", "scifi", tv_small, 600, 700,
                                Json{{"domestic_streaming", 1800000}, {"overseas", 1400000}, {"merchandise", 1200000},
                                     {"music", 500000}, {"tv", 600000}, {"bd_dvd", 500000}},
                                Json::array({"domestic_streaming", "tv"}),
                                Json::array({"contract", "committee"}), Json::array({"partner_tv", "partner_stream"})));
-    slots.push_back(make_offer("offer_02", "雨夜食堂", "publisher", "drama", ova_large, 520, 620,
+    slots.push_back(make_offer("offer_02", "雨夜食堂", "publisher", "daily", ova_large, 520, 620,
                                Json{{"domestic_streaming", 2000000}, {"overseas", 800000}, {"merchandise", 600000},
                                     {"music", 400000}, {"tv", 500000}, {"bd_dvd", 400000}},
                                Json::array({"domestic_streaming"}),
                                Json::array({"contract", "committee"}), Json::array({"partner_stream", "partner_pub"})));
-    slots.push_back(make_offer("offer_03", "机甲夏令营", "studio", "family", ova_small, 700, 760,
+    slots.push_back(make_offer("offer_03", "机甲夏令营", "studio", "action", ova_small, 700, 760,
                                Json{{"domestic_streaming", 2200000}, {"overseas", 1200000}, {"merchandise", 2000000},
                                     {"music", 700000}, {"tv", 700000}, {"bd_dvd", 600000}},
                                Json::array({"domestic_streaming", "merchandise", "tv"}),
                                Json::array({"committee"}), Json::array({"partner_tv", "partner_pub"})));
-    slots.push_back(make_offer("offer_04", "无声的告白", "publisher", "romance", short_small, 420, 520,
+    slots.push_back(make_offer("offer_04", "无声的告白", "publisher", "idol", short_small, 420, 520,
                                Json{{"domestic_streaming", 1400000}, {"overseas", 600000}, {"merchandise", 500000},
                                     {"music", 600000}, {"tv", 400000}, {"bd_dvd", 500000}},
                                Json::array({"domestic_streaming"}),
                                Json::array({"contract", "committee"}), Json::array({"partner_stream"})));
+    // C-17：heat 的键是热度维度（sf/drama/family/romance），与上面 offer 的题材字段是两套分类；
+    // 初值 [M7_TEMP]，第 1 周起由 weekly_market_step 按坐标逐周接管。
     return Json{{"heat", Json{{"sf", Json{{"level", "high"}, {"changed_week", 0}}},
                               {"drama", Json{{"level", "mid"}, {"changed_week", 0}}},
                               {"family", Json{{"level", "mid"}, {"changed_week", 0}}},
@@ -4535,15 +4591,35 @@ std::vector<std::int64_t> allocate_with_caps(const std::vector<std::int64_t>& we
     return {};
 }
 
-int heat_factor(const Json& market, const std::string& genre) {
-    if (!market.is_object() || !market.contains("heat") || !market.at("heat").is_object()) return 1000;
-    const auto& heat = market.at("heat");
-    if (!heat.contains(genre) || !heat.at(genre).is_object()) return 1000;
-    const std::string level = heat.at(genre).value("level", std::string("mid"));
+// 档位 → 千分比。非法或缺失档位返回 0，表示该维度不参与加权，不用 mid 伪装成有效热度。
+int heat_level_permille(const std::string& level) {
     if (level == "boom") return 1200;
     if (level == "high") return 1100;
+    if (level == "mid") return 1000;
     if (level == "low") return 900;
-    return 1000;
+    return 0;
+}
+
+// C-17：题材热度因子 = 映射维度档位的加权均值；未映射题材或权重全缺失时中性 1000。
+int heat_factor(const Json& market, const std::string& genre) {
+    // C-17：题材不直接等同热度维度名，必须先经显式映射；未映射题材一律中性，
+    // 不让字符串同名或默认值把热度伪装成"已生效参数"。
+    if (!market.is_object() || !market.contains("heat") || !market.at("heat").is_object()) return 1000;
+    const auto& heat = market.at("heat");
+    int weighted = 0;
+    int total_weight = 0;
+    bool mapped = false;
+    for (const auto& rule : kGenreHeatWeights) {
+        if (genre != rule.genre) continue;
+        mapped = true;
+        if (!heat.contains(rule.dimension) || !heat.at(rule.dimension).is_object()) continue;
+        const int permille = heat_level_permille(heat.at(rule.dimension).value("level", std::string{}));
+        if (permille == 0) continue;
+        weighted += permille * rule.weight_permille;
+        total_weight += rule.weight_permille;
+    }
+    if (!mapped || total_weight == 0) return 1000;
+    return weighted / total_weight;
 }
 
 int reputation_factor(std::int64_t reputation) {

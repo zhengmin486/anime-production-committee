@@ -15,6 +15,8 @@ import {
   type V4Window,
   type V4WorkSource,
 } from './gameV4'
+// C-17：热度维度白名单与题材↔维度映射同源，避免存档层再写第二套分类。
+import { HEAT_DIMENSIONS, type HeatDimension } from '../services/genreHeat'
 
 export const V4_ABILITIES = ['planning', 'direction', 'original_art', 'animation', 'photography', 'sound', 'coordination'] as const
 export const V4_STAGES = ['content_design', 'storyboard_key_animation', 'animation', 'art_visual', 'photography_editing', 'sound_delivery'] as const
@@ -687,7 +689,10 @@ const isV4EventState = (value: unknown): value is V4EventState => exactFields(va
 
 export const isV4Market = (value: unknown): value is V4Market => exactFields(value,
   ['heat', 'slots', 'custom_offer', 'proposal', 'refresh_week', 'last_competition_round', 'competitors'])
-  && isRecord(value.heat) && Object.values(value.heat).every((entry) => exactFields(entry, ['level', 'changed_week'])
+  && isRecord(value.heat)
+  // C-17：heat 只允许四个热度维度键；题材名混进来即数据口径错误（与 runtime INV-01 同口径）。
+  && Object.keys(value.heat).every((key) => HEAT_DIMENSIONS.includes(key as HeatDimension))
+  && Object.values(value.heat).every((entry) => exactFields(entry, ['level', 'changed_week'])
     && choice(entry.level, ['boom', 'high', 'mid', 'low']) && integer(entry.changed_week, 0, 520))
   && arrayOf(value.slots, isV4Offer) && nullableObject(value.custom_offer) && nullableObject(value.proposal)
   && nullableInteger(value.refresh_week) && integer(value.last_competition_round) && isObjectArray(value.competitors)

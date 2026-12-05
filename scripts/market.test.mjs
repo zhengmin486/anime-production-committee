@@ -6,6 +6,7 @@ import {
   generateOffer, initialMarket, expireOffers, releaseExpiredLocks,
   topUpMarket, weeklyMarketStep, lockOffer, depositBase, depositAmount, startWorkCash,
   isIdReuse, heatLevel, openingCells, blueprintMetrics, capacityCentiPerWeek, capacityLimitCenti,
+  HEAT_DIMENSIONS, GENRE_HEAT_WEIGHTS, heatLevelPermille, heatFactor, nextHeat,
   OPENING_CORE_SLOTS,
   minProfitableBudget, WEEKS_DELTA_BOUND, SCALE_MIN_PERMILLE, SCALE_MAX_PERMILLE, BUDGET_ROUND_YEN,
   competitorRoster, applyCompetition, COMPETITOR_PARAMS, COMPETITOR_NAMES, PURPOSE,
@@ -370,13 +371,69 @@ test('历史 id 复用被拒（防删除再生成绕过锁定历史）', () => {
 
 // ---- 热度 ----
 
-test('热度坐标恒等、取值合法、随周/题材变化', () => {
-  const a = heatLevel(42, 3, 'action')
-  assert.equal(a, heatLevel(42, 3, 'action'))
+test('热度坐标恒等、取值合法、随周变化（维度坐标）', () => {
+  const a = heatLevel(42, 3, 'sf')
+  assert.equal(a, heatLevel(42, 3, 'sf'))
   assert.ok(HEAT_LEVELS.includes(a))
   const levels = new Set()
-  for (let w = 0; w < 40; w++) levels.add(heatLevel(42, w, 'action'))
+  for (let w = 0; w < 40; w++) levels.add(heatLevel(42, w, 'sf'))
   assert.ok(levels.size >= 2, '热度应随周变化')
+})
+
+// ---- C-17 题材 ↔ 热度显式映射 ----
+
+test('C-17 六种题材全部映射，四个热度维度全部被覆盖，权重和为 1000', () => {
+  assert.equal(GENRES.length, 6)
+  assert.equal(HEAT_DIMENSIONS.length, 4)
+  const referenced = new Set()
+  for (const genre of GENRES) {
+    const weights = GENRE_HEAT_WEIGHTS[genre]
+    assert.ok(Array.isArray(weights) && weights.length > 0, `题材缺映射: ${genre}`)
+    const sum = weights.reduce((acc, [, w]) => acc + w, 0)
+    assert.equal(sum, 1000, `权重和应为 1000‰: ${genre}=${sum}`)
+    for (const [dimension, weight] of weights) {
+      assert.ok(HEAT_DIMENSIONS.includes(dimension), `非热度维度: ${genre}→${dimension}`)
+      assert.ok(weight > 0, `权重必须为正: ${genre}→${dimension}`)
+      referenced.add(dimension)
+    }
+  }
+  assert.deepEqual([...referenced].sort(), [...HEAT_DIMENSIONS].sort(), '四个维度都必须被引用')
+})
+
+test('C-17 题材名不得直接当热度维度命中（禁止同名兜底）', () => {
+  // 旧实现把 offer.genre 当 heat 的键查询：shape 相同的 heat 表下必然命中或落到 mid。
+  const market = { heat: { sf: { level: 'boom', changed_week: 0 }, drama: { level: 'low', changed_week: 0 } } }
+  // action：sf 600 + drama 400 → (1200*600 + 900*400)/1000 = 1080
+  assert.equal(heatFactor(market, 'action'), 1080)
+  // 未映射题材一律中性 1000，不因同名缺省而伪装成有效热度。
+  assert.equal(heatFactor(market, 'drama'), 1000)
+  assert.equal(heatFactor(market, 'unknown'), 1000)
+  // 维度缺失时剔除该权重后归一化，不补 mid。
+  assert.equal(heatFactor({ heat: { drama: { level: 'low', changed_week: 0 } } }, 'scifi'), 900)
+  // 维度存在但档位非法：不参与加权。
+  assert.equal(heatFactor({ heat: { drama: { level: 'bogus', changed_week: 0 } } }, 'sports'), 1000)
+})
+
+test('C-17 热度逐周刷新：四维度齐全、档位变化时更新 changed_week', () => {
+  const first = nextHeat({}, 7, 1)
+  assert.deepEqual(Object.keys(first).sort(), [...HEAT_DIMENSIONS].sort())
+  for (const dimension of HEAT_DIMENSIONS) {
+    assert.ok(HEAT_LEVELS.includes(first[dimension].level))
+    assert.equal(first[dimension].changed_week, 1)
+  }
+  // 幂等：同 (seed, week) 重放一致。
+  assert.deepEqual(nextHeat({}, 7, 1), first)
+  // 档位未变时保留旧 changed_week；变化时记为本周。
+  const constructed = Object.fromEntries(
+    HEAT_DIMENSIONS.map((d) => [d, { level: first[d].level, changed_week: 0 }]),
+  )
+  const same = nextHeat(constructed, 7, 1)
+  for (const dimension of HEAT_DIMENSIONS) assert.equal(same[dimension].changed_week, 0, dimension)
+  const moved = nextHeat({ ...constructed, sf: { level: 'bogus', changed_week: 99 } }, 7, 1)
+  assert.equal(moved.sf.changed_week, 1, '档位变化应记本周')
+  assert.equal(moved.drama.changed_week, 0, '档位未变应保留原周')
+  assert.equal(heatLevelPermille('boom'), 1200)
+  assert.equal(heatLevelPermille('bogus'), 0)
 })
 // ---- issue #6 A（R1）：市场竞争只做机会挤压 ----
 
