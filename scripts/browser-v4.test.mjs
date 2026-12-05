@@ -208,8 +208,8 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
       }
       // 让创始监督真实参与一周制作，交付时的团队快照才会留名（后续的存档断言依赖这一点）。
       state = command('advance_week', { state }).state
-      // 正面场景第一步：把项目内的摄影员工按命令 25 转职为监督。创始监督自身的综合 S=58，低于
-      // 转职门槛 60，故夹具把该员工的七维抬到 75/潜力 100 作为"高能力候选"的等价前提，
+      // 正面场景第一步：把项目内的脚本员工按命令 25 转职为监督。创始监督自身的综合 S=61.96，
+      // 转职门槛 60 虽已满足，但夹具仍把另一名员工的七维抬到 75/潜力 100 作为"高能力候选"前提，
       // 职业通道与 S 门槛的实际判定仍由核心执行（与原生/WASM 用例同一做法）。
       const successor = state.staff.find((entry) => entry.id === 'staff_post')
       if (!successor) throw new Error(`名册缺少转职候选 staff_post｜${summary(state)}`)
@@ -255,7 +255,7 @@ test('v4 浏览器：委员会＋承制双项目、招聘竞争、外包、周�
     await page.getByText('已读取本地存档。', { exact: true }).waitFor()
     await page.getByRole('button', { name: /^制作与外包/ }).click()
     assert.equal(await page.getByRole('tab').count(), 2)
-    await page.getByLabel('陈原画 所属项目').selectOption('work_02')
+    await page.getByLabel('程野 所属项目').selectOption('work_02')
     const itemSelect = page.getByRole('combobox', { name: /^工作项/ })
     assert.ok(await itemSelect.locator('option').count() > 0, '公共制作门槛完成后应解锁可外包工作项')
     await itemSelect.selectOption({ index: 0 })

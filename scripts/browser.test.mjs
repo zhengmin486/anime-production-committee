@@ -75,7 +75,7 @@ async function openGame(page) {
   await page.getByRole('button', { name: '开始经营', exact: true }).click()
   await cashButton(page).waitFor()
   await settleEntry(page)
-  await cashButton(page).filter({ hasText: '¥14,000,000' }).waitFor()
+  await cashButton(page).filter({ hasText: '¥10,600,000' }).waitFor()
 }
 
 async function openWorkspace(page, name) {
@@ -109,7 +109,7 @@ test('标题页是唯一入口：读档明确置灰，开始经营后才加载�
     const response = await wasmResponse
     assert.match(response.headers()['content-type'], /application\/wasm/)
     assert.deepEqual([...((await response.body()).subarray(0, 4))], [0, 97, 115, 109])
-    await cashButton(page).filter({ hasText: '¥14,000,000' }).waitFor()
+    await cashButton(page).filter({ hasText: '¥10,600,000' }).waitFor()
     await settleEntry(page)
     assert.match(hudNumber(await weekButton(page).innerText()), /0\/520/)
     await page.screenshot({ path: resolve(screenshots, 'office-desktop.png'), fullPage: true, animations: 'disabled' })
@@ -144,9 +144,9 @@ test('业务按住并接下企划后进入在制，本周推进一周提交核�
     await openGame(page)
     await openWorkspace(page, '业务')
     await page.getByRole('button', { name: '锁定企划' }).click()
-    await cashButton(page).filter({ hasText: '¥4,650,000' }).waitFor()
+    await cashButton(page).filter({ hasText: '¥1,250,000' }).waitFor()
     await page.getByRole('button', { name: '开始制作' }).click()
-    await cashButton(page).filter({ hasText: '¥174,650,000' }).waitFor()
+    await cashButton(page).filter({ hasText: '¥171,250,000' }).waitFor()
     await closeDetail(page)
 
     await openWorkspace(page, '作品')
@@ -157,7 +157,7 @@ test('业务按住并接下企划后进入在制，本周推进一周提交核�
     await page.getByRole('button', { name: '推进本周', exact: true }).click()
     await page.waitForFunction(() => document.querySelector('[data-testid="hud-week"]')?.textContent?.includes('1 / 520')
       || /1\s*\/\s*520/.test(document.body.innerText))
-    await cashButton(page).filter({ hasText: '¥173,604,000' }).waitFor()
+    await cashButton(page).filter({ hasText: '¥170,812,800' }).waitFor()
     assert.match(hudNumber(await weekButton(page).innerText()), /1\/520/)
     await page.screenshot({ path: resolve(screenshots, 'week-desktop.png'), fullPage: true, animations: 'disabled' })
     watcher.assertClean()
@@ -208,7 +208,7 @@ test('v4 WASM 加载失败不给假界面，恢复资源后重载可真实初始
     await page.unroute(pattern)
     await page.reload()
     await page.getByRole('button', { name: '开始经营', exact: true }).click()
-    await cashButton(page).filter({ hasText: '¥14,000,000' }).waitFor()
+    await cashButton(page).filter({ hasText: '¥10,600,000' }).waitFor()
     await settleEntry(page)
     await page.getByRole('navigation', { name: '切换工作区' }).waitFor()
   } finally { await context.close() }

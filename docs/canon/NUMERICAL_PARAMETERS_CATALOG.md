@@ -337,14 +337,14 @@ superseded_by: []
 
 | 参数 | 实现值 | 单位 | 生效位置 | 标记 |
 |---|---|---|---|---|
-| 开局现金 | 14,000,000 | 元 | `runtime.cpp:5414-5415` | M0 冻结 |
-| 开局四人周薪 | 238,000 / 208,000 / 170,000 / 170,000，合计 **786,000** | 元/周 | 同上 + M0_CONTRACT_FREEZE:848 | 即议题正文的 78.60 万元/周 |
+| 开局现金 | 10,600,000 | 元 | `runtime.cpp` initialize | M0 冻结（2026-12-06 由 14,000,000 调整） |
+| 开局四人周薪 | 44,600 / 45,200 / 42,800 / 44,600，合计 **177,200** | 元/周 | `runtime.cpp` initialize | 走招聘同一公式，不再手写档位 |
 | 招聘核心周薪 | `20,000 + 主能力 × 300` | 元/周 | `runtime.cpp:840-841/909` | `[PLACEHOLDER]` |
 | 临时员工周薪 | 上式 × 120% | 元/周 | `runtime.cpp:1030` | 相对核心的 20% 溢价，未登记过 |
 | 临时员工签约费 | 周薪 × 2 | 元 | `runtime.cpp:1030` 附近 | 即时入账 |
 | 工资分桶 | 核心进 `salary`、临时进 `temporary`；分配到项目的按 `assignment_work_id` 归项目账 | — | `runtime.cpp:6548-6556` | DEC-ECON-001 |
 
-**内容侧分歧（2026-12-04 收口）：** `content/opening/starting_team.json` 用四名员工卡（225,000/224,000/224,000/207,000 = **880,000 元/周**）作为开局名册，与 M0 冻结的 786,000 元/周并存；`validate-content-assets.mjs` 只复核该文件自身现金流与 `kernel.cpp` 三张表一致，**从不与运行时名册对账**。当前经济基线以 V4 Runtime / M0 的 786,000 元/周为准；内容卡 880,000 元/周保留为 #7/#8 开局名册的 `[M7_TEMP]` 候选，不得表述为 Runtime 现值或当前现金流结论，也不在本议题内改数。该文件原有的“全部来自 Runtime 现值”假声明已改为显式分歧标注，并有断言防回归。
+**口径统一（2026-12-06）：** `content/opening/starting_team.json` 的四人与 V4 Runtime 开局名册同一批（陆知远 / 程野 / 温以宁 / 苏迟），周薪合计 177,200 元/周、期初现金 10,600,000，均与 Runtime 逐值一致；内容侧 880,000 元/周的旧候选与 M0 的 786,000 手写口径一并作废。`validate-content-assets.mjs` 复核该文件自身现金流与 `kernel.cpp` 三张表，`economy-calibration.test.mjs` 额外守住"内容侧与运行时同数"。
 
 **决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[M0_CONTRACT_FREEZE.md](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE.md](DOMAIN_ARCHITECTURE.md)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
 

@@ -2234,7 +2234,7 @@ TEST(V4FacilityExpansion, NewMaintenanceStartsAtNextWeeklySettlement) {
     const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
     ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
     EXPECT_EQ(advanced.at("report").at("funds").at("costs").at("operations"), 550000);
-    EXPECT_EQ(advanced.at("report").at("funds").at("delta"), -786000 - 550000);
+    EXPECT_EQ(advanced.at("report").at("funds").at("delta"), -177200 - 550000);
     EXPECT_EQ(advanced.at("state").at("company").at("week"), 1);
 }
 

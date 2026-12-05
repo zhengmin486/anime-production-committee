@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "card_id": "character_card_staff_cheng_ye",
+  "status": "opening_custom_m7_temp",
+  "source": {
+    "space": "开局定制（2026-12-06）",
+    "document": "开局需求倒推（IMMEDIATE）",
+    "author": "项目内定制",
+    "url": ""
+  },
+  "staff": {
+    "id": "staff_cheng_ye",
+    "name": "程野",
+    "role": "作画",
+    "employment": "core",
+    "abilities": {
+      "planning": 25,
+      "direction": 40,
+      "original_art": 84,
+      "animation": 72,
+      "photography": 46,
+      "sound": 22,
+      "coordination": 38
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 34,
+      "direction": 48,
+      "original_art": 94,
+      "animation": 86,
+      "photography": 58,
+      "sound": 30,
+      "coordination": 48
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "slow_polish",
+    "weekly_salary": 45200,
+    "signing_fee": 0,
+    "fatigue": 0,
+    "morale": 80,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "contract_injection_ready": false,
+  "pending_fields": [
+    "character_content 仍需内容团队补完（当前为开局定制简版）"
+  ],
+  "character_content": {
+    "age": 33,
+    "gender": "男",
+    "one_line": "作监出身的原画，动作和机械最拿手，出活慢但几乎不返工。",
+    "bio": "专科毕业进外包作画公司，靠机械作画被提拔成作监。对线条和透视有洁癖，一张 Layout 能改三遍；不接自己不认可的设定。带两个新人，教法是把废稿摊开一张张讲。",
+    "personality": [],
+    "quote": "这张我重画，别催。",
+    "visual": "三十出头男性，格子衬衫袖口有铅灰，桌上一排不同硬度的铅笔。"
+  },
+  "content_proposals": [],
+  "tuning": {
+    "opening_duty": "Layout 与一原主责，兼人设与美术设定的画面把关。"
+  }
+}

@@ -204,7 +204,7 @@ test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () 
     assert.ok(prep.state_valid, `${label} 预演终局状态非法: ${JSON.stringify(prep.state_error)}`)
     assert.ok(prep.commands.every((name) => [...M7_SCENARIO_COMMAND_CONTRACT,
       ...M7_READ_ONLY_COMMANDS].includes(name)), `${label} 出现未登记命令 ${prep.commands}`)
-    assert.ok(prep.metrics.opening_funds === 14000000, `${label} 必须使用 Runtime 期初资金，不得注资`)
+    assert.ok(prep.metrics.opening_funds === 10600000, `${label} 必须使用 Runtime 期初资金，不得注资`)
     assert.ok(prep.metrics.min_cash > 0, `${label} 预演期内不得出现负现金`)
     assert.ok(prep.metrics.weeks_advanced === M7_STOP_LINE.prep_run_weeks, `${label} 预演必须跑满有界周数`)
     assert.ok(prep.save_restore.replay !== null && prep.save_restore.replay.equal,
@@ -299,7 +299,7 @@ test('M7 周策略自守卫：planWeek 单独调用也不会把范围外命令�
   const { variant } = findVariant('quality_single', 'single')
   const state = {
     company: { week: 0, reputation: 0, status: 'running', facility_expansion_level: 0 },
-    finance: { opening_funds: 14000000, balance: 20000000 },
+    finance: { opening_funds: 10600000, balance: 20000000 },
     staff: [],
     works: [],
     contracts: [],

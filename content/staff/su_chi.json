@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "card_id": "character_card_staff_su_chi",
+  "status": "opening_custom_m7_temp",
+  "source": {
+    "space": "开局定制（2026-12-06）",
+    "document": "开局需求倒推（IMMEDIATE）",
+    "author": "项目内定制",
+    "url": ""
+  },
+  "staff": {
+    "id": "staff_su_chi",
+    "name": "苏迟",
+    "role": "脚本",
+    "employment": "core",
+    "abilities": {
+      "planning": 82,
+      "direction": 68,
+      "original_art": 30,
+      "animation": 22,
+      "photography": 24,
+      "sound": 46,
+      "coordination": 42
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 92,
+      "direction": 80,
+      "original_art": 38,
+      "animation": 30,
+      "photography": 34,
+      "sound": 58,
+      "coordination": 54
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "deadline_calm",
+    "weekly_salary": 44600,
+    "signing_fee": 0,
+    "fatigue": 0,
+    "morale": 80,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "contract_injection_ready": false,
+  "pending_fields": [
+    "character_content 仍需内容团队补完（当前为开局定制简版）"
+  ],
+  "character_content": {
+    "age": 37,
+    "gender": "男",
+    "one_line": "写系列构成的老手，擅长群像和日常，交稿前一周才开始动笔但从不误期。",
+    "bio": "做过杂志编辑，转行写动画脚本，靠一部日常群像片成名。习惯先把每集的\"落点\"写成一句话，再倒推结构。对改编有分寸，知道哪些原作的骨头不能动。",
+    "personality": [],
+    "quote": "先把这集要落在哪儿说清楚。",
+    "visual": "三十多岁男性，圆框眼镜，桌上永远有一杯凉掉的茶和一叠单集卡片。"
+  },
+  "content_proposals": [],
+  "tuning": {
+    "opening_duty": "系列构成与单集剧本主责，把原作拆成能拍的集数结构。"
+  }
+}

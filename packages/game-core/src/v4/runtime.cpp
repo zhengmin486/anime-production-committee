@@ -72,7 +72,7 @@ constexpr int kMoraleWorkPenalty = 2;
 constexpr int kMoraleRestGain = 1;
 constexpr int kFatigueWorkGain = 8;
 constexpr int kFatigueRestLoss = 4;
-constexpr int kFounderPotentialHeadroom = 15;
+// 开局四人的潜力由内容卡逐维给定，不再统一按能力 +15 推算（2026-12-06 定制名册）。
 constexpr int kQualityFactorMax = 1040;  // v0.5：质量均值 105 → 1040‰
 
 // #147：WorkPlan.overtime 周结算消费 [PLACEHOLDER]（数值待 #59 标定）：
@@ -5817,7 +5817,8 @@ std::string initialize(const std::string& input) {
         state.company.facility_expansion_level = 0;
 
         auto make_staff = [](const std::string& id, const std::string& staff_name, const std::string& role,
-                             std::array<int, kAbilityCount> abilities, std::int64_t weekly_salary) {
+                             std::array<int, kAbilityCount> abilities, std::array<int, kAbilityCount> potential,
+                             const char* talent, std::int64_t weekly_salary) {
             Staff member;
             member.id = id;
             member.name = staff_name;
@@ -5826,9 +5827,9 @@ std::string initialize(const std::string& input) {
             member.abilities = abilities;
             for (int i = 0; i < kAbilityCount; ++i) {
                 member.potential[static_cast<std::size_t>(i)] =
-                    std::min(100, abilities[static_cast<std::size_t>(i)] + kFounderPotentialHeadroom);
+                    std::min(100, potential[static_cast<std::size_t>(i)]);
             }
-            member.talent_type = "specialist";
+            member.talent_type = talent;
             member.weekly_salary = weekly_salary;
             // 创始名册不是通过 hire_core 进来的，没有签约费可记；
             // 留 0 才不会凭空出现一笔从未入过账的 signing_fee。
@@ -5837,15 +5838,33 @@ std::string initialize(const std::string& input) {
             member.morale = 80;
             return member;
         };
-        state.staff.push_back(make_staff("staff_dir", "林监督", "监督", {60, 80, 45, 40, 40, 40, 70}, 238000));
-        state.staff.push_back(make_staff("staff_ka", "陈原画", "作画", {45, 55, 85, 60, 45, 45, 40}, 208000));
-        state.staff.push_back(make_staff("staff_anim", "许动画", "演出", {40, 45, 60, 75, 50, 50, 40}, 170000));
-        state.staff.push_back(make_staff("staff_post", "周摄影", "摄影", {40, 45, 50, 50, 70, 70, 45}, 170000));
+        // 开局名册按开局需要定制（2026-12-06）：四槽企划（短篇-小 / OVA-小 / OVA-大 / TV-小）
+        // 必须都有人能接，不可外包工序（系列构成、剧本、演出规划、Layout、人设、美术设定、
+        // 合成、混音、母版）要尽量有人主责。因此配成 监督 / 作画 / 演出 / 脚本：
+        // 监督与演出各自通过项目矩阵，双开时可由演出通道接管短篇/OVA。
+        // 分工：陆知远=终审与统筹，程野=Layout/一原/人设，温以宁=分镜演出，苏迟=系列构成与剧本。
+        // 周薪走招聘同一套公式（kSalaryBase + 主能力 × kSalaryPerPrimary），
+        // 创始名册不再另立手写档位：主能力分别是演出 82 / 原画 84 / 演出 76 / 企划 82，
+        // 对应 44,600 / 45,200 / 42,800 / 44,600，合计 177,200 元/周。
+        state.staff.push_back(make_staff("staff_dir", "陆知远", "监督",
+                                         {70, 82, 55, 48, 45, 40, 62}, {82, 92, 64, 56, 54, 50, 76},
+                                         "steady_floor", kSalaryBase + 82 * kSalaryPerPrimary));
+        state.staff.push_back(make_staff("staff_ka", "程野", "作画",
+                                         {25, 40, 84, 72, 46, 22, 38}, {34, 48, 94, 86, 58, 30, 48},
+                                         "slow_polish", kSalaryBase + 84 * kSalaryPerPrimary));
+        state.staff.push_back(make_staff("staff_anim", "温以宁", "演出",
+                                         {58, 76, 62, 54, 44, 36, 48}, {72, 88, 74, 68, 56, 46, 62},
+                                         "fast_push", kSalaryBase + 76 * kSalaryPerPrimary));
+        state.staff.push_back(make_staff("staff_post", "苏迟", "脚本",
+                                         {82, 68, 30, 22, 24, 46, 42}, {92, 80, 38, 30, 34, 58, 54},
+                                         "deadline_calm", kSalaryBase + 82 * kSalaryPerPrimary));
 
         state.suppliers = initial_suppliers();
         state.partners = initial_partners();
-        state.finance.opening_funds = 14000000;
-        state.finance.balance = 14000000;
+        // 开局现金按「付得起最贵企划定金 + 留下与原设计相当的缓冲」定：TV-小 定金
+        // 170,000,000 × 50‰ = 8,500,000，扣完还剩 2,100,000，按 377,200/周 约撑 5.6 周。
+        state.finance.opening_funds = 10600000;
+        state.finance.balance = 10600000;
         state.market = initial_market();
         state.events = EventState{};
         state.recruitment = initial_recruitment(seed);

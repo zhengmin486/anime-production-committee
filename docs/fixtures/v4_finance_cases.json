@@ -1,7 +1,7 @@
 {
   "description": "#51 Finance 手算对账 fixture。数值按 DA §7.5 冻结公式与 M0 §4 INV-16/INV-17 人工推演得到，不是运行结果回填；由 scripts/v4.test.mjs 在真实 WASM 核心上逐条重放（test('#51 手算对账 fixture：…')）。未列出的场景不得声称已覆盖。",
   "constants": {
-    "opening_funds": 14000000,
+    "opening_funds": 10600000,
     "offer_01_contract_budget": 170000000,
     "committee_total_investment_multiplier": 2,
     "deposit_rate_permille_regular": 50,
@@ -17,27 +17,44 @@
       "id": "FN-01",
       "title": "承制立项：契约预算一次性到账，预算本身在入账前不是现金",
       "steps": "initialize(seed 7) -> start_work(offer_01, mode=contract)",
-      "arithmetic": "14,000,000 + 170,000,000 = 184,000,000",
+      "arithmetic": "10,600,000 + 170,000,000 = 180,600,000",
       "expect": {
         "entry_count": 1,
         "entries": [
-          { "category": "contract_received", "amount": 170000000, "work_id": "work_01", "id_suffix": ".contract.work_01", "counterparty": null }
+          {
+            "category": "contract_received",
+            "amount": 170000000,
+            "work_id": "work_01",
+            "id_suffix": ".contract.work_01",
+            "counterparty": null
+          }
         ],
-        "balance": 184000000
+        "balance": 180600000
       }
     },
     {
       "id": "FN-02",
       "title": "委员会 50% 立项：合同收入与投资本金分记两笔，互不合并",
       "steps": "initialize(seed 7) 补足到 184,000,000 现金 -> start_work(offer_01, mode=committee, percent=50, 两个伙伴)",
-      "arithmetic": "期初 14,000,000 + 预置 170,000,000 = 184,000,000；总盘子 = 170,000,000 × 2 = 340,000,000；公司应付 = 340,000,000 × 50% = 170,000,000；184,000,000 + 170,000,000 − 170,000,000 = 184,000,000",
+      "arithmetic": "期初 10,600,000 + 预置 170,000,000 = 180,600,000；总盘子 = 170,000,000 × 2 = 340,000,000；公司应付 = 340,000,000 × 50% = 170,000,000；184,000,000 + 170,000,000 − 170,000,000 = 184,000,000",
       "expect": {
         "entry_count": 2,
         "entries": [
-          { "category": "contract_received", "amount": 170000000, "work_id": "work_01", "id_suffix": ".contract.work_01" },
-          { "category": "investment_paid", "amount": -170000000, "work_id": "work_01", "id_suffix": ".investment.work_01", "counterparty_prefix": "committee_" }
+          {
+            "category": "contract_received",
+            "amount": 170000000,
+            "work_id": "work_01",
+            "id_suffix": ".contract.work_01"
+          },
+          {
+            "category": "investment_paid",
+            "amount": -170000000,
+            "work_id": "work_01",
+            "id_suffix": ".investment.work_01",
+            "counterparty_prefix": "committee_"
+          }
         ],
-        "balance": 184000000
+        "balance": 180600000
       }
     },
     {
@@ -53,9 +70,20 @@
         "investment_amount": -160650000,
         "entry_count": 3,
         "entries": [
-          { "category": "production", "work_id": null, "id_suffix": ".deposit", "counterparty_is_offer": true },
-          { "category": "contract_received", "id_suffix": ".contract.work_01" },
-          { "category": "investment_paid", "id_suffix": ".investment.work_01" }
+          {
+            "category": "production",
+            "work_id": null,
+            "id_suffix": ".deposit",
+            "counterparty_is_offer": true
+          },
+          {
+            "category": "contract_received",
+            "id_suffix": ".contract.work_01"
+          },
+          {
+            "category": "investment_paid",
+            "id_suffix": ".investment.work_01"
+          }
         ],
         "deposit_credit": true,
         "no_refund_entry": true,
@@ -66,14 +94,20 @@
       "id": "FN-04",
       "title": "延播费：一笔 production 出账，金额是冻结常量；承制模式禁止延期",
       "steps": "FN-02 之后 request_extension(work_01)；另用 FN-01 的承制项目验证模式门槛",
-      "arithmetic": "184,000,000 − 250,000 = 183,750,000；流水由 2 笔变 3 笔",
+      "arithmetic": "180,600,000 − 250,000 = 180,350,000；流水由 2 笔变 3 笔",
       "expect": {
         "contract_mode_error_code": "MODE_NOT_ALLOWED",
         "entry_count_after": 3,
         "entries": [
-          { "category": "production", "amount": -250000, "work_id": "work_01", "id_suffix": ".extension.work_01", "memo": "extension" }
+          {
+            "category": "production",
+            "amount": -250000,
+            "work_id": "work_01",
+            "id_suffix": ".extension.work_01",
+            "memo": "extension"
+          }
         ],
-        "balance": 183750000
+        "balance": 180350000
       }
     },
     {
@@ -91,12 +125,12 @@
       "id": "FN-06",
       "title": "中止（进度 ≤50%）：只记违约金，不退款",
       "steps": "FN-01 之后把全部工作项做到 1/4，再 abort_work(work_01)",
-      "arithmetic": "违约金 = 170,000,000 × 150‰ = 25,500,000（DEC-PROJECT-001 低进度分支）；184,000,000 − 25,500,000 = 158,500,000",
+      "arithmetic": "违约金 = 170,000,000 × 150‰ = 25,500,000（DEC-PROJECT-001 低进度分支）；180,600,000 − 25,500,000 = 155,100,000",
       "expect": {
         "penalty_amount": -25500000,
         "refund_entry_count": 0,
         "penalty_entry_count": 1,
-        "balance": 158500000,
+        "balance": 155100000,
         "balance_equals_ledger": true
       }
     },
@@ -104,7 +138,7 @@
       "id": "FN-07",
       "title": "中止（进度 >50%）：退款按现金流出入账，不再叠加违约金",
       "steps": "FN-01 之后把全部工作项做到 floor(3/4)，再 abort_work(work_01)",
-      "arithmetic": "权威总工作量 T = 25,800 点（5 公共项 + 10 集 × 12 项），已完成 D = 19,340 点 > T/2；退款额 = floor(170,000,000 × (25,800 − 19,340) / 25,800) = 42,565,891，按 #227 F-1 裁决以负数记入流水：184,000,000 − 42,565,891 = 141,434,109",
+      "arithmetic": "权威总工作量 T = 25,800 点（5 公共项 + 10 集 × 12 项），已完成 D = 19,340 点 > T/2；退款额 = floor(170,000,000 × (25,800 − 19,340) / 25,800) = 42,565,891，按 #227 F-1 裁决以负数记入流水：180,600,000 − 42,565,891 = 138,034,109",
       "expect": {
         "progress_total": 25800,
         "progress_done": 19340,
@@ -112,7 +146,7 @@
         "refund_entry_amount": -42565891,
         "refund_entry_count": 1,
         "penalty_entry_count": 0,
-        "balance": 141434109,
+        "balance": 138034109,
         "balance_equals_ledger": true
       },
       "resolution": "#227 F-1 已裁决（方案②）：`contract_refund` 流水按负数出账，Archive 的 `finance_summary.contract_refund` 仍以非负金额表达，profit 继续等于 `contract_received − contract_refund + …`。因此该项目流水净额与 profit 直接相等，不再存在两视图相差 2×退款的情况。"

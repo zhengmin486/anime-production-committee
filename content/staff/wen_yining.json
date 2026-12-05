@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "card_id": "character_card_staff_wen_yining",
+  "status": "opening_custom_m7_temp",
+  "source": {
+    "space": "开局定制（2026-12-06）",
+    "document": "开局需求倒推（IMMEDIATE）",
+    "author": "项目内定制",
+    "url": ""
+  },
+  "staff": {
+    "id": "staff_wen_yining",
+    "name": "温以宁",
+    "role": "演出",
+    "employment": "core",
+    "abilities": {
+      "planning": 58,
+      "direction": 76,
+      "original_art": 62,
+      "animation": 54,
+      "photography": 44,
+      "sound": 36,
+      "coordination": 48
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 72,
+      "direction": 88,
+      "original_art": 74,
+      "animation": 68,
+      "photography": 56,
+      "sound": 46,
+      "coordination": 62
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "fast_push",
+    "weekly_salary": 42800,
+    "signing_fee": 0,
+    "fatigue": 0,
+    "morale": 80,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "contract_injection_ready": false,
+  "pending_fields": [
+    "character_content 仍需内容团队补完（当前为开局定制简版）"
+  ],
+  "character_content": {
+    "age": 29,
+    "gender": "女",
+    "one_line": "分镜出身的年轻演出，情绪戏细腻，交分镜快，能独立带 OVA。",
+    "bio": "美院动画系毕业后做分镜外包，三年里画过二十多部片的分镜。擅长把台词拆成呼吸和停顿，被老监督批评\"太爱特写\"，但成片情绪确实立得住。双开时由她接短篇与 OVA。",
+    "personality": [],
+    "quote": "这场不用说话，停两秒就够。",
+    "visual": "二十多岁女性，短发，随身速写本贴满便签，笔袋里全是不同颜色的记号笔。"
+  },
+  "content_proposals": [],
+  "tuning": {
+    "opening_duty": "单集分镜与演出主责；演出职业通道可直接监督短篇/OVA，是双开时的第二监督。"
+  }
+}
