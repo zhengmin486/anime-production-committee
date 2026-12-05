@@ -15,14 +15,8 @@ namespace {
 
 constexpr int kCatalogSchemaVersion = 1;
 
-std::uint32_t fnv1a(const std::string& text) {
-    std::uint32_t hash = 2166136261U;
-    for (const char ch : text) {
-        hash ^= static_cast<std::uint8_t>(ch);
-        hash *= 16777619U;
-    }
-    return hash;
-}
+// purpose 派生统一走 kernel::hash_text（FNV-1a32），不再保留第二份本地实现：
+// 两处实现一旦漂移就会改变事件随机坐标，进而改变既有 seed 的事件流（#58）。
 
 bool one_of(const std::string& value, std::initializer_list<const char*> allowed) {
     for (const char* candidate : allowed) {
@@ -571,7 +565,7 @@ std::string committee_source_partner(const GameState& state, const Project& work
     std::sort(partners.begin(), partners.end());
     partners.erase(std::unique(partners.begin(), partners.end()), partners.end());
     const auto index = kernel::draw_below(state.seed, week, kernel::Stream::event,
-                                          fnv1a(work.id + "|" + spec.id + "|source"), 0,
+                                          kernel::hash_text(work.id + "|" + spec.id + "|source"), 0,
                                           static_cast<std::uint32_t>(partners.size()));
     return partners[index];
 }
@@ -672,7 +666,7 @@ Json draw(GameState& state, int week) {
             if (spec.random_weight <= 0) continue;
             // 每张卡独立抽样：purpose = hash(work_id|card_id)，与项目/卡片遍历顺序无关。
             const auto roll = kernel::draw_below(state.seed, week, kernel::Stream::event,
-                                                 fnv1a(work->id + "|" + spec.id), 0, 1000);
+                                                 kernel::hash_text(work->id + "|" + spec.id), 0, 1000);
             if (roll < static_cast<std::uint32_t>(spec.random_weight)) random_pool.push_back(&spec);
         }
         const auto& pool = performance.empty() ? random_pool : performance;

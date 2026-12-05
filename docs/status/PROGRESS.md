@@ -508,3 +508,10 @@ superseded_by: []
 - 参数清单 §11.1 更新为已接入并标 `[M7_TEMP]`；新增 32 条市场 Oracle 用例中的一条逐坐标对拍，原生高规格用例的硬编码点数改为 ±5% 区间断言。
 - C-17 题材映射、到期口径区分、竞品目录化、Oracle 缺口继续登记，不擅自改枚举或堆叠断言；特殊商业机会 `trigger_permille` 无 Runtime 消费者，不算已生效参数。
 - 验证：市场 Oracle 32/32、原生 162/162、`check:docs` 通过；WASM 对拍由 CI 覆盖；未跑 520 周模拟。证据见 `docs/evidence/ISSUE59_MARKET_PERTURBATION_CLOSEOUT_2026-12-05.md`。
+
+## Issue #58 随机基础设施收口与存档复现证据（2026-12-05）
+
+- `event.cpp` 的本地 `fnv1a()` 第二实现删除，两处事件 purpose 派生统一走 `kernel::hash_text()`；算法逐行相同，行为不变，避免任一改动造成事件流漂移。
+- `saveGameV4.wasm.test.ts` 新增真实写盘→读档→继续推进 3 周专项：seed 7 开局承制、3 名员工归属、加班计划、IndexedDB 写读、真实核心推进；断言读档后与连续运行状态及 `hash_state` 逐字段一致，且疲劳确实发生变化（覆盖加班/疲劳链）。
+- 不扩大实现：工作量随机波动仍不列为 M7 前置阻塞；C-17 题材热度归 #59；特殊商业机会 `trigger_permille` 无 Runtime 消费者不算已生效参数；分布形状未定义不凭直觉补造；520 周脚本仍为 L3 专项。
+- 验证：原生 162/162、`apps/web` typecheck 通过；WASM 用例由 CI 覆盖；未跑 520 周模拟。证据见 `docs/evidence/ISSUE58_RANDOM_INFRA_CLOSEOUT_2026-12-05.md`。

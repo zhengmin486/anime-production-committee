@@ -96,6 +96,21 @@ function liveState(): V4GameState {
   return advanceWeeks(started.state, 3)
 }
 
+// #58：带真实在制项目 + 员工归属 + 加班开关的状态，用来验证疲劳/加班链跨存档复现。
+function overtimeState(): V4GameState {
+  const initialized = call<{ state: V4GameState }>('initialize_game', { seed: 7 }).state
+  const offer = initialized.market.slots.find((entry) => entry.allowed_modes.includes('contract'))
+  if (!offer) throw new Error('seed 7 的开局市场应提供可承制企划')
+  let state = call<{ state: V4GameState }>('start_work', { state: initialized, offer_id: offer.id, mode: 'contract' }).state
+  const work = state.works.find((entry) => entry.status === 'producing')
+  if (!work) throw new Error('开局承制企划应进入在制状态')
+  for (const member of state.staff.slice(0, 3)) {
+    state = call<{ state: V4GameState }>('assign_staff', { state, staff_id: member.id, work_id: work.id }).state
+  }
+  state = call<{ state: V4GameState }>('set_plan', { state, work_id: work.id, plan: { overtime: true } }).state
+  return state
+}
+
 const staffMembers = (state: Loose) => [
   ...state.staff,
   ...state.recruitment.pool.map((entry: Loose) => entry.staff),
@@ -121,6 +136,27 @@ it('真实核心接受合法 v4 信封，读档后继续推进与连续运行逐
   expect(fromSave.report).toEqual(continuous.report)
   expect(call<{ hash: string }>('hash_state', { state: fromSave.state }).hash)
     .toEqual(call<{ hash: string }>('hash_state', { state: continuous.state }).hash)
+})
+
+it('真实写盘→读档→继续推进多周：seed、周数与加班疲劳链逐字段复现（#58）', async () => {
+  const { loadGameV4, saveGameV4 } = await freshStorage()
+  const state = overtimeState()
+  expect(state.works.some((entry) => entry.plan.overtime)).toBe(true)
+  const fatigueBefore = new Map(state.staff.map((member) => [member.id, member.fatigue]))
+
+  expect(await saveGameV4(state)).toBe('saved')
+  const loaded = await mustLoad(loadGameV4)
+  expect(loaded.state).toEqual(state)
+  expect(loaded.state.works.some((entry) => entry.plan.overtime)).toBe(true)
+
+  const continuous = advanceWeeks(state, 3)
+  const fromSave = advanceWeeks(loaded.state, 3)
+  expect(fromSave).toEqual(continuous)
+  expect(call<{ hash: string }>('hash_state', { state: fromSave }).hash)
+    .toEqual(call<{ hash: string }>('hash_state', { state: continuous }).hash)
+  expect(continuous.company.week).toBe(state.company.week + 3)
+  // 加班链确实在推进中产生疲劳变化，而不是只比对了静态信封。
+  expect(continuous.staff.some((member) => member.fatigue !== fatigueBefore.get(member.id))).toBe(true)
 })
 
 it('同一批损坏形状：真实核心与前端严格 Schema 给出一致结论，原档不被改写', async () => {
