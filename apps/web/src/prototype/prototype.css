@@ -2636,6 +2636,13 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
 .week-spend dd { margin: 2px 0 0; font: 700 13px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .week-spend.is-compact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
 .week-spend.is-compact dd { font-size: 12px; }
+.staff-rest-preview { margin: 8px 0 0; }
+.staff-rest-preview .staff-rest-lead { font-size: 10px; letter-spacing: .08em; color: var(--px-dim); }
+.staff-rest-preview ul { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.staff-rest-preview li { font: 700 13px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.staff-rest-preview li small { margin-left: 6px; font-weight: 400; color: var(--site-muted); }
+.staff-rest-preview.is-compact li { font-size: 12px; }
+
 /* C16 修正：C2 的 `.scene-topbar .hud-time-pop { top: calc(100% + 4px) }` 比 620 断点里
    的 `top: auto` 更具体、写在后面，于是窄屏底部抽屉一直只露出 36px。此处按同一权重补回。 */
 @media (max-width: 620px) {
