@@ -524,3 +524,12 @@ superseded_by: []
 - 契约收紧：`validate` 新增 `INV-01 market.heat 含非热度维度键`，题材名混入 heat 即 fail-closed；前端 `isV4Market` 与 `genreHeat.ts` 同表，工作台与原型的热度文案改走加权档位，未映射题材显示 `—`。
 - 验证：市场 Oracle 35/35（新增映射覆盖/权重和、禁止同名兜底、逐周刷新三条）、`check:docs` 通过、`apps/web` typecheck 通过；`apps/web` 单测 453 通过/30 失败与基线逐项一致（全部为本机缺 WASM 产物，由 CI 覆盖）。原生用例由 CI `native-tests` 校验（本机沙箱黑名单拦截 reg.exe，VsDevCmd 无法初始化）。未跑 520 周模拟。证据见 `docs/evidence/ISSUE59_C17_GENRE_HEAT_MAPPING_2026-12-05.md`。
 - 仍待处理：fantasy/sports 无固定开局样例（仅生成器与内容目录覆盖）；权重为候选值，M7 统一标定时再调。
+
+## Issue #63 裁决第 1/4 条清理：关键路径表述与三处口径差异（2026-12-05）
+
+- 第 1 条（关键路径）：全仓没有「关键路径优先」字面表述，也没有最长路径计算实现；但 `DOMAIN_ARCHITECTURE` H5 假设仍写「按门槛/关键路径/方针」，§23.2 也缺否认句。已改为「依赖解锁 + 人工指派锁 + 自动流转 + 生产方针」，并补一条：Runtime 不算最长路径 / CPM，可开工集合由 `kernel::is_unlocked` 决定、候选排序按稳定 id，蓝图里的「单集关键路径 N 点」只是依赖 DAG 的派生度量。
+- 第 4 条之一（监督 50%）：`NUMERICAL_PARAMETERS_CATALOG` §25.1 路线B样例仍按 60% 折算，与同节「旧 60% 作废」自相矛盾。按 50% 重算：理论 564 → 555 点/周、85% 后 479 → 472、40 周 19,160 → 18,880、需外包 10,840 → 11,120。只重算百分比，不重新标定。
+- 第 4 条之二（职业映射展示副本）：`apps/web/src/copy/professionMap.generated.json` 的 `support_permille` 800（原型期 PR #249 遗留）与内核 `kAssistExperiencePermille = 750` 冲突，已同步为 750，并在 `professionMap.ts` 注明镜像内核、仅供文案回显、不参与结算。该模块三个导出目前无消费者，故只同步数值、不接新用法。
+- 第 4 条之三（主责/协力回显）：工作台只写「系数由核心结算」，项目卡片只回显主能力标签与参与名单；全前端无 80%/75%/60% 倍率硬编码，回显链路无需改动。
+- 验证：`check:docs` 与 `apps/web` typecheck 通过；本轮只动文档与一个无引用的展示常量，不涉及 C++/WASM/存档。证据见 `docs/evidence/ISSUE63_RULING_CLEANUP_2026-12-05.md`。
+- 同批未合入：疲劳红灯按裁决改「≥90 统一 2 周、取消加班前置」的实现走 PR #266，因触发铁三角工期冲突（常规周也休养后稳态产能折损约 25%，十二集 TV-medium 由 week 48 completed 变为 deadline）停在草稿，等 zm 在 #63 就 A/B/C 方案裁决。

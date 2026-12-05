@@ -34,4 +34,7 @@ export function professionFitCounts<T extends { key: string; ability: string }>(
   return { primary, support }
 }
 
+// 协力经验系数：镜像 kernel.cpp 的 `kAssistExperiencePermille`（[M7_TEMP] 750‰）。
+// 仅供文案回显，不参与任何结算；改这里必须同步改内核，不得让它变成第二套规则
+// （2026-12-04 zm 裁决，#63：旧 800‰ 副本以此为准同步）。
 export const supportPermille = data.coefficients.support_permille
