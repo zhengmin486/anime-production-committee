@@ -8712,6 +8712,44 @@ test('#63 A 裁决：十二集 TV-medium 在开局四人编制下按规则到期
     contracts: 64,
     weeks: 52
   }, detail)
+
+  // #64：到期路径的真实账目核算（真实逐周排产，不用独立工作量估算）。
+  const summary = record.finance_summary
+  assert.equal(summary.penalty, record.penalty_paid, detail)
+  assert.equal(summary.total_costs,
+    Object.values(summary.costs).reduce((sum, amount) => sum + amount, 0), detail)
+  // 十二集走承制而非 M4 商业路径，`fixed_prelaunch_cost*` 三元组不产生
+  // （runtime 里 `fixed_prelaunch_cost = m4_commercial && !aborted ? offer... : 0`）。
+  // 这条锁住现状：将来若改成商业路径发行，这里会先红，提醒补「实付 + 豁免 = 名义」对账。
+  assert.equal(record.fixed_prelaunch_cost, undefined, detail)
+  // 类目对拍：项目侧 production 只含本项目流水；外包支出只含签约预付。
+  const productionLedger = first.state.finance.entries.filter((entry) =>
+    entry.work_id === record.id && entry.category === 'production')
+  assert.equal(summary.costs.production,
+    -productionLedger.reduce((sum, entry) => sum + entry.amount, 0), detail)
+  const preparedLedger = first.state.finance.entries.filter((entry) =>
+    entry.category === 'outsourcing' && entry.memo === 'outsourcing_prepaid')
+  assert.equal(-preparedLedger.reduce((sum, entry) => sum + entry.amount, 0),
+    summary.costs.outsourcing, detail)
+  // 收入、罚金与利润集中在一处校准：到期路径没有「完成」收入模型可套用。
+  const econFacts = {
+    penalty: summary.penalty,
+    commercial_share: summary.commercial_share,
+    bd_revenue: summary.bd_revenue,
+    total_costs: summary.total_costs,
+    profit: summary.profit,
+    failed_contracts: first.diagnostics.failed_contracts
+  }
+  assert.deepEqual(econFacts, {
+    // 到期路径实测（seed 20261128，2026-12-05）：违约金按规则计 83,040,000，已含在 total_costs 里；
+    // 承制合同款固定入账，所以即便到期失败，项目归因利润仍为正（200,000,000 合同款 − 187,785,680 成本）。
+    penalty: 83040000,
+    commercial_share: 134136,
+    bd_revenue: 134136,
+    total_costs: 187785680,
+    profit: 12348456,
+    failed_contracts: 0
+  }, JSON.stringify(econFacts))
 })
 
 // #142：玩家主流程的短程闭环（完整 47/52 周交付见 runTvEpisode 系列）。
