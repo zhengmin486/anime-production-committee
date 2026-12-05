@@ -68,6 +68,8 @@ export interface V4Offer {
   name: string
   source: V4Source
   scale: V4Scale
+  /* Runtime supervisor_gate derives the small / medium / large gate from this field. */
+  workload_scale_permille?: number
   contract_budget: number
   duration_weeks: number
   episode_count: number
@@ -144,6 +146,8 @@ export interface V4Staff {
   temporary_contract: { work_id: string; start_week: number; end_week: number } | null
   /* 请假/放归：核心给的是「哪一周之后算离组」，不是倒计时；0 与缺省都当没请假。 */
   release_after_week?: number | null
+  /* Number of forced-rest weeks remaining; optional for snapshots created before #57. */
+  forced_rest_weeks?: number
 }
 
 export interface V4LedgerEntry {
