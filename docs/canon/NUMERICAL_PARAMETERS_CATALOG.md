@@ -134,11 +134,11 @@ superseded_by: []
 | 能力升级阈值 | 不同能力值升 1 点分别需要多少经验 | **首版候选接入**：能力 <30 为 1.0 EXP；30–59 为 1.0→1.6；60–74 为 3.5→6.5；75–89 为 10→20；90–99 为 25→45（整数插值，单位 EXP） | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 分段成长曲线 | 新手、骨干、大师阶段的经验成本函数 | **已确认分段方向**：低于 40、40–69、70 及以上；首版按 #54 的 520 周候选成本接入，边界取 30/60/75/90，仍待 M7 标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 经验溢出处理 | 一周跨越多个升级阈值时的经验扣除和剩余经验 | **规则已确认**；整数和舍入细节待细化 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 潜力揭示节奏 | 完整交付作品数、接近潜力上限时的揭示条件 | **方向已确认**：完整交付 1–2 部作品可逐步揭示；当前假设为周结算 `potential - ability ≤ 5` 时揭示，非中止/非强制完整交付每名实际核心贡献者（含监督）再揭示一维，按能力数组顺序取首个未揭示维度；跨作品计数尚未实现 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 带新加速 | 带新加速型特性对新人的经验倍率 | **临时参考**：135% | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
+| 潜力揭示节奏 | 完整交付作品数、接近潜力上限时的揭示条件 | **方向已确认**：完整交付 1–2 部作品可逐步揭示；当前假设为周结算 `potential - ability ≤ 5` 时揭示，非中止/非强制完整交付每名实际核心贡献者（含监督）再揭示一维，按能力数组顺序取首个未揭示维度。**跨作品 1–2 部计数为零实现，不列为可标定参数**；上述两处已实现假设标记为 ASSUMPTION，不是已确认规则 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
+| 带新加速 | 带新加速型特性对新人的经验倍率 | **零实现，不列为可标定参数**：`talent_type` 全库无效果消费者，135% 仅为设计候选（临时参考），不得当作已实现倍率 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
 | 监督专项经验 | 实际履职带来的 direction、management 经验 | **规则已确认**：项目实际正产出且监督为核心员工时获得；当前按主责 1.0 EXP/周接入，空挂不成长，倍率待标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
 | 成长触顶后的处理 | 单项能力触顶是否停止累计经验、其他能力是否继续成长 | **规则已确认**；实现细节核验 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54) |
-| 老搭档磨合减免 | 共同成功交付作品的关键主创带来的减免值 | **首版已接入候选**：按 Archive 共同交付履历派生，每部 +5%、统一上限 20%（`[M7_TEMP]`）；首版暂不按作品评级过滤，A 级门槛、关键主创判定与逐对计算待标定；合计不得超过普通磨合 50% 减免上限 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#57 加班/状态](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 老搭档磨合减免 | 共同成功交付作品的关键主创带来的减免值 | **首版候选接入 [M7_TEMP]**：本次监督 + 脚本/作画职业主创逐对判定，每对 +5%、统一上限 20%（`kSynergyPerVeteranPairPermille=50`/`kSynergyCapPermille=200`）；只认 A/S 级成功交付，同一对多次交付不叠加；合计不得超过普通磨合 50% 减免上限。[M7_TEMP] 按职业近似关键主创，产出第一的精确主责身份待 M7 标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#57 加班/状态](https://github.com/zhengmin486/anime-production-committee/issues/57) |
 | 代表作履历背书 | A/S 级委员会作品署名对谈判或伙伴匹配的权重 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#54 成长](https://github.com/zhengmin486/anime-production-committee/issues/54)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60) |
 | 后天领悟特性数量 | 员工里程碑后可领悟的特性上限 | **已确认**：至多 2 个 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#56 标签](https://github.com/zhengmin486/anime-production-committee/issues/56) |
 
@@ -243,7 +243,7 @@ superseded_by: []
 | S_eff 合成 | 有辅 80/20、无辅 85/15（其余六维整除均值） | 点 | `kernel.cpp:21-25` | 与质量账本的百分之一分口径**取整次数不同，不得互推** |
 | 周预算口径 | 用**专精工序**能力算预算；每个工作项另按**该工序能力**算周上限 | 点 | `kernel.cpp:405-409 / 417-421` | 两条曲线同名不同输入，是产能折损的主因 |
 | 监督执行占用 | 在任监督周预算 `budget / 2` | — | `kernel.cpp:407-409` | DEC-STAFF-008 的 50%，与团队系数独立叠乘 |
-| 接手磨合 | 250‰，按默契抵减，默契 50‰/部、封顶 200‰ | ‰ | `kernel.cpp:23-25/865-873` | `[M7_TEMP]` |
+| 接手磨合 | 250‰，按老搭档减免抵减：合格主创每对 50‰、封顶 200‰（A/S 级成功交付，同一对不叠加） | ‰ | `kernel.cpp:kSynergyPerVeteranPairPermille/kSynergyCapPermille`、`runtime.cpp:veteran_pairs_for` | `[M7_TEMP]` |
 | 监督换项目 | 团队产能 900‰ | ‰ | `kernel.cpp:26/861-863` | `[M7_TEMP]` |
 | 加班产能加成 | `kOvertimeBoostPermille` 300‰（费用侧 500‰ 见 §9.3） | ‰ | `runtime.cpp:72-73` | `[PLACEHOLDER]` 待 #59 |
 | 交付门槛 | `work_done×1000 ≥ deliver_at×work_total`，`deliver_at` 缺省 1000 | ‰ | `model.hpp:148`、`runtime.cpp:347/386` | 已冻结语义 |

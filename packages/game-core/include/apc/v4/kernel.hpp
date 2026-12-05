@@ -192,9 +192,10 @@ int supervisor_switch_penalty(int points);
 // 项目本周团队产能系数：有监督人员换入时为 900，否则 1000。
 // 系数只在这里定义一次，避免 runtime 与内核各写一份而漂移。
 int team_capacity_permille(bool supervisor_switched_in);
-// 团队默契（DEC-STAFF-013 / 设计基线 §9.3）：由共同交付履历派生，不写入存档。
+// 老搭档磨合减免（DEC-STAFF-004 老搭档效应 / 设计基线 §9.3）：由关键主创共同交付履历派生，不写入存档。
 // 只降低"接手他人已开工工作"的一次性磨合损失，不增加能力、不提高基础质量、不突破质量上限。
-int synergy_permille(int shared_deliveries);
+// 入参是本次项目中「曾共同成功交付 A/S 级作品」的主创对数；每对 +50‰，同一对不重复叠加，上限 200‰。
+int synergy_permille(int veteran_pairs);
 int handover_loss_permille(int synergy_permille);
 
 // ---- 质量聚合（§7.3.4 / DEC-STAFF-008）----

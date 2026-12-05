@@ -26,7 +26,7 @@ superseded_by: []
 
 | 出口标准 | 代码位置 | 归属与说明 |
 | --- | --- | --- |
-| 经验只从实际工作项/监督活动产生，六维独立升级、溢出保留、上限 MAX、临时员工隔离 | [kernel.cpp `experience_for_participation` / `experience_for_secondary` / `experience_threshold`](../../packages/game-core/src/v4/kernel.cpp)、`reveal_next_potential` | #171 运行时；本批次仅复验，不改数值 |
+| 经验只从实际工作项/监督活动产生，七维独立升级、溢出保留、上限 MAX、临时员工隔离 | [kernel.cpp `experience_for_participation` / `experience_for_secondary` / `experience_for_coordination` / `experience_threshold`](../../packages/game-core/src/v4/kernel.cpp)、`reveal_next_potential` | #171 运行时；2026-12-05 随 #54 把辅能力/统筹经验拆为两个独立函数，初值不变；本批次仅复验，不改数值 |
 | 潜力生成、区间展示、逐步揭示、未揭示不泄露 | `kernel.cpp reveal_next_potential` + [runtime.cpp `validate_state` 的潜力区间/泄露约束](../../packages/game-core/src/v4/runtime.cpp) | #171 运行时 |
 | 疲劳/士气黄红灯、带薪强制休养、`departure_warning`，无随机离职或自动解雇 | `runtime.cpp` 阶段疲劳/士气更新（`kFatigueWorkGain`/`kFatigueRestLoss`/`kMoraleRestGain`）、`model.cpp departure_warning` 序列化 | **部分实现**：空闲周恢复与 `departure_warning` 已落地，随机离职/自动解雇不存在；红灯 `forced_rest` 的离散状态转换仍未接入 Runtime，已按 [PROGRESS.md 2026-12-02 章节](../status/PROGRESS.md) 与 [DATA_DICTIONARY_V4.md](../canon/DATA_DICTIONARY_V4.md) 的 `待实现` 登记，不在本议题补 |
 | Archive 受控 append 与完整校验，已有条目不更新/删除/重排，系列可追加且支持分支 | [runtime.cpp `archive_work_record` / `archive_exact_fields` / INV-22 校验段](../../packages/game-core/src/v4/runtime.cpp)、`series_accumulation` | #8 交付 |
