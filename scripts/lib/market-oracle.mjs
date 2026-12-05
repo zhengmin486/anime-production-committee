@@ -327,9 +327,6 @@ export function generateOffer(seed, week, index, opts = {}) {
 // 的命名目录一致（TV-小 / OVA-大 / OVA-小 / 短篇-小）；运行时目录内容仍待 #59 标定，
 // 但矩阵行口径与本表一致，规格档位由 [M7_TEMP] 固定基线给出。
 const OPENING_CELLS = Object.freeze(['tv_small', 'ova_large', 'ova_small', 'short_small'])
-const OPENING_PROJECT_CARD_IDS = Object.freeze([
-  'proj_silver_racket', 'proj_rainy_bookstore', 'proj_abyss_archive', 'proj_oden_philosophy',
-])
 export function openingCells() {
   return [...OPENING_CELLS]
 }
@@ -346,7 +343,6 @@ export function initialMarket(seed, opts = {}) {
     slots.push(generateOffer(seed, 0, i, {
       params,
       cell: OPENING_CELLS[i % OPENING_CELLS.length],
-      contentCardId: OPENING_PROJECT_CARD_IDS[i % OPENING_PROJECT_CARD_IDS.length],
       // 开局 TV-小是有意保留的挑战路线，不参与随机企划的产能过滤。
       applyCapacityFilter: false,
       sourceType: 'market',
