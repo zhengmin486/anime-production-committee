@@ -11,6 +11,9 @@ export type PeopleFocus = 'roster' | 'hiring' | 'content' | 'temp'
 
 const riskOrder: Record<RiskLevel, number> = { high: 0, medium: 1, low: 2 }
 
+/* 开局固定四人里有一名主监督；这是身份标注，不是第二套职业规则。 */
+const isMainSupervisor = (role: string) => role === '监督' || role === 'director'
+
 /* 简历摘要的主项：岗种与主项撞名时不再重复一遍（「演出 · 专长 演出 40」）。 */
 function mainAbilityText(roleLabel: string, abilityLabel: string, value: number) {
   return abilityLabel === roleLabel
@@ -50,12 +53,12 @@ export function PersonnelPage({ data, state, busy, execute, selection, onSelect,
 
   if (focus === 'roster') return <div className="proto-screen">
     <Panel eyebrow={panels.people.kicker} title={panels.people.title} marks={['confirmed']} note={panels.people.note}>
-      <div className="staff-load"><FoldList initial={4}>{staff.map((person) => {
+      <div className="staff-load" data-guide="roster"><FoldList initial={4}>{staff.map((person) => {
         const allocation = allocationOf(person.id)
         const isSwitched = (allocation?.previousProjectId ?? null) !== null && allocation?.previousProjectId !== allocation?.projectId
         return <button type="button" className={`staff-load-row${selection?.kind === 'staff' && selection.id === person.id ? ' is-selected' : ''}`} key={person.id} onClick={() => onSelect({ kind: 'staff', id: person.id })} aria-pressed={selection?.kind === 'staff' && selection.id === person.id} aria-label={`${panels.people.viewAction} ${person.name}`}>
           <span className="staff-block staff-block-sm" aria-hidden="true"><PixelIcon name="person" size={16} /></span>
-          <span className="staff-load-id"><strong>{person.name}</strong><span>{pick(roleNames, person.role, person.role)}{person.employment === 'temporary' ? ` · ${employmentNames.temporary}` : ''}</span></span>
+          <span className="staff-load-id"><strong>{person.name}</strong><span>{pick(roleNames, person.role, person.role)}{isMainSupervisor(String(person.role)) && <em className="main-supervisor-tag">{panels.people.values.mainSupervisor}</em>}{person.employment === 'temporary' ? ` · ${employmentNames.temporary}` : ''}</span></span>
           <span className="staff-load-where"><strong>{titleOf(allocation?.projectId ?? null)}</strong>
             <span className="prev-tag">{panels.people.fields.previous}：{allocation?.previousProjectId ? titleOf(allocation.previousProjectId) : panels.people.values.noRecord}</span>
             {isSwitched && <span className="switch-tag">{panels.people.values.switched}</span>}
@@ -66,7 +69,7 @@ export function PersonnelPage({ data, state, busy, execute, selection, onSelect,
         </button>
       })}</FoldList></div>
       {selectedStaff && <div className="selection-detail" role="region" aria-label={`${selectedStaff.name} ${panels.people.detailKicker}`}>
-        <div className="selection-detail-head"><div><p className="eyebrow">{panels.people.detailKicker}</p><h3>{selectedStaff.name} · {pick(roleNames, selectedStaff.role, selectedStaff.role)}</h3></div><div className="selection-detail-actions"><button className="button secondary" onClick={() => onOpenProfile(selectedStaff.id)}>{shell.staffProfile.open}</button><button className="text-button" onClick={() => onSelect(null)}>{ui.collapse}</button></div></div>
+        <div className="selection-detail-head"><div><p className="eyebrow">{panels.people.detailKicker}</p><h3>{selectedStaff.name} · {pick(roleNames, selectedStaff.role, selectedStaff.role)}{isMainSupervisor(String(selectedStaff.role)) && <em className="main-supervisor-tag">{panels.people.values.mainSupervisor}</em>}</h3></div><div className="selection-detail-actions"><button className="button secondary" onClick={() => onOpenProfile(selectedStaff.id)}>{shell.staffProfile.open}</button><button className="text-button" onClick={() => onSelect(null)}>{ui.collapse}</button></div></div>
         <dl className="portfolio-facts">
           <div><dt>{panels.people.fields.belongs}</dt><dd><select aria-label={`${selectedStaff.name} ${panels.people.fields.belongs}`} value={allocationOf(selectedStaff.id)?.projectId ?? ''} disabled={busy || state.company.status !== 'running'} onChange={(event) => execute(() => assignStaffV4(state, selectedStaff.id, event.target.value || null))}><option value="">{panels.people.values.idle}</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></dd></div>
           <div><dt>{panels.people.fields.specialty}</dt><dd>{pick(abilityNames, selectedStaff.specialty)}</dd></div>

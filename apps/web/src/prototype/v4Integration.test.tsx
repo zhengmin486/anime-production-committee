@@ -2,12 +2,14 @@ import { createRequire } from 'node:module'
 import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { workItemNames } from '../copy'
+import { workItemNames, panels } from '../copy'
 import { useV4Game } from './useV4Game'
 import { adaptReceipt, adaptV4State } from './v4Adapter'
 import { FinanceArchive } from './FinanceArchive'
 import { ReleaseStatus } from './MarketBusiness'
 import { WeeklyReceiptPreview, producingProjectCount } from './WeeklyOperations'
+import { WorkHome } from './WorkHome'
+import { isDeliverable } from './workDelivery'
 import type { V4GameState, V4Quality, V4VendorReceipt, V4WeekReport } from './v4Types'
 
 const mocks = vi.hoisted(() => ({ initializeGameV4: vi.fn() }))
@@ -295,5 +297,25 @@ describe('归档与核心流水', () => {
     await user.selectOptions(attribution, settledState.archive.works[0].id)
     expect(screen.getByRole('table', { name: '公司现金进出与按片分摊' })).toHaveTextContent('星海邮差')
     expect(screen.getByRole('table', { name: '公司现金进出与按片分摊' })).not.toHaveTextContent('公司层面')
+  })
+})
+
+describe('本作页交片入口', () => {
+  it('门槛没过时按钮禁用，过线后可点并交给外部执行', async () => {
+    const user = userEvent.setup()
+    const labels = { crew: panels.workHome.crew, production: panels.workHome.production, account: panels.workHome.account, back: panels.workHome.back }
+    const blocked = adaptV4State(projectState).projects[0]
+    const { rerender } = render(<WorkHome project={blocked} onBack={vi.fn()} onOpenSection={vi.fn()} sectionLabels={labels} deliverable={false} busy={false} onDeliver={vi.fn()} />)
+    expect(screen.getByRole('button', { name: '交片' })).toBeDisabled()
+
+    const state = structuredClone(projectState)
+    const items = [...state.works[0].common.items, ...state.works[0].episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
+    for (const item of items) if (item.is_gate) item.work_done = item.work_total
+    const ready = adaptV4State(state).projects[0]
+    expect(isDeliverable(state.works[0])).toBe(true)
+    const onDeliver = vi.fn()
+    rerender(<WorkHome project={ready} onBack={vi.fn()} onOpenSection={vi.fn()} sectionLabels={labels} deliverable busy={false} onDeliver={onDeliver} />)
+    await user.click(screen.getByRole('button', { name: '交片' }))
+    expect(onDeliver).toHaveBeenCalledTimes(1)
   })
 })

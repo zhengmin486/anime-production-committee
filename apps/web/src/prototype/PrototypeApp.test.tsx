@@ -9,6 +9,7 @@ import PrototypeApp from './PrototypeApp'
 import { MarketOffers } from './MarketBusiness'
 import { adaptV4State } from './v4Adapter'
 import { clearGuideSeen } from './guideSeen'
+import { clearTutorial } from './tutorial'
 import { loadGameV4 } from '../services/gameV4'
 import { rejectReason, studioText } from '../copy'
 import type { V4GameState, V4WeekReport } from './v4Types'
@@ -159,6 +160,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   /* 引导去重存在本地：不重置的话，起名卡只在文件里的第一条用例出现一次。 */
   clearGuideSeen()
+  clearTutorial()
   /* 开局种子改由 URL 决定：不给 ?seed= 就是随机局，这套断言要的是固定局面。 */
   window.history.replaceState({}, '', '/?seed=20261127')
   /* 存档走的是真 IndexedDB（fake-indexeddb），文件内多个用例共用一份库，先清掉。 */
@@ -575,7 +577,7 @@ describe('v4 四工作区接入', () => {
 
   /* 守卫只管原型壳自己：内测工作台（?view=v4）与 main 线的 gameStoreV4 还没本地化，不进这条。 */
   it('玩家可见文案集中在 copy/，组件里不再留中文硬编码', () => {
-    for (const file of ['PrototypeApp.tsx', 'StartScreen.tsx', 'WeekSpendPreview.tsx', 'CompanyOverview.tsx', 'WeeklyOperations.tsx', 'MarketBusiness.tsx', 'WorkDetail.tsx', 'FinanceArchive.tsx', 'AssetScenes.tsx', 'OfficeCast.tsx', 'PlaceholderScene.tsx', 'castManifest.ts', 'StaffProfile.tsx', 'Assistant.tsx', 'AssistantPage.tsx', 'useV4Game.ts', 'v4Adapter.ts']) {
+    for (const file of ['PrototypeApp.tsx', 'StartScreen.tsx', 'WeekSpendPreview.tsx', 'CompanyOverview.tsx', 'WeeklyOperations.tsx', 'MarketBusiness.tsx', 'WorkDetail.tsx', 'FinanceArchive.tsx', 'AssetScenes.tsx', 'OfficeCast.tsx', 'PlaceholderScene.tsx', 'castManifest.ts', 'StaffProfile.tsx', 'Assistant.tsx', 'AssistantPage.tsx', 'useV4Game.ts', 'v4Adapter.ts', 'TutorialCoach.tsx', 'useTutorial.ts', 'tutorial.ts']) {
       const source = readFileSync(resolve(prototypeDir, file), 'utf8')
       const body = source.split('\n').filter((line) => {
         const trimmed = line.trimStart()
@@ -665,5 +667,18 @@ describe('员工原创提案', () => {
     expect(within(card).getByText('草稿位已被占用，请先处理手头这份')).toBeVisible()
     /* 婉拒不受草稿槽影响，仍然可点。 */
     expect(within(card).getByRole('button', { name: '婉拒' })).toBeEnabled()
+  })
+})
+
+describe('开局教程', () => {
+  it('从欢迎步开始，手动翻页，跳过以后不再挡路', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    const coach = await screen.findByRole('region', { name: '开局教程' })
+    expect(within(coach).getByText('先做出一部片')).toBeVisible()
+    await user.click(within(coach).getByRole('button', { name: '下一步' }))
+    expect(within(coach).getByText('这就是开局的四个人')).toBeVisible()
+    await user.click(within(coach).getByRole('button', { name: '跳过教程' }))
+    expect(screen.queryByRole('region', { name: '开局教程' })).not.toBeInTheDocument()
   })
 })

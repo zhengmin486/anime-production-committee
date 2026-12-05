@@ -63,13 +63,14 @@ function pickGuide(data: PrototypeData, state: V4GameState, named: boolean): Gui
 }
 
 /* 引导卡：无遮罩、可无视，同屏只显示一张。机械的每周提醒由 guideSeen 挡掉。 */
-export function Assistant({ data, state, canShow, named, onName, onAction }: {
+export function Assistant({ data, state, canShow, named, onName, onAction, onNamingResolved }: {
   data: PrototypeData
   state: V4GameState
   canShow: boolean
   named: boolean
   onName: (name: string) => void
   onAction: (action: AssistantAction) => void
+  onNamingResolved?: () => void
 }) {
   const [guide, setGuide] = useState<Guide | null>(null)
   const [dismissed, setDismissed] = useState(false)
@@ -93,7 +94,7 @@ export function Assistant({ data, state, canShow, named, onName, onAction }: {
   const visible = guide !== null && canShow && !dismissed
   if (!visible) return null
 
-  const close = () => { setGuide(null); setDismissed(true) }
+  const close = () => { const naming = guide?.id === 'studio-name'; setGuide(null); setDismissed(true); if (naming) onNamingResolved?.() }
   const naming = guide!.id === 'studio-name'
   const clean = draft.trim()
   const submitName = () => {

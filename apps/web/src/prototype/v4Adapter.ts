@@ -262,6 +262,7 @@ export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [],
     id: offer.id, title: offer.name, source: offer.source, scale: offer.scale,
     origin: offer.origin === 'custom' ? 'self_original' : offer.origin === 'studio' ? 'staff_proposal' : 'market',
     budget: offer.contract_budget, durationWeeks: offer.duration_weeks, minReputation: offer.min_reputation,
+    totalWork: offer.total_work ?? 0, nonOutsourceableWork: offer.non_outsourceable_work ?? 0, targetQuality: offer.target_quality,
     // C-17：题材经显式映射加权到热度维度，不再用 market.heat[offer.genre] 直接同名取值。
     heat: genreHeatTone(state.market.heat, offer.genre),
     hook: fmt(narration.offerHook, { genre: pick(genreNames, offer.genre, ui.unknown), quality: offer.target_quality, count: offer.episode_count }), blockedBy: state.company.reputation < offer.min_reputation ? fmt(narration.offerBlocked, { min: offer.min_reputation }) : null,

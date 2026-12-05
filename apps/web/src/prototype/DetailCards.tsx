@@ -20,6 +20,8 @@ export function OfferDetail({ offer, busy, onStarted }: {
       <p>{offer.hook}</p>
       <dl className="portfolio-facts">
         <div><dt>{panels.opportunity.fields.budget}</dt><dd>{amount(offer.budget)}</dd></div>
+        <div><dt>{panels.opportunity.fields.workload}</dt><dd>{fmt(panels.opportunity.values.workload, { total: offer.totalWork, own: offer.nonOutsourceableWork })}</dd></div>
+        <div><dt>{panels.opportunity.fields.targetQuality}</dt><dd>{offer.targetQuality}</dd></div>
         <div><dt>{panels.opportunity.fields.duration}</dt><dd>{fmt(panels.cash.values.runWeeks, { count: offer.durationWeeks })}</dd></div>
         <div><dt>{panels.opportunity.fields.scale}</dt><dd>{pick(scaleNames, offer.scale)}</dd></div>
         <div><dt>{panels.opportunity.fields.heat}</dt><dd>{pick(heatNames, offer.heat)}</dd></div>
@@ -29,7 +31,7 @@ export function OfferDetail({ offer, busy, onStarted }: {
         <div><dt>{panels.opportunity.fields.lock}</dt><dd>{pick(modeNames, offer.allowedModes[0] ?? 'contract')}</dd></div>
       </dl>
       <div className="closing-actions">
-        <button className="button primary" disabled={busy || blocked} onClick={onStarted}>{buttons.startWork}</button>
+        <button className="button primary" data-guide="offer-start" disabled={busy || blocked} onClick={onStarted}>{buttons.startWork}</button>
         <span>{fmt(panels.opportunity.values.depositEstimate, { amount: amount(depositPreview) })}</span>
       </div>
       <p className="proto-footnote">{panels.opportunity.footnotes.lock}</p>
@@ -39,7 +41,7 @@ export function OfferDetail({ offer, busy, onStarted }: {
 
 /* 已交付作品档案：从历史片库点进来，只看这一部的成绩与复盘。 */
 export function WorkRecordDetail({ work }: { work: WorkRecord }) {
-  return <div className="proto-screen">
+  return <div className="proto-screen" data-guide="work-record">
     <Panel eyebrow={`${pick(sourceNames, work.source)} · ${pick(scaleNames, work.scale)}`} title={work.title}
       marks={['confirmed']} note={fmt(panels.archiveWall.values.deliveredAt, { week: work.endWeek })}>
       <dl className="proto-stats proto-stats-tight">
