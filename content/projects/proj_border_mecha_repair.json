@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "proj_border_mecha_repair",
+  "title": "边境机巧维修站",
+  "source_type": "game",
+  "genre": "action",
+  "scale": "short",
+  "tier": "medium",
+  "blueprint_id": "short_medium",
+  "episode_count": 6,
+  "contract_budget": 121000000,
+  "duration_weeks": 50,
+  "target_quality": 62,
+  "deposit_rate_permille": 60,
+  "min_reputation": 0,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "边境废弃轨道上的机巧维修站接到一张匿名订单，要求在停战协议生效前修复一台不该存在的旧式兵器；维修团队逐渐发现，订单的委托人正是停战双方都宣称已经销毁的王牌驾驶员。",
+  "selling_points": [
+    "六集短篇动画以维修委托串联单元冲突，同时推进一条完整的边境阴谋主线。",
+    "游戏原作拥有清晰的机体轮廓、装备差异和任务节点，适合动作场面与周边联动。"
+  ],
+  "production_challenges": [
+    "机械设定、变形结构与战斗损伤需要跨集保持连续性，不能只依靠单集作画修正。",
+    "六集篇幅需要平衡维修日常、人物关系和战斗高潮，避免单元任务挤压主线揭示。"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": false,
+    "merchandise": true,
+    "music": false,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP：作品设定由通用企划模板 pt_short_medium_a 驱动生成；所有经济值以 DEC-PROD-006 矩阵为准。",
+  "blueprint_status": "registered",
+  "content_generation": {
+    "kind": "ai_template",
+    "template_id": "pt_short_medium_a",
+    "template_revision": 1
+  }
+}
