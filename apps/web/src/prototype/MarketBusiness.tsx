@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { amount, buttons, channelNames, fmt, genreNames, modeNames, offerOriginNames, panels, pick, releaseStatusNames, roleNames, scaleNames, signedMoney, sourceNames, ui } from '../copy'
-import type { Mode, PrototypeData, Scale } from './model'
+import type { Mode, PrototypeData, Scale, StartOptions } from './model'
 import { Bar, Panel, Stat } from './bits'
 import { FinanceArchive } from './FinanceArchive'
 import type { V4GameState } from './v4Types'
@@ -17,7 +17,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
   busy: boolean
   execute: Execute
   onOpenDetail: (id: string) => void
-  onNeedSupervisor?: (offerId: string) => void
+  onNeedSupervisor?: (offerId: string, options: StartOptions) => void
   view?: 'market' | 'draft'
 }) {
   const selected = data.marketOffers.find((offer) => offer.id === selectedId) ?? data.marketOffers[0]
@@ -44,7 +44,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
     setProposalScale(staffProposal.scale === 'movie' ? 'tv' : staffProposal.scale)
   }, [staffProposal?.id])
 
-  const start = () => selected ? (onNeedSupervisor ? onNeedSupervisor(selected.id) : undefined) : undefined
+  const start = () => selected ? (onNeedSupervisor ? onNeedSupervisor(selected.id, { mode, percent: mode === 'committee' ? percent : 0, partners: mode === 'committee' ? partners : [] }) : undefined) : undefined
   const lock = () => selected ? execute(() => lockOfferV4(state, selected.id)) : Promise.resolve(false)
   const closed = state.company.status !== 'running'
   // 采纳会占原创草稿槽；槽被占、公司收摊、提案过期，三种情况各自说清。
@@ -65,7 +65,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
     {view === 'market' && <Panel eyebrow={panels.marketSlots.kicker} title={panels.marketSlots.title} marks={['confirmed']}
       note={`${panels.marketSlots.note}${panels.marketSlots.noteRules}${panels.opportunity.footnotes.lock}`}>
       <div className="market-offer-workspace">
-        <div className="market-offer-selector" role="group" aria-label={panels.opportunity.values.listAria}>
+        <div className="market-offer-selector" role="group" aria-label={panels.opportunity.values.listAria} data-guide="offer-list">
           {data.marketOffers.map((offer) => <button key={offer.id} className={offer.id === selected?.id ? 'is-active' : ''} aria-pressed={offer.id === selected?.id} onClick={() => onSelect(offer.id)}>
             <span><strong>{offer.title}</strong><small>{pick(offerOriginNames, offer.origin)} · {pick(scaleNames, offer.scale)}</small></span>
             <b>{amount(offer.budget)}</b>
@@ -78,6 +78,8 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
           <p>{selected.hook}</p>
           <dl className="portfolio-facts">
             <div><dt>{panels.opportunity.fields.budget}</dt><dd>{amount(selected.budget)}</dd></div>
+            <div><dt>{panels.opportunity.fields.workload}</dt><dd>{fmt(panels.opportunity.values.workload, { total: selected.totalWork, own: selected.nonOutsourceableWork })}</dd></div>
+            <div><dt>{panels.opportunity.fields.targetQuality}</dt><dd>{selected.targetQuality}</dd></div>
             <div><dt>{panels.opportunity.fields.duration}</dt><dd>{fmt(panels.cash.values.runWeeks, { count: selected.durationWeeks })}</dd></div>
 
             <div><dt>{panels.opportunity.fields.gate}</dt><dd>{selected.minReputation}</dd></div>
@@ -99,7 +101,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
           </div>}
           <div className="closing-actions">
             <button className="button secondary" disabled={busy || closed || lockUnavailable || state.events.pending.length > 0} onClick={lock}>{busy ? ui.coreBusy : lockActive ? buttons.locked : buttons.lockOffer}</button>
-            <button className="button primary" disabled={busy || closed || blocked || draftUnavailable || (mode === 'committee' && partners.length === 0)} onClick={start}>{busy ? ui.coreBusy : buttons.startWork}</button>
+            <button className="button primary" data-guide="offer-start" disabled={busy || closed || blocked || draftUnavailable || (mode === 'committee' && partners.length === 0)} onClick={start}>{busy ? ui.coreBusy : buttons.startWork}</button>
           </div>
           <p className="disabled-reason">{closed ? panels.opportunity.blocked.closed : state.events.pending.length > 0 ? panels.opportunity.blocked.events : lockUnavailable ? panels.opportunity.blocked.lockUnavailable : blocked ? fmt(panels.opportunity.blockedNote, { reason: selected.blockedBy ?? '' }) : draftUnavailable ? panels.opportunity.blocked.draftCommittee : mode === 'committee' && partners.length === 0 ? panels.opportunity.blocked.needPartner : panels.opportunity.blocked.coreCheck}</p>
         </article>}

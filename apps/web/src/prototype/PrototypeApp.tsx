@@ -16,7 +16,7 @@ import { StaffRestPreview } from './StaffRestPreview'
 import { WeekSpendPreview } from './WeekSpendPreview'
 import { playCash, playSlate, readSoundEnabled, soundVolume, writeSoundEnabled } from './sound'
 import { amount, fmt, panels, rejectReason, scenes, shell, ui } from '../copy'
-import type { EventCard } from './model'
+import type { EventCard, StartOptions } from './model'
 import { Ticker } from './bits'
 import { PixelIcon } from './PixelIcons'
 import type { PixelIconName } from './PixelIcons'
@@ -33,11 +33,16 @@ import { Assistant } from './Assistant'
 import type { AssistantAction } from './Assistant'
 import { AssistantPage } from './AssistantPage'
 import { readStudioName, writeStudioName } from './studioName'
+import { shouldAutoShow } from './guideSeen'
 import { useV4Game } from './useV4Game'
-import { advanceWeekV4, appointSupervisorV4, resolveEventV4, startWorkV4, viewEventV4 } from '../services/gameV4'
+import { advanceWeekV4, appointSupervisorV4, resolveEventV4, startWorkV4, viewEventV4, workActionV4 } from '../services/gameV4'
 import { supervisorCandidates } from './supervisorEligibility'
 import { StartWithSupervisor } from './StartWithSupervisor'
 import { EventDialog } from './EventDialog'
+import { TutorialCoach } from './TutorialCoach'
+import { useTutorial } from './useTutorial'
+import { TUTORIAL_STEPS } from './tutorial'
+import { isDeliverable } from './workDelivery'
 import './prototype.css'
 
 /* ---- Navigation model (plan §3/§9.3) ---------------------------------------
@@ -130,8 +135,11 @@ export default function PrototypeApp() {
   const [slate, setSlate] = useState({ from: 1, to: 1 })
   const [soundOn, setSoundOn] = useState(readSoundEnabled)
   const [studioName, setStudioName] = useState<string | null>(readStudioName)
+  /* 起名卡还在时不压教程：两张卡叠在一起，教程会盖住输入框。 */
+  const [namingResolved, setNamingResolved] = useState(() => readStudioName() !== null || !shouldAutoShow('studio-name', 0, true))
   const [portraitHint, setPortraitHint] = useState(false)
   const [startingOfferId, setStartingOfferId] = useState<string | null>(null)
+  const [startOptions, setStartOptions] = useState<StartOptions | null>(null)
   /* 标题页：游戏只从「开始经营」进入；在此之前不渲染办公室与 HUD。 */
   const [begun, setBegun] = useState(false)
   const drawerRef = useRef<HTMLElement>(null)
@@ -170,6 +178,14 @@ export default function PrototypeApp() {
   const currentEvent = data?.pendingEvents[0]
   const currentReceipt = data?.receipts.find((item) => item.week === data.company.week) ?? data?.receipts.at(-1)
   const unhandledCount = data?.pendingEvents.filter((item) => item.viewed).length ?? 0
+
+  const tutorial = useTutorial({
+    state, panel,
+    view: top?.kind === 'workspace' ? top.view : null,
+    cardOpen: stack.length > 0 || menuOpen || assistantOpen,
+    detail: top?.kind === 'detail' ? top.detail : null,
+    selectedOfferId, startingOfferId,
+  })
 
   const selectProject = (id: string) => {
     const next = data?.projects.find((item) => item.id === id)
@@ -354,26 +370,39 @@ export default function PrototypeApp() {
   }
 
   /* 接企划：先选监督，确认后一步立项 + 交接，再进新片的项目页。 */
-  const startFromDetail = (offerId: string) => setStartingOfferId(offerId)
+  const startFromDetail = (offerId: string, options?: StartOptions) => {
+    const offer = [...state.market.slots, ...(state.market.custom_offer ? [state.market.custom_offer] : [])].find((item) => item.id === offerId)
+    const mode: StartOptions['mode'] = offer?.allowed_modes.includes('contract') ? 'contract' : offer?.allowed_modes[0] ?? 'contract'
+    setStartOptions(options ?? { mode, percent: 0, partners: [] })
+    setStartingOfferId(offerId)
+  }
   const confirmStart = (supervisorId: string) => {
     const offerId = startingOfferId
     if (!offerId) return
-    const offer = [...state.market.slots, ...(state.market.custom_offer ? [state.market.custom_offer] : [])].find((item) => item.id === offerId)
-    const mode = offer?.allowed_modes[0] ?? 'contract'
+    const options = startOptions ?? { mode: 'contract' as const, percent: 0, partners: [] }
     void execute(async () => {
-      const started = await startWorkV4(state, offerId, mode, 0, [])
+      const started = await startWorkV4(state, offerId, options.mode, options.percent, options.partners)
       const fresh = started.state.works.find((work) => !state.works.some((old) => old.id === work.id)) ?? started.state.works.at(-1)
       if (!fresh || fresh.supervisor_staff_id === supervisorId) return started
       return appointSupervisorV4(started.state, fresh.id, supervisorId)
     }, ({ state: next }) => {
       const fresh = next.works.at(-1)
       setStartingOfferId(null)
+      setStartOptions(null)
       if (fresh) { selectProject(fresh.id); openProject(fresh.id) }
     })
   }
 
+  /* 交片：核心结算后直接翻到作品档案，让口碑与收入当场可见。 */
+  const deliverWork = (workId: string) => {
+    void execute(() => workActionV4('deliver_work', state, workId), ({ state: next }) => {
+      const record = next.archive.works.find((work) => !state.archive.works.some((old) => old.id === work.id)) ?? next.archive.works.at(-1)
+      setStack(record ? [{ kind: 'detail', detail: 'workRecord', workId: record.id, fromView: 'archive' }] : [])
+    })
+  }
+
   const goHome = () => { setMenuOpen(false); setStack([]); window.location.href = window.location.pathname }
-  const handleStudioName = (name: string) => { const saved = writeStudioName(name); if (saved) setStudioName(saved) }
+  const handleStudioName = (name: string) => { const saved = writeStudioName(name); if (saved) setStudioName(saved); setNamingResolved(true) }
   const studioLabel = studioName ?? data.company.name
 
   const hasCard = stack.length > 0 || menuOpen || portraitHint
@@ -400,7 +429,7 @@ export default function PrototypeApp() {
               </button>
             </div>
             <nav className="scene-nav" aria-label={shell.navAria}>{workspaceOrder.map((item) => {
-              return <button key={item} className={panel === item && top?.kind === 'workspace' ? 'is-active' : ''} onClick={() => openWorkspace(item)} aria-current={panel === item && top?.kind === 'workspace' ? 'page' : undefined}>
+              return <button key={item} data-guide={`nav-${item}`} className={panel === item && top?.kind === 'workspace' ? 'is-active' : ''} onClick={() => openWorkspace(item)} aria-current={panel === item && top?.kind === 'workspace' ? 'page' : undefined}>
                 <PixelIcon name={workspaceIcons[item]} size={16} /><span>{workspaceLabels[item]}</span>{item === 'week' && currentEvent && <i className="nav-alert">{data.pendingEvents.length}</i>}
               </button>
             })}</nav>
@@ -442,10 +471,10 @@ export default function PrototypeApp() {
             </div>
             <header className="drawer-header">
               <div><p className="eyebrow">{top && 'staffId' in top ? shell.nav.threeLevels : shell.nav.home} · {top ? cardTitle(top) : ''}</p><h2>{top ? cardTitle(top) : ''}</h2></div>
-              <button className="drawer-close" onClick={back} aria-label={shell.drawer.close} autoFocus><PixelIcon name="close" size={16} /></button>
+              <button className="drawer-close" data-guide="close-card" onClick={back} aria-label={shell.drawer.close} autoFocus><PixelIcon name="close" size={16} /></button>
             </header>
             {top?.kind === 'workspace' && <div className="drawer-views" role="group" aria-label={shell.workspace.switchView}>
-              {viewsOf(top.panel).map((item) => <button key={item.key} className={top.view === item.key ? 'is-active' : ''} aria-pressed={top.view === item.key} onClick={() => setStack((cards) => cards.map((card, index) => index === cards.length - 1 && card.kind === 'workspace' ? { ...card, view: item.key } : card))}>{item.label}</button>)}
+              {viewsOf(top.panel).map((item) => <button key={item.key} data-guide={`view-${item.key}`} className={top.view === item.key ? 'is-active' : ''} aria-pressed={top.view === item.key} onClick={() => setStack((cards) => cards.map((card, index) => index === cards.length - 1 && card.kind === 'workspace' ? { ...card, view: item.key } : card))}>{item.label}</button>)}
             </div>}
             <div className="drawer-content">
               {error && <div className="proto-toast is-error" role="alert"><span>{rejectReason(error)}</span><button className="link-button" onClick={clearError}>{ui.closeTip}</button></div>}
@@ -480,6 +509,8 @@ export default function PrototypeApp() {
               {top?.kind === 'detail' && 'detail' in top && top.detail === 'workHome' && data.projects.find((item) => item.id === top.workId) && <WorkHome
                 project={data.projects.find((item) => item.id === top.workId)!}
                 onBack={back} onOpenSection={openWorkSection}
+                deliverable={isDeliverable(state.works.find((item) => item.id === top.workId)!)}
+                busy={busy} onDeliver={() => deliverWork(top.workId)}
                 sectionLabels={{ crew: panels.workHome.crew, production: panels.workHome.production, account: panels.workHome.account, back: panels.workHome.back }}
               />}
               {top?.kind === 'detail' && top.detail === 'workRecord' && 'workId' in top && data.history.find((work) => work.id === top.workId) && <WorkRecordDetail work={data.history.find((work) => work.id === top.workId)!} />}
@@ -510,7 +541,7 @@ export default function PrototypeApp() {
           </aside>
         </div>}
 
-        <Assistant data={data} state={state} canShow={stack.length === 0 && !assistantOpen && !menuOpen && dialogEvent === undefined && !show.active} named={studioName !== null} onName={handleStudioName} onAction={handleAssistantAction} />
+        <Assistant data={data} state={state} canShow={stack.length === 0 && !assistantOpen && !menuOpen && dialogEvent === undefined && !show.active} named={studioName !== null} onName={handleStudioName} onAction={handleAssistantAction} onNamingResolved={() => setNamingResolved(true)} />
 
         {startingOfferId && (() => {
           const offer = [...state.market.slots, ...(state.market.custom_offer ? [state.market.custom_offer] : [])].find((item) => item.id === startingOfferId)
@@ -521,7 +552,7 @@ export default function PrototypeApp() {
               <div className="drawer-content"><StartWithSupervisor
                 offer={offer} state={state} busy={busy}
                 candidates={supervisorCandidates(state, offer)}
-                onConfirm={confirmStart} onCancel={() => setStartingOfferId(null)}
+                onConfirm={confirmStart} onCancel={() => { setStartingOfferId(null); setStartOptions(null) }}
               /></div>
             </aside>
           </div>
@@ -540,7 +571,7 @@ export default function PrototypeApp() {
           <span>{shell.assistant.page.title}</span>
         </button>
         {data.projects.length > 0 && <div className="hud-projects" aria-label={shell.stats.producing.aria} style={{ '--project-count': data.projects.length } as CSSProperties}>
-          {data.projects.map((item) => <button key={item.id} className="hud-project" onClick={() => openProject(item.id)}>
+          {data.projects.map((item) => <button key={item.id} className="hud-project" data-guide={item.id === tutorial.progress?.workId ? 'project-strip' : undefined} onClick={() => openProject(item.id)}>
             <PixelIcon name="work" size={16} />
             <strong>{item.title}</strong>
             <span>{item.completion}%</span>
@@ -558,6 +589,17 @@ export default function PrototypeApp() {
       onClose={closeEvent}
       onView={() => { if (dialogEvent.projectId) void execute(() => viewEventV4(state, dialogEvent.projectId!, dialogEvent.id)) }}
       onResolve={(optionId) => { if (dialogEvent.projectId) void execute(() => resolveEventV4(state, dialogEvent.projectId!, dialogEvent.id, optionId)) }}
+    />}
+
+    {namingResolved && tutorial.visible && tutorial.progress && <TutorialCoach
+      step={tutorial.step}
+      index={tutorial.progress.step}
+      total={TUTORIAL_STEPS.length}
+      targets={tutorial.targets}
+      primary={tutorial.primary}
+      onNext={tutorial.next}
+      onSkip={tutorial.skip}
+      onDismiss={tutorial.dismissHint}
     />}
 
     {portraitHint && <div className="drawer-layer portrait-layer">

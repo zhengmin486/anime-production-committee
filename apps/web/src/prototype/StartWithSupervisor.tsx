@@ -32,7 +32,7 @@ export function StartWithSupervisor({ offer, state, busy, candidates, onConfirm,
           </button>)}
         </div>}
       <div className="closing-actions">
-        <button className="button primary" disabled={disabled} onClick={() => onConfirm(chosen)}>{busy ? ui.coreBusy : panels.startWithSupervisor.action}</button>
+        <button className="button primary" data-guide="supervisor-confirm" disabled={disabled} onClick={() => onConfirm(chosen)}>{busy ? ui.coreBusy : panels.startWithSupervisor.action}</button>
         <button className="text-button" onClick={onCancel}>{panels.startWithSupervisor.cancel}</button>
       </div>
     </Panel>

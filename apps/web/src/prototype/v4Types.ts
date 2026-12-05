@@ -80,6 +80,8 @@ export interface V4Offer {
   origin: string
   genre: string
   target_quality: number
+  total_work?: number
+  non_outsourceable_work?: number
   audience_base: number
   commercial_potential: number
   development_fee?: number

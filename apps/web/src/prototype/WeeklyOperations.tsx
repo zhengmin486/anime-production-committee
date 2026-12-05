@@ -99,7 +99,7 @@ export function WeeklyOperations({ data, state, preview, onOpenProject, initialW
         </dl>}
       </div>
       <div className="closing-actions">
-        <button className="button primary" disabled={busy || closed || unviewed > 0} onClick={advance}>{busy ? ui.coreBusy : buttons.advanceWeek}</button>
+        <button className="button primary" data-guide="advance-week" disabled={busy || closed || unviewed > 0} onClick={advance}>{busy ? ui.coreBusy : buttons.advanceWeek}</button>
         <span>{closed ? panels.weeklyReport.blocked.closed : unviewed > 0 ? fmt(panels.weeklyReport.blocked.unviewed, { count: unviewed }) : panels.weeklyReport.advanceHint}</span>
       </div>
       {!closed && <WeekSpendPreview preview={preview} />}

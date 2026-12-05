@@ -8,6 +8,12 @@ export type Ability = 'planning' | 'direction' | 'original_art' | 'animation' | 
 export type Source = 'manga' | 'light_novel' | 'game' | 'original' | 'publisher' | 'studio' | 'market'
 export type Scale = 'ova' | 'short' | 'tv' | 'movie'
 export type Mode = 'contract' | 'committee'
+/* 接企划时玩家在市场里选定的合作参数，必须原样带到立项命令。 */
+export interface StartOptions {
+  mode: Mode
+  percent: number
+  partners: string[]
+}
 export type Channel = 'bd' | 'publisher' | 'toy' | 'music' | 'tv_broadcast' | 'domestic_streaming' | 'overseas' | 'merchandise' | 'bd_dvd' | 'tv' | 'streaming' | 'publishing'
 export type Effort = 'conservative' | 'standard' | 'focused'
 export type Priority = 'quality' | 'progress' | 'cost' | 'schedule'
@@ -391,6 +397,10 @@ export interface MarketOffer {
   budget: number
   durationWeeks: number
   minReputation: number
+  /* 企划真正的制作负担：总工作量与其中必须自己做的部分。 */
+  totalWork: number
+  nonOutsourceableWork: number
+  targetQuality: number
   heat: 'cold' | 'warm' | 'hot'
   hook: string
   blockedBy: string | null

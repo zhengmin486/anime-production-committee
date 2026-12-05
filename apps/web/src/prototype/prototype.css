@@ -2795,3 +2795,24 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
 .supervisor-option.is-selected { border-color: var(--site-accent); background: color-mix(in srgb, var(--site-accent) 10%, var(--site-surface)); }
 .supervisor-option strong { font-family: var(--display-font); font-size: 13.5px; }
 .supervisor-option small { font-size: 10.5px; color: var(--site-muted); }
+
+/* 开局教程：挖空目标的聚光 + 贴边箭头气泡；层本身不吃点击，只有气泡可点。 */
+.work-home-deliver { display: flex; align-items: center; gap: 14px; margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.work-home-deliver .proto-footnote { flex: 1 1 auto; margin: 0; }
+
+.main-supervisor-tag { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--site-accent) 55%, var(--site-border)); border-radius: 999px; font: 9px/1.6 var(--site-font); font-style: normal; color: var(--site-accent); vertical-align: 1px; }
+
+.tutorial-layer { position: fixed; inset: 0; z-index: 220; pointer-events: none; }
+.tutorial-spot { position: fixed; border-radius: 14px; border: 2px solid var(--site-accent); box-shadow: 0 0 0 9999px rgba(12, 20, 32, .55); transition: top 160ms ease, left 160ms ease, width 160ms ease, height 160ms ease; }
+.tutorial-coach { position: fixed; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 13px; border: 2px solid var(--site-fg); border-radius: var(--site-radius); background: var(--site-surface); box-shadow: 6px 6px 0 var(--site-border); color: var(--site-fg); pointer-events: auto; }
+.tutorial-head { display: flex; justify-content: space-between; gap: 10px; font-size: 10.5px; letter-spacing: .08em; color: var(--site-muted); }
+.tutorial-head b { color: var(--site-accent); font-variant-numeric: tabular-nums; }
+.tutorial-coach h3 { margin: 0; font-family: var(--display-font); font-size: 16px; }
+.tutorial-coach p { margin: 0; font-size: 12.5px; line-height: 1.7; }
+.tutorial-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 2px; }
+.tutorial-arrow { position: absolute; width: 12px; height: 12px; background: var(--site-surface); border-left: 2px solid var(--site-fg); border-top: 2px solid var(--site-fg); transform: translateX(-50%) rotate(45deg); }
+.tutorial-coach.is-below .tutorial-arrow { top: -8px; }
+.tutorial-coach.is-above .tutorial-arrow { bottom: -8px; transform: translateX(-50%) rotate(225deg); }
+@media (max-width: 560px) {
+  .tutorial-coach { max-width: calc(100vw - 24px); }
+}

@@ -464,10 +464,10 @@ export const prototypeData: PrototypeData = {
   ],
 
   marketOffers: [
-    { id: 'm1', title: '深夜食堂的季节', source: 'manga', scale: 'tv', origin: 'market', budget: 2_400_000, durationWeeks: 26, minReputation: 55, heat: 'warm', hook: '原作稳定，作画需求高，正好撞上当前的作画缺口', blockedBy: '核心作画产能不足', allowedModes: ['contract', 'committee'], committeeCandidates: ['r1', 'r2'] },
-    { id: 'm2', title: '转生成路由器', source: 'light_novel', scale: 'short', origin: 'market', budget: 620_000, durationWeeks: 8, minReputation: 40, heat: 'hot', hook: '短平快，能在第 26 周前回款', blockedBy: null, allowedModes: ['contract', 'committee'], committeeCandidates: ['r3', 'r4'] },
-    { id: 'm3', title: '雾港·前夜', source: 'original', scale: 'ova', origin: 'self_original', budget: 900_000, durationWeeks: 12, minReputation: 50, heat: 'warm', hook: '系列认知可继承，商业基础比新 IP 稳', blockedBy: '原创必须采用委员会模式', allowedModes: ['committee'], committeeCandidates: ['r1'] },
-    { id: 'm4', title: '《夜行》番外（员工提案）', source: 'original', scale: 'short', origin: 'staff_proposal', budget: 380_000, durationWeeks: 6, minReputation: 0, heat: 'cold', hook: '周慕提出，可作为团队练手', blockedBy: '提案槽位只有一个', allowedModes: ['contract'], committeeCandidates: [] },
+    { id: 'm1', title: '深夜食堂的季节', source: 'manga', scale: 'tv', origin: 'market', budget: 2_400_000, durationWeeks: 26, minReputation: 55, heat: 'warm', hook: '原作稳定，作画需求高，正好撞上当前的作画缺口', blockedBy: '核心作画产能不足', allowedModes: ['contract', 'committee'], committeeCandidates: ['r1', 'r2'], totalWork: 25800, nonOutsourceableWork: 10600, targetQuality: 65 },
+    { id: 'm2', title: '转生成路由器', source: 'light_novel', scale: 'short', origin: 'market', budget: 620_000, durationWeeks: 8, minReputation: 40, heat: 'hot', hook: '短平快，能在第 26 周前回款', blockedBy: null, allowedModes: ['contract', 'committee'], committeeCandidates: ['r3', 'r4'], totalWork: 9600, nonOutsourceableWork: 4200, targetQuality: 58 },
+    { id: 'm3', title: '雾港·前夜', source: 'original', scale: 'ova', origin: 'self_original', budget: 900_000, durationWeeks: 12, minReputation: 50, heat: 'warm', hook: '系列认知可继承，商业基础比新 IP 稳', blockedBy: '原创必须采用委员会模式', allowedModes: ['committee'], committeeCandidates: ['r1'], totalWork: 12400, nonOutsourceableWork: 5600, targetQuality: 62 },
+    { id: 'm4', title: '《夜行》番外（员工提案）', source: 'original', scale: 'short', origin: 'staff_proposal', budget: 380_000, durationWeeks: 6, minReputation: 0, heat: 'cold', hook: '周慕提出，可作为团队练手', blockedBy: '提案槽位只有一个', allowedModes: ['contract'], committeeCandidates: [], totalWork: 6400, nonOutsourceableWork: 2800, targetQuality: 54 },
   ],
 
   relationships: [
