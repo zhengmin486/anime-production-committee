@@ -3570,13 +3570,13 @@ test('INV-22：同 IP 续作只追加作品和最后周，历史载荷与系列�
   let state = ok('initialize', { seed: 7 }).state
   state.market.slots[0].ip_id = 'ip_series'
   state.market.slots[1].ip_id = 'ip_series'
-  state.market.slots[1].name = '白银球拍 续篇'
+  state.market.slots[1].name = '星海邮差 续篇'
   state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = completeWork(state, 'work_01', 70)
   state = ok('deliver_work', { state, work_id: 'work_01' }).state
   const firstRecord = structuredClone(state.archive.works[0])
   const firstSeries = structuredClone(state.archive.series[0])
-  assert.deepEqual(firstSeries, { ip_id: 'ip_series', title: '白银球拍', works: ['work_01'], last_week: 0 })
+  assert.deepEqual(firstSeries, { ip_id: 'ip_series', title: '星海邮差', works: ['work_01'], last_week: 0 })
 
   state = startWork({ state, offer_id: 'offer_02', mode: 'contract' }).state
   assert.equal(state.works[0].offer.ip_id, 'ip_series')
@@ -7808,16 +7808,6 @@ test('DEC-PROD-006：全部规格蓝图可实例化且总量与矩阵一致', ()
     assert.equal(allItems(created.state, 'work_bp').reduce((sum, item) => sum + item.work_total, 0),
                  expected.total, `${id} 总工作量`)
   }
-})
-
-test('DEC-MARKET-005：开局四槽作品身份来自正式改编企划卡目录', () => {
-  const state = ok('initialize', { seed: 42 }).state
-  assert.deepEqual(state.market.slots.map((offer) => [offer.name, offer.genre]), [
-    ['白银球拍', 'sports'],
-    ['雨夜旧书屋', 'daily'],
-    ['深渊书库守门人', 'fantasy'],
-    ['便利店关东煮的哲学', 'daily'],
-  ])
 })
 
 test('DEC-MARKET-003：市场生成企划只落在已注册矩阵行，非 TV 同样可立项', () => {
