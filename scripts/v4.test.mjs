@@ -3570,13 +3570,13 @@ test('INV-22：同 IP 续作只追加作品和最后周，历史载荷与系列�
   let state = ok('initialize', { seed: 7 }).state
   state.market.slots[0].ip_id = 'ip_series'
   state.market.slots[1].ip_id = 'ip_series'
-  state.market.slots[1].name = '星海邮差 续篇'
+  state.market.slots[1].name = '白银球拍 续篇'
   state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = completeWork(state, 'work_01', 70)
   state = ok('deliver_work', { state, work_id: 'work_01' }).state
   const firstRecord = structuredClone(state.archive.works[0])
   const firstSeries = structuredClone(state.archive.series[0])
-  assert.deepEqual(firstSeries, { ip_id: 'ip_series', title: '星海邮差', works: ['work_01'], last_week: 0 })
+  assert.deepEqual(firstSeries, { ip_id: 'ip_series', title: '白银球拍', works: ['work_01'], last_week: 0 })
 
   state = startWork({ state, offer_id: 'offer_02', mode: 'contract' }).state
   assert.equal(state.works[0].offer.ip_id, 'ip_series')
