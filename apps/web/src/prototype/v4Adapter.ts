@@ -5,6 +5,7 @@ import { HORIZON_WEEKS } from './v4Types'
 import type { V4WeekPreview } from '../types/gameV4'
 import { V4_FACILITY_EXPANSION_CAPACITIES, V4_FACILITY_EXPANSION_MAINTENANCE, V4_FACILITY_EXPANSION_MAX_LEVEL, V4_FACILITY_EXPANSION_UPGRADE_COSTS } from '../types/gameV4State'
 import { cashCategoryNames, companyStatusNames, deliveryOutcomeNames, endReasonNames, episodeStageNames, episodeStageShortNames, eventEffectNames, eventNames, eventOptionKindNames, fmt, genreNames, ledgerNames, money, narration, panels, partnerStatusNames, pick, riskLevel, studioText, ui, workItemNames } from '../copy'
+import { genreHeatTone } from '../services/genreHeat'
 
 const itemName = (key: string) => workItemNames[key] ?? ui.unknownItem
 const ledgerCategory = (category: string): LedgerCategory => ({
@@ -261,7 +262,8 @@ export function adaptV4State(state: V4GameState, receipts: WeeklyReceipt[] = [],
     id: offer.id, title: offer.name, source: offer.source, scale: offer.scale,
     origin: offer.origin === 'custom' ? 'self_original' : offer.origin === 'studio' ? 'staff_proposal' : 'market',
     budget: offer.contract_budget, durationWeeks: offer.duration_weeks, minReputation: offer.min_reputation,
-    heat: state.market.heat[offer.genre]?.level === 'high' ? 'hot' : state.market.heat[offer.genre]?.level === 'low' ? 'cold' : 'warm',
+    // C-17：题材经显式映射加权到热度维度，不再用 market.heat[offer.genre] 直接同名取值。
+    heat: genreHeatTone(state.market.heat, offer.genre),
     hook: fmt(narration.offerHook, { genre: pick(genreNames, offer.genre, ui.unknown), quality: offer.target_quality, count: offer.episode_count }), blockedBy: state.company.reputation < offer.min_reputation ? fmt(narration.offerBlocked, { min: offer.min_reputation }) : null,
     allowedModes: offer.allowed_modes as Mode[], committeeCandidates: offer.committee_candidates,
     expiresWeek: offer.expires_week, lockedUntil: offer.locked_until ?? null, lockUsed: offer.lock_used ?? false,

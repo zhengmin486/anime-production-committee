@@ -481,11 +481,30 @@ superseded_by: []
 | `kCompetitorPressureBase/StepPermille` | 200 + 100k，k<4 → 200..500 | ‰ | `[M7_TEMP]` |
 | `kReputationSqueezeDivisor` / `kMarketReputationCeiling` | 100（2..5 点/轮）/ 120 | 声望点 | `[M7_TEMP]` |
 | `kCompetitorNames` | 6 个名称硬编码于 .cpp | — | 未标，与 DEC-PARTNER-001 目录化取向不一致 |
-| 热度档 `heat_factor` | boom 1200 / high 1100 / mid 1000 / low 900（`runtime.cpp:4296-4305`） | ‰ | 未标 |
-| 市场热度刷新 | **无实现且当前不可达**：`market.heat` 仅在初始化写入（`runtime.cpp:4086-4089`，`changed_week` 恒 0），键集 `sf/drama/family/romance` 与企划题材 `kOfferGenres`（`action/fantasy/scifi/daily/idol/sports`）无交集 → `heat_factor()` 对随机企划恒返回 1000‰ | — | M0 声明的 `"market/heat"` 坐标落空，见体系核对 C-17 |
+| 热度档 `heat_factor` | **已改为加权**：`heat_factor` 按题材映射权重对四维度加权求均值，档位值 boom 1200 / high 1100 / mid 1000 / low 900；维度缺失或档位非法时剔除该权重后归一化，未映射题材返回中性 1000（`runtime.cpp` `heat_level_permille` / `heat_factor`） | ‰ | `[M7_TEMP]`；C-17 落地后不再用同名兜底 |
+| 题材 ↔ 热度显式映射 `kGenreHeatWeights` | 见 §11.1.1（每组权重和 1000‰，六题材全覆盖、四维度全被引用） | ‰ | `[M7_TEMP]` 候选权重，未冻结 |
+| 市场热度刷新 | **已接入**：`weekly_market_step` 每轮按 `(seed, week, 维度)` 坐标抽四档（`Stream::market` + `purpose=hash('heat')` + `index=hash_text(维度)`），与 `market-oracle.heatLevel`/`nextHeat` 同式同坐标；档位未变的维度保留原 `changed_week` | — | C-17 落地；M0 声明的 `"market/heat"` 坐标已有 Runtime 消费者 |
+| `initial_market` 开局题材 | 四个开局企划改为合法题材：星海邮差 `scifi`、雨夜食堂 `daily`、机甲夏令营 `action`、无声的告白 `idol`（原先误用热度维度名当题材） | — | `[M7_TEMP]` 内容基线；两个社区（题材/热度）自此不混用 |
 | 应急外包 `kOutsourceModeEmergency` | 速度 135‰、价格 140‰ | ‰ | 未标；`supplier.test.mjs:75` 断言的是 40% 加价 |
 | 整集打包 `kPackagePricePermille/kPackageMinCapacity/kPackageCoverageThresholdPermille` | 单价 1200‰、供应商周产能门槛 40 点、覆盖率阈值 700‰ | ‰ / 点 | `runtime.cpp:1317-1319`；700‰ 为 `[M7_TEMP]`，单价与门槛仍为 `[PLACEHOLDER]` |
 | 不可外包比例 ±5% 微扰 | **已接入**：`generate_offer` 独立稳定子坐标 k=11，`signed_delta(sub(11), 5)` → 基准点数 ×(100±5)/100 四舍五入，钳到 [100, total_work]；`market-oracle.generateOffer` 同式（内容模板路径原有 k=8 微扰保留） | % | `[M7_TEMP]`；DEC-MARKET-003 原唯一未接入轴，#59 已接入，待 M7 标定幅度 |
+
+#### 11.1.1 题材 ↔ 热度显式映射（C-17，2026-12-04 zm 裁决落地）
+
+两套分类不合并、不改名：`kOfferGenres`（`action/fantasy/scifi/daily/idol/sports`）表示作品题材，`market.heat` 的 `sf/drama/family/romance` 表示市场需求维度。两者只经下表关联，禁止依赖字符串同名、默认值或隐式 fallback。权重为 `[M7_TEMP]` 候选内容，不构成本轮市场平衡结论。
+
+| Offer 题材 | 热度维度权重（‰） | 代表性作品例子 |
+|---|---|---|
+| action 动作 | sf 600 + drama 400 | 机甲夏令营（开局 OVA-small） |
+| fantasy 奇幻 | family 500 + drama 300 + romance 200 | 内容目录覆盖，暂无固定开局样本 |
+| scifi 科幻 | sf 800 + drama 200 | 星海邮差（开局 TV-小） |
+| daily 日常 | family 400 + romance 400 + drama 200 | 雨夜食堂（开局 OVA-large） |
+| idol 偶像/青春 | romance 600 + drama 200 + family 200 | 无声的告白（开局短篇-small） |
+| sports 体育 | drama 600 + family 400 | 内容目录覆盖，暂无固定开局样本 |
+
+**覆盖检查：** 六个题材全部有非空映射；四个维度全部被至少一个题材引用；每组权重和均为 1000‰。运行时 `INV-01 market.heat 含非热度维度键` 拒绝把题材名写进 heat，前端 `isV4Market` 同口径。
+
+**未完成项：** fantasy 与 sports 尚无固定开局样例，仅由生成器与内容目录覆盖；权重是候选值，M7 统一标定时按市场受众数据再调整，当前不得作为已生效的市场平衡证据。
 
 **决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)。
 

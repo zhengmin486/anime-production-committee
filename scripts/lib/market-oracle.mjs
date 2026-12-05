@@ -29,6 +29,61 @@ export const GENRES = Object.freeze(['action', 'fantasy', 'scifi', 'daily', 'ido
 export const SCALES = Object.freeze(['short', 'ova', 'tv', 'movie'])
 export const HEAT_LEVELS = Object.freeze(['low', 'mid', 'high', 'boom'])
 
+// C-17（2026-12-04 zm 裁决）：Offer 题材与 Market 热度是两套分类，只能经显式映射关联，
+// 禁止字符串同名、默认值或隐式 fallback。热度只有四个维度；权重为 [M7_TEMP] 候选内容，
+// 每组和 1000‰，逐位镜像 runtime.cpp 的 kGenreHeatWeights。
+export const HEAT_DIMENSIONS = Object.freeze(['sf', 'drama', 'family', 'romance'])
+export const GENRE_HEAT_WEIGHTS = Object.freeze({
+  action: Object.freeze([['sf', 600], ['drama', 400]]),
+  fantasy: Object.freeze([['family', 500], ['drama', 300], ['romance', 200]]),
+  scifi: Object.freeze([['sf', 800], ['drama', 200]]),
+  daily: Object.freeze([['family', 400], ['romance', 400], ['drama', 200]]),
+  idol: Object.freeze([['romance', 600], ['drama', 200], ['family', 200]]),
+  sports: Object.freeze([['drama', 600], ['family', 400]]),
+})
+
+// 档位 → 千分比；非法/缺失档位返回 0，表示该维度不参与加权（不补 mid）。
+export function heatLevelPermille(level) {
+  if (level === 'boom') return 1200
+  if (level === 'high') return 1100
+  if (level === 'mid') return 1000
+  if (level === 'low') return 900
+  return 0
+}
+
+// 题材热度因子：按映射权重加权四个维度；未映射题材或维度全缺失时中性 1000。
+export function heatFactor(market, genre) {
+  const heat = market?.heat
+  if (heat == null || typeof heat !== 'object') return 1000
+  const weights = GENRE_HEAT_WEIGHTS[genre]
+  if (!weights) return 1000
+  let weighted = 0
+  let totalWeight = 0
+  for (const [dimension, weight] of weights) {
+    const entry = heat[dimension]
+    if (entry == null || typeof entry !== 'object') continue
+    const permille = heatLevelPermille(entry.level)
+    if (permille === 0) continue
+    weighted += permille * weight
+    totalWeight += weight
+  }
+  if (totalWeight === 0) return 1000
+  return Math.floor(weighted / totalWeight)
+}
+
+// 逐周热度快照：与 runtime.cpp weekly_market_step 同式同坐标；
+// 档位未变的维度保留原 changed_week。
+export function nextHeat(prevHeat, seed, week) {
+  const heat = {}
+  for (const dimension of HEAT_DIMENSIONS) {
+    const level = heatLevel(seed, week, dimension)
+    const previous = prevHeat?.[dimension]
+    const unchanged = previous != null && previous.level === level
+    heat[dimension] = { level, changed_week: unchanged ? previous.changed_week : week }
+  }
+  return heat
+}
+
 export const DEFAULT_PARAMS = Object.freeze({
   market_cap: 4,         // DEC-MARKET-001：企划市场固定四槽
   initial_slots: 4,      // DEC-MARKET-001：初始生成四个
@@ -431,8 +486,10 @@ export function isIdReuse(id, historyIds) {
 
 // ---- 市场热度 ----
 
-export function heatLevel(seed, week, genre) {
-  return HEAT_LEVELS[drawBelow(seed, week, Stream.market, PURPOSE.heat, hashText(genre), HEAT_LEVELS.length)]
+// C-17：genre 参数是热度维度名（sf/drama/family/romance），不是 Offer 题材。
+// 题材经 GENRE_HEAT_WEIGHTS 映射到维度后再取平均。
+export function heatLevel(seed, week, dimension) {
+  return HEAT_LEVELS[drawBelow(seed, week, Stream.market, PURPOSE.heat, hashText(dimension), HEAT_LEVELS.length)]
 }
 // ---- 外部提案槽（#146，weekly_market_step 消费）----
 

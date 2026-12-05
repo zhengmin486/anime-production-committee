@@ -3,6 +3,7 @@ import { useGameStoreV4 } from '../stores/gameStoreV4'
 import { commercialRecordsV4, previewNextWeekV4 } from '../services/gameV4'
 import { companyReputationProfile, type V4CommercialRecords, type V4WeekPreview, type V4WeekPreviewCash, type V4WeekPreviewCashDriver, type V4CompanyResult, type V4CooperationMode, type V4PartnershipChannel, type V4TeamMember, type V4WorkRecord } from '../types/gameV4'
 import { V4_ABILITIES, V4_FACILITY_EXPANSION_CAPACITIES, V4_FACILITY_EXPANSION_MAX_LEVEL, V4_FACILITY_EXPANSION_MAINTENANCE, V4_FACILITY_EXPANSION_UPGRADE_COSTS, facilityExpansionLevel, type V4GameState, type V4JsonObject, type V4Project, type V4Staff, type V4WeekReport, type V4WorkItem } from '../types/gameV4State'
+import { genreHeatLevel, type HeatTable } from '../services/genreHeat'
 import './V4Workbench.css'
 
 const money = (value: number) => `¥${value.toLocaleString('zh-CN')}`
@@ -30,6 +31,11 @@ const cashBandLabel: Record<V4WeekPreviewCash['runway_band'], string> = {
   no_burn: '无刚性支出', under_one: '不足 1 周', one_to_three: '约 1–3 周', three_to_eight: '约 3–8 周', over_eight: '8 周以上',
 }
 const heatLabel: Record<string, string> = { boom: '火爆', high: '高热', mid: '平稳', low: '低迷' }
+// C-17：题材经显式映射加权后取档位；未映射题材显示占位符，不默认成"平稳"。
+const genreHeatText = (heat: HeatTable, genre: string) => {
+  const level = genreHeatLevel(heat, genre)
+  return level ? heatLabel[level] : '—'
+}
 const settlementLabel: Record<string, string> = { completed: '正常完成', deadline: '到期强制交付', aborted: '主动中止', company_closed: '关闭结清' }
 const productionSpecTag = (blueprintId: string) => blueprintId.endsWith('_high_spec') ? '高规格制作' : null
 // 续作继承读的是 BD 渠道明细里的候选档位结果；旧档缺字段按 1000‰ 中性显示，不反推补齐。
@@ -365,7 +371,7 @@ export default function V4Workbench() {
         <div className="v4-offer-list">{game.market.slots.length === 0 ? <p className="v4-empty">本周没有可接企划。推进周次以刷新市场。</p> : game.market.slots.map((offer) =>
           <article className={`v4-offer ${selectedOfferId === offer.id ? 'is-selected' : ''}`} key={offer.id}>
             <div><span className="v4-tag">{offer.offer_source_type === 'market' || offer.source === 'market' ? '市场企划' : offer.origin}</span>{productionSpecTag(offer.blueprint_id) && <span className="v4-tag">{productionSpecTag(offer.blueprint_id)}</span>}<h3>{offer.name}</h3><p>{offer.genre} · {offer.episode_count} 集 · {offer.duration_weeks} 周</p>
-              <p className="v4-fineprint">声望门槛 {offer.min_reputation}{game.company.reputation < offer.min_reputation ? `（当前 ${game.company.reputation}，未达标）` : ''} · 热度 {heatLabel[game.market.heat[offer.genre]?.level] ?? '—'}{offer.locked_until ? ` · 锁定期至 W${offer.locked_until}` : ''}{offer.deposit_paid > 0 ? ` · 已付定金 ${money(offer.deposit_paid)}` : ''}</p>
+              <p className="v4-fineprint">声望门槛 {offer.min_reputation}{game.company.reputation < offer.min_reputation ? `（当前 ${game.company.reputation}，未达标）` : ''} · 热度 {genreHeatText(game.market.heat, offer.genre)}{offer.locked_until ? ` · 锁定期至 W${offer.locked_until}` : ''}{offer.deposit_paid > 0 ? ` · 已付定金 ${money(offer.deposit_paid)}` : ''}</p>
             </div>
             <dl><div><dt>合同预算</dt><dd>{money(offer.contract_budget)}</dd></div><div><dt>目标质量</dt><dd>{offer.target_quality}</dd></div><div><dt>到期</dt><dd>W{offer.expires_week}</dd></div></dl>
             <button className="v4-button" disabled={game.company.status !== 'running'} onClick={() => setSelectedOfferId(offer.id)}>审阅企划</button>

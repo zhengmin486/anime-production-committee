@@ -515,3 +515,12 @@ superseded_by: []
 - `saveGameV4.wasm.test.ts` 新增真实写盘→读档→继续推进 3 周专项：seed 7 开局承制、3 名员工归属、加班计划、IndexedDB 写读、真实核心推进；断言读档后与连续运行状态及 `hash_state` 逐字段一致，且疲劳确实发生变化（覆盖加班/疲劳链）。
 - 不扩大实现：工作量随机波动仍不列为 M7 前置阻塞；C-17 题材热度归 #59；特殊商业机会 `trigger_permille` 无 Runtime 消费者不算已生效参数；分布形状未定义不凭直觉补造；520 周脚本仍为 L3 专项。
 - 验证：原生 162/162、`apps/web` typecheck 通过；WASM 用例由 CI 覆盖；未跑 520 周模拟。证据见 `docs/evidence/ISSUE58_RANDOM_INFRA_CLOSEOUT_2026-12-05.md`。
+
+## Issue #59 C-17 题材↔热度显式映射与刷新链路（2026-12-05）
+
+- 按 2026-12-04 zm 裁决落地：两套分类不合并、不改名。新增 `kGenreHeatWeights`（六题材 → sf/drama/family/romance 四维度，每组和 1000‰，`[M7_TEMP]` 候选值），`heat_factor` 改为按映射加权均值；维度缺失或档位非法时剔除该权重后归一化，未映射题材返回中性 1000，不再用 `value("level","mid")` 兜底。
+- 补齐热度真实更新路径：`weekly_market_step` 每轮按 `(seed, week, 维度)` 坐标抽四档（`Stream::market` + `purpose=hash('heat')` + `index=hash_text(维度)`），档位未变时保留原 `changed_week`；`market-oracle` 新增 `nextHeat` 同式同坐标。
+- 开局题材归位：`initial_market` 四个企划原先把热度维度名当题材（靠同名巧合命中），现改为 `scifi` / `daily` / `action` / `idol`，名字与档位不变。
+- 契约收紧：`validate` 新增 `INV-01 market.heat 含非热度维度键`，题材名混入 heat 即 fail-closed；前端 `isV4Market` 与 `genreHeat.ts` 同表，工作台与原型的热度文案改走加权档位，未映射题材显示 `—`。
+- 验证：市场 Oracle 35/35（新增映射覆盖/权重和、禁止同名兜底、逐周刷新三条）、`check:docs` 通过、`apps/web` typecheck 通过；`apps/web` 单测 453 通过/30 失败与基线逐项一致（全部为本机缺 WASM 产物，由 CI 覆盖）。原生用例由 CI `native-tests` 校验（本机沙箱黑名单拦截 reg.exe，VsDevCmd 无法初始化）。未跑 520 周模拟。证据见 `docs/evidence/ISSUE59_C17_GENRE_HEAT_MAPPING_2026-12-05.md`。
+- 仍待处理：fantasy/sports 无固定开局样例（仅生成器与内容目录覆盖）；权重为候选值，M7 统一标定时再调。
