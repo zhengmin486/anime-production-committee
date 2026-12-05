@@ -1,27 +1,28 @@
 #!/usr/bin/env node
-// 把「可作为员工原创提案」的企划卡打包成运行时内嵌目录（裁决二，issue #235）。
+// 把正式企划卡分轨打包：原创卡进入员工提案槽，改编卡进入市场 Offer 内容身份目录（#235/#273）。
 //
-// 只投影作品设定字段；预算/工期/定金/工作量在运行期按 DEC-PROD-006 矩阵现算，
-// 改编类（manga/light_novel/game）与蓝图未注册的卡一律不进目录，也就进不了运行时。
+// 只投影作品设定字段；经济字段仍由 Runtime 的 DEC-PROD-006 / DEC-MARKET-003 计算。
+// 不把原创卡混入市场，也不把改编卡混入员工原创提案。
 import { readdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 
-import { loadOriginalProjectCards } from './lib/project-content.mjs'
+import { loadMarketProjectCards, loadOriginalProjectCards } from './lib/project-content.mjs'
 
 const registered = new Set(
   readdirSync('docs/blueprints').filter((name) => name.endsWith('.blueprint.json')).map((name) => name.replace(/\.blueprint\.json$/, '')))
-const { cards, skipped, issues } = loadOriginalProjectCards(registered)
+const proposal = loadOriginalProjectCards(registered)
+const market = loadMarketProjectCards(registered)
+const issues = [...proposal.issues, ...market.issues]
 if (issues.length > 0) {
   console.error(`企划卡内容校验失败（${issues.length} 项）：`)
   for (const issue of issues) console.error(`  ${issue}`)
   process.exit(1)
 }
-if (cards.length === 0) {
-  console.error('没有任何企划卡可作为员工原创提案，目录不应为空发布')
+if (proposal.cards.length === 0 || market.cards.length === 0) {
+  console.error('原创提案卡或市场改编卡目录为空，不应发布')
   process.exit(1)
 }
 
-const bundle = { schema_version: 1, cards }
+const bundle = { schema_version: 2, cards: proposal.cards, market_cards: market.cards }
 const json = JSON.stringify(bundle)
 if (json.includes(')APC_PROJECTS"')) {
   console.error('企划卡内容包含保留分隔符，无法生成 C++ 原始字符串')
@@ -29,13 +30,12 @@ if (json.includes(')APC_PROJECTS"')) {
 }
 
 const target = 'packages/game-core/src/v4/project_catalog_generated.cpp'
-// MSVC 对单个字符串字面量有隐式长度上限（超出即 C2026），按码点切段拼接。
 const CHUNK_LIMIT = 8000
 const chunks = []
 for (let i = 0; i < json.length;) {
   let end = Math.min(i + CHUNK_LIMIT, json.length)
   const code = json.charCodeAt(end - 1)
-  if (end < json.length && code >= 0xD800 && code <= 0xDBFF) end -= 1   // 不切断代理对
+  if (end < json.length && code >= 0xD800 && code <= 0xDBFF) end -= 1
   chunks.push(json.slice(i, end))
   i = end
 }
@@ -49,5 +49,5 @@ const char* embedded_project_cards() {
 
 }  // namespace apc::v4::projectcard
 `)
-console.log(`原创企划卡已打包：${cards.length} 张可提案 -> ${target}（${chunks.length} 段字面量）`)
-for (const entry of skipped) console.log(`  跳过 ${entry.file}：${entry.reason}`)
+console.log(`企划内容卡已打包：原创员工提案 ${proposal.cards.length} 张、市场改编 ${market.cards.length} 张 -> ${target}（${chunks.length} 段字面量）`)
+for (const entry of [...proposal.skipped, ...market.skipped]) console.log(`  跳过 ${entry.file}：${entry.reason}`)
