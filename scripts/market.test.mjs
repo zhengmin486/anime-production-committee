@@ -10,7 +10,7 @@ import {
   OPENING_CORE_SLOTS,
   minProfitableBudget, WEEKS_DELTA_BOUND, SCALE_MIN_PERMILLE, SCALE_MAX_PERMILLE, BUDGET_ROUND_YEN,
   competitorRoster, applyCompetition, COMPETITOR_PARAMS, COMPETITOR_NAMES, PURPOSE,
-  MARKET_PROJECT_CARDS, marketProjectCardById, marketProjectCardFor,
+  MARKET_PROJECT_CARDS, marketProjectCardFor,
 } from './lib/market-oracle.mjs'
 import { draw, Stream } from './lib/coordinate-random.mjs'
 
