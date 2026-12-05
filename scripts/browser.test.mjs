@@ -143,7 +143,7 @@ test('业务按住并接下企划后进入在制，本周推进一周提交核�
     const watcher = watchErrors(page)
     await openGame(page)
     await openWorkspace(page, '业务')
-    await page.getByRole('button', { name: '按住企划' }).click()
+    await page.getByRole('button', { name: '锁定企划' }).click()
     await cashButton(page).filter({ hasText: '¥4,650,000' }).waitFor()
     await page.getByRole('button', { name: '开始制作' }).click()
     await cashButton(page).filter({ hasText: '¥174,650,000' }).waitFor()
@@ -154,7 +154,7 @@ test('业务按住并接下企划后进入在制，本周推进一周提交核�
     await closeDetail(page)
 
     await openWorkspace(page, '本周')
-    await page.getByRole('button', { name: '推进一周', exact: true }).click()
+    await page.getByRole('button', { name: '推进本周', exact: true }).click()
     await page.waitForFunction(() => document.querySelector('[data-testid="hud-week"]')?.textContent?.includes('1 / 520')
       || /1\s*\/\s*520/.test(document.body.innerText))
     await cashButton(page).filter({ hasText: '¥173,604,000' }).waitFor()
@@ -171,7 +171,7 @@ test('菜单存档写进本机，回标题后读档接回同一周', async () =>
     const watcher = watchErrors(page)
     await openGame(page)
     await openWorkspace(page, '本周')
-    await page.getByRole('button', { name: '推进一周', exact: true }).click()
+    await page.getByRole('button', { name: '推进本周', exact: true }).click()
     await page.waitForFunction(() => /1\s*\/\s*520/.test(document.body.innerText))
     const cash = (await cashButton(page).innerText()).match(/¥[\d,]+/)?.[0]
     assert.ok(cash)
@@ -180,7 +180,7 @@ test('菜单存档写进本机，回标题后读档接回同一周', async () =>
     await page.getByRole('button', { name: '打开菜单' }).click()
     const menu = page.getByRole('dialog', { name: '设置' })
     await menu.waitFor()
-    await menu.getByRole('button', { name: '存档', exact: true }).click()
+    await menu.getByRole('button', { name: '保存进度', exact: true }).click()
     await menu.getByText('已经存到这台设备。').waitFor()
     await menu.getByRole('button', { name: '回到标题' }).click()
 
