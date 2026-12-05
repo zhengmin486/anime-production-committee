@@ -29,7 +29,7 @@
       "staff_id": "staff_lu_zhiyuan",
       "name": "陆知远",
       "role": "监督",
-      "card_path": "content/staff/lu_zhiyuan.json",
+      "card_path": "content/opening/staff/lu_zhiyuan.json",
       "composite_s": 61.96,
       "weekly_salary_m7_temp": 44600,
       "opening_duty": "项目总监督：压住 TV-小与 OVA 全档，分集构成与终审母版。"
@@ -39,7 +39,7 @@
       "staff_id": "staff_cheng_ye",
       "name": "程野",
       "role": "作画",
-      "card_path": "content/staff/cheng_ye.json",
+      "card_path": "content/opening/staff/cheng_ye.json",
       "composite_s": 53.52,
       "weekly_salary_m7_temp": 45200,
       "opening_duty": "Layout 与一原主责，兼人设与美术设定的画面把关。"
@@ -49,7 +49,7 @@
       "staff_id": "staff_wen_yining",
       "name": "温以宁",
       "role": "演出",
-      "card_path": "content/staff/wen_yining.json",
+      "card_path": "content/opening/staff/wen_yining.json",
       "composite_s": 57.84,
       "weekly_salary_m7_temp": 42800,
       "opening_duty": "单集分镜与演出主责；演出通道可监督短篇/OVA，双开时的第二监督。"
@@ -59,7 +59,7 @@
       "staff_id": "staff_su_chi",
       "name": "苏迟",
       "role": "脚本",
-      "card_path": "content/staff/su_chi.json",
+      "card_path": "content/opening/staff/su_chi.json",
       "composite_s": 51.52,
       "weekly_salary_m7_temp": 44600,
       "opening_duty": "系列构成与单集剧本主责。"

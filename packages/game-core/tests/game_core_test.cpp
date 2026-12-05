@@ -2361,7 +2361,15 @@ TEST(V4StaffGrowth, ReassigningSupervisorPreservesHistoricalArchiveTeam) {
     auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
     state = v4_call(apc::v4::start_work, Json{{"state", state}, {"offer_id", "offer_01"}, {"mode", "contract"}}).at("state");
     for (auto& member : state["staff"]) {
-        if (member.at("id") == "staff_ka") member["role"] = "监督";
+        if (member.at("id") != "staff_ka") continue;
+        // 有合格替补是前提：开局名册换成定制版后，staff_ka 是作画出身的程野，
+        // 演出 40 / 统筹 38 到不了监督门槛。夹具直接把这两维抬到合格，
+        // 让用例只验证「调离监督时历史团队快照不丢」，不依赖名册的具体数值。
+        member["role"] = "监督";
+        member["abilities"]["direction"] = 78;
+        member["abilities"]["coordination"] = 72;
+        member["potential"]["direction"] = 88;
+        member["potential"]["coordination"] = 84;
     }
     const auto reassigned = v4_call(apc::v4::assign_staff,
         Json{{"state", state}, {"staff_id", "staff_dir"}, {"work_id", nullptr}});
