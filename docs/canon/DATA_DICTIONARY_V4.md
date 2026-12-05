@@ -828,9 +828,9 @@ npm run test:v4 && npm run audit:v4
 - **既有原生基线**：`npm run test:native` 86/88 通过；`Validation.NumericBoundsAndSchema` 与 `ValidatorCompatibility.DynamicOffersAndTheirOwnFields` 两项仍使用旧断言，把当前合法的动态员工 ID 与大额安全整数预算误判为非法。本次未放宽核心或改写旧测试，不能把原生基线称为全绿。
 
 以上证据证明已实现链路可操作且状态/现金对账一致；规则数值仍为 placeholder，不能据此宣称经济平衡、M3 市场竞争或全部 M4 合作玩法已完成。
-2026-11-28 更新：固定 seed `20261127` 的十集 fixture 已改用真实 `sign_outsourcing` 签约与预付款，不再手工写入合同/Finance；TV-小仍在第 52 周自动结算，核心 10,600 点、可外包项 15,200 点与 10 个 gate 全部完成，同 seed diagnostics 与状态哈希一致。
+2026-11-28 更新：固定 seed `20261127` 的十集 fixture 已改用真实 `sign_outsourcing` 签约与预付款，不再手工写入合同/Finance；TV-小仍在第 52 周自动结算，核心 10,600 点、可外包项 15,200 点与 10 个 gate 全部完成，同 seed diagnostics 与状态哈希一致。（2026-12-05 #63 A 裁决后：核心实为 10,599，≤1 点残差落在工作项 `work_done` 上限，门槛与交付不受影响。）
 
-新增固定 seed `20261128` 的十二集 `tv_medium` fixture：经真实 `hire_temporary` 补员、`assign_staff` 归属和 `sign_outsourcing` 签约，第 48 周手动交付 12/12 gate；68 份合同全部 delivered，外部 15,999 点、社内 14,001 点、外包支出 63,996,000。Archive/Finance、Q_min 扣罚、存档往返、失败原子性与同 seed 重放均断言。合法固定 fixture 证明 M2 纵向出口，不证明 M3 供应商经济平衡、M7 数值或完整人工试玩。
+新增固定 seed `20261128` 的十二集 `tv_medium` fixture：经真实 `hire_temporary` 补员、`assign_staff` 归属和 `sign_outsourcing` 签约。**2026-12-05 更新（#63 A 裁决）**：疲劳与两周强制休养按规则执行后，开局四人编制（4 核心 + 1 弹性工位）在 52 周内无法完成该规模——实测第 52 周 `automatic_deadline` 到期结算，核心 10,796/11,760、门槛 5/12；原先「第 48 周手动交付 12/12 gate、68 份合同、外部 15,999 点、外包支出 63,996,000」是「疲劳不产生产能成本」前提下的旧基线，已作废。该 fixture 现在锁定「按规则到期失败」的事实，仍断言 Archive/Finance、存档往返、失败原子性与同 seed 重放；扩编（首作交付后免费 Lv.1，编制 4→8）的产能对照见十集用例。合法固定 fixture 证明 M2 纵向出口与失败路径，不证明 M3 供应商经济平衡、M7 数值或完整人工试玩。
 
 2026-11-30 集成更新：M5 员工成长、公司结局、声望剖面、长期商业记录、设施扩建、系列谱系与交付团队快照已合入最新 main；本次同时补齐 Company 与声望日志的严格字段/类型/不变量校验。严格 Company 切片及合并后回归按用户要求未重新运行，既有通过记录不代表该切片已验证。
 2026-11-28 zm 裁决 7238468997 新增验收要求：在根 `temporary_candidates` 迁移后，从真实初始化状态验证项目启动后首次招聘，以及签空、周刷新后在同一项目中途再次招聘；对应回归已加入 `scripts/v4.test.mjs`，旧 pool 来源夹具不能替代该验收。
