@@ -12,8 +12,8 @@
 // 危机机制已废除：守卫不含危机分支，CRISIS_COMMITMENT_BLOCKED 为废弃占位码。
 //
 // 坐标随机统一使用 scripts/lib/coordinate-random.mjs，与 kernel.cpp 同一算法。
-// 坐标：stream=market(4)，purpose=hash('offer_gen') / hash('heat')，
-// 候选内 index*16+k 子坐标（k=0..15）。同 (seed,week,index) 的企划 id 终身唯一。
+// 坐标：stream=market(4)，purpose=hash('offer_gen') / hash('heat') / hash('market_project_card')。
+// Offer 数值仍用 offer_gen 的 index*16+k（k=1..15，k0 保留历史题材坐标）；内容卡身份另用 market_project_card 的 index 坐标。
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { Stream, hashText, draw, drawBelow } from './coordinate-random.mjs'
