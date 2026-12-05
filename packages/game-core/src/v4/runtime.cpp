@@ -4414,26 +4414,22 @@ Json initial_market() {
     const ScaleSpec& ova_small = require_scale_spec("ova", "small");
     const ScaleSpec& short_small = require_scale_spec("short", "small");
     Json slots = Json::array();
-    const auto& opening_tv = market_project_card_by_id("proj_silver_racket");
-    const auto& opening_ova_large = market_project_card_by_id("proj_rainy_bookstore");
-    const auto& opening_ova_small = market_project_card_by_id("proj_abyss_archive");
-    const auto& opening_short = market_project_card_by_id("proj_oden_philosophy");
-    slots.push_back(make_offer("offer_01", opening_tv.name.c_str(), "publisher", opening_tv.genre.c_str(), tv_small, 600, 700,
+    slots.push_back(make_offer("offer_01", "星海邮差", "publisher", "scifi", tv_small, 600, 700,
                                Json{{"domestic_streaming", 1800000}, {"overseas", 1400000}, {"merchandise", 1200000},
                                     {"music", 500000}, {"tv", 600000}, {"bd_dvd", 500000}},
                                Json::array({"domestic_streaming", "tv"}),
                                Json::array({"contract", "committee"}), Json::array({"partner_tv", "partner_stream"})));
-    slots.push_back(make_offer("offer_02", opening_ova_large.name.c_str(), "publisher", opening_ova_large.genre.c_str(), ova_large, 520, 620,
+    slots.push_back(make_offer("offer_02", "雨夜食堂", "publisher", "daily", ova_large, 520, 620,
                                Json{{"domestic_streaming", 2000000}, {"overseas", 800000}, {"merchandise", 600000},
                                     {"music", 400000}, {"tv", 500000}, {"bd_dvd", 400000}},
                                Json::array({"domestic_streaming"}),
                                Json::array({"contract", "committee"}), Json::array({"partner_stream", "partner_pub"})));
-    slots.push_back(make_offer("offer_03", opening_ova_small.name.c_str(), "studio", opening_ova_small.genre.c_str(), ova_small, 700, 760,
+    slots.push_back(make_offer("offer_03", "机甲夏令营", "studio", "action", ova_small, 700, 760,
                                Json{{"domestic_streaming", 2200000}, {"overseas", 1200000}, {"merchandise", 2000000},
                                     {"music", 700000}, {"tv", 700000}, {"bd_dvd", 600000}},
                                Json::array({"domestic_streaming", "merchandise", "tv"}),
                                Json::array({"committee"}), Json::array({"partner_tv", "partner_pub"})));
-    slots.push_back(make_offer("offer_04", opening_short.name.c_str(), "publisher", opening_short.genre.c_str(), short_small, 420, 520,
+    slots.push_back(make_offer("offer_04", "无声的告白", "publisher", "idol", short_small, 420, 520,
                                Json{{"domestic_streaming", 1400000}, {"overseas", 600000}, {"merchandise", 500000},
                                     {"music", 600000}, {"tv", 400000}, {"bd_dvd", 500000}},
                                Json::array({"domestic_streaming"}),
