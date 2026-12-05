@@ -382,7 +382,7 @@ superseded_by: []
 | 强制交付扣罚 | 制作费 × (1 − 门槛完成度) × **300‰** ＋ 质量违约（每低 1 分 20‰，封顶 300‰） | 元 | `runtime.cpp:4335/4768-4775` |
 | 中止（承制、已完成 >50%） | 退款 = 制作费 × 剩余比例；≤50% 时改罚 150‰ | 元 | `runtime.cpp:4860-4866` |
 
-**归因边界（2026-12-04 收口）：** 上表周制作费、加班附加、打磨附加均记 `category=production`、`work_id=项目`，进入项目成本聚合与 `finance_summary`；定金同样借 `production` 类目，但 `work_id=null`，只作公司级预付款，接单时抵扣投资额，不进入项目直接成本、不重复计支出。因此 `report.funds.costs.production`（只含项目周制作消耗等）与账本 `category=production` 的全量之和仍是两个口径，按 D-13 登记，不得相互冒充。
+**归因边界（2026-12-04 收口）：** 上表周制作费、加班附加、打磨附加均记 `category=production`、`work_id=项目`，进入项目成本聚合与 `finance_summary`；定金同样借 `production` 类目，但 `work_id=null`，只作公司级预付款，接单时抵扣投资额，不进入项目直接成本、不重复计支出。因此 `report.funds.costs.production`（只含项目周制作消耗等）与账本 `category=production` 的全量之和仍是两个口径，按 D-13 登记、由 DEC-FINANCE-003 长期保留，不得相互冒充，也不得相加后称为项目制作成本。
 
 **#64 的登记项（第 1、3 条已修复，第 2 条按 D-13 保留登记）：**
 

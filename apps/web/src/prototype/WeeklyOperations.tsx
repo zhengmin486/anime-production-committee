@@ -139,6 +139,7 @@ export function WeeklyOperations({ data, state, preview, onOpenProject, initialW
       {receipt.costLines.length > 0 && <ul className="cost-lines">{receipt.costLines.map((line) => <li key={line.category}>
         <span className="cost-cat">{pick(ledgerNames, line.category)}</span><span className="cost-label">{line.label}</span><span className={line.amount < 0 ? 'cost-out' : 'cost-in'}>{signedMoney(line.amount)}</span>
       </li>)}</ul>}
+      {receipt.costLines.length > 0 && <p className="proto-inline-note" data-testid="cost-scope-note">{panels.weeklyReport.costNote}</p>}
     </Panel>
 
     {((receipt.eventOutcomes?.length ?? 0) > 0 || (receipt.settlements?.length ?? 0) > 0 || (receipt.outsourcingLines?.length ?? 0) > 0) && <Panel eyebrow={panels.weeklyOutcome.kicker} title={panels.weeklyOutcome.title} marks={['confirmed']}

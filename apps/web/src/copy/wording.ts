@@ -437,6 +437,7 @@ export const panels = {
     advanceHint: '点一下才会真正结这一周；只有经营那边走通了，界面才认新的状态。',
     previewLine: '本周现金 {delta} · {count} 部片有产出 · {pending} 件事要定',
     openReceipt: '看完整的本周回执',
+    costNote: '“制作开销”只算本周项目侧的制作消耗（周制作费、加班附加、打磨附加），不含公司级企划定金；公司账本里另有一个同名的现金类目，两者统计范围不同，不能相加。',
     blocked: { closed: '公司已经进入清算或结束流程。', unviewed: '还有 {count} 件事没看过。' },
   },
   weeklyOutcome: {
@@ -484,7 +485,7 @@ export const panels = {
   financeFlow: {
     kicker: '现金流水',
     title: '公司现金进出与按片分摊',
-    note: '公司始终只有一个现金池。按片分摊只解释这笔钱为什么动，不是给每部片单开一个账户。',
+    note: '公司始终只有一个现金池。按片分摊只解释这笔钱为什么动，不是给每部片单开一个账户。同名“制作开销”是公司现金流水分类，含公司级企划定金预付款，统计范围大于项目制作成本，两者不能相加。',
     filters: { week: '周次', category: '类别', attribution: '为哪部片', allWeeks: '所有周', allCategories: '所有类别', allCompany: '公司与全部作品' },
     fields: { inflow: '进账', outflow: '出账', net: '净额', count: '笔数' },
     table: { week: '周次', attribution: '为哪部片', category: '类别与事由', amount: '金额' },
