@@ -8,6 +8,7 @@
 #include <map>
 #include <numeric>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -1433,6 +1434,60 @@ const ScaleSpec* registered_spec_for_scale(const std::string& scale) {
 }
 
 std::uint32_t purpose_offer_gen() { return kernel::hash_text("offer_gen"); }
+struct MarketProjectCard {
+    std::string id; std::string name; std::string source_type; std::string scale;
+    std::string tier; std::string genre; std::string logline; std::string blueprint_id;
+};
+
+std::uint32_t purpose_market_project_card() { return kernel::hash_text("market_project_card"); }
+
+// 改编企划卡来自正式 market_cards 目录；经济和蓝图仍由 DEC-PROD-006 市场矩阵决定。
+const std::vector<MarketProjectCard>& market_project_card_catalog() {
+    static const std::vector<MarketProjectCard> catalog = [] {
+        const Json bundle = Json::parse(apc::v4::projectcard::embedded_project_cards());
+        if (!bundle.is_object() || bundle.value("schema_version", 0) != 2 ||
+            !bundle.contains("market_cards") || !bundle.at("market_cards").is_array() || bundle.at("market_cards").empty()) {
+            throw std::runtime_error("正式市场企划卡目录缺失或版本无效；禁止回退到临时标题生成");
+        }
+        std::vector<MarketProjectCard> parsed;
+        for (const auto& raw : bundle.at("market_cards")) {
+            for (const char* key : {"id", "name", "source_type", "scale", "tier", "genre", "logline", "blueprint_id"}) {
+                if (!raw.is_object() || !raw.contains(key) || !raw.at(key).is_string() || raw.at(key).get<std::string>().empty()) {
+                    throw std::runtime_error(std::string("正式市场企划卡缺少必需字段: ") + key);
+                }
+            }
+            const std::string source = raw.at("source_type").get<std::string>();
+            if (source != "manga" && source != "light_novel" && source != "game") {
+                throw std::runtime_error("正式市场企划卡来源必须为 manga/light_novel/game");
+            }
+            parsed.push_back(MarketProjectCard{raw.at("id").get<std::string>(), raw.at("name").get<std::string>(), source,
+                raw.at("scale").get<std::string>(), raw.at("tier").get<std::string>(), raw.at("genre").get<std::string>(),
+                raw.at("logline").get<std::string>(), raw.at("blueprint_id").get<std::string>()});
+        }
+        std::sort(parsed.begin(), parsed.end(), [](const MarketProjectCard& a, const MarketProjectCard& b) { return a.id < b.id; });
+        return parsed;
+    }();
+    return catalog;
+}
+
+const MarketProjectCard& market_project_card_by_id(const std::string& id) {
+    const auto& catalog = market_project_card_catalog();
+    const auto it = std::find_if(catalog.begin(), catalog.end(), [&id](const MarketProjectCard& card) { return card.id == id; });
+    if (it == catalog.end()) throw std::runtime_error("开局市场企划卡不存在: " + id);
+    return *it;
+}
+
+const MarketProjectCard& market_project_card_for(std::uint32_t seed, int week, int index,
+                                                   const std::string& scale, const std::string& tier) {
+    std::vector<const MarketProjectCard*> eligible;
+    for (const auto& card : market_project_card_catalog()) {
+        if (card.scale == scale && card.tier == tier) eligible.push_back(&card);
+    }
+    if (eligible.empty()) throw std::runtime_error("正式市场企划卡缺少矩阵格内容: " + scale + "_" + tier);
+    const std::uint32_t pick = kernel::draw(seed, week, kernel::Stream::market,
+        purpose_market_project_card(), static_cast<std::uint32_t>(index));
+    return *eligible[static_cast<std::size_t>(pick % static_cast<std::uint32_t>(eligible.size()))];
+}
 // C-17：热度档位的周坐标 purpose，与 scripts/lib/market-oracle.mjs 的 PURPOSE.heat 同名同值。
 std::uint32_t purpose_heat() { return kernel::hash_text("heat"); }
 
@@ -1478,7 +1533,6 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
         return kernel::draw(seed, week, kernel::Stream::market, purpose_offer_gen(),
                             static_cast<std::uint32_t>(index * 16 + k));
     };
-    const std::string genre = kOfferGenres[sub(0) % 6];
     const std::string source_type =
         sub(5) % 100 < static_cast<std::uint32_t>(kIpVisitChancePercent) ? "ip_visit" : "market";
     const int week_delta = signed_delta(sub(4), kWeeksDeltaBound);
@@ -1523,6 +1577,8 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
         if (picked) break;
     }
 
+    const MarketProjectCard& content_card = market_project_card_for(seed, week, index, picked_spec->scale, picked_spec->size);
+    const std::string& genre = content_card.genre;
     const BlueprintWork metrics = blueprint_work_metrics(picked_spec->blueprint_id);
     const std::int64_t total_work = metrics.total * picked_scale / 1000;
     // DEC-MARKET-003：不可外包比例 ±5% 独立坐标微扰。先按矩阵基准取整数，再按 k11 微扰，
@@ -1544,7 +1600,7 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
         return budget * permille * (high_spec ? kHighSpecReturnPermille : 1000) / 1000000;
     };
     return Json{{"id", id},
-                {"name", genre + "_" + picked_spec->scale + "_" + std::to_string(week) + "_" + std::to_string(index)},
+                {"name", content_card.name},
                 {"source", "market"},
                 {"genre", genre},
                 {"scale", picked_spec->scale},
@@ -4358,22 +4414,26 @@ Json initial_market() {
     const ScaleSpec& ova_small = require_scale_spec("ova", "small");
     const ScaleSpec& short_small = require_scale_spec("short", "small");
     Json slots = Json::array();
-    slots.push_back(make_offer("offer_01", "星海邮差", "publisher", "scifi", tv_small, 600, 700,
+    const auto& opening_tv = market_project_card_by_id("proj_silver_racket");
+    const auto& opening_ova_large = market_project_card_by_id("proj_rainy_bookstore");
+    const auto& opening_ova_small = market_project_card_by_id("proj_abyss_archive");
+    const auto& opening_short = market_project_card_by_id("proj_oden_philosophy");
+    slots.push_back(make_offer("offer_01", opening_tv.name.c_str(), "publisher", opening_tv.genre.c_str(), tv_small, 600, 700,
                                Json{{"domestic_streaming", 1800000}, {"overseas", 1400000}, {"merchandise", 1200000},
                                     {"music", 500000}, {"tv", 600000}, {"bd_dvd", 500000}},
                                Json::array({"domestic_streaming", "tv"}),
                                Json::array({"contract", "committee"}), Json::array({"partner_tv", "partner_stream"})));
-    slots.push_back(make_offer("offer_02", "雨夜食堂", "publisher", "daily", ova_large, 520, 620,
+    slots.push_back(make_offer("offer_02", opening_ova_large.name.c_str(), "publisher", opening_ova_large.genre.c_str(), ova_large, 520, 620,
                                Json{{"domestic_streaming", 2000000}, {"overseas", 800000}, {"merchandise", 600000},
                                     {"music", 400000}, {"tv", 500000}, {"bd_dvd", 400000}},
                                Json::array({"domestic_streaming"}),
                                Json::array({"contract", "committee"}), Json::array({"partner_stream", "partner_pub"})));
-    slots.push_back(make_offer("offer_03", "机甲夏令营", "studio", "action", ova_small, 700, 760,
+    slots.push_back(make_offer("offer_03", opening_ova_small.name.c_str(), "studio", opening_ova_small.genre.c_str(), ova_small, 700, 760,
                                Json{{"domestic_streaming", 2200000}, {"overseas", 1200000}, {"merchandise", 2000000},
                                     {"music", 700000}, {"tv", 700000}, {"bd_dvd", 600000}},
                                Json::array({"domestic_streaming", "merchandise", "tv"}),
                                Json::array({"committee"}), Json::array({"partner_tv", "partner_pub"})));
-    slots.push_back(make_offer("offer_04", "无声的告白", "publisher", "idol", short_small, 420, 520,
+    slots.push_back(make_offer("offer_04", opening_short.name.c_str(), "publisher", opening_short.genre.c_str(), short_small, 420, 520,
                                Json{{"domestic_streaming", 1400000}, {"overseas", 600000}, {"merchandise", 500000},
                                     {"music", 600000}, {"tv", 400000}, {"bd_dvd", 500000}},
                                Json::array({"domestic_streaming"}),
