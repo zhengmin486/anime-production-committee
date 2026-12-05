@@ -4,12 +4,12 @@ import type { Mode, PrototypeData, Scale } from './model'
 import { Bar, Panel, Stat } from './bits'
 import { FinanceArchive } from './FinanceArchive'
 import type { V4GameState } from './v4Types'
-import { createCustomOfferV4, lockOfferV4, proposalActionV4, reviewStaffProposalV4, startWorkV4 } from '../services/gameV4'
+import { createCustomOfferV4, lockOfferV4, proposalActionV4, reviewStaffProposalV4 } from '../services/gameV4'
 
 type Execute = (command: () => Promise<{ state: V4GameState }>) => Promise<boolean>
 
 // view='market' 只看在售企划；view='draft' 才画原创草稿与两类提案，避免一页堆四块。
-export function MarketOffers({ data, state, selectedId, onSelect, busy, execute, onOpenDetail, view = 'market' }: {
+export function MarketOffers({ data, state, selectedId, onSelect, busy, execute, onOpenDetail, onNeedSupervisor, view = 'market' }: {
   data: PrototypeData
   state: V4GameState
   selectedId: string
@@ -17,6 +17,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
   busy: boolean
   execute: Execute
   onOpenDetail: (id: string) => void
+  onNeedSupervisor?: (offerId: string) => void
   view?: 'market' | 'draft'
 }) {
   const selected = data.marketOffers.find((offer) => offer.id === selectedId) ?? data.marketOffers[0]
@@ -43,7 +44,7 @@ export function MarketOffers({ data, state, selectedId, onSelect, busy, execute,
     setProposalScale(staffProposal.scale === 'movie' ? 'tv' : staffProposal.scale)
   }, [staffProposal?.id])
 
-  const start = () => selected ? execute(() => startWorkV4(state, selected.id, mode, mode === 'committee' ? percent : 0, partners)) : Promise.resolve(false)
+  const start = () => selected ? (onNeedSupervisor ? onNeedSupervisor(selected.id) : undefined) : undefined
   const lock = () => selected ? execute(() => lockOfferV4(state, selected.id)) : Promise.resolve(false)
   const closed = state.company.status !== 'running'
   // 采纳会占原创草稿槽；槽被占、公司收摊、提案过期，三种情况各自说清。

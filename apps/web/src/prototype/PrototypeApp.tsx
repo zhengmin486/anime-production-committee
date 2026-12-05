@@ -6,8 +6,7 @@ import { CompanyOverview } from './CompanyOverview'
 import type { CompanyFocus, CompanySelection } from './CompanyOverview'
 import { PersonnelPage } from './PersonnelPage'
 import type { PeopleFocus } from './PersonnelPage'
-import { FinanceArchive } from './FinanceArchive'
-import { MarketArchive, MarketOffers, ReleaseStatus } from './MarketBusiness'
+import { MarketOffers, ReleaseStatus } from './MarketBusiness'
 import { PartnersView } from './PartnersView'
 import { OfferDetail, WorkRecordDetail } from './DetailCards'
 import { MenuSettings } from './MenuSettings'
@@ -16,15 +15,18 @@ import { DeltaFloat, WeekShowSkipLayer, WeekSlate } from './WeekShow'
 import { StaffRestPreview } from './StaffRestPreview'
 import { WeekSpendPreview } from './WeekSpendPreview'
 import { playCash, playSlate, readSoundEnabled, soundVolume, writeSoundEnabled } from './sound'
-import { amount, fmt, rejectReason, scenes, shell, ui } from '../copy'
+import { amount, fmt, panels, rejectReason, scenes, shell, ui } from '../copy'
 import type { EventCard } from './model'
 import { Ticker } from './bits'
 import { PixelIcon } from './PixelIcons'
 import type { PixelIconName } from './PixelIcons'
 import { WeeklyOperations } from './WeeklyOperations'
 import type { WeekFocus } from './WeeklyOperations'
-import { WorkDetail } from './WorkDetail'
 import type { WorkFocus } from './WorkDetail'
+import { WorkList } from './WorkList'
+import { WorkHome } from './WorkHome'
+import type { WorkSection } from './WorkHome'
+import { WorkSectionView } from './WorkSectionView'
 import { StaffProfile } from './StaffProfile'
 import { StartScreen } from './StartScreen'
 import { Assistant } from './Assistant'
@@ -32,7 +34,9 @@ import type { AssistantAction } from './Assistant'
 import { AssistantPage } from './AssistantPage'
 import { readStudioName, writeStudioName } from './studioName'
 import { useV4Game } from './useV4Game'
-import { advanceWeekV4, resolveEventV4, startWorkV4, viewEventV4 } from '../services/gameV4'
+import { advanceWeekV4, appointSupervisorV4, resolveEventV4, startWorkV4, viewEventV4 } from '../services/gameV4'
+import { supervisorCandidates } from './supervisorEligibility'
+import { StartWithSupervisor } from './StartWithSupervisor'
 import { EventDialog } from './EventDialog'
 import './prototype.css'
 
@@ -52,20 +56,23 @@ const workspaceLabels: Record<Workspace, string> = {
   company: shell.workspace.company, people: shell.workspace.people, work: shell.workspace.work,
   week: shell.workspace.week, business: shell.workspace.business,
 }
-type View = CompanyFocus | PeopleFocus | WorkFocus | WeekFocus | 'archive' | 'ledger' | 'finance' | 'release' | 'library' | 'market' | 'draft' | 'partners'
+type View = CompanyFocus | PeopleFocus | WorkFocus | WeekFocus | 'list' | 'archive' | 'ledger' | 'finance' | 'release' | 'library' | 'market' | 'draft' | 'partners'
 type Detail =
   | { detail: 'staff'; staffId: string; from: 'scene' | 'roster' }
   | { detail: 'offer'; offerId: string; fromView: View }
   | { detail: 'workRecord'; workId: string; fromView: View }
+  | { detail: 'workHome'; workId: string; fromView: View }
+  | { detail: 'workSection'; workId: string; section: WorkSection; fromView: View }
 type Card = { kind: 'workspace'; panel: Workspace; view: View } | ({ kind: 'detail' } & Detail)
 
-const defaultView = (panel: Workspace): View => panel === 'company' ? 'overview' : panel === 'people' ? 'roster' : panel === 'work' ? 'overview' : panel === 'week' ? 'receipt' : 'market'
+const defaultView = (panel: Workspace): View => panel === 'company' ? 'overview' : panel === 'people' ? 'roster' : panel === 'work' ? 'list' : panel === 'week' ? 'receipt' : 'market'
 
 function viewsOf(panel: Workspace): Array<{ key: View; label: string }> {
   if (panel === 'company') return [
     { key: 'overview', label: shell.workspace.views.overview },
-    { key: 'opportunity', label: shell.workspace.views.opportunity },
     { key: 'relations', label: shell.workspace.views.relations },
+    { key: 'facilities', label: shell.workspace.views.facilities },
+    { key: 'archive', label: shell.workspace.views.archive },
     { key: 'ledger', label: shell.workspace.views.ledger },
   ]
   if (panel === 'people') return [
@@ -73,28 +80,19 @@ function viewsOf(panel: Workspace): Array<{ key: View; label: string }> {
     { key: 'hiring', label: shell.workspace.views.hiring },
     { key: 'content', label: shell.workspace.views.content },
     { key: 'temp', label: shell.workspace.views.temp },
-    { key: 'facilities', label: shell.workspace.views.facilities },
   ]
   if (panel === 'work') return [
-    { key: 'overview', label: shell.workspace.views.producing },
-    { key: 'pipeline', label: shell.workspace.views.pipeline },
-    { key: 'common', label: shell.workspace.views.common },
-    { key: 'episodes', label: shell.workspace.views.episodes },
-    { key: 'resources', label: shell.workspace.views.resources },
-    { key: 'account', label: shell.workspace.views.account },
+    { key: 'list', label: shell.workspace.views.producing },
   ]
   if (panel === 'week') return [
     { key: 'receipt', label: shell.workspace.views.receipt },
     { key: 'production', label: shell.workspace.views.production },
     { key: 'decisions', label: shell.workspace.views.decisions },
     { key: 'event', label: shell.workspace.views.event },
-    { key: 'finance', label: shell.workspace.views.finance },
   ]
   return [
     { key: 'market', label: shell.workspace.views.market },
-    { key: 'draft', label: shell.workspace.views.draft },
     { key: 'release', label: shell.workspace.views.release },
-    { key: 'library', label: shell.workspace.views.library },
     { key: 'partners', label: shell.workspace.views.partners },
   ]
 }
@@ -103,6 +101,8 @@ function cardTitle(card: Card): string {
   if (card.kind === 'detail') {
     if ('staffId' in card) return shell.nav.detailTitles.staff
     if ('offerId' in card) return shell.nav.detailTitles.offer
+    if ('workId' in card && 'section' in card) return panels.workHome[card.section]
+    if ('workId' in card && 'fromView' in card) return shell.nav.detailTitles.workHome
     return shell.nav.detailTitles.workRecord
   }
   return workspaceLabels[card.panel]
@@ -131,6 +131,7 @@ export default function PrototypeApp() {
   const [soundOn, setSoundOn] = useState(readSoundEnabled)
   const [studioName, setStudioName] = useState<string | null>(readStudioName)
   const [portraitHint, setPortraitHint] = useState(false)
+  const [startingOfferId, setStartingOfferId] = useState<string | null>(null)
   /* 标题页：游戏只从「开始经营」进入；在此之前不渲染办公室与 HUD。 */
   const [begun, setBegun] = useState(false)
   const drawerRef = useRef<HTMLElement>(null)
@@ -193,7 +194,16 @@ export default function PrototypeApp() {
       setStack([{ kind: 'workspace', panel: next, view }])
     }
   }
-  const openProject = (id: string, view: View = 'overview', mode: 'navigate' | 'jump' = 'navigate') => { selectProject(id); openWorkspace('work', view, mode) }
+  const openProject = (id: string, _view: View = 'list', mode: 'navigate' | 'jump' = 'navigate') => {
+    selectProject(id)
+    const card: Card = { kind: 'detail', detail: 'workHome', workId: id, fromView: 'list' }
+    setStack((cards) => mode === 'jump' ? [...cards, card] : [card])
+  }
+  const openWorkSection = (section: WorkSection) => {
+    const workId = sceneProjectIds.office || data?.projects[0]?.id
+    if (!workId) return
+    pushDetail({ detail: 'workSection', workId, section, fromView: 'list' })
+  }
   const openWeek = (focus: WeekFocus = 'receipt') => openWorkspace('week', focus)
   const openBusiness = (nextView: View = 'market', offerId?: string) => {
     if (offerId) setSelectedOfferId(offerId)
@@ -343,15 +353,22 @@ export default function PrototypeApp() {
     setActiveEventId('')
   }
 
-  /* 跨分支直达 ③：企划详情立项成功 → 新片排班（0-2-1）。 */
-  const startFromDetail = (offerId: string) => {
-    const offer = data.marketOffers.find((item) => item.id === offerId)
-    const mode = offer?.allowedModes[0] ?? 'contract'
-    void execute(() => startWorkV4(state, offerId, mode, 0, []), ({ state: next }) => {
-      const known = new Set(data.projects.map((item) => item.id))
-      const fresh = next.works.find((work) => !known.has(work.id)) ?? next.works[0]
-      if (fresh) selectProject(fresh.id)
-      openWorkspace('work', 'overview', 'jump')
+  /* 接企划：先选监督，确认后一步立项 + 交接，再进新片的项目页。 */
+  const startFromDetail = (offerId: string) => setStartingOfferId(offerId)
+  const confirmStart = (supervisorId: string) => {
+    const offerId = startingOfferId
+    if (!offerId) return
+    const offer = [...state.market.slots, ...(state.market.custom_offer ? [state.market.custom_offer] : [])].find((item) => item.id === offerId)
+    const mode = offer?.allowed_modes[0] ?? 'contract'
+    void execute(async () => {
+      const started = await startWorkV4(state, offerId, mode, 0, [])
+      const fresh = started.state.works.find((work) => !state.works.some((old) => old.id === work.id)) ?? started.state.works.at(-1)
+      if (!fresh || fresh.supervisor_staff_id === supervisorId) return started
+      return appointSupervisorV4(started.state, fresh.id, supervisorId)
+    }, ({ state: next }) => {
+      const fresh = next.works.at(-1)
+      setStartingOfferId(null)
+      if (fresh) { selectProject(fresh.id); openProject(fresh.id) }
     })
   }
 
@@ -371,7 +388,7 @@ export default function PrototypeApp() {
               <strong>{studioLabel}</strong>
             </div>
             <div className="topbar-stats">
-              <button className="hud-stat" aria-label={shell.stats.cash.aria} onClick={() => openWorkspace('week', 'finance')}>
+              <button className="hud-stat" aria-label={shell.stats.cash.aria} onClick={() => openWorkspace('company', 'ledger')}>
                 <PixelIcon name="money" size={16} />
                 <span>{shell.stats.cash.label}</span>
                 <strong><Ticker value={data.company.cash}>{amount(Math.round(cashShown))}</Ticker><DeltaFloat value={weekDiff.cash} kind="cash" run={weekDiff.run} /></strong>
@@ -431,27 +448,41 @@ export default function PrototypeApp() {
               {viewsOf(top.panel).map((item) => <button key={item.key} className={top.view === item.key ? 'is-active' : ''} aria-pressed={top.view === item.key} onClick={() => setStack((cards) => cards.map((card, index) => index === cards.length - 1 && card.kind === 'workspace' ? { ...card, view: item.key } : card))}>{item.label}</button>)}
             </div>}
             <div className="drawer-content">
-              {(error || notice) && <div className={`proto-toast ${error ? 'is-error' : 'is-note'}`} role={error ? 'alert' : 'status'}><span>{error ? rejectReason(error) : notice}</span><button className="link-button" onClick={error ? clearError : dismissNotice}>{ui.closeTip}</button></div>}
+              {error && <div className="proto-toast is-error" role="alert"><span>{rejectReason(error)}</span><button className="link-button" onClick={clearError}>{ui.closeTip}</button></div>}
 
-              {top?.kind === 'workspace' && top.panel === 'company' && <CompanyOverview data={data} onOpen={openProject} focus={(top.view === 'opportunity' || top.view === 'relations' || top.view === 'ledger' ? top.view : 'overview') as CompanyFocus} />}
-              {top?.kind === 'workspace' && top.panel === 'people' && <PersonnelPage data={data} state={state} busy={busy} execute={execute} selection={companySelection} onSelect={setCompanySelection} onOpenProfile={(id) => openProfile(id, 'roster')} focus={(top.view === 'hiring' || top.view === 'content' || top.view === 'temp' || top.view === 'facilities' ? top.view : 'roster') as PeopleFocus} />}
-              {top?.kind === 'workspace' && top.panel === 'work' && top.view === 'archive' && <MarketArchive data={data} onOpenRecord={(id) => openWorkRecord(id, 'archive')} />}
-              {top?.kind === 'workspace' && top.panel === 'work' && top.view !== 'archive' && project && <WorkDetail project={project} data={data} state={state} busy={busy} execute={execute} onBack={back} focus={top.view as WorkFocus} episodeIndex={episodeIndex!} onEpisodeChange={(index) => setSceneEpisodes((current) => ({ ...current, office: index }))} />}
-              {top?.kind === 'workspace' && top.panel === 'work' && top.view !== 'archive' && !project && <div className="proto-empty">
+              {top?.kind === 'workspace' && top.panel === 'company' && <CompanyOverview
+                data={data} state={state} busy={busy} execute={execute}
+                onOpen={openProject} onOpenRecord={(id) => openWorkRecord(id, 'archive')}
+                selection={companySelection} onSelect={setCompanySelection}
+                focus={(top.view === 'relations' || top.view === 'facilities' || top.view === 'archive' || top.view === 'ledger' ? top.view : 'overview') as CompanyFocus}
+              />}
+              {top?.kind === 'workspace' && top.panel === 'people' && <PersonnelPage data={data} state={state} busy={busy} execute={execute} selection={companySelection} onSelect={setCompanySelection} onOpenProfile={(id) => openProfile(id, 'roster')} focus={(top.view === 'hiring' || top.view === 'content' || top.view === 'temp' ? top.view : 'roster') as PeopleFocus} />}
+              {top?.kind === 'workspace' && top.panel === 'work' && top.view === 'list' && <WorkList projects={data.projects} onOpen={openProject} />}
+              {top?.kind === 'workspace' && top.panel === 'work' && top.view === 'list' && data.projects.length === 0 && <div className="proto-empty">
                 <span className="staff-block"><PixelIcon name="work" size={32} /></span>
                 <p>{shell.studio.empty}</p>
                 <button className="button primary" onClick={() => openBusiness()}><PixelIcon name="next" size={16} />{shell.studio.emptyAction}</button>
               </div>}
-              {top?.kind === 'workspace' && top.panel === 'week' && top.view === 'finance' && <FinanceArchive data={data} part="ledger" />}
-              {top?.kind === 'workspace' && top.panel === 'week' && top.view !== 'finance' && <WeeklyOperations data={data} state={state} preview={preview} busy={busy} error={error} execute={execute} onAdvance={() => handleAssistantAction({ kind: 'advance' })} initialWeek={receipt.week} onWeekChange={setReceiptWeek} onOpenProject={(id) => openProject(id, 'pipeline', 'jump')} focus={top.view as WeekFocus} />}
+              {top?.kind === 'workspace' && top.panel === 'week' && <WeeklyOperations data={data} state={state} preview={preview} busy={busy} error={error} execute={execute} onAdvance={() => handleAssistantAction({ kind: 'advance' })} initialWeek={receipt.week} onWeekChange={setReceiptWeek} onOpenProject={(id) => openProject(id, 'pipeline', 'jump')} focus={top.view as WeekFocus} />}
               {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'release' && <ReleaseStatus data={data} onOpen={openProject} />}
-              {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'library' && <ReleaseStatus data={data} onOpen={openProject} part="library" />}
               {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'partners' && <PartnersView data={data} />}
-              {top?.kind === 'workspace' && top.panel === 'business' && (top.view === 'market' || top.view === 'draft') && <MarketOffers data={data} state={state} busy={busy} execute={execute} selectedId={selectedOfferId || data.marketOffers[0]?.id || ''} onSelect={setSelectedOfferId} onOpenDetail={(id) => openOfferDetail(id, 'market')} view={top.view} />}
+              {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'market' && <MarketOffers data={data} state={state} busy={busy} execute={execute} selectedId={selectedOfferId || data.marketOffers[0]?.id || ''} onSelect={setSelectedOfferId} onOpenDetail={(id) => openOfferDetail(id, 'market')} onNeedSupervisor={startFromDetail} view="market" />}
 
               {top?.kind === 'detail' && 'staffId' in top && data.staff.find((person) => person.id === top.staffId) && <StaffProfile staff={data.staff.find((person) => person.id === top.staffId)!} data={data} allocation={data.allocations.find((item) => item.staffId === top.staffId)} backLabel={top.from === 'scene' ? shell.staffProfile.backToScene : shell.staffProfile.back} onBack={back} />}
               {top?.kind === 'detail' && 'offerId' in top && data.marketOffers.find((offer) => offer.id === top.offerId) && <OfferDetail offer={data.marketOffers.find((offer) => offer.id === top.offerId)!} busy={busy} onStarted={() => startFromDetail(top.offerId)} />}
-              {top?.kind === 'detail' && 'workId' in top && data.history.find((work) => work.id === top.workId) && <WorkRecordDetail work={data.history.find((work) => work.id === top.workId)!} />}
+              {top?.kind === 'detail' && 'section' in top && data.projects.find((item) => item.id === top.workId) && <WorkSectionView
+                project={data.projects.find((item) => item.id === top.workId)!}
+                section={top.section}
+                data={data} state={state} busy={busy} execute={execute}
+                onBack={back} episodeIndex={episodeIndex!}
+                onEpisodeChange={(index) => setSceneEpisodes((current) => ({ ...current, office: index }))}
+              />}
+              {top?.kind === 'detail' && 'detail' in top && top.detail === 'workHome' && data.projects.find((item) => item.id === top.workId) && <WorkHome
+                project={data.projects.find((item) => item.id === top.workId)!}
+                onBack={back} onOpenSection={openWorkSection}
+                sectionLabels={{ crew: panels.workHome.crew, production: panels.workHome.production, account: panels.workHome.account, back: panels.workHome.back }}
+              />}
+              {top?.kind === 'detail' && top.detail === 'workRecord' && 'workId' in top && data.history.find((work) => work.id === top.workId) && <WorkRecordDetail work={data.history.find((work) => work.id === top.workId)!} />}
 
               {/* Cross-branch jump: understaffed -> hiring. Shown at the bottom of the work card. */}
               {top?.kind === 'workspace' && top.panel === 'work' && (project?.conflicts.length ?? 0) > 0 && <div className="cross-link">
@@ -480,6 +511,25 @@ export default function PrototypeApp() {
         </div>}
 
         <Assistant data={data} state={state} canShow={stack.length === 0 && !assistantOpen && !menuOpen && dialogEvent === undefined && !show.active} named={studioName !== null} onName={handleStudioName} onAction={handleAssistantAction} />
+
+        {startingOfferId && (() => {
+          const offer = [...state.market.slots, ...(state.market.custom_offer ? [state.market.custom_offer] : [])].find((item) => item.id === startingOfferId)
+          if (!offer) return null
+          return <div className="drawer-layer">
+            <div className="drawer-backdrop" onClick={() => setStartingOfferId(null)} aria-hidden="true" />
+            <aside className="drawer-panel" role="dialog" aria-modal="true" aria-label={panels.startWithSupervisor.kicker}>
+              <div className="drawer-content"><StartWithSupervisor
+                offer={offer} state={state} busy={busy}
+                candidates={supervisorCandidates(state, offer)}
+                onConfirm={confirmStart} onCancel={() => setStartingOfferId(null)}
+              /></div>
+            </aside>
+          </div>
+        })()}
+
+        {notice && <div className="notice-center" role="status" onClick={dismissNotice}>
+          <div className="notice-center-card"><span>{notice}</span><button className="link-button" onClick={(event) => { event.stopPropagation(); dismissNotice() }}>{ui.closeTip}</button></div>
+        </div>}
       </div>
 
       {/* Bottom row: assistant / projects / menu. Projects shrink first, then scroll. */}
@@ -525,7 +575,7 @@ export default function PrototypeApp() {
   </div>
 }
 
-/* 3 级详情归属的工作区：员工档案→公司，企划详情→业务，作品档案→作品。 */
+/* 3 级详情归属的工作区：员工档案→公司，企划详情→业务，作品相关→作品。 */
 function baseWorkspace(detail: Detail): Workspace {
   if ('staffId' in detail) return 'company'
   if ('offerId' in detail) return 'business'

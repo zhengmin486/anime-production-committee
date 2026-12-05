@@ -2762,3 +2762,36 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
 
 /* .secondary 的全局 flex:1 会让它在操作行里横过来；抽屉里按内容收。 */
 .drawer-content .closing-actions .button.secondary { flex: 0 0 auto; }
+
+/* 作品页层级：顶层片单 → 项目页 → 子页面入口。 */
+.work-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.work-list-card { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 14px 16px; border: 1px solid var(--rule); border-radius: var(--site-radius); background: var(--site-surface); color: var(--site-fg); text-align: left; transition: background 150ms ease, border-color 150ms ease; }
+.work-list-card:hover { border-color: color-mix(in srgb, var(--site-accent) 55%, var(--rule)); background: color-mix(in srgb, var(--site-accent) 6%, var(--site-surface)); }
+.work-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.work-list-head strong { font-family: var(--display-font); font-size: 15px; }
+.work-list-origin { font-size: 10.5px; color: var(--site-muted); }
+.work-list-card .proto-stats { margin: 2px 0; }
+.work-list-open { align-self: flex-end; font-size: 11px; color: var(--site-accent); }
+.work-home-sections { display: flex; flex-direction: column; gap: 10px; margin: 16px 0 10px; }
+.work-home-section { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; border: 1px solid var(--rule); border-radius: var(--site-radius); background: var(--site-surface); color: var(--site-fg); text-align: left; transition: background 150ms ease, border-color 150ms ease; }
+.work-home-section:hover { border-color: color-mix(in srgb, var(--site-accent) 55%, var(--rule)); background: color-mix(in srgb, var(--site-accent) 6%, var(--site-surface)); }
+.work-home-icon { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: var(--site-radius); background: color-mix(in srgb, var(--site-accent) 10%, transparent); }
+.work-home-body { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; }
+.work-home-body strong { font-family: var(--display-font); font-size: 13.5px; }
+.work-home-body small { font-size: 10.5px; color: var(--site-muted); }
+@media (max-width: 560px) {
+  .work-list { grid-template-columns: 1fr; }
+}
+
+/* 成功提示：屏幕正中，点一下或关闭按钮消失。 */
+.notice-center { position: absolute; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.notice-center-card { display: flex; align-items: center; gap: 16px; max-width: min(420px, 86%); padding: 18px 22px; border: 2px solid var(--site-fg); border-radius: var(--site-radius); background: var(--site-surface); box-shadow: 6px 6px 0 var(--site-border); color: var(--site-fg); font-size: 13px; text-align: center; pointer-events: auto; cursor: pointer; }
+.notice-center-card .link-button { flex: 0 0 auto; }
+
+/* 接企划选监督：候选按钮。 */
+.supervisor-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 10px 0 16px; }
+.supervisor-option { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px solid var(--site-border); border-radius: var(--site-radius); background: var(--site-surface); color: var(--site-fg); text-align: left; }
+.supervisor-option:hover { border-color: var(--site-accent); }
+.supervisor-option.is-selected { border-color: var(--site-accent); background: color-mix(in srgb, var(--site-accent) 10%, var(--site-surface)); }
+.supervisor-option strong { font-family: var(--display-font); font-size: 13.5px; }
+.supervisor-option small { font-size: 10.5px; color: var(--site-muted); }

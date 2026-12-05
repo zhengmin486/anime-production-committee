@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { abilityNames, amount, buttons, employmentNames, fmt, panels, pick, roleNames, shell, shortTalentNames, ui } from '../copy'
-import type { Facility, PrototypeData, RiskLevel, Staff } from './model'
+import type { PrototypeData, RiskLevel, Staff } from './model'
 import { Bar, FoldList, Panel, RiskTag, Stat } from './bits'
 import { PixelIcon } from './PixelIcons'
 import type { V4GameState } from './v4Types'
-import { assignStaffV4, dismissStaffV4, hireCoreV4, hireTemporaryV4, scoutV4, upgradeFacilityExpansionV4 } from '../services/gameV4'
+import { assignStaffV4, dismissStaffV4, hireCoreV4, hireTemporaryV4, scoutV4 } from '../services/gameV4'
 import type { CompanySelection } from './CompanyOverview'
 
-export type PeopleFocus = 'roster' | 'hiring' | 'content' | 'temp' | 'facilities'
+export type PeopleFocus = 'roster' | 'hiring' | 'content' | 'temp'
 
 const riskOrder: Record<RiskLevel, number> = { high: 0, medium: 1, low: 2 }
 
@@ -43,7 +43,6 @@ export function PersonnelPage({ data, state, busy, execute, selection, onSelect,
     return allocation !== undefined && allocation.previousProjectId !== null && allocation.previousProjectId !== allocation.projectId
   })
   const selectedStaff: Staff | undefined = selection?.kind === 'staff' ? staff.find((person) => person.id === selection.id) : undefined
-  const selectedFacility: Facility | undefined = selection?.kind === 'facility' ? data.facilities.find((facility) => facility.id === selection.id) : undefined
 
   useEffect(() => {
     setConfirmDismiss(false)
@@ -148,36 +147,12 @@ export function PersonnelPage({ data, state, busy, execute, selection, onSelect,
   </div>
 
   return <div className="proto-screen">
-    <Panel eyebrow={panels.facilities.kicker} title={panels.facilities.title} marks={['confirmed']} note={panels.facilities.note}>
-      <div className="facility-expansion">
-        <dl className="proto-stats proto-stats-tight">
-          <Stat label={panels.facilities.expansion.levelLabel} value={fmt(panels.facilities.expansion.level, { level: facilityExpansion.level, max: facilityExpansion.maxLevel })} />
-          <Stat label={panels.facilities.expansion.capacityLabel} value={fmt(panels.facilities.expansion.capacity, { count: facilityExpansion.capacity })} />
-          <Stat label={panels.facilities.expansion.maintenanceLabel} value={amount(facilityExpansion.maintenance)} />
-          <Stat label={panels.facilities.expansion.costLabel} value={facilityExpansion.level === 0 ? panels.facilities.expansion.costPending : facilityExpansion.nextCost === null ? panels.facilities.expansion.maxNote : amount(facilityExpansion.nextCost)} />
-        </dl>
-        <div className="closing-actions">
-          <button className="button secondary" disabled={busy || state.company.status !== 'running' || facilityExpansion.nextCost === null || state.finance.balance < facilityExpansion.nextCost} onClick={() => execute(() => upgradeFacilityExpansionV4(state))}>{panels.facilities.expansion.action}</button>
-          <span>{facilityExpansion.level === 0 ? panels.facilities.expansion.firstWork : facilityExpansion.nextCost === null ? panels.facilities.expansion.maxed : state.finance.balance < facilityExpansion.nextCost ? panels.facilities.expansion.shortCash : panels.facilities.expansion.ready}</span>
-        </div>
-      </div>
-      <div className="facility-grid">{data.facilities.map((facility) => <button type="button" key={facility.id} className={`facility-card facility-${facility.status}${selection?.kind === 'facility' && selection.id === facility.id ? ' is-selected' : ''}`} onClick={() => onSelect({ kind: 'facility', id: facility.id })} aria-pressed={selection?.kind === 'facility' && selection.id === facility.id} aria-label={`${panels.facilities.viewAction} ${facility.name}`}>
-        <span className="facility-card-head"><strong>{facility.name}</strong><span>{facility.statusLabel}</span></span>
-        <span>{facility.detail}</span>
-        <small>{facility.lockedReason ?? panels.facilities.clickHint}</small>
-      </button>)}</div>
-      {selectedFacility && <div className="selection-detail" role="region" aria-label={`${selectedFacility.name} ${panels.facilities.detailKicker}`}>
-        <div className="selection-detail-head"><div><p className="eyebrow">{panels.facilities.detailKicker}</p><h3>{selectedFacility.name}</h3></div><span className={`chip facility-${selectedFacility.status}`}>{selectedFacility.statusLabel}</span></div>
-        <p>{selectedFacility.note}</p>
-        {selectedFacility.lockedReason && <p className="disabled-reason">{ui.unavailablePrefix}{selectedFacility.lockedReason}</p>}
-      </div>}
-    </Panel>
-
-      <h3 className="sub-heading">{panels.capacity.title}</h3>
+    <Panel eyebrow={panels.capacity.kicker ?? panels.people.kicker} title={panels.capacity.title} marks={['confirmed']} note={panels.capacity.note}>
       <dl className="proto-stats proto-stats-tight">
         <Stat label={panels.capacity.fields.projects} value={`${fmt(ui.units.works, { count: projects.length })} · ${fmt(panels.capacity.values.episodeSuffix, { count: projects.reduce((sum, project) => sum + project.episodeCount, 0) })}`} />
         <Stat label={panels.capacity.fields.switches} value={fmt(panels.capacity.values.switched, { count: switched.length })} />
         <Stat label={panels.capacity.fields.suppliers} value={fmt(panels.capacity.values.suppliers, { count: data.suppliers.length, active: data.outsourcing.filter((task) => task.status === 'active').length })} />
       </dl>
+    </Panel>
   </div>
 }
