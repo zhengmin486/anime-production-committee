@@ -1,34 +1,39 @@
-import { amount, channelNames, fmt, heatNames, offerOriginNames, panels, pick, scaleNames, ui } from '../copy'
+import { amount, channelNames, fmt, panels, pick, scaleNames, ui } from '../copy'
 import type { PrototypeData } from './model'
 import { Bar, FoldList, Panel, Stat } from './bits'
 import { FinanceArchive } from './FinanceArchive'
+import { MarketArchive } from './MarketBusiness'
+import { FacilityPanel } from './FacilityPanel'
+import type { V4GameState } from './v4Types'
 
 export type CompanySelection = { kind: 'staff' | 'facility'; id: string } | null
-export type CompanyFocus = 'overview' | 'opportunity' | 'relations' | 'ledger'
+export type CompanyFocus = 'overview' | 'relations' | 'facilities' | 'archive' | 'ledger'
 
-// 公司页只留「现金、作品摘要、机会与关系、账目」；人员、招聘、场地、产能搬去人事页。 三个 view 各占一屏，不再一次渲染全部 Panel。
-export function CompanyOverview({ data, onOpen, focus }: {
+/* 公司页：概览、长期关系、场地、历史片库、账目。各 view 一屏。 */
+export function CompanyOverview({ data, state, busy, execute, onOpen, onOpenRecord, selection, onSelect, focus }: {
   data: PrototypeData
+  state: V4GameState
+  busy: boolean
+  execute: (command: () => Promise<{ state: V4GameState }>) => Promise<boolean>
   onOpen: (projectId: string) => void
+  onOpenRecord: (id: string) => void
+  selection: CompanySelection
+  onSelect: (selection: CompanySelection) => void
   focus: CompanyFocus
 }) {
-  const { company, projects, staff, allocations, marketOffers, relationships } = data
+  const { company, projects, staff, allocations, relationships } = data
   const allocationOf = (staffId: string) => allocations.find((item) => item.staffId === staffId)
 
   if (focus === 'ledger') return <div className="proto-screen"><FinanceArchive data={data} part="ledger" /></div>
+  if (focus === 'archive') return <MarketArchive data={data} onOpenRecord={onOpenRecord} />
+  if (focus === 'facilities') return <FacilityPanel data={data} state={state} busy={busy} execute={execute} selection={selection} onSelect={onSelect} />
 
-  if (focus === 'opportunity' || focus === 'relations') return <div className="proto-screen">
-    <Panel eyebrow={panels.opportunity.kicker} title={panels.opportunity.title} marks={['confirmed']} note={panels.opportunity.note}>
-      <div className="proto-two-col">
-        {focus === 'opportunity' && <ul className="offer-list">{marketOffers.map((offer) => <li key={offer.id}>
-          <div className="offer-head"><strong>{offer.title}</strong><span>{pick(offerOriginNames, offer.origin)} · {pick(scaleNames, offer.scale)} · {panels.opportunity.heatPrefix}{pick(heatNames, offer.heat)}</span></div>
-          <p className="offer-meta">{amount(offer.budget)} · {fmt(ui.units.week, { count: offer.durationWeeks })} · {panels.opportunity.fields.gate} {offer.minReputation}{offer.blockedBy ? ` · ${fmt(panels.opportunity.blockedNote, { reason: offer.blockedBy })}` : ''}</p>
-        </li>)}</ul>}
-        {focus === 'relations' && <ul className="relation-list"><FoldList initial={3}>{relationships.map((item) => <li key={item.id}>
-          <div className="relation-head"><strong>{item.name}</strong><span>{item.kind === 'studio' ? panels.relationships.values.studio : pick(channelNames, item.kind)}</span></div>
-          <Bar value={item.strength} tone={item.strength >= 60 ? 'lead' : 'neutral'} />
-        </li>)}</FoldList></ul>}
-      </div>
+  if (focus === 'relations') return <div className="proto-screen">
+    <Panel eyebrow={panels.relationships.kicker} title={panels.relationships.title} marks={['confirmed']} note={panels.relationships.note}>
+      <ul className="relation-list"><FoldList initial={3}>{relationships.map((item) => <li key={item.id}>
+        <div className="relation-head"><strong>{item.name}</strong><span>{item.kind === 'studio' ? panels.relationships.values.studio : pick(channelNames, item.kind)}</span></div>
+        <Bar value={item.strength} tone={item.strength >= 60 ? 'lead' : 'neutral'} />
+      </li>)}</FoldList></ul>
     </Panel>
   </div>
 

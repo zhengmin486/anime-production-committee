@@ -45,7 +45,8 @@ export function Ticker({ value, children }: { value: number; children: ReactNode
 }
 
 export function Marks({ marks }: { marks: Mark[] }) {
-  return <span className="proto-marks">{marks.map((mark) => <span key={mark} className={`mark mark-${mark}`}>{markNames[mark]}</span>)}</span>
+  const visible = marks.filter((mark) => mark !== 'confirmed')
+  return <span className="proto-marks">{visible.map((mark) => <span key={mark} className={`mark mark-${mark}`}>{markNames[mark]}</span>)}</span>
 }
 
 export function RiskTag({ level, label }: { level: RiskLevel; label?: string }) {
