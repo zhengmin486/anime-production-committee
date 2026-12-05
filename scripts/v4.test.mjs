@@ -7810,6 +7810,16 @@ test('DEC-PROD-006：全部规格蓝图可实例化且总量与矩阵一致', ()
   }
 })
 
+test('DEC-MARKET-005：开局四槽作品身份来自正式改编企划卡目录', () => {
+  const state = ok('initialize', { seed: 42 }).state
+  assert.deepEqual(state.market.slots.map((offer) => [offer.name, offer.genre]), [
+    ['白银球拍', 'sports'],
+    ['雨夜旧书屋', 'daily'],
+    ['深渊书库守门人', 'fantasy'],
+    ['便利店关东煮的哲学', 'daily'],
+  ])
+})
+
 test('DEC-MARKET-003：市场生成企划只落在已注册矩阵行，非 TV 同样可立项', () => {
   const cells = new Map(MATRIX_CELLS.map((cell) => [cell.cell, cell]))
   const openingScales = new Set()
