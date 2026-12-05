@@ -2,7 +2,7 @@
   "schema_version": 1,
   "coefficients": {
     "primary_permille": 1000,
-    "support_permille": 800
+    "support_permille": 750
   },
   "professions": [
     "作画",
