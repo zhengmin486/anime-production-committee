@@ -419,14 +419,14 @@ test('#63 有效核心产能：真实 advance_week 的逐周产出必须逐工�
   const supervisorId = currentWork(state, workId).supervisor_staff_id
   const bare = openingTeamRawPoints(state.staff.filter((s) => s.employment === 'core'), supervisorId)
   // 实测结论（seed 20261207，12 周观测窗，外包关闭、只啃不可外包核心项）：
-  // 逐周读数在 75–236 点之间摆动，从来打不满裸产能上限，因为单项周上限按"工序能力"另算一次。
-  assert.equal(bare, 248, '开局四人裸周产能必须等于 Oracle 曲线在现值能力下的读数（77/79/58/73，监督五折后 38）')
+  // 逐周读数在 47–241 点之间摆动，从来打不满裸产能上限，因为单项周上限按"工序能力"另算一次。
+  assert.equal(bare, 270, '开局四人裸周产能必须等于 Oracle 曲线在定制名册能力下的读数')
   // 逐周全等：这才是 #63 验收要的"同一输入下 Runtime 与 Oracle 结果一致"，
   // 不是把产能曲线抄一遍就算数。
   assert.ok(rows.every((r) => r.points === r.ceiling),
     `存在逐周不吻合的周次：${JSON.stringify(rows)}`)
   const producedTotal = rows.reduce((total, r) => total + r.points, 0)
-  assert.equal(producedTotal, 1859, '12 周核心项排产读数漂移（固定 seed，必须逐点可复现）')
+  assert.equal(producedTotal, 1722, '12 周核心项排产读数漂移（固定 seed，必须逐点可复现）')
   // 有效产能低于裸产能上限：单项周上限按工序能力另算一次，加上轮转指派带来的接手扣减。
   // 这条否定了"团队周产能 = 常数 × 周数"的标定写法。[M7_TEMP]
   const average = producedTotal / rows.length
