@@ -31,6 +31,28 @@ export const GENRES = Object.freeze(['action', 'fantasy', 'scifi', 'daily', 'ido
 export const SCALES = Object.freeze(['short', 'ova', 'tv', 'movie'])
 export const HEAT_LEVELS = Object.freeze(['low', 'mid', 'high', 'boom'])
 
+const REGISTERED_BLUEPRINTS = new Set(
+  readdirSync('docs/blueprints').filter((name) => name.endsWith('.blueprint.json'))
+    .map((name) => name.replace(/\\.blueprint\\.json$/, '')))
+const MARKET_PROJECT_LOAD = loadMarketProjectCards(REGISTERED_BLUEPRINTS)
+if (MARKET_PROJECT_LOAD.issues.length > 0) {
+  throw new Error(`正式市场企划卡目录无效: ${MARKET_PROJECT_LOAD.issues.join('; ')}`)
+}
+export const MARKET_PROJECT_CARDS = Object.freeze(MARKET_PROJECT_LOAD.cards)
+
+export function marketProjectCardById(id) {
+  const card = MARKET_PROJECT_CARDS.find((entry) => entry.id === id)
+  if (!card) throw new Error(`正式市场企划卡不存在: ${id}`)
+  return card
+}
+
+export function marketProjectCardFor(seed, week, index, scale, tier) {
+  const eligible = MARKET_PROJECT_CARDS.filter((card) => card.scale === scale && card.tier === tier)
+  if (eligible.length === 0) throw new Error(`正式市场企划卡缺少矩阵格内容: ${scale}_${tier}`)
+  const pick = draw(seed, week, Stream.market, PURPOSE.market_project_card, index)
+  return eligible[pick % eligible.length]
+}
+
 // C-17（2026-12-04 zm 裁决）：Offer 题材与 Market 热度是两套分类，只能经显式映射关联，
 // 禁止字符串同名、默认值或隐式 fallback。热度只有四个维度；权重为 [M7_TEMP] 候选内容，
 // 每组和 1000‰，逐位镜像 runtime.cpp 的 kGenreHeatWeights。
