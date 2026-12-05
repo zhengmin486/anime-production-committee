@@ -60,13 +60,10 @@ test('正式改编企划卡按矩阵格进入市场，卡片选择与 seed/周/�
     assert.equal(first.scale, cell.scale)
     assert.equal(first.tier, cell.size)
   }
-  const openingIds = ['proj_silver_racket', 'proj_rainy_bookstore', 'proj_abyss_archive', 'proj_oden_philosophy']
   const opening = initialMarket(42)
-  assert.deepEqual(opening.map((offer) => [offer.name, offer.genre]),
-    openingIds.map((id) => {
-      const card = marketProjectCardById(id)
-      return [card.name, card.genre]
-    }))
+  assert.deepEqual(opening.map((offer) => [offer.name, offer.genre]), [
+    ['星海邮差', 'scifi'], ['雨夜食堂', 'daily'], ['机甲夏令营', 'action'], ['无声的告白', 'idol'],
+  ])
 })
 
 test('企划形状符合架构 §7.4 + §14.13 生命周期字段', () => {
