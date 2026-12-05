@@ -3627,15 +3627,31 @@ TEST(V4StaffFlow, SynergyFromVeteranPairsLowersHandoverLoss) {
     EXPECT_EQ(preview.at("works").at(0).at("synergy_permille").get<int>(), 50);
 
     // 对照：只安排演出（非监督/脚本/作画职业）时不触发老搭档减免。
-    auto anim_only = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
-    anim_only["archive"] = state.at("archive");
-    anim_only = v4_call(apc::v4::instantiate_work, Json{{"state", anim_only}, {"blueprint", m3_blueprint()},
+    // 必须在同一状态上建对照项目：INV-22 会校验归档周数与公司周数自洽，
+    // 把 archive 搬到新 initialize 的状态会得到不自洽存档而被拒绝。
+    // 第二个项目已占用原监督，对照项目须补一名空闲监督（开工即定岗）。
+    Json spare = state.at("staff").at(0);
+    for (const auto& member : state.at("staff")) {
+        if (member.at("role") == "监督") { spare = member; break; }
+    }
+    spare["id"] = "staff_pm";
+    spare["name"] = "Spare supervisor";
+    spare["assignment_work_id"] = nullptr;
+    spare["last_participation"] = nullptr;
+    state.at("staff").push_back(spare);
+    auto anim_only = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
         {"work_id", "work_anim_only"}, {"duration_weeks", 26}}).at("state");
     anim_only = v4_call(apc::v4::assign_staff, Json{{"state", anim_only}, {"staff_id", "staff_anim"},
         {"work_id", "work_anim_only"}}).at("state");
     const auto anim_preview = v4_call(apc::v4::preview_next_week, Json{{"state", anim_only}});
     ASSERT_FALSE(anim_preview.contains("error")) << anim_preview.dump();
-    EXPECT_EQ(anim_preview.at("works").at(0).at("synergy_permille").get<int>(), 0);
+    ASSERT_EQ(anim_preview.at("works").size(), 2U);
+    const Json* anim_work = nullptr;
+    for (const auto& work : anim_preview.at("works")) {
+        if (work.at("work_id") == "work_anim_only") anim_work = &work;
+    }
+    ASSERT_NE(anim_work, nullptr) << anim_preview.dump();
+    EXPECT_EQ(anim_work->at("synergy_permille").get<int>(), 0);
 }
 
 TEST(V4StaffFlow, PreviewOutsourcingGapUsesSettlementFormulaAndIsReadOnly) {
