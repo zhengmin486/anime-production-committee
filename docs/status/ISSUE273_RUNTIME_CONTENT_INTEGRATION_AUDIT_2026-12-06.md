@@ -35,7 +35,7 @@ superseded_by: []
 1. 将 project catalog 升级为 schema v2，保留原 `cards`（原创员工提案），新增独立 `market_cards`（改编市场企划）。
 2. 市场卡只提供作品身份字段：卡 ID、标题、来源、题材、规模档位、简介和蓝图引用。运行时市场 Offer 仍由 DEC-PROD-006 / DEC-MARKET-003 计算工作量、预算、工期、定金、产能可达性、质量门槛和渠道潜力。
 3. 市场卡按八个当前已注册矩阵格提供内容覆盖；随机选择使用独立的 `market_project_card` purpose 坐标，不挪动既有 Offer 数值随机坐标。
-4. 开局四槽继续保持原有数量、顺序、来源类型、矩阵规格、金额、渠道与其它数值，只把临时名称/题材替换为正式改编卡。
+4. 开局四槽保持 M0 冻结的名称、题材、数量、顺序、来源类型、矩阵规格、金额、渠道与其它数值不变；正式改编卡仅用于后续市场生成/刷新。
 5. 新增两个具体企划卡，分别由通用模板 `pt_ova_medium_a` 和 `pt_short_medium_a` 驱动。卡片通过 `content_generation.template_id` 与 revision 记录来源；构建前校验模板矩阵格、蓝图、source_pool 和 genre_pool。
 6. 项目目录构建与内容验证要求八个市场矩阵格均有已注册改编卡。缺卡时构建失败，不再悄悄退回“genre_scale_week_index”式临时标题。
 7. C++ Runtime 与 JS Market Oracle 使用相同的卡片排序、过滤条件和 seed/week/slot 独立随机坐标。
