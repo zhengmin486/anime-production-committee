@@ -15,13 +15,15 @@
 // 坐标：stream=market(4)，purpose=hash('offer_gen') / hash('heat')，
 // 候选内 index*16+k 子坐标（k=0..15）。同 (seed,week,index) 的企划 id 终身唯一。
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { Stream, hashText, draw, drawBelow } from './coordinate-random.mjs'
+import { loadMarketProjectCards } from './project-content.mjs'
 
 export const PURPOSE = Object.freeze({
   offer_gen: hashText('offer_gen'),
   heat: hashText('heat'),
   proposal_gen: hashText('proposal_gen'),
+  market_project_card: hashText('market_project_card'),
 })
 
 // [PLACEHOLDER] 内容样本与生成参数，不是标定结论。
@@ -185,7 +187,6 @@ export function generateOffer(seed, week, index, opts = {}) {
   const capacityCenti = opts.capacityCentiPerWeek ??
     capacityCentiPerWeek(opts.coreStaffSlots ?? OPENING_CORE_SLOTS)
 
-  const genre = GENRES[subBelow(0, GENRES.length)]
   const sourceType = opts.sourceType ??
     (subBelow(5, 100) < (opts.ipVisitChance ?? params.ip_visit_chance_percent) ? 'ip_visit' : 'market')
   const weekDelta = opts.weekDelta ?? signedDelta(4, WEEKS_DELTA_BOUND)
@@ -230,6 +231,13 @@ export function generateOffer(seed, week, index, opts = {}) {
     if (picked) break
   }
   const { cell, weeks, scale } = picked
+  const contentCard = opts.contentCardId != null
+    ? marketProjectCardById(opts.contentCardId)
+    : marketProjectCardFor(seed, week, index, cell.scale, cell.size)
+  if (contentCard.scale !== cell.scale || contentCard.tier !== cell.size) {
+    throw new Error(`企划卡 ${contentCard.id} 与矩阵格 ${cell.cell} 不匹配`)
+  }
+  const genre = contentCard.genre
   const metrics = blueprintMetrics(cell.blueprint_id)
   const totalWork = Math.floor(metrics.total_work * scale / 1000)
   // DEC-MARKET-003：不可外包比例用独立坐标 k=11 做 ±5% 微扰，与 C++ generate_offer 同式；
@@ -250,7 +258,7 @@ export function generateOffer(seed, week, index, opts = {}) {
 
   return {
     id: `offer_${PURPOSE.offer_gen.toString(16)}_${week}_${index}`,
-    name: `${genre}_${cell.scale}_${week}_${index}`,
+    name: contentCard.name,
     source: 'market',
     genre,
     scale: cell.scale,
@@ -297,6 +305,9 @@ export function generateOffer(seed, week, index, opts = {}) {
 // 的命名目录一致（TV-小 / OVA-大 / OVA-小 / 短篇-小）；运行时目录内容仍待 #59 标定，
 // 但矩阵行口径与本表一致，规格档位由 [M7_TEMP] 固定基线给出。
 const OPENING_CELLS = Object.freeze(['tv_small', 'ova_large', 'ova_small', 'short_small'])
+const OPENING_PROJECT_CARD_IDS = Object.freeze([
+  'proj_silver_racket', 'proj_rainy_bookstore', 'proj_abyss_archive', 'proj_oden_philosophy',
+])
 export function openingCells() {
   return [...OPENING_CELLS]
 }
@@ -313,6 +324,7 @@ export function initialMarket(seed, opts = {}) {
     slots.push(generateOffer(seed, 0, i, {
       params,
       cell: OPENING_CELLS[i % OPENING_CELLS.length],
+      contentCardId: OPENING_PROJECT_CARD_IDS[i % OPENING_PROJECT_CARD_IDS.length],
       // 开局 TV-小是有意保留的挑战路线，不参与随机企划的产能过滤。
       applyCapacityFilter: false,
       sourceType: 'market',
