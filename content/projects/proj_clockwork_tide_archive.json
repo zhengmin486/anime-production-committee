@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "proj_clockwork_tide_archive",
+  "title": "雾钟塔的第十三班",
+  "source_type": "light_novel",
+  "genre": "fantasy",
+  "scale": "ova",
+  "tier": "medium",
+  "blueprint_id": "ova_medium",
+  "episode_count": 2,
+  "contract_budget": 55000000,
+  "duration_weeks": 22,
+  "target_quality": 60,
+  "deposit_rate_permille": 50,
+  "min_reputation": 0,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "在雾钟塔，每到午夜第十三声钟响，一班不存在于时刻表的列车便会驶入站台；见习检票员必须找回被列车带走的乘客姓名。",
+  "selling_points": [
+    "双集 OVA 将一段完整的都市奇谭压缩为紧凑篇幅，适合以悬疑钩子拉动连续观看。",
+    "列车、钟塔与不断变化的站台提供鲜明的场景记忆点，适合出版与流媒体联动。"
+  ],
+  "production_challenges": [
+    "钟表结构、蒸汽设备与夜景光源需要统一美术设定，避免镜头间空间关系漂移。",
+    "两集叙事需要在第一集建立规则、第二集完成回收，分镜节奏与声音线索必须保持一致。"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": false,
+    "music": false,
+    "overseas": false
+  },
+  "tuning_status": "M7_TEMP：作品设定由通用企划模板 pt_ova_medium_a 驱动生成；所有经济值以 DEC-PROD-006 矩阵为准。",
+  "blueprint_status": "registered",
+  "content_generation": {
+    "kind": "ai_template",
+    "template_id": "pt_ova_medium_a",
+    "template_revision": 1
+  }
+}

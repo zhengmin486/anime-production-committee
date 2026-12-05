@@ -9,6 +9,7 @@ import { ABILITIES, PROFESSIONS, TALENT_ARCHETYPES, generateCandidateFromTemplat
 import { instantiateEventFromTemplate } from './lib/event-template-oracle.mjs'
 import { GENRES, SCALES, generateOfferFromMatrix, blueprintMetrics, registeredCells } from './lib/market-oracle.mjs'
 import { loadPartnerCatalog } from './lib/partner-oracle.mjs'
+import { loadMarketProjectCards, loadOriginalProjectCards } from './lib/project-content.mjs'
 
 const errors = []
 const fail = (scope, msg) => errors.push(`[${scope}] ${msg}`)
@@ -198,6 +199,25 @@ projectTemplates.forEach((tpl, idx) => {
 })
 if (Object.keys(cellCounts).length !== 12 || Object.values(cellCounts).some((c) => c < 2)) {
   fail('project_templates', `4x3 矩阵覆盖不足: ${JSON.stringify(cellCounts)}`)
+}
+
+// 6b. 正式企划卡运行时目录分流：原创卡与改编市场卡必须分轨，且市场八个已注册矩阵格均有内容。
+{
+  const registered = new Set(readdirSync('docs/blueprints').filter((name) => name.endsWith('.blueprint.json'))
+    .map((name) => name.replace(/\.blueprint\.json$/, '')))
+  const originals = loadOriginalProjectCards(registered)
+  const market = loadMarketProjectCards(registered)
+  for (const issue of [...originals.issues, ...market.issues]) fail('project_content', issue)
+  if (originals.cards.some((card) => card.source_type !== 'original')) {
+    fail('project_content', '员工提案目录混入了非原创内容卡')
+  }
+  if (market.cards.some((card) => !['manga', 'light_novel', 'game'].includes(card.source_type))) {
+    fail('project_content', '市场目录混入原创卡或未知来源')
+  }
+  const marketCells = new Set(market.cards.map((card) => `${card.scale}_${card.tier}`))
+  for (const cell of registeredCells()) {
+    if (!marketCells.has(cell)) fail('project_content', `市场矩阵格缺少正式改编卡: ${cell}`)
+  }
 }
 
 // 7. 固定初始团队配置校验（恰好 1 监督 + 1 演出 + 逐周现金流 > 0）

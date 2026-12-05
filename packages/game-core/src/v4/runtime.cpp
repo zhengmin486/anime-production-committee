@@ -8,6 +8,7 @@
 #include <map>
 #include <numeric>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -1448,6 +1449,60 @@ const ScaleSpec* registered_spec_for_scale(const std::string& scale) {
 }
 
 std::uint32_t purpose_offer_gen() { return kernel::hash_text("offer_gen"); }
+struct MarketProjectCard {
+    std::string id; std::string name; std::string source_type; std::string scale;
+    std::string tier; std::string genre; std::string logline; std::string blueprint_id;
+};
+
+std::uint32_t purpose_market_project_card() { return kernel::hash_text("market_project_card"); }
+
+// 改编企划卡来自正式 market_cards 目录；经济和蓝图仍由 DEC-PROD-006 市场矩阵决定。
+const std::vector<MarketProjectCard>& market_project_card_catalog() {
+    static const std::vector<MarketProjectCard> catalog = [] {
+        const Json bundle = Json::parse(apc::v4::projectcard::embedded_project_cards());
+        if (!bundle.is_object() || bundle.value("schema_version", 0) != 2 ||
+            !bundle.contains("market_cards") || !bundle.at("market_cards").is_array() || bundle.at("market_cards").empty()) {
+            throw std::runtime_error("正式市场企划卡目录缺失或版本无效；禁止回退到临时标题生成");
+        }
+        std::vector<MarketProjectCard> parsed;
+        for (const auto& raw : bundle.at("market_cards")) {
+            for (const char* key : {"id", "name", "source_type", "scale", "tier", "genre", "logline", "blueprint_id"}) {
+                if (!raw.is_object() || !raw.contains(key) || !raw.at(key).is_string() || raw.at(key).get<std::string>().empty()) {
+                    throw std::runtime_error(std::string("正式市场企划卡缺少必需字段: ") + key);
+                }
+            }
+            const std::string source = raw.at("source_type").get<std::string>();
+            if (source != "manga" && source != "light_novel" && source != "game") {
+                throw std::runtime_error("正式市场企划卡来源必须为 manga/light_novel/game");
+            }
+            parsed.push_back(MarketProjectCard{raw.at("id").get<std::string>(), raw.at("name").get<std::string>(), source,
+                raw.at("scale").get<std::string>(), raw.at("tier").get<std::string>(), raw.at("genre").get<std::string>(),
+                raw.at("logline").get<std::string>(), raw.at("blueprint_id").get<std::string>()});
+        }
+        std::sort(parsed.begin(), parsed.end(), [](const MarketProjectCard& a, const MarketProjectCard& b) { return a.id < b.id; });
+        return parsed;
+    }();
+    return catalog;
+}
+
+const MarketProjectCard& market_project_card_by_id(const std::string& id) {
+    const auto& catalog = market_project_card_catalog();
+    const auto it = std::find_if(catalog.begin(), catalog.end(), [&id](const MarketProjectCard& card) { return card.id == id; });
+    if (it == catalog.end()) throw std::runtime_error("开局市场企划卡不存在: " + id);
+    return *it;
+}
+
+const MarketProjectCard& market_project_card_for(std::uint32_t seed, int week, int index,
+                                                   const std::string& scale, const std::string& tier) {
+    std::vector<const MarketProjectCard*> eligible;
+    for (const auto& card : market_project_card_catalog()) {
+        if (card.scale == scale && card.tier == tier) eligible.push_back(&card);
+    }
+    if (eligible.empty()) throw std::runtime_error("正式市场企划卡缺少矩阵格内容: " + scale + "_" + tier);
+    const std::uint32_t pick = kernel::draw(seed, week, kernel::Stream::market,
+        purpose_market_project_card(), static_cast<std::uint32_t>(index));
+    return *eligible[static_cast<std::size_t>(pick % static_cast<std::uint32_t>(eligible.size()))];
+}
 // C-17：热度档位的周坐标 purpose，与 scripts/lib/market-oracle.mjs 的 PURPOSE.heat 同名同值。
 std::uint32_t purpose_heat() { return kernel::hash_text("heat"); }
 
@@ -1485,7 +1540,7 @@ std::vector<const ScaleSpec*> cell_ladder(const ScaleSpec& drawn) {
 }
 
 // 候选内子坐标 index*16+k，与 scripts/lib/market-oracle.mjs generateOffer 逐位一致：
-// k0 题材、k1 矩阵行、k2 工作量微扰、k3 制作费微扰、k4 工期微扰、k5 IP 上门、
+// k0 保留为历史题材坐标（现由独立 market_project_card purpose 选择题材）；k1 矩阵行、k2 工作量微扰、k3 制作费微扰、k4 工期微扰、k5 IP 上门、
 // k6 受众、k7 商业潜力、k8 声望门槛、k9 有效期、k10 高规格判定、k11 不可外包比例微扰、k12+ 渠道潜力。
 Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capacity_centiper_week,
                     int reputation_cap = 120) {
@@ -1493,7 +1548,6 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
         return kernel::draw(seed, week, kernel::Stream::market, purpose_offer_gen(),
                             static_cast<std::uint32_t>(index * 16 + k));
     };
-    const std::string genre = kOfferGenres[sub(0) % 6];
     const std::string source_type =
         sub(5) % 100 < static_cast<std::uint32_t>(kIpVisitChancePercent) ? "ip_visit" : "market";
     const int week_delta = signed_delta(sub(4), kWeeksDeltaBound);
@@ -1538,6 +1592,8 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
         if (picked) break;
     }
 
+    const MarketProjectCard& content_card = market_project_card_for(seed, week, index, picked_spec->scale, picked_spec->size);
+    const std::string& genre = content_card.genre;
     const BlueprintWork metrics = blueprint_work_metrics(picked_spec->blueprint_id);
     const std::int64_t total_work = metrics.total * picked_scale / 1000;
     // DEC-MARKET-003：不可外包比例 ±5% 独立坐标微扰。先按矩阵基准取整数，再按 k11 微扰，
@@ -1559,7 +1615,7 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
         return budget * permille * (high_spec ? kHighSpecReturnPermille : 1000) / 1000000;
     };
     return Json{{"id", id},
-                {"name", genre + "_" + picked_spec->scale + "_" + std::to_string(week) + "_" + std::to_string(index)},
+                {"name", content_card.name},
                 {"source", "market"},
                 {"genre", genre},
                 {"scale", picked_spec->scale},

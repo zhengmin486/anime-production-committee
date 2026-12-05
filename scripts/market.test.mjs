@@ -10,6 +10,7 @@ import {
   OPENING_CORE_SLOTS,
   minProfitableBudget, WEEKS_DELTA_BOUND, SCALE_MIN_PERMILLE, SCALE_MAX_PERMILLE, BUDGET_ROUND_YEN,
   competitorRoster, applyCompetition, COMPETITOR_PARAMS, COMPETITOR_NAMES, PURPOSE,
+  MARKET_PROJECT_CARDS, marketProjectCardFor,
 } from './lib/market-oracle.mjs'
 import { draw, Stream } from './lib/coordinate-random.mjs'
 
@@ -33,6 +34,36 @@ test('DEC-MARKET-003 不可外包比例 ±5% 微扰走独立坐标 k=11（#59）
       }
     }
   }
+})
+
+test('正式改编企划卡按矩阵格进入市场，卡片选择与 seed/周/槽位坐标稳定', () => {
+  assert.ok(MARKET_PROJECT_CARDS.length >= 8)
+  assert.ok(MARKET_PROJECT_CARDS.every((card) => ['manga', 'light_novel', 'game'].includes(card.source_type)))
+  const cells = [...MATRIX_CELLS]
+  for (let i = 0; i < cells.length; i++) {
+    const cell = cells[i]
+    const first = generateOffer(20261206, 3, i, {
+      cell: cell.cell, applyCapacityFilter: false, workPct: 0, budgetPct: 0,
+      weekDelta: 0, nonOutPct: 0, sourceType: 'market',
+      params: { high_spec_chance_percent: 0 },
+    })
+    const repeated = generateOffer(20261206, 3, i, {
+      cell: cell.cell, applyCapacityFilter: false, workPct: 0, budgetPct: 0,
+      weekDelta: 0, nonOutPct: 0, sourceType: 'market',
+      params: { high_spec_chance_percent: 0 },
+    })
+    const expected = marketProjectCardFor(20261206, 3, i, cell.scale, cell.size)
+    assert.deepEqual(first, repeated)
+    assert.equal(first.name, expected.name)
+    assert.equal(first.genre, expected.genre)
+    assert.equal(first.blueprint_id, cell.blueprint_id)
+    assert.equal(first.scale, cell.scale)
+    assert.equal(first.tier, cell.size)
+  }
+  const opening = initialMarket(42)
+  assert.deepEqual(opening.map((offer) => [offer.name, offer.genre]), [
+    ['星海邮差', 'scifi'], ['雨夜食堂', 'daily'], ['机甲夏令营', 'action'], ['无声的告白', 'idol'],
+  ])
 })
 
 test('企划形状符合架构 §7.4 + §14.13 生命周期字段', () => {

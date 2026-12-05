@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 
 import { ABILITIES, generateCandidateFromTemplate } from './lib/recruit-oracle.mjs'
 import { instantiateEventFromTemplate } from './lib/event-template-oracle.mjs'
 import { validateCard } from './lib/event-schema.mjs'
 import { generateOfferFromMatrix } from './lib/market-oracle.mjs'
+import { loadMarketProjectCards, loadOriginalProjectCards } from './lib/project-content.mjs'
 
 const resumeDoc = JSON.parse(readFileSync('content/templates/resume_templates.json', 'utf8'))
 const eventDoc = JSON.parse(readFileSync('content/templates/event_templates.json', 'utf8'))
@@ -54,6 +55,28 @@ test('通用企划模板：40 套覆盖 4x3 普通/高规格方案，同坐标�
     assert.ok(o1.contract_budget >= baseBud * 0.89 && o1.contract_budget <= baseBud * 1.11)
   }
   assert.equal(cells.size, 12)
+})
+
+test('正式企划卡分流：原创进员工提案，改编进市场，AI 生成卡可追溯通用模板', () => {
+  const registered = new Set(readdirSync('docs/blueprints')
+    .filter((name) => name.endsWith('.blueprint.json'))
+    .map((name) => name.replace(/\.blueprint\.json$/, '')))
+  const originals = loadOriginalProjectCards(registered)
+  const market = loadMarketProjectCards(registered)
+  assert.deepEqual(originals.issues, [])
+  assert.deepEqual(market.issues, [])
+  assert.ok(originals.cards.length > 0)
+  assert.ok(originals.cards.every((card) => card.source_type === 'original'))
+  assert.ok(market.cards.length > 0)
+  assert.ok(market.cards.every((card) => ['manga', 'light_novel', 'game'].includes(card.source_type)))
+  const cells = new Set(market.cards.map((card) => `${card.scale}_${card.tier}`))
+  for (const cell of ['ova_small', 'ova_medium', 'ova_large', 'short_small', 'short_medium', 'short_large', 'tv_small', 'tv_medium']) {
+    assert.ok(cells.has(cell), `正式市场改编卡缺少矩阵格 ${cell}`)
+  }
+  const templated = market.cards.filter((card) => card.template_id != null)
+  assert.ok(templated.length >= 2)
+  assert.ok(templated.some((card) => card.id === 'proj_clockwork_tide_archive' && card.template_id === 'pt_ova_medium_a'))
+  assert.ok(templated.some((card) => card.id === 'proj_border_mecha_repair' && card.template_id === 'pt_short_medium_a'))
 })
 
 test('固定初始团队：4 人配置含 1 监督 1 演出，满足 DEC-STAFF-011 监督 S 矩阵与首作闭环', () => {
