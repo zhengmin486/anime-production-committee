@@ -13,6 +13,7 @@ import { OfferDetail, WorkRecordDetail } from './DetailCards'
 import { MenuSettings } from './MenuSettings'
 import { useCountUp, useWeekShow } from './effects'
 import { DeltaFloat, WeekShowSkipLayer, WeekSlate } from './WeekShow'
+import { StaffRestPreview } from './StaffRestPreview'
 import { WeekSpendPreview } from './WeekSpendPreview'
 import { playCash, playSlate, readSoundEnabled, soundVolume, writeSoundEnabled } from './sound'
 import { amount, fmt, rejectReason, scenes, shell, ui } from '../copy'
@@ -395,6 +396,7 @@ export default function PrototypeApp() {
               {timeOpen && <div className="hud-time-pop" role="group" aria-label={shell.weekShow.nextWeekAria}>
                 <p>{fmt(shell.weekShow.nextWeekFrom, { week: data.company.week })}</p>
                 <WeekSpendPreview preview={preview} compact />
+                <StaffRestPreview preview={preview} compact />
                 <button className="button primary" disabled={busy || data.pendingEvents.some((item) => !item.viewed)} onClick={() => { setTimeOpen(false); handleAssistantAction({ kind: 'advance' }) }}>{shell.weekShow.nextWeekButton}</button>
               </div>}
               {timeOpen && <div className="hud-time-layer" onClick={() => setTimeOpen(false)} />}

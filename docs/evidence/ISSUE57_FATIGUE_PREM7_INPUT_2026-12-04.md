@@ -38,9 +38,8 @@ superseded_by: []
 | 加班疲劳增量 | `kOvertimeFatigueGain` | +6/周 | 既有，叠加在 +8 之上 |
 | 加班士气惩罚 | `kOvertimeMoralePenalty` | −4/周 | 既有，叠加在 −2 之上 |
 | 红灯阈值 | `kRedLightFatigueThreshold` | 90 | `[M7_TEMP]` |
-| 重度阈值（2 周休养） | `kRedLightSevereThreshold` | 95 | `[M7_TEMP]` |
-| 休养 K（90–94） | `kForcedRestWeeksShort` | 1 周 | `[M7_TEMP]` |
-| 休养 K（≥95） | `kForcedRestWeeksLong` | 2 周 | `[M7_TEMP]` |
+| 休养 K | `kForcedRestWeeks` | 2 周 | `[M7_TEMP]`（2026-12-05 按 #63 裁决取消 90–94/≥95 分档） |
+| ~~重度阈值 / 分档 K~~ | ~~`kRedLightSevereThreshold`~~ / ~~`kForcedRestWeeksShort`~~ | 已删除 | 本文 §2 原为 #57 首版快照；裁决见 [#63](https://github.com/zhengmin486/anime-production-committee/issues/63) |
 | 休养周疲劳恢复 | `kForcedRestFatigueLoss` | −25/周 | `[M7_TEMP]` |
 | 休养周士气恢复 | `kMoraleRestGain` | +1/周 | 既有 |
 | 加班产能加成 | `kOvertimeBoostPermille` | +300‰ | 既有，最终倍率比较留 M7 |

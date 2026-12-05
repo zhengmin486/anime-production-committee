@@ -516,6 +516,18 @@ superseded_by: []
 - 不扩大实现：工作量随机波动仍不列为 M7 前置阻塞；C-17 题材热度归 #59；特殊商业机会 `trigger_permille` 无 Runtime 消费者不算已生效参数；分布形状未定义不凭直觉补造；520 周脚本仍为 L3 专项。
 - 验证：原生 162/162、`apps/web` typecheck 通过；WASM 用例由 CI 覆盖；未跑 520 周模拟。证据见 `docs/evidence/ISSUE58_RANDOM_INFRA_CLOSEOUT_2026-12-05.md`。
 
+## Issue #63 疲劳红灯按裁决对齐基线（2026-12-05）
+
+- 按 2026-12-04 zm 裁决核对，发现两处偏离：①`forced_rest_weeks_for_fatigue` 采用 90–94→1 周 / ≥95→2 周分档，裁决要求 `≥90` 一律连续 2 周；②`advance_week` 与 `preview_next_week` 两处判定都带加班前置条件，常规周高疲劳明确不触发，与「只看最终疲劳值」冲突。
+- 改为单一 `kForcedRestWeeks = 2` 并删除分档常量；两处判定去掉 `overtime_assigned` / `overtime_next` 前置条件。既有语义不变：触发周照常出活计薪、W+1 起休养、阶段 7 每周倒计时减 1、休养周不贡献产能并照付周薪。
+- 玩家可见：员工行与项目成员卡新增「强制休养 N 周（不产出、薪资照付）」标注；下周预览的 `status` / `forced_rest_weeks_next` 此前已接入。
+- 测试同步：原生 `V4StaffFlow` 三条（91→2 周；常规周 95 触发 2 周；倒计时 2/1/0 与期满恢复），`scripts/v4.test.mjs` 三条同名改写。文档同步参数清单 §红灯、`DATA_DICTIONARY_V4`、`DOMAIN_ARCHITECTURE` 延迟生效表，并在 #57 证据文档标注被裁决取代。
+- 未改：病假仍不纳入首版；关键路径表述与第 4 条差异清理已在 PR #267 处理（同批并入 `DEC-FINANCE-003`）。
+- 2026-12-04 zm 采纳方案 A：保留疲劳规则、接受产能影响、重核 TV 工期基准。据此把两条 M2 长跑金值用例按新事实改写——十集改为「`core_total − core_done ≤ 1`」并保留逐周单调与结算断言；十二集改为锁定「week 52 到期自动结算、核心 10,796/11,760、门槛 5/12」，并把金值集中到 `facts` 一处便于后续校准。
+- 扩编对照（裁决明确要求）：在十集用例结尾验证「首作交付 → 免费 Lv.1 → 核心编制 4→8 → 可签第 5 名核心」，证明玩家能用编制改善产能而非依赖加班；同时记录新结论——`upgrade_facility_expansion` 要求 `previous_level > 0`，所以十二集作为**首部**作品时玩家没有扩编手段。
+- 参数清单新增 §25.1.1「疲劳节奏下的工期基线」，把基础产能上界、约 25% 疲劳损失、编制线性放大三档分开列，并给出十集/十二集实测。证据见 `docs/evidence/ISSUE63_A_PACING_REBASELINE_2026-12-05.md`。
+- 验证：`apps/web` typecheck、`check:docs` 通过；原生与 WASM 契约由 CI 覆盖（本机沙箱黑名单拦截 reg.exe，VsDevCmd 无法初始化）。证据见 `docs/evidence/ISSUE63_RED_LIGHT_BASELINE_ALIGN_2026-12-05.md`。
+
 ## Issue #59 C-17 题材↔热度显式映射与刷新链路（2026-12-05）
 
 - 按 2026-12-04 zm 裁决落地：两套分类不合并、不改名。新增 `kGenreHeatWeights`（六题材 → sf/drama/family/romance 四维度，每组和 1000‰，`[M7_TEMP]` 候选值），`heat_factor` 改为按映射加权均值；维度缺失或档位非法时剔除该权重后归一化，未映射题材返回中性 1000，不再用 `value("level","mid")` 兜底。
@@ -541,3 +553,12 @@ superseded_by: []
 - 文档：新增 `DEC-FINANCE-003` 作为唯一引用锚点，`DATA_DICTIONARY_V4` §3.6 与 `NUMERICAL_PARAMETERS_CATALOG` 周制作费归因边界各补一句。
 - 按裁决边界未做：不新增账本/字段/错误码、不改 `validate`、不为该口径重复堆断言；账本表格「类目」列仍显示原始 category id，避免把口径修正和文案重构混在一个 PR。
 - 验证：`apps/web` typecheck、`check:docs` 通过；无 C++/WASM/存档改动。证据见 `docs/evidence/ISSUE64_D13_PRODUCTION_DUAL_CALIBER_2026-12-05.md`。
+
+## Issue #64 十二集 TV-medium 到期路径的真实账目核算（2026-12-05）
+
+- 背景：#63 A 裁决后十二集由「week 48 完成」变为「week 52 到期结算」，完成态经济模型不再适用，`#64` 第 1 条要求的「用真实生产结果核算费用」需要按到期路径重录。
+- 实测（seed 20261128，真实逐周排产）：合同款 200,000,000、违约金 83,040,000（占合同款 41.52%，已计入 `total_costs`）、总成本 187,785,680、商业分成 134,136、项目归因利润 **+12,348,456**、失败合同 0、门槛 5/12。
+- 结论一：承制模式下到期失败不等于亏钱——合同款立项即入账，代价是违约金吞掉约四成合同款（毛利被压到 6.2%），不是零成本。
+- 结论二：`fixed_prelaunch_cost*` 三元组只在 `m4_commercial && !aborted` 时产生，承制十二集不触发 INV-22 的「名义=实付+豁免」分支；已写成事实锁定断言，改走商业路径时会先红。
+- 对拍：`penalty === penalty_paid`、`total_costs === Σcosts`、项目侧 `production` 与账本 `work_id=项目` 逐笔一致、`outsourcing` 与 `outsourcing_prepaid` 逐笔一致；收入/罚金/利润集中在 `econFacts` 一处校准。
+- 不改任何规则或数值；不是 M7 标定结论。证据见 `docs/evidence/ISSUE64_TV_MEDIUM_DEADLINE_ECON_2026-12-05.md`。
