@@ -3574,7 +3574,7 @@ TEST(V4StaffFlow, ForcedRestBlocksNewAssignmentButAllowsReleaseAndSupervisorHand
     EXPECT_EQ(blocked.at("error").at("code"), "INVALID_PHASE");
 }
 
-TEST(V4StaffFlow, SynergyFromSharedDeliveriesLowersHandoverLoss) {
+TEST(V4StaffFlow, SynergyFromVeteranPairsLowersHandoverLoss) {
     EXPECT_EQ(apc::v4::kernel::synergy_permille(0), 0);
     EXPECT_EQ(apc::v4::kernel::synergy_permille(1), 50);
     EXPECT_EQ(apc::v4::kernel::synergy_permille(3), 150);
@@ -3583,7 +3583,8 @@ TEST(V4StaffFlow, SynergyFromSharedDeliveriesLowersHandoverLoss) {
     EXPECT_EQ(apc::v4::kernel::handover_loss_permille(100), 225);
     EXPECT_EQ(apc::v4::kernel::handover_loss_permille(200), 200);
 
-    // 真实流程：两人共同交付一部后，新项目的预览应给出 5% 默契；默契不写入存档。
+    // DEC-STAFF-004 老搭档效应：本次监督（staff_dir）+ 作画（staff_ka）曾共同成功交付 S 级作品，
+    // 新项目两人同组应给出 5% 磨合减免；只安排演出（非关键主创）不得触发。默契不写入存档。
     auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
     state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
         {"work_id", "work_team_a"}, {"duration_weeks", 26}}).at("state");
@@ -3604,11 +3605,16 @@ TEST(V4StaffFlow, SynergyFromSharedDeliveriesLowersHandoverLoss) {
     state["events"]["pending"] = Json::array();
     state = v4_call(apc::v4::deliver_work, Json{{"state", state}, {"work_id", "work_team_a"}}).at("state");
     ASSERT_EQ(state.at("archive").at("works").size(), 1U);
-    int members = 0;
+    // 交付质量由随机数决定，这里直接把评级拉到 S 档，隔离出"逐对 + A/S 门槛"这条规则。
+    state["archive"]["works"][0]["quality_score"] = 85;
+    state["archive"]["works"][0]["rating"] = "S";
+    int supervisor = 0, ka = 0;
     for (const auto& member : state.at("archive").at("works").at(0).at("team")) {
-        if (member.at("id") == "staff_ka" || member.at("id") == "staff_anim") ++members;
+        if (member.at("id") == "staff_dir") ++supervisor;
+        if (member.at("id") == "staff_ka") ++ka;
     }
-    ASSERT_GE(members, 2) << state.at("archive").at("works").at(0).at("team").dump();
+    ASSERT_GE(supervisor, 1) << state.at("archive").at("works").at(0).at("team").dump();
+    ASSERT_GE(ka, 1);
 
     state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
         {"work_id", "work_team_b"}, {"duration_weeks", 26}}).at("state");
@@ -3619,6 +3625,33 @@ TEST(V4StaffFlow, SynergyFromSharedDeliveriesLowersHandoverLoss) {
     ASSERT_FALSE(preview.contains("error")) << preview.dump();
     ASSERT_EQ(preview.at("works").size(), 1U);
     EXPECT_EQ(preview.at("works").at(0).at("synergy_permille").get<int>(), 50);
+
+    // 对照：只安排演出（非监督/脚本/作画职业）时不触发老搭档减免。
+    // 必须在同一状态上建对照项目：INV-22 会校验归档周数与公司周数自洽，
+    // 把 archive 搬到新 initialize 的状态会得到不自洽存档而被拒绝。
+    // 第二个项目已占用原监督，对照项目须补一名空闲监督（开工即定岗）。
+    Json spare = state.at("staff").at(0);
+    for (const auto& member : state.at("staff")) {
+        if (member.at("role") == "监督") { spare = member; break; }
+    }
+    spare["id"] = "staff_pm";
+    spare["name"] = "Spare supervisor";
+    spare["assignment_work_id"] = nullptr;
+    spare["last_participation"] = nullptr;
+    state.at("staff").push_back(spare);
+    auto anim_only = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
+        {"work_id", "work_anim_only"}, {"duration_weeks", 26}}).at("state");
+    anim_only = v4_call(apc::v4::assign_staff, Json{{"state", anim_only}, {"staff_id", "staff_anim"},
+        {"work_id", "work_anim_only"}}).at("state");
+    const auto anim_preview = v4_call(apc::v4::preview_next_week, Json{{"state", anim_only}});
+    ASSERT_FALSE(anim_preview.contains("error")) << anim_preview.dump();
+    ASSERT_EQ(anim_preview.at("works").size(), 2U);
+    const Json* anim_work = nullptr;
+    for (const auto& work : anim_preview.at("works")) {
+        if (work.at("work_id") == "work_anim_only") anim_work = &work;
+    }
+    ASSERT_NE(anim_work, nullptr) << anim_preview.dump();
+    EXPECT_EQ(anim_work->at("synergy_permille").get<int>(), 0);
 }
 
 TEST(V4StaffFlow, PreviewOutsourcingGapUsesSettlementFormulaAndIsReadOnly) {

@@ -48,18 +48,18 @@ superseded_by: []
 | 每周经验基数 | kernel.cpp:13 | `kWeeklyExperience = 10` | 0.1 EXP | 清单 §4 | 一致 | 未标 |
 | 主责经验倍率 | kernel.cpp:14 | 1000‰ | ‰ | 清单 §4「100%」 | 一致 | 未标 |
 | 协力经验倍率 | kernel.cpp:16 | 750‰ | ‰ | 清单 §4、基线 §7.2 候选 70–80% | 一致 | `[M7_TEMP]` |
-| 辅能力经验倍率 | kernel.cpp:18；runtime.cpp:6735-6741 | 280‰，**主责路与协力路同值平铺** | ‰ | 清单 §4「主责基准 ×28%，协力侧再乘」 | 文档与代码不一致 | `[M7_TEMP]` |
-| 统筹经验 | kernel.cpp:18（同一常量） | 280‰ | ‰ | DECISION_LOG:1477「主责带有效协力统筹 28%」 | **语义缺失**（一常量两义，违反 §24 第 1 条） | `[M7_TEMP]` |
+| 辅能力经验倍率 | kernel.cpp `kSecondaryAbilityExperiencePermille`；runtime.cpp:7136 | 280‰，**主责路与协力路同值平铺** | ‰ | 清单 §4「主责基准 ×28%，协力侧再乘」 | 2026-12-05 已从共用常量拆出独立常量；取值仍待 M7 | `[M7_TEMP]` |
+| 统筹经验 | kernel.cpp `kCoordinationExperiencePermille`；runtime.cpp:7146 | 280‰（独立常量，初值沿用旧共用值） | ‰ | DECISION_LOG:1477「主责带有效协力统筹 28%」 | 2026-12-05 已拆成独立常量，与辅能力可分别标定 | `[M7_TEMP]` |
 | 分段升级阈值 | kernel.cpp:218-224 | <30→10；30–59→10~16；60–74→35~65；75–89→100~200；90–99→250~450 | 0.1 EXP | 清单 §4 | 一致 | 清单未标 |
 | 潜力揭示 gap | kernel.cpp:24；:242 | `≤ 5` | 点 | 清单 §4 | 一致 | 未标 |
 | 交付揭示一维 | runtime.cpp:5077-5092；kernel.cpp:269-277 | 非中止/非强制，含监督，取数组首个未揭示维 | 次 | 清单 §4 | 一致 | ASSUMPTION |
 | 跨作品 1–2 部计数 | 无 | — | — | 清单 §4 自认未实现 | 文档有代码无 | — |
 | 带新加速 135% | 无（`talent_type` 零效果消费者） | — | % | DEC-STAFF-004、清单 §4 | 文档有代码无 | — |
 | 触顶处理 | kernel.cpp:235-241,249 | `while < cap`，溢出经验保留 | 0.1 EXP | 清单 §4 | 一致 | — |
-| 老搭档默契 | kernel.cpp:27-28,865-873；runtime.cpp:6355-6370 | +50‰/部，上限 200‰，作用于 `kHandoverLoss=250` | ‰ | DEC-STAFF-013 §9.3 | 文档与代码不一致（代码取本周全体 assigned，无 A 级过滤、非逐对） | `[M7_TEMP]` |
+| 老搭档默契 | kernel.cpp `kSynergyPerVeteranPairPermille`/`kSynergyCapPermille`；runtime.cpp `veteran_pairs_for` | +50‰/对（A/S 级成功交付、同对不叠加），上限 200‰，作用于 `kHandoverLoss=250` | ‰ | DEC-STAFF-004 老搭档效应、设计基线 §9.3 | 2026-12-05 已按负责人裁决收窄为监督+脚本/作画职业逐对；按职业近似主责属 `[M7_TEMP]` | `[M7_TEMP]` |
 | 临时员工不成长 | runtime.cpp:6792；1022-1027 | `potential = ability`，跳过 `apply_growth` | — | DEC-STAFF-004 | 一致 | — |
 | 创始人潜力 | runtime.cpp:65,5394 | `min(100, a+15)` | 点 | 清单 §3.2 | 一致 | ASSUMPTION |
-| 招聘潜力生成 | runtime.cpp:900-902 | 主能力 `10+sub(9)%31`，非主 `sub(9)%41`，**共用同一 k=9 坐标** | 点 | 清单 §3.1「待标定」 | 代码有文档无 | 未标 |
+| 招聘潜力生成 | runtime.cpp `generate_candidate` | 主能力 `10+sub(11)%31`，非主 `sub(12)%41`（2026-12-05 #261 拆分，旧共用 k=9 与第 7 维能力抽样重叠） | 点 | 清单 §3.1「待标定」 | 主/非主随机坐标已分离；两路区间仍待 M7 标定 | `[M7_TEMP]` |
 
 **阻塞**：辅能力经验与统筹经验共用一个常量，二者候选区间不同（25–30% / 只确认方向），M7 无法独立校准；潜力主/非主共用随机坐标，两路分布不可分离；跨作品揭示与 135% 带新无实现，清单里对应的「已确认」表述无代码支撑。
 
@@ -291,8 +291,8 @@ superseded_by: []
 | C-1 | #56/#55/#63 | 事件效果 `target="quality"` 直接对 `item.quality.dims` 加减，**不经 Q_base/Q_sup/Q_cap/Q_ext_cap 四段修型**，只 clamp 0–105，且放行 `\|value\|≤105` | kernel.cpp:618-631、665-668 | 这是当前唯一能让质量越过主责上限的现存通道，与 #56 验收「标签不会绕过 Q_cap」直接冲突 |
 | C-2 | #55/#63 | 打磨后质量 `item_quality + polish_recovery + polish_quality` **仅 clamp 105000，不受 Q_cap 约束** | kernel.cpp:545-549 | 基线 §10.2 只说打磨「提高可达上限」，未授权越过 Q_cap |
 | C-3 | #55/#63 | `kQualityMax=105` 与 INV-22 存档 `dims` 必须 0..100 冲突 | kernel.hpp:131、runtime.cpp:1699、kernel.cpp:289 | 高打磨或正事件修正的作品会写出非法 Archive；改哪一侧都动 M0 不变式 |
-| C-4 | #54 | 辅能力经验与统筹经验共用 `kSecondaryExperiencePermille=280` | kernel.cpp:18 | 二者文档候选区间不同，合并成一常量违反 §24 第 1 条「一字段一义」；拆分需定第二个值 |
-| C-5 | #54 | 老搭档默契的判定对象：文档=三人关键主创 + A 级 + 逐对；代码=本周全体 assigned、无评级过滤、非逐对 | kernel.cpp:865-873、runtime.cpp:6355-6370 | 属规则语义差异，不是取值差异 |
+| C-4 | #54 | 辅能力经验与统筹经验共用 `kSecondaryExperiencePermille=280` | kernel.cpp:18 | 二者文档候选区间不同，合并成一常量违反 §24 第 1 条「一字段一义」；拆分需定第二个值。**2026-12-05 已处理（#54）**：拆成 `kSecondaryAbilityExperiencePermille` 与 `kCoordinationExperiencePermille`，初值均沿用 280‰ 标 M7_TEMP，未定新值 |
+| C-5 | #54 | 老搭档默契的判定对象：文档=三人关键主创 + A 级 + 逐对；代码=本周全体 assigned、无评级过滤、非逐对 | kernel.cpp:865-873、runtime.cpp:6355-6370 | 属规则语义差异，不是取值差异。**2026-12-05 已按负责人裁决处理（#54）**：按职业认人（监督 + 脚本/作画职业），逐对 + A/S 级成功交付 + 同对不叠加；最终精确主责身份留 M7 |
 | C-6 | #55/#56 | TS `quality-oracle.mjs` 仍是旧六维且无 polish | quality-oracle.mjs:17-19,35-46 | 迁移属 #63 归档工作（DECISION_LOG:825 已列「TS Oracle 仍待完成」），本轮不跨议题代做 |
 | C-7 | #55/#56 | 「逐位一致」用例只比整数分，会吞掉 600 milli 级差异 | v4.test.mjs:2703 | 收紧粒度会让当前 oracle 漂移立刻变红，等于替 C-6 定解法 |
 | C-8 | #57 | 疲劳结算阶段编号与 DECISION_LOG:1024-1032 八阶段整体错位一档，且多出未登记的「阶段 5.5 外包策略」 | runtime.cpp:6445-7045 | 周结算顺序属 M0 契约语义（本文 §5.1） |

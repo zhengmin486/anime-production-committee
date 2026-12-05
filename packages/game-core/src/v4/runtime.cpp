@@ -6784,23 +6784,47 @@ std::string dismiss_staff(const std::string& input) {
     }
 }
 
-// 团队默契（DEC-STAFF-013 §9.3）：只统计"共同交付过"的履历，不新增存档字段。
-// 同一部 Archive 作品里出现 >=2 名当前团队成员，记一次共同交付。
-int shared_deliveries_for(const GameState& state, const std::vector<const Staff*>& team) {
-    if (team.size() < 2) return 0;
-    std::set<std::string> ids;
-    for (const Staff* member : team) ids.insert(member->id);
+// 老搭档效应（DEC-STAFF-004）：只检查本次监督、脚本主责、作画主责三类人。
+// 按职业认人：监督取项目 supervisor_staff_id；脚本侧 role 为脚本/scriptwriter；
+// 作画侧 role 为作画/key_animator/animator。美术/演出/摄影等职业不参与逐对判定。
+// [M7_TEMP] 产出第一的"主责"身份每周会变，M7 前按职业近似取本次关键主创，
+// 避免把宽泛的全体 assigned 当成老搭档；逐对是否精确跟随产出排名留待 M7 标定。
+int veteran_pairs_for(const GameState& state, const std::vector<const Staff*>& team,
+                      const std::optional<std::string>& supervisor_id) {
+    std::set<std::string> key_ids;
+    if (supervisor_id) key_ids.insert(*supervisor_id);
+    for (const Staff* member : team) {
+        const std::string& role = member->role;
+        if (role == "脚本" || role == "scriptwriter" ||
+            role == "作画" || role == "key_animator" || role == "animator") {
+            key_ids.insert(member->id);
+        }
+    }
+    if (key_ids.size() < 2) return 0;
     if (!state.archive.is_object() || !state.archive.contains("works") || !state.archive.at("works").is_array()) return 0;
-    int shared = 0;
+
+    const std::vector<std::string> ids(key_ids.begin(), key_ids.end());
+    std::set<std::pair<std::string, std::string>> qualified;
     for (const auto& record : state.archive.at("works")) {
         if (!record.is_object() || !record.contains("team") || !record.at("team").is_array()) continue;
-        int together = 0;
+        // 只认成功交付：中止或强制交付不计入老搭档履历。
+        if (record.value("end_reason", std::string{}) == "aborted") continue;
+        if (record.value("forced", false)) continue;
+        const std::string rating = record.value("rating", std::string{});
+        if (rating != "A" && rating != "S") continue;
+        std::set<std::string> present;
         for (const auto& member : record.at("team")) {
-            if (member.is_object() && ids.count(member.value("id", std::string{})) > 0) ++together;
+            if (member.is_object()) present.insert(member.value("id", std::string{}));
         }
-        if (together >= 2) ++shared;
+        for (std::size_t i = 0; i < ids.size(); ++i) {
+            for (std::size_t j = i + 1; j < ids.size(); ++j) {
+                if (present.count(ids[i]) > 0 && present.count(ids[j]) > 0) {
+                    qualified.emplace(ids[i], ids[j]);  // 同一对只记一次，多次共同交付不叠加
+                }
+            }
+        }
     }
-    return shared;
+    return static_cast<int>(qualified.size());
 }
 
 // 刚性周支出口径（DEC-FIN-003）：#51/#52 的周预检、#170 的周回执分桶与现金续航预览共用同一份实现。
@@ -7135,8 +7159,9 @@ std::string advance_week(const std::string& input) {
                     team_permille = team_permille * (1000 + kOvertimeBoostPermille) / 1000;
                     for (const Staff* member : assigned) overtime_staff.insert(member->id);
                 }
-                // 默契只降低接手磨合损失；不改变产能系数、质量上限或能力值。
-                const int team_synergy = kernel::synergy_permille(shared_deliveries_for(state, assigned));
+                // 老搭档只降低接手磨合损失；不改变产能系数、质量上限或能力值。
+                const int team_synergy = kernel::synergy_permille(
+                    veteran_pairs_for(state, assigned, work->supervisor_staff_id));
                 const int handover_loss = kernel::handover_loss_permille(team_synergy);
                 const auto assignments = kernel::allocate(*work, assigned, team_permille);
 
@@ -8712,7 +8737,8 @@ std::string preview_next_week(const std::string& input) {
             // 与周结算阶段 5 同一套口径：团队协作系数 × 加班加成；无人投入时不给产能。
             int team_permille = kernel::team_capacity_permille(supervisor_switch);
             if (work.plan.overtime) team_permille = team_permille * (1000 + kOvertimeBoostPermille) / 1000;
-            const int team_synergy = kernel::synergy_permille(shared_deliveries_for(state, assigned));
+            const int team_synergy = kernel::synergy_permille(
+                veteran_pairs_for(state, assigned, work.supervisor_staff_id));
             const int handover_loss = kernel::handover_loss_permille(team_synergy);
             std::map<std::string, int> predicted_gain;
             std::map<std::string, int> simulated_remaining;

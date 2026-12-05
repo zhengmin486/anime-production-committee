@@ -26,8 +26,9 @@ constexpr int kPrimaryWithoutSecondaryPermille = 850;
 constexpr int kOtherMeanPermille = 150;
 constexpr int kPotentialRevealGap = 5;
 constexpr int kHandoverLoss = 250;           // 接手磨合：该员工在该项产出扣 25%
-// [M7_TEMP] DEC-STAFF-013 §9.3：共同交付 1 部 +5%，统一上限 20%；参数待 M7 标定。
-constexpr int kSynergyPerSharedDeliveryPermille = 50;
+// [M7_TEMP] DEC-STAFF-004 老搭档效应：关键主创每有一对共同成功交付 A/S 级作品 +5%，统一上限 20%。
+// 逐对计一次，同一对的多次交付不叠加；具体识别口径见 runtime 的 veteran_pairs_for。
+constexpr int kSynergyPerVeteranPairPermille = 50;
 constexpr int kSynergyCapPermille = 200;
 constexpr int kSupervisorSwitchLoss = 100;   // 监督换项目：团队级扣 10%
 constexpr int kQualityApproach = 300;        // 质量评级向本周样本靠拢 30%
@@ -957,9 +958,9 @@ int team_capacity_permille(bool supervisor_switched_in) {
     return supervisor_switched_in ? 1000 - kSupervisorSwitchLoss : 1000;
 }
 
-int synergy_permille(int shared_deliveries) {
-    if (shared_deliveries <= 0) return 0;
-    return std::min(kSynergyCapPermille, shared_deliveries * kSynergyPerSharedDeliveryPermille);
+int synergy_permille(int veteran_pairs) {
+    if (veteran_pairs <= 0) return 0;
+    return std::min(kSynergyCapPermille, veteran_pairs * kSynergyPerVeteranPairPermille);
 }
 
 int handover_loss_permille(int synergy_permille_value) {
