@@ -1525,7 +1525,7 @@ std::vector<const ScaleSpec*> cell_ladder(const ScaleSpec& drawn) {
 }
 
 // 候选内子坐标 index*16+k，与 scripts/lib/market-oracle.mjs generateOffer 逐位一致：
-// k0 题材、k1 矩阵行、k2 工作量微扰、k3 制作费微扰、k4 工期微扰、k5 IP 上门、
+// k0 保留为历史题材坐标（现由独立 market_project_card purpose 选择题材）；k1 矩阵行、k2 工作量微扰、k3 制作费微扰、k4 工期微扰、k5 IP 上门、
 // k6 受众、k7 商业潜力、k8 声望门槛、k9 有效期、k10 高规格判定、k11 不可外包比例微扰、k12+ 渠道潜力。
 Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capacity_centiper_week,
                     int reputation_cap = 120) {
