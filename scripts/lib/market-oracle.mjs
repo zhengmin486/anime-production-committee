@@ -12,22 +12,46 @@
 // 危机机制已废除：守卫不含危机分支，CRISIS_COMMITMENT_BLOCKED 为废弃占位码。
 //
 // 坐标随机统一使用 scripts/lib/coordinate-random.mjs，与 kernel.cpp 同一算法。
-// 坐标：stream=market(4)，purpose=hash('offer_gen') / hash('heat')，
-// 候选内 index*16+k 子坐标（k=0..15）。同 (seed,week,index) 的企划 id 终身唯一。
+// 坐标：stream=market(4)，purpose=hash('offer_gen') / hash('heat') / hash('market_project_card')。
+// Offer 数值仍用 offer_gen 的 index*16+k（k=1..15，k0 保留历史题材坐标）；内容卡身份另用 market_project_card 的 index 坐标。
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { Stream, hashText, draw, drawBelow } from './coordinate-random.mjs'
+import { loadMarketProjectCards } from './project-content.mjs'
 
 export const PURPOSE = Object.freeze({
   offer_gen: hashText('offer_gen'),
   heat: hashText('heat'),
   proposal_gen: hashText('proposal_gen'),
+  market_project_card: hashText('market_project_card'),
 })
 
 // [PLACEHOLDER] 内容样本与生成参数，不是标定结论。
 export const GENRES = Object.freeze(['action', 'fantasy', 'scifi', 'daily', 'idol', 'sports'])
 export const SCALES = Object.freeze(['short', 'ova', 'tv', 'movie'])
 export const HEAT_LEVELS = Object.freeze(['low', 'mid', 'high', 'boom'])
+
+const REGISTERED_BLUEPRINTS = new Set(
+  readdirSync('docs/blueprints').filter((name) => name.endsWith('.blueprint.json'))
+    .map((name) => name.replace(/\.blueprint\.json$/, '')))
+const MARKET_PROJECT_LOAD = loadMarketProjectCards(REGISTERED_BLUEPRINTS)
+if (MARKET_PROJECT_LOAD.issues.length > 0) {
+  throw new Error(`正式市场企划卡目录无效: ${MARKET_PROJECT_LOAD.issues.join('; ')}`)
+}
+export const MARKET_PROJECT_CARDS = Object.freeze(MARKET_PROJECT_LOAD.cards)
+
+export function marketProjectCardById(id) {
+  const card = MARKET_PROJECT_CARDS.find((entry) => entry.id === id)
+  if (!card) throw new Error(`正式市场企划卡不存在: ${id}`)
+  return card
+}
+
+export function marketProjectCardFor(seed, week, index, scale, tier) {
+  const eligible = MARKET_PROJECT_CARDS.filter((card) => card.scale === scale && card.tier === tier)
+  if (eligible.length === 0) throw new Error(`正式市场企划卡缺少矩阵格内容: ${scale}_${tier}`)
+  const pick = draw(seed, week, Stream.market, PURPOSE.market_project_card, index)
+  return eligible[pick % eligible.length]
+}
 
 // C-17（2026-12-04 zm 裁决）：Offer 题材与 Market 热度是两套分类，只能经显式映射关联，
 // 禁止字符串同名、默认值或隐式 fallback。热度只有四个维度；权重为 [M7_TEMP] 候选内容，
@@ -185,7 +209,6 @@ export function generateOffer(seed, week, index, opts = {}) {
   const capacityCenti = opts.capacityCentiPerWeek ??
     capacityCentiPerWeek(opts.coreStaffSlots ?? OPENING_CORE_SLOTS)
 
-  const genre = GENRES[subBelow(0, GENRES.length)]
   const sourceType = opts.sourceType ??
     (subBelow(5, 100) < (opts.ipVisitChance ?? params.ip_visit_chance_percent) ? 'ip_visit' : 'market')
   const weekDelta = opts.weekDelta ?? signedDelta(4, WEEKS_DELTA_BOUND)
@@ -230,6 +253,15 @@ export function generateOffer(seed, week, index, opts = {}) {
     if (picked) break
   }
   const { cell, weeks, scale } = picked
+  const contentCard = opts.fixedIdentity
+    ? null
+    : (opts.contentCardId != null
+      ? marketProjectCardById(opts.contentCardId)
+      : marketProjectCardFor(seed, week, index, cell.scale, cell.size))
+  if (contentCard && (contentCard.scale !== cell.scale || contentCard.tier !== cell.size)) {
+    throw new Error(`企划卡 ${contentCard.id} 与矩阵格 ${cell.cell} 不匹配`)
+  }
+  const genre = opts.fixedIdentity?.genre ?? contentCard.genre
   const metrics = blueprintMetrics(cell.blueprint_id)
   const totalWork = Math.floor(metrics.total_work * scale / 1000)
   // DEC-MARKET-003：不可外包比例用独立坐标 k=11 做 ±5% 微扰，与 C++ generate_offer 同式；
@@ -250,7 +282,7 @@ export function generateOffer(seed, week, index, opts = {}) {
 
   return {
     id: `offer_${PURPOSE.offer_gen.toString(16)}_${week}_${index}`,
-    name: `${genre}_${cell.scale}_${week}_${index}`,
+    name: opts.fixedIdentity?.name ?? contentCard.name,
     source: 'market',
     genre,
     scale: cell.scale,
@@ -306,6 +338,12 @@ export function registeredCells() {
 }
 
 export function initialMarket(seed, opts = {}) {
+  const openingIdentity = [
+    { name: '星海邮差', genre: 'scifi' },
+    { name: '雨夜食堂', genre: 'daily' },
+    { name: '机甲夏令营', genre: 'action' },
+    { name: '无声的告白', genre: 'idol' },
+  ]
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const reputation = opts.reputation ?? 100
   const slots = []
@@ -313,6 +351,7 @@ export function initialMarket(seed, opts = {}) {
     slots.push(generateOffer(seed, 0, i, {
       params,
       cell: OPENING_CELLS[i % OPENING_CELLS.length],
+      fixedIdentity: openingIdentity[i % openingIdentity.length],
       // 开局 TV-小是有意保留的挑战路线，不参与随机企划的产能过滤。
       applyCapacityFilter: false,
       sourceType: 'market',
