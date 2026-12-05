@@ -553,3 +553,12 @@ superseded_by: []
 - 文档：新增 `DEC-FINANCE-003` 作为唯一引用锚点，`DATA_DICTIONARY_V4` §3.6 与 `NUMERICAL_PARAMETERS_CATALOG` 周制作费归因边界各补一句。
 - 按裁决边界未做：不新增账本/字段/错误码、不改 `validate`、不为该口径重复堆断言；账本表格「类目」列仍显示原始 category id，避免把口径修正和文案重构混在一个 PR。
 - 验证：`apps/web` typecheck、`check:docs` 通过；无 C++/WASM/存档改动。证据见 `docs/evidence/ISSUE64_D13_PRODUCTION_DUAL_CALIBER_2026-12-05.md`。
+
+## Issue #64 十二集 TV-medium 到期路径的真实账目核算（2026-12-05）
+
+- 背景：#63 A 裁决后十二集由「week 48 完成」变为「week 52 到期结算」，完成态经济模型不再适用，`#64` 第 1 条要求的「用真实生产结果核算费用」需要按到期路径重录。
+- 实测（seed 20261128，真实逐周排产）：合同款 200,000,000、违约金 83,040,000（占合同款 41.52%，已计入 `total_costs`）、总成本 187,785,680、商业分成 134,136、项目归因利润 **+12,348,456**、失败合同 0、门槛 5/12。
+- 结论一：承制模式下到期失败不等于亏钱——合同款立项即入账，代价是违约金吞掉约四成合同款（毛利被压到 6.2%），不是零成本。
+- 结论二：`fixed_prelaunch_cost*` 三元组只在 `m4_commercial && !aborted` 时产生，承制十二集不触发 INV-22 的「名义=实付+豁免」分支；已写成事实锁定断言，改走商业路径时会先红。
+- 对拍：`penalty === penalty_paid`、`total_costs === Σcosts`、项目侧 `production` 与账本 `work_id=项目` 逐笔一致、`outsourcing` 与 `outsourcing_prepaid` 逐笔一致；收入/罚金/利润集中在 `econFacts` 一处校准。
+- 不改任何规则或数值；不是 M7 标定结论。证据见 `docs/evidence/ISSUE64_TV_MEDIUM_DEADLINE_ECON_2026-12-05.md`。
