@@ -60,7 +60,7 @@ test('通用企划模板：40 套覆盖 4x3 普通/高规格方案，同坐标�
 test('正式企划卡分流：原创进员工提案，改编进市场，AI 生成卡可追溯通用模板', () => {
   const registered = new Set(readdirSync('docs/blueprints')
     .filter((name) => name.endsWith('.blueprint.json'))
-    .map((name) => name.replace(/\\.blueprint\\.json$/, '')))
+    .map((name) => name.replace(/\.blueprint\.json$/, '')))
   const originals = loadOriginalProjectCards(registered)
   const market = loadMarketProjectCards(registered)
   assert.deepEqual(originals.issues, [])
