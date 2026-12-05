@@ -134,11 +134,13 @@ export function generateCandidate(seed, week, index, opts = {}) {
   const abilitySum = abilityValues.reduce((sum, value) => sum + value, 0)
   const toAbilityObject = (values) => Object.fromEntries(ABILITIES.map((ability, i) => [ability, values[i]]))
 
-  // 候选姓名沿用 runtime 的 role_week_index：人名池只服务于 #186 的简历模板内容侧
-  // （generateCandidateFromTemplate），接进招聘池需要新增 sub(10..12) 坐标=随机协议变化。
+  // 候选姓名取独立子坐标 k=10（姓）/ k=13（名），与能力、潜力的 k=0..12、15 不重叠，
+  // 因此不影响既有数值分布；口径与 packages/game-core/src/v4/runtime.cpp 一致。
+  const name = STAFF_SURNAMES[subBelow(10, STAFF_SURNAMES.length)]
+    + STAFF_GIVEN_NAMES[subBelow(13, STAFF_GIVEN_NAMES.length)]
   const staff = {
     id: `cand_${purpose.toString(16)}_${week}_${index}`,
-    name: `${profession}_${week}_${index}`,
+    name,
     role: profession,
     employment: 'core',
     abilities: toAbilityObject(abilityValues),

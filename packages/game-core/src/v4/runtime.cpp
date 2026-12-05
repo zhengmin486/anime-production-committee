@@ -209,6 +209,19 @@ bool one_of_text(const std::string& value, std::initializer_list<const char*> al
 
 constexpr const char* kProfessions[8] = {"作画", "演出", "脚本", "摄影", "监督", "音乐", "声优", "美术"};
 
+// 程序化候选的姓名库，与 scripts/lib/recruit-oracle.mjs 的 STAFF_SURNAMES / STAFF_GIVEN_NAMES 一一对应。
+// 姓名只用于显示：取独立子坐标 k=10（姓）与 k=13（名），不与能力/潜力的 k=0..12、15 抢位。
+constexpr const char* kStaffSurnames[32] = {
+    "林", "陈", "许", "周", "沈", "苏", "陆", "顾", "江", "叶", "程", "秦", "唐", "宋", "温", "白",
+    "夏", "洛", "云", "韩", "楚", "谢", "裴", "季", "姜", "梁", "杜", "卢", "薛", "严", "段", "柯",
+};
+constexpr const char* kStaffGivenNames[40] = {
+    "清和", "望舒", "星野", "春树", "夏目", "秋澄", "冬司", "千寻", "结月", "铃音", "澪", "莲",
+    "椿", "杏", "柚", "凪", "悠真", "直树", "和彦", "修司", "明坂", "惠子", "美咲", "纱织",
+    "千夏", "奈绪", "里奈", "菜穗", "由纪", "智也", "健太", "翔太", "莲司", "昴", "凉介", "瞬",
+    "海斗", "阳菜", "结衣", "凛",
+};
+
 bool is_profession(const std::string& role) {
     for (const char* profession : kProfessions) {
         if (role == profession) return true;
@@ -953,7 +966,9 @@ GeneratedCandidate generate_candidate(std::uint32_t seed, int week, int index, s
         member.potential[static_cast<std::size_t>(i)] = std::min(100, value + gain);
     }
     member.id = "cand_" + hex32(purpose) + "_" + std::to_string(week) + "_" + std::to_string(index);
-    member.name = member.role + "_" + std::to_string(week) + "_" + std::to_string(index);
+    const std::uint32_t surname_roll = sub(10) % 32u;
+    const std::uint32_t given_roll = sub(13) % 40u;
+    member.name = std::string(kStaffSurnames[surname_roll]) + kStaffGivenNames[given_roll];
     member.employment = "core";
     member.talent_type = kTalentArchetypes[sub(15) % 8];
     member.signing_fee = ability_sum * kSigningFeePerAbility;
