@@ -204,7 +204,7 @@ if (Object.keys(cellCounts).length !== 12 || Object.values(cellCounts).some((c) 
 // 6b. 正式企划卡运行时目录分流：原创卡与改编市场卡必须分轨，且市场八个已注册矩阵格均有内容。
 {
   const registered = new Set(readdirSync('docs/blueprints').filter((name) => name.endsWith('.blueprint.json'))
-    .map((name) => name.replace(/\\.blueprint\\.json$/, '')))
+    .map((name) => name.replace(/\.blueprint\.json$/, '')))
   const originals = loadOriginalProjectCards(registered)
   const market = loadMarketProjectCards(registered)
   for (const issue of [...originals.issues, ...market.issues]) fail('project_content', issue)
