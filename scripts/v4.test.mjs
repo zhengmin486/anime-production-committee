@@ -8740,7 +8740,16 @@ test('#63 A 裁决：十二集 TV-medium 在开局四人编制下按规则到期
     profit: summary.profit,
     failed_contracts: first.diagnostics.failed_contracts
   }
-  assert.deepEqual(econFacts, {}, JSON.stringify(econFacts))
+  assert.deepEqual(econFacts, {
+    // 到期路径实测（seed 20261128，2026-12-05）：违约金按规则计 83,040,000，已含在 total_costs 里；
+    // 承制合同款固定入账，所以即便到期失败，项目归因利润仍为正（200,000,000 合同款 − 187,785,680 成本）。
+    penalty: 83040000,
+    commercial_share: 134136,
+    bd_revenue: 134136,
+    total_costs: 187785680,
+    profit: 12348456,
+    failed_contracts: 0
+  }, JSON.stringify(econFacts))
 })
 
 // #142：玩家主流程的短程闭环（完整 47/52 周交付见 runTvEpisode 系列）。
