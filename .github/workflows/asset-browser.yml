@@ -65,7 +65,7 @@ jobs:
           echo "EMCC_VERSION=$(emcc --version | head -n1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)" >> "$GITHUB_ENV"
 
       - name: Run supervisor eligibility tests
-        run: npx vitest run src/prototype/supervisorEligibility.test.ts --environment node
+        run: npm run test --workspace @anime/web -- src/prototype/supervisorEligibility.test.ts --environment node
 
       - name: Install Chromium for playwright-core
         run: npx --yes playwright@1.65.1 install --with-deps chromium
