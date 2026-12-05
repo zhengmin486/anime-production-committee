@@ -516,6 +516,18 @@ superseded_by: []
 - 不扩大实现：工作量随机波动仍不列为 M7 前置阻塞；C-17 题材热度归 #59；特殊商业机会 `trigger_permille` 无 Runtime 消费者不算已生效参数；分布形状未定义不凭直觉补造；520 周脚本仍为 L3 专项。
 - 验证：原生 162/162、`apps/web` typecheck 通过；WASM 用例由 CI 覆盖；未跑 520 周模拟。证据见 `docs/evidence/ISSUE58_RANDOM_INFRA_CLOSEOUT_2026-12-05.md`。
 
+## Issue #63 疲劳红灯按裁决对齐基线（2026-12-05）
+
+- 按 2026-12-04 zm 裁决核对，发现两处偏离：①`forced_rest_weeks_for_fatigue` 采用 90–94→1 周 / ≥95→2 周分档，裁决要求 `≥90` 一律连续 2 周；②`advance_week` 与 `preview_next_week` 两处判定都带加班前置条件，常规周高疲劳明确不触发，与「只看最终疲劳值」冲突。
+- 改为单一 `kForcedRestWeeks = 2` 并删除分档常量；两处判定去掉 `overtime_assigned` / `overtime_next` 前置条件。既有语义不变：触发周照常出活计薪、W+1 起休养、阶段 7 每周倒计时减 1、休养周不贡献产能并照付周薪。
+- 玩家可见：员工行与项目成员卡新增「强制休养 N 周（不产出、薪资照付）」标注；下周预览的 `status` / `forced_rest_weeks_next` 此前已接入。
+- 测试同步：原生 `V4StaffFlow` 三条（91→2 周；常规周 95 触发 2 周；倒计时 2/1/0 与期满恢复），`scripts/v4.test.mjs` 三条同名改写。文档同步参数清单 §红灯、`DATA_DICTIONARY_V4`、`DOMAIN_ARCHITECTURE` 延迟生效表，并在 #57 证据文档标注被裁决取代。
+- 未改：病假仍不纳入首版；关键路径表述与第 4 条差异清理已在 PR #267 处理（同批并入 `DEC-FINANCE-003`）。
+- 2026-12-04 zm 采纳方案 A：保留疲劳规则、接受产能影响、重核 TV 工期基准。据此把两条 M2 长跑金值用例按新事实改写——十集改为「`core_total − core_done ≤ 1`」并保留逐周单调与结算断言；十二集改为锁定「week 52 到期自动结算、核心 10,796/11,760、门槛 5/12」，并把金值集中到 `facts` 一处便于后续校准。
+- 扩编对照（裁决明确要求）：在十集用例结尾验证「首作交付 → 免费 Lv.1 → 核心编制 4→8 → 可签第 5 名核心」，证明玩家能用编制改善产能而非依赖加班；同时记录新结论——`upgrade_facility_expansion` 要求 `previous_level > 0`，所以十二集作为**首部**作品时玩家没有扩编手段。
+- 参数清单新增 §25.1.1「疲劳节奏下的工期基线」，把基础产能上界、约 25% 疲劳损失、编制线性放大三档分开列，并给出十集/十二集实测。证据见 `docs/evidence/ISSUE63_A_PACING_REBASELINE_2026-12-05.md`。
+- 验证：`apps/web` typecheck、`check:docs` 通过；原生与 WASM 契约由 CI 覆盖（本机沙箱黑名单拦截 reg.exe，VsDevCmd 无法初始化）。证据见 `docs/evidence/ISSUE63_RED_LIGHT_BASELINE_ALIGN_2026-12-05.md`。
+
 ## Issue #59 C-17 题材↔热度显式映射与刷新链路（2026-12-05）
 
 - 按 2026-12-04 zm 裁决落地：两套分类不合并、不改名。新增 `kGenreHeatWeights`（六题材 → sf/drama/family/romance 四维度，每组和 1000‰，`[M7_TEMP]` 候选值），`heat_factor` 改为按映射加权均值；维度缺失或档位非法时剔除该权重后归一化，未映射题材返回中性 1000，不再用 `value("level","mid")` 兜底。

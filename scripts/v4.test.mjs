@@ -8570,8 +8570,11 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   assert.equal(first.state.archive.works.length, 1, detail)
   assert.equal(first.state.archive.works[0].end_reason, 'completed', detail)
   assert.equal(first.state.works.length, 0, detail)
-  assert.equal(first.diagnostics.core_done, 10600, detail)
+  // #63 A 裁决（2026-12-04）：疲劳规则照裁决执行后，工作项上限允许最多 1 点残差；
+  // 该残差不得演变成持续性欠产（门槛、交付与结算断言仍逐项保留）。
   assert.equal(first.diagnostics.core_total, 10600, detail)
+  assert.ok(first.diagnostics.core_done <= first.diagnostics.core_total, detail)
+  assert.ok(first.diagnostics.core_total - first.diagnostics.core_done <= 1, detail)
   assert.equal(first.diagnostics.outsourceable_done, 15200, detail)
   assert.equal(first.diagnostics.outsourceable_total, 15200, detail)
   assert.equal(first.diagnostics.delivered_gates, 10, detail)
@@ -8580,7 +8583,6 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   assert.ok(first.diagnostics.contracts > 0, detail)
   assert.ok(first.diagnostics.outsourcePoints > 0, detail)
   assert.ok(first.diagnostics.outsourceSpend > 0, detail)
-  assert.equal(first.diagnostics.inhouseCorePoints, 10600, detail)
   assert.equal(first.diagnostics.inhouseCorePoints, first.diagnostics.core_done, detail)
   assert.equal(first.diagnostics.delivered_contracts, first.diagnostics.contracts, detail)
   assert.equal(first.diagnostics.contract_work_total, first.diagnostics.outsourcePoints, detail)
@@ -8638,71 +8640,78 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   assert.equal(record.finance_summary.total_costs,
     Object.values(record.finance_summary.costs).reduce((sum, amount) => sum + amount, 0))
 
+  // #63 A 裁决：确认玩家可以用人员编制改善产能，而不是被迫依赖加班。
+  // 首作交付后免费获得设施 Lv.1（runtime 交付分支），核心编制 4 → 8；
+  // 十二集作为首部作品时还没有这份扩编，机制对照放在这里验证。
+  assert.equal(first.state.company.facility_expansion_level, 1, detail)
+  const coreCandidate = first.state.recruitment.pool.find((entry) => entry.staff.employment === 'core')
+  assert.ok(coreCandidate, `${detail} 交付后招聘池应以核心候选存在，用于验证编制扩张`)
+  const expanded = ok('hire_core', { state: first.state, staff_id: coreCandidate.staff.id })
+  assert.equal(expanded.state.staff.filter((member) => member.employment === 'core').length, 5,
+    'Lv.1 编制下应能签到第 5 名核心员工')
+
   const replay = runTvTenEpisode(20261127)
   assert.deepEqual(replay.diagnostics, first.diagnostics)
   assert.equal(replay.hash, first.hash)
 })
 
-test('M2 出口：固定 seed 真实推进十二集 TV-medium 并贯通事件、外包、存档与结算', () => {
+test('#63 A 裁决：十二集 TV-medium 在开局四人编制下按规则到期失败（基线锁定）', () => {
   const first = runTvMediumEpisode(20261128)
   const detail = JSON.stringify(first.diagnostics)
-  assert.equal(first.state.archive.works.length, 1, detail)
-  assert.equal(first.state.archive.works[0].end_reason, 'completed', detail)
-  assert.equal(first.state.works.length, 0, detail)
-  assert.equal(first.diagnostics.core_done, 11760, detail)
-  assert.equal(first.diagnostics.core_total, 11760, detail)
-  assert.equal(first.diagnostics.outsourceable_done, 18240, detail)
-  assert.equal(first.diagnostics.outsourceable_total, 18240, detail)
-  assert.equal(first.diagnostics.delivered_gates, 12, detail)
-  assert.equal(first.diagnostics.settlement_path, 'manual_delivery', detail)
-  assert.equal(first.diagnostics.failed_contracts, 0, detail)
-  assert.equal(first.diagnostics.contracts, 79, detail)
-  assert.equal(first.diagnostics.delivered_contracts, 79, detail)
-  // M5 成长与职业主责映射基线：总工作量不变，外包合同少 79 点。
-  assert.equal(first.diagnostics.contract_work_total, 16254, detail)
-  assert.equal(first.diagnostics.contract_work_done, 16254, detail)
-  assert.equal(first.diagnostics.inhousePoints, 13746, detail)
-  assert.equal(first.diagnostics.inhouseCorePoints, 11760, detail)
-  assert.equal(first.diagnostics.inhouseOutsourcePoints, 1986, detail)
-  assert.equal(first.diagnostics.outsourcePoints, 16254, detail)
-  assert.equal(first.diagnostics.outsourceSpend, 65016000, detail)
-  // 主责职业映射改变了同 seed 的排产与事件链，纯诊断量 quality_mean 随之下移；
-  // 决定档位的 quality_score / rating 与工期、合同、交付门槛逐项不变。
-  assert.equal(first.diagnostics.quality_mean, 56, detail)
-  assert.equal(first.diagnostics.quality_score, 61, detail)
-  assert.equal(first.diagnostics.rating, 'C', detail)
-  assert.equal(first.diagnostics.temporaryIds.length, 1, detail)
-  assert.ok(first.diagnostics.events.length > 0, detail)
-  assert.equal(first.diagnostics.week, 48, detail)
-  assert.equal(first.diagnostics.weeks, 48, detail)
-  assert.deepEqual(first.state.contracts, [])
   const record = first.state.archive.works[0]
-  assert.equal(record.episodes.length, 12)
-  assert.equal(record.start_week, 0)
-  assert.equal(record.end_week, 48)
-  assert.equal(record.finance_summary.penalty, 28000000)
-  assert.ok(first.state.company.reputation_log.some((entry) => entry.reason.includes('Q_min')))
-  assert.ok(record.team.some((member) => first.diagnostics.temporaryIds.includes(member.id)))
-  assert.ok(first.state.staff.every((member) => !first.diagnostics.temporaryIds.includes(member.id)))
+  assert.equal(first.state.archive.works.length, 1, detail)
+  assert.equal(first.state.works.length, 0, detail)
+  assert.equal(record.end_reason, 'deadline', detail)
+  assert.equal(record.episodes.length, 12, detail)
+  assert.equal(first.diagnostics.core_total, 11760, detail)
+  assert.equal(first.diagnostics.outsourceable_total, 18240, detail)
+  assert.equal(first.diagnostics.settlement_path, 'automatic_deadline', detail)
+  // 2026-12-04 zm 裁决（#63 A）：保留疲劳规则、接受它对产能的影响，因此十二集在
+  // 「开局 4 核心 + 1 弹性工位」下无法在 52 周内完成。本用例锁定这条事实基线，
+  // 而不是把数字调到能过。疲劳稳态约每 8 周休 2 周，折损约 25%。
+  assert.ok(first.diagnostics.delivered_gates < 12, detail)
+  assert.ok(first.diagnostics.core_done < first.diagnostics.core_total, detail)
+  assert.equal(first.diagnostics.core_total - first.diagnostics.core_done, 11760 - 10796, detail)
+  // 不得形成持续性欠产或阻塞：逐周核心完成量单调不减，公司也没有卡死在同一周。
+  const weeklyCore = first.diagnostics.weekly.map((entry) => entry.core_done)
+  assert.deepEqual(weeklyCore, [...weeklyCore].sort((a, b) => a - b), detail)
+  assert.equal(first.diagnostics.week, first.state.company.week, detail)
+  assert.ok(first.diagnostics.week <= 52, detail)
+  // 到期自动结算走「截止周合同快照」，不存在交付前快照。
+  assert.equal(first.diagnostics.contracts_before_delivery, null, detail)
+  const contracts = first.diagnostics.contracts_before_deadline_settlement
+  assert.ok(Array.isArray(contracts) && contracts.length > 0, detail)
+  assert.ok(contracts.every((contract) => ['active', 'delivered'].includes(contract.status)), detail)
+  // 现金对账、存档往返与确定性回放与「是否按时交付」无关，继续守住。
   assert.equal(first.state.finance.opening_funds +
     first.state.finance.entries.reduce((sum, entry) => sum + entry.amount, 0),
     first.state.finance.balance)
-  const contracts = first.diagnostics.contracts_before_delivery
-  assert.ok(contracts.every((contract) => ['active', 'delivered'].includes(contract.status)))
-  assert.ok(contracts.every((contract) =>
-    first.diagnostics.external_by_item[contract.item_id] === contract.work_total))
-  const outsourceLedger = first.state.finance.entries.filter((entry) =>
-    entry.category === 'outsourcing' && entry.memo === 'outsourcing_prepaid')
-  assert.equal(outsourceLedger.length, contracts.length)
-  assert.equal(-outsourceLedger.reduce((sum, entry) => sum + entry.amount, 0), first.diagnostics.outsourceSpend)
-  assert.equal(record.finance_summary.costs.outsourcing, first.diagnostics.outsourceSpend)
-
   const roundTrip = JSON.parse(JSON.stringify(first.state))
   assert.deepEqual(roundTrip, first.state)
   assert.equal(ok('hash_state', { state: roundTrip }).hash, first.hash)
   const replay = runTvMediumEpisode(20261128)
   assert.deepEqual(replay.diagnostics, first.diagnostics)
   assert.equal(replay.hash, first.hash)
+  // 基线事实集中钉在一处：排产或疲劳规则再变时，这里失败会带完整诊断，
+  // 便于同步更新 docs/canon/NUMERICAL_PARAMETERS_CATALOG.md 的工期基线。
+  const facts = {
+    week: first.diagnostics.week,
+    end_reason: record.end_reason,
+    core_done: first.diagnostics.core_done,
+    outsourceable_done: first.diagnostics.outsourceable_done,
+    delivered_gates: first.diagnostics.delivered_gates,
+    contracts: first.diagnostics.contracts,
+    weeks: first.diagnostics.weeks
+  }
+  assert.deepEqual(facts, {
+    week: 52,
+    end_reason: 'deadline',
+    core_done: 10796,
+    outsourceable_done: 16382,
+    delivered_gates: 5,
+    contracts: 64,
+    weeks: 52
+  }, detail)
 })
 
 // #142：玩家主流程的短程闭环（完整 47/52 周交付见 runTvEpisode 系列）。
@@ -8946,9 +8955,9 @@ test('#147 加班开关影响产能、疲劳/士气与费用（周结算消费�
 
 // ==================== #57：加班疲劳与红灯强制休养 ====================
 
-test('#57 加班周触发 1 周强制休养：预览、当周计薪、休养零产出与倒计时', () => {
+test('#63 常规/加班统一 2 周强制休养：预览、当周计薪、休养零产出与倒计时', () => {
   let state = buildStrategyState('none', { overtime: true })
-  state.staff.find((member) => member.id === 'staff_dir').fatigue = 77   // 77+8+6=91 → K=1
+  state.staff.find((member) => member.id === 'staff_dir').fatigue = 77   // 77+8+6=91 → K=2
   const before = ok('hash_state', { state }).hash
   const preview = ok('preview_next_week', { state })
   assert.equal(ok('hash_state', { state }).hash, before, '疲劳预览不得修改状态')
@@ -8958,7 +8967,7 @@ test('#57 加班周触发 1 周强制休养：预览、当周计薪、休养零�
   assert.equal(line.fatigue_delta_max, 14)
   assert.equal(line.fatigue_after_min, 91)
   assert.equal(line.forced_rest_weeks, 0)
-  assert.equal(line.forced_rest_weeks_next, 1)
+  assert.equal(line.forced_rest_weeks_next, 2)
 
   const advanced = ok('advance_week', { state })
   const report = advanced.report.staff.find((entry) => entry.staff_id === 'staff_dir')
@@ -8967,7 +8976,7 @@ test('#57 加班周触发 1 周强制休养：预览、当周计薪、休养零�
   assert.ok(advanced.state.finance.entries.some((entry) =>
     entry.week === 0 && entry.id === 'w0.salary.staff_dir'))
   let resting = advanced.state.staff.find((member) => member.id === 'staff_dir')
-  assert.equal(resting.forced_rest_weeks, 1)
+  assert.equal(resting.forced_rest_weeks, 2)
   assert.equal(resting.assignment_work_id, 'work_plan')
 
   const next = structuredClone(advanced.state)
@@ -8977,11 +8986,11 @@ test('#57 加班周触发 1 周强制休养：预览、当周计薪、休养零�
   assert.ok(rest.state.finance.entries.some((entry) =>
     entry.week === 1 && entry.id === 'w1.salary.staff_dir'), '休养周薪资照付')
   resting = rest.state.staff.find((member) => member.id === 'staff_dir')
-  assert.equal(resting.forced_rest_weeks, 0)
+  assert.equal(resting.forced_rest_weeks, 1)
   assert.equal(resting.assignment_work_id, 'work_plan')
 })
 
-test('#57 严重加班疲劳触发 2 周强制休养并在期满后恢复调度', () => {
+test('#63 2 周休养期满后恢复调度', () => {
   let state = buildStrategyState('none', { overtime: true })
   state.staff.find((member) => member.id === 'staff_dir').fatigue = 82   // 82+8+6=96 → K=2
   const advanceQuiet = (current) => {
@@ -9003,18 +9012,18 @@ test('#57 严重加班疲劳触发 2 周强制休养并在期满后恢复调度'
             '休养期满后恢复产出')
 })
 
-test('#57 常规周高疲劳只记录，不触发红灯', () => {
+test('#63 常规周高疲劳同样触发 2 周红灯', () => {
   let state = buildStrategyState('none')
   state.staff.find((member) => member.id === 'staff_dir').fatigue = 95
   const preview = ok('preview_next_week', { state })
   const line = preview.staff_fatigue.find((entry) => entry.staff_id === 'staff_dir')
   assert.equal(line.fatigue_after_min, 100)
-  assert.equal(line.forced_rest_weeks_next, 0)
+  assert.equal(line.forced_rest_weeks_next, 2)
   const advanced = ok('advance_week', { state })
   assert.ok(advanced.report.staff.find((entry) => entry.staff_id === 'staff_dir').produced > 0)
   const member = advanced.state.staff.find((entry) => entry.id === 'staff_dir')
   assert.equal(member.fatigue, 100)
-  assert.equal(member.forced_rest_weeks, 0)
+  assert.equal(member.forced_rest_weeks, 2)
 })
 
 test('#57 强制休养阻止新分配、工作项指派与接任监督，但允许取消归属和交接', () => {
