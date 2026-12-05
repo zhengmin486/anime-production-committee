@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { panels, pick, roleNames, ui } from '../copy'
 import type { V4GameState, V4Offer, V4Staff } from './v4Types'
 import { Panel } from './bits'
+import { compositeSCenti } from './supervisorEligibility'
 
 /* 接企划时先定监督：只列合格可交接的人。确认后由外层用 execute 执行立项 + 交接两步。 */
 export function StartWithSupervisor({ offer, state, busy, candidates, onConfirm, onCancel }: {
@@ -39,7 +40,5 @@ export function StartWithSupervisor({ offer, state, busy, candidates, onConfirm,
 }
 
 function compositeScore(abilities: Record<string, number>): number {
-  const sorted = Object.values(abilities).sort((a, b) => b - a)
-  const sum = (from: number, to: number) => sorted.slice(from, to).reduce((total, value) => total + value, 0)
-  return Math.round((sum(0, 3) * 600 / 3 + sum(3, 5) * 240 / 2 + sum(5, 7) * 160 / 2) * 100 / 1000)
+  return Math.floor(compositeSCenti(abilities) / 100)
 }
