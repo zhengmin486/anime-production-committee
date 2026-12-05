@@ -8718,9 +8718,10 @@ test('#63 A 裁决：十二集 TV-medium 在开局四人编制下按规则到期
   assert.equal(summary.penalty, record.penalty_paid, detail)
   assert.equal(summary.total_costs,
     Object.values(summary.costs).reduce((sum, amount) => sum + amount, 0), detail)
-  // DEC-FINANCE-002：到期强制结算按可支付额封顶，名义成本 = 实付 + 豁免。
-  assert.equal(record.fixed_prelaunch_cost_paid + record.fixed_prelaunch_cost_waived,
-    record.fixed_prelaunch_cost, detail)
+  // 十二集走承制而非 M4 商业路径，`fixed_prelaunch_cost*` 三元组不产生
+  // （runtime 里 `fixed_prelaunch_cost = m4_commercial && !aborted ? offer... : 0`）。
+  // 这条锁住现状：将来若改成商业路径发行，这里会先红，提醒补「实付 + 豁免 = 名义」对账。
+  assert.equal(record.fixed_prelaunch_cost, undefined, detail)
   // 类目对拍：项目侧 production 只含本项目流水；外包支出只含签约预付。
   const productionLedger = first.state.finance.entries.filter((entry) =>
     entry.work_id === record.id && entry.category === 'production')
