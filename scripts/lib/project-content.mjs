@@ -98,11 +98,27 @@ export function loadMarketProjectCards(registeredBlueprints, dir = 'content/proj
     for (const field of ['title', 'scale', 'tier', 'genre', 'logline', 'blueprint_id']) {
       if (typeof doc[field] !== 'string' || doc[field] === '') issues.push(`${scope}: 缺少市场企划必需字段 ${field}`)
     }
+    const cell = `${doc.scale}_${doc.tier}`
+    if (!MARKET_PROJECT_CELLS.includes(cell)) {
+      issues.push(`${scope}: 市场企划卡矩阵格未注册: ${cell}`)
+      continue
+    }
+    const blueprintPath = `docs/blueprints/${doc.blueprint_id}.blueprint.json`
+    try {
+      const blueprint = JSON.parse(readFileSync(blueprintPath, 'utf8'))
+      if (blueprint.id !== doc.blueprint_id || blueprint.episode_count !== doc.episode_count) {
+        issues.push(`${scope}: 蓝图 ID 或集数与正式企划卡不一致`)
+      }
+    } catch {
+      issues.push(`${scope}: 无法读取正式蓝图 ${doc.blueprint_id}`)
+    }
     const templateId = doc.content_generation?.template_id ?? null
     if (doc.content_generation != null) {
       const template = templates.get(templateId)
-      if (doc.content_generation.kind !== 'ai_template' || !template) {
-        issues.push(`${scope}: content_generation 必须引用存在的 AI 通用模板`)
+      if (doc.content_generation.kind !== 'ai_template' ||
+          !Number.isInteger(doc.content_generation.template_revision) ||
+          doc.content_generation.template_revision < 1 || !template) {
+        issues.push(`${scope}: content_generation 必须引用存在且带 revision 的 AI 通用模板`)
       } else {
         if (template.matrix_cell !== `${doc.scale}_${doc.tier}`) issues.push(`${scope}: 通用模板矩阵格与企划卡规模不一致`)
         if (template.blueprint_id !== doc.blueprint_id) issues.push(`${scope}: 通用模板蓝图与企划卡蓝图不一致`)
