@@ -109,6 +109,15 @@ export const workStateNames: LabelMap = {
   completed: '已做完',
 }
 
+/* 阶段卡片里一行一条活，状态只留两个字；完整说法放在展开后的明细里。 */
+export const workStateShortNames: LabelMap = {
+  blocked: '卡住',
+  ready: '可开工',
+  active: '在做',
+  delivered: '过线',
+  completed: '做完',
+}
+
 export const episodeStatusNames: LabelMap = {
   not_started: '还没开工',
   producing: '制作中',

@@ -79,7 +79,12 @@ async function openGame(page) {
 }
 
 async function openWorkspace(page, name) {
-  await page.getByRole('navigation', { name: '切换工作区' }).getByRole('button', { name, exact: true }).click()
+  /* 作品不在顶栏：从底部作品条点进去。 */
+  if (name === '作品') {
+    await page.getByLabel('看在做几部片').getByRole('button').first().click()
+  } else {
+    await page.getByRole('navigation', { name: '切换工作区' }).getByRole('button', { name, exact: true }).click()
+  }
   await page.getByRole('dialog', { name }).waitFor()
 }
 
@@ -118,7 +123,7 @@ test('四个工作区各自开合，切换不推进周次且无资源错误', as
     const page = await context.newPage()
     const watcher = watchErrors(page)
     await openGame(page)
-    for (const name of ['公司', '作品', '本周', '业务']) {
+    for (const name of ['公司', '人事', '本周', '业务']) {
       await openWorkspace(page, name)
       const dialog = page.getByRole('dialog', { name })
       await dialog.getByRole('heading', { name, level: 2, exact: true }).waitFor()
@@ -138,9 +143,9 @@ test('业务按住并接下企划后进入在制，本周推进一周提交核�
     const watcher = watchErrors(page)
     await openGame(page)
     await openWorkspace(page, '业务')
-    await page.getByRole('button', { name: '先把企划按住' }).click()
+    await page.getByRole('button', { name: '按住企划' }).click()
     await cashButton(page).filter({ hasText: '¥4,650,000' }).waitFor()
-    await page.getByRole('button', { name: '接下来做这部' }).click()
+    await page.getByRole('button', { name: '开始制作' }).click()
     await cashButton(page).filter({ hasText: '¥174,650,000' }).waitFor()
     await closeDetail(page)
 
@@ -224,7 +229,7 @@ for (const width of [375, 1024]) {
       await page.getByRole('dialog', { name: '设置' }).waitFor()
       await noOverflow(page)
       await page.getByRole('button', { name: '关掉菜单' }).click()
-      for (const name of ['公司', '作品', '本周', '业务']) {
+      for (const name of ['公司', '人事', '本周', '业务']) {
         await openWorkspace(page, name)
         await noOverflow(page)
         await closeDetail(page)
