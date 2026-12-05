@@ -158,8 +158,8 @@ superseded_by: []
 | 士气变化 | 工作、待命、休息对士气的增减 | **待标定** | [M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
 | 士气对产能的影响 | 士气值到产能倍率的映射 | **待标定** | [M1 临时公式](../plans/M1_RUNTIME_SLICE.md)、[v4 内核](../../packages/game-core/src/v4/kernel.cpp) |
 | 黄灯阈值 | 疲劳或士气何时进入轻提醒 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[事件/提醒规则](../decisions/DECISION_LOG.md) |
-| 红灯阈值 | 进入强制休养状态的条件 | **`[M7_TEMP]` 首版**：本周加班叠加后的 `fatigue ≥ 90`；常规周高疲劳只记录，不触发红灯 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
-| 红灯休养期 | 强制休养持续几周 | **`[M7_TEMP]` 首版**：90–94 → K=1 周；≥95 → K=2 周。触发周照常工作/计薪，下一周开局生效，阶段 7 每周末减 1；休养周疲劳 −25、士气 +1 | [DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57) |
+| 红灯阈值 | 进入强制休养状态的条件 | **`[M7_TEMP]` 首版**：周末疲劳结算后 `fatigue ≥ 90` 即触发，看最终疲劳值，常规周同样可触发（2026-12-04 zm 裁决，#63） | [DECISION_LOG](../decisions/DECISION_LOG.md)、[#57 加班](https://github.com/zhengmin486/anime-production-committee/issues/57)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
+| 红灯休养期 | 强制休养持续几周 | **`[M7_TEMP]` 首版**：统一 K=2 周（裁决基线），不再按 90–94/≥95 分档。触发周照常工作/计薪，下一周开局生效，阶段 7 每周末减 1；休养周疲劳 −25、士气 +1 | [DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[DECISION_LOG](../decisions/DECISION_LOG.md)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
 | 限时事件有效期 | 事件从触发周起可响应的周数 | **待标定**；触发当周计入，阶段 7 末到期 | [DECISION_LOG](../decisions/DECISION_LOG.md)、事件模块设计 |
 | 关键事件升级门槛 | 哪些事件可配置一次超时升级 | **待标定/内容配置**；最多一次 | [DECISION_LOG](../decisions/DECISION_LOG.md)、事件内容指南 |
 | 超时默认分支效果 | 普通事件首次超时自动执行的保守/消极分支效果 | **逐事件配置**；不得统一假设同一惩罚 | [DECISION_LOG](../decisions/DECISION_LOG.md)、事件内容指南 |

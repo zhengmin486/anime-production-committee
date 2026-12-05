@@ -8946,9 +8946,9 @@ test('#147 加班开关影响产能、疲劳/士气与费用（周结算消费�
 
 // ==================== #57：加班疲劳与红灯强制休养 ====================
 
-test('#57 加班周触发 1 周强制休养：预览、当周计薪、休养零产出与倒计时', () => {
+test('#63 常规/加班统一 2 周强制休养：预览、当周计薪、休养零产出与倒计时', () => {
   let state = buildStrategyState('none', { overtime: true })
-  state.staff.find((member) => member.id === 'staff_dir').fatigue = 77   // 77+8+6=91 → K=1
+  state.staff.find((member) => member.id === 'staff_dir').fatigue = 77   // 77+8+6=91 → K=2
   const before = ok('hash_state', { state }).hash
   const preview = ok('preview_next_week', { state })
   assert.equal(ok('hash_state', { state }).hash, before, '疲劳预览不得修改状态')
@@ -8958,7 +8958,7 @@ test('#57 加班周触发 1 周强制休养：预览、当周计薪、休养零�
   assert.equal(line.fatigue_delta_max, 14)
   assert.equal(line.fatigue_after_min, 91)
   assert.equal(line.forced_rest_weeks, 0)
-  assert.equal(line.forced_rest_weeks_next, 1)
+  assert.equal(line.forced_rest_weeks_next, 2)
 
   const advanced = ok('advance_week', { state })
   const report = advanced.report.staff.find((entry) => entry.staff_id === 'staff_dir')
@@ -8967,7 +8967,7 @@ test('#57 加班周触发 1 周强制休养：预览、当周计薪、休养零�
   assert.ok(advanced.state.finance.entries.some((entry) =>
     entry.week === 0 && entry.id === 'w0.salary.staff_dir'))
   let resting = advanced.state.staff.find((member) => member.id === 'staff_dir')
-  assert.equal(resting.forced_rest_weeks, 1)
+  assert.equal(resting.forced_rest_weeks, 2)
   assert.equal(resting.assignment_work_id, 'work_plan')
 
   const next = structuredClone(advanced.state)
@@ -8977,11 +8977,11 @@ test('#57 加班周触发 1 周强制休养：预览、当周计薪、休养零�
   assert.ok(rest.state.finance.entries.some((entry) =>
     entry.week === 1 && entry.id === 'w1.salary.staff_dir'), '休养周薪资照付')
   resting = rest.state.staff.find((member) => member.id === 'staff_dir')
-  assert.equal(resting.forced_rest_weeks, 0)
+  assert.equal(resting.forced_rest_weeks, 1)
   assert.equal(resting.assignment_work_id, 'work_plan')
 })
 
-test('#57 严重加班疲劳触发 2 周强制休养并在期满后恢复调度', () => {
+test('#63 2 周休养期满后恢复调度', () => {
   let state = buildStrategyState('none', { overtime: true })
   state.staff.find((member) => member.id === 'staff_dir').fatigue = 82   // 82+8+6=96 → K=2
   const advanceQuiet = (current) => {
@@ -9003,18 +9003,18 @@ test('#57 严重加班疲劳触发 2 周强制休养并在期满后恢复调度'
             '休养期满后恢复产出')
 })
 
-test('#57 常规周高疲劳只记录，不触发红灯', () => {
+test('#63 常规周高疲劳同样触发 2 周红灯', () => {
   let state = buildStrategyState('none')
   state.staff.find((member) => member.id === 'staff_dir').fatigue = 95
   const preview = ok('preview_next_week', { state })
   const line = preview.staff_fatigue.find((entry) => entry.staff_id === 'staff_dir')
   assert.equal(line.fatigue_after_min, 100)
-  assert.equal(line.forced_rest_weeks_next, 0)
+  assert.equal(line.forced_rest_weeks_next, 2)
   const advanced = ok('advance_week', { state })
   assert.ok(advanced.report.staff.find((entry) => entry.staff_id === 'staff_dir').produced > 0)
   const member = advanced.state.staff.find((entry) => entry.id === 'staff_dir')
   assert.equal(member.fatigue, 100)
-  assert.equal(member.forced_rest_weeks, 0)
+  assert.equal(member.forced_rest_weeks, 2)
 })
 
 test('#57 强制休养阻止新分配、工作项指派与接任监督，但允许取消归属和交接', () => {

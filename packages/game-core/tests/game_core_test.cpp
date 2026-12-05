@@ -3405,7 +3405,7 @@ TEST(V4StaffFlow, ForcedRestTriggersAfterOvertimeWeekAndKeepsSalaryAndAssignment
         work["plan"]["overtime"] = true;
     }
     for (auto& member : state["staff"]) {
-        if (member.at("id") == "staff_dir") member["fatigue"] = 77;   // 77+8+6=91，触发 1 周休养
+        if (member.at("id") == "staff_dir") member["fatigue"] = 77;   // 77+8+6=91，触发 2 周休养
     }
 
     const auto preview = v4_call(apc::v4::preview_next_week, Json{{"state", state}});
@@ -3417,7 +3417,7 @@ TEST(V4StaffFlow, ForcedRestTriggersAfterOvertimeWeekAndKeepsSalaryAndAssignment
     ASSERT_NE(preview_line, nullptr) << preview.dump();
     EXPECT_EQ(preview_line->at("status"), "work");
     EXPECT_EQ(preview_line->at("fatigue_after_min").get<int>(), 91);
-    EXPECT_EQ(preview_line->at("forced_rest_weeks_next").get<int>(), 1);
+    EXPECT_EQ(preview_line->at("forced_rest_weeks_next").get<int>(), 2);
 
     const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
     ASSERT_FALSE(advanced.contains("error")) << advanced.dump();
@@ -3434,7 +3434,7 @@ TEST(V4StaffFlow, ForcedRestTriggersAfterOvertimeWeekAndKeepsSalaryAndAssignment
     EXPECT_TRUE(salary_paid);
     for (const auto& member : advanced.at("state").at("staff")) {
         if (member.at("id") != "staff_dir") continue;
-        EXPECT_EQ(member.at("forced_rest_weeks").get<int>(), 1);
+        EXPECT_EQ(member.at("forced_rest_weeks").get<int>(), 2);
         EXPECT_EQ(member.at("assignment_work_id"), "work_rest");
     }
 
@@ -3448,12 +3448,12 @@ TEST(V4StaffFlow, ForcedRestTriggersAfterOvertimeWeekAndKeepsSalaryAndAssignment
     }
     for (const auto& member : resting.at("state").at("staff")) {
         if (member.at("id") != "staff_dir") continue;
-        EXPECT_EQ(member.at("forced_rest_weeks").get<int>(), 0);
+        EXPECT_EQ(member.at("forced_rest_weeks").get<int>(), 1);
         EXPECT_EQ(member.at("assignment_work_id"), "work_rest");
     }
 }
 
-TEST(V4StaffFlow, NormalWeekKeepsHighFatigueRecordedWithoutRedLight) {
+TEST(V4StaffFlow, NormalWeekHighFatigueAlsoTriggersRedLight) {
     auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
     state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
         {"work_id", "work_no_red"}, {"duration_weeks", 26}}).at("state");
@@ -3469,7 +3469,8 @@ TEST(V4StaffFlow, NormalWeekKeepsHighFatigueRecordedWithoutRedLight) {
     for (const auto& line : preview.at("staff_fatigue")) {
         if (line.at("staff_id") != "staff_dir") continue;
         EXPECT_EQ(line.at("fatigue_after_min").get<int>(), 100);
-        EXPECT_EQ(line.at("forced_rest_weeks_next").get<int>(), 0);
+        // 2026-12-04 zm 裁决（#63）：只看周末最终疲劳值，常规周同样触发 2 周休养。
+        EXPECT_EQ(line.at("forced_rest_weeks_next").get<int>(), 2);
     }
 
     const auto advanced = v4_call(apc::v4::advance_week, Json{{"state", state}});
@@ -3477,11 +3478,11 @@ TEST(V4StaffFlow, NormalWeekKeepsHighFatigueRecordedWithoutRedLight) {
     for (const auto& member : advanced.at("state").at("staff")) {
         if (member.at("id") != "staff_dir") continue;
         EXPECT_EQ(member.at("fatigue").get<int>(), 100);
-        EXPECT_EQ(member.at("forced_rest_weeks").get<int>(), 0);
+        EXPECT_EQ(member.at("forced_rest_weeks").get<int>(), 2);
     }
 }
 
-TEST(V4StaffFlow, ForcedRestSevereOvertimeFatigueLastsTwoWeeks) {
+TEST(V4StaffFlow, ForcedRestLastsTwoWeeksForSingleThreshold) {
     auto state = v4_call(apc::v4::initialize, Json{{"seed", 7}}).at("state");
     state = v4_call(apc::v4::instantiate_work, Json{{"state", state}, {"blueprint", m3_blueprint()},
         {"work_id", "work_rest_long"}, {"duration_weeks", 26}}).at("state");

@@ -85,17 +85,16 @@ constexpr int kOvertimeFatigueGain = 6;
 constexpr int kOvertimeMoralePenalty = 4;
 
 // DECISION_LOG 828 / DEC-TIME-003：红灯后 W+1..W+K 强制休养，本周仍正常出活与发薪。
-// 阈值与 K 仍是标定参数，当前基线全部标记 [M7_TEMP]。
+// 2026-12-04 zm 裁决（#63）：周末疲劳结算后 F_end >= 90 即触发**连续 2 周**强制休养，
+// 看最终疲劳值，不额外限定"只有加班周才可能触发"；红灯是状态反馈，不另造疲劳状态机。
 constexpr int kRedLightFatigueThreshold = 90;   // [M7_TEMP] 疲劳达到该值即红灯
-constexpr int kRedLightSevereThreshold = 95;    // [M7_TEMP] 达到该值休养 2 周，否则 1 周
-constexpr int kForcedRestWeeksShort = 1;        // [M7_TEMP]
-constexpr int kForcedRestWeeksLong = 2;         // [M7_TEMP]
+constexpr int kForcedRestWeeks = 2;             // [M7_TEMP] 连续休养周数（裁决基线 2）
 constexpr int kForcedRestFatigueLoss = 25;      // [M7_TEMP] 休养周疲劳恢复高于普通闲置
-constexpr int kMaxForcedRestWeeks = kForcedRestWeeksLong;
+constexpr int kMaxForcedRestWeeks = kForcedRestWeeks;
 
 int forced_rest_weeks_for_fatigue(int fatigue) {
     if (fatigue < kRedLightFatigueThreshold) return 0;
-    return fatigue >= kRedLightSevereThreshold ? kForcedRestWeeksLong : kForcedRestWeeksShort;
+    return kForcedRestWeeks;
 }
 
 // 设计基线 §10.3 / §12：专项打磨的额外工时费用按本周制作费千分比计提（与加班同一口径），
@@ -7343,10 +7342,9 @@ std::string advance_week(const std::string& input) {
             }
             // DECISION_LOG 828：红灯只在本周正常结算后触发；W 周仍出活、照发工资，
             // W+1..W+K 才进入休养。倒计时在本周阶段 7 不递减。
-            // #57：常规周疲劳仍只记录/展示，离散红灯状态仅由本周加班叠加的疲劳触发。
-            const int rest_weeks = (was_resting || !overtime_assigned)
-                                       ? 0
-                                       : forced_rest_weeks_for_fatigue(member->fatigue);
+            // 2026-12-04 zm 裁决（#63）：只看周末最终疲劳值，常规周达到阈值同样触发，
+            // 不再限定"仅加班周"；已在休养中的员工不重开计时。
+            const int rest_weeks = was_resting ? 0 : forced_rest_weeks_for_fatigue(member->fatigue);
             if (rest_weeks > 0) {
                 member->forced_rest_weeks = rest_weeks;
                 red_light_staff.insert(member->id);
@@ -8959,9 +8957,9 @@ std::string preview_next_week(const std::string& input) {
                 status = "work";
             }
             const int after = clamp_int(member->fatigue + delta, 0, 100);
-            const bool overtime_next = overtime_productive_staff.count(member->id) > 0;
+            // C-63：与 Runtime 同口径——只看周末最终疲劳值，不再按加班周过滤。
             const int rest_next = resting ? std::max(0, member->forced_rest_weeks - 1)
-                                          : (overtime_next ? forced_rest_weeks_for_fatigue(after) : 0);
+                                          : forced_rest_weeks_for_fatigue(after);
             staff_fatigue.push_back(Json{{"staff_id", member->id},
                                          {"staff_name", member->name},
                                          {"fatigue", member->fatigue},
