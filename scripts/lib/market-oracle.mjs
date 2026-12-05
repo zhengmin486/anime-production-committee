@@ -253,13 +253,15 @@ export function generateOffer(seed, week, index, opts = {}) {
     if (picked) break
   }
   const { cell, weeks, scale } = picked
-  const contentCard = opts.contentCardId != null
-    ? marketProjectCardById(opts.contentCardId)
-    : marketProjectCardFor(seed, week, index, cell.scale, cell.size)
-  if (contentCard.scale !== cell.scale || contentCard.tier !== cell.size) {
+  const contentCard = opts.fixedIdentity
+    ? null
+    : (opts.contentCardId != null
+      ? marketProjectCardById(opts.contentCardId)
+      : marketProjectCardFor(seed, week, index, cell.scale, cell.size))
+  if (contentCard && (contentCard.scale !== cell.scale || contentCard.tier !== cell.size)) {
     throw new Error(`企划卡 ${contentCard.id} 与矩阵格 ${cell.cell} 不匹配`)
   }
-  const genre = contentCard.genre
+  const genre = opts.fixedIdentity?.genre ?? contentCard.genre
   const metrics = blueprintMetrics(cell.blueprint_id)
   const totalWork = Math.floor(metrics.total_work * scale / 1000)
   // DEC-MARKET-003：不可外包比例用独立坐标 k=11 做 ±5% 微扰，与 C++ generate_offer 同式；
@@ -280,7 +282,7 @@ export function generateOffer(seed, week, index, opts = {}) {
 
   return {
     id: `offer_${PURPOSE.offer_gen.toString(16)}_${week}_${index}`,
-    name: contentCard.name,
+    name: opts.fixedIdentity?.name ?? contentCard.name,
     source: 'market',
     genre,
     scale: cell.scale,
@@ -336,6 +338,12 @@ export function registeredCells() {
 }
 
 export function initialMarket(seed, opts = {}) {
+  const openingIdentity = [
+    { name: '星海邮差', genre: 'scifi' },
+    { name: '雨夜食堂', genre: 'daily' },
+    { name: '机甲夏令营', genre: 'action' },
+    { name: '无声的告白', genre: 'idol' },
+  ]
   const params = { ...DEFAULT_PARAMS, ...(opts.params ?? {}) }
   const reputation = opts.reputation ?? 100
   const slots = []
@@ -343,6 +351,7 @@ export function initialMarket(seed, opts = {}) {
     slots.push(generateOffer(seed, 0, i, {
       params,
       cell: OPENING_CELLS[i % OPENING_CELLS.length],
+      fixedIdentity: openingIdentity[i % openingIdentity.length],
       // 开局 TV-小是有意保留的挑战路线，不参与随机企划的产能过滤。
       applyCapacityFilter: false,
       sourceType: 'market',
