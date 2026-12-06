@@ -96,9 +96,9 @@ export function advanceTutorial(progress: TutorialProgress, ctx: TutorialContext
     if (!progress.workId) return null
     const work = ctx.state.works.find((item) => item.id === progress.workId)
     if (!work) return null
-    /* 2026-12-06 zm 审查（#263）：不把「全员进组」当教程门槛。
-       监督在立项时已归属，只要有一名非监督核心执行员工进组，首作就具备开工条件；
-       其余人调不调入由经营策略决定，工作项仍由自动分派处理。 */
+    // 2026-12-06 zm 审查（#263）：不把「全员进组」当教程门槛。
+    // 监督在立项时已归属，只要有一名非监督核心执行员工进组，首作就具备开工条件；
+    // 其余人调不调入由经营策略决定，工作项仍由自动分派处理。
     const supervisorId = typeof work.supervisor_staff_id === 'string' ? work.supervisor_staff_id : null
     const executors = ctx.state.staff.filter((staff) => staff.employment === 'core' &&
       staff.assignment_work_id === progress.workId && (!supervisorId || staff.id !== supervisorId))
