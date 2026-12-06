@@ -1002,7 +1002,7 @@ superseded_by: []
 
 成就跨档均为 ASSUMPTION：正常完成作品最高质量 ≥90 加 2 档；累计公司商业收入 `>0` 且 `floor(company_revenue/5)≥opening_funds` 加 1 档；累计项目利润 `>0` 且 `floor(project_profit/2)≥opening_funds` 加 1 档；声望 T5 及以上加 1 档。晋升总数封顶 5，最终结局封顶 S；破产优先强制 D。积极与消极特殊评价可并存；成就评价按上表跨档，风险评价不直接降档，评价文本不另加减分。
 
-最佳作品与员工代表作均取全部 Archive 中质量最高者，同分保持 Archive 顺序中的首条；S 级代表作成就只看正常完成作品。当前 v4 运行时已采用 #61 评论确认的 14M 期初资金；设施成本、维护费与编制阶梯已有设计基线，但建造、升级和每周维护尚未在运行时实现，当前核心编制仍为开局 4 人。本模型直接读取 `opening_funds`，财务分与商业/利润成就按实际终局期初资金重算，不另存 2M 口径；14M 与后续设施参数仍须经过 M7 经济平衡验收。
+最佳作品与员工代表作均取全部 Archive 中质量最高者，同分保持 Archive 顺序中的首条；S 级代表作成就只看正常完成作品。当前 v4 运行时以 `M0_CONTRACT_FREEZE` 冻结的开局现金 14,000,000 为准（#61 的评论是该数值确认的过程记录，不作为数值来源）；设施成本、维护费与编制阶梯已有设计基线，但建造、升级和每周维护尚未在运行时实现，当前核心编制仍为开局 4 人。本模型直接读取 `opening_funds`，财务分与商业/利润成就按实际终局期初资金重算，不另存 2M 口径；14M 与后续设施参数仍须经过 M7 经济平衡验收。
 
 终局输入完整性属于工程约束而非数值候选：`reason/weeks/final_funds/net_cash_change/reputation` 必须与当前 Company、Finance 一致且 `company.reputation` 非负，团队聚合和每名核心成员快照必须与当前 Staff、Archive 重算一致；`time_limit` 必须为第 520 周，running 不得携带终局原因，closing/ended 必须携带终局原因，非空 `company_result` 只能存在于 ended 状态。Archive 利润对账与 Finance 流水求和均禁止有符号整数中间溢出/回绕，前端安全整数边界不得反推替代真实 `opening_funds`。
 
