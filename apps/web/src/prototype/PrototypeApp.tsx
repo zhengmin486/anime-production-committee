@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { AssetScene } from './AssetScenes'
 import type { MainScene } from './AssetScenes'
@@ -15,7 +15,7 @@ import { DeltaFloat, WeekShowSkipLayer, WeekSlate } from './WeekShow'
 import { StaffRestPreview } from './StaffRestPreview'
 import { WeekSpendPreview } from './WeekSpendPreview'
 import { playCash, playSlate, readSoundEnabled, soundVolume, writeSoundEnabled } from './sound'
-import { amount, fmt, panels, rejectReason, scenes, shell, ui } from '../copy'
+import { abilityNames, amount, fmt, panels, rejectReason, scenes, shell, ui } from '../copy'
 import type { EventCard, StartOptions } from './model'
 import { Ticker } from './bits'
 import { PixelIcon } from './PixelIcons'
@@ -35,12 +35,13 @@ import { AssistantPage } from './AssistantPage'
 import { readStudioName, writeStudioName } from './studioName'
 import { shouldAutoShow } from './guideSeen'
 import { useV4Game } from './useV4Game'
-import { advanceWeekV4, appointSupervisorV4, resolveEventV4, startWorkV4, viewEventV4, workActionV4 } from '../services/gameV4'
+import { advanceWeekV4, appointSupervisorV4, assignStaffV4, resolveEventV4, startWorkV4, viewEventV4, workActionV4 } from '../services/gameV4'
 import { supervisorCandidates } from './supervisorEligibility'
 import { StartWithSupervisor } from './StartWithSupervisor'
 import { EventDialog } from './EventDialog'
 import { TutorialCoach } from './TutorialCoach'
 import { useTutorial } from './useTutorial'
+import { recommendAssignment } from './assignmentRecommendation'
 import { TUTORIAL_STEPS } from './tutorial'
 import { isDeliverable } from './workDelivery'
 import './prototype.css'
@@ -187,6 +188,20 @@ export default function PrototypeApp() {
     detail: top?.kind === 'detail' ? top.detail : null,
     selectedOfferId, startingOfferId,
   })
+
+  /* #263：轻松开始给一条可直接采用的推荐安排；只读核心状态，玩家确认后才调 assign_staff。 */
+  const openingSuggestion = useMemo(() => {
+    if (tutorial.step !== 'project' || !state || !tutorial.progress?.workId) return null
+    const workId: string = tutorial.progress.workId
+    const [pick] = recommendAssignment(state, workId)
+    if (!pick) return null
+    return {
+      names: `${pick.staffName}（${pick.role}）`,
+      detail: fmt(shell.tutorial.recommendNote, { ability: abilityNames[pick.ability] ?? pick.ability, points: pick.remaining }),
+      onAccept: () => { void execute(() => assignStaffV4(state, pick.staffId, workId)) },
+    }
+  }, [tutorial.step, tutorial.progress?.workId, state, execute])
+
 
   const selectProject = (id: string) => {
     const next = data?.projects.find((item) => item.id === id)
@@ -601,6 +616,7 @@ export default function PrototypeApp() {
       onNext={tutorial.next}
       onSkip={tutorial.skip}
       onDismiss={tutorial.dismissHint}
+      suggestion={openingSuggestion}
     />}
 
     {portraitHint && <div className="drawer-layer portrait-layer">

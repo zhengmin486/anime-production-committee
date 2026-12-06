@@ -2643,6 +2643,9 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
 .week-spend dd { margin: 2px 0 0; font: 700 13px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .week-spend.is-compact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
 .week-spend.is-compact dd { font-size: 12px; }
+.tutorial-recommend { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--site-line); background: var(--site-sunken); }
+.tutorial-recommend p { margin: 0; font-size: 12px; }
+.tutorial-recommend-note { margin-top: 4px !important; color: var(--site-muted); }
 .staff-rest-preview { margin: 8px 0 0; }
 .staff-rest-preview .staff-rest-lead { font-size: 10px; letter-spacing: .08em; color: var(--px-dim); }
 .staff-rest-preview ul { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
