@@ -7,6 +7,8 @@ import type { V4GameState } from '../types/gameV4State'
 // 真实 v4 WASM（与 gameV4.test.ts 同一套 doMock 手法），分别记录「前端拦下」与
 // 「核心拦下」两层结论，并证明读档后继续推进与连续运行逐字段一致。
 const require = createRequire(import.meta.url)
+/* 每个用例都要真起 WASM 并跑多周推进；CI 的 runner 比本机慢一截，5s 默认值会假红。 */
+vi.setConfig({ testTimeout: 20_000 })
 type CoreModule = Record<string, (input: string) => string>
 const createV4 = require('../../../../build/v4/v4.mjs').default as () => Promise<CoreModule>
 const core = await createV4()
@@ -157,7 +159,7 @@ it('真实写盘→读档→继续推进多周：seed、周数与加班疲劳链
   expect(continuous.company.week).toBe(state.company.week + 3)
   // 加班链确实在推进中产生疲劳变化，而不是只比对了静态信封。
   expect(continuous.staff.some((member) => member.fatigue !== fatigueBefore.get(member.id))).toBe(true)
-}, 20_000)
+})
 
 it('同一批损坏形状：真实核心与前端严格 Schema 给出一致结论，原档不被改写', async () => {
   const { loadGameV4, saveGameV4 } = await freshStorage()
