@@ -76,7 +76,7 @@ test('#64 开局现金流：开局现金与四人算法薪资和 Runtime initial
     'Lv.0 核心编制必须正好容纳开局四人')
   for (const member of state.staff) {
     assert.equal(member.weekly_salary, E.M0_OPENING_SALARY[member.id],
-      `${member.id} 的周薪必须等于 M0_CONTRACT_FREEZE:848 的冻结值`)
+      `${member.id} 的周薪必须等于 M0_CONTRACT_FREEZE §14.19 的开局输入`)
   }
   const payroll = state.staff.reduce((sum, member) => sum + member.weekly_salary, 0)
   assert.equal(payroll, E.M0_OPENING_PAYROLL_TOTAL, '开局四人周薪合计必须等于四人算法值之和（177,200 元/周）')
@@ -339,7 +339,9 @@ test('#64 内容侧开局配置的现金流不再自称来自 Runtime 现值', (
   const basis = doc.first_project_verification.runtime_cost_basis
   const contentPayroll = doc.members.reduce((sum, m) => sum + m.weekly_salary_m7_temp, 0)
   assert.equal(contentPayroll, doc.first_project_verification.cashflow_inputs.weekly_core_payroll)
-  // 2026-12-06 起内容侧开局名册与运行时同源：四人周薪走招聘公式，合计 177,200。
+  assert.equal(contentPayroll, doc.first_project_verification.weekly_core_payroll,
+    '首作现金流验证摘要与成员卡、现金流输入必须使用同一份四人周薪')
+  // 2026-12-07 裁决：内容侧开局名册、Runtime 与 M7 正式输入统一为 177,200 元/周。
   // 旧的双口径（内容 880,000 / M0 786,000）已作废，这里守的是"两处不得再漂移"。
   assert.equal(contentPayroll, E.M0_OPENING_PAYROLL_TOTAL, '内容侧与运行时开局周薪必须同一套数')
   assert.equal(contentPayroll, 177200)
