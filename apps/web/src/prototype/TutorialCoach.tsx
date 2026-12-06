@@ -74,7 +74,7 @@ export function TutorialCoach({ step, index, total, targets, primary, onNext, on
       <p>{copy.body}</p>
       <div className="tutorial-actions">
         {canSkip && <button className="text-button" onClick={onSkip}>{shell.tutorial.skip}</button>}
-        {primary === 'next' && <button className="button primary" onClick={onNext}>{shell.tutorial.next}</button>}
+        {primary === 'next' && <button className="button primary" onClick={onNext}>{step === 'project' ? shell.tutorial.startAnyway : shell.tutorial.next}</button>}
         {primary === 'acknowledge' && <button className="button primary" onClick={onNext}>{ui.closeTip}</button>}
         {primary === 'dismiss' && <button className="button primary" onClick={onDismiss}>{ui.closeTip}</button>}
       </div>

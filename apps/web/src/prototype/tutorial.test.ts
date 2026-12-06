@@ -25,15 +25,17 @@ describe('开局教程状态机', () => {
     expect(supervisor).toMatchObject({ step: 5, pendingOfferId: 'offer_1' })
   })
 
-  it('立项后认领作品，全员进组才算排完', () => {
-    const work = { id: 'work_1', offer: { id: 'offer_1' } }
+  it('派一名非监督核心进组就算排完，不要求全员进组', () => {
+    const work = { id: 'work_1', offer: { id: 'offer_1' }, supervisor_staff_id: 'staff_sup' }
     const staff = [
-      { employment: 'core', assignment_work_id: 'work_1' },
-      { employment: 'core', assignment_work_id: null },
+      { id: 'staff_sup', employment: 'core', assignment_work_id: 'work_1' },
+      { id: 'staff_draw', employment: 'core', assignment_work_id: null },
+      { id: 'staff_anim', employment: 'core', assignment_work_id: null },
     ]
     const state = makeState({ works: [work], staff } as unknown as Partial<V4GameState>)
     const claimed = advanceTutorial(progress({ step: 5, pendingOfferId: 'offer_1' }), context(state))
     expect(claimed).toMatchObject({ step: 6, workId: 'work_1', pendingOfferId: null })
+    // 只有监督进组不推进：监督是立项时自动归属的，不代表玩家排过执行人员。
     expect(advanceTutorial(claimed!, context(state))).toBeNull()
 
     staff[1].assignment_work_id = 'work_1'
