@@ -1,7 +1,7 @@
 
+import { useRef } from 'react'
 import { fmt, panels, percent as pct, shell, ui } from '../copy'
-import { PlaceholderOfficeBackdrop, PlaceholderOfficeForeground } from './PlaceholderScene'
-import { OfficeCast } from './OfficeCast'
+import { officeSceneSvgs } from './officeArt'
 import type { Project, Staff } from './model'
 
 export type MainScene = 'office' | 'studio' | 'meeting' | 'market'
@@ -9,16 +9,38 @@ export type SceneAction = 'company' | 'work' | 'week' | 'finance' | 'market' | '
 
 const ANTEA = '/assets/pixel/office/antea-furniture-office-equipment/Office-Furniture-Pixel-Art/Office-Furniture-Pixel-Art'
 
-function OfficeScene({ staff }: { staff: Staff[] }) {
-  // 场景位现在是「临时场景」：按 120 画布 px 人高铺的纯色块办公室，不是空白板。
-  // 三层顺序是 底板 → 小人 → 遮挡层；遮挡层单独一个同几何的 plate，
-  // 因为底板带 transform 自成层叠上下文，前景放在里面压不住小人。
-  // 正式素材回来时把这两层换成素材底板与素材前景即可，几何契约不变。
-  // 画面里不放任何按钮的口径不变：入口一律走画框四角（DECISION: 场景内不放可点对象）。
+function OfficeScene({ staff, capacity }: { staff: Staff[]; capacity: number }) {
+  // 冷色卡通剖面办公室：静态底图与工位底座随场地常驻，人物与桌面道具按在职名册渲染，
+  // 招聘即出现、离职即消失。整套几何在 officeArt 内用同一套 1024×896 坐标，
+  // 画面内不放可点对象，入口仍走画框四角（DECISION: 场景内不放可点对象）。
+  // 扩建多出的房间横向排列、靠滑动查看：单间比例与 Lv.0 画面都不变。
+  const rooms = officeSceneSvgs(
+    staff.map((person) => ({ id: person.id, role: person.role })),
+    capacity,
+  )
+  const strip = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ x: number; left: number } | null>(null)
+  const snap = () => {
+    const node = strip.current
+    if (!node || rooms.length <= 1) return
+    const width = node.clientWidth || 1
+    node.scrollTo({ left: Math.round(node.scrollLeft / width) * width, behavior: 'smooth' })
+  }
   return <div className="asset-scene scene-office">
-    <div className="scene-plate"><PlaceholderOfficeBackdrop /></div>
-    <OfficeCast staff={staff} />
-    <div className="scene-plate scene-plate-front" aria-hidden="true"><PlaceholderOfficeForeground /></div>
+    <div className="office-strip" ref={strip}
+      onPointerDown={(event) => {
+        if (rooms.length <= 1 || event.pointerType === 'mouse' && event.button !== 0) return
+        drag.current = { x: event.clientX, left: strip.current?.scrollLeft ?? 0 }
+        event.currentTarget.setPointerCapture(event.pointerId)
+      }}
+      onPointerMove={(event) => {
+        if (!drag.current || !strip.current) return
+        strip.current.scrollLeft = drag.current.left - (event.clientX - drag.current.x)
+      }}
+      onPointerUp={() => { drag.current = null; snap() }}
+      onPointerCancel={() => { drag.current = null; snap() }}>
+      {rooms.map((svg, index) => <div className="scene-plate" key={index} dangerouslySetInnerHTML={{ __html: svg }} />)}
+    </div>
   </div>
 }
 
@@ -90,8 +112,8 @@ function MarketScene() {
   </div>
 }
 
-export function AssetScene({ scene, week, staff, project }: { scene: MainScene; week: number; staff: Staff[]; project?: Project }) {
-  if (scene === 'office') return <OfficeScene staff={staff} />
+export function AssetScene({ scene, week, staff, project, capacity = 4 }: { scene: MainScene; week: number; staff: Staff[]; project?: Project; capacity?: number }) {
+  if (scene === 'office') return <OfficeScene staff={staff} capacity={capacity} />
   if (scene === 'studio') return <StudioScene />
   if (scene === 'meeting') return <MeetingScene week={week} project={project} />
   return <MarketScene />

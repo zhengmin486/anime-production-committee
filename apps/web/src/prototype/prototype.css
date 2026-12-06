@@ -2569,6 +2569,26 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
 .prototype-shell .assistant-page-section > h3 { font-size: var(--px-t4); margin-bottom: 12px }
 .prototype-shell .assistant-page-section .proto-inline-note { margin-top: 6px; color: var(--px-dim) }
 
+/* 正式场景：冷色卡通剖面办公室，静态底图+动态人物合在一张 SVG 里。
+   scene-plate 是 grid 居中容器，SVG 要铺满必须自己 absolute inset:0。 */
+.prototype-shell .scene-office .scene-plate > svg {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+  border: 0; background: none;
+}
+
+/* 扩建后的办公室：每间仍是 1024×896 的同一块画板，横向排成一排靠滑动查看。
+   strip 只负责滚动与吸附，不改单间尺寸/底部对齐/裁切；滚动条隐藏，保持画框干净。 */
+.prototype-shell .scene-office .office-strip {
+  position: absolute; inset: 0; display: flex; align-items: flex-end;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none;
+}
+.prototype-shell .scene-office .office-strip::-webkit-scrollbar { display: none }
+.prototype-shell .scene-office .office-strip > .scene-plate {
+  position: relative; left: auto; bottom: auto; transform: none;
+  flex: 0 0 100%; scroll-snap-align: start;
+}
+
 /* ==== C13 临时场景与占位小人（2026-12-04 第八批：素材前先能玩）====
    场景不再是空白板：按「人占高 120 画布 px」铺的纯色块办公室（PlaceholderScene.tsx）。
    小人不再是紧裁图 + 5.4 反推倍数：64 画布 × CAST_ZOOM 2，外观由 castManifest 按 staff id 稳定分配。
