@@ -449,7 +449,7 @@ export default function PrototypeApp() {
             </div>
           </div>
 
-          <AssetScene scene="office" week={data.company.week} staff={data.staff} project={project} />
+          <AssetScene scene="office" week={data.company.week} staff={data.staff} project={project} capacity={data.facilityExpansion.capacity} />
 
           {/* Named left/right slots: reserve space only; future features mount by data-slot. */}
           <div className="scene-slot scene-slot-left" data-slot="left" aria-hidden="true" />
