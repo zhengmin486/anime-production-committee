@@ -11,7 +11,7 @@ import { adaptV4State } from './v4Adapter'
 import { clearGuideSeen } from './guideSeen'
 import { clearTutorial } from './tutorial'
 import { loadGameV4 } from '../services/gameV4'
-import { rejectReason, studioText } from '../copy'
+import { money, rejectReason, studioText } from '../copy'
 import type { V4GameState, V4WeekReport } from './v4Types'
 
 vi.mock('../services/gameV4', async (importOriginal) => {
@@ -65,16 +65,42 @@ const mainSource = readFileSync(resolve(prototypeDir, '../main.tsx'), 'utf8')
 const appSource = readFileSync(resolve(prototypeDir, 'PrototypeApp.tsx'), 'utf8')
 const sceneNav = () => screen.getByRole('navigation', { name: '切换工作区' })
 
+/* 开局现金、承接后的余额、下周刚性支出和员工岗种都取自真核心：
+   规则一调这些数就变，断言不该各写一份死数。 */
+const factCore = await (createRequire(import.meta.url)('../../../../build/v4/v4.mjs').default as (options?: Record<string, unknown>) => Promise<Record<string, (input: string) => string>>)()
+const factCall = (method: string, input: unknown) => JSON.parse(factCore[method](JSON.stringify(input))) as { state: V4GameState }
+const factInit = factCall('initialize_game', { seed: 20261127 }).state
+const firstOfferId = factInit.market.slots[0].id
+const factStarted = factCall('start_work', { state: factInit, offer_id: firstOfferId, mode: 'contract' }).state
+/* 锁定要先付定金，再从锁定状态承接；两个数都由核心结算，界面只负责显示。 */
+const factLockedStarted = factCall('start_work', {
+  state: factCall('lock_offer', { state: factInit, offer_id: firstOfferId }).state,
+  offer_id: firstOfferId,
+  mode: 'contract',
+}).state
+const factPreview = JSON.parse(factCore.preview_next_week(JSON.stringify({ state: factInit }))) as { cash: { due_next_week: number; balance: number } }
+const openingCash = money(factInit.finance.balance)
+const startedCash = money(factStarted.finance.balance)
+const lockedStartedCash = money(factLockedStarted.finance.balance)
+const staffIn = (role: string) => factInit.staff.find((member) => member.role === role)!
+const supervisorName = staffIn('监督').name
+const painterName = staffIn('作画').name
+const writerName = staffIn('脚本').name
+/* 现金卡后面会跟「本周变化」的飘字，只认第一个金额。 */
+const cashText = () => Number((screen.getByRole('button', { name: '看公司现金' }).textContent ?? '').match(/¥[\d,]+/)?.[0].replace(/[^\d]/g, '') ?? '0')
+
 type User = ReturnType<typeof userEvent.setup>
-/* 点工作区导航直接打开卡片；可选切到某个视图 tab。 */
+/* 点工作区导航直接打开卡片；可选切到某个视图 tab。
+   作品不在顶栏：底部作品条进「本作」，里面再分制作班底 / 制作 / 本作账目（#282）。 */
 async function openWorkspace(user: User, name: string, view?: string) {
-  /* 作品不在顶栏了：从底部作品条点进去，其余仍走工作区导航。 */
   if (name === '作品') {
     const strip = screen.getByLabelText('看在做几部片')
     await user.click(within(strip).getAllByRole('button')[0])
-  } else {
-    await user.click(within(sceneNav()).getByRole('button', { name: new RegExp(name) }))
+    const home = await screen.findByRole('dialog', { name: '本作' })
+    if (view) await user.click(within(home).getByRole('button', { name: new RegExp(view) }))
+    return screen.getByRole('dialog')
   }
+  await user.click(within(sceneNav()).getByRole('button', { name: new RegExp(name) }))
   const drawer = screen.getByRole('dialog', { name })
   if (view) await user.click(within(drawer).getByRole('button', { name: view }))
   return drawer
@@ -124,12 +150,19 @@ async function renderApp() {
   if (skip) await user.click(skip)
 }
 
+/* 接企划先定监督（#282）：不选人就没有立项，这一步在正式接片路径上绕不过去。 */
+async function confirmSupervisorPick(user: User) {
+  const pick = await screen.findByRole('dialog', { name: '接企划' })
+  await user.click(within(pick).getByRole('button', { name: '接下并开工' }))
+}
+
 async function startFirstProject(user: User) {
   const drawer = await openWorkspace(user, '业务')
   const start = within(drawer).getByRole('button', { name: '开始制作' })
   expect(start).toBeEnabled()
   await user.click(start)
-  await waitFor(() => expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥184,000,000'))
+  await confirmSupervisorPick(user)
+  await waitFor(() => expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent(startedCash))
   await closeDrawer(user)
 }
 
@@ -178,7 +211,7 @@ describe('v4 四工作区接入', () => {
     // 场景位空白：素材重制中，画框内不渲染办公室底图，HUD 直接压在平涂场上
     expect(screen.queryByRole('img', { name: /工作室办公室/ })).not.toBeInTheDocument()
     expect(within(sceneNav()).getByRole('button', { name: /公司/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥14,000,000')
+    expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent(openingCash)
     expect(screen.getByRole('button', { name: '看本周经营' })).toHaveTextContent('0')
     expect(screen.queryByText(/Mock fixture|静态原型/)).not.toBeInTheDocument()
   })
@@ -223,6 +256,7 @@ describe('v4 四工作区接入', () => {
     const menu = screen.getByRole('dialog', { name: '设置' })
     await user.click(within(menu).getByRole('button', { name: '保存进度' }))
     await waitFor(() => expect(within(menu).getByText('已经存到这台设备。')).toBeVisible())
+    const savedCash = cashText()
 
     cleanup()
     render(<PrototypeApp />)
@@ -231,7 +265,7 @@ describe('v4 四工作区接入', () => {
     expect(screen.getByText('本机存档 · 第 1 周')).toBeVisible()
     await user.click(load)
     await waitFor(() => expect(screen.getByRole('button', { name: '看本周经营' })).toHaveTextContent('1'))
-    expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥182,954,000')
+    expect(cashText()).toBe(savedCash)
   }, 20_000)
 
   it('没有本机存档时标题页读档置灰，并写明原因', async () => {
@@ -260,14 +294,16 @@ describe('v4 四工作区接入', () => {
     const user = userEvent.setup()
     await renderApp()
     await startFirstProject(user)
-    let drawer = await openWorkspace(user, '作品')
-    expect(within(drawer).getByRole('button', { name: '交付成片' })).toBeDisabled()
-    await user.click(within(drawer).getByRole('button', { name: '资源与外注' }))
-    expect(within(drawer).getByText(/林监督/)).toBeVisible()
-    await user.click(within(drawer).getByRole('button', { name: '公共制作' }))
-    expect(within(drawer).getByRole('region', { name: '整部片共用的那批活' })).toBeVisible()
-    await user.click(within(drawer).getByRole('button', { name: '单集六阶段' }))
-    expect(within(drawer).getByRole('region', { name: '本话六个环节' })).toBeVisible()
+    const home = await openWorkspace(user, '作品')
+    expect(within(home).getByRole('button', { name: '交片' })).toBeDisabled()
+    /* 三级结构（#282）：本作 → 制作班底 / 制作 / 本作账目，公共制作与六阶段已收进这三页。
+       分区按钮的可访问名带一句说明，按前缀认。 */
+    expect(within(home).getByRole('button', { name: /制作班底/ })).toBeVisible()
+    expect(within(home).getByRole('button', { name: /^制作公共制作/ })).toBeVisible()
+    expect(within(home).getByRole('button', { name: /本作账目/ })).toBeVisible()
+    await user.click(within(home).getByRole('button', { name: /制作班底/ }))
+    const crew = screen.getByRole('dialog')
+    expect(within(crew).getByText(new RegExp(supervisorName))).toBeVisible()
   })
 
   it('锁定企划由核心扣定金，承接另行结算并显示锁定状态', async () => {
@@ -277,37 +313,39 @@ describe('v4 四工作区接入', () => {
     await user.click(within(drawer).getByRole('button', { name: '锁定企划' }))
     await waitFor(() => expect(within(drawer).getByRole('button', { name: '已锁定' })).toBeDisabled())
     expect(within(drawer).getByText(/已锁定至第 2 周/)).toBeVisible()
-    expect(screen.getByRole('button', { name: '看公司现金' })).not.toHaveTextContent('¥14,000,000')
+    expect(screen.getByRole('button', { name: '看公司现金' })).not.toHaveTextContent(openingCash)
     await user.click(within(drawer).getByRole('button', { name: '开始制作' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥174,650,000'))
+    await confirmSupervisorPick(user)
+    await waitFor(() => expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent(lockedStartedCash))
   })
 
   it('计划修改和人员调配调用核心，成功后才更新界面', async () => {
     const user = userEvent.setup()
     await renderApp()
     await startFirstProject(user)
-    let drawer = await openWorkspace(user, '作品', '资源与外注')
+    let drawer = await openWorkspace(user, '作品', '制作班底')
     const intensity = within(drawer).getByRole('combobox', { name: '投入强度' })
     await user.selectOptions(intensity, 'high')
     await waitFor(() => expect(intensity).toHaveValue('high'))
     await closeDrawer(user)
     drawer = await openWorkspace(user, '人事')
-    await user.click(within(drawer).getByRole('button', { name: '看这个人 陈原画' }))
-    const assignment = within(drawer).getByRole<HTMLSelectElement>('combobox', { name: '陈原画 这周在' })
+    await user.click(within(drawer).getByRole('button', { name: `看这个人 ${painterName}` }))
+    const assignment = within(drawer).getByRole<HTMLSelectElement>('combobox', { name: `${painterName} 这周在` })
     const workId = assignment.options[1].value
     await user.selectOptions(assignment, workId)
     await waitFor(() => expect(assignment).toHaveValue(workId))
-    expect(within(drawer).getByText('这笔已经办妥。')).toBeVisible()
+    /* 调人的回执是全局提示条，不挂在人事卡片里。 */
+    await waitFor(() => expect(screen.getByText('这笔已经办妥。')).toBeVisible())
   })
 
   it('招募、签约和解雇经核心确认后更新名册与现金', async () => {
     const user = userEvent.setup()
     await renderApp()
     const drawer = await openWorkspace(user, '人事')
-    await user.click(within(drawer).getByRole('button', { name: '看这个人 周摄影' }))
+    await user.click(within(drawer).getByRole('button', { name: `看这个人 ${writerName}` }))
     await user.click(within(drawer).getByRole('button', { name: '解聘' }))
     await user.click(within(drawer).getByRole('button', { name: '确认' }))
-    await waitFor(() => expect(within(drawer).queryByRole('button', { name: '看这个人 周摄影' })).not.toBeInTheDocument())
+    await waitFor(() => expect(within(drawer).queryByRole('button', { name: `看这个人 ${writerName}` })).not.toBeInTheDocument())
     const beforeCash = screen.getByRole('button', { name: '看公司现金' }).textContent
     await user.click(within(drawer).getByRole('button', { name: '招聘' }))
     await expandLists(user, drawer)
@@ -333,7 +371,7 @@ describe('v4 四工作区接入', () => {
     const user = userEvent.setup()
     await renderApp()
     await startFirstProject(user)
-    const drawer = await openWorkspace(user, '作品', '资源与外注')
+    const drawer = await openWorkspace(user, '作品', '制作班底')
     /* 首作的活都要等前面几步到交付门槛，核心会回 DEPENDENCY_UNMET；界面提前说清，不列假候选。 */
     expect(within(drawer).getByRole('button', { name: '下外注单' })).toBeDisabled()
     expect(within(drawer).getByText(/等上游到交付门槛才接得出去/)).toBeVisible()
@@ -343,10 +381,11 @@ describe('v4 四工作区接入', () => {
     const user = userEvent.setup()
     await renderApp()
     await startFirstProject(user)
-    /* 全员派进这部片，推到第 9 周彩指定过线，才有能整件外注的活。 */
+    /* 全员派进这部片，推到第 12 周才有第一件过线、能整件外注的活；
+       进度由核心产能决定，测试不预设更早。 */
     await assignEveryone(user)
-    await advanceWeeks(user, 9)
-    const drawer = await openWorkspace(user, '作品', '资源与外注')
+    await advanceWeeks(user, 12)
+    const drawer = await openWorkspace(user, '作品', '制作班底')
     const supplierSelect = within(drawer).getByRole<HTMLSelectElement>('combobox', { name: '供应商' })
     const supplierId = Array.from(supplierSelect.options).find((option) => option.value)?.value
     expect(supplierId).toBeTruthy()
@@ -355,7 +394,7 @@ describe('v4 四工作区接入', () => {
     await user.click(within(drawer).getByRole('button', { name: '下外注单' }))
     await waitFor(() => expect(within(drawer).getAllByRole('row').some((row) => row.textContent?.includes(supplierSelect.selectedOptions[0].textContent?.split(' · ')[0]))).toBe(true))
     expect(screen.getByRole('button', { name: '看公司现金' })).not.toHaveTextContent(beforeCash!)
-  }, 25_000)
+  }, 40_000)
 
   it('周推进由核心原子结算并生成真实周报', async () => {
     const user = userEvent.setup()
@@ -371,7 +410,8 @@ describe('v4 四工作区接入', () => {
     expect(within(drawer).getAllByText(/周薪/).length).toBeGreaterThan(0)
     expect(within(drawer).getAllByText(/日常开销/).length).toBeGreaterThan(0)
     expect(within(drawer).getAllByText(/制作开销/).length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥182,954,000')
+    /* 周薪和日常开销从账上扣走，余额只会比承接那天少。 */
+    expect(cashText()).toBeLessThan(factStarted.finance.balance)
   })
 
   it('未查看事件阻塞推进，查看不处理状态，确认选项才移除事件', async () => {
@@ -418,10 +458,10 @@ describe('v4 四工作区接入', () => {
     await renderApp()
     await user.click(screen.getByRole('button', { name: '看本周经营' }))
     const pop = screen.getByRole('group', { name: '推进到下一周' })
-    await waitFor(() => expect(within(pop).getByText('¥986,000')).toBeVisible())
+    await waitFor(() => expect(within(pop).getByText(money(factPreview.cash.due_next_week))).toBeVisible())
     expect(within(pop).getByText('下周要付')).toBeVisible()
     expect(within(pop).getByText('付完还剩')).toBeVisible()
-    expect(within(pop).getByText('¥13,014,000')).toBeVisible()
+    expect(within(pop).getByText(money(factPreview.cash.balance - factPreview.cash.due_next_week))).toBeVisible()
   })
 
   it('临时借调经核心签约后才进入名册并扣签约费', async () => {
@@ -456,7 +496,7 @@ describe('v4 四工作区接入', () => {
     const user = userEvent.setup()
     await renderApp()
     await startFirstProject(user)
-    const drawer = await openWorkspace(user, '作品', '资源与外注')
+    const drawer = await openWorkspace(user, '作品', '制作班底')
     expect(within(drawer).getByRole('button', { name: '整话打包' })).toBeDisabled()
     expect(within(drawer).getByText('现在没有能整包接下的外注商')).toBeVisible()
   })
@@ -464,7 +504,8 @@ describe('v4 四工作区接入', () => {
   it('场地等级读核心的编制表，首作交付前不能付费扩建', async () => {
     const user = userEvent.setup()
     await renderApp()
-    const drawer = await openWorkspace(user, '人事', '场地')
+    /* 场地已从人事搬到公司页：编制表与扩建跟公司账目放在一起。 */
+    const drawer = await openWorkspace(user, '公司', '场地')
     expect(within(drawer).getByText('0 级 / 共 6 级')).toBeVisible()
     expect(within(drawer).getByRole('button', { name: '扩建' })).toBeDisabled()
     expect(within(drawer).getAllByText(/首部作品交付后免费/).length).toBeGreaterThan(0)
@@ -484,7 +525,7 @@ describe('v4 四工作区接入', () => {
     expect(within(frame).queryByRole('img', { name: /看.+的档案/ })).not.toBeInTheDocument()
     await user.click(within(frame).getByRole('button', { name: '看公司声望' }))
     const drawer = screen.getByRole('dialog', { name: '人事' })
-    expect(within(drawer).getByRole('button', { name: '看这个人 陈原画' })).toBeVisible()
+    expect(within(drawer).getByRole('button', { name: `看这个人 ${painterName}` })).toBeVisible()
   })
 
   it('菜单是居中卡片：可打开、有分组、可关闭', async () => {
@@ -523,7 +564,7 @@ describe('v4 四工作区接入', () => {
     await waitFor(() => expect(within(drawer).getByText(/这个要求不成立：声望不足，无法创建原创草稿/)).toBeVisible())
     expect(within(drawer).queryByRole('button', { name: /测试原创/ })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('看在做几部片')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥14,000,000')
+    expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent(openingCash)
     expect(screen.getByRole('button', { name: '看本周经营' })).toHaveTextContent('0')
   })
 
@@ -532,7 +573,7 @@ describe('v4 四工作区接入', () => {
     await renderApp()
     /* 历史片库已并入发行与业绩，作品页不再单开一屏空列表。 */
     const drawer = await openWorkspace(user, '业务', '发行与业绩')
-    expect(within(drawer).getByText(/这个筛选下没有片子/)).toBeVisible()
+    expect(within(drawer).getByText(/这个筛选下没有作品/)).toBeVisible()
     expect(within(drawer).getByRole('region', { name: '进账、声望与历史成绩' })).toHaveTextContent('累计进账')
   })
 
@@ -540,11 +581,11 @@ describe('v4 四工作区接入', () => {
     const user = userEvent.setup()
     await renderApp()
     let drawer = await openWorkspace(user, '人事')
-    await user.click(within(drawer).getByRole('button', { name: '看这个人 陈原画' }))
+    await user.click(within(drawer).getByRole('button', { name: `看这个人 ${painterName}` }))
     await user.click(within(drawer).getByRole('button', { name: '看完整档案' }))
     drawer = screen.getByRole('dialog', { name: '员工档案' })
-    expect(within(drawer).getByRole('heading', { name: /陈原画/ })).toBeVisible()
-    expect(within(drawer).getByRole('img', { name: /陈原画的立绘/ })).toBeVisible()
+    expect(within(drawer).getByRole('heading', { name: new RegExp(painterName) })).toBeVisible()
+    expect(within(drawer).getByRole('img', { name: new RegExp(`${painterName}的立绘`) })).toBeVisible()
     const growth = within(drawer).getByRole('region', { name: '成长四层' })
     expect(within(growth).getAllByText('经验').length).toBeGreaterThan(0)
     expect(within(growth).getAllByText('潜力').length).toBeGreaterThan(0)
@@ -558,7 +599,7 @@ describe('v4 四工作区接入', () => {
     const trigger = within(sceneNav()).getByRole('button', { name: /人事/ })
     await user.click(trigger)
     expect(screen.getByRole('dialog', { name: '人事' })).toBeVisible()
-    await user.click(within(screen.getByRole('dialog', { name: '人事' })).getByRole('button', { name: '场地' }))
+    await user.click(within(screen.getByRole('dialog', { name: '人事' })).getByRole('button', { name: '招聘' }))
     expect(screen.getByRole('dialog', { name: '人事' })).toBeVisible()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

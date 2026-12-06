@@ -141,7 +141,11 @@ const args = [
   '-sMODULARIZE=1',
   '-sEXPORT_ES6=1',
   '-sEXPORT_NAME=createV4',
-  `-sENVIRONMENT=${target}`,
+  /* vitest 跑在 jsdom 下也算 web 环境：只编单一环境的构建一加载就 abort
+     （`web environment detected but not enabled at build time`）。#284 之后前端单测
+     真实读取核心模块，因此与 packages/game-core/CMakeLists.txt 的 WASM 构建保持一致，
+     同时编入 web 与 node。 */
+  '-sENVIRONMENT=web,node',
   '-sALLOW_MEMORY_GROWTH=1',
   '-sFILESYSTEM=0',
   '-o',

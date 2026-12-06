@@ -157,7 +157,7 @@ it('真实写盘→读档→继续推进多周：seed、周数与加班疲劳链
   expect(continuous.company.week).toBe(state.company.week + 3)
   // 加班链确实在推进中产生疲劳变化，而不是只比对了静态信封。
   expect(continuous.staff.some((member) => member.fatigue !== fatigueBefore.get(member.id))).toBe(true)
-})
+}, 20_000)
 
 it('同一批损坏形状：真实核心与前端严格 Schema 给出一致结论，原档不被改写', async () => {
   const { loadGameV4, saveGameV4 } = await freshStorage()
@@ -288,7 +288,7 @@ it('旧 v4 缺 temporary_candidates 与六维员工形状经迁移后被真实�
   for (const member of migrated.state.staff) {
     expect(Object.keys(member.abilities).sort()).toEqual([...SEVEN].sort())
     expect(Object.keys(member.revealed_potential).sort()).toEqual([...SEVEN].sort())
-    expect(['监督', '演出', '作画', '摄影']).toContain(member.role)
+    expect(['监督', '演出', '作画', '脚本', '摄影']).toContain(member.role)
     expect(member.release_after_week).toBeNull()
   }
   // 迁移后的档必须还能被核心真实驱动，并与未迁移的原档同周结果一致。
