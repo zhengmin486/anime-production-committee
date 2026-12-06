@@ -97,6 +97,7 @@ function viewsOf(panel: Workspace): Array<{ key: View; label: string }> {
   ]
   return [
     { key: 'market', label: shell.workspace.views.market },
+    { key: 'draft', label: shell.workspace.views.draft },
     { key: 'release', label: shell.workspace.views.release },
     { key: 'partners', label: shell.workspace.views.partners },
   ]
@@ -495,7 +496,7 @@ export default function PrototypeApp() {
               {top?.kind === 'workspace' && top.panel === 'week' && <WeeklyOperations data={data} state={state} preview={preview} busy={busy} error={error} execute={execute} onAdvance={() => handleAssistantAction({ kind: 'advance' })} initialWeek={receipt.week} onWeekChange={setReceiptWeek} onOpenProject={(id) => openProject(id, 'pipeline', 'jump')} focus={top.view as WeekFocus} />}
               {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'release' && <ReleaseStatus data={data} onOpen={openProject} />}
               {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'partners' && <PartnersView data={data} />}
-              {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'market' && <MarketOffers data={data} state={state} busy={busy} execute={execute} selectedId={selectedOfferId || data.marketOffers[0]?.id || ''} onSelect={setSelectedOfferId} onOpenDetail={(id) => openOfferDetail(id, 'market')} onNeedSupervisor={startFromDetail} view="market" />}
+              {top?.kind === 'workspace' && top.panel === 'business' && (top.view === 'market' || top.view === 'draft') && <MarketOffers data={data} state={state} busy={busy} execute={execute} selectedId={selectedOfferId || data.marketOffers[0]?.id || ''} onSelect={setSelectedOfferId} onOpenDetail={(id) => openOfferDetail(id, 'market')} onNeedSupervisor={startFromDetail} view={top.view} />}
 
               {top?.kind === 'detail' && 'staffId' in top && data.staff.find((person) => person.id === top.staffId) && <StaffProfile staff={data.staff.find((person) => person.id === top.staffId)!} data={data} allocation={data.allocations.find((item) => item.staffId === top.staffId)} backLabel={top.from === 'scene' ? shell.staffProfile.backToScene : shell.staffProfile.back} onBack={back} />}
               {top?.kind === 'detail' && 'offerId' in top && data.marketOffers.find((offer) => offer.id === top.offerId) && <OfferDetail offer={data.marketOffers.find((offer) => offer.id === top.offerId)!} busy={busy} onStarted={() => startFromDetail(top.offerId)} />}
