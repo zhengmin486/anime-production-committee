@@ -955,7 +955,7 @@ export const shell = {
     next: '下一步',
     startAnyway: '就这样开工',
     recommendLead: '推荐安排：{names}',
-    recommendNote: '这部片还剩 {points} 点不可外包的{ability}活；排进一个人进度就会动，其余按你的想法来。',
+    recommendNote: '这部片还剩 {points} 点必须自己做的{ability}活；排进一个人进度就会动，其余按你的想法来。',
     recommendApply: '采用这个安排',
     back: '上一步',
     skip: '跳过教程',
