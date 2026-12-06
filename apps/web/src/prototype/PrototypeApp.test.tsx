@@ -129,7 +129,7 @@ async function startFirstProject(user: User) {
   const start = within(drawer).getByRole('button', { name: '开始制作' })
   expect(start).toBeEnabled()
   await user.click(start)
-  await waitFor(() => expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥184,000,000'))
+  await waitFor(() => expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥180,600,000'))
   await closeDrawer(user)
 }
 
@@ -178,7 +178,7 @@ describe('v4 四工作区接入', () => {
     // 场景位空白：素材重制中，画框内不渲染办公室底图，HUD 直接压在平涂场上
     expect(screen.queryByRole('img', { name: /工作室办公室/ })).not.toBeInTheDocument()
     expect(within(sceneNav()).getByRole('button', { name: /公司/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥14,000,000')
+    expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥10,600,000')
     expect(screen.getByRole('button', { name: '看本周经营' })).toHaveTextContent('0')
     expect(screen.queryByText(/Mock fixture|静态原型/)).not.toBeInTheDocument()
   })
@@ -277,7 +277,7 @@ describe('v4 四工作区接入', () => {
     await user.click(within(drawer).getByRole('button', { name: '锁定企划' }))
     await waitFor(() => expect(within(drawer).getByRole('button', { name: '已锁定' })).toBeDisabled())
     expect(within(drawer).getByText(/已锁定至第 2 周/)).toBeVisible()
-    expect(screen.getByRole('button', { name: '看公司现金' })).not.toHaveTextContent('¥14,000,000')
+    expect(screen.getByRole('button', { name: '看公司现金' })).not.toHaveTextContent('¥10,600,000')
     await user.click(within(drawer).getByRole('button', { name: '开始制作' }))
     await waitFor(() => expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥174,650,000'))
   })
@@ -292,7 +292,7 @@ describe('v4 四工作区接入', () => {
     await waitFor(() => expect(intensity).toHaveValue('high'))
     await closeDrawer(user)
     drawer = await openWorkspace(user, '人事')
-    await user.click(within(drawer).getByRole('button', { name: '看这个人 陈原画' }))
+    await user.click(within(drawer).getByRole('button', { name: '看这个人 程野' }))
     const assignment = within(drawer).getByRole<HTMLSelectElement>('combobox', { name: '陈原画 这周在' })
     const workId = assignment.options[1].value
     await user.selectOptions(assignment, workId)
@@ -484,7 +484,7 @@ describe('v4 四工作区接入', () => {
     expect(within(frame).queryByRole('img', { name: /看.+的档案/ })).not.toBeInTheDocument()
     await user.click(within(frame).getByRole('button', { name: '看公司声望' }))
     const drawer = screen.getByRole('dialog', { name: '人事' })
-    expect(within(drawer).getByRole('button', { name: '看这个人 陈原画' })).toBeVisible()
+    expect(within(drawer).getByRole('button', { name: '看这个人 程野' })).toBeVisible()
   })
 
   it('菜单是居中卡片：可打开、有分组、可关闭', async () => {
@@ -523,7 +523,7 @@ describe('v4 四工作区接入', () => {
     await waitFor(() => expect(within(drawer).getByText(/这个要求不成立：声望不足，无法创建原创草稿/)).toBeVisible())
     expect(within(drawer).queryByRole('button', { name: /测试原创/ })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('看在做几部片')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥14,000,000')
+    expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent('¥10,600,000')
     expect(screen.getByRole('button', { name: '看本周经营' })).toHaveTextContent('0')
   })
 
@@ -540,11 +540,11 @@ describe('v4 四工作区接入', () => {
     const user = userEvent.setup()
     await renderApp()
     let drawer = await openWorkspace(user, '人事')
-    await user.click(within(drawer).getByRole('button', { name: '看这个人 陈原画' }))
+    await user.click(within(drawer).getByRole('button', { name: '看这个人 程野' }))
     await user.click(within(drawer).getByRole('button', { name: '看完整档案' }))
     drawer = screen.getByRole('dialog', { name: '员工档案' })
-    expect(within(drawer).getByRole('heading', { name: /陈原画/ })).toBeVisible()
-    expect(within(drawer).getByRole('img', { name: /陈原画的立绘/ })).toBeVisible()
+    expect(within(drawer).getByRole('heading', { name: /程野/ })).toBeVisible()
+    expect(within(drawer).getByRole('img', { name: /程野的立绘/ })).toBeVisible()
     const growth = within(drawer).getByRole('region', { name: '成长四层' })
     expect(within(growth).getAllByText('经验').length).toBeGreaterThan(0)
     expect(within(growth).getAllByText('潜力').length).toBeGreaterThan(0)
