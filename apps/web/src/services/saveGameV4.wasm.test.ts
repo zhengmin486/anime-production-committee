@@ -7,6 +7,8 @@ import type { V4GameState } from '../types/gameV4State'
 // 真实 v4 WASM（与 gameV4.test.ts 同一套 doMock 手法），分别记录「前端拦下」与
 // 「核心拦下」两层结论，并证明读档后继续推进与连续运行逐字段一致。
 const require = createRequire(import.meta.url)
+/* 每个用例都要真起 WASM 并跑多周推进；CI 的 runner 比本机慢一截，5s 默认值会假红。 */
+vi.setConfig({ testTimeout: 20_000 })
 type CoreModule = Record<string, (input: string) => string>
 const createV4 = require('../../../../build/v4/v4.mjs').default as () => Promise<CoreModule>
 const core = await createV4()
@@ -288,7 +290,7 @@ it('旧 v4 缺 temporary_candidates 与六维员工形状经迁移后被真实�
   for (const member of migrated.state.staff) {
     expect(Object.keys(member.abilities).sort()).toEqual([...SEVEN].sort())
     expect(Object.keys(member.revealed_potential).sort()).toEqual([...SEVEN].sort())
-    expect(['监督', '演出', '作画', '摄影']).toContain(member.role)
+    expect(['监督', '演出', '作画', '脚本', '摄影']).toContain(member.role)
     expect(member.release_after_week).toBeNull()
   }
   // 迁移后的档必须还能被核心真实驱动，并与未迁移的原档同周结果一致。

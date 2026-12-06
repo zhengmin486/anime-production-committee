@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { AssetScene } from './AssetScenes'
 import type { MainScene } from './AssetScenes'
@@ -15,7 +15,7 @@ import { DeltaFloat, WeekShowSkipLayer, WeekSlate } from './WeekShow'
 import { StaffRestPreview } from './StaffRestPreview'
 import { WeekSpendPreview } from './WeekSpendPreview'
 import { playCash, playSlate, readSoundEnabled, soundVolume, writeSoundEnabled } from './sound'
-import { amount, fmt, panels, rejectReason, scenes, shell, ui } from '../copy'
+import { abilityNames, amount, fmt, panels, rejectReason, scenes, shell, ui } from '../copy'
 import type { EventCard, StartOptions } from './model'
 import { Ticker } from './bits'
 import { PixelIcon } from './PixelIcons'
@@ -35,12 +35,13 @@ import { AssistantPage } from './AssistantPage'
 import { readStudioName, writeStudioName } from './studioName'
 import { shouldAutoShow } from './guideSeen'
 import { useV4Game } from './useV4Game'
-import { advanceWeekV4, appointSupervisorV4, resolveEventV4, startWorkV4, viewEventV4, workActionV4 } from '../services/gameV4'
+import { advanceWeekV4, appointSupervisorV4, assignStaffV4, resolveEventV4, startWorkV4, viewEventV4, workActionV4 } from '../services/gameV4'
 import { supervisorCandidates } from './supervisorEligibility'
 import { StartWithSupervisor } from './StartWithSupervisor'
 import { EventDialog } from './EventDialog'
 import { TutorialCoach } from './TutorialCoach'
 import { useTutorial } from './useTutorial'
+import { recommendAssignment } from './assignmentRecommendation'
 import { TUTORIAL_STEPS } from './tutorial'
 import { isDeliverable } from './workDelivery'
 import './prototype.css'
@@ -97,6 +98,7 @@ function viewsOf(panel: Workspace): Array<{ key: View; label: string }> {
   ]
   return [
     { key: 'market', label: shell.workspace.views.market },
+    { key: 'draft', label: shell.workspace.views.draft },
     { key: 'release', label: shell.workspace.views.release },
     { key: 'partners', label: shell.workspace.views.partners },
   ]
@@ -186,6 +188,20 @@ export default function PrototypeApp() {
     detail: top?.kind === 'detail' ? top.detail : null,
     selectedOfferId, startingOfferId,
   })
+
+  /* #263：轻松开始给一条可直接采用的推荐安排；只读核心状态，玩家确认后才调 assign_staff。 */
+  const openingSuggestion = useMemo(() => {
+    if (tutorial.step !== 'project' || !state || !tutorial.progress?.workId) return null
+    const workId: string = tutorial.progress.workId
+    const [pick] = recommendAssignment(state, workId)
+    if (!pick) return null
+    return {
+      names: `${pick.staffName}（${pick.role}）`,
+      detail: fmt(shell.tutorial.recommendNote, { ability: abilityNames[pick.ability] ?? pick.ability, points: pick.remaining }),
+      onAccept: () => { void execute(() => assignStaffV4(state, pick.staffId, workId)) },
+    }
+  }, [tutorial.step, tutorial.progress?.workId, state, execute])
+
 
   const selectProject = (id: string) => {
     const next = data?.projects.find((item) => item.id === id)
@@ -495,7 +511,7 @@ export default function PrototypeApp() {
               {top?.kind === 'workspace' && top.panel === 'week' && <WeeklyOperations data={data} state={state} preview={preview} busy={busy} error={error} execute={execute} onAdvance={() => handleAssistantAction({ kind: 'advance' })} initialWeek={receipt.week} onWeekChange={setReceiptWeek} onOpenProject={(id) => openProject(id, 'pipeline', 'jump')} focus={top.view as WeekFocus} />}
               {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'release' && <ReleaseStatus data={data} onOpen={openProject} />}
               {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'partners' && <PartnersView data={data} />}
-              {top?.kind === 'workspace' && top.panel === 'business' && top.view === 'market' && <MarketOffers data={data} state={state} busy={busy} execute={execute} selectedId={selectedOfferId || data.marketOffers[0]?.id || ''} onSelect={setSelectedOfferId} onOpenDetail={(id) => openOfferDetail(id, 'market')} onNeedSupervisor={startFromDetail} view="market" />}
+              {top?.kind === 'workspace' && top.panel === 'business' && (top.view === 'market' || top.view === 'draft') && <MarketOffers data={data} state={state} busy={busy} execute={execute} selectedId={selectedOfferId || data.marketOffers[0]?.id || ''} onSelect={setSelectedOfferId} onOpenDetail={(id) => openOfferDetail(id, 'market')} onNeedSupervisor={startFromDetail} view={top.view} />}
 
               {top?.kind === 'detail' && 'staffId' in top && data.staff.find((person) => person.id === top.staffId) && <StaffProfile staff={data.staff.find((person) => person.id === top.staffId)!} data={data} allocation={data.allocations.find((item) => item.staffId === top.staffId)} backLabel={top.from === 'scene' ? shell.staffProfile.backToScene : shell.staffProfile.back} onBack={back} />}
               {top?.kind === 'detail' && 'offerId' in top && data.marketOffers.find((offer) => offer.id === top.offerId) && <OfferDetail offer={data.marketOffers.find((offer) => offer.id === top.offerId)!} busy={busy} onStarted={() => startFromDetail(top.offerId)} />}
@@ -600,6 +616,7 @@ export default function PrototypeApp() {
       onNext={tutorial.next}
       onSkip={tutorial.skip}
       onDismiss={tutorial.dismissHint}
+      suggestion={openingSuggestion}
     />}
 
     {portraitHint && <div className="drawer-layer portrait-layer">

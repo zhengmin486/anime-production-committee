@@ -4,7 +4,8 @@ import { advanceTutorial, initialTutorial, isTutorialVisible, readTutorial, reco
 import type { TutorialContext, TutorialProgress } from './tutorial'
 import { findDeliverableWork } from './workDelivery'
 
-const MANUAL_STEPS = new Set(['welcome', 'team'])
+/* 这几步除了等真实状态，也允许玩家直接说「就这样开工」：人员安排不是必须全部完成的动作。 */
+const MANUAL_STEPS = new Set(['welcome', 'team', 'project'])
 
 /* 教程进度只在本地；自动推进靠真实状态，不记录「玩家点过哪个按钮」。 */
 export function useTutorial(input: {

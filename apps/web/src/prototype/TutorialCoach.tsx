@@ -7,7 +7,7 @@ import type { TutorialStepKey } from './tutorial'
 type Rect = { top: number; left: number; width: number; height: number }
 
 /* 只指一个目标：聚光挖空目标、箭头气泡贴着它；找不到目标就退回屏幕中央。 */
-export function TutorialCoach({ step, index, total, targets, primary, onNext, onSkip, onDismiss }: {
+export function TutorialCoach({ step, index, total, targets, primary, onNext, onSkip, onDismiss, suggestion }: {
   step: TutorialStepKey
   index: number
   total: number
@@ -16,6 +16,8 @@ export function TutorialCoach({ step, index, total, targets, primary, onNext, on
   onNext: () => void
   onSkip: () => void
   onDismiss: () => void
+  /* #263 轻松开始：给一条可直接采用的推荐安排；玩家点「采用」才真正调用核心命令。 */
+  suggestion?: { names: string; detail: string; onAccept: () => void } | null
 }) {
   const selectorKey = targets.join('|')
   const [rect, setRect] = useState<Rect | null>(null)
@@ -72,9 +74,14 @@ export function TutorialCoach({ step, index, total, targets, primary, onNext, on
       </header>
       <h3>{copy.title}</h3>
       <p>{copy.body}</p>
+      {suggestion && <div className="tutorial-recommend">
+        <p>{fmt(shell.tutorial.recommendLead, { names: suggestion.names })}</p>
+        <p className="tutorial-recommend-note">{suggestion.detail}</p>
+      </div>}
       <div className="tutorial-actions">
+        {suggestion && <button className="button" onClick={suggestion.onAccept}>{shell.tutorial.recommendApply}</button>}
         {canSkip && <button className="text-button" onClick={onSkip}>{shell.tutorial.skip}</button>}
-        {primary === 'next' && <button className="button primary" onClick={onNext}>{shell.tutorial.next}</button>}
+        {primary === 'next' && <button className="button primary" onClick={onNext}>{step === 'project' ? shell.tutorial.startAnyway : shell.tutorial.next}</button>}
         {primary === 'acknowledge' && <button className="button primary" onClick={onNext}>{ui.closeTip}</button>}
         {primary === 'dismiss' && <button className="button primary" onClick={onDismiss}>{ui.closeTip}</button>}
       </div>
