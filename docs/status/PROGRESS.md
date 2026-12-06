@@ -3,7 +3,7 @@ title: "当前进度与方向（2026-12-04）"
 kind: status
 status: active
 owner: project
-updated: 2026-12-04
+updated: 2026-12-07
 canonical_for: project-progress
 supersedes: []
 superseded_by: []
@@ -12,6 +12,15 @@ superseded_by: []
 # 当前进度与方向（2026-12-04）
 
 > 玩法规则以 [DECISION_LOG.md](../decisions/DECISION_LOG.md) 为唯一权威；目标领域架构以 [DOMAIN_ARCHITECTURE.md](../canon/DOMAIN_ARCHITECTURE.md) 为准；M0 工程契约及其 2026-11-25 修订见 [M0_CONTRACT_FREEZE.md](../canon/M0_CONTRACT_FREEZE.md)。规则确认、契约冻结、代码实现和验收是不同状态，不得混写。
+
+## M7 正式开局输入确认（2026-12-07）
+
+- 负责人已在 [#263](https://github.com/zhengmin486/anime-production-committee/issues/263#issuecomment-7463334361) 确认当前 Runtime 与 `content/opening/starting_team.json` 对齐后的开局配置，作为 M7 正式模拟输入：期初现金 **10,600,000 元**；固定四人（监督、演出、作画、脚本）；周薪依次 **44,600 / 45,200 / 42,800 / 44,600 元**，合计 **177,200 元/周**。
+- #64 的旧独立审查与 2026-12-04 经济取证中出现的 **786,000 元/周 Runtime**、**880,000 元/周内容卡**均为历史口径，已由本次开局输入裁决取代，不得作为 M7 初始条件。历史逐周证据仍保留为当时样本，不追改其历史记录。
+- 开局现金流样本的首作摘要、成员卡、现金流输入统一按 177,200 元/周；最高开局市场定金仍按 TV-小 170,000,000 × 55‰ = 9,350,000 元核算。M0 §14.19 为当前权威入口。
+- 本次同步不等于长期经济平衡通过；相关工资、现金缓冲及经营参数仍按 [M7_TEMP] 处理，待获准的模拟校准。未启动 520 周正式模拟。
+
+> 下方 2026-12-04 经济审查记录保留为历史快照；其中旧开局工资基线与当前 M7 正式输入不一致的部分，以本节和 M0 §14.19 为准。
 
 ## 首版交付窗口调整（历史决策，2026-11-27）
 
