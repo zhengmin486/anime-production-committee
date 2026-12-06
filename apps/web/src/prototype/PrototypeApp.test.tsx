@@ -630,19 +630,19 @@ describe('v4 四工作区接入', () => {
   })
 
   it('集中文案不夹带实现术语', () => {
-    const banned = /核心|外包|归档|Archive|placeholder|WASM|C\+\+|契约|原子|Mock|\bv4\b|advance_week|投影|产能|pixel|teaser/i
-    /* 「场地与外包商」是方案 §10 冻结的正式视图名，不是实现术语，豁免。 */
-    const allow = /场地与外包商/
+    const banned = /核心|归档|Archive|placeholder|WASM|C\+\+|契约|原子|Mock|\bv4\b|advance_week|投影|pixel|teaser/i
+    /* 「外包」「产能」是动画制作行业用语，保留原词；只拦截开发实现黑话。 */
     for (const file of ['wording.ts', 'labels.ts']) {
       const source = readFileSync(resolve(prototypeDir, '../copy', file), 'utf8')
-      expect((source.match(/'[^']*'/g) ?? []).filter((text) => banned.test(text) && !allow.test(text)), file).toEqual([])
+      expect((source.match(/'[^']*'/g) ?? []).filter((text) => banned.test(text)), file).toEqual([])
     }
   })
 
   it('规则回执只在显示边界翻成社内说法', () => {
     expect(rejectReason('LOAD_FAILED：v4 规则核心加载失败，请确认 WASM 已编译并可访问。')).toBe('工作室没能开起来')
     expect(rejectReason('INVALID_INPUT：只有可外包的 episode 非门槛工作项可以外包')).toBe('这个要求不成立')
-    expect(studioText('核心员工的外包产能与 Archive')).toBe('正式社员的外注档期与 片库')
+    expect(studioText('核心员工的外包产能与 Archive')).toBe('正式社员的外包产能与 片库')
+    expect(studioText('核心团队使用外包产能安排制作')).toBe('正式团队使用外包产能安排制作')
     expect(studioText('teaser 与 pixel')).toBe('先行宣传片 与 像素画面')
   })
 

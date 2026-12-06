@@ -49,7 +49,6 @@ export const studioText = (value: string) => value
   .replace(/规则核心/g, '经营台')
   .replace(/核心员工/g, '正式社员')
   .replace(/核心团队/g, '正式团队')
-  .replace(/核心/g, '主要')
   .replace(/Archive/gi, '片库')
   .replace(/placeholder/gi, '未定')
   .replace(/\bWASM\b|\bC\+\+/gi, '游戏本体')
@@ -61,8 +60,6 @@ export const studioText = (value: string) => value
   .replace(/原子/g, '一次性')
   .replace(/Mock/gi, '演示')
   .replace(/投影/g, '展示')
-  .replace(/外包/g, '外注')
-  .replace(/产能/g, '档期')
   .replace(/advance_week/g, '推进')
   .replace(/JSON/g, '回执')
 
