@@ -82,7 +82,7 @@
     "non_outsourceable_work": 1180,
     "contract_budget": 28000000,
     "deposit_amount": 1400000,
-    "weekly_core_payroll": 880000,
+    "weekly_core_payroll": 177200,
     "payroll_14w": 2480800,
     "estimated_team_capacity_per_week": 92.01,
     "estimated_14w_internal_capacity": 1288.14,
@@ -91,7 +91,7 @@
     "estimated_outsource_cost_at_4600_per_pt": 6494556,
     "total_direct_cost": 14015356,
     "net_cash_after_14w_contract_settlement": 24584644,
-    "tuning_note": "M7_TEMP：开局名册 2026-12-06 起按开局需求定制，周薪走招聘公式（20,000 + 主能力 × 300），合计 177,200 元/周；开局现金 10,600,000 为「付得起最贵企划定金（TV-小 8,500,000）+ 原设计缓冲」倒推值。本节只验证固定 4 人 + 首作 OVA-小 的逐周余额为正，不宣称经济数值已平衡。",
+    "tuning_note": "M7_TEMP：开局名册 2026-12-06 起按开局需求定制，周薪走招聘公式（20,000 + 主能力 × 300），合计 177,200 元/周；开局现金 10,600,000 为「付得起最贵企划定金（TV-小 9,350,000 = 170,000,000 × 55‰）+ 原设计缓冲」倒推值。本节只验证固定 4 人 + 首作 OVA-小 的逐周余额为正，不宣称经济数值已平衡。",
     "cashflow_model_note": "按 v4 Runtime 的真实成本项与扣款时点重算：立项周 contract_received 全额入账；承制模式定金不抵扣不退款；外包为签约周全额预付。每周固定支出 = 周薪 177200 + 运营 200000 + 制作 60000 = 437200。",
     "weekly_cashflow_contract_mode": {
       "min_balance": 9200000,
@@ -316,7 +316,7 @@
       ]
     },
     "runtime_cost_basis": {
-      "note": "成本项与扣款时点取自 v4 Runtime 实现，不是内容侧自拟口径；但**名册不是 Runtime 名册**——下表 operations/production/core_staff_capacity 与 kernel.cpp 逐值一致，而 `cashflow_inputs.weekly_core_payroll = 880,000` 来自本文件四名员工卡，与 M0_CONTRACT_FREEZE:848 冻结的运行时开局四人 786,000 存在分歧，属 #7/#8 开局名册归属，待负责人裁决。其余具体数值仍属 #64 经济参数标定范围，全部按 M7_TEMP 对待。",
+      "note": "成本项与扣款时点取自 v4 Runtime 实现；开局四人周薪按当前正式开局角色卡与 Runtime initialize 的同一套招聘公式计算，合计 177,200 元/周。旧的 880,000 元/周内容候选口径与 786,000 元/周历史 Runtime 口径均已废止；当前权威开局数据见 M0_CONTRACT_FREEZE.md §14.19 与本文件 members/cashflow_inputs。其余具体数值仍属 #64 经济参数标定范围，全部按 M7_TEMP 对待。",
       "operations_per_week": {
         "level_0": 200000,
         "level_1": 350000,
