@@ -63,6 +63,9 @@ async function settleEntry(page) {
     if (await portrait.count() > 0) { await portrait.getByRole('button', { name: '仍要竖屏玩' }).click(); continue }
     const skip = page.getByRole('button', { name: '以后再说', exact: true })
     if (await skip.count() > 0) { await skip.click(); continue }
+    /* 开局教程是真弹层，不关会拦住后面的 HUD 和菜单；契约用例不验收教程流程。 */
+    const skipTutorial = page.getByRole('button', { name: '跳过教程', exact: true })
+    if (await skipTutorial.count() > 0) { await skipTutorial.click(); continue }
     await page.waitForTimeout(100)
   }
 }
@@ -79,12 +82,13 @@ async function openGame(page) {
 }
 
 async function openWorkspace(page, name) {
-  /* 作品不在顶栏：从底部作品条点进去。 */
+  /* 作品不在顶栏：从底部作品条进「本作」，再接制作班底 / 制作 / 本作账目。 */
   if (name === '作品') {
     await page.getByLabel('看在做几部片').getByRole('button').first().click()
-  } else {
-    await page.getByRole('navigation', { name: '切换工作区' }).getByRole('button', { name, exact: true }).click()
+    await page.getByRole('dialog', { name: '本作' }).waitFor()
+    return
   }
+  await page.getByRole('navigation', { name: '切换工作区' }).getByRole('button', { name, exact: true }).click()
   await page.getByRole('dialog', { name }).waitFor()
 }
 
@@ -146,11 +150,15 @@ test('业务按住并接下企划后进入在制，本周推进一周提交核�
     await page.getByRole('button', { name: '锁定企划' }).click()
     await cashButton(page).filter({ hasText: '¥1,250,000' }).waitFor()
     await page.getByRole('button', { name: '开始制作' }).click()
+    /* #282：接片先定监督，确认后核心才立项并结算。 */
+    const pick = page.getByRole('dialog', { name: '接企划' })
+    await pick.waitFor()
+    await pick.getByRole('button', { name: '接下并开工' }).click()
     await cashButton(page).filter({ hasText: '¥171,250,000' }).waitFor()
     await closeDetail(page)
 
     await openWorkspace(page, '作品')
-    await page.getByRole('dialog', { name: '作品' }).getByRole('region', { name: '星海邮差 本作档案' }).waitFor()
+    await page.getByRole('dialog', { name: '本作' }).getByRole('region', { name: '星海邮差' }).waitFor()
     await closeDetail(page)
 
     await openWorkspace(page, '本周')
