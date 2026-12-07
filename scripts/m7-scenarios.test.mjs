@@ -327,3 +327,15 @@ test('M7 周策略自守卫：planWeek 单独调用也不会把范围外命令�
   assert.ok(!reached.some((name) => !variantCommands(variant).includes(name)), JSON.stringify(reached))
   assert.ok(planned.state)
 })
+
+
+test('M7 交付指标：按 Runtime Archive 的 DELIVERED/ABORTED 状态区分交付与中止', () => {
+  const metric = (id) => M7_METRICS.find((entry) => entry.id === id).read
+  const ctx = { state: { archive: { works: [
+    { status: 'DELIVERED', quality_score: 72 },
+    { status: 'DELIVERED', quality_score: 43 },
+    { status: 'ABORTED', quality_score: 12 }
+  ] } } }
+  assert.equal(metric('delivered_projects')(ctx), 2)
+  assert.equal(metric('low_quality_deliveries')(ctx), 1)
+})
