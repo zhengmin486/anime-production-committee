@@ -44,7 +44,7 @@ describe('外包周反馈', () => {
     expect(receipt.outsourcingLines).toEqual([])
   })
 
-  it('周结果同时给出结构化形态，供合同列表挂回外注件（#170 收尾）', () => {
+  it('周结果同时给出结构化形态，供合同列表挂回外包件（#170 收尾）', () => {
     const receipt = adaptReceipt(state, {
       ...report,
       outsourcing: [

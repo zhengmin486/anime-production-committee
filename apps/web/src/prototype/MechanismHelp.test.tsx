@@ -19,6 +19,6 @@ describe('规则速查', () => {
   it('五个主题覆盖审查点名的机制，题目不重复', () => {
     const titles = shell.help.items.map((item) => item.title)
     expect(new Set(titles).size).toBe(titles.length)
-    expect(titles).toEqual(['监督', '工作项流转', '制作方针', '外注', '财务'])
+    expect(titles).toEqual(['监督', '工作项流转', '制作方针', '外包', '财务'])
   })
 })

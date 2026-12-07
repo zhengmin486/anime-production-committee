@@ -212,7 +212,7 @@ describe('v4Adapter 核心事实映射', () => {
       options: [{ id: 'accept', label: '外包', kind: 'accept', risk_hint: '', cost: 0, effects: [], vendor_request: { item_id: item!.id, supplier_id: supplier.id, work_total: 1 } }],
       timeout_option_id: '', escalated: false, escalation: null,
     })
-    expect(adaptV4State(response.state).pendingEvents[0].options[0].gain).toContain('临时外注抢 1 点活')
+    expect(adaptV4State(response.state).pendingEvents[0].options[0].gain).toContain('临时外包抢 1 点活')
   })
 
   it('招聘、签约与解雇走真实核心命令', () => {

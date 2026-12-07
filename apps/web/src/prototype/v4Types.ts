@@ -349,7 +349,7 @@ export interface V4WeekReport {
   funds: { delta: number; balance: number; costs?: { salary: number; operations: number; production: number; temporary?: number; overtime?: number; polish?: number } }
   works: { work_id: string; total_points: number; quality: { mean: number }; items: { item_id: string; points: number; quality_gain: number }[] }[]
   staff: { staff_id: string; produced: number; fatigue: number; morale: number }[]
-  /* 外注交付结果与自动签约计划（#170）：只做回执说明，不参与任何结算判断。 */
+  /* 外包交付结果与自动签约计划（#170）：只做回执说明，不参与任何结算判断。 */
   outsourcing?: { id: string; result?: string; points?: number }[]
   outsourcing_plan?: { work_id: string; item_id: string; strategy: string; supplier_id: string; work_total: number; weekly_cap: number; fee_total: number }[]
   settlements: Record<string, unknown>[]

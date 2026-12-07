@@ -382,9 +382,9 @@ export interface WeeklyReceipt {
   event: EventCard | null
   eventOutcomes?: string[]
   settlements?: string[]
-  /* 外注交付结果与自动签约（#170）：只解释这一周外面那几家干了什么。 */
+  /* 外包交付结果与自动签约（#170）：只解释这一周外面那几家干了什么。 */
   outsourcingLines?: string[]
-  /* 同一批结果的结构化形态（#170 收尾）：供合同列表把「本周交付/延误」挂回对应外注件。 */
+  /* 同一批结果的结构化形态（#170 收尾）：供合同列表把「本周交付/延误」挂回对应外包件。 */
   outsourcingResults?: { id: string; result: 'delivered' | 'delay' | 'rework'; points: number }[]
 }
 
