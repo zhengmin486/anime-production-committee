@@ -24,7 +24,7 @@ export const FULFILLMENT_PERMILLE = Object.freeze({
 
 export const NEGATIVE_BASE = Object.freeze({ light: 1500, heavy: 12000, top: 35000 })
 export const MODERATE_PENALTY_PERMILLE = 500
-export const SLIGHT_DELAY_MAX_WEEKS = 4
+export const SLIGHT_DELAY_MAX_WEEKS = 2
 
 // DEC-REP-001 四段式阶段倍率，按变更前声望档位判定。
 // 早期 T0–T2 <600、中期 T3–T4 600–9,999、成熟期 T5 10,000–59,999、巨头期 T6–T7 ≥60,000。
