@@ -17,7 +17,7 @@ export function TutorialCoach({ step, index, total, targets, primary, onNext, on
   onSkip: () => void
   onDismiss: () => void
   /* #263 轻松开始：给一条可直接采用的推荐安排；玩家点「采用」才真正调用核心命令。 */
-  suggestion?: { lead: string; detail: string; onAccept: () => void } | null
+  suggestion?: { lead: string; detail: string; applyLabel?: string; onAccept: () => void } | null
 }) {
   const selectorKey = targets.join('|')
   const [rect, setRect] = useState<Rect | null>(null)
@@ -79,7 +79,7 @@ export function TutorialCoach({ step, index, total, targets, primary, onNext, on
         <p className="tutorial-recommend-note">{suggestion.detail}</p>
       </div>}
       <div className="tutorial-actions">
-        {suggestion && <button className="button" onClick={suggestion.onAccept}>{shell.tutorial.recommendApply}</button>}
+        {suggestion && <button className="button" onClick={suggestion.onAccept}>{suggestion.applyLabel ?? shell.tutorial.recommendApply}</button>}
         {canSkip && <button className="text-button" onClick={onSkip}>{shell.tutorial.skip}</button>}
         {primary === 'next' && <button className="button primary" onClick={onNext}>{step === 'project' ? shell.tutorial.startAnyway : shell.tutorial.next}</button>}
         {primary === 'acknowledge' && <button className="button primary" onClick={onNext}>{ui.closeTip}</button>}
