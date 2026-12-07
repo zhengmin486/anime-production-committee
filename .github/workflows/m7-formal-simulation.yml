@@ -1,0 +1,70 @@
+name: M7 formal 520-week simulation
+
+on:
+  push:
+    branches:
+      - "fix/m7-formal-runner-matrix"
+    paths:
+      - "scripts/m7-full-run.mjs"
+      - "scripts/lib/m7-scenarios.mjs"
+      - "scripts/lib/reputation-oracle.mjs"
+      - "scripts/build-v4.mjs"
+      - "packages/game-core/**"
+      - "content/**"
+      - ".github/workflows/m7-formal-simulation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  m7-formal-simulation:
+    name: Scenario ${{ matrix.scenario_index }} / 12
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        scenario_index: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    env:
+      APC_M7_FULL_RUN: "1"
+      M7_SCENARIO_INDEX: ${{ matrix.scenario_index }}
+      M7_RUN_LABEL: ${{ github.run_id }}-${{ github.run_attempt }}
+      M7_OUTPUT_DIR: artifacts/m7/${{ github.run_id }}-${{ github.run_attempt }}/scenario-${{ matrix.scenario_index }}
+      GITHUB_SHA: ${{ github.sha }}
+    steps:
+      - name: Check out exact source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Emscripten SDK
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+          "$HOME/emsdk/emsdk" install latest
+          "$HOME/emsdk/emsdk" activate latest
+          source "$HOME/emsdk/emsdk_env.sh"
+          echo "$PATH" >> "$GITHUB_PATH"
+          em++ --version
+
+      - name: Build the exact V4 WASM runtime
+        run: npm run build:v4
+
+      - name: Run this registered M7 scenario for 520 weeks
+        run: node scripts/m7-full-run.mjs
+
+      - name: Upload this scenario's raw results and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m7-formal-results-${{ github.run_id }}-${{ github.run_attempt }}-scenario-${{ matrix.scenario_index }}
+          path: artifacts/m7/${{ github.run_id }}-${{ github.run_attempt }}/scenario-${{ matrix.scenario_index }}/
+          if-no-files-found: error
+          retention-days: 90
