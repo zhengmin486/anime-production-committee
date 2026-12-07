@@ -3,13 +3,15 @@ title: "数值标定议题 #54–#65 的 M7 前置体系核对（2026-12-04）"
 kind: evidence
 status: snapshot
 owner: project
-updated: 2026-12-04
+updated: 2026-12-07
 canonical_for: numerical-calibration-pre-m7-audit-2026-12-04
 supersedes: []
 superseded_by: []
 ---
 
 # 数值标定议题 #54–#65 的 M7 前置体系核对（2026-12-04）
+
+> **口径更新（2026-12-07，#263 裁决）：** 本文使用的四人周薪 786,000 已被 2026-12-07 #263 裁决取代。M7 正式输入为开局现金 10,600,000、四人周薪合计 177,200/周（监督 / 作画 / 演出 / 脚本），以 `M0_CONTRACT_FREEZE` §14.19 与 `content/opening/starting_team.json` 为准；本文按旧工资体系推导的现金流、产能与工期结论只作历史证据，不再作为验收基线。
 
 > 本文只登记**逐参数核对结果与体系缺口**，不构成 M7 平衡验收，也不产生任何调参结论。
 > 依 [M7 停止线](M7_SCENARIO_INPUT_PREP_2026-12-03.md)：不启动 520 周模拟、不据模拟结果改数。

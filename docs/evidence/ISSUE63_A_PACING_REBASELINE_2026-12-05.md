@@ -3,13 +3,15 @@ title: "议题 #63 A 裁决：疲劳节奏下的工期基线重算证据（2026-
 kind: evidence
 status: snapshot
 owner: project
-updated: 2026-12-05
+updated: 2026-12-07
 canonical_for: issue63-a-pacing-rebaseline-2026-12-05
 supersedes: []
 superseded_by: []
 ---
 
 # #63 A 裁决：疲劳节奏下的工期基线重算证据（2026-12-05）
+
+> **口径更新（2026-12-07，#263 裁决）：** 本文使用的开局现金 14,000,000 已被 2026-12-07 #263 裁决取代。M7 正式输入为开局现金 10,600,000、四人周薪合计 177,200/周（监督 / 作画 / 演出 / 脚本），以 `M0_CONTRACT_FREEZE` §14.19 与 `content/opening/starting_team.json` 为准；本文按旧工资体系推导的现金流、产能与工期结论只作历史证据，不再作为验收基线。
 
 基线：`main@878358f`（含 PR #269 老搭档默契逐对判定）。依据 2026-12-04 zm 裁决（[#63 评论](https://github.com/zhengmin486/anime-production-committee/issues/63#issuecomment-7434615709)）：采纳方案 A，保留疲劳规则、接受产能影响、重核 TV 工期基准，并保留扩编对照。
 

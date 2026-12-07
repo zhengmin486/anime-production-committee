@@ -3,13 +3,15 @@ title: "#51 Finance 工程契约审计与验收回读（2026-12-04）"
 kind: review
 status: reviewed
 owner: project
-updated: 2026-12-04
+updated: 2026-12-07
 canonical_for: null
 supersedes: []
 superseded_by: []
 ---
 
 # #51 Finance 工程契约审计与验收回读（2026-12-04）
+
+> **口径更新（2026-12-07，#263 裁决）：** 本文使用的开局现金 14,000,000 已被 2026-12-07 #263 裁决取代。M7 正式输入为开局现金 10,600,000、四人周薪合计 177,200/周（监督 / 作画 / 演出 / 脚本），以 `M0_CONTRACT_FREEZE` §14.19 与 `content/opening/starting_team.json` 为准；本文按旧工资体系推导的现金流、产能与工期结论只作历史证据，不再作为验收基线。
 
 > 对应议题：[#51 [工程契约][Finance] 统一收入、支出、应收款与现金流水模型](https://github.com/zhengmin486/anime-production-committee/issues/51)。
 > 基线：`main`（`abf8c6c`），工作分支 `feat/issue51-finance-20261204`。
