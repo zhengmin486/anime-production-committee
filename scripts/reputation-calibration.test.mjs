@@ -252,7 +252,7 @@ function committeeWorkWithExtension({ complete = true } = {}) {
     state, offer_id: 'offer_01', mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_stream', 'partner_pub']
   }).state
-  state = assign(state, 'staff_dir')
+  if (complete) state = assign(state, 'staff_dir')
   const originalDeadline = state.works[0].deadline_week
   state = ok('request_extension', { state, work_id: 'work_01' }).state
   assert.equal(state.works[0].deadline_week, originalDeadline + 4)
