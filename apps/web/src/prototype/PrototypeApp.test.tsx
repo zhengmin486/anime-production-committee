@@ -14,6 +14,9 @@ import { loadGameV4 } from '../services/gameV4'
 import { money, rejectReason, studioText } from '../copy'
 import type { V4GameState, V4WeekReport } from './v4Types'
 
+/* 开发者黑话与实现细节；行业术语不在此列（2026-12-06 #263 裁决）。 */
+const IMPLEMENTATION_TERMS = /核心|归档|Archive|placeholder|WASM|C\+\+|契约|原子|Mock|\bv4\b|advance_week|投影|pixel|teaser/i
+
 vi.mock('../services/gameV4', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/gameV4')>()
   const require = createRequire(import.meta.url)
@@ -373,7 +376,7 @@ describe('v4 四工作区接入', () => {
     await startFirstProject(user)
     const drawer = await openWorkspace(user, '作品', '制作班底')
     /* 首作的活都要等前面几步到交付门槛，核心会回 DEPENDENCY_UNMET；界面提前说清，不列假候选。 */
-    expect(within(drawer).getByRole('button', { name: '下外注单' })).toBeDisabled()
+    expect(within(drawer).getByRole('button', { name: '下外包单' })).toBeDisabled()
     expect(within(drawer).getByText(/等上游到交付门槛才接得出去/)).toBeVisible()
   })
 
@@ -381,7 +384,7 @@ describe('v4 四工作区接入', () => {
     const user = userEvent.setup()
     await renderApp()
     await startFirstProject(user)
-    /* 全员派进这部片，推到第 12 周才有第一件过线、能整件外注的活；
+    /* 全员派进这部片，推到第 12 周才有第一件过线、能整件外包的活；
        进度由核心产能决定，测试不预设更早。 */
     await assignEveryone(user)
     await advanceWeeks(user, 12)
@@ -391,7 +394,7 @@ describe('v4 四工作区接入', () => {
     expect(supplierId).toBeTruthy()
     await user.selectOptions(supplierSelect, supplierId!)
     const beforeCash = screen.getByRole('button', { name: '看公司现金' }).textContent
-    await user.click(within(drawer).getByRole('button', { name: '下外注单' }))
+    await user.click(within(drawer).getByRole('button', { name: '下外包单' }))
     await waitFor(() => expect(within(drawer).getAllByRole('row').some((row) => row.textContent?.includes(supplierSelect.selectedOptions[0].textContent?.split(' · ')[0]))).toBe(true))
     expect(screen.getByRole('button', { name: '看公司现金' })).not.toHaveTextContent(beforeCash!)
   }, 40_000)
@@ -489,7 +492,7 @@ describe('v4 四工作区接入', () => {
     expect(within(group).getByText('泽野鸿志')).toBeVisible()
     /* 0 级编制 4 人、开局已有 4 名核心：核心会回 CAPACITY_EXCEEDED，界面提前禁用。 */
     expect(within(group).getAllByRole('button', { name: '签约' })[0]).toBeDisabled()
-    expect(within(drawer).getByText('正式社员编制已满，扩建场地后才能继续签约')).toBeVisible()
+    expect(within(drawer).getByText('正式员工编制已满，扩建场地后才能继续签约')).toBeVisible()
   })
 
   it('整话打包在没人能整包接下时写明原因并禁用', async () => {
@@ -498,7 +501,7 @@ describe('v4 四工作区接入', () => {
     await startFirstProject(user)
     const drawer = await openWorkspace(user, '作品', '制作班底')
     expect(within(drawer).getByRole('button', { name: '整话打包' })).toBeDisabled()
-    expect(within(drawer).getByText('现在没有能整包接下的外注商')).toBeVisible()
+    expect(within(drawer).getByText('现在没有能整包接下的外包商')).toBeVisible()
   })
 
   it('场地等级读核心的编制表，首作交付前不能付费扩建', async () => {
@@ -630,18 +633,27 @@ describe('v4 四工作区接入', () => {
   })
 
   it('集中文案不夹带实现术语', () => {
-    const banned = /核心|归档|Archive|placeholder|WASM|C\+\+|契约|原子|Mock|\bv4\b|advance_week|投影|pixel|teaser/i
-    /* 「外包」「产能」是动画制作行业用语，保留原词；只拦截开发实现黑话。 */
+    /* 只拦开发者黑话与实现细节；行业词（见下一条）不在此列。 */
     for (const file of ['wording.ts', 'labels.ts']) {
       const source = readFileSync(resolve(prototypeDir, '../copy', file), 'utf8')
-      expect((source.match(/'[^']*'/g) ?? []).filter((text) => banned.test(text)), file).toEqual([])
+      expect((source.match(/'[^']*'/g) ?? []).filter((text) => IMPLEMENTATION_TERMS.test(text)), file).toEqual([])
     }
+  })
+
+  it('行业术语原样保留，不替换成自造说法', () => {
+    /* 2026-12-06 裁决（#263 评论 7462534673）：屏蔽开发者黑话，不屏蔽行业语言。 */
+    const industryWords = ['外包', '产能', '监督', '原画', '演出', '摄影', '制作周期', '工作量', '交付', '委员会', '档期']
+    for (const word of industryWords) {
+      expect([word, studioText(word)]).toEqual([word, word])
+      expect([word, IMPLEMENTATION_TERMS.test(word)]).toEqual([word, false])
+    }
+    expect(studioText('核心员工负责外包排期')).toBe('正式员工负责外包排期')
   })
 
   it('规则回执只在显示边界翻成社内说法', () => {
     expect(rejectReason('LOAD_FAILED：v4 规则核心加载失败，请确认 WASM 已编译并可访问。')).toBe('工作室没能开起来')
     expect(rejectReason('INVALID_INPUT：只有可外包的 episode 非门槛工作项可以外包')).toBe('这个要求不成立')
-    expect(studioText('核心员工的外包产能与 Archive')).toBe('正式社员的外包产能与 片库')
+    expect(studioText('核心员工的外包产能与 Archive')).toBe('正式员工的外包产能与 片库')
     expect(studioText('核心团队使用外包产能安排制作')).toBe('正式团队使用外包产能安排制作')
     expect(studioText('teaser 与 pixel')).toBe('先行宣传片 与 像素画面')
   })

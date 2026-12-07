@@ -18,7 +18,7 @@ export const roleNames: LabelMap = {
   postproduction: '摄影',
 }
 
-export const employmentNames: LabelMap = { core: '正式社员', temporary: '临时帮手' }
+export const employmentNames: LabelMap = { core: '正式员工', temporary: '临时帮手' }
 
 // DEC-STAFF-010：玩家可见文案只描述体感，不夹带系数与实现术语。
 export const talentNames: LabelMap = {
@@ -138,9 +138,9 @@ export const releaseStatusNames: LabelMap = {
 }
 
 export const outsourceTaskStatusNames: LabelMap = {
-  active: '外注在制',
-  delivered: '外注已交',
-  at_risk: '外注排期吃紧',
+  active: '外包在制',
+  delivered: '外包已交',
+  at_risk: '外包排期吃紧',
 }
 
 /* 企划、发行与商务 */
@@ -194,7 +194,7 @@ export const styleNames: LabelMap = {
 }
 
 export const eventNames: LabelMap = {
-  supplier_dunning: '外注催款',
+  supplier_dunning: '外包催款',
 }
 
 export const heatNames: LabelMap = { cold: '没人聊', warm: '不温不火', hot: '正是热门' }
@@ -207,12 +207,12 @@ export const effortNames: LabelMap = { conservative: '留余量', standard: '正
 export const priorityNames: LabelMap = { quality: '保质量', progress: '抢工期', schedule: '抢工期', cost: '省开销' }
 
 export const outsourcePolicyNames: LabelMap = {
-  off: '不指望外注',
-  none: '不指望外注',
-  gap: '缺人手才外注',
-  gap_fill: '缺人手才外注',
-  active: '能外注就外注',
-  aggressive: '能外注就外注',
+  off: '不指望外包',
+  none: '不指望外包',
+  gap: '缺人手才外包',
+  gap_fill: '缺人手才外包',
+  active: '能外包就外包',
+  aggressive: '能外包就外包',
 }
 
 export const rushNames: LabelMap = { off: '不排加班', conditional: '赶工时排加班' }
@@ -228,7 +228,7 @@ export const ledgerNames: LabelMap = {
   operations: '日常开销',
   production: '制作开销',
   temporary: '临时人手',
-  outsourcing: '外注费',
+  outsourcing: '外包费',
   overtime: '加班费',
   polish: '打磨投入',
   event: '现场支出',
@@ -249,7 +249,7 @@ export const cashCategoryNames: LabelMap = {
   operations: '日常开销',
   production: '制作开销',
   temporary: '临时人手',
-  outsourcing: '外注费',
+  outsourcing: '外包费',
   events: '现场支出',
   extension: '延期追加',
   penalty: '违约扣款',
@@ -297,7 +297,7 @@ export const deliveryOutcomeNames: LabelMap = {
 
 export const decisionKindNames: LabelMap = {
   reassign: '要调人',
-  new_outsource: '要新增外注',
+  new_outsource: '要新增外包',
   new_commitment: '要新花钱',
   delivery: '要交片',
   other: '别的事要定',

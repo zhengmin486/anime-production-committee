@@ -201,7 +201,7 @@ function adaptReceipt(state: V4GameState, report?: V4WeekReport): WeeklyReceipt 
   }
 }
 
-/* 外注交付与自动签约：合同可能在周中就被清掉，所以名字都从存档里按 id 找，找不到就照实写 id。 */
+/* 外包交付与自动签约：合同可能在周中就被清掉，所以名字都从存档里按 id 找，找不到就照实写 id。 */
 function outsourcingLines(state: V4GameState, report: V4WeekReport | undefined): string[] {
   if (!report) return []
   const supplierName = (id: string) => state.suppliers.find((supplier) => supplier.id === id)?.name ?? id
@@ -224,7 +224,7 @@ function outsourcingLines(state: V4GameState, report: V4WeekReport | undefined):
   ]
 }
 
-/* 同一批周结果的结构化形态（#170）：让合同列表能把「本周交付/延误」挂回对应外注件。 */
+/* 同一批周结果的结构化形态（#170）：让合同列表能把「本周交付/延误」挂回对应外包件。 */
 function outsourcingResults(report: V4WeekReport | undefined): NonNullable<WeeklyReceipt['outsourcingResults']> {
   return (report?.outsourcing ?? []).map((entry) => ({
     id: entry.id,

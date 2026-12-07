@@ -21,7 +21,7 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
   onEpisodeChange: (index: number) => void
 }) {
   const { company, staff, allocations, suppliers, outsourcing, ledger, receipts } = data
-  /* 外包周结果回到合同行（#170 收尾）：进度列不再只有累计数，本周交付/延误直接标在对应外注件上。 */
+  /* 外包周结果回到合同行（#170 收尾）：进度列不再只有累计数，本周交付/延误直接标在对应外包件上。 */
   const weekResults = new Map((receipts.at(-1)?.outsourcingResults ?? []).map((entry) => [entry.id, entry]))
   const [expandedItems, setExpandedItems] = useState<string[]>([])
   const [confirmAbort, setConfirmAbort] = useState(false)
@@ -62,7 +62,7 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
   const outsourceSuppliers = state.suppliers.filter((supplier) => supplier.unlocked_week <= company.week
     && supplier.specialties.includes(outsourceItem?.ability ?? 'planning') && supplierRoom(supplier.id) > 0)
   const outsourceSupplier = outsourceSuppliers.find((supplier) => supplier.id === outsourceSupplierId) ?? outsourceSuppliers[0]
-  /* 剩余工作量要扣掉已经在跑的外注合同，否则会重复承诺同一段活。 */
+  /* 剩余工作量要扣掉已经在跑的外包合同，否则会重复承诺同一段活。 */
   /* 有可外包的活、但都卡在上游：这是开局最常见的情况，别笼统说成「没有活」。 */
   const waitingOnUpstream = outsourceItems.length === 0
     && coreItems.some((item) => item.outsourceable && !item.is_gate && item.work_done < item.work_total)

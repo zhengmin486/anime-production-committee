@@ -5,7 +5,7 @@ import type { V4GameState } from './v4Types'
 import type { WorkSection } from './WorkHome'
 
 /* 骨架桥接：子页面先复用 WorkDetail 的分页渲染，后续逐页替换为独立页面。
-   crew → resources（人员/临时工/外注原型）、production → episodes、account → account。 */
+   crew → resources（人员/临时工/外包原型）、production → episodes、account → account。 */
 const focusOf: Record<WorkSection, WorkFocus> = {
   crew: 'resources',
   production: 'episodes',

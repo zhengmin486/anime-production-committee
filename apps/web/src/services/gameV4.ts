@@ -165,7 +165,7 @@ export function setWorkPlanV4(state: V4GameState, workId: string, plan: Record<s
   return stateResponse('set_work_plan', { state, work_id: workId, plan })
 }
 
-/* 整话打包：把这一话剩下的活一次交给同一家外注商（DEC-Q10-001）。 */
+/* 整话打包：把这一话剩下的活一次交给同一家外包商（DEC-Q10-001）。 */
 export async function packageEpisodeV4(state: V4GameState, workId: string, episodeId: string, supplierId: string): Promise<V4StateResponse & { contracts: unknown[]; fee_total: number; item_count: number; message?: string }> {
   const result = await stateResponse('package_episode', {
     state, work_id: workId, episode_id: episodeId, supplier_id: supplierId,
