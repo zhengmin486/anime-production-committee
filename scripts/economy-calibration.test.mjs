@@ -103,13 +103,16 @@ test('#64 开局名册：Runtime initialize 与正式开局内容资产是同一
   assert.equal(snapshot.facility, doc.initial_company_state.facility_level)
   assert.equal(snapshot.staff.length, doc.members.length, '开局名册人数必须与内容卡一致')
 
-  const cards = new Map(doc.members.map((member) => [member.staff_id, member]))
+  /* Runtime 沿用槽位 id（staff_dir / staff_ka / staff_anim / staff_post），内容卡用人物 id
+     （staff_lu_zhiyuan 等），两套 id 本就不同源；按职业对照，并要求职业在名册内唯一。 */
+  const roles = doc.members.map((member) => member.role)
+  assert.equal(new Set(roles).size, roles.length, '内容卡职业必须唯一，否则无法按职业对照')
+  const cards = new Map(doc.members.map((member) => [member.role, member]))
   for (const member of snapshot.staff) {
-    const card = cards.get(member.id)
-    assert.ok(card, `内容卡缺少 ${member.id}：Runtime 与内容资产不是同一份名册`)
+    const card = cards.get(member.role)
+    assert.ok(card, `内容卡缺少职业 ${member.role}：Runtime 与内容资产不是同一份名册`)
     assert.equal(member.employment, 'core')
     assert.equal(member.name, card.name)
-    assert.equal(member.role, card.role)
     assert.equal(member.salary, card.weekly_salary_m7_temp)
   }
   assert.equal(snapshot.staff.filter((member) => member.role === '监督').length, 1,
