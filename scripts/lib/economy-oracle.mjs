@@ -4,14 +4,14 @@
 // #64 此前没有经济侧 oracle：`report.funds.costs` 的口径、阶段 2 刚性预检的合计公式、
 // 以及 M0 冻结的开局工资表，全部只有 C++ 一份实现，跨运行时一致性无法机器复核。
 //
-// 逐位镜像出处（main@3c8b627）：
-//   runtime.cpp:5407-5415  开局名册四人社薪与 14,000,000 开局现金
+// 逐位镜像出处（当前主线开局输入）：
+//   runtime.cpp initialize_game / 开局名册初始化：10,600,000 期初现金，四人周薪按招聘公式生成
 //   runtime.cpp:6465-6538  阶段 2 刚性支出原子预检（salary/temporary/operations/production/overtime/polish）
 //   runtime.cpp:6540-6577  阶段 3 唯一账本 spend() 与流水 id
 //   runtime.cpp:73/79      kOvertimeCostPermille / kPolishCostPermille
 //   runtime.cpp:840-841    kSalaryBase / kSalaryPerPrimary
 //   kernel.cpp:1099-1119   运营维护、核心编制、扩建费、周制作费三张表
-//   M0_CONTRACT_FREEZE.md:848  开局现金与四人周薪的冻结口径
+//   M0_CONTRACT_FREEZE.md §14.19：M7 正式开局现金、固定四人名册与周薪口径
 // 改口径先改本模块与 M0 / DATA_DICTIONARY，再改实现；任一处漂移由
 // scripts/economy-calibration.test.mjs 直接失败。
 
