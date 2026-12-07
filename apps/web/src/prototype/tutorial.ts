@@ -8,8 +8,7 @@ export type TutorialStepKey = typeof TUTORIAL_STEPS[number]
 
 export type TutorialStatus = 'running' | 'guided' | 'done' | 'skipped'
 
-/* #263 审查第 1 项：同一套引导支持两种投入程度。
-   light = 轻松开始（默认）：箭头逐步指路 + 推荐安排；free = 自主经营：不自动弹引导，可随时切回。 */
+/* #263 审查第 1 项：同一套引导支持两种投入程度——light 为默认的逐步指路与推荐，free 为自主经营、不自动弹且可随时切回。 */
 export type TutorialDepth = 'light' | 'free'
 
 export interface TutorialProgress {
