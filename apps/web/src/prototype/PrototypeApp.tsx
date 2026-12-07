@@ -15,7 +15,7 @@ import { DeltaFloat, WeekShowSkipLayer, WeekSlate } from './WeekShow'
 import { StaffRestPreview } from './StaffRestPreview'
 import { WeekSpendPreview } from './WeekSpendPreview'
 import { playCash, playSlate, readSoundEnabled, soundVolume, writeSoundEnabled } from './sound'
-import { abilityNames, amount, fmt, panels, rejectReason, scenes, shell, ui } from '../copy'
+import { abilityNames, amount, fmt, panels, priorityNames, rejectReason, scenes, shell, ui } from '../copy'
 import type { EventCard, StartOptions } from './model'
 import { Ticker } from './bits'
 import { PixelIcon } from './PixelIcons'
@@ -35,7 +35,7 @@ import { AssistantPage } from './AssistantPage'
 import { readStudioName, writeStudioName } from './studioName'
 import { shouldAutoShow } from './guideSeen'
 import { useV4Game } from './useV4Game'
-import { advanceWeekV4, appointSupervisorV4, assignStaffV4, resolveEventV4, startWorkV4, viewEventV4, workActionV4 } from '../services/gameV4'
+import { advanceWeekV4, appointSupervisorV4, assignStaffV4, previewNextWeekV4, resolveEventV4, setWorkPlanV4, startWorkV4, viewEventV4, workActionV4 } from '../services/gameV4'
 import { supervisorCandidates } from './supervisorEligibility'
 import { StartWithSupervisor } from './StartWithSupervisor'
 import { EventDialog } from './EventDialog'
@@ -43,6 +43,8 @@ import { TutorialCoach } from './TutorialCoach'
 import { useTutorial } from './useTutorial'
 import { recommendAssignment } from './assignmentRecommendation'
 import { recommendOffer } from './offerRecommendation'
+import { candidateFoci, choosePlan, metricsOf, withFocus } from './planRecommendation'
+import type { PlanFocus, PlanMetrics, PlanSuggestion } from './planRecommendation'
 import { TUTORIAL_STEPS } from './tutorial'
 import { isDeliverable } from './workDelivery'
 import './prototype.css'
@@ -227,9 +229,52 @@ export default function PrototypeApp() {
   }
   const openWeek = (focus: WeekFocus = 'receipt') => openWorkspace('week', focus)
 
+  // #263 推荐制作方针：克隆状态改 focus，让核心把每种候选的下周预演算一遍。
+  // 只读、不改状态；只有严格占优才给建议，预览算不出来就不给。
+  const [planSuggestion, setPlanSuggestion] = useState<PlanSuggestion | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    setPlanSuggestion(null)
+    const workId = tutorial.progress?.workId
+    if (!state || tutorial.step !== 'week' || !workId) return
+    const work = state.works.find((entry) => entry.id === workId && entry.status === 'producing')
+    if (!work) return
+    void (async () => {
+      try {
+        const baseline = await previewNextWeekV4(state)
+        if (cancelled) return
+        const before = metricsOf(baseline, workId)
+        if (!before) return
+        const candidates: Array<{ focus: PlanFocus; metrics: PlanMetrics }> = []
+        for (const focus of candidateFoci(work.plan.focus)) {
+          const next = await previewNextWeekV4(withFocus(state, workId, focus))
+          if (cancelled) return
+          const metrics = metricsOf(next, workId)
+          if (metrics) candidates.push({ focus, metrics })
+        }
+        if (!cancelled) setPlanSuggestion(choosePlan(workId, before, candidates))
+      } catch {
+        /* 预览算不出来就不推荐，绝不拿界面里的估算当结论。 */
+      }
+    })()
+    return () => { cancelled = true }
+  }, [state, tutorial.step, tutorial.progress?.workId])
+
   /* #263：轻松开始给一条可直接采用的推荐；只读核心状态，玩家确认后才调对应命令。 */
   const openingSuggestion = useMemo(() => {
     if (!state) return null
+    if (tutorial.step === 'week' && planSuggestion) {
+      const { focus, before, after, workId } = planSuggestion
+      return {
+        lead: fmt(shell.tutorial.recommendPlanLead, { focus: priorityNames[focus] ?? focus }),
+        detail: fmt(shell.tutorial.recommendPlanNote, {
+          before: before.points, after: after.points,
+          gapBefore: before.gap, gapAfter: after.gap,
+        }),
+        applyLabel: shell.tutorial.recommendPlanApply,
+        onAccept: () => { void execute(() => setWorkPlanV4(state, workId, { focus })) },
+      }
+    }
     if (tutorial.step === 'project' && tutorial.progress?.workId) {
       const workId: string = tutorial.progress.workId
       const [pick] = recommendAssignment(state, workId)
@@ -250,7 +295,7 @@ export default function PrototypeApp() {
       }
     }
     return null
-  }, [tutorial.step, tutorial.progress?.workId, state, execute, selectedOfferId])
+  }, [tutorial.step, tutorial.progress?.workId, state, execute, selectedOfferId, planSuggestion])
   const openBusiness = (nextView: View = 'market', offerId?: string) => {
     if (offerId) setSelectedOfferId(offerId)
     openWorkspace('business', nextView)

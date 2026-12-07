@@ -643,3 +643,11 @@ superseded_by: []
 - 对照按**职业**匹配：Runtime 沿用槽位 id（`staff_dir` / `staff_ka` / `staff_anim` / `staff_post`），内容卡用人物 id（`staff_lu_zhiyuan` 等），两套 id 本就不同源；用例同时要求内容卡职业唯一。
 - `m7-scenarios.test.mjs` 的预演断言不再手写 10600000，改读内容卡的 `initial_company_state.opening_funds`。
 - 发现并记录：`scripts/m7-scenarios.test.mjs` 不在任何工作流触发路径、也没有 npm script 指向它，写在该文件里的用例不会在 CI 执行；对照用例因此放在已门禁的 `economy-calibration`。是否给 M7 预演单独加门禁待定。
+
+## Issue #263 推荐制作方针（2026-12-07，审查第 3 项收口）
+
+- **不需新增核心命令**：`preview_next_week` 按传入的完整 `state` 计算，而方针本来就存在 `state.works[].plan`；前端已有只读 `previewNextWeekV4(state)`。于是克隆状态、只改候选方针、让核心逐份预演即可对照，全程不改状态、不动命令签名与回执，属 B 级模块实现，不改变 C 级契约，无需另走裁决。
+- 新增 `planRecommendation.ts`：候选只枚举「优先方向」的合法值并排除当前值；四项指标（推进点数、外包缺口、疲劳上界、现金缺口）全部取自核心预演回执，界面不自己估。只有**严格占优**才给建议：四项都不差且至少一项变好；同分按固定顺序挑，保证可复现。
+- 教程「推进本周」步显示推荐方针与前后预计点数；点采用走现有 `set_work_plan`，不新增批量命令。`TutorialCoach` 的建议项支持自定义采用按钮文案。
+- 测试：`planRecommendation.test.ts` 6 条（严格占优各边界、指标只取回执、打磨行不计推进、挑优、候选枚举、克隆不改原状态）。
+- 未做：跨多项工作的组合方针对照（候选空间随项目数指数增长，且「严格占优」对多目标的定义需另行裁决）；强度 / 加班 / 外包策略不在候选里——这些会同时改变现金与疲劳，单项占优不足以说明整体更优。
