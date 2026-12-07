@@ -121,7 +121,7 @@ test('标题页是唯一入口：读档明确置灰，开始经营后才加载�
   } finally { await context.close() }
 })
 
-test('轻松开始：推荐企划与推荐安排都能一键采用，教程随真实选择推进', async () => {
+test('轻松开始：推荐企划可一键采用，教程随真实选择推进', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
   try {
     const page = await context.newPage()
