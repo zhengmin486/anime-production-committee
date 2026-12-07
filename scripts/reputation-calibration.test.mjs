@@ -155,19 +155,20 @@ test('#60 负向基准、阶段倍率与取整方向', () => {
 })
 
 test('#60 履约分类：正常 / 轻微 / 严重 / 强制 / 中止互斥', () => {
-  assert.equal(SLIGHT_DELAY_MAX_WEEKS, 4)
+  assert.equal(SLIGHT_DELAY_MAX_WEEKS, 2)
   assert.equal(classifyFulfillment({ deliveryWeek: 52, deadlineWeek: 52 }), 'normal')
   assert.equal(classifyFulfillment({ deliveryWeek: 51, deadlineWeek: 52 }), 'normal')
   assert.deepEqual(STAGE_PERMILLE.light, [30, 250, 750, 1500])
 
-  // 一次性延期 4 周：原始死线 = 当前死线 - 4，宽限期内算轻微延期。
+  // 一次性延期 4 周：原始死线 = 当前死线 - 4；第 1–2 周轻微，第 3–4 周严重达标。
   const extension = { used: true, weeks: 4 }
   assert.equal(classifyFulfillment({ deliveryWeek: 52, deadlineWeek: 56, extension }), 'normal')
   assert.equal(classifyFulfillment({ deliveryWeek: 53, deadlineWeek: 56, extension }), 'slight_delay')
-  assert.equal(classifyFulfillment({ deliveryWeek: 56, deadlineWeek: 56, extension }), 'slight_delay')
-  assert.equal(classifyFulfillment({ deliveryWeek: 61, deadlineWeek: 60, extension }), 'severe_delay_met')
+  assert.equal(classifyFulfillment({ deliveryWeek: 54, deadlineWeek: 56, extension }), 'slight_delay')
+  assert.equal(classifyFulfillment({ deliveryWeek: 55, deadlineWeek: 56, extension }), 'severe_delay_met')
+  assert.equal(classifyFulfillment({ deliveryWeek: 56, deadlineWeek: 56, extension }), 'severe_delay_met')
 
-  assert.equal(classifyFulfillment({ forced: true, deliveryWeek: 60, deadlineWeek: 52, extension }), 'forced')
+  assert.equal(classifyFulfillment({ forced: true, deliveryWeek: 56, deadlineWeek: 56, extension }), 'forced')
   assert.equal(classifyFulfillment({ aborted: true, forced: true, deliveryWeek: 60, deadlineWeek: 52 }), 'aborted')
 })
 
@@ -178,10 +179,17 @@ test('#60 结算合并、质量未达线与归零', () => {
   assert.equal(normal.reputationAfter, 2500)
   assert.equal(normal.tierBefore, 1)
 
-  const slight = settleReputation({ rating: 'B', scale: 'tv', reputationBefore: 100, deliveryWeek: 53, deadlineWeek: 56,
+  const slight = settleReputation({ rating: 'B', scale: 'tv', reputationBefore: 100, deliveryWeek: 54, deadlineWeek: 56,
     extension: { used: true, weeks: 4 } })
   assert.equal(slight.fulfillment, 'slight_delay')
   assert.equal(slight.delta, 1680)
+
+  const severe = settleReputation({ rating: 'B', scale: 'tv', reputationBefore: 100, deliveryWeek: 55, deadlineWeek: 56,
+    extension: { used: true, weeks: 4 } })
+  assert.equal(severe.fulfillment, 'severe_delay_met')
+  assert.equal(severe.positive, 0)
+  assert.equal(severe.negative, negativeReputationDelta({ penalty: 'moderate', scale: 'tv', reputationBefore: 100 }))
+  assert.ok(severe.delta > negativeReputationDelta({ penalty: 'heavy', scale: 'tv', reputationBefore: 100 }))
 
   const forced = settleReputation({ rating: 'B', scale: 'ova', reputationBefore: 100, forced: true })
   assert.equal(forced.fulfillment, 'forced')
@@ -230,34 +238,84 @@ test('#60 Runtime 规模系数：short 350‰ / ova 650‰', () => {
   }
 })
 
-test('#60 Runtime 延期后交付：一次性 4 周延期内算轻微延期，只计 70%', () => {
+function advanceToWeek(state, targetWeek) {
+  while (state.company.week < targetWeek) {
+    state = ok('advance_week', { state }).state
+  }
+  assert.equal(state.company.week, targetWeek)
+  return state
+}
+
+function committeeWorkWithExtension({ complete = true } = {}) {
   let state = funded(ok('initialize', { seed: 7 }).state)
   state = startWork({
     state, offer_id: 'offer_01', mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_stream', 'partner_pub']
   }).state
   state = assign(state, 'staff_dir')
-  state = completeWork(state, 'work_01', 70)
   const originalDeadline = state.works[0].deadline_week
-  const extended = ok('request_extension', { state, work_id: 'work_01' })
-  state = extended.state
+  state = ok('request_extension', { state, work_id: 'work_01' }).state
   assert.equal(state.works[0].deadline_week, originalDeadline + 4)
   assert.equal(state.works[0].extension.used, true)
   assert.equal(state.works[0].extension.weeks, 4)
+  if (complete) state = completeWork(state, 'work_01', 70)
+  return { state, originalDeadline }
+}
 
-  state.company.week = originalDeadline + 1
+test('#60 Runtime 真实周推进：原始截止日后第 1–2 周交付为轻微延期', () => {
+  for (const delayWeeks of [1, 2]) {
+    let { state, originalDeadline } = committeeWorkWithExtension()
+    state = advanceToWeek(state, originalDeadline + delayWeeks)
+    const delivered = ok('deliver_work', { state, work_id: 'work_01' })
+    const log = delivered.state.company.reputation_log.find((entry) => /作品交付/.test(entry.reason))
+    assert.match(log.reason, /轻微延期/)
+    const expected = settleReputation({
+      rating: delivered.report.rating, scale: 'tv', reputationBefore: 100,
+      deliveryWeek: originalDeadline + delayWeeks, deadlineWeek: originalDeadline + 4,
+      extension: { used: true, weeks: 4 }
+    })
+    assert.equal(log.delta, expected.delta)
+    assert.equal(log.delta, positiveReputationDelta({
+      rating: delivered.report.rating, scale: 'tv', fulfillment: 'slight_delay'
+    }))
+  }
+})
+
+test('#60 Runtime 真实周推进：第 3 周完成交付为严重延期达标', () => {
+  let { state, originalDeadline } = committeeWorkWithExtension()
+  state = advanceToWeek(state, originalDeadline + 3)
   const delivered = ok('deliver_work', { state, work_id: 'work_01' })
   const log = delivered.state.company.reputation_log.find((entry) => /作品交付/.test(entry.reason))
-  assert.match(log.reason, /轻微延期/)
+  assert.match(log.reason, /严重延期交付/)
   const expected = settleReputation({
     rating: delivered.report.rating, scale: 'tv', reputationBefore: 100,
-    deliveryWeek: originalDeadline + 1, deadlineWeek: originalDeadline + 4,
+    deliveryWeek: originalDeadline + 3, deadlineWeek: originalDeadline + 4,
     extension: { used: true, weeks: 4 }
   })
+  assert.equal(expected.fulfillment, 'severe_delay_met')
   assert.equal(log.delta, expected.delta)
-  assert.equal(log.delta, positiveReputationDelta({
-    rating: delivered.report.rating, scale: 'tv', fulfillment: 'slight_delay'
-  }))
+  assert.equal(log.delta, negativeReputationDelta({ penalty: 'moderate', scale: 'tv', reputationBefore: 100 }))
+})
+
+test('#60 Runtime 延期窗口第 4 周自动结算：达标作品为严重延期，未达标作品为强制交付', () => {
+  let { state, originalDeadline } = committeeWorkWithExtension()
+  state = advanceToWeek(state, originalDeadline + 3)
+  const completed = ok('advance_week', { state })
+  assert.equal(completed.report.settlements[0].forced, false)
+  const severeLog = completed.state.company.reputation_log.find((entry) => /严重延期交付/.test(entry.reason))
+  assert.ok(severeLog)
+  assert.equal(severeLog.delta, negativeReputationDelta({ penalty: 'moderate', scale: 'tv', reputationBefore: 100 }))
+
+  let incomplete = committeeWorkWithExtension({ complete: false })
+  const gates = gatesOf(incomplete.state, 'work_01')
+  for (const item of gates) item.work_done = Math.floor(item.work_total * 4 / 10)
+  incomplete.state = advanceToWeek(incomplete.state, incomplete.originalDeadline + 3)
+  const forced = ok('advance_week', { state: incomplete.state })
+  assert.equal(forced.report.settlements[0].forced, true)
+  const forcedLog = forced.state.company.reputation_log.find((entry) => /强制交付/.test(entry.reason))
+  assert.ok(forcedLog)
+  assert.equal(forcedLog.delta, negativeReputationDelta({ penalty: 'heavy', scale: 'tv', reputationBefore: 100 }))
+  assert.ok(severeLog.delta > forcedLog.delta, '严重延期达标必须优于到期强制交付')
 })
 
 test('#60 Runtime 到期强制交付：按重罚结算，质量扣分另记一条', () => {
