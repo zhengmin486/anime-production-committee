@@ -14,6 +14,7 @@ export type AssistantAction =
   | { kind: 'week'; focus: 'receipt' | 'event' }
   | { kind: 'profile'; staffId: string }
   | { kind: 'market' }
+  | { kind: 'staff' }
 
 type Guide = {
   id: string
@@ -24,9 +25,17 @@ type Guide = {
   firstTime: boolean
 }
 
-// 按优先级挑一条最该讲的话。没有机制变化就不浮出。
-// 开局唯一一次「起名」排在最前：它不属于机制提醒，讲完不再出现。
-function pickGuide(data: PrototypeData, state: V4GameState, named: boolean): Guide | null {
+/* 2026-12-07 zm 审查（#263 第 5 项）：项目能不能动、钱够不够，都要直接说原因并给可执行入口。 */
+/* 判据只读核心状态：有没有除监督外的执行员工；下周刚性支出是否超过现金。 */
+export const hasExecutor = (state: V4GameState, workId: string): boolean => {
+  const supervisor = state.works.find((work) => work.id === workId)?.supervisor_staff_id
+  return state.staff.some((staff) => staff.employment === 'core' &&
+    staff.assignment_work_id === workId &&
+    (staff.forced_rest_weeks ?? 0) === 0 &&
+    staff.id !== supervisor)
+}
+
+export function pickGuide(data: PrototypeData, state: V4GameState, named: boolean): Guide | null {
   if (state.company.status !== 'running') return null
   if (!named) {
     return {
@@ -46,6 +55,28 @@ function pickGuide(data: PrototypeData, state: V4GameState, named: boolean): Gui
       body: shell.assistant.guide.firstEvent,
       actionLabel: shell.assistant.view,
       action: { kind: 'view' },
+      firstTime: true,
+    }
+  }
+  const idleProject = data.projects.find((project) => !hasExecutor(state, project.id))
+  if (idleProject) {
+    return {
+      id: 'no-staff',
+      title: `${shell.assistant.items.noStaff} · ${idleProject.title}`,
+      body: shell.assistant.guide.noStaff,
+      actionLabel: shell.assistant.guide.openStaff,
+      action: { kind: 'staff' },
+      firstTime: true,
+    }
+  }
+  const shortfall = data.company.cashShortfall
+  if (shortfall !== null && shortfall > 0) {
+    return {
+      id: 'low-cash',
+      title: shell.assistant.items.lowCash,
+      body: shell.assistant.guide.lowCash,
+      actionLabel: shell.assistant.guide.openWeek,
+      action: { kind: 'week', focus: 'receipt' },
       firstTime: true,
     }
   }

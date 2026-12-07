@@ -376,6 +376,7 @@ export default function PrototypeApp() {
       return
     }
     if (action.kind === 'week') { openWeek(action.focus); return }
+    if (action.kind === 'staff') { openWorkspace('people', 'roster'); return }
     if (action.kind === 'profile') { openProfile(action.staffId, 'scene'); return }
     openBusiness('market')
   }
