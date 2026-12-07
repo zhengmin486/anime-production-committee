@@ -4765,9 +4765,9 @@ int scale_permille(const std::string& scale) {
 enum class Fulfillment { Normal, SlightDelay, SevereDelayMet, Forced, Aborted };
 enum class ReputationPenalty { Light, Moderate, Heavy, Top };
 
-// 轻微延期的判定上界（周）。当前唯一延期机制 request_extension 固定 4 周，
-// 因此现阶段可达的延期都属于轻微延期；严重延期达标保留分类但当前机制不可达（见 #60 证据）。
-constexpr int kSlightDelayMaxWeeks = 4;
+// 轻微延期的判定上界（周）。DEC-REP-002（2026-12-05）：原始截止日后第 1–2 周轻微，
+// 第 3–4 周严重延期达标；request_extension 固定增加 4 周，故两个区间都可经真实交付路径到达。
+constexpr int kSlightDelayMaxWeeks = 2;
 // “中度负面”候选：重扣基准的 50%。DEC-REP-002 要求严重延期达标必须优于强制交付，
 // 故不能与强制交付共用 100% 重扣；该比例待 M7 校准。
 constexpr int kModeratePenaltyPermille = 500;
