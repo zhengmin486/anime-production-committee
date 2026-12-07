@@ -238,13 +238,21 @@ test('#60 Runtime 规模系数：short 350‰ / ova 650‰', () => {
   }
 })
 
-function viewUnviewedEvents(state) {
-  // Runtime 规则：未查看事件阻塞下一周；查看与处理分离，已查看未处理事件允许继续推进。
-  // 测试只执行真实 view_event 命令，不替玩家选择事件选项，也不直接改写事件状态。
-  for (const pending of state.events.pending) {
-    if (pending.viewed) continue
-    state = ok('view_event', {
-      state, work_id: pending.work_id, event_id: pending.event_id
+function settlePendingEvents(state) {
+  // 延期路径测试不验证随机事件内容；按 Runtime 的保守分支处理，避免事件悬挂阻断交付。
+  // 仍通过真实 view_event / resolve_event 命令，不直接编辑 pending 或项目状态。
+  while (state.events.pending.length > 0) {
+    const pending = state.events.pending[0]
+    if (!pending.viewed) {
+      state = ok('view_event', {
+        state, work_id: pending.work_id, event_id: pending.event_id
+      }).state
+    }
+    const option = pending.options.find((entry) => entry.kind === 'abandon') ??
+      pending.options.find((entry) => entry.kind === 'decline')
+    if (!option) throw new Error(`事件 ${pending.event_id} 缺少保守处理选项`)
+    state = ok('resolve_event', {
+      state, work_id: pending.work_id, event_id: pending.event_id, option_id: option.id
     }).state
   }
   return state
@@ -253,7 +261,7 @@ function viewUnviewedEvents(state) {
 function advanceToWeek(state, targetWeek) {
   while (state.company.week < targetWeek) {
     state = ok('advance_week', { state }).state
-    state = viewUnviewedEvents(state)
+    state = settlePendingEvents(state)
   }
   assert.equal(state.company.week, targetWeek)
   return state
