@@ -121,6 +121,65 @@ test('标题页是唯一入口：读档明确置灰，开始经营后才加载�
   } finally { await context.close() }
 })
 
+test('轻松开始：推荐企划与推荐安排都能一键采用，教程随真实选择推进', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  try {
+    const page = await context.newPage()
+    const watcher = watchErrors(page)
+    await page.goto(`${baseUrl}/?seed=20261127`)
+    await page.getByRole('main', { name: '标题页' }).waitFor()
+    await page.getByRole('button', { name: '开始经营', exact: true }).click()
+    await cashButton(page).waitFor()
+    /* 只关竖屏建议与起名，保留教程——本用例验收的正是教程这条线。 */
+    const portrait = page.getByRole('dialog', { name: '画面方向建议' })
+    if (await portrait.count() > 0) await portrait.getByRole('button', { name: '仍要竖屏玩' }).click()
+    const later = page.getByRole('button', { name: '以后再说', exact: true })
+    if (await later.count() > 0) await later.click()
+
+    const coach = page.getByRole('region', { name: '开局教程' })
+    await coach.waitFor()
+    await coach.getByRole('button', { name: '下一步', exact: true }).click()
+    await coach.getByRole('button', { name: '下一步', exact: true }).click()
+    await page.getByRole('navigation', { name: '切换工作区' }).getByRole('button', { name: '业务', exact: true }).click()
+
+    /* 进入企划页后应出现推荐企划；采用后教程进入承接方式。 */
+    await coach.getByText(/^推荐企划：/).waitFor()
+    await coach.getByRole('button', { name: '采用这个安排', exact: true }).click()
+    await coach.getByText('选承接方式再立项').waitFor()
+    await page.screenshot({ path: resolve(screenshots, 'tutorial-offer-recommend.png'), fullPage: true, animations: 'disabled' })
+    watcher.assertClean()
+  } finally { await context.close() }
+})
+
+test('自主经营：引导开关关掉气泡、切回后回到原步', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  try {
+    const page = await context.newPage()
+    const watcher = watchErrors(page)
+    await page.goto(`${baseUrl}/?seed=20261127`)
+    await page.getByRole('main', { name: '标题页' }).waitFor()
+    await page.getByRole('button', { name: '开始经营', exact: true }).click()
+    await cashButton(page).waitFor()
+    const portrait = page.getByRole('dialog', { name: '画面方向建议' })
+    if (await portrait.count() > 0) await portrait.getByRole('button', { name: '仍要竖屏玩' }).click()
+    const later = page.getByRole('button', { name: '以后再说', exact: true })
+    if (await later.count() > 0) await later.click()
+
+    const coach = page.getByRole('region', { name: '开局教程' })
+    await coach.waitFor()
+    const title = await coach.getByRole('heading', { level: 3 }).innerText()
+
+    await page.getByRole('button', { name: '打开菜单' }).click()
+    const menu = page.getByRole('dialog', { name: '设置' })
+    await menu.getByRole('button', { name: '开局引导 轻松开始', exact: true }).click()
+    await coach.waitFor({ state: 'detached' })
+    await menu.getByRole('button', { name: '开局引导 自主经营', exact: true }).click()
+    await coach.getByRole('heading', { level: 3 }).waitFor()
+    assert.equal(await coach.getByRole('heading', { level: 3 }).innerText(), title)
+    watcher.assertClean()
+  } finally { await context.close() }
+})
+
 test('四个工作区各自开合，切换不推进周次且无资源错误', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
   try {
