@@ -7,9 +7,12 @@ import type { LoadOutcome, SaveOutcome } from './useV4Game'
 
 type Prompt = 'none' | 'overwrite' | 'load'
 
-export function MenuSettings({ soundOn, onToggleSound, onHome, version, hasSave, onSave, onLoad }: {
+export function MenuSettings({ soundOn, onToggleSound, guidance, onToggleGuidance, onHome, version, hasSave, onSave, onLoad }: {
   soundOn: boolean
   onToggleSound: () => void
+  /* #263：轻松开始 / 自主经营。只影响自动引导是否弹，不影响进度与存档。 */
+  guidance: 'light' | 'free'
+  onToggleGuidance: () => void
   onHome: () => void
   version: string
   hasSave: boolean
@@ -44,6 +47,12 @@ export function MenuSettings({ soundOn, onToggleSound, onHome, version, hasSave,
         <button className={`button menu-toggle${soundOn ? ' is-on' : ''}`} aria-pressed={soundOn}
           aria-label={`${shell.menu.sound.label} ${soundOn ? shell.menu.sound.on : shell.menu.sound.off}`}
           onClick={onToggleSound}>{soundOn ? shell.menu.sound.on : shell.menu.sound.off}</button>
+      </div>
+      <div className="menu-row">
+        <div className="menu-row-copy"><strong>{shell.menu.guidance.label}</strong><p>{shell.menu.guidance.note}</p></div>
+        <button className={`button menu-toggle${guidance === 'light' ? ' is-on' : ''}`} aria-pressed={guidance === 'light'}
+          aria-label={`${shell.menu.guidance.label} ${guidance === 'light' ? shell.menu.guidance.light : shell.menu.guidance.free}`}
+          onClick={onToggleGuidance}>{guidance === 'light' ? shell.menu.guidance.light : shell.menu.guidance.free}</button>
       </div>
       <div className="menu-row">
         <div className="menu-row-copy"><strong>{shell.menu.home.label}</strong><p>{shell.menu.home.note}</p></div>

@@ -67,9 +67,14 @@ export function useTutorial(input: {
 
   const dismissHint = useCallback(() => setHintDismissed(true), [])
   const skip = useCallback(() => setProgress((current) => current ? { ...current, status: 'skipped' } : current), [])
+  /* #263：深度只是本地偏好，切换不动进度——切回轻松开始时从当前步继续。 */
+  const toggleDepth = useCallback(() => setProgress((current) => current
+    ? { ...current, depth: current.depth === 'free' ? 'light' : 'free' }
+    : current), [])
 
   return {
-    progress, step, targets, visible, tutorialDeliverable, next, skip, dismissHint,
+    progress, step, targets, visible, tutorialDeliverable, next, skip, dismissHint, toggleDepth,
+    depth: progress?.depth ?? 'light' as const,
     /* 手动步给「下一步」；够了线的那步给「知道了」；看结果点完就收尾。 */
     primary: step === 'result' ? 'acknowledge' as const : step === 'deliver' ? 'dismiss' as const : MANUAL_STEPS.has(step) ? 'next' as const : null,
   }
