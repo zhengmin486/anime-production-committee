@@ -83,6 +83,45 @@ test('#64 开局现金流：开局现金与四人算法薪资和 Runtime initial
   assert.equal(payroll, 177200, '开局四人周薪按 20,000 + 主能力 × 300 计算，不另立手写档位')
 })
 
+test('#64 开局名册：Runtime initialize 与正式开局内容资产是同一份配置', () => {
+  /* 2026-12-07 #263 裁决第 3 条：Runtime 与 content/opening/starting_team.json 必须读同一份
+     四人配置与财务初值。本用例只做对照，不改任何规则；同 seed 重放证明快照可复现。 */
+  const doc = JSON.parse(readFileSync('content/opening/starting_team.json', 'utf8'))
+  const snapshotOf = (state) => ({
+    funds: { opening_funds: state.finance.opening_funds, balance: state.finance.balance },
+    facility: state.company.facility_expansion_level,
+    staff: [...state.staff]
+      .sort((left, right) => left.id.localeCompare(right.id))
+      .map((member) => ({ id: member.id, name: member.name, role: member.role,
+        salary: member.weekly_salary, employment: member.employment })),
+  })
+  const snapshot = snapshotOf(ok('initialize', { seed: SEED }).state)
+
+  assert.equal(snapshot.funds.opening_funds, doc.initial_company_state.opening_funds,
+    '期初资金必须与正式开局内容资产同值')
+  assert.equal(snapshot.funds.balance, doc.initial_company_state.opening_funds)
+  assert.equal(snapshot.facility, doc.initial_company_state.facility_level)
+  assert.equal(snapshot.staff.length, doc.members.length, '开局名册人数必须与内容卡一致')
+
+  /* Runtime 沿用槽位 id（staff_dir / staff_ka / staff_anim / staff_post），内容卡用人物 id
+     （staff_lu_zhiyuan 等），两套 id 本就不同源；按职业对照，并要求职业在名册内唯一。 */
+  const roles = doc.members.map((member) => member.role)
+  assert.equal(new Set(roles).size, roles.length, '内容卡职业必须唯一，否则无法按职业对照')
+  const cards = new Map(doc.members.map((member) => [member.role, member]))
+  for (const member of snapshot.staff) {
+    const card = cards.get(member.role)
+    assert.ok(card, `内容卡缺少职业 ${member.role}：Runtime 与内容资产不是同一份名册`)
+    assert.equal(member.employment, 'core')
+    assert.equal(member.name, card.name)
+    assert.equal(member.salary, card.weekly_salary_m7_temp)
+  }
+  assert.equal(snapshot.staff.filter((member) => member.role === '监督').length, 1,
+    '开局名册必须恰好一名监督')
+
+  const replay = snapshotOf(ok('initialize', { seed: SEED }).state)
+  assert.deepEqual(replay, snapshot, '同 seed 的开局快照必须可复现')
+})
+
 test('#64 周刚性支出：阶段 2 预检合计、阶段 3 流水与 Oracle 逐条一致', () => {
   const { state, workId } = openingProject()
   let cursor = state

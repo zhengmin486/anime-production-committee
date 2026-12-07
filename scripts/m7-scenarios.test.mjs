@@ -5,6 +5,9 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+/* 2026-12-07 裁决（#263）：M7 开局输入只有一份来源——content/opening/starting_team.json。
+   Runtime、模拟器与内容资产必须读同一份四人配置与财务初值，这里不允许再出现手写常量。 */
+const openingDoc = JSON.parse(readFileSync(join(repoRoot, 'content/opening/starting_team.json'), 'utf8'))
 const factory = (await import('../build/v4/v4.mjs')).default
 const core = await factory()
 const call = (name, payload) => JSON.parse(core[name](JSON.stringify(payload)))
@@ -204,7 +207,8 @@ test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () 
     assert.ok(prep.state_valid, `${label} 预演终局状态非法: ${JSON.stringify(prep.state_error)}`)
     assert.ok(prep.commands.every((name) => [...M7_SCENARIO_COMMAND_CONTRACT,
       ...M7_READ_ONLY_COMMANDS].includes(name)), `${label} 出现未登记命令 ${prep.commands}`)
-    assert.ok(prep.metrics.opening_funds === 10600000, `${label} 必须使用 Runtime 期初资金，不得注资`)
+    assert.ok(prep.metrics.opening_funds === openingDoc.initial_company_state.opening_funds,
+      `${label} 必须使用 Runtime 期初资金，且与正式开局内容资产同值，不得注资`)
     assert.ok(prep.metrics.min_cash > 0, `${label} 预演期内不得出现负现金`)
     assert.ok(prep.metrics.weeks_advanced === M7_STOP_LINE.prep_run_weeks, `${label} 预演必须跑满有界周数`)
     assert.ok(prep.save_restore.replay !== null && prep.save_restore.replay.equal,
