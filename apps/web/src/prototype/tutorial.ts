@@ -8,8 +8,12 @@ export type TutorialStepKey = typeof TUTORIAL_STEPS[number]
 
 export type TutorialStatus = 'running' | 'guided' | 'done' | 'skipped'
 
+/* #263 审查第 1 项：同一套引导支持两种投入程度——light 为默认的逐步指路与推荐，free 为自主经营、不自动弹且可随时切回。 */
+export type TutorialDepth = 'light' | 'free'
+
 export interface TutorialProgress {
   status: TutorialStatus
+  depth: TutorialDepth
   step: number
   /* 立项后落定是哪部片；交片与看结果都认这个 id。 */
   workId: string | null
@@ -27,7 +31,7 @@ export function stepKey(progress: TutorialProgress): TutorialStepKey {
 }
 
 export function initialTutorial(week: number): TutorialProgress {
-  return { status: 'running', step: 0, workId: null, pendingOfferId: null, baseWeek: week }
+  return { status: 'running', depth: 'light', step: 0, workId: null, pendingOfferId: null, baseWeek: week }
 }
 
 export function readTutorial(): TutorialProgress | null {
@@ -38,7 +42,8 @@ export function readTutorial(): TutorialProgress | null {
     if (!value || !['running', 'guided', 'done', 'skipped'].includes(value.status ?? '')) return null
     if (typeof value.step !== 'number' || value.step < 0 || value.step > MAX_STEP) return null
     return {
-      status: value.status as TutorialStatus, step: value.step,
+      status: value.status as TutorialStatus,
+      depth: value.depth === 'free' ? 'free' : 'light', step: value.step,
       workId: typeof value.workId === 'string' ? value.workId : null,
       pendingOfferId: typeof value.pendingOfferId === 'string' ? value.pendingOfferId : null,
       baseWeek: typeof value.baseWeek === 'number' ? value.baseWeek : null,
@@ -152,6 +157,8 @@ export function tutorialTargets(progress: TutorialProgress, ctx: TutorialContext
 /* 这两步只在现场出现时才提示，不在玩家做别的事时挡路。 */
 export function isTutorialVisible(progress: TutorialProgress, ctx: TutorialContext, deliverable: boolean): boolean {
   if (progress.status === 'done' || progress.status === 'skipped') return false
+  /* 自主经营：玩家不想被自动引导打断；切回轻松开始后从当前步继续。 */
+  if (progress.depth === 'free') return false
   const key = stepKey(progress)
   if (key === 'deliver') return deliverable
   if (key === 'result') return ctx.detail === 'workRecord'

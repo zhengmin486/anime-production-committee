@@ -1,8 +1,7 @@
 import type { V4Ability, V4GameState, V4WorkItem } from './v4Types'
 
-/* 推荐安排只读核心状态：#263 审查要求推荐方案复用 Runtime 规则与实际状态，不另立一套经营规则。
-   判据全是被动事实——「这部片还剩多少不可外包的活」「谁现在有空且能对上这项能力」，
-   不估算产能、不预测质量，也不替玩家做不可逆决定。 */
+/* 推荐安排只读核心状态：#263 审查要求推荐方案复用 Runtime 规则与实际状态，不另立一套经营规则。 */
+/* 判据全是被动事实——「这部片还剩多少必须自己做的活」「谁现在有空且能对上这项能力」，不估算产能、不预测质量。 */
 export interface AssignmentSuggestion {
   staffId: string
   staffName: string
@@ -38,8 +37,7 @@ const primaryAbility = (abilities: Record<V4Ability, number>): V4Ability => {
   return entries.reduce((best, current) => current[1] > best[1] ? current : best)[0]
 }
 
-/* 推荐谁进组：从「空闲、未休养、非监督」的核心员工里，优先挑主能力对得上当前最大剩余活的人。
-   已被别的项目占用的人不动——人员唯一归属由核心守，界面不再制造第二套调度。 */
+/* 推荐谁进组：从空闲、未休养、非监督的核心员工里挑主能力对得上当前最大剩余活的人；已被别的项目占用的人不动。 */
 export function recommendAssignment(state: V4GameState, workId: string, limit = 1): AssignmentSuggestion[] {
   const work = state.works.find((entry) => entry.id === workId)
   if (!work || work.status !== 'producing') return []

@@ -545,7 +545,7 @@ export default function PrototypeApp() {
           <aside className="drawer-panel drawer-menu" role="dialog" aria-modal="true" aria-label={shell.menu.title} ref={drawerRef}>
             <header className="drawer-header"><div><p className="eyebrow">{shell.nav.home}</p><h2>{shell.menu.title}</h2></div><button className="drawer-close" onClick={() => setMenuOpen(false)} aria-label={shell.menu.close} autoFocus><PixelIcon name="close" size={16} /></button></header>
             <div className="drawer-content">
-              <MenuSettings soundOn={soundOn} onToggleSound={() => { const next = !soundOn; setSoundOn(next); writeSoundEnabled(next) }} onHome={goHome} version={shell.menu.about.value} hasSave={saveInfo !== null} onSave={save} onLoad={loadFromMenu} />
+              <MenuSettings soundOn={soundOn} onToggleSound={() => { const next = !soundOn; setSoundOn(next); writeSoundEnabled(next) }} guidance={tutorial.depth} onToggleGuidance={tutorial.toggleDepth} onHome={goHome} version={shell.menu.about.value} hasSave={saveInfo !== null} onSave={save} onLoad={loadFromMenu} />
             </div>
           </aside>
         </div>}

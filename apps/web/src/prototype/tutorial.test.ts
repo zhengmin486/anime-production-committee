@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { V4GameState } from './v4Types'
-import { advanceTutorial, isTutorialVisible, reconcileTutorial, stepKey, tutorialTargets } from './tutorial'
+import { advanceTutorial, initialTutorial, isTutorialVisible, readTutorial, reconcileTutorial, stepKey, tutorialTargets, writeTutorial } from './tutorial'
 import type { TutorialContext, TutorialProgress } from './tutorial'
 
 const progress = (over: Partial<TutorialProgress> = {}): TutorialProgress => ({
-  status: 'running', step: 0, workId: null, pendingOfferId: null, baseWeek: 0, ...over,
+  status: 'running', depth: 'light', step: 0, workId: null, pendingOfferId: null, baseWeek: 0, ...over,
 })
 
 const makeState = (over: Partial<V4GameState> = {}) => ({
@@ -86,5 +86,27 @@ describe('开局教程状态机', () => {
     expect(tutorialTargets(progress({ step: 8 }), context(state, { detail: 'workHome', cardOpen: true }))).toEqual(['[data-guide="deliver"]'])
     expect(tutorialTargets(progress({ step: 8 }), context(state, { cardOpen: true, detail: 'staff' }))).toEqual(['[data-guide="close-card"]'])
     expect(tutorialTargets(progress({ step: 8 }), context(state))).toEqual(['[data-guide="project-strip"]'])
+  })
+
+  it('自主经营不自动弹引导，切回轻松开始仍从当前步继续', () => {
+    const state = makeState()
+    const light = progress({ step: 6, workId: 'work_1' })
+    expect(isTutorialVisible(light, context(state), false)).toBe(true)
+    /* 自主经营：同一进度、同一现场也不再自动弹。 */
+    expect(isTutorialVisible({ ...light, depth: 'free' }, context(state), false)).toBe(false)
+    expect(isTutorialVisible({ ...light, depth: 'free' }, context(state, { detail: 'workRecord' }), true)).toBe(false)
+    /* 深度只是偏好，不推进也不重置。 */
+    expect(stepKey({ ...light, depth: 'free' })).toBe(stepKey(light))
+  })
+
+  it('深度存本地：旧记录没有该字段时按轻松开始读回', () => {
+    localStorage.clear()
+    const saved = initialTutorial(3)
+    writeTutorial({ ...saved, step: 4, depth: 'free' })
+    expect(readTutorial()).toMatchObject({ step: 4, depth: 'free' })
+    /* 升级前写下的记录没有 depth，不能被判成损坏。 */
+    localStorage.setItem('apc.tutorial.v1', JSON.stringify({ status: 'running', step: 2, workId: null, pendingOfferId: null, baseWeek: 0 }))
+    expect(readTutorial()).toMatchObject({ step: 2, depth: 'light' })
+    localStorage.clear()
   })
 })
