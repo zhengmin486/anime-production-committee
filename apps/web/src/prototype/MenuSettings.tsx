@@ -3,6 +3,7 @@
    Save/load are single-slot and local: overwriting or loading asks once, then commits. */
 import { useState } from 'react'
 import { buttons, notices, shell } from '../copy'
+import { MechanismHelp } from './MechanismHelp'
 import type { LoadOutcome, SaveOutcome } from './useV4Game'
 
 type Prompt = 'none' | 'overwrite' | 'load'
@@ -85,6 +86,14 @@ export function MenuSettings({ soundOn, onToggleSound, guidance, onToggleGuidanc
 
     <section aria-label={shell.menu.groups[2]}>
       <h3>{shell.menu.groups[2]}</h3>
+      <div className="menu-row">
+        <div className="menu-row-copy"><strong>{shell.help.title}</strong><p>{shell.help.note}</p></div>
+      </div>
+      <MechanismHelp />
+    </section>
+
+    <section aria-label={shell.menu.groups[3]}>
+      <h3>{shell.menu.groups[3]}</h3>
       <div className="menu-row">
         <div className="menu-row-copy"><strong>{shell.menu.about.label}</strong><p>{shell.menu.about.note}</p></div>
         <span className="menu-version">{version}</span>
