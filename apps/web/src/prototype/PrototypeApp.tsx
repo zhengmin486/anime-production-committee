@@ -42,6 +42,7 @@ import { EventDialog } from './EventDialog'
 import { TutorialCoach } from './TutorialCoach'
 import { useTutorial } from './useTutorial'
 import { recommendAssignment } from './assignmentRecommendation'
+import { recommendOffer } from './offerRecommendation'
 import { TUTORIAL_STEPS } from './tutorial'
 import { isDeliverable } from './workDelivery'
 import './prototype.css'
@@ -189,19 +190,7 @@ export default function PrototypeApp() {
     selectedOfferId, startingOfferId,
   })
 
-  /* #263：轻松开始给一条可直接采用的推荐安排；只读核心状态，玩家确认后才调 assign_staff。 */
-  const openingSuggestion = useMemo(() => {
-    if (tutorial.step !== 'project' || !state || !tutorial.progress?.workId) return null
-    const workId: string = tutorial.progress.workId
-    const [pick] = recommendAssignment(state, workId)
-    if (!pick) return null
-    return {
-      names: `${pick.staffName}（${pick.role}）`,
-      detail: fmt(shell.tutorial.recommendNote, { ability: abilityNames[pick.ability] ?? pick.ability, points: pick.remaining }),
-      onAccept: () => { void execute(() => assignStaffV4(state, pick.staffId, workId)) },
-    }
-  }, [tutorial.step, tutorial.progress?.workId, state, execute])
-
+  /* #263：轻松开始给一条可直接采用的推荐；只读核心状态，玩家确认后才调对应命令。 */
 
   const selectProject = (id: string) => {
     const next = data?.projects.find((item) => item.id === id)
@@ -237,6 +226,31 @@ export default function PrototypeApp() {
     pushDetail({ detail: 'workSection', workId, section, fromView: 'list' })
   }
   const openWeek = (focus: WeekFocus = 'receipt') => openWorkspace('week', focus)
+
+  /* #263：轻松开始给一条可直接采用的推荐；只读核心状态，玩家确认后才调对应命令。 */
+  const openingSuggestion = useMemo(() => {
+    if (!state) return null
+    if (tutorial.step === 'project' && tutorial.progress?.workId) {
+      const workId: string = tutorial.progress.workId
+      const [pick] = recommendAssignment(state, workId)
+      if (!pick) return null
+      return {
+        lead: fmt(shell.tutorial.recommendLead, { names: `${pick.staffName}（${pick.role}）` }),
+        detail: fmt(shell.tutorial.recommendNote, { ability: abilityNames[pick.ability] ?? pick.ability, points: pick.remaining }),
+        onAccept: () => { void execute(() => assignStaffV4(state, pick.staffId, workId)) },
+      }
+    }
+    if (tutorial.step === 'offer' && !selectedOfferId) {
+      const pick = recommendOffer(state)
+      if (!pick) return null
+      return {
+        lead: fmt(shell.tutorial.recommendOfferLead, { name: pick.name }),
+        detail: fmt(shell.tutorial.recommendOfferNote, { weekly: pick.weeklyCore, quality: pick.targetQuality, episodes: pick.episodeCount }),
+        onAccept: () => { setSelectedOfferId(pick.offerId); openWorkspace('business', 'market') },
+      }
+    }
+    return null
+  }, [tutorial.step, tutorial.progress?.workId, state, execute, selectedOfferId])
   const openBusiness = (nextView: View = 'market', offerId?: string) => {
     if (offerId) setSelectedOfferId(offerId)
     openWorkspace('business', nextView)

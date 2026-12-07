@@ -17,7 +17,7 @@ export function TutorialCoach({ step, index, total, targets, primary, onNext, on
   onSkip: () => void
   onDismiss: () => void
   /* #263 轻松开始：给一条可直接采用的推荐安排；玩家点「采用」才真正调用核心命令。 */
-  suggestion?: { names: string; detail: string; onAccept: () => void } | null
+  suggestion?: { lead: string; detail: string; onAccept: () => void } | null
 }) {
   const selectorKey = targets.join('|')
   const [rect, setRect] = useState<Rect | null>(null)
@@ -75,7 +75,7 @@ export function TutorialCoach({ step, index, total, targets, primary, onNext, on
       <h3>{copy.title}</h3>
       <p>{copy.body}</p>
       {suggestion && <div className="tutorial-recommend">
-        <p>{fmt(shell.tutorial.recommendLead, { names: suggestion.names })}</p>
+        <p>{suggestion.lead}</p>
         <p className="tutorial-recommend-note">{suggestion.detail}</p>
       </div>}
       <div className="tutorial-actions">
