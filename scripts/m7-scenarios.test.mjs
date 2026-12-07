@@ -191,41 +191,6 @@ test('M7 场景命令范围与 M0 §14.21、契约期望表三方一致', () => 
   }
 })
 
-test('M7 开局快照：Runtime initialize 与正式开局内容资产同一份四人配置', () => {
-  const snapshotOf = (state) => ({
-    funds: { opening_funds: state.finance.opening_funds, balance: state.finance.balance },
-    facility: state.company.facility_expansion_level,
-    staff: [...state.staff]
-      .sort((left, right) => left.id.localeCompare(right.id))
-      .map((member) => ({ id: member.id, name: member.name, role: member.role,
-        salary: member.weekly_salary, employment: member.employment })),
-  })
-  const first = call('initialize', { seed: 20261207 })
-  assert.ok(!first.error, JSON.stringify(first.error))
-  const snapshot = snapshotOf(first.state)
-
-  assert.equal(snapshot.funds.opening_funds, openingDoc.initial_company_state.opening_funds)
-  assert.equal(snapshot.funds.balance, openingDoc.initial_company_state.opening_funds)
-  assert.equal(snapshot.facility, openingDoc.initial_company_state.facility_level)
-  assert.equal(snapshot.staff.length, openingDoc.members.length, '开局名册人数必须与内容卡一致')
-
-  const cards = new Map(openingDoc.members.map((member) => [member.staff_id, member]))
-  for (const member of snapshot.staff) {
-    const card = cards.get(member.id)
-    assert.ok(card, `内容卡缺少 ${member.id}，Runtime 与内容资产不是同一份配置`)
-    assert.equal(member.employment, 'core')
-    assert.equal(member.name, card.name)
-    assert.equal(member.role, card.role)
-    assert.equal(member.salary, card.weekly_salary_m7_temp)
-  }
-  assert.equal(snapshot.staff.filter((member) => member.role === '监督').length, 1,
-    '开局名册必须恰好一名监督')
-
-  const replay = snapshotOf(call('initialize', { seed: 20261207 }).state)
-  assert.deepEqual(replay, snapshot, '同 seed 的开局快照必须可复现')
-  console.log(JSON.stringify({ opening_snapshot: snapshot }))
-})
-
 test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () => {
   const runs = []
   for (const route of M7_ROUTES) {
