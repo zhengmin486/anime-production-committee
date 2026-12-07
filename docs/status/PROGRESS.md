@@ -636,3 +636,10 @@ superseded_by: []
 - 6 份按旧工资体系推导的证据/审计文档（#61/#64 收口、#63 双运行时标定、#63 A 节奏重算、M7 输入包、标定审计、财务契约审计）在正文首段加「口径更新」标注，
   明确旧 14,000,000 / 786,000 已由裁决取代、按旧工资推导的现金流与产能结论只作历史证据；`updated` 同步为 2026-12-07。
 - 未改：任何数值、规则或 Runtime；`PLAYER_OPENING_EXPERIENCE_AND_TUTORIAL_BASELINE` 的旧名册表本就标注为历史快照，保持原样。
+
+## 开局名册快照对照（2026-12-07，#263 裁决第 3 条）
+
+- `economy-calibration.test.mjs` 新增用例：Runtime `initialize` 与 `content/opening/starting_team.json` 逐条对照——期初资金、余额、设施等级、四人姓名/职业/周薪，且恰好一名监督；同 seed 重放快照必须一致。
+- 对照按**职业**匹配：Runtime 沿用槽位 id（`staff_dir` / `staff_ka` / `staff_anim` / `staff_post`），内容卡用人物 id（`staff_lu_zhiyuan` 等），两套 id 本就不同源；用例同时要求内容卡职业唯一。
+- `m7-scenarios.test.mjs` 的预演断言不再手写 10600000，改读内容卡的 `initial_company_state.opening_funds`。
+- 发现并记录：`scripts/m7-scenarios.test.mjs` 不在任何工作流触发路径、也没有 npm script 指向它，写在该文件里的用例不会在 CI 执行；对照用例因此放在已门禁的 `economy-calibration`。是否给 M7 预演单独加门禁待定。
