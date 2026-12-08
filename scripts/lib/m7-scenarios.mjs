@@ -364,9 +364,17 @@ function pickOffer(state, variant, ctx) {
   const reused = candidates.filter((entry) => entry.offer.ip_id &&
     state.archive.series.some((series) => series.ip_id === entry.offer.ip_id))
   const pool = variant.ip_policy.prefer_series && reused.length > 0 ? reused : candidates
-  // 先选当前已有空闲合格监督可接的企划，避免因槽位排序把可开工档期跳过；
-  // 同一可行性层内再选承诺最小者，保证路线可复现且不依赖未来信息。
+  // 首作必须先完成正常交付才能取得 Lv.1 免费扩编。全社内三开在 Lv.0
+  // 优先选择可承接且工作量最小的档期，避免开局误接 TV-标准后在 52 周内无法交付。
+  const openingWorkload = (offer) => ({
+    ova_small: 2700, ova_medium: 5000, ova_large: 7300,
+    short_small: 9200, short_medium: 13200, short_large: 17200,
+    tv_standard: 25800
+  }[offer.blueprint_id] ?? Number.MAX_SAFE_INTEGER)
   pool.sort((a, b) => Number(hasIdleSupervisor(state, b.offer)) - Number(hasIdleSupervisor(state, a.offer)) ||
+    (variant.id === 'in_house_triple' && state.company.facility_expansion_level === 0
+      ? openingWorkload(a.offer) - openingWorkload(b.offer)
+      : 0) ||
     a.commitment - b.commitment || a.offer.id.localeCompare(b.offer.id))
   return pool[0]
 }
