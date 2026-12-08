@@ -460,8 +460,11 @@ export function planWeek({ ctx, call, state, variant, allowed = M7_SCENARIO_COMM
 
   state = hireTemps({ ctx, call: strategyCall, state, variant })
 
+  // Lv.0 只有开局四个核心编制：先集中全员完成一部正常交付，取得免费 Lv.1 后再按路线并行度扩张。
+  // 避免开局同时分散到多部作品，导致首作赶不上档期、只能强制交付，进而永远拿不到扩编。
+  const activeLimit = state.company.facility_expansion_level === 0 ? 1 : variant.concurrency
   let guard = 0
-  while (producingWorks(state).length < variant.concurrency && guard++ < variant.concurrency) {
+  while (producingWorks(state).length < activeLimit && guard++ < activeLimit) {
     const choice = pickOffer(state, variant, ctx)
     if (!choice) { ctx.offer_skipped_by_cash_gate++; break }
     // 开工前先按 Runtime 的真实资格矩阵检查空闲监督。Lv.0 编制满员时不反复调用
