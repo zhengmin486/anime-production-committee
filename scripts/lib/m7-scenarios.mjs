@@ -363,8 +363,10 @@ function pickOffer(state, variant, ctx) {
   const reused = candidates.filter((entry) => entry.offer.ip_id &&
     state.archive.series.some((series) => series.ip_id === entry.offer.ip_id))
   const pool = variant.ip_policy.prefer_series && reused.length > 0 ? reused : candidates
-  // 同一批候选里选承诺最小的，保证路线可复现且不依赖未来信息
-  pool.sort((a, b) => a.commitment - b.commitment || a.offer.id.localeCompare(b.offer.id))
+  // 先选当前已有空闲合格监督可接的企划，避免因槽位排序把可开工档期跳过；
+  // 同一可行性层内再选承诺最小者，保证路线可复现且不依赖未来信息。
+  pool.sort((a, b) => Number(hasIdleSupervisor(state, b.offer)) - Number(hasIdleSupervisor(state, a.offer)) ||
+    a.commitment - b.commitment || a.offer.id.localeCompare(b.offer.id))
   return pool[0]
 }
 
