@@ -304,7 +304,10 @@ test('M7 周策略自守卫：planWeek 单独调用也不会把范围外命令�
   const state = {
     company: { week: 0, reputation: 0, status: 'running', facility_expansion_level: 0 },
     finance: { opening_funds: 10600000, balance: 20000000 },
-    staff: [],
+    staff: [{
+      id: 'sup1', employment: 'core', role: '监督', assignment_work_id: null, forced_rest_weeks: 0,
+      abilities: { planning: 90, direction: 90, original_art: 90, animation: 90, photography: 90, sound: 90, coordination: 90 }
+    }],
     works: [],
     contracts: [],
     suppliers: [],
@@ -328,6 +331,75 @@ test('M7 周策略自守卫：planWeek 单独调用也不会把范围外命令�
   assert.ok(planned.state)
 })
 
+
+test('M7 策略：临时招聘遵守声望工位上限，核心招聘等待编制释放且只在具备条件时开工', () => {
+  const { variant: single } = findVariant('quality_single', 'single')
+  const tempState = {
+    company: { week: 10, reputation: 100, status: 'running', facility_expansion_level: 0 },
+    finance: { opening_funds: 10600000, balance: 20000000 },
+    staff: [{ id: 'temp1', employment: 'temporary', assignment_work_id: 'w1' }],
+    works: [{ id: 'w1', status: 'producing', supervisor_staff_id: 'sup1', common: { items: [] }, episodes: [] }],
+    contracts: [], suppliers: [],
+    temporary_candidates: [{ staff: { id: 'temp2', employment: 'temporary', temporary_contract: null, weekly_salary: 1000, abilities: { original_art: 60 } } }],
+    recruitment: { pool: [] }, archive: { series: [] }, events: { pending: [] }, market: { slots: [] }
+  }
+  const tempCalls = []
+  planWeek({ ctx: newScenarioContext(1), state: tempState, variant: single,
+    call: (name, payload) => { tempCalls.push(name); return { state: payload.state, report: { funds: { costs: { salary: 1000 } } } } } })
+  assert.ok(!tempCalls.includes('hire_temporary'),
+    'T1 只有 1 个弹性工位，已有 1 名临时员工时不得继续尝试招聘')
+
+  const { variant: triple } = findVariant('multi_project', 'in_house_triple')
+  const makeCore = (id, role, workId) => ({
+    id, employment: 'core', role, assignment_work_id: workId, forced_rest_weeks: 0,
+    abilities: { planning: 90, direction: 90, original_art: 90, animation: 90, photography: 90, sound: 90, coordination: 90 }
+  })
+  const blocked = {
+    company: { week: 20, reputation: 100, status: 'running', facility_expansion_level: 0 },
+    finance: { opening_funds: 10600000, balance: 20000000 },
+    staff: [makeCore('s1', '监督', 'w1'), makeCore('s2', 'director', 'w2'),
+      makeCore('s3', '作画', 'w1'), makeCore('s4', '脚本', 'w2')],
+    works: [
+      { id: 'w1', status: 'producing', supervisor_staff_id: 's1', common: { items: [] }, episodes: [] },
+      { id: 'w2', status: 'producing', supervisor_staff_id: 's2', common: { items: [] }, episodes: [] }
+    ],
+    contracts: [], suppliers: [], temporary_candidates: [],
+    recruitment: { pool: [{ origin: 'regular', staff: makeCore('s5', '监督', null) }], content_candidates: [] },
+    archive: { series: [] }, events: { pending: [] },
+    market: { slots: [{ id: 'offer3', allowed_modes: ['contract'], min_reputation: 0, contract_budget: 0, scale: 'tv', workload_scale_permille: 1000 }] }
+  }
+  const blockedCalls = []
+  const blockedCtx = newScenarioContext(2)
+  planWeek({ ctx: blockedCtx, state: blocked, variant: triple,
+    call: (name, payload) => { blockedCalls.push(name); return { state: payload.state, report: { funds: { costs: { salary: 1000 } } } } } })
+  assert.equal(blockedCtx.supervisor_wait_weeks, 1)
+  assert.ok(!blockedCalls.includes('hire_core'), 'Lv.0 四人编制已满，不得重复提交必然失败的 hire_core')
+  assert.ok(!blockedCalls.includes('start_work'), '没有空闲合格监督时不得重复提交必然失败的 start_work')
+
+  const expanded = { ...blocked,
+    company: { ...blocked.company, facility_expansion_level: 1 },
+    recruitment: { pool: [{ origin: 'regular', staff: makeCore('s5', '监督', null) }], content_candidates: [] }
+  }
+  const expandedCalls = []
+  const expandedCtx = newScenarioContext(3)
+  planWeek({ ctx: expandedCtx, state: expanded, variant: triple,
+    call: (name, payload) => {
+      expandedCalls.push(name)
+      if (name === 'hire_core') {
+        const candidate = expanded.recruitment.pool[0].staff
+        return { state: { ...payload.state, staff: [...payload.state.staff, candidate],
+          recruitment: { ...payload.state.recruitment, pool: [] } } }
+      }
+      if (name === 'start_work') {
+        return { state: { ...payload.state, works: [...payload.state.works,
+          { id: 'w3', status: 'producing', supervisor_staff_id: 's5', common: { items: [] }, episodes: [] }] } }
+      }
+      return { state: payload.state, report: { funds: { costs: { salary: 1000 } } } }
+    } })
+  assert.equal(expandedCtx.supervisor_hires, 1)
+  assert.ok(expandedCalls.includes('hire_core'))
+  assert.ok(expandedCalls.includes('start_work'), 'Lv.1 释放编制后应能补监督并启动第三个项目')
+})
 
 test('M7 交付指标：按 Runtime Archive 的 DELIVERED/ABORTED 状态区分交付与中止', () => {
   const metric = (id) => M7_METRICS.find((entry) => entry.id === id).read
