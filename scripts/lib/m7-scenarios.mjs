@@ -28,7 +28,7 @@ export const M7_READ_ONLY_COMMANDS = Object.freeze(['hash_state', 'validate_stat
 export const M7_STOP_LINE = deepFreeze({
   full_run_weeks: 520,
   prep_run_weeks: 12,
-  prep_run_max_weeks: 24,
+  prep_run_max_weeks: 52, // 覆盖首作交付、Lv.1 免费扩编与后续监督招聘的真实 Runtime 路径
   milestone_weeks: Object.freeze([52, 104, 208, 312, 416, 520]),
   save_restore_week: 260,
   prep_save_restore_week: 8,
@@ -167,7 +167,7 @@ export const M7_ROUTES = deepFreeze([
     id: 'quality_single',
     label: '高质量单开',
     intent: '一次只推进一部作品，集中社内产能与合格监督，少外包，靠档期与人员稳定拿高质量',
-    seeds: Object.freeze([20261207, 20261211, 20261219]),
+    seeds: Object.freeze([20261207, 20261211, 20261219, 20261237, 20261243, 20261259, 20261261, 20261273]),
     variants: Object.freeze([{
       id: 'single',
       label: '单开',
@@ -194,7 +194,7 @@ export const M7_ROUTES = deepFreeze([
     id: 'multi_project',
     label: '多项目经营',
     intent: '并行推进多个企划，分别验证轻资产外包上限与全社内产能上限',
-    seeds: Object.freeze([20261223, 20261229, 20261231]),
+    seeds: Object.freeze([20261223, 20261229, 20261231, 20261267, 20261271, 20261279, 20261283]),
     variants: Object.freeze([
       {
         id: 'asset_light_dual',
@@ -242,7 +242,7 @@ export const M7_ROUTES = deepFreeze([
     id: 'steady_normal',
     label: '普通稳健',
     intent: '不刻意追求高评级或多开，按现金流保守接单、渐进扩编',
-    seeds: Object.freeze([20261241, 20261247, 20261253]),
+    seeds: Object.freeze([20261241, 20261247, 20261253, 20261289, 20261297, 20261301, 20261303, 20261307]),
     variants: Object.freeze([{
       id: 'steady',
       label: '稳健',
