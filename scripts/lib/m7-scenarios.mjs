@@ -222,7 +222,8 @@ export const M7_ROUTES = deepFreeze([
         concurrency: 3,
         mode_preference: Object.freeze(['contract']),
         outsource: { units_per_week: 0, supplier_ids: Object.freeze([]) },
-        staffing: { supervisor_target: 3, cash_reserve_weeks: 6, temp_seats_target: 3, temp_ability: 'original_art' },
+        // 开局团队缺声音专才，声音控制/混录属于必须社内完成的关键工序；临时工优先补声音而非重复补作画。
+        staffing: { supervisor_target: 3, cash_reserve_weeks: 6, temp_seats_target: 3, temp_ability: 'sound' },
         facility: { target_level: 1, cash_multiple: 2 },
         ip_policy: { prefer_series: true, genre: null },
         extra_commands: Object.freeze(['upgrade_facility_expansion']),
