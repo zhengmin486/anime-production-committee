@@ -252,8 +252,28 @@ test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () 
 test('M7 策略跨首作交付预演：真实 Runtime 解锁 Lv.1 后能扩编并启动第三项目', () => {
   const { route } = findVariant('multi_project', 'in_house_triple')
   const seed = route.seeds[0]
+  const weeklyTrace = []
+  const traceCall = (name, payload) => {
+    const result = call(name, payload)
+    if (name === 'advance_week' && !result.error) {
+      const state = result.state
+      const summarize = (work) => {
+        const items = work.common.items.concat(work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items)))
+        const done = items.reduce((sum, item) => sum + item.work_done, 0)
+        const total = items.reduce((sum, item) => sum + item.work_total, 0)
+        const gates = items.filter((item) => item.is_gate)
+        return { id: work.id, status: work.status, done, total, pct: total ? Math.round(done * 100 / total) : 100,
+          gates: gates.map((item) => ({ id: item.id, done: item.work_done, total: item.work_total, deps: item.deps })) }
+      }
+      weeklyTrace.push({ week: state.company.week, staff: state.staff.map((member) => ({
+        id: member.id, role: member.role, assignment: member.assignment_work_id,
+        rest: member.forced_rest_weeks, fatigue: member.fatigue
+      })), works: state.works.map(summarize) })
+    }
+    return result
+  }
   const prep = runScenario({
-    call, route_id: 'multi_project', variant_id: 'in_house_triple', seed,
+    call: traceCall, route_id: 'multi_project', variant_id: 'in_house_triple', seed,
     weeks: M7_STOP_LINE.prep_run_max_weeks,
     save_restore_week: M7_STOP_LINE.prep_save_restore_week
   })
@@ -269,6 +289,7 @@ test('M7 策略跨首作交付预演：真实 Runtime 解锁 Lv.1 后能扩编�
     },
     observations: prep.observations,
     snapshots: prep.snapshots,
+    weeklyTrace: weeklyTrace.filter((entry) => entry.week % 4 === 0 || entry.week >= 48),
     archived: prep.state.archive.works.map((work) => ({
       id: work.id, status: work.status, delivery: work.delivery ?? null,
       opened_week: work.opened_week, deadline_week: work.deadline_week
