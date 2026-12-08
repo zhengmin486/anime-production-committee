@@ -301,7 +301,11 @@ test('M7 策略跨首作交付预演：真实 Runtime 解锁 Lv.1 后能扩编�
       delivered_projects: prep.metrics.delivered_projects,
       forced_deliveries: prep.metrics.forced_deliveries,
       delayed_deliveries: prep.metrics.delayed_deliveries,
-      started_projects: prep.metrics.started_projects
+      started_projects: prep.metrics.started_projects,
+      max_concurrent_projects: prep.metrics.max_concurrent_projects,
+      weeks_at_concurrency_3: prep.metrics.weeks_at_concurrency_3,
+      first_reached_concurrency_3_week: prep.metrics.first_reached_concurrency_3_week,
+      supervisor_seats_peak: prep.metrics.supervisor_seats_peak
     },
     observations: prep.observations,
     snapshots: prep.snapshots,
@@ -318,6 +322,14 @@ test('M7 策略跨首作交付预演：真实 Runtime 解锁 Lv.1 后能扩编�
   assert.ok(prep.state.company.facility_expansion_level >= 1, `${label} 首作交付后必须真实解锁 Lv.1 编制`)
   assert.ok(prep.observations.supervisor_hires >= 1, `${label} 必须在 Lv.1 后真实招聘到监督`)
   assert.ok(prep.metrics.started_projects >= 3, `${label} 必须在扩编后真实启动第三项目`)
+  assert.ok(prep.metrics.max_concurrent_projects >= 3,
+    `${label} 必须真实达到同时三开，不能用累计启动数代替: ${JSON.stringify({
+      max_concurrent_projects: prep.metrics.max_concurrent_projects,
+      weeks_at_concurrency_3: prep.metrics.weeks_at_concurrency_3,
+      first_reached_concurrency_3_week: prep.metrics.first_reached_concurrency_3_week
+    })}`)
+  assert.ok(prep.metrics.weeks_at_concurrency_3 >= 1, `${label} 必须至少有一周同时在制三个项目`)
+  assert.ok(prep.metrics.supervisor_seats_peak >= 3, `${label} 三开时必须有三个实际监督席位`)
   assert.equal(prep.observations.start_rejections.INVALID_STATE ?? 0, 0)
   assert.equal(prep.observations.start_rejections['hire_core:CAPACITY_EXCEEDED'] ?? 0, 0)
   assert.ok(prep.save_restore.replay?.equal, `${label} 跨交付预演的存档分叉重放必须一致`)
