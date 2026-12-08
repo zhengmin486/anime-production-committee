@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "cards": [
+    {
+      "schema_version": 1,
+      "card_id": "gpc_original_draft",
+      "kind": "original",
+      "revision": 1,
+      "fixed": {
+        "source_type": "original"
+      },
+      "candidates": {
+        "blueprint_id": [
+          "ova_small",
+          "short_small",
+          "tv_medium"
+        ],
+        "genre": [
+          "fantasy",
+          "scifi",
+          "daily",
+          "action",
+          "idol",
+          "sports"
+        ],
+        "name_head": [
+          "雨夜",
+          "星屑",
+          "旧街",
+          "雾钟",
+          "青空",
+          "铁轨"
+        ],
+        "name_tail": [
+          "书库",
+          "航线",
+          "面包房",
+          "修理站",
+          "回声",
+          "邮局"
+        ],
+        "logline_head": [
+          "见习管理员在黎明前归还会改写记忆的书",
+          "边境维修站接到不该存在的旧订单",
+          "深夜面包房为失眠者烤制回忆的味道"
+        ],
+        "logline_tail": [
+          "却发现了委托人身后的秘密",
+          "并在停战前找出了真正的委托人",
+          "让每个来客都记住了那一周"
+        ]
+      },
+      "ranges": {
+        "target_quality": [
+          55,
+          70
+        ]
+      },
+      "depends": [
+        {
+          "when_field": "blueprint_id",
+          "when_in": [
+            "ova_small"
+          ],
+          "target_field": "genre",
+          "allow": [
+            "fantasy",
+            "scifi",
+            "daily"
+          ]
+        },
+        {
+          "when_field": "blueprint_id",
+          "when_in": [
+            "tv_medium"
+          ],
+          "target_field": "genre",
+          "allow": [
+            "fantasy",
+            "scifi",
+            "daily"
+          ]
+        }
+      ],
+      "derive": {
+        "name": [
+          "name_head",
+          "name_tail"
+        ],
+        "logline": [
+          "logline_head",
+          "logline_tail"
+        ],
+        "spec_from": "blueprint_id"
+      },
+      "blueprint_specs": {
+        "ova_small": {
+          "scale": "ova",
+          "tier": "small",
+          "episode_count": 1
+        },
+        "short_small": {
+          "scale": "short",
+          "tier": "small",
+          "episode_count": 4
+        },
+        "tv_medium": {
+          "scale": "tv",
+          "tier": "medium",
+          "episode_count": 12
+        }
+      }
+    },
+    {
+      "schema_version": 1,
+      "card_id": "gpc_market_adaptation",
+      "kind": "market",
+      "revision": 1,
+      "fixed": {
+        "source_type": "light_novel"
+      },
+      "candidates": {
+        "blueprint_id": [
+          "ova_small",
+          "short_small"
+        ],
+        "genre": [
+          "fantasy",
+          "daily",
+          "action"
+        ],
+        "name_head": [
+          "雾钟塔",
+          "赤翼",
+          "纸飞机",
+          "潮汐"
+        ],
+        "name_tail": [
+          "第十三班",
+          "剑谭",
+          "逆流",
+          "档案"
+        ],
+        "logline_head": [
+          "午夜驶入不存在列车的检票员",
+          "王国崩塌前夕护送王女的剑士",
+          "沿着 upstream 找回错寄的信"
+        ],
+        "logline_tail": [
+          "必须在天亮前找回乘客姓名",
+          "在七日旅途中重新理解忠诚",
+          "把没说出口的话送到收件人手里"
+        ]
+      },
+      "ranges": {
+        "target_quality": [
+          55,
+          65
+        ]
+      },
+      "depends": [
+        {
+          "when_field": "blueprint_id",
+          "when_in": [
+            "short_small"
+          ],
+          "target_field": "genre",
+          "allow": [
+            "fantasy",
+            "action"
+          ]
+        }
+      ],
+      "derive": {
+        "name": [
+          "name_head",
+          "name_tail"
+        ],
+        "logline": [
+          "logline_head",
+          "logline_tail"
+        ],
+        "spec_from": "blueprint_id"
+      },
+      "blueprint_specs": {
+        "ova_small": {
+          "scale": "ova",
+          "tier": "small",
+          "episode_count": 1
+        },
+        "short_small": {
+          "scale": "short",
+          "tier": "small",
+          "episode_count": 4
+        }
+      }
+    }
+  ]
+}

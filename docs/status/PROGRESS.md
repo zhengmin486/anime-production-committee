@@ -659,3 +659,11 @@ superseded_by: []
 - **结论：12 组终局声望全部为 0（T0），全部声望目标与质量类预登记区间未通过**。现金不是约束（终局 3.98–7.78 亿），主因是强制交付与 Q_min 质量违约常态化；正向声望不足以抵消负向累计。
 - 延期分层路径本次未覆盖：`delayed_deliveries` 全为 0，场景策略未使用 `request_extension`；是否纳入策略命令待裁决。未改任何 `M7_TEMP` 参数，#60 保持开放。
 - 证据：`docs/evidence/ISSUE60_M7_FORMAL_RUN_2026-12-07.md`。PR #308 因与 #309 重复已关闭。
+
+## Issue #281 通用随机内容卡首版（2026-12-08）
+
+- 新增 `scripts/lib/generic-content.mjs`：以固定值 / 候选集合 / 范围随机 / 条件依赖 / 推导字段五类声明式规则描述通用卡；独立随机坐标 `(seed, week, index, Stream.misc, purpose=hashText('generic_content'))`，不扰动既有市场/生产/事件坐标。
+- 新增 `content/generic/project_cards.json`：原创草稿与市场改编各一张通用卡；蓝图 id 推导规模/集数，条件依赖在抽取前收窄候选池；空池 / 约束冲突 / 非法坐标 / 重复 id 均显式失败，不静默回退。
+- 生成实例先过自身完整性校验，测试再映射为正式企划卡交 `loadOriginalProjectCards` / `loadMarketProjectCards` 校验；7 条定向测试接入 `content assets validation` 门禁。
+- 证据：`docs/evidence/ISSUE281_GENERIC_CONTENT_CARD_2026-12-08.md`。
+- 未做：运行时入池（会改变固定 seed 下的卡序列，影响已完成的 M7 正式结果，入口选择待裁决）；在线 AI、内容丰富度与概率调参；Runtime/WASM 契约变更。

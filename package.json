@@ -55,7 +55,7 @@
     "test:calibration": "node scripts/build-v4.mjs && node --test scripts/production-calibration.test.mjs scripts/economy-calibration.test.mjs scripts/reputation-calibration.test.mjs",
     "test:opportunities": "node --test scripts/opportunity.test.mjs",
     "validate:content-assets": "node scripts/validate-content-assets.mjs",
-    "test:content-assets": "node --test scripts/content-assets.test.mjs",
+    "test:content-assets": "node --test scripts/content-assets.test.mjs scripts/generic-content.test.mjs",
     "derive:high-spec-blueprints": "node scripts/derive-high-spec-blueprints.mjs",
     "test:core:all": "npm run test:unit && npm run test:wasm && npm run test:native && npm run test:v4"
   },
