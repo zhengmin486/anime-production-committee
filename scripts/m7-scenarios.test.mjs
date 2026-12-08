@@ -475,6 +475,7 @@ test('M7 策略：临时招聘遵守声望工位上限，核心招聘等待编�
 
   const expanded = { ...blocked,
     company: { ...blocked.company, facility_expansion_level: 1 },
+    works: blocked.works.map((work) => ({ ...work, status: 'producing' })),
     recruitment: { pool: [{ origin: 'regular', staff: makeCore('s5', '监督', null) }], content_candidates: [] }
   }
   const expandedCalls = []
