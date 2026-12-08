@@ -65,4 +65,4 @@ jobs:
         run: npm run build:v4
 
       - name: Run isolated cross-delivery diagnostic
-        run: node --test --test-name-pattern='M7 策略跨首作交付预演' scripts/m7-scenarios.test.mjs
+        run: npm run test:m7:strategy
