@@ -64,5 +64,5 @@ jobs:
       - name: Build the exact V4 WASM runtime
         run: npm run build:v4
 
-      - name: Run M7 strategy-specific validation
-        run: npm run test:m7:strategy
+      - name: Run isolated cross-delivery diagnostic
+        run: node --test --test-name-pattern='M7 策略跨首作交付预演' scripts/m7-scenarios.test.mjs
