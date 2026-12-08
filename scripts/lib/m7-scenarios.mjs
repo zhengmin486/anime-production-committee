@@ -48,8 +48,41 @@ const COMMITMENT_INVESTMENT_DIVISOR = 2
 // 与 kernel::facility_expansion_upgrade_cost 同表（下标为当前等级），只用于场景输入的扩建判断
 const FACILITY_UPGRADE_COST = Object.freeze({ 1: 24000000, 2: 48000000, 3: 85000000, 4: 135000000, 5: 210000000 })
 
-function isSupervisor(member) {
-  return SUPERVISOR_ROLES.includes(member.role)
+function coreStaffCapacity(level) {
+  return [4, 8, 12, 16, 20, 24, 30][Math.max(0, Math.min(6, level ?? 0))]
+}
+
+function temporaryStaffCapacity(reputation) {
+  const thresholds = [100, 250, 600, 2000, 10000, 60000, 300000]
+  const capacities = [1, 1, 2, 2, 3, 3, 4, 4]
+  let tier = 0
+  while (tier < thresholds.length && reputation >= thresholds[tier]) tier++
+  return capacities[tier]
+}
+
+// 镜像 Runtime kernel::can_supervise_project：职业通道、作品类型、规模与七维综合 S 必须同时满足。
+// 不把「职业名称看起来像监督」当作资格；最终开工仍由 Runtime 再次校验。
+function canSuperviseOffer(member, offer) {
+  if (!member || member.employment === 'temporary' || (member.forced_rest_weeks ?? 0) > 0) return false
+  const scale = offer.scale ?? 'tv'
+  const shortOrOva = scale === 'short' || scale === 'ova'
+  const channel = SUPERVISOR_ROLES.includes(member.role) || (member.role === '演出' && shortOrOva)
+  if (!channel) return false
+  const typeIndex = scale === 'short' ? 0 : scale === 'ova' ? 1 : scale === 'movie' ? 3 : 2
+  const workload = offer.workload_scale_permille ?? 1000
+  const sizeIndex = workload < 900 ? 0 : workload <= 1100 ? 1 : 2
+  const thresholds = [[25, 40, 50], [0, 45, 55], [45, 55, 65], [50, 62, 72]]
+  const values = Object.values(member.abilities ?? {}).sort((a, b) => b - a)
+  if (values.length !== 7 || values.some((value) => !Number.isInteger(value))) return false
+  const top3 = values[0] + values[1] + values[2]
+  const middle = values[3] + values[4]
+  const tail = values[5] + values[6]
+  const compositeSCenti = Math.floor((top3 * 200 + middle * 120 + tail * 80) / 10)
+  return compositeSCenti >= thresholds[typeIndex][sizeIndex] * 100
+}
+
+function hasIdleSupervisor(state, offer) {
+  return state.staff.some((member) => member.assignment_work_id == null && canSuperviseOffer(member, offer))
 }
 
 // §6.2 指标口径：全部从 Runtime 状态、advance_week 报告与 Archive 只读推导，不新增状态归属。
@@ -257,7 +290,7 @@ export const M7_REPUTATION_TARGETS = deepFreeze({
 // §7.3 要求同时报告的额外观测项（不构成区间断言）
 export const M7_EXTRA_OBSERVATIONS = deepFreeze([
   'salaried_staff_peak', 'temp_staff_hires', 'event_resolutions', 'offer_skipped_by_cash_gate',
-  'ip_offers_seen', 'series_offer_matches', 'facility_upgrades', 'supervisor_hires', 'start_rejections',
+  'ip_offers_seen', 'series_offer_matches', 'facility_upgrades', 'supervisor_hires', 'supervisor_wait_weeks', 'start_rejections',
   'temp_rejections', 'temp_skipped_by_cash_gate', 'reputation_events_by_reason'
 ])
 
@@ -303,9 +336,7 @@ function idleStaff(state) {
   return state.staff.filter((member) => member.assignment_work_id === null && !supervising.has(member.id))
 }
 
-function supervisorSeats(state) {
-  return state.staff.filter((member) => member.employment === 'core' && isSupervisor(member)).length
-}
+
 
 function commitmentFor(offer, variant, mode) {
   if (mode !== 'committee') return 0
@@ -345,7 +376,9 @@ function hireTemps({ ctx, call, state, variant }) {
   const ability = variant.staffing.temp_ability ?? 'original_art'
   const weekly = ctx.weekly_fixed_cost > 0 ? ctx.weekly_fixed_cost : FALLBACK_WEEKLY_FIXED
   const reserve = weekly * variant.staffing.cash_reserve_weeks
-  let seats = target - state.staff.filter((member) => member.employment === 'temporary').length
+  // 弹性工位随声望档位开放；目标人数不能越过 Runtime 当前真实容量。
+  const currentTemps = state.staff.filter((member) => member.employment === 'temporary').length
+  let seats = Math.max(0, Math.min(target, temporaryStaffCapacity(state.company.reputation)) - currentTemps)
   while (seats > 0) {
     const works = producingWorks(state)
     if (works.length === 0) break
@@ -423,24 +456,45 @@ export function planWeek({ ctx, call, state, variant, allowed = M7_SCENARIO_COMM
     }
   }
 
-  // INV-27 反馈闭环：上一次开工因缺合格监督失败，则本周先从常规池补一名监督
-  if (ctx.need_supervisor && supervisorSeats(state) < variant.staffing.supervisor_target) {
-    const candidate = state.recruitment.pool.find((entry) => entry.origin === 'regular' && isSupervisor(entry.staff))
-    if (candidate) {
-      const hired = strategyCall('hire_core', { state, staff_id: candidate.staff.id })
-      if (!hired.error) { state = hired.state; ctx.supervisor_hires++ }
-      else ctx.start_rejections[`hire_core:${hired.error.code}`] =
-        (ctx.start_rejections[`hire_core:${hired.error.code}`] ?? 0) + 1
-    }
-    ctx.need_supervisor = false
-  }
-
   state = hireTemps({ ctx, call: strategyCall, state, variant })
 
   let guard = 0
   while (producingWorks(state).length < variant.concurrency && guard++ < variant.concurrency) {
     const choice = pickOffer(state, variant, ctx)
     if (!choice) { ctx.offer_skipped_by_cash_gate++; break }
+    // 开工前先按 Runtime 的真实资格矩阵检查空闲监督。Lv.0 编制满员时不反复调用
+    // hire_core；首作交付取得免费 Lv.1 后，才有空间补充监督并继续扩开。
+    if (!hasIdleSupervisor(state, choice.offer)) {
+      const coreCount = state.staff.filter((member) => member.employment === 'core').length
+      const capacity = coreStaffCapacity(state.company.facility_expansion_level)
+      const candidates = [
+        ...(state.recruitment.pool ?? []),
+        ...(state.recruitment.content_candidates ?? [])
+      ].filter((entry) => {
+        const expires = entry.expires_week
+        return entry.staff?.employment === 'core' &&
+          (expires == null || state.company.week < expires) &&
+          canSuperviseOffer(entry.staff, choice.offer)
+      }).sort((a, b) => {
+        const score = (entry) => Object.values(entry.staff.abilities).sort((x, y) => y - x)
+          .reduce((sum, value, index) => sum + value * [200, 200, 200, 120, 120, 80, 80][index], 0)
+        return score(b) - score(a) || a.staff.id.localeCompare(b.staff.id)
+      })
+      if (coreCount < capacity && candidates.length > 0) {
+        const hired = strategyCall('hire_core', { state, staff_id: candidates[0].staff.id })
+        if (!hired.error) {
+          state = hired.state
+          ctx.supervisor_hires++
+        } else {
+          ctx.start_rejections[`hire_core:${hired.error.code}`] =
+            (ctx.start_rejections[`hire_core:${hired.error.code}`] ?? 0) + 1
+        }
+      }
+      if (!hasIdleSupervisor(state, choice.offer)) {
+        ctx.supervisor_wait_weeks++
+        break
+      }
+    }
     const payload = { state, offer_id: choice.offer.id, mode: choice.mode }
     if (choice.mode === 'committee') {
       payload.percent = variant.committee.percent
@@ -450,7 +504,6 @@ export function planWeek({ ctx, call, state, variant, allowed = M7_SCENARIO_COMM
     const started = strategyCall('start_work', payload)
     if (started.error) {
       ctx.start_rejections[started.error.code] = (ctx.start_rejections[started.error.code] ?? 0) + 1
-      if (started.error.message?.includes('INV-27')) ctx.need_supervisor = true
       break
     }
     state = started.state
@@ -555,7 +608,7 @@ export function newScenarioContext(seed) {
     series_offer_matches: 0,
     facility_upgrades: 0,
     supervisor_hires: 0,
-    need_supervisor: false,
+    supervisor_wait_weeks: 0,
     aborted_projects: 0,
     initial_reputation: 0,
     reputation_events_by_reason: {},
