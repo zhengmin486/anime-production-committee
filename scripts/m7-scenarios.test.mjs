@@ -454,9 +454,11 @@ test('M7 策略：临时招聘遵守声望工位上限，核心招聘等待编�
     finance: { opening_funds: 10600000, balance: 20000000 },
     staff: [makeCore('s1', '监督', 'w1'), makeCore('s2', 'director', 'w2'),
       makeCore('s3', '作画', 'w1'), makeCore('s4', '脚本', 'w2')],
+    // 已占用的监督仍绑定历史项目，但当前没有在制项目；Lv.0 策略因此会尝试开一部新作，
+    // 并验证满编时应等待而不是重复提交 hire_core/start_work。
     works: [
-      { id: 'w1', status: 'producing', supervisor_staff_id: 's1', common: { items: [] }, episodes: [] },
-      { id: 'w2', status: 'producing', supervisor_staff_id: 's2', common: { items: [] }, episodes: [] }
+      { id: 'w1', status: 'DELIVERED', supervisor_staff_id: 's1', common: { items: [] }, episodes: [] },
+      { id: 'w2', status: 'DELIVERED', supervisor_staff_id: 's2', common: { items: [] }, episodes: [] }
     ],
     contracts: [], suppliers: [], temporary_candidates: [],
     recruitment: { pool: [{ origin: 'regular', staff: makeCore('s5', '监督', null) }], content_candidates: [] },
