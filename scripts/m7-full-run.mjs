@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * M7 正式批量运行器。
- * 默认执行全部 12 组；设置 M7_SCENARIO_INDEX=1..12 时只执行对应场景，供 CI 矩阵并行运行。
+ * 默认执行全部 30 组；设置 M7_SCENARIO_INDEX=1..30 时只执行对应场景，供 CI 矩阵并行运行。
  * 不修改路线、seed、M7_TEMP 或停止线。单组失败仍落盘并以非零退出码标记。
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
@@ -40,8 +40,8 @@ const factory = (await import('../build/v4/v4.mjs')).default
 const core = await factory()
 const call = (name, payload) => JSON.parse(core[name](JSON.stringify(payload)))
 const allRuns = scenarioRuns()
-if (allRuns.length !== 12 || allRuns.some((run) => run.weeks !== M7_STOP_LINE.full_run_weeks)) {
-  throw new Error(`正式运行清单异常：预期 12 组 × ${M7_STOP_LINE.full_run_weeks} 周，实际 ${allRuns.length} 组`)
+if (allRuns.length !== 30 || allRuns.some((run) => run.weeks !== M7_STOP_LINE.full_run_weeks)) {
+  throw new Error(`正式运行清单异常：预期 30 组 × ${M7_STOP_LINE.full_run_weeks} 周，实际 ${allRuns.length} 组`)
 }
 const selectedIndex = process.env.M7_SCENARIO_INDEX === undefined
   ? null
@@ -65,7 +65,7 @@ for (let index = 0; index < runs.length; index++) {
   const runNumber = runNumbers[index]
   const file = `${String(runNumber).padStart(2, '0')}-${scenario.route_id}-${scenario.variant_id}-${scenario.seed}.json`
   const runStartedAt = new Date().toISOString()
-  console.log(`[${runNumber}/12] START ${label} (${scenario.weeks} weeks)`)
+  console.log(`[${runNumber}/30] START ${label} (${scenario.weeks} weeks)`)
   try {
     const result = runScenario({
       call,
