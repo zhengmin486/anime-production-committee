@@ -93,6 +93,10 @@ export const M7_METRICS = deepFreeze([
   { id: 'cash_coverage_weeks_min', label: '现金覆盖周数下限', read: (ctx) => ctx.cash_coverage_weeks_min },
   { id: 'closed_by_insolvency', label: '是否破产关闭', read: (ctx) => ctx.state.company.end_reason === 'bankruptcy' },
   { id: 'started_projects', label: '项目启动数', read: (ctx) => ctx.started_projects },
+  { id: 'max_concurrent_projects', label: '最高同时在制项目数', read: (ctx) => ctx.max_concurrent_projects },
+  { id: 'weeks_at_concurrency_3', label: '同时三开周数', read: (ctx) => ctx.weeks_at_concurrency_3 },
+  { id: 'first_reached_concurrency_3_week', label: '首次达到同时三开的周数', read: (ctx) => ctx.first_reached_concurrency_3_week },
+  { id: 'supervisor_seats_peak', label: '同时占用监督席位峰值', read: (ctx) => ctx.supervisor_seats_peak },
   { id: 'delivered_projects', label: '成功交付数', read: (ctx) => ctx.state.archive.works.filter((work) => work.status === 'DELIVERED').length },
   { id: 'low_quality_deliveries', label: '低质量交付数', read: (ctx) => ctx.state.archive.works.filter((work) => work.status === 'DELIVERED' && work.quality_score < 50).length },
   { id: 'aborted_projects', label: '中止数', read: (ctx) => ctx.aborted_projects },
@@ -575,6 +579,17 @@ export function planWeek({ ctx, call, state, variant, allowed = M7_SCENARIO_COMM
     }
   }
 
+  // 按每周推进前的真实在制状态采样；累计开工数不参与并发判断。
+  const activeWorks = producingWorks(state)
+  const concurrent = activeWorks.length
+  ctx.max_concurrent_projects = Math.max(ctx.max_concurrent_projects, concurrent)
+  if (concurrent >= 3) {
+    ctx.weeks_at_concurrency_3++
+    if (ctx.first_reached_concurrency_3_week === null) ctx.first_reached_concurrency_3_week = state.company.week
+  }
+  const occupiedSupervisorSeats = new Set(activeWorks.map((work) => work.supervisor_staff_id).filter(Boolean)).size
+  ctx.supervisor_seats_peak = Math.max(ctx.supervisor_seats_peak, occupiedSupervisorSeats)
+
   const advanced = strategyCall('advance_week', { state })
   if (advanced.error) throw new Error(`advance_week 失败 week=${state.company.week}: ${advanced.error.code} ${advanced.error.message}`)
   state = advanced.state
@@ -608,6 +623,10 @@ export function newScenarioContext(seed) {
     cash_coverage_weeks_min: Number.POSITIVE_INFINITY,
     weekly_fixed_cost: 0,
     started_projects: 0,
+    max_concurrent_projects: 0,
+    weeks_at_concurrency_3: 0,
+    first_reached_concurrency_3_week: null,
+    supervisor_seats_peak: 0,
     start_rejections: {},
     outsource_contracts: 0,
     supplier_reserved_peak: 0,
