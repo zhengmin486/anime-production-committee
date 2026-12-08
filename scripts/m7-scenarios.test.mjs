@@ -253,8 +253,23 @@ test('M7 策略跨首作交付预演：真实 Runtime 解锁 Lv.1 后能扩编�
   const { route } = findVariant('multi_project', 'in_house_triple')
   const seed = route.seeds[0]
   const weeklyTrace = []
+  const initialOffers = []
+  const selectedOffers = []
   const traceCall = (name, payload) => {
     const result = call(name, payload)
+    if (name === 'initialize' && !result.error) {
+      initialOffers.push(...result.state.market.slots.map((offer) => ({
+        id: offer.id, scale: offer.scale, workload_scale_permille: offer.workload_scale_permille,
+        blueprint_id: offer.blueprint_id, contract_budget: offer.contract_budget,
+        allowed_modes: offer.allowed_modes, min_reputation: offer.min_reputation
+      })))
+    }
+    if (name === 'start_work' && !result.error) {
+      const offer = payload.state.market.slots.find((entry) => entry.id === payload.offer_id)
+      selectedOffers.push({ offer_id: payload.offer_id, scale: offer?.scale,
+        workload_scale_permille: offer?.workload_scale_permille, blueprint_id: offer?.blueprint_id,
+        mode: payload.mode, week: payload.state.company.week })
+    }
     if (name === 'advance_week' && !result.error) {
       const state = result.state
       const summarize = (work) => {
@@ -281,6 +296,7 @@ test('M7 策略跨首作交付预演：真实 Runtime 解锁 Lv.1 后能扩编�
   console.log('[M7 cross-delivery diagnostic]', JSON.stringify({
     week: prep.state.company.week,
     facility_expansion_level: prep.state.company.facility_expansion_level,
+    initialOffers, selectedOffers,
     metrics: {
       delivered_projects: prep.metrics.delivered_projects,
       forced_deliveries: prep.metrics.forced_deliveries,
@@ -292,6 +308,8 @@ test('M7 策略跨首作交付预演：真实 Runtime 解锁 Lv.1 后能扩编�
     weeklyTrace: weeklyTrace.filter((entry) => entry.week % 4 === 0 || entry.week >= 48),
     archived: prep.state.archive.works.map((work) => ({
       id: work.id, status: work.status, delivery: work.delivery ?? null,
+      scale: work.scale, workload_scale_permille: work.workload_scale_permille,
+      blueprint_id: work.blueprint_id, episode_count: work.episodes?.length,
       opened_week: work.opened_week, deadline_week: work.deadline_week
     }))
   }))
