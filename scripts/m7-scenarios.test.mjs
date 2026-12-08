@@ -227,6 +227,15 @@ test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () 
       assert.equal(replay.state.company.week, prep.state.company.week)
       assert.equal(JSON.stringify(replay.snapshots), JSON.stringify(prep.snapshots), `${label} 同 seed 预演不可复现`)
     }
+    // 策略专用门禁：运行时容量拒绝和 INV-27 不应再被策略重复触发。
+    assert.equal(prep.observations.start_rejections.INVALID_STATE ?? 0, 0,
+      `${label} 不应因监督资格/项目状态错误反复尝试开工: ${JSON.stringify(prep.observations.start_rejections)}`)
+    assert.equal(prep.observations.start_rejections['hire_core:CAPACITY_EXCEEDED'] ?? 0, 0,
+      `${label} 不应在核心编制满员时反复招聘: ${JSON.stringify(prep.observations.start_rejections)}`)
+    assert.equal(prep.observations.temp_rejections.CAPACITY_EXCEEDED ?? 0, 0,
+      `${label} 不应超出声望弹性工位上限招聘临时员工: ${JSON.stringify(prep.observations.temp_rejections)}`)
+    assert.ok(prep.observations.supervisor_wait_weeks <= M7_STOP_LINE.prep_run_weeks,
+      `${label} 监督等待周数不得超过实际推进周数`)
     table.push({ route: label, ...prep.metrics, ...prep.observations,
       status: prep.state.company.status, snapshots: prep.snapshots.length, commands: prep.commands.length })
   }
