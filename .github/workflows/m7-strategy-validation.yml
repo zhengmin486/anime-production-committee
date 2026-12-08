@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   strategy-validation:
-    name: M7 strategy unit + 12-week WASM preview
+    name: M7 30-scenario + cross-delivery WASM validation
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
