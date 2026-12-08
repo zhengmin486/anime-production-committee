@@ -258,6 +258,22 @@ test('M7 策略跨首作交付预演：真实 Runtime 解锁 Lv.1 后能扩编�
     save_restore_week: M7_STOP_LINE.prep_save_restore_week
   })
   const label = `multi_project/in_house_triple/seed=${seed}`
+  console.log('[M7 cross-delivery diagnostic]', JSON.stringify({
+    week: prep.state.company.week,
+    facility_expansion_level: prep.state.company.facility_expansion_level,
+    metrics: {
+      delivered_projects: prep.metrics.delivered_projects,
+      forced_deliveries: prep.metrics.forced_deliveries,
+      delayed_deliveries: prep.metrics.delayed_deliveries,
+      started_projects: prep.metrics.started_projects
+    },
+    observations: prep.observations,
+    snapshots: prep.snapshots,
+    archived: prep.state.archive.works.map((work) => ({
+      id: work.id, status: work.status, delivery: work.delivery ?? null,
+      opened_week: work.opened_week, deadline_week: work.deadline_week
+    }))
+  }))
   assert.ok(prep.state_valid, `${label} 跨交付预演状态非法: ${JSON.stringify(prep.state_error)}`)
   assert.ok(prep.metrics.delivered_projects >= 1, `${label} 必须真实完成首作交付`)
   assert.ok(prep.state.company.facility_expansion_level >= 1, `${label} 首作交付后必须真实解锁 Lv.1 编制`)
