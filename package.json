@@ -57,7 +57,8 @@
     "validate:content-assets": "node scripts/validate-content-assets.mjs",
     "test:content-assets": "node --test scripts/content-assets.test.mjs scripts/generic-content.test.mjs",
     "derive:high-spec-blueprints": "node scripts/derive-high-spec-blueprints.mjs",
-    "test:core:all": "npm run test:unit && npm run test:wasm && npm run test:native && npm run test:v4"
+    "test:core:all": "npm run test:unit && npm run test:wasm && npm run test:native && npm run test:v4",
+    "test:m7:strategy": "node --test scripts/m7-scenarios.test.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.65.1"
