@@ -106,7 +106,7 @@ test('M7 场景登记：三条路线、固定 seed、里程碑与命令白名单
     '熟练玩家冲刺登记为 T7')
 
   const runs = scenarioRuns()
-  assert.equal(runs.length, 12, '三条路线 × 固定 seed 的正式运行清单')
+  assert.equal(runs.length, 30, '三条路线/变体 × 30 个固定 seed 的正式运行清单')
   assert.ok(runs.every((run) => run.weeks === M7_STOP_LINE.full_run_weeks))
   assert.equal(new Set(runs.map((run) => `${run.route_id}/${run.variant_id}/${run.seed}`)).size, runs.length)
 })
@@ -198,7 +198,7 @@ test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () 
       runs.push(...route.seeds.map((seed) => ({ route_id: route.id, variant_id: variant.id, seed })))
     }
   }
-  assert.equal(runs.length, 12)
+  assert.equal(runs.length, 30)
   const table = []
   for (const run of runs) {
     const prep = runScenario({ call, ...run, weeks: M7_STOP_LINE.prep_run_weeks,
@@ -227,6 +227,15 @@ test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () 
       assert.equal(replay.state.company.week, prep.state.company.week)
       assert.equal(JSON.stringify(replay.snapshots), JSON.stringify(prep.snapshots), `${label} 同 seed 预演不可复现`)
     }
+    // 策略专用门禁：运行时容量拒绝和 INV-27 不应再被策略重复触发。
+    assert.equal(prep.observations.start_rejections.INVALID_STATE ?? 0, 0,
+      `${label} 不应因监督资格/项目状态错误反复尝试开工: ${JSON.stringify(prep.observations.start_rejections)}`)
+    assert.equal(prep.observations.start_rejections['hire_core:CAPACITY_EXCEEDED'] ?? 0, 0,
+      `${label} 不应在核心编制满员时反复招聘: ${JSON.stringify(prep.observations.start_rejections)}`)
+    assert.equal(prep.observations.temp_rejections.CAPACITY_EXCEEDED ?? 0, 0,
+      `${label} 不应超出声望弹性工位上限招聘临时员工: ${JSON.stringify(prep.observations.temp_rejections)}`)
+    assert.ok(prep.observations.supervisor_wait_weeks <= M7_STOP_LINE.prep_run_weeks,
+      `${label} 监督等待周数不得超过实际推进周数`)
     table.push({ route: label, ...prep.metrics, ...prep.observations,
       status: prep.state.company.status, snapshots: prep.snapshots.length, commands: prep.commands.length })
   }
@@ -238,6 +247,92 @@ test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () 
     temp_hires: row.temp_staff_hires, temp_skips: row.temp_skipped_by_cash_gate,
     temp_reject_reasons: row.temp_rejections, status: row.status })), null, 2))
   assert.ok(table.every((row) => row.started_projects >= 1), '每条路线都应能仅凭登记命令开工')
+})
+
+test('M7 策略跨首作交付预演：真实 Runtime 解锁 Lv.1 后能扩编并启动第三项目', () => {
+  const { route } = findVariant('multi_project', 'in_house_triple')
+  const seed = route.seeds[0]
+  const weeklyTrace = []
+  const initialOffers = []
+  const selectedOffers = []
+  const traceCall = (name, payload) => {
+    const result = call(name, payload)
+    if (name === 'initialize' && !result.error) {
+      initialOffers.push(...result.state.market.slots.map((offer) => ({
+        id: offer.id, scale: offer.scale, workload_scale_permille: offer.workload_scale_permille,
+        blueprint_id: offer.blueprint_id, contract_budget: offer.contract_budget,
+        allowed_modes: offer.allowed_modes, min_reputation: offer.min_reputation
+      })))
+    }
+    if (name === 'start_work' && !result.error) {
+      const offer = payload.state.market.slots.find((entry) => entry.id === payload.offer_id)
+      selectedOffers.push({ offer_id: payload.offer_id, scale: offer?.scale,
+        workload_scale_permille: offer?.workload_scale_permille, blueprint_id: offer?.blueprint_id,
+        mode: payload.mode, week: payload.state.company.week })
+    }
+    if (name === 'advance_week' && !result.error) {
+      const state = result.state
+      const summarize = (work) => {
+        const items = work.common.items.concat(work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items)))
+        const done = items.reduce((sum, item) => sum + item.work_done, 0)
+        const total = items.reduce((sum, item) => sum + item.work_total, 0)
+        const gates = items.filter((item) => item.is_gate)
+        return { id: work.id, status: work.status, done, total, pct: total ? Math.round(done * 100 / total) : 100,
+          gates: gates.map((item) => ({ id: item.id, done: item.work_done, total: item.work_total, deps: item.deps })) }
+      }
+      weeklyTrace.push({ week: state.company.week, staff: state.staff.map((member) => ({
+        id: member.id, role: member.role, assignment: member.assignment_work_id,
+        rest: member.forced_rest_weeks, fatigue: member.fatigue
+      })), works: state.works.map(summarize) })
+    }
+    return result
+  }
+  const prep = runScenario({
+    call: traceCall, route_id: 'multi_project', variant_id: 'in_house_triple', seed,
+    weeks: M7_STOP_LINE.prep_run_max_weeks,
+    save_restore_week: M7_STOP_LINE.prep_save_restore_week
+  })
+  const label = `multi_project/in_house_triple/seed=${seed}`
+  console.log('[M7 cross-delivery diagnostic]', JSON.stringify({
+    week: prep.state.company.week,
+    facility_expansion_level: prep.state.company.facility_expansion_level,
+    initialOffers, selectedOffers,
+    metrics: {
+      delivered_projects: prep.metrics.delivered_projects,
+      forced_deliveries: prep.metrics.forced_deliveries,
+      delayed_deliveries: prep.metrics.delayed_deliveries,
+      started_projects: prep.metrics.started_projects,
+      max_concurrent_projects: prep.metrics.max_concurrent_projects,
+      weeks_at_concurrency_3: prep.metrics.weeks_at_concurrency_3,
+      first_reached_concurrency_3_week: prep.metrics.first_reached_concurrency_3_week,
+      supervisor_seats_peak: prep.metrics.supervisor_seats_peak
+    },
+    observations: prep.observations,
+    snapshots: prep.snapshots,
+    weeklyTrace: weeklyTrace.filter((entry) => entry.week % 4 === 0 || entry.week >= 48),
+    archived: prep.state.archive.works.map((work) => ({
+      id: work.id, status: work.status, delivery: work.delivery ?? null,
+      scale: work.scale, workload_scale_permille: work.workload_scale_permille,
+      blueprint_id: work.blueprint_id, episode_count: work.episodes?.length,
+      opened_week: work.opened_week, deadline_week: work.deadline_week
+    }))
+  }))
+  assert.ok(prep.state_valid, `${label} 跨交付预演状态非法: ${JSON.stringify(prep.state_error)}`)
+  assert.ok(prep.metrics.delivered_projects >= 1, `${label} 必须真实完成首作交付`)
+  assert.ok(prep.state.company.facility_expansion_level >= 1, `${label} 首作交付后必须真实解锁 Lv.1 编制`)
+  assert.ok(prep.observations.supervisor_hires >= 1, `${label} 必须在 Lv.1 后真实招聘到监督`)
+  assert.ok(prep.metrics.started_projects >= 3, `${label} 必须在扩编后真实启动第三项目`)
+  assert.ok(prep.metrics.max_concurrent_projects >= 3,
+    `${label} 必须真实达到同时三开，不能用累计启动数代替: ${JSON.stringify({
+      max_concurrent_projects: prep.metrics.max_concurrent_projects,
+      weeks_at_concurrency_3: prep.metrics.weeks_at_concurrency_3,
+      first_reached_concurrency_3_week: prep.metrics.first_reached_concurrency_3_week
+    })}`)
+  assert.ok(prep.metrics.weeks_at_concurrency_3 >= 1, `${label} 必须至少有一周同时在制三个项目`)
+  assert.ok(prep.metrics.supervisor_seats_peak >= 3, `${label} 三开时必须有三个实际监督席位`)
+  assert.equal(prep.observations.start_rejections.INVALID_STATE ?? 0, 0)
+  assert.equal(prep.observations.start_rejections['hire_core:CAPACITY_EXCEEDED'] ?? 0, 0)
+  assert.ok(prep.save_restore.replay?.equal, `${label} 跨交付预演的存档分叉重放必须一致`)
 })
 
 test('M7 预登记断言：判定器只读登记区间，缺指标时不猜测', () => {
@@ -304,7 +399,10 @@ test('M7 周策略自守卫：planWeek 单独调用也不会把范围外命令�
   const state = {
     company: { week: 0, reputation: 0, status: 'running', facility_expansion_level: 0 },
     finance: { opening_funds: 10600000, balance: 20000000 },
-    staff: [],
+    staff: [{
+      id: 'sup1', employment: 'core', role: '监督', assignment_work_id: null, forced_rest_weeks: 0,
+      abilities: { planning: 90, direction: 90, original_art: 90, animation: 90, photography: 90, sound: 90, coordination: 90 }
+    }],
     works: [],
     contracts: [],
     suppliers: [],
@@ -328,6 +426,78 @@ test('M7 周策略自守卫：planWeek 单独调用也不会把范围外命令�
   assert.ok(planned.state)
 })
 
+
+test('M7 策略：临时招聘遵守声望工位上限，核心招聘等待编制释放且只在具备条件时开工', () => {
+  const { variant: single } = findVariant('quality_single', 'single')
+  const tempState = {
+    company: { week: 10, reputation: 100, status: 'running', facility_expansion_level: 0 },
+    finance: { opening_funds: 10600000, balance: 20000000 },
+    staff: [{ id: 'temp1', employment: 'temporary', assignment_work_id: 'w1' }],
+    works: [{ id: 'w1', status: 'producing', supervisor_staff_id: 'sup1', common: { items: [] }, episodes: [] }],
+    contracts: [], suppliers: [],
+    temporary_candidates: [{ staff: { id: 'temp2', employment: 'temporary', temporary_contract: null, weekly_salary: 1000, abilities: { original_art: 60 } } }],
+    recruitment: { pool: [] }, archive: { series: [] }, events: { pending: [] }, market: { slots: [] }
+  }
+  const tempCalls = []
+  planWeek({ ctx: newScenarioContext(1), state: tempState, variant: single,
+    call: (name, payload) => { tempCalls.push(name); return { state: payload.state, report: { funds: { costs: { salary: 1000 } } } } } })
+  assert.ok(!tempCalls.includes('hire_temporary'),
+    'T1 只有 1 个弹性工位，已有 1 名临时员工时不得继续尝试招聘')
+
+  const { variant: triple } = findVariant('multi_project', 'in_house_triple')
+  const makeCore = (id, role, workId) => ({
+    id, employment: 'core', role, assignment_work_id: workId, forced_rest_weeks: 0,
+    abilities: { planning: 90, direction: 90, original_art: 90, animation: 90, photography: 90, sound: 90, coordination: 90 }
+  })
+  const blocked = {
+    company: { week: 20, reputation: 100, status: 'running', facility_expansion_level: 0 },
+    finance: { opening_funds: 10600000, balance: 20000000 },
+    staff: [makeCore('s1', '监督', 'w1'), makeCore('s2', 'director', 'w2'),
+      makeCore('s3', '作画', 'w1'), makeCore('s4', '脚本', 'w2')],
+    // 已占用的监督仍绑定历史项目，但当前没有在制项目；Lv.0 策略因此会尝试开一部新作，
+    // 并验证满编时应等待而不是重复提交 hire_core/start_work。
+    works: [
+      { id: 'w1', status: 'DELIVERED', supervisor_staff_id: 's1', common: { items: [] }, episodes: [] },
+      { id: 'w2', status: 'DELIVERED', supervisor_staff_id: 's2', common: { items: [] }, episodes: [] }
+    ],
+    contracts: [], suppliers: [], temporary_candidates: [],
+    recruitment: { pool: [{ origin: 'regular', staff: makeCore('s5', '监督', null) }], content_candidates: [] },
+    archive: { series: [] }, events: { pending: [] },
+    market: { slots: [{ id: 'offer3', allowed_modes: ['contract'], min_reputation: 0, contract_budget: 0, scale: 'tv', workload_scale_permille: 1000 }] }
+  }
+  const blockedCalls = []
+  const blockedCtx = newScenarioContext(2)
+  planWeek({ ctx: blockedCtx, state: blocked, variant: triple,
+    call: (name, payload) => { blockedCalls.push(name); return { state: payload.state, report: { funds: { costs: { salary: 1000 } } } } } })
+  assert.equal(blockedCtx.supervisor_wait_weeks, 1)
+  assert.ok(!blockedCalls.includes('hire_core'), 'Lv.0 四人编制已满，不得重复提交必然失败的 hire_core')
+  assert.ok(!blockedCalls.includes('start_work'), '没有空闲合格监督时不得重复提交必然失败的 start_work')
+
+  const expanded = { ...blocked,
+    company: { ...blocked.company, facility_expansion_level: 1 },
+    works: blocked.works.map((work) => ({ ...work, status: 'producing' })),
+    recruitment: { pool: [{ origin: 'regular', staff: makeCore('s5', '监督', null) }], content_candidates: [] }
+  }
+  const expandedCalls = []
+  const expandedCtx = newScenarioContext(3)
+  planWeek({ ctx: expandedCtx, state: expanded, variant: triple,
+    call: (name, payload) => {
+      expandedCalls.push(name)
+      if (name === 'hire_core') {
+        const candidate = expanded.recruitment.pool[0].staff
+        return { state: { ...payload.state, staff: [...payload.state.staff, candidate],
+          recruitment: { ...payload.state.recruitment, pool: [] } } }
+      }
+      if (name === 'start_work') {
+        return { state: { ...payload.state, works: [...payload.state.works,
+          { id: 'w3', status: 'producing', supervisor_staff_id: 's5', common: { items: [] }, episodes: [] }] } }
+      }
+      return { state: payload.state, report: { funds: { costs: { salary: 1000 } } } }
+    } })
+  assert.equal(expandedCtx.supervisor_hires, 1)
+  assert.ok(expandedCalls.includes('hire_core'))
+  assert.ok(expandedCalls.includes('start_work'), 'Lv.1 释放编制后应能补监督并启动第三个项目')
+})
 
 test('M7 交付指标：按 Runtime Archive 的 DELIVERED/ABORTED 状态区分交付与中止', () => {
   const metric = (id) => M7_METRICS.find((entry) => entry.id === id).read
