@@ -106,7 +106,7 @@ test('M7 场景登记：三条路线、固定 seed、里程碑与命令白名单
     '熟练玩家冲刺登记为 T7')
 
   const runs = scenarioRuns()
-  assert.equal(runs.length, 12, '三条路线 × 固定 seed 的正式运行清单')
+  assert.equal(runs.length, 30, '三条路线/变体 × 30 个固定 seed 的正式运行清单')
   assert.ok(runs.every((run) => run.weeks === M7_STOP_LINE.full_run_weeks))
   assert.equal(new Set(runs.map((run) => `${run.route_id}/${run.variant_id}/${run.seed}`)).size, runs.length)
 })
@@ -247,6 +247,25 @@ test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () 
     temp_hires: row.temp_staff_hires, temp_skips: row.temp_skipped_by_cash_gate,
     temp_reject_reasons: row.temp_rejections, status: row.status })), null, 2))
   assert.ok(table.every((row) => row.started_projects >= 1), '每条路线都应能仅凭登记命令开工')
+})
+
+test('M7 策略跨首作交付预演：真实 Runtime 解锁 Lv.1 后能扩编并启动第三项目', () => {
+  const { route } = findVariant('multi_project', 'in_house_triple')
+  const seed = route.seeds[0]
+  const prep = runScenario({
+    call, route_id: 'multi_project', variant_id: 'in_house_triple', seed,
+    weeks: M7_STOP_LINE.prep_run_max_weeks,
+    save_restore_week: M7_STOP_LINE.prep_save_restore_week
+  })
+  const label = `multi_project/in_house_triple/seed=${seed}`
+  assert.ok(prep.state_valid, `${label} 跨交付预演状态非法: ${JSON.stringify(prep.state_error)}`)
+  assert.ok(prep.metrics.delivered_projects >= 1, `${label} 必须真实完成首作交付`)
+  assert.ok(prep.state.company.facility_expansion_level >= 1, `${label} 首作交付后必须真实解锁 Lv.1 编制`)
+  assert.ok(prep.observations.supervisor_hires >= 1, `${label} 必须在 Lv.1 后真实招聘到监督`)
+  assert.ok(prep.metrics.started_projects >= 3, `${label} 必须在扩编后真实启动第三项目`)
+  assert.equal(prep.observations.start_rejections.INVALID_STATE ?? 0, 0)
+  assert.equal(prep.observations.start_rejections['hire_core:CAPACITY_EXCEEDED'] ?? 0, 0)
+  assert.ok(prep.save_restore.replay?.equal, `${label} 跨交付预演的存档分叉重放必须一致`)
 })
 
 test('M7 预登记断言：判定器只读登记区间，缺指标时不猜测', () => {
