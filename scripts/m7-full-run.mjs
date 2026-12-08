@@ -110,7 +110,7 @@ for (let index = 0; index < runs.length; index++) {
       company_status: record.termination.company_status, end_reason: record.termination.end_reason,
       metrics: record.metrics, expectation_results: expectationResults,
       reputation_target_results: reputationTargetResults, save_restore_equal: replayEqual })
-    console.log(`[${runNumber}/12] ${record.status.toUpperCase()} ${label} week=${record.termination.final_week} ${record.termination.company_status}`)
+    console.log(`[${runNumber}/30] ${record.status.toUpperCase()} ${label} week=${record.termination.final_week} ${record.termination.company_status}`)
   } catch (error) {
     const failure = {
       schema_version: 1, source_commit: sourceCommit, run_label: String(runLabel),
@@ -119,7 +119,7 @@ for (let index = 0; index < runs.length; index++) {
     }
     writeFileSync(join(outputDir, file), json(failure) + '\n', 'utf8')
     outcomes.push({ file, label, status: 'error', error: failure.error })
-    console.error(`[${runNumber}/12] ERROR ${label}: ${failure.error.message}`)
+    console.error(`[${runNumber}/30] ERROR ${label}: ${failure.error.message}`)
   }
   writeFileSync(join(outputDir, 'progress.json'), json({
     schema_version: 1, source_commit: sourceCommit, run_label: String(runLabel),
