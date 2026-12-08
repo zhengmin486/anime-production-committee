@@ -3,7 +3,7 @@ name: M7 formal 520-week simulation
 on:
   push:
     branches:
-      - "fix/m7-formal-runner-matrix"
+      - main
     paths:
       - "scripts/m7-full-run.mjs"
       - "scripts/lib/m7-scenarios.mjs"
@@ -19,14 +19,14 @@ permissions:
 
 jobs:
   m7-formal-simulation:
-    name: Scenario ${{ matrix.scenario_index }} / 12
+    name: Scenario ${{ matrix.scenario_index }} / 30
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 6
       matrix:
-        scenario_index: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        scenario_index: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
     env:
       APC_M7_FULL_RUN: "1"
       M7_SCENARIO_INDEX: ${{ matrix.scenario_index }}
