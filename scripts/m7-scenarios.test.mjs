@@ -198,7 +198,7 @@ test('M7 预演：真实 v4 WASM 上有界跑通全部路线与固定 seed', () 
       runs.push(...route.seeds.map((seed) => ({ route_id: route.id, variant_id: variant.id, seed })))
     }
   }
-  assert.equal(runs.length, 12)
+  assert.equal(runs.length, 30)
   const table = []
   for (const run of runs) {
     const prep = runScenario({ call, ...run, weeks: M7_STOP_LINE.prep_run_weeks,
