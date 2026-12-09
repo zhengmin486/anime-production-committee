@@ -10,13 +10,22 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const core = join(root, 'packages', 'game-core')
+
+// 可选参数：--opt 追加 -O2；--out=<dir> 指定产物目录；--core=<dir> 指向变体源码副本。
+// 三种参数都不改变默认行为：不带参数时与改动前逐字节一致。
+const extraArgs = process.argv.slice(3)
+const optimize = extraArgs.includes('--opt')
+const outOverride = extraArgs.find((arg) => arg.startsWith('--out='))?.slice('--out='.length)
+const coreOverride = extraArgs.find((arg) => arg.startsWith('--core='))?.slice('--core='.length)
+const core = coreOverride ? resolve(root, coreOverride) : join(root, 'packages', 'game-core')
 const target = process.argv[2] ?? 'node'
 if (target !== 'node' && target !== 'web') {
   console.error('构建目标必须是 node 或 web。')
   process.exit(1)
 }
-const out = target === 'web' ? join(root, 'apps', 'web', 'public', 'wasm') : join(root, 'build', 'v4')
+const out = outOverride
+  ? resolve(root, outOverride)
+  : (target === 'web' ? join(root, 'apps', 'web', 'public', 'wasm') : join(root, 'build', 'v4'))
 mkdirSync(out, { recursive: true })
 
 const windows = process.platform === 'win32'
@@ -129,6 +138,7 @@ if (!jsonInclude) process.exit(1)
 
 const args = [
   '-std=c++17',
+  ...(optimize ? ['-O2'] : []),
   '-I',
   join(core, 'include'),
   '-I',

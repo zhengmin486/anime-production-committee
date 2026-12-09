@@ -1,0 +1,20 @@
+{
+  "id": "e01-opening",
+  "hypothesis": "开局四人编制下，不同经营原型与执行力能否在 120 周内把现金转成正循环，以及强制交付是不是主要的质量杀手。",
+  "weeks": 120,
+  "seeds": [20261207, 20261223, 20261241],
+  "policies": [
+    "quality_first/expert",
+    "volume_first/expert",
+    "cash_guard/competent",
+    "outsource_heavy/expert",
+    "generalist/expert",
+    "generalist/novice"
+  ],
+  "maxRuns": 40,
+  "analysis": {
+    "baseline": "cash_guard/competent",
+    "alpha": 0.05,
+    "bootstrap": 2000
+  }
+}

@@ -1,0 +1,122 @@
+# SEP：数值平衡模拟平台
+
+驱动真实 v4 Runtime（`packages/game-core`）做长期经营实验，记录全过程，输出可复核的统计结论。
+**不重写规则、不改数值、不改契约**：所有规则判定都发生在 WASM 里的 `game-core`，这里只负责"发命令、看结果、记账、统计"。
+
+设计文档：[`docs/plans/SIMULATION_PLATFORM_ARCHITECTURE.md`](../docs/plans/SIMULATION_PLATFORM_ARCHITECTURE.md)
+
+## 快速开始
+
+```bash
+npm run sim:build        # 编译优化产物到 build/v4-opt（-O2，比默认产物快约 7 倍，结果逐位一致）
+npm run sim:doctor       # 自检：指纹、26 周冒烟、吞吐、命令耗时
+
+node sim/src/cli.mjs run --policy generalist/expert --seed 20261207 --weeks 120
+node sim/src/cli.mjs exp plan --spec sim/experiments/e01-opening.json
+node sim/src/cli.mjs exp run  --spec sim/experiments/e01-opening.json --workers 4 --out experiments/e01
+node sim/src/cli.mjs analyze  --dir experiments/e01
+node sim/src/cli.mjs replay   --dir experiments/e01/runs/<run_id>
+```
+
+没有 `build/v4-opt` 时会退回 `build/v4/v4.mjs`（`-O0`），只是慢，不影响结果。
+
+## 分层与文件
+
+| 层 | 文件 | 职责 |
+| --- | --- | --- |
+| 引擎适配 | `src/core.mjs` | 加载 WASM、命令调用、耗时/字节计量、构建指纹 |
+| 驱动 | `src/driver.mjs` | 周时序、动作门（命令白名单）、事件生命周期、终局清场、不变量 |
+| 策略 | `src/policies.mjs` | 6 原型 × 3 水平 + 3 基线 |
+| 记录 | `src/run.mjs` | 单局执行、NDJSON 落盘、manifest/result |
+| 指标 | `src/metrics.mjs` | 口径唯一来源 |
+| 实验 | `src/experiment.mjs` + `src/exp-worker.mjs` | spec/矩阵/调度/缓存/续跑 |
+| 分析 | `src/analysis.mjs` | 分布、配对差、效应量、生存曲线、解释力、漏斗、Pareto |
+
+层间约束（写代码时请守住）：
+
+- 策略**不调用引擎**，只返回 `{cmd, args, reason}`；由 `ActionGate` 执行并记账。命令白名单因此是结构性保证。
+- 指标**只读周事实与终局状态**，不在分析层重算规则。
+- 分析**只读数据集**。
+
+## 一周怎么过
+
+1. 事件：`resolve_event` 会自己清 pending，所以只有"打算等它到期"时才先 `view_event`（未查看会阻塞 `advance_week`）。
+2. 承诺：补监督 / 扩建 / 开工。
+3. 分配：派工 / 临时工 / `set_work_plan`（只在计划变化时下发）。
+4. `advance_week`（唯一推进点）。
+5. 收尾：门槛项齐了就 `deliver_work`。
+
+终局：清空 pending 事件（`end_company` 要求）→ `end_company` → 逐个 `finalize_delivery` → `finalize_company`。
+
+## 策略模型
+
+**原型（偏好）× 水平（执行力）**，同一套子策略不同参数，共 18 个 agent：
+
+- 原型：`quality_first` / `volume_first` / `cash_guard` / `outsource_heavy` / `committee_heavy` / `generalist`
+- 水平：`novice`（只看预算、不补监督、不用预览）/ `competent`（算可行性、会补监督）/ `expert`（管疲劳、补临时工、按期望损失选事件分支）
+- 基线：`baseline/idle`（只付固定成本）、`baseline/random_legal`（合法动作上随机）、`baseline/legacy`（旧 M7 剧本的等价预设）
+
+三条已经踩过的坑，改策略时别再踩：
+
+1. **可行性要按并发分摊产能**，否则每个企划单独看都可行、合起来必然逾期。
+2. **可交付只算单集门槛项**（`Project::deliverable`），把"所有工作项都满"当条件会一直拖到强制交付。
+3. **高强度是自毁**：小队编制下加压 → 疲劳 → 强制休养 → 产能塌方。只有编制够轮换时才用 `high`。
+
+## 产物
+
+```
+runs/<run_id>/
+  manifest.json      身份、指纹、命令计数、逐周 hash 链、引擎耗时
+  commands.ndjson    每条命令：周、命令、是否成功、错误码、理由码、耗时
+  weekly.ndjson      周事实：资金、逐项点数（社内/外包拆分）、阶段进度、事件、决策、实体命运
+  result.json        指标 + 终局
+```
+
+`<run_id>` 由 `(build_id, scenario, policy, seed, weeks)` 决定：同身份重跑必然逐位一致，`sim replay` 会逐周比对哈希链。
+
+## 指标（首批）
+
+生存：`final_cash` `min_cash` `cash_coverage_weeks_min` `closed_by_insolvency` `weeks_used`
+项目：`started_projects` `delivered_projects` `aborted_projects` `forced_deliveries` `delivery_outcomes`
+质量：`avg_quality` `max_quality` `low_quality_deliveries` `rating_distribution`
+声望：`final_reputation` `peak_reputation` `reputation_gain_total` `reputation_loss_total` `reputation_reasons`
+经济：`profit_total` `profit_per_work` `total_cost` `cost_mix` `outsourced_spend` `outsourced_point_share`
+产能：`capacity_utilization` `idle_staff_weeks` `overtime_weeks` `outsource_contracts` `outsource_rework_points`
+内容：`events_drawn` `events_expired` `event_backlog_weeks` `offers_seen` `offers_started` `offer_conversion` `offer_skip_reasons`
+健康：`invariant_issues`
+
+## 统计口径
+
+- 分布优先：中位 + P10/P90，不用均值描述金额。
+- 配对优先：同 seed 的两组相减；同时报非配对结论由使用方决定。
+- 效应量优先：Cliff's δ + 中位差；p 值只用于"是否可区分"。
+- **决策解释力** `1 - 组内方差/总方差`：接近 0 说明结果主要由随机决定，策略无关。
+- 破产用 Kaplan–Meier（非破产局按删失处理），不只看破产率。
+- Pareto 前沿：多目标下若只有一个点在前沿，说明存在"唯一正确答案"。
+
+## 已经发现的事
+
+记录在 [`docs/evidence/SEP_BALANCE_FINDINGS_2026-12-09.md`](../docs/evidence/SEP_BALANCE_FINDINGS_2026-12-09.md)，这里只留结论：
+
+1. **外包是主产能**。不外包时 4 人只能做小活，质量 51–54、罚金占成本 35–43%、声望归零；按项签满外包后（占比 24–40%），质量 53–60、罚金 15–34%、利润约翻倍，40% 外包那条能攒到声望 271。
+2. **质量违约是最大单项成本**：Q_final 每低于 `target_quality` 1 分扣预算 2%（上限 30%），并取消 20% 成功奖励。开局名册能力 40–55 vs 目标 55–68，差多少就扣多少。
+3. **投入强度是纯成本旋钮**：low/standard/high 产出完全相同，只有制作费差 ±3–4%，所以 low 严格占优。
+4. **设施 Lv.1 只在 `deliver_work` 发放**：到期自动结算（即使 `completed`）不发，Lv.0 又不能付费扩建——一旦踩到就永久锁在 4 人编制。
+5. **疲劳是同相位的**：小队单项目时全员同步涨、同步休养，每 12 周约 2 周停摆，有效产能按 82% 折算。
+
+第 1 条是前一轮结论被推翻的原因：早期策略几乎不买外包（6–10%），于是所有"平衡问题"都是策略缺口放大的。改策略前先确认外包占比，否则会得出错误结论。
+
+## 已知限制
+
+- 策略是 v1 基线，目标是"能区分、可解释"，不是最优解。
+- 策略没有使用 `preview_next_week`（每次都是一次全量状态往返，约 20–40ms）；预留了 `needsPreview` 开关。
+- 没有参数注入：所有数值是编译期常量。要比较参数只能做变体构建（见架构文档 §17 D2）。
+- 会话句柄（状态留引擎内存）尚未实现，所以单命令成本仍是 O(存档大小)；520 周单局 50–140s（取决于作品数与状态体积：20 部作品约 50s，43 部约 140s）。
+- 不校验 M0 存档信封；`sim replay` 是"同命令序列重放"，不是"读档重放"。
+
+## 测试
+
+```bash
+npm run sim:test     # 14 个单测：口径、矩阵、统计、记录
+npm run sim:doctor   # 端到端冒烟 + 吞吐
+```

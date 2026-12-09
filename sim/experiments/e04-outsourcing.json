@@ -1,0 +1,16 @@
+{
+  "id": "e04-outsourcing",
+  "hypothesis": "把外包当主产能（按项签满 + 供应商能力进可行性）之后，开局 4 人 + 外包能否稳定在 260 周里完成各类企划，并把质量违约成本压下来。",
+  "weeks": 260,
+  "seeds": [20261207, 20261223, 20261241, 20261211, 20261229],
+  "policies": [
+    "generalist/competent",
+    "generalist/expert",
+    "quality_first/competent",
+    "volume_first/competent",
+    "cash_guard/competent",
+    "outsource_heavy/expert"
+  ],
+  "maxRuns": 40,
+  "analysis": { "baseline": "generalist/competent", "alpha": 0.05, "bootstrap": 2000 }
+}

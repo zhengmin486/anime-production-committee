@@ -92,6 +92,7 @@ superseded_by: []
 
 - [开发路线](plans/DEVELOPMENT_ROADMAP.md)：M0–M7 目标和出口。
 - [员工系统迁移计划](plans/STAFF_SYSTEM_V4_MIGRATION_CHECKLIST_2026-12-02.md)：员工七维迁移的实施工作包和验收矩阵。
+- [数值平衡模拟平台架构](plans/SIMULATION_PLATFORM_ARCHITECTURE.md)：驱动真实 v4 Runtime 的长期策略实验平台设计；只做设计，不改规则与数值。
 - [集成计划与交接契约](plans)：项目循环、周结算、M3/M4 集成、前端验收等。
 - [团队交付物](plans/TEAM_DELIVERABLES)：模块交接、自审和验收说明，不替代当前源码。
 - [当前进度](status/PROGRESS.md)：已实现、待实现、测试和里程碑状态。

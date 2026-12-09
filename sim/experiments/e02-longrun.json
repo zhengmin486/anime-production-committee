@@ -1,0 +1,26 @@
+{
+  "id": "e02-longrun",
+  "hypothesis": "把执行力从 competent 提到 expert 之后，六个经营原型在 260 周里能否分开；同时量化强制交付与声望惩罚对终局的支配程度。",
+  "weeks": 260,
+  "seeds": [20261207, 20261211, 20261219, 20261223, 20261229, 20261231, 20261241, 20261247, 20261253, 20261257],
+  "policies": [
+    "quality_first/expert",
+    "quality_first/competent",
+    "volume_first/expert",
+    "volume_first/competent",
+    "cash_guard/expert",
+    "cash_guard/competent",
+    "outsource_heavy/expert",
+    "outsource_heavy/competent",
+    "committee_heavy/expert",
+    "committee_heavy/competent",
+    "generalist/expert",
+    "generalist/competent"
+  ],
+  "maxRuns": 130,
+  "analysis": {
+    "baseline": "generalist/competent",
+    "alpha": 0.05,
+    "bootstrap": 2000
+  }
+}

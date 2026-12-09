@@ -1,0 +1,81 @@
+{
+  "spec_id": "e01-opening",
+  "spec_hash": "ea33856a90a9671c",
+  "cells_total": 18,
+  "cells_done": 18,
+  "cells_failed": 0,
+  "policies": [
+    {
+      "policy": "volume_first/expert",
+      "runs": 3,
+      "bankrupt_rate": 0,
+      "final_cash_median": 137512064,
+      "delivered_median": 4,
+      "quality_median": 45.5,
+      "reputation_median": 0,
+      "profit_median": 239498664,
+      "forced_median": 2,
+      "utilization_median": 0.582
+    },
+    {
+      "policy": "generalist/expert",
+      "runs": 3,
+      "bankrupt_rate": 0,
+      "final_cash_median": 200523282,
+      "delivered_median": 4,
+      "quality_median": 44.5,
+      "reputation_median": 0,
+      "profit_median": 239498664,
+      "forced_median": 2,
+      "utilization_median": 0.584
+    },
+    {
+      "policy": "outsource_heavy/expert",
+      "runs": 3,
+      "bankrupt_rate": 0,
+      "final_cash_median": 140320214,
+      "delivered_median": 4,
+      "quality_median": 46.25,
+      "reputation_median": 0,
+      "profit_median": 195397414,
+      "forced_median": 2,
+      "utilization_median": 0.575
+    },
+    {
+      "policy": "quality_first/expert",
+      "runs": 3,
+      "bankrupt_rate": 0,
+      "final_cash_median": 132951586,
+      "delivered_median": 5,
+      "quality_median": 44.83,
+      "reputation_median": 0,
+      "profit_median": 193637086,
+      "forced_median": 4,
+      "utilization_median": 0.648
+    },
+    {
+      "policy": "generalist/novice",
+      "runs": 3,
+      "bankrupt_rate": 0,
+      "final_cash_median": 147127311,
+      "delivered_median": 5,
+      "quality_median": 53,
+      "reputation_median": 0,
+      "profit_median": 161368111,
+      "forced_median": 5,
+      "utilization_median": 0.649
+    },
+    {
+      "policy": "cash_guard/competent",
+      "runs": 3,
+      "bankrupt_rate": 0,
+      "final_cash_median": 119093922,
+      "delivered_median": 4,
+      "quality_median": 43.75,
+      "reputation_median": 0,
+      "profit_median": 134041722,
+      "forced_median": 4,
+      "utilization_median": 0.684
+    }
+  ]
+}
