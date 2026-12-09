@@ -1,7 +1,7 @@
 ---
 title: "游戏行业测试方法与模拟经营游戏开发经验研究"
 kind: research
-status: research
+status: reference
 owner: project
 updated: 2026-12-09
 canonical_for: game-testing-industry-and-simulation-research
