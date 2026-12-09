@@ -3,7 +3,7 @@ title: "研究与审计成果目录"
 kind: research
 status: active
 owner: project
-updated: 2026-12-02
+updated: 2026-12-09
 canonical_for: research-research-catalog
 supersedes: []
 superseded_by: []
@@ -11,10 +11,12 @@ superseded_by: []
 
 # 研究与审计成果目录
 
-> 更新日期：2026-12-02  
+> 更新日期：2026-12-09  
 > 本目录登记已进入 main 的研究、审计、模拟与设计参考材料；未合并 PR 的交付以 PR 页面为准，不视为仓库已归档内容。研究报告不是规则，审计报告不是产品决策，模拟结果不是正式平衡参数。现行规则以 [DECISION_LOG.md](../decisions/DECISION_LOG.md) 为准。
 
 ## 1. 核心玩法与竞品研究
+
+- [游戏行业测试方法与模拟经营游戏开发经验研究（2026-12-09）](GAME_TESTING_INDUSTRY_AND_SIMULATION_RESEARCH_2026-12-09.md)：整理行业测试活动、ISTQB/Unity 资料、模拟经营开发者实践，并映射到当前长期模拟和平衡阶段；研究参考，不是规则或测试门槛。
 
 - [核心玩法架构研究](CORE_GAMEPLAY_ARCHITECTURE_RESEARCH.md)：PR #25，以《游戏发展国》《动画制作物语》等为参考，分析作品创作、公司成长、员工、设施、长期循环与游戏性。
 - [可玩性与随机性研究](PLAYABILITY_RESEARCH_AND_RANDOMNESS.md)：PR #23，讨论玩家期待感、随机性、资源竞争、作品反馈和员工成长。
