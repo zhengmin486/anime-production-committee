@@ -1,3 +1,14 @@
+---
+title: M7 现有模拟器完整审查归档
+kind: evidence
+status: archived
+owner: project
+updated: 2026-12-09
+canonical_for: m7-simulator-full-audit-2026-12-09
+supersedes: none
+superseded_by: none
+---
+
 # M7 现有模拟器完整审查归档
 
 审查基线：`main`（2026-12-09）
