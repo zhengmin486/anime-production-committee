@@ -17,6 +17,7 @@ superseded_by: []
 ## 1. 核心玩法与竞品研究
 
 - [游戏行业测试方法与模拟经营游戏开发经验研究（2026-12-09）](GAME_TESTING_INDUSTRY_AND_SIMULATION_RESEARCH_2026-12-09.md)：整理行业测试活动、ISTQB/Unity 资料、模拟经营开发者实践，并映射到当前长期模拟和平衡阶段；研究参考，不是规则或测试门槛。
+- [数值平衡测试方法专项研究（2026-12-09）](NUMERICAL_BALANCE_TESTING_RESEARCH_2026-12-09.md)：整理经营模拟的经济流量建模、策略支配、参数敏感性、实验设计、配对Seed和项目级归因方法；属于实验建议，不是现行规则或参数裁决。
 
 - [核心玩法架构研究](CORE_GAMEPLAY_ARCHITECTURE_RESEARCH.md)：PR #25，以《游戏发展国》《动画制作物语》等为参考，分析作品创作、公司成长、员工、设施、长期循环与游戏性。
 - [可玩性与随机性研究](PLAYABILITY_RESEARCH_AND_RANDOMNESS.md)：PR #23，讨论玩家期待感、随机性、资源竞争、作品反馈和员工成长。
