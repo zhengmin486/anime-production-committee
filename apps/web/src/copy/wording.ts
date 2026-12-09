@@ -274,7 +274,7 @@ export const panels = {
       maintenanceLabel: '每周维护',
       costLabel: '这次扩建',
       action: '扩建',
-      firstWork: '首部作品交付后免费升至 1 级，此后扩建需付款',
+      firstWork: '首部作品正常交片后免费升至 1 级，此后扩建需付款',
       maxed: '已经是最高等级',
       maxNote: '不用再扩了',
       costPending: '等首作交付',
