@@ -46,6 +46,8 @@ superseded_by: []
 - [作品制作系统审计](../reviews/WORKS_PRODUCTION_SYSTEM_AUDIT.md)：PR #31，旧作品企划、五阶段制作、工作量、质量、交付和代码约束。其五阶段描述是历史审计对象，不是当前六阶段规则。
 
 ## 4. 模拟与实验
+- [M7 首轮 520 周经营模拟分析归档（2026-12-09）](../evidence/M7_FIRST_FORMAL_RUN_ANALYSIS_2026-12-09.md)：记录 30 组矩阵中 20 组成功样本的统计、9 组未查看事件失败、数据限制与后续客观验证流程；不是平衡结论或参数批准。
+
 
 - [经济模拟报告 V0.2](../archive/reports/ECONOMIC_SIMULATION_REPORT_V0.2.md)
 - [经济模拟报告 V0.3](../archive/reports/ECONOMIC_SIMULATION_REPORT_V0.3.md)
