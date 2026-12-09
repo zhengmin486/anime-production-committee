@@ -511,7 +511,7 @@ describe('v4 四工作区接入', () => {
     const drawer = await openWorkspace(user, '公司', '场地')
     expect(within(drawer).getByText('0 级 / 共 6 级')).toBeVisible()
     expect(within(drawer).getByRole('button', { name: '扩建' })).toBeDisabled()
-    expect(within(drawer).getAllByText(/首部作品交付后免费/).length).toBeGreaterThan(0)
+    expect(within(drawer).getAllByText(/首部作品正常交片后免费/).length).toBeGreaterThan(0)
   })
 
   it('场景位空白时入口仍贴在画框四角，画面里不放可点对象', async () => {

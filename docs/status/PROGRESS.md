@@ -667,3 +667,14 @@ superseded_by: []
 - 生成实例先过自身完整性校验，测试再映射为正式企划卡交 `loadOriginalProjectCards` / `loadMarketProjectCards` 校验；7 条定向测试接入 `content assets validation` 门禁。
 - 证据：`docs/evidence/ISSUE281_GENERIC_CONTENT_CARD_2026-12-08.md`。
 - 未做：运行时入池（会改变固定 seed 下的卡序列，影响已完成的 M7 正式结果，入口选择待裁决）；在线 AI、内容丰富度与概率调参；Runtime/WASM 契约变更。
+
+## Issue #60 M7 正式结果的输入侧归因（2026-12-09）
+
+- 复核 12 份正式运行工件（`47938641219`）后发现：12 组全塌不是 12 个独立失败，而是同一条输入错误在三条路线上的三种表现。
+- **接单顺序**：`scripts/lib/m7-scenarios.mjs` 的 `pickOffer` 以 `commitment → offer.id` 排序，而 `contract` 模式的 `commitment` 恒为 0，实际按 id 接单。开局四槽中 `offer_03` 只允许 committee 被过滤，剩下 `offer_01`(TV-小) / `02`(OVA-大) / `04`(短篇) 被依次接走。
+- **负载算术**：按 `non_outsourceable_total / duration_weeks`，四槽每周核心需求为 203.8 / 91.3 / 84.3 / 85.2 点；以 #63 A 实测的 216 点/周（10,599 点 ÷ 49 周，4 核心 + 1 弹性）为分母，双开 = 137%、三开 = 176%，从第一周起就超出产能；只有单开（committee 承诺最低 → 28M 的 OVA-小）落在 39%。
+- **扩建死锁**：Lv.1 只在正常 `deliver_work` 且 `forced=false` 时发放（DEC-COMPANY-004 仍为「待裁决假设」），到期强制交付不走该分支；首作一旦被强制交付，`upgrade_facility_expansion` 也会因 `previous_level == 0` 拒绝，4 人编制永久锁死。工件侧证：10/12 组 `salaried_staff_peak = 4`、12/12 组 `facility_upgrades = 0`，仅两组各出现 1–3 部正常交付后才签下第 5 人。
+- **结论**：这批结果不能作为声望曲线/质量基准的数值证据；先修场景输入再重跑，否则外包质量上限一类调参只会改坏本已可行的单开路线。
+- **与 #312 的关系**：`fbc65786` 已给三开加 `openingWorkload` 前置键、给 Lv.0 加单开上限、按声望封顶弹性工位；`asset_light_dual` / `steady_normal` 在 Lv.0 仍按 id 先接 TV-小（94% 负载、6% 余量），扩建死锁边界仍待裁决。
+- 同步修正玩家可见文案：`wording.ts` 场地扩展的 `firstWork` 由「首部作品交付后免费升至 1 级」改为「首部作品正常交片后免费升至 1 级」，与 M0 §14.9 现行边界及其余三处文案一致。
+- 证据：`docs/evidence/ISSUE60_M7_STAFFING_TRAP_2026-12-09.md`。未改任何数值、路线、seed、预登记区间与 Runtime 契约，未重跑正式模拟。
