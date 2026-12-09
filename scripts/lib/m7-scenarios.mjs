@@ -85,6 +85,26 @@ function hasIdleSupervisor(state, offer) {
   return state.staff.some((member) => member.assignment_work_id == null && canSuperviseOffer(member, offer))
 }
 
+// 监督席位缺口只按「真能过项目矩阵的人」计：职业名字像监督但综合 S 不够的，
+// 不能算作已占用未来席位的监督。这里用 TV-标准中档工作量做代表，与 Runtime 同口径。
+function canSuperviseStandardTv(member) {
+  return canSuperviseOffer(member, { scale: 'tv', workload_scale_permille: 1000 })
+}
+
+function abilityScore(staff) {
+  return Object.values(staff.abilities ?? {}).sort((a, b) => b - a)
+    .reduce((sum, value, index) => sum + value * [200, 200, 200, 120, 120, 80, 80][index], 0)
+}
+
+// 开局档期的工作量序（#60 归因）：Lv.0 只有 4 个核心编制，首作必须在 52 周内正常交片
+// 才能取得免费 Lv.1；按 id 先接 TV-小会落到 94% 负载、6% 余量。这里按可承接档期的工作量升序，
+// 让首作先走轻档期，正常交付解锁扩编后再按路线并行。
+const OPENING_WORKLOAD = Object.freeze({
+  ova_small: 2700, ova_medium: 5000, ova_large: 7300,
+  short_small: 9200, short_medium: 13200, short_large: 17200,
+  tv_standard: 25800
+})
+
 // §6.2 指标口径：全部从 Runtime 状态、advance_week 报告与 Archive 只读推导，不新增状态归属。
 export const M7_METRICS = deepFreeze([
   { id: 'opening_funds', label: '起始资金', read: (ctx) => ctx.opening_funds },
@@ -179,7 +199,7 @@ export const M7_ROUTES = deepFreeze([
       mode_preference: Object.freeze(['committee', 'contract']),
       committee: { percent: 50, partner_ids: Object.freeze(['partner_tv', 'partner_stream']) },
       outsource: { units_per_week: 0, supplier_ids: Object.freeze([]) },
-      staffing: { supervisor_target: 1, cash_reserve_weeks: 8, temp_seats_target: 3, temp_ability: 'original_art' },
+      staffing: { supervisor_target: 1, cash_reserve_weeks: 8, temp_seats_target: 3, temp_ability: 'original_art', core_topup_to_capacity: false },
       facility: { target_level: 1, cash_multiple: 0 },
       ip_policy: { prefer_series: true, genre: null },
       extra_commands: Object.freeze([]),
@@ -206,7 +226,7 @@ export const M7_ROUTES = deepFreeze([
         concurrency: 2,
         mode_preference: Object.freeze(['contract']),
         outsource: { units_per_week: 60, supplier_ids: Object.freeze(['supplier_genga', 'supplier_genga_sub', 'supplier_douga']) },
-        staffing: { supervisor_target: 2, cash_reserve_weeks: 6, temp_seats_target: 1, temp_ability: 'original_art' },
+        staffing: { supervisor_target: 2, cash_reserve_weeks: 6, temp_seats_target: 1, temp_ability: 'original_art', core_topup_to_capacity: true },
         facility: { target_level: 1, cash_multiple: 2 },
         ip_policy: { prefer_series: true, genre: null },
         extra_commands: Object.freeze(['upgrade_facility_expansion']),
@@ -227,7 +247,7 @@ export const M7_ROUTES = deepFreeze([
         mode_preference: Object.freeze(['contract']),
         outsource: { units_per_week: 0, supplier_ids: Object.freeze([]) },
         // 开局团队缺声音专才，声音控制/混录属于必须社内完成的关键工序；临时工优先补声音而非重复补作画。
-        staffing: { supervisor_target: 3, cash_reserve_weeks: 6, temp_seats_target: 3, temp_ability: 'sound' },
+        staffing: { supervisor_target: 3, cash_reserve_weeks: 6, temp_seats_target: 3, temp_ability: 'sound', core_topup_to_capacity: true },
         facility: { target_level: 1, cash_multiple: 2 },
         ip_policy: { prefer_series: true, genre: null },
         extra_commands: Object.freeze(['upgrade_facility_expansion']),
@@ -254,7 +274,7 @@ export const M7_ROUTES = deepFreeze([
       concurrency: 2,
       mode_preference: Object.freeze(['contract']),
       outsource: { units_per_week: 30, supplier_ids: Object.freeze(['supplier_genga']) },
-      staffing: { supervisor_target: 2, cash_reserve_weeks: 10, temp_seats_target: 2, temp_ability: 'animation' },
+      staffing: { supervisor_target: 2, cash_reserve_weeks: 10, temp_seats_target: 2, temp_ability: 'animation', core_topup_to_capacity: true },
       facility: { target_level: 1, cash_multiple: 3 },
       ip_policy: { prefer_series: false, genre: null },
       extra_commands: Object.freeze(['upgrade_facility_expansion']),
@@ -296,7 +316,8 @@ export const M7_REPUTATION_TARGETS = deepFreeze({
 export const M7_EXTRA_OBSERVATIONS = deepFreeze([
   'salaried_staff_peak', 'temp_staff_hires', 'event_resolutions', 'offer_skipped_by_cash_gate',
   'ip_offers_seen', 'series_offer_matches', 'facility_upgrades', 'supervisor_hires', 'supervisor_wait_weeks', 'start_rejections',
-  'temp_rejections', 'temp_skipped_by_cash_gate', 'reputation_events_by_reason'
+  'temp_rejections', 'temp_skipped_by_cash_gate', 'core_topup_hires', 'core_topup_skipped_by_cash_gate',
+  'core_topup_rejections', 'reputation_events_by_reason'
 ])
 
 // 每条路线的可用命令 = #8 §6.1 七条 + 任何路线都必需的开工/交付 + 该路线声明的补齐命令。
@@ -368,17 +389,12 @@ function pickOffer(state, variant, ctx) {
   const reused = candidates.filter((entry) => entry.offer.ip_id &&
     state.archive.series.some((series) => series.ip_id === entry.offer.ip_id))
   const pool = variant.ip_policy.prefer_series && reused.length > 0 ? reused : candidates
-  // 首作必须先完成正常交付才能取得 Lv.1 免费扩编。全社内三开在 Lv.0
-  // 优先选择可承接且工作量最小的档期，避免开局误接 TV-标准后在 52 周内无法交付。
-  const openingWorkload = (offer) => ({
-    ova_small: 2700, ova_medium: 5000, ova_large: 7300,
-    short_small: 9200, short_medium: 13200, short_large: 17200,
-    tv_standard: 25800
-  }[offer.blueprint_id] ?? Number.MAX_SAFE_INTEGER)
+  const openingWorkload = (offer) => OPENING_WORKLOAD[offer.blueprint_id] ?? Number.MAX_SAFE_INTEGER
+  // 首作必须先完成正常交付才能取得 Lv.1 免费扩编。Lv.0 任何路线都只有 4 个核心编制，
+  // 优先选择可承接且工作量最小的档期，避免误接 TV-标准后在档期内赶不上、只能强制交付。
+  const atOpeningLevel = (state.company.facility_expansion_level ?? 0) === 0
   pool.sort((a, b) => Number(hasIdleSupervisor(state, b.offer)) - Number(hasIdleSupervisor(state, a.offer)) ||
-    (variant.id === 'in_house_triple' && state.company.facility_expansion_level === 0
-      ? openingWorkload(a.offer) - openingWorkload(b.offer)
-      : 0) ||
+    (atOpeningLevel ? openingWorkload(a.offer) - openingWorkload(b.offer) : 0) ||
     a.commitment - b.commitment || a.offer.id.localeCompare(b.offer.id))
   return pool[0]
 }
@@ -418,6 +434,59 @@ function hireTemps({ ctx, call, state, variant }) {
     state = hired.state
     ctx.temp_staff_hires++
     seats--
+  }
+  return state
+}
+
+// §6.1 允许 hire_core：Lv.1 把免费扩编的席位补成真实产能。监督只在「要开新作又没有空闲监督」
+// 时按需补，普通执行员工不会自己出现；不补的话 Lv.1 的 8 个席位仍然只有开局 4 人，
+// 双开 295 点/周的需求对 216 点/周产能仍是 137%（#60 归因残留 A）。
+// 每笔先过「签约费扣完、按签约后周薪重算的现金储备周数」；给未来监督留席位；编满即停。
+const CORE_TOPUP_PER_WEEK = 2
+
+function coreTopUp({ ctx, call, state, variant }) {
+  if (variant.staffing.core_topup_to_capacity !== true) return state
+  if ((state.company.facility_expansion_level ?? 0) < 1) return state
+  if (producingWorks(state).length === 0) return state
+  const capacity = coreStaffCapacity(state.company.facility_expansion_level)
+  const weekly = ctx.weekly_fixed_cost > 0 ? ctx.weekly_fixed_cost : FALLBACK_WEEKLY_FIXED
+  const reserveWeeks = variant.staffing.cash_reserve_weeks
+  let addedSalary = 0
+  let hires = 0
+  while (hires < CORE_TOPUP_PER_WEEK) {
+    const coreCount = state.staff.filter((member) => member.employment === 'core').length
+    // 还没开满并发时，给缺的监督留席位：三开目标 3 名监督，开局只有 2 人过矩阵，就要留 1 席。
+    // 开满并发后监督可随项目结束复用，不再留席，避免永久空掉一个产能位。
+    const supervisorsNeeded = producingWorks(state).length < variant.concurrency
+      ? Math.max(0, (variant.staffing.supervisor_target ?? 1) -
+        state.staff.filter((member) => member.employment === 'core' && canSuperviseStandardTv(member)).length)
+      : 0
+    if (coreCount >= capacity - supervisorsNeeded) break
+    const candidates = [...(state.recruitment.pool ?? []), ...(state.recruitment.content_candidates ?? [])]
+      .filter((entry) => {
+        const expires = entry.expires_week
+        return entry.staff?.employment === 'core' &&
+          entry.staff.temporary_contract == null &&
+          (expires == null || state.company.week < expires)
+      })
+    if (candidates.length === 0) break
+    candidates.sort((a, b) => abilityScore(b.staff) - abilityScore(a.staff) || a.staff.id.localeCompare(b.staff.id))
+    const candidate = candidates[0].staff
+    const salary = candidate.weekly_salary ?? 0
+    const fee = candidate.signing_fee ?? 0
+    if (state.finance.balance - fee < (weekly + addedSalary + salary) * reserveWeeks) {
+      ctx.core_topup_skipped_by_cash_gate++
+      break
+    }
+    const hired = call('hire_core', { state, staff_id: candidate.id })
+    if (hired.error) {
+      ctx.core_topup_rejections[hired.error.code] = (ctx.core_topup_rejections[hired.error.code] ?? 0) + 1
+      break
+    }
+    state = hired.state
+    ctx.core_topup_hires++
+    addedSalary += salary
+    hires++
   }
   return state
 }
@@ -493,11 +562,7 @@ export function planWeek({ ctx, call, state, variant, allowed = M7_SCENARIO_COMM
         return entry.staff?.employment === 'core' &&
           (expires == null || state.company.week < expires) &&
           canSuperviseOffer(entry.staff, choice.offer)
-      }).sort((a, b) => {
-        const score = (entry) => Object.values(entry.staff.abilities).sort((x, y) => y - x)
-          .reduce((sum, value, index) => sum + value * [200, 200, 200, 120, 120, 80, 80][index], 0)
-        return score(b) - score(a) || a.staff.id.localeCompare(b.staff.id)
-      })
+      }).sort((a, b) => abilityScore(b.staff) - abilityScore(a.staff) || a.staff.id.localeCompare(b.staff.id))
       if (coreCount < capacity && candidates.length > 0) {
         const hired = strategyCall('hire_core', { state, staff_id: candidates[0].staff.id })
         if (!hired.error) {
@@ -527,6 +592,9 @@ export function planWeek({ ctx, call, state, variant, allowed = M7_SCENARIO_COMM
     state = started.state
     ctx.started_projects++
   }
+
+  // 监督按需补完之后再补执行席位：先排在开新作之后，避免把未来监督要用的席位占掉。
+  state = coreTopUp({ ctx, call: strategyCall, state, variant })
 
   for (const member of idleStaff(state)) {
     const loads = producingWorks(state).map((work) => ({
@@ -637,6 +705,9 @@ export function newScenarioContext(seed) {
     offer_skipped_by_cash_gate: 0,
     temp_skipped_by_cash_gate: 0,
     temp_rejections: {},
+    core_topup_hires: 0,
+    core_topup_skipped_by_cash_gate: 0,
+    core_topup_rejections: {},
     ip_offers_seen: 0,
     series_offer_matches: 0,
     facility_upgrades: 0,
@@ -714,7 +785,8 @@ export function runScenario({ call, route_id, variant_id, seed, weeks = M7_STOP_
       // 分叉周用一次性计数上下文（含 Map/Set 类字段独立副本），避免对照分支污染正式指标
       const branchContext = {
         ...ctx,
-        start_rejections: {}, temp_rejections: {}, commands_used: new Set(), snapshots: [],
+        start_rejections: {}, temp_rejections: {}, core_topup_rejections: {}, core_topup_hires: 0,
+        core_topup_skipped_by_cash_gate: 0, commands_used: new Set(), snapshots: [],
         min_cash: ctx.min_cash, cash_coverage_weeks_min: ctx.cash_coverage_weeks_min,
         weekly_fixed_cost: ctx.weekly_fixed_cost
       }

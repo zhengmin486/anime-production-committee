@@ -499,6 +499,112 @@ test('M7 策略：临时招聘遵守声望工位上限，核心招聘等待编�
   assert.ok(expandedCalls.includes('start_work'), 'Lv.1 释放编制后应能补监督并启动第三个项目')
 })
 
+test('M7 策略：Lv.0 所有路线按档期工作量接单，双开不会先接 94% 负载的 TV-小', () => {
+  const abilities = { planning: 90, direction: 92, original_art: 70, animation: 66, photography: 60, sound: 55, coordination: 80 }
+  const state = {
+    company: { week: 1, reputation: 0, status: 'running', facility_expansion_level: 0 },
+    finance: { opening_funds: 10600000, balance: 40000000 },
+    staff: [{ id: 'sup1', employment: 'core', role: '监督', assignment_work_id: null, forced_rest_weeks: 0, abilities }],
+    works: [], contracts: [], suppliers: [], temporary_candidates: [],
+    recruitment: { pool: [], content_candidates: [] },
+    archive: { series: [] }, events: { pending: [] },
+    market: { slots: [
+      { id: 'offer_01', allowed_modes: ['contract'], min_reputation: 0, contract_budget: 170000000, blueprint_id: 'tv_standard', scale: 'tv' },
+      { id: 'offer_02', allowed_modes: ['contract'], min_reputation: 0, contract_budget: 84000000, blueprint_id: 'ova_large', scale: 'ova' },
+      { id: 'offer_03', allowed_modes: ['committee'], min_reputation: 0, contract_budget: 28000000, blueprint_id: 'ova_small', scale: 'ova', committee_candidates: ['partner_tv'] },
+      { id: 'offer_04', allowed_modes: ['contract'], min_reputation: 0, contract_budget: 83000000, blueprint_id: 'short_small', scale: 'short' }
+    ] }
+  }
+  const startedBy = (variant) => {
+    const started = []
+    planWeek({ ctx: newScenarioContext(1), state, variant,
+      call: (name, payload) => {
+        if (name === 'start_work') { started.push(payload.offer_id); return { state: payload.state } }
+        return { state: payload.state, report: { funds: { costs: { salary: 177200 } } } }
+      } })
+    return started
+  }
+  assert.deepEqual(startedBy(findVariant('multi_project', 'asset_light_dual').variant), ['offer_02'],
+    'Lv.0 应先接工作量最小的可承接档期 OVA-大，而不是按 id 先接 94% 负载的 TV-小')
+  assert.deepEqual(startedBy(findVariant('steady_normal', 'steady').variant), ['offer_02'],
+    '稳健路线同样不能按 id 先接 TV-小')
+  assert.deepEqual(startedBy(findVariant('quality_single', 'single').variant), ['offer_03'],
+    '单开委员会的排序结果不变：仍先接最轻的 OVA-小')
+})
+
+test('M7 策略：Lv.1 按编制补执行席位，给监督留席、守住现金储备，单开不补', () => {
+  const high = { planning: 86, direction: 88, original_art: 64, animation: 62, photography: 56, sound: 50, coordination: 74 }
+  const low = { planning: 50, direction: 50, original_art: 50, animation: 50, photography: 50, sound: 50, coordination: 50 }
+  const makeCore = (id, role, workId, abilities) => ({
+    id, employment: 'core', role, assignment_work_id: workId, forced_rest_weeks: 0, abilities
+  })
+  const candidate = (id) => ({
+    origin: 'regular', staff: {
+      ...makeCore(id, '作画', null, high), weekly_salary: 44000, signing_fee: 120000, temporary_contract: null
+    }
+  })
+  const baseState = {
+    company: { week: 60, reputation: 300, status: 'running', facility_expansion_level: 1 },
+    finance: { opening_funds: 10600000, balance: 30000000 },
+    // 只有 s1 能过 TV 项目矩阵；s3 的演出通道只够短篇/OVA，不能算作第二部 TV 的监督。
+    staff: [makeCore('s1', '监督', null, high), makeCore('s2', '作画', 'w1', high),
+      makeCore('s3', '演出', 'w1', low), makeCore('s4', '脚本', 'w1', high)],
+    works: [{ id: 'w1', status: 'producing', supervisor_staff_id: 's1', common: { items: [] }, episodes: [] }],
+    contracts: [], suppliers: [], temporary_candidates: [],
+    recruitment: { pool: ['c1', 'c2', 'c3', 'c4', 'c5'].map(candidate), content_candidates: [] },
+    archive: { series: [] }, events: { pending: [] }, market: { slots: [] }
+  }
+  const kernel = () => {
+    const calls = []
+    return {
+      calls,
+      call: (name, payload) => {
+        calls.push(name)
+        if (name === 'hire_core') {
+          const hired = [...payload.state.recruitment.pool, ...(payload.state.recruitment.content_candidates ?? [])]
+            .find((entry) => entry.staff.id === payload.staff_id).staff
+          return { state: { ...payload.state,
+            finance: { ...payload.state.finance, balance: payload.state.finance.balance - (hired.signing_fee ?? 0) },
+            staff: [...payload.state.staff, { ...hired, assignment_work_id: null }],
+            recruitment: {
+              pool: payload.state.recruitment.pool.filter((entry) => entry.staff.id !== payload.staff_id),
+              content_candidates: (payload.state.recruitment.content_candidates ?? [])
+            } } }
+        }
+        if (name === 'assign_staff') {
+          return { state: { ...payload.state, staff: payload.state.staff.map((member) =>
+            member.id === payload.staff_id ? { ...member, assignment_work_id: payload.work_id } : member) } }
+        }
+        return { state: payload.state, report: { funds: { costs: { salary: 1000000 } } } }
+      }
+    }
+  }
+
+  const dual = findVariant('multi_project', 'asset_light_dual').variant
+  const ctx = newScenarioContext(1)
+  const fake = kernel()
+  let state = baseState
+  for (let week = 0; week < 2; week++) state = planWeek({ ctx, state, variant: dual, call: fake.call }).state
+  assert.equal(ctx.core_topup_hires, 3, 'Lv.1 应在两周内补 3 名执行，而不是只有开新作时才招监督')
+  assert.equal(state.staff.filter((member) => member.employment === 'core').length, 7,
+    '双开目标 2 名监督、当前只有 1 人过矩阵时必须留 1 席')
+  assert.ok(fake.calls.includes('hire_core'))
+
+  const cashCtx = newScenarioContext(2)
+  const cashFake = kernel()
+  const gateState = { ...baseState, finance: { ...baseState.finance, balance: 5000000 } }
+  planWeek({ ctx: cashCtx, state: gateState, variant: dual, call: cashFake.call })
+  assert.equal(cashCtx.core_topup_hires, 0, '签约费扣完不足 6 周储备时不得补员')
+  assert.equal(cashCtx.core_topup_skipped_by_cash_gate, 1)
+
+  const singleCtx = newScenarioContext(3)
+  const singleFake = kernel()
+  planWeek({ ctx: singleCtx, state: baseState, variant: findVariant('quality_single', 'single').variant,
+    call: singleFake.call })
+  assert.equal(singleCtx.core_topup_hires, 0, '单开路线登记为不补执行席位，不应擅自扩招')
+  assert.ok(!singleFake.calls.includes('hire_core'))
+})
+
 test('M7 交付指标：按 Runtime Archive 的 DELIVERED/ABORTED 状态区分交付与中止', () => {
   const metric = (id) => M7_METRICS.find((entry) => entry.id === id).read
   const ctx = { state: { archive: { works: [
