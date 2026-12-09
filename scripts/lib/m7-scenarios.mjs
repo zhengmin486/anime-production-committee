@@ -226,7 +226,7 @@ export const M7_ROUTES = deepFreeze([
         concurrency: 2,
         mode_preference: Object.freeze(['contract']),
         outsource: { units_per_week: 60, supplier_ids: Object.freeze(['supplier_genga', 'supplier_genga_sub', 'supplier_douga']) },
-        staffing: { supervisor_target: 2, cash_reserve_weeks: 6, temp_seats_target: 1, temp_ability: 'original_art', core_topup_to_capacity: true },
+        staffing: { supervisor_target: 2, cash_reserve_weeks: 6, temp_seats_target: 1, temp_ability: 'original_art', core_topup_to_capacity: true, stagger_weeks: 2 },
         facility: { target_level: 1, cash_multiple: 2 },
         ip_policy: { prefer_series: true, genre: null },
         extra_commands: Object.freeze(['upgrade_facility_expansion']),
@@ -247,7 +247,12 @@ export const M7_ROUTES = deepFreeze([
         mode_preference: Object.freeze(['contract']),
         outsource: { units_per_week: 0, supplier_ids: Object.freeze([]) },
         // 开局团队缺声音专才，声音控制/混录属于必须社内完成的关键工序；临时工优先补声音而非重复补作画。
-        staffing: { supervisor_target: 3, cash_reserve_weeks: 6, temp_seats_target: 3, temp_ability: 'sound', core_topup_to_capacity: true },
+        // 三开必须比双开错得更开：2 周只把第三部推到第 4 周，三部落进同一条收尾带。520 周同 seed 对照
+        // 4 个 seed 合计：stagger=2 交付 176 部里 135 部强制交付（77%），stagger=3 为 125 部里 43 部（34%）；
+        // 峰值声望由「3 个 seed 停在 100–714、1 个 29,984」变为 763 / 8,832 / 13,560 / 20,271。
+        // 例外：seed=20261223 上 2 周略优（强制 4 vs 6 部，峰值 29,984 vs 20,271），单点不推翻整体。
+        // 档期本身随开工日推后，不需要额外改档期长度。
+        staffing: { supervisor_target: 3, cash_reserve_weeks: 6, temp_seats_target: 3, temp_ability: 'sound', core_topup_to_capacity: true, stagger_weeks: 3 },
         facility: { target_level: 1, cash_multiple: 2 },
         ip_policy: { prefer_series: true, genre: null },
         extra_commands: Object.freeze(['upgrade_facility_expansion']),
@@ -274,7 +279,7 @@ export const M7_ROUTES = deepFreeze([
       concurrency: 2,
       mode_preference: Object.freeze(['contract']),
       outsource: { units_per_week: 30, supplier_ids: Object.freeze(['supplier_genga']) },
-      staffing: { supervisor_target: 2, cash_reserve_weeks: 10, temp_seats_target: 2, temp_ability: 'animation', core_topup_to_capacity: true },
+      staffing: { supervisor_target: 2, cash_reserve_weeks: 10, temp_seats_target: 2, temp_ability: 'animation', core_topup_to_capacity: true, stagger_weeks: 2 },
       facility: { target_level: 1, cash_multiple: 3 },
       ip_policy: { prefer_series: false, genre: null },
       extra_commands: Object.freeze(['upgrade_facility_expansion']),
@@ -317,7 +322,8 @@ export const M7_EXTRA_OBSERVATIONS = deepFreeze([
   'salaried_staff_peak', 'temp_staff_hires', 'event_resolutions', 'offer_skipped_by_cash_gate',
   'ip_offers_seen', 'series_offer_matches', 'facility_upgrades', 'supervisor_hires', 'supervisor_wait_weeks', 'start_rejections',
   'temp_rejections', 'temp_skipped_by_cash_gate', 'core_topup_hires', 'core_topup_skipped_by_cash_gate',
-  'core_topup_rejections', 'reputation_events_by_reason'
+  'core_topup_rejections', 'stagger_skips', 'event_option_rejections', 'unresolved_event_weeks',
+  'reputation_events_by_reason'
 ])
 
 // 每条路线的可用命令 = #8 §6.1 七条 + 任何路线都必需的开工/交付 + 该路线声明的补齐命令。
@@ -491,9 +497,12 @@ function coreTopUp({ ctx, call, state, variant }) {
   return state
 }
 
-// 事件策略与既有压力用例一致：固定取第一个选项，不用未来信息挑答案。
-function chooseEventOption(pending) {
-  return pending.options[0]?.id ?? null
+// 事件策略与既有压力用例一致：按登记顺序取第一个**可执行**的选项，不用未来信息挑答案。
+// 无载荷的外包选项按 #122 冻结规则会返回 MODE_NOT_ALLOWED（玩家看到的就是灰按钮），
+// 旧写法「固定取第一个」会让事件一直留在 pending 且未查看，advance_week 随后报
+// INVALID_PHASE 直接把 520 周运行打断（30 组里 7 组踩到，单开 seed=20261237 第 21 周即复现）。
+function eventOptionOrder(pending) {
+  return (pending.options ?? []).map((option) => option.id).filter(Boolean)
 }
 
 // 缺省守卫表 = §6.1 七条 + M0 §14.21 批准的三条补齐命令；runScenario 会按具体变体传入更窄的表。
@@ -520,12 +529,15 @@ export function planWeek({ ctx, call, state, variant, allowed = M7_SCENARIO_COMM
       state.archive.series.some((series) => series.ip_id === offer.ip_id)) ctx.series_offer_matches++
   }
   for (const pending of [...state.events.pending]) {
-    const option_id = chooseEventOption(pending)
-    if (!option_id) continue
-    const result = strategyCall('resolve_event', {
-      state, work_id: pending.work_id, event_id: pending.event_id, option_id
-    })
-    if (!result.error) state = result.state
+    let settled = false
+    for (const option_id of eventOptionOrder(pending)) {
+      const result = strategyCall('resolve_event', {
+        state, work_id: pending.work_id, event_id: pending.event_id, option_id
+      })
+      if (!result.error) { state = result.state; settled = true; break }
+      ctx.event_option_rejections[result.error.code] = (ctx.event_option_rejections[result.error.code] ?? 0) + 1
+    }
+    if (!settled) ctx.unresolved_event_weeks++
   }
 
   // Lv.1 由完成首作免费发放；此后按路线现金倍数付费扩建，为双开/三开腾出核心编制
@@ -545,8 +557,16 @@ export function planWeek({ ctx, call, state, variant, allowed = M7_SCENARIO_COMM
   // Lv.0 只有开局四个核心编制：先集中全员完成一部正常交付，取得免费 Lv.1 后再按路线并行度扩张。
   // 避免开局同时分散到多部作品，导致首作赶不上档期、只能强制交付，进而永远拿不到扩编。
   const activeLimit = state.company.facility_expansion_level === 0 ? 1 : variant.concurrency
+  // 收尾错峰：同一路线两次开工至少间隔 stagger_weeks 周。同周开两部会让两条线在完全相同的
+  // 几周里同时进入收尾段，产能摊薄后两部都贴着截止周（#60 残留：差 131 点 / 25 点到期）。
+  // 错峰把收尾段拉开，档期本身也随开工日推后，后开那部的需求周数不变。
+  const stagger = variant.staffing.stagger_weeks ?? 0
   let guard = 0
   while (producingWorks(state).length < activeLimit && guard++ < activeLimit) {
+    if (stagger > 0 && ctx.last_start_week !== null && state.company.week - ctx.last_start_week < stagger) {
+      ctx.stagger_skips++
+      break
+    }
     const choice = pickOffer(state, variant, ctx)
     if (!choice) { ctx.offer_skipped_by_cash_gate++; break }
     // 开工前先按 Runtime 的真实资格矩阵检查空闲监督。Lv.0 编制满员时不反复调用
@@ -591,6 +611,7 @@ export function planWeek({ ctx, call, state, variant, allowed = M7_SCENARIO_COMM
     }
     state = started.state
     ctx.started_projects++
+    ctx.last_start_week = state.company.week
   }
 
   // 监督按需补完之后再补执行席位：先排在开新作之后，避免把未来监督要用的席位占掉。
@@ -708,6 +729,10 @@ export function newScenarioContext(seed) {
     core_topup_hires: 0,
     core_topup_skipped_by_cash_gate: 0,
     core_topup_rejections: {},
+    last_start_week: null,
+    stagger_skips: 0,
+    event_option_rejections: {},
+    unresolved_event_weeks: 0,
     ip_offers_seen: 0,
     series_offer_matches: 0,
     facility_upgrades: 0,
@@ -786,7 +811,8 @@ export function runScenario({ call, route_id, variant_id, seed, weeks = M7_STOP_
       const branchContext = {
         ...ctx,
         start_rejections: {}, temp_rejections: {}, core_topup_rejections: {}, core_topup_hires: 0,
-        core_topup_skipped_by_cash_gate: 0, commands_used: new Set(), snapshots: [],
+        core_topup_skipped_by_cash_gate: 0, event_option_rejections: {}, unresolved_event_weeks: 0,
+        stagger_skips: 0, commands_used: new Set(), snapshots: [],
         min_cash: ctx.min_cash, cash_coverage_weeks_min: ctx.cash_coverage_weeks_min,
         weekly_fixed_cost: ctx.weekly_fixed_cost
       }

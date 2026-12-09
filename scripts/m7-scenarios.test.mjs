@@ -532,6 +532,84 @@ test('M7 策略：Lv.0 所有路线按档期工作量接单，双开不会先接
     '单开委员会的排序结果不变：仍先接最轻的 OVA-小')
 })
 
+test('M7 策略：并行路线两次开工至少错峰，双开不在同一周连开两部', () => {
+  const abilities = { planning: 90, direction: 92, original_art: 70, animation: 66, photography: 60, sound: 55, coordination: 80 }
+  const makeCore = (id, role, workId) => ({ id, employment: 'core', role, assignment_work_id: workId, forced_rest_weeks: 0, abilities })
+  const baseState = {
+    company: { week: 40, reputation: 300, status: 'running', facility_expansion_level: 1 },
+    finance: { opening_funds: 10600000, balance: 40000000 },
+    staff: [makeCore('s1', '监督', null), makeCore('s2', '监督', null), makeCore('s3', '作画', null),
+      makeCore('s4', '脚本', null), makeCore('s5', '演出', null)],
+    works: [], contracts: [], suppliers: [], temporary_candidates: [],
+    recruitment: { pool: [], content_candidates: [] },
+    archive: { series: [] }, events: { pending: [] },
+    market: { slots: [
+      { id: 'offer_01', allowed_modes: ['contract'], min_reputation: 0, contract_budget: 84000000, blueprint_id: 'ova_large', duration_weeks: 29 },
+      { id: 'offer_02', allowed_modes: ['contract'], min_reputation: 0, contract_budget: 83000000, blueprint_id: 'short_small', duration_weeks: 15 }
+    ] }
+  }
+  const runWeeks = (variant, weeks) => {
+    const ctx = newScenarioContext(1)
+    const started = []
+    let state = baseState
+    for (let i = 0; i < weeks; i++) {
+      state = planWeek({ ctx, state, variant,
+        call: (name, payload) => {
+          if (name === 'start_work') {
+            started.push(`${payload.state.company.week}:${payload.offer_id}`)
+            return { state: { ...payload.state,
+              market: { slots: payload.state.market.slots.filter((slot) => slot.id !== payload.offer_id) },
+              works: [...payload.state.works,
+                { id: `w${started.length}`, status: 'producing', supervisor_staff_id: null,
+                  common: { items: [] }, episodes: [] }] } }
+          }
+          return { state: payload.state, report: { funds: { costs: { salary: 177200 } } } }
+        } }).state
+      state = { ...state, company: { ...state.company, week: state.company.week + 1 } }
+    }
+    return { started, ctx }
+  }
+  const dual = runWeeks(findVariant('multi_project', 'asset_light_dual').variant, 3)
+  assert.deepEqual(dual.started, ['40:offer_01', '42:offer_02'],
+    '双开必须错峰 2 周开工，不能同周连开两部')
+  assert.equal(dual.ctx.stagger_skips, 2, '第 40、41 周各留下一次延后计数')
+  assert.equal(findVariant('quality_single', 'single').variant.staffing.stagger_weeks ?? 0, 0,
+    '单开路线没有并行档期，不登记错峰间隔')
+  assert.ok(findVariant('multi_project', 'in_house_triple').variant.staffing.stagger_weeks >
+    findVariant('multi_project', 'asset_light_dual').variant.staffing.stagger_weeks,
+    '三开的错峰间隔必须大于双开：2 周只把第三部推到第 4 周，三部落进同一条收尾带')
+})
+
+test('M7 策略：事件选项不可执行时顺延到下一个，不把事件留成未查看卡死推进', () => {
+  const pending = {
+    work_id: 'w1', event_id: 'supplier_delay', viewed: false,
+    options: [{ id: 'expedite', kind: 'outsource' }, { id: 'reassign', kind: 'abandon' }]
+  }
+  const state = {
+    company: { week: 21, reputation: 0, status: 'running', facility_expansion_level: 0 },
+    finance: { opening_funds: 10600000, balance: 40000000 },
+    staff: [], works: [], contracts: [], suppliers: [], temporary_candidates: [],
+    recruitment: { pool: [], content_candidates: [] },
+    archive: { series: [] }, events: { pending: [pending] }, market: { slots: [] }
+  }
+  const attempts = []
+  const ctx = newScenarioContext(1)
+  planWeek({ ctx, state, variant: findVariant('quality_single', 'single').variant,
+    call: (name, payload) => {
+      if (name === 'resolve_event') {
+        attempts.push(payload.option_id)
+        if (payload.option_id === 'expedite') {
+          return { error: { code: 'MODE_NOT_ALLOWED', message: '供应商外包载荷缺失或延期尚未接入' } }
+        }
+        return { state: { ...payload.state, events: { pending: [] } } }
+      }
+      return { state: payload.state, report: { funds: { costs: { salary: 100 } } } }
+    } })
+  assert.deepEqual(attempts, ['expedite', 'reassign'], '无载荷外包选项不可执行时必须顺延到下一个选项')
+  assert.equal(ctx.event_option_rejections.MODE_NOT_ALLOWED, 1)
+  assert.equal(ctx.unresolved_event_weeks, 0, '顺延成功后不应记未解决事件')
+})
+
 test('M7 策略：Lv.1 按编制补执行席位，给监督留席、守住现金储备，单开不补', () => {
   const high = { planning: 86, direction: 88, original_art: 64, animation: 62, photography: 56, sound: 50, coordination: 74 }
   const low = { planning: 50, direction: 50, original_art: 50, animation: 50, photography: 50, sound: 50, coordination: 50 }
