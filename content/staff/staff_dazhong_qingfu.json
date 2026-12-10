@@ -1,0 +1,89 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_dazhong_qingfu",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_dazhong_qingfu",
+    "name": "大塚清夫",
+    "role": "声优",
+    "employment": "core",
+    "abilities": {
+      "planning": 82,
+      "direction": 99,
+      "original_art": 36,
+      "animation": 50,
+      "photography": 84,
+      "sound": 100,
+      "coordination": 98
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": "v",
+      "direction": "o",
+      "original_art": "i",
+      "animation": "c",
+      "photography": "e",
+      "sound": "_",
+      "coordination": "i"
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": 70,
+    "weekly_salary": 50000,
+    "signing_fee": 549000,
+    "fatigue": 0,
+    "morale": "厚重低音与沉稳气场突出，擅长成熟角色和游戏角色演绎。",
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "低沉寡言，声音厚重而具有重量感。擅长成熟男性、行动派与沉默角色，能够用短句、呼吸和声音质地塑造可靠、危险或疲惫的气场。",
+    "bio": [
+      "寡言",
+      "沉稳",
+      "严肃"
+    ],
+    "personality": "一句话能解决的事，不需要说第二遍。",
+    "quote": "录音前会确认角色身体状态与说话习惯；偏好减少无效语气，让每句台词具有明确意图。",
+    "visual": "《钢铁潜行者》系列；《边境机动队》动画",
+    "representative_works": "角色在长时间潜伏后只说出一句简短指令，他用低音中的疲惫和克制让角色经历自然浮现。",
+    "story_hook": "厚重低音、成熟男性、动作角色、短句控制与角色气场。"
+  },
+  "content_proposals": {
+    "strengths": "高频轻快少年声与夸张萌系表演不是主要优势；低音角色需要依靠剧本避免单一化。",
+    "weaknesses": "适合动作、科幻、军事、硬派剧情与成熟男性角色。",
+    "talent_note": "70：围绕声线辨识度、角色类型与表演方式设计的候选特性，当前通过 V4 七维能力表达，不新增声线专属规则字段；实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成具有代表性的角色演绎后，可作为声优专长成长线索。",
+      "与监督、演出及录音团队建立稳定合作后，可进一步发挥角色表演与声音控制能力。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名声优创作者致敬人物；高能力定位体现其代表性声音表演影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination，不新增声线字段。",
+    "ability_basis": "sound 表达发声与角色声音表现；direction 表达情绪、台词节奏与角色诠释；coordination 表达对手戏、群体录音及长期角色协作；planning 表达文本拆解与角色准备。各人能力结构按其表演特征区分。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》声优组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}
