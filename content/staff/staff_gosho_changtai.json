@@ -1,0 +1,88 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_gosho_changtai",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_gosho_changtai",
+    "name": "御所园昌泰",
+    "role": "演出",
+    "employment": "core",
+    "abilities": {
+      "planning": 58,
+      "direction": 99,
+      "original_art": 44,
+      "animation": 91,
+      "photography": 88,
+      "sound": 38,
+      "coordination": 74
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 72,
+      "direction": 100,
+      "original_art": 62,
+      "animation": 100,
+      "photography": 96,
+      "sound": 54,
+      "coordination": 90
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "fast_push",
+    "weekly_salary": 49700,
+    "signing_fee": 492000,
+    "fatigue": 0,
+    "morale": 62,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "age": 35,
+    "gender": "未设定",
+    "one_line": "高速动作与临场机位",
+    "bio": "擅长贴近角色运动的镜头视角、快速切换和强烈方向感，将原画动作、镜头运动与剪辑节奏组织成临场战斗段落。",
+    "personality": [],
+    "quote": "镜头不能站在场外看热闹。",
+    "visual": "以分镜稿、镜头运动标注和场景调度草图作为主要工作习惯；具体外观留给角色美术统一设计。",
+    "representative_works": "《裂空回战》战斗演出；《零距离追击》动作分镜",
+    "story_hook": "一场战斗原本像逐招展示，他把镜头贴近运动路线，重组切入、遮挡和落点。"
+  },
+  "content_proposals": {
+    "strengths": "高速战斗调度、运动机位、碎剪节奏。",
+    "weaknesses": "慢节奏生活戏和静态构图不是优势；镜头密度容易过高。",
+    "team_fit": "适合动作、冒险和高强度冲突；需监督控制全片节奏。",
+    "talent_note": "fast_push：围绕人物的主要创作方式设计的候选特性，实际效果仍待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成一部对应专长的作品后，解锁专长工作习惯。",
+      "与稳定协作班底完成项目后，提升对应工序的交接效率。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP: 著名演出创作者致敬人物；七维能力按其代表性演出、分镜和叙事组织专长映射，数值定位为高规格人才候选，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "突出人物演技、动作调度、叙事结构、分镜统合、日常演出或喜剧节奏等不同能力；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP: 周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为《日本动画创作者名录》演出组；保留 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}
