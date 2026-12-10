@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_yanqi_tuo",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_yanqi_tuo",
+    "name": "岩崎拓",
+    "role": "音乐",
+    "employment": "core",
+    "abilities": {
+      "planning": 78,
+      "direction": 90,
+      "original_art": 34,
+      "animation": 64,
+      "photography": 52,
+      "sound": 99,
+      "coordination": 86
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 92,
+      "direction": 98,
+      "original_art": 50,
+      "animation": 86,
+      "photography": 70,
+      "sound": 100,
+      "coordination": 96
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "genre_specialist",
+    "weekly_salary": 49700,
+    "signing_fee": 503000,
+    "fatigue": 0,
+    "morale": 62,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "把噪音做成具有节奏和记忆点的音乐。",
+    "bio": "怪才气质，偏爱噪音、强烈节奏与极端音色，擅长将看似混乱的声音组织成具有冲击力的音乐段落。对演奏表现力要求很高，能够把声音实验转化为鲜明的作品个性。",
+    "personality": [
+      "怪才",
+      "大胆",
+      "追求极限"
+    ],
+    "quote": "噪音也可以有结构，关键是让它真的动起来。",
+    "visual": "录音室里有大量效果器和不同演奏版本；常把同一段音乐拆成节奏、噪音和旋律三层分别处理。",
+    "representative_works": "《螺旋燃点》动作系列配乐；《纸上狂想》实验音乐",
+    "story_hook": "一段动作戏需要超越常规配乐的冲击，他将噪音、打击乐与旋律拆分重组，最终形成既混乱又有推进力的声音。"
+  },
+  "content_proposals": {
+    "strengths": "噪音编排、强节奏、极端音色、实验性动作配乐。",
+    "weaknesses": "柔和抒情与极简环境音乐不是主要优势；高强度录音对演奏和混音要求较高。",
+    "team_fit": "适合动作、喜剧、实验动画与风格鲜明的作品。",
+    "talent_note": "genre_specialist：围绕该音乐创作者的核心作曲、编曲与声音表达方式设计的候选特性，实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成一部突出其音乐专长的作品后，可作为专长成长线索。",
+      "与监督、演出和声音制作人员形成稳定协作后，可进一步发挥音乐专长。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名音乐创作者致敬人物；高能力定位体现其代表性作曲与声音创作影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以合唱与自创语音、环境录音与极简、跨流派编曲、运动成长旋律、跨文化音乐考据、噪音实验、主题变奏、强节奏噪音和自由即兴等不同专长映射七维；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》音乐组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

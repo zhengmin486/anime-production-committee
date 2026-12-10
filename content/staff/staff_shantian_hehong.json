@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_shantian_hehong",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_shantian_hehong",
+    "name": "山田贺弘",
+    "role": "摄影",
+    "employment": "core",
+    "abilities": {
+      "planning": 74,
+      "direction": 82,
+      "original_art": 30,
+      "animation": 62,
+      "photography": 97,
+      "sound": 44,
+      "coordination": 94
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 88,
+      "direction": 94,
+      "original_art": 48,
+      "animation": 82,
+      "photography": 100,
+      "sound": 60,
+      "coordination": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "steady_floor",
+    "weekly_salary": 49100,
+    "signing_fee": 483000,
+    "fatigue": 0,
+    "morale": 76,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "让超长篇作品始终保持统一的摄影质量。",
+    "bio": "低调稳定，擅长长期系列的摄影流程管理与画面一致性维护。能够在不同集数、不同制作班底之间保持色彩、层次和镜头质感的连续性，尤其适合高集数作品。",
+    "personality": [
+      "低调",
+      "稳定",
+      "耐心"
+    ],
+    "quote": "一集一集做下去，整部作品才会成为一个整体。",
+    "visual": "工作表按集数和镜头编号排列，持续记录色彩、曝光和效果规范；不追求个人风格压过作品。",
+    "representative_works": "《巨壁纪事》长篇摄影统筹；《千年刀歌》系列合成",
+    "story_hook": "长期连载更换制作班底后画面风格出现偏差，他整理摄影规范并逐集校准，恢复作品统一性。"
+  },
+  "content_proposals": {
+    "strengths": "长篇摄影统筹、画面一致性、流程稳定、跨团队交接。",
+    "weaknesses": "单镜头极端实验和短时间强风格化不是主要优势；偏重长期稳定。",
+    "team_fit": "适合长篇电视动画、季度连续系列和多班底协作项目。",
+    "talent_note": "steady_floor：围绕摄影创作者的主要工作特征设计的候选特性，实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成一部对应专长的作品后，可作为专长成长线索。",
+      "与作画、美术或演出团队形成稳定协作后，可进一步发挥摄影专长。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名摄影创作者致敬人物；高能力定位体现其代表性摄影与合成影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以复杂合成、环境光影、动作摄影、光线连续性、长篇流程、克制摄影、实验影像、三维空间管理和三维手绘融合等不同专长映射七维；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》摄影组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

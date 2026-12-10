@@ -673,7 +673,7 @@ GameState.temporary_candidates: PoolCandidate[] // 仅允许 origin=temporary，
 15. 内容候选：`initialize_game` 后 `content_candidates` 恰为目录白名单内的规范核心候选（上限 `[M7_TEMP]`），`staff_lu_zhaoran` 等未就绪卡不出现；`recruitment.pool` 仍为 6 个 regular 候选且与 oracle 逐候选一致（议题 #234）。
 16. 内容候选：窗口到期在 `advance_week` 中被移除并按 `draw(seed, week, "staff/recruit_content", slot)` 补位，结果与 `scripts/lib/recruit-oracle.mjs` 的 `refreshContentCandidates` 逐项一致；常规轮换、自由池与 `pity` 不得被内容候选改动。
 17. 内容候选：来源非 `content`、`employment` 非 core、缺窗口、id 不在目录内均为 `INVALID_STATE`；`hire_core` 可从内容候选解包入册、移除包装项、签约费入账，过期后与 scout 同规则返回 `NOT_FOUND`。
-18. 内容候选：26 张合法卡都能经 `hire_core` 进入名册；初始 4 人不变；同 seed 同操作序列状态哈希一致，旧存档（缺该字段）可读并在下一周按空数组补位。
+18. 内容候选：目录内全部合法卡都能经 `hire_core` 进入名册；初始 4 人不变；同 seed 同操作序列状态哈希一致，旧存档（缺该字段）可读并在下一周按空数组补位。
 
 ### 14.14 项目中止（DEC-PROJECT-001 / DEC-REP-001）
 

@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_songgang_zhencheng",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_songgang_zhencheng",
+    "name": "松冈真成",
+    "role": "声优",
+    "employment": "core",
+    "abilities": {
+      "planning": 76,
+      "direction": 98,
+      "original_art": 32,
+      "animation": 58,
+      "photography": 64,
+      "sound": 99,
+      "coordination": 92
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 88,
+      "direction": 100,
+      "original_art": 50,
+      "animation": 78,
+      "photography": 80,
+      "sound": 100,
+      "coordination": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "emotional_range",
+    "weekly_salary": 49700,
+    "signing_fee": 519000,
+    "fatigue": 0,
+    "morale": 72,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "认真投入，擅长高强度少年角色与极端情绪切换。",
+    "bio": "认真而略显社恐，进入录音状态后投入度极高。擅长高能量少年角色、战斗呐喊与情绪跨度大的表演，能够在紧张、羞涩、愤怒和爆发之间快速切换。",
+    "personality": [
+      "认真",
+      "慢热",
+      "投入"
+    ],
+    "quote": "只要角色还在向前，我就不能先停下来。",
+    "visual": "录音前会反复确认角色行动动机；高强度段落会准备多种力度版本，追求声音与身体动作同步。",
+    "representative_works": "《无限剑域》系列；《山巅呼唤》动画",
+    "story_hook": "角色在战斗中从恐惧转向决意，他以逐步增强的呼吸、发声力度和语速完成情绪转折。"
+  },
+  "content_proposals": {
+    "strengths": "少年主角、高强度呐喊、战斗情绪、角色投入与快速切换。",
+    "weaknesses": "成熟低音与极度克制的静态角色不是主要优势；高强度表演需要控制重复录制带来的疲劳。",
+    "team_fit": "适合少年主角、动作冒险、热血、奇幻与高情绪强度作品。",
+    "talent_note": "emotional_range：围绕声线辨识度、角色类型与表演方式设计的候选特性，当前通过 V4 七维能力表达，不新增声线专属规则字段；实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成具有代表性的角色演绎后，可作为声优专长成长线索。",
+      "与监督、演出及录音团队建立稳定合作后，可进一步发挥角色表演与声音控制能力。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名声优创作者致敬人物；高能力定位体现其代表性声音表演影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination，不新增声线字段。",
+    "ability_basis": "sound 表达发声与角色声音表现；direction 表达情绪、台词节奏与角色诠释；coordination 表达对手戏、群体录音及长期角色协作；planning 表达文本拆解与角色准备。各人能力结构按其表演特征区分。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》声优组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

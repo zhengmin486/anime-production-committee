@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_shangjiangzhou_cheng",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_shangjiangzhou_cheng",
+    "name": "上江洲晟",
+    "role": "脚本",
+    "employment": "core",
+    "abilities": {
+      "planning": 95,
+      "direction": 85,
+      "original_art": 36,
+      "animation": 48,
+      "photography": 50,
+      "sound": 62,
+      "coordination": 89
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 100,
+      "direction": 97,
+      "original_art": 54,
+      "animation": 66,
+      "photography": 68,
+      "sound": 82,
+      "coordination": 99
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "genre_specialist",
+    "weekly_salary": 48500,
+    "signing_fee": 465000,
+    "fatigue": 0,
+    "morale": 64,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "温柔表象下的残酷命运结构。",
+    "bio": "擅长以温柔的人物关系建立情感投入，再通过严苛的命运安排与选择代价推动故事。把角色的信任与牺牲放在同一结构中，让转折建立在长期情感积累上。",
+    "personality": [
+      "温柔",
+      "克制",
+      "结构冷静"
+    ],
+    "quote": "越珍惜的人，越需要认真对待她们面对的选择。",
+    "visual": "角色日常片段与后续命运节点并列标注；先建立观众依恋，再检查转折铺垫。",
+    "representative_works": "《花冠守望者》系列构成；《约定之日》剧场脚本",
+    "story_hook": "团队希望弱化关键牺牲，他坚持保留人物选择的重量，并补足此前埋下的情感伏笔。"
+  },
+  "content_proposals": {
+    "strengths": "角色情感铺垫、命运转折、牺牲主题、系列结构回收。",
+    "weaknesses": "轻松无负担的日常喜剧不是主要优势；残酷转折需控制频率以免情绪疲劳。",
+    "team_fit": "适合奇幻、青春、群像与命运主题作品；需共同控制情绪强度。",
+    "talent_note": "genre_specialist：围绕该人物的主要创作方式设计的候选特性，实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成一部对应专长的作品后，可作为专长成长线索。",
+      "与擅长人物演出或结构统筹的团队成员合作，可放大其脚本专长。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名脚本创作者致敬人物；高能力定位用于体现其代表性创作影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以系列构成、人物关系、情节结构、文本改编、规则设计、动作叙事、政治群像或竞技心理等不同专长映射七维；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》脚本组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

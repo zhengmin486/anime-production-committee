@@ -1,0 +1,100 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_yajing_zhou",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "source": {
+    "document": "日本动画创作者名录（2016—2026）",
+    "category": "监督",
+    "inspiration": "押井守",
+    "adapted_name_version": "C"
+  },
+  "staff": {
+    "id": "staff_yajing_zhou",
+    "name": "押井舟",
+    "role": "监督",
+    "employment": "core",
+    "abilities": {
+      "planning": 86,
+      "direction": 88,
+      "original_art": 74,
+      "animation": 66,
+      "photography": 90,
+      "sound": 65,
+      "coordination": 72
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 96,
+      "direction": 98,
+      "original_art": 86,
+      "animation": 78,
+      "photography": 100,
+      "sound": 82,
+      "coordination": 86
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "genre_specialist",
+    "signing_fee": 541000,
+    "weekly_salary": 46400,
+    "fatigue": 0,
+    "morale": 58,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "age": 55,
+    "gender": "男",
+    "one_line": "他宁愿让镜头多停留几秒，也不愿替观众把问题说完。",
+    "bio": "从影像剪辑与摄影研究进入动画创作，作品常以城市空间、机械结构和长时间凝视构成独特气质。他喜欢在故事中保留空白，让观众自行判断人物与世界的关系。对商业节奏并非完全排斥，但会坚持作品必须留下值得思考的部分。",
+    "personality": [
+      "冷面",
+      "刻薄",
+      "沉思",
+      "有强烈的影像观"
+    ],
+    "quote": "镜头停下来，不代表什么都没有发生。",
+    "visual": "短发、常穿长风衣；工作时喜欢独自看素材，分镜中常出现空镜、建筑细节和长时间固定机位。",
+    "representative_works": [
+      "《雨夜边界》剧场动画监督（虚构）",
+      "《无人区的回声》系列监督（虚构）"
+    ]
+  },
+  "content_proposals": {
+    "work_style": "擅长摄影构图、空间调度、氛围营造和哲学性叙事；适合科幻、悬疑及作者性较强的项目。对节奏过快、解释过多的商业表达兴趣较低。",
+    "talent_note": "genre_specialist（类型专精型）作为内容提案：特定影像风格与题材适配度高；适用范围和机械效果待标定。",
+    "potential_clues": [
+      "从冷静观察城市转向理解人物与空间的相互影响",
+      "尝试在作者表达与观众理解之间建立新的平衡",
+      "让长期固定镜头也能承载人物关系变化"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：七维能力、潜力与薪酬为游戏化候选值，尚未完成职业分布及经济曲线标定。",
+    "ability_key_policy": "严格使用当前 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination。",
+    "sound_basis": "按监督的视听统筹职责配置候选值；不是现实从业者的客观技能测量。",
+    "potential_basis": "按角色成长方向设置上限；所有潜力初始未揭示。",
+    "salary_status": "按当前招聘规则候选公式计算：周薪 = 20,000 + 主能力（监督为演出 direction）× 300；签约费 = 七维能力总和 × 1,000。具体数值仍待职业分布与经济曲线模拟标定。",
+    "source_note": "人物原型与现实日本动画创作者的对应关系为有意致敬；保留 C 版改编名与职业特征，代表作品与个人经历改写为游戏内虚构设定。"
+  },
+  "pending_fields": []
+}

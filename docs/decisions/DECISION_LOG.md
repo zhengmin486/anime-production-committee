@@ -1609,12 +1609,12 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 
 **状态：机制的裁决一已确认（issue #234，2026-12-04）；上限/窗口为 `[M7_TEMP]`，归 #59 招聘数值标定**
 
-- 来源边界：`content/staff/*.json` 中 `contract_injection_ready=true` 且 `pending_fields` 为空的合法人物卡，经 `scripts/build-staff-catalog.mjs` 打包为运行时内嵌目录（与事件/蓝图/伙伴/供应商同一构建模式）。当前 26 张入目录；`staff_lu_zhaoran`（职业「后期」、`contract_injection_ready=false`）与缺字段卡没有进入路径，构建日志明确列出拒绝理由。
+- 来源边界：`content/staff/*.json` 中 `contract_injection_ready=true` 且 `pending_fields` 为空的合法人物卡，经 `scripts/build-staff-catalog.mjs` 打包为运行时内嵌目录（与事件/蓝图/伙伴/供应商同一构建模式）。当前 34 张入目录；`staff_lu_zhaoran`（职业「后期」、`contract_injection_ready=false`）与缺字段卡没有进入路径，构建日志明确列出拒绝理由。
 - 供给形态：采纳"独立供给源"而非并入常规 6 槽。内容候选挂 `recruitment.content_candidates`，`origin="content"`、`employment="core"`、`expires_week` 必填；不占常规槽、不参与 `rotatePool`、不读写保底计数，常规池逐候选 oracle 断言与重放基线因此保持不变。
 - 身份与确定性：候选 id 直接使用卡内 `staff.id`（非 seed 派生的 `cand_*`），纳入 INV-02 全局唯一集合；抽取坐标 `draw(seed, week, "staff/recruit_content", slot)`，可用卡表按 `staff.id` 升序且排除已在候选表/名册者，`initialize_game` 与 `advance_week` 阶段 7 补位，同 seed 同操作序列可复现。
 - 节奏与数值：同屏上限 2 项、签约窗口 3 周，均标注 `[M7_TEMP]`，到期周移除、过期候选 `hire_core` 返回 `NOT_FOUND`（与 scout 同规则），过期不产生费用、不惩罚。
 - 薪资裁决：卡上 `weekly_salary/signing_fee` 直接生效（`M7_TEMP`），优先于 `salary_base + primary × salary_per_primary` 的 `[PLACEHOLDER]` 公式；卡内 `employment` 仅作提案，注入时统一投影为 `core`（13 张卡写 `temporary`，会与 INV-01 的临时薪资公式冲突），`card_employment` 保留在构建产物供内容侧追溯。薪资量级（36.5k–365k/周）与开局现金的关系留给 M7 标定，不在本议题改机制。
-- 验收：`npm run test:v4` 新增来源合法性、窗口/补位、轮换与保底隔离、26 张卡全量可入职、旧存档缺字段可读、同 seed 哈希稳定等用例；`npm run validate:recruit` 新增 RC-17~19；native `V4ContentCandidates` 四条 gtest；`npm run validate:content-assets` 保持 26 张合法卡 + 1 张待裁决口径不变。
+- 验收：`npm run test:v4` 新增来源合法性、窗口/补位、轮换与保底隔离、目录内全部合法卡均可入职、旧存档缺字段可读、同 seed 哈希稳定等用例；`npm run validate:recruit` 新增 RC-17~19；native `V4ContentCandidates` 四条 gtest；`npm run validate:content-assets` 当前 34 张合法卡 + 1 张待裁决卡。
 - 本条不授权：新增 Staff 字段/职业/效果类型/门槛，改动招聘机制语义（费用、保底、窗口、轮换规则本体）或运行 520 周模拟。
 
 ## 29. 项目来源分轨：员工原创提案卡与市场 Offer（2026-12-04，issue #235）

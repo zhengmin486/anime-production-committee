@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_ohira_shinya",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_ohira_shinya",
+    "name": "大平新也",
+    "role": "作画",
+    "employment": "core",
+    "abilities": {
+      "planning": 38,
+      "direction": 88,
+      "original_art": 98,
+      "animation": 95,
+      "photography": 84,
+      "sound": 28,
+      "coordination": 52
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 50,
+      "direction": 98,
+      "original_art": 100,
+      "animation": 100,
+      "photography": 94,
+      "sound": 40,
+      "coordination": 70
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "genre_specialist",
+    "weekly_salary": 49400,
+    "signing_fee": 483000,
+    "fatigue": 0,
+    "morale": 55,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "age": 45,
+    "gender": "男",
+    "one_line": "不按常规走的镜头，往往从他手里长出来。",
+    "bio": "作画风格极具个人性，擅长变形、夸张透视和强烈身体表现。对画面能量和运动质感有独到判断，不愿为了统一格式牺牲镜头表达。",
+    "personality": [
+      "孤高",
+      "大胆",
+      "不拘常规"
+    ],
+    "quote": "镜头要活，不能只剩下正确。",
+    "visual": "宽松旧衬衫，画桌上堆着不同尺寸的纸张；草稿线条奔放，讨论时会先画出极端版本再逐步收敛。",
+    "representative_works": [
+      "《异形街区》实验作画段落",
+      "《黑白回声》剧场作画"
+    ],
+    "story_hook": "他的分镜式原画让演出一度无法判断镜头边界，最终团队把他的草图作为关键段落的视觉基准。"
+  },
+  "content_proposals": {
+    "strengths": "实验性动作、变形透视、强风格化原画和视觉冲击。",
+    "weaknesses": "常规量产镜头适配度较低；跨部门说明和团队协作需要额外沟通。",
+    "team_fit": "适合风格鲜明的剧场版或重点集数；应把高自由度镜头与标准化制作段落分开管理。",
+    "talent_note": "genre_specialist：实验性、风格化镜头表现突出；常规日常镜头不一定获得额外收益。",
+    "potential_clues": [
+      "完成一部风格化作品后，解锁“非常规透视”。",
+      "与演出提前确认镜头边界后，返工风险降低。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP: 著名作画创作者致敬人物；七维能力按其代表性创作专长映射，数值定位为高规格人才候选，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以原型的作画专长为核心，区分动作、特效、实验性作画、作画监督与团队培养等不同方向；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP: 周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为《日本动画创作者名录》作画组；保留 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

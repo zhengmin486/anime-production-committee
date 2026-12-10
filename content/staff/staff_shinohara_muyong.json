@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_shinohara_muyong",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_shinohara_muyong",
+    "name": "篠原牧勇",
+    "role": "美术",
+    "employment": "core",
+    "abilities": {
+      "planning": 82,
+      "direction": 84,
+      "original_art": 94,
+      "animation": 36,
+      "photography": 92,
+      "sound": 28,
+      "coordination": 82
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 92,
+      "direction": 94,
+      "original_art": 99,
+      "animation": 52,
+      "photography": 98,
+      "sound": 40,
+      "coordination": 92
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "steady_floor",
+    "weekly_salary": 48200,
+    "signing_fee": 498000,
+    "fatigue": 0,
+    "morale": 74,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "窗框、墙面和日常光线的细微变化，足以让一个普通房间变得可信。",
+    "bio": "朴素而克制，不追求背景的炫目效果，更在意生活空间的温度与比例。擅长通过墙面、窗户、家具和自然光的关系，让普通场景拥有细腻的情绪。",
+    "personality": [
+      "朴素",
+      "克制",
+      "耐心"
+    ],
+    "quote": "日常场景不需要抢戏，但每个颜色都应该有理由。",
+    "visual": "绘制室内场景时会反复比较墙面、窗框和地板的色彩关系；画面通常干净、安静，细节服务于生活感。",
+    "representative_works": "《放学后的四季》背景美术；《青空合奏》美术设定",
+    "story_hook": "他只调整了一扇窗和一面墙的颜色，原本普通的教室便有了傍晚的情绪。"
+  },
+  "content_proposals": {
+    "strengths": "擅长日常室内、校园空间和克制的环境色彩；能以较少的视觉元素建立生活质感。",
+    "weaknesses": "不偏好高装饰性、强烈奇观或极端夸张的场景风格；需要明确的情绪方向。",
+    "team_fit": "适合校园、日常、青春群像和以环境烘托人物关系的作品；与细腻型演出搭配良好。",
+    "talent_note": "steady_floor：沿用现有 V4 人才类型；本卡的美术专长通过七维能力结构与人物内容表达，不新增规则字段。",
+    "potential_clues": [
+      "持续参与日常题材项目后，可进一步提升室内空间与人物情绪的匹配能力。",
+      "在摄影风格明确的项目中，能够稳定保持场景色彩的克制与统一。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名美术创作者致敬人物；高能力定位体现其代表性创作影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination，不新增美术专属规则字段。",
+    "ability_basis": "original_art 表达背景绘制、视觉造型与美术设计；planning 表达场景规划、建筑/历史资料研究与设定组织；direction 表达整体视觉风格统合；coordination 表达美术团队协作；photography 表达环境色彩、光感与镜头画面适配。七维结构按人物专长分别配置。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力（original_art）×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》美术组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

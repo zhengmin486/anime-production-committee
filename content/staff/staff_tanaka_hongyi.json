@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_tanaka_hongyi",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_tanaka_hongyi",
+    "name": "田中弘毅",
+    "role": "作画",
+    "employment": "core",
+    "abilities": {
+      "planning": 46,
+      "direction": 90,
+      "original_art": 95,
+      "animation": 99,
+      "photography": 78,
+      "sound": 32,
+      "coordination": 66
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 60,
+      "direction": 100,
+      "original_art": 100,
+      "animation": 100,
+      "photography": 90,
+      "sound": 46,
+      "coordination": 82
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "fast_push",
+    "weekly_salary": 48500,
+    "signing_fee": 506000,
+    "fatigue": 0,
+    "morale": 63,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "age": 33,
+    "gender": "男",
+    "one_line": "让高速运动也能被观众一眼看清。",
+    "bio": "以高速动作和连续运动镜头见长，擅长把复杂位移拆解成明确的重心变化与节奏节点。竞争心强，喜欢挑战难度高、速度快的镜头。",
+    "personality": [
+      "亢奋",
+      "好胜",
+      "直率"
+    ],
+    "quote": "快不是乱，观众必须看得清。",
+    "visual": "轻便运动服，桌边贴着动作分解图；讨论镜头时语速很快，常用连续小稿演示动作的加速和停顿。",
+    "representative_works": [
+      "《风切战线》高速动作原画",
+      "《立体追迹》空中追逐段落"
+    ],
+    "story_hook": "一段高速追逐被认为太乱，他把镜头节奏重新分成起势、加速、转向和落点，既保留速度也让动作清晰。"
+  },
+  "content_proposals": {
+    "strengths": "高速动作、复杂位移、打斗节奏和关键帧设计。",
+    "weaknesses": "慢节奏日常戏与长期细修耐心不足；容易为了挑战性提高制作难度。",
+    "team_fit": "适合动作、运动和追逐场面占比高的作品；需要监督把控整体节奏，避免动作密度过载。",
+    "talent_note": "fast_push：高强度动作段落推进快，适合明确目标的短周期攻坚。",
+    "potential_clues": [
+      "完成高难度动作集数后，解锁“高速节奏控制”。",
+      "连续承担非动作日常镜头可改善节奏适配。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP: 著名作画创作者致敬人物；七维能力按其代表性创作专长映射，数值定位为高规格人才候选，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以原型的作画专长为核心，区分动作、特效、实验性作画、作画监督与团队培养等不同方向；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP: 周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为《日本动画创作者名录》作画组；保留 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

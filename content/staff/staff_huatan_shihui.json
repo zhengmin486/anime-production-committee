@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_huatan_shihui",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_huatan_shihui",
+    "name": "花田诗绘",
+    "role": "脚本",
+    "employment": "core",
+    "abilities": {
+      "planning": 98,
+      "direction": 88,
+      "original_art": 42,
+      "animation": 58,
+      "photography": 48,
+      "sound": 55,
+      "coordination": 91
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 100,
+      "direction": 96,
+      "original_art": 60,
+      "animation": 78,
+      "photography": 64,
+      "sound": 72,
+      "coordination": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "genre_specialist",
+    "weekly_salary": 49400,
+    "signing_fee": 480000,
+    "fatigue": 0,
+    "morale": 68,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "把不甘心写成台词，把群像推向同一个高潮。",
+    "bio": "擅长系列构成与群像推进，将角色目标、挫折和情绪变化编织成连续戏剧节拍；尤其敏锐于热血题材，善于把不甘心转化为有力度的台词与独白。",
+    "personality": [
+      "热血",
+      "话密",
+      "感染力强"
+    ],
+    "quote": "不甘心的话，就把它写出来，让观众听见。",
+    "visual": "桌面铺着多集分集大纲、角色关系线和对白便签；说到兴奋处会站起来比划段落节奏。",
+    "representative_works": "《远海合奏》系列构成；《向着极光前进》单集脚本",
+    "story_hook": "临近交稿时，她把分散数集的情绪线重新串联，让此前积累的不甘心在终盘集中爆发。"
+  },
+  "content_proposals": {
+    "strengths": "系列构成、群像推进、热血情绪、台词与独白。",
+    "weaknesses": "极度克制的留白叙事不是主要优势；容易在情绪高点增加台词密度。",
+    "team_fit": "适合音乐、运动、青春群像与长篇系列；需导演协助控制独白和镜头留白。",
+    "talent_note": "genre_specialist：围绕该人物的主要创作方式设计的候选特性，实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成一部对应专长的作品后，可作为专长成长线索。",
+      "与擅长人物演出或结构统筹的团队成员合作，可放大其脚本专长。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名脚本创作者致敬人物；高能力定位用于体现其代表性创作影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以系列构成、人物关系、情节结构、文本改编、规则设计、动作叙事、政治群像或竞技心理等不同专长映射七维；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》脚本组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

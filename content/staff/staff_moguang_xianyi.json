@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_moguang_xianyi",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_moguang_xianyi",
+    "name": "末广贤一朗",
+    "role": "音乐",
+    "employment": "core",
+    "abilities": {
+      "planning": 84,
+      "direction": 88,
+      "original_art": 38,
+      "animation": 50,
+      "photography": 60,
+      "sound": 98,
+      "coordination": 94
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 94,
+      "direction": 96,
+      "original_art": 56,
+      "animation": 68,
+      "photography": 78,
+      "sound": 100,
+      "coordination": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "steady_floor",
+    "weekly_salary": 49400,
+    "signing_fee": 512000,
+    "fatigue": 0,
+    "morale": 74,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "用主题旋律的变奏记录角色命运。",
+    "bio": "细腻冷静，擅长以主题旋律变奏串联复杂叙事。能够让同一段音乐在不同情境中逐渐改变含义，使重复、失去与重逢在听觉上形成连续记忆。",
+    "personality": [
+      "细腻",
+      "冷静",
+      "结构感强"
+    ],
+    "quote": "同一段旋律再次出现时，观众应该已经变成另一个人。",
+    "visual": "不同角色主题的变奏谱按剧情节点排列；会逐段标记调性、节奏和配器变化。",
+    "representative_works": "《回环之城》系列配乐；《冬日重启》奇幻音乐",
+    "story_hook": "角色经历多次失去与回归，同一主题在每次重现时改变配器与和声，让观众听见角色的变化。"
+  },
+  "content_proposals": {
+    "strengths": "主题变奏、情绪连续性、叙事回收、长篇配乐结构。",
+    "weaknesses": "强烈即兴噪音和完全碎片化的声音实验不是主要优势；主题回收依赖前期规划。",
+    "team_fit": "适合奇幻、悬疑、长篇系列、时间循环与人物命运主题作品。",
+    "talent_note": "steady_floor：围绕该音乐创作者的核心作曲、编曲与声音表达方式设计的候选特性，实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成一部突出其音乐专长的作品后，可作为专长成长线索。",
+      "与监督、演出和声音制作人员形成稳定协作后，可进一步发挥音乐专长。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名音乐创作者致敬人物；高能力定位体现其代表性作曲与声音创作影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以合唱与自创语音、环境录音与极简、跨流派编曲、运动成长旋律、跨文化音乐考据、噪音实验、主题变奏、强节奏噪音和自由即兴等不同专长映射七维；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》音乐组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

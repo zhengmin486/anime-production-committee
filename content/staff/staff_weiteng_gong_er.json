@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_weiteng_gong_er",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_weiteng_gong_er",
+    "name": "卫藤恭二",
+    "role": "美术",
+    "employment": "core",
+    "abilities": {
+      "planning": 92,
+      "direction": 98,
+      "original_art": 100,
+      "animation": 48,
+      "photography": 94,
+      "sound": 28,
+      "coordination": 98
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 98,
+      "direction": 100,
+      "original_art": 100,
+      "animation": 62,
+      "photography": 100,
+      "sound": 42,
+      "coordination": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "team_smooth",
+    "weekly_salary": 50000,
+    "signing_fee": 558000,
+    "fatigue": 0,
+    "morale": 76,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "他关心的不是一张背景有多漂亮，而是整部作品的空间能否统一成立。",
+    "bio": "严谨而有职人气质，能够从单张背景绘制推进到整部作品的美术统筹。面对复杂建筑和多层空间，会先建立结构骨架，再安排材质、光线与视觉重点。",
+    "personality": [
+      "严谨",
+      "沉着",
+      "重视秩序"
+    ],
+    "quote": "先把空间搭稳，细节才不会互相打架。",
+    "visual": "桌面上常见建筑结构草图、场景分层图和色彩方案；审阅背景时会同时检查透视、空间连接与镜头间的连续性。",
+    "representative_works": "《炎都纪事》美术监督；《圣域回廊》背景美术",
+    "story_hook": "一个层层嵌套的巨大空间，在他的图纸上先成为清晰的结构，再逐步长出细节。"
+  },
+  "content_proposals": {
+    "strengths": "擅长复杂空间、建筑群与大型场景的整体统合；能把美术设定、背景制作和镜头需求纳入同一套视觉标准。",
+    "weaknesses": "对结构和统一性要求较高，风格松散或频繁变更方向的项目会增加沟通成本。",
+    "team_fit": "适合奇幻建筑、迷宫、城市群像和高密度动作场景；适合承担美术监督或大型场景统筹职责。",
+    "talent_note": "team_smooth：沿用现有 V4 人才类型；本卡的美术专长通过七维能力结构与人物内容表达，不新增规则字段。",
+    "potential_clues": [
+      "在持续承担美术统筹工作后，可进一步提升跨场景视觉一致性。",
+      "与演出和摄影团队形成稳定协作时，能更有效地把复杂空间转化为镜头语言。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名美术创作者致敬人物；高能力定位体现其代表性创作影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination，不新增美术专属规则字段。",
+    "ability_basis": "original_art 表达背景绘制、视觉造型与美术设计；planning 表达场景规划、建筑/历史资料研究与设定组织；direction 表达整体视觉风格统合；coordination 表达美术团队协作；photography 表达环境色彩、光感与镜头画面适配。七维结构按人物专长分别配置。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力（original_art）×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》美术组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

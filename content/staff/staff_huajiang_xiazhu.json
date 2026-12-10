@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_huajiang_xiazhu",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_huajiang_xiazhu",
+    "name": "花江夏珠",
+    "role": "声优",
+    "employment": "core",
+    "abilities": {
+      "planning": 80,
+      "direction": 94,
+      "original_art": 28,
+      "animation": 56,
+      "photography": 64,
+      "sound": 99,
+      "coordination": 88
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 92,
+      "direction": 100,
+      "original_art": 44,
+      "animation": 72,
+      "photography": 78,
+      "sound": 100,
+      "coordination": 98
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "emotional_range",
+    "weekly_salary": 49700,
+    "signing_fee": 509000,
+    "fatigue": 0,
+    "morale": 78,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "以强烈情绪投入和细腻哭戏刻画角色崩溃与成长。",
+    "bio": "温和而投入，擅长在少年角色的活力、脆弱与绝望之间快速切换。情绪表达细腻，尤其善于通过呼吸、颤音和声音破裂呈现哭戏与高压场面。",
+    "personality": [
+      "温和",
+      "投入",
+      "情绪丰富"
+    ],
+    "quote": "角色真的走到那一步，声音自然会跟着变化。",
+    "visual": "台本上会标出情绪递进和呼吸节点；录音时常从完整情绪链条入手，而不是只录单句。",
+    "representative_works": "《赤刃少年》系列；《雾都食客》动画",
+    "story_hook": "角色终于承认失去重要之人，他从压抑到失控的哭戏并非单纯提高音量，而是逐步改变呼吸和发声稳定度。"
+  },
+  "content_proposals": {
+    "strengths": "少年角色、情绪爆发、哭戏、呼吸细节与成长型表演。",
+    "weaknesses": "长期冷静、极少情绪波动的角色不是最突出优势；高强度情绪戏需要合理安排录音节奏。",
+    "team_fit": "适合少年主角、成长故事、动作冒险与高情绪密度作品。",
+    "talent_note": "emotional_range：围绕声线辨识度、角色类型与表演方式设计的候选特性，当前通过 V4 七维能力表达，不新增声线专属规则字段；实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成具有代表性的角色演绎后，可作为声优专长成长线索。",
+      "与监督、演出及录音团队建立稳定合作后，可进一步发挥角色表演与声音控制能力。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名声优创作者致敬人物；高能力定位体现其代表性声音表演影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination，不新增声线字段。",
+    "ability_basis": "sound 表达发声与角色声音表现；direction 表达情绪、台词节奏与角色诠释；coordination 表达对手戏、群体录音及长期角色协作；planning 表达文本拆解与角色准备。各人能力结构按其表演特征区分。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》声优组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_fushi_zhang",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_fushi_zhang",
+    "name": "福士章",
+    "role": "摄影",
+    "employment": "core",
+    "abilities": {
+      "planning": 76,
+      "direction": 90,
+      "original_art": 34,
+      "animation": 56,
+      "photography": 97,
+      "sound": 46,
+      "coordination": 89
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 90,
+      "direction": 98,
+      "original_art": 52,
+      "animation": 72,
+      "photography": 100,
+      "sound": 60,
+      "coordination": 98
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "steady_floor",
+    "weekly_salary": 49100,
+    "signing_fee": 488000,
+    "fatigue": 0,
+    "morale": 72,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "让不同场景中的光保持同一套逻辑。",
+    "bio": "克制而精确，擅长自然光、逆光与环境光的连续性控制。重视光源方向、色温和时间变化之间的关系，能够让跨场景镜头保持可信的光影逻辑。",
+    "personality": [
+      "克制",
+      "精确",
+      "严谨"
+    ],
+    "quote": "每一束光都应该来自这个世界。",
+    "visual": "场景旁标注光源方向、时间与色温；审片时逐镜核对光线连续性和空间关系。",
+    "representative_works": "《远空来信》剧场摄影；《雨后航线》系列光影合成",
+    "story_hook": "不同场景的光线出现断裂，他重新校准光源方向与色温，让整段旅程保持统一的视觉时间。"
+  },
+  "content_proposals": {
+    "strengths": "自然光影、光线连续性、空间可信度、画面精度。",
+    "weaknesses": "实验性强特效和夸张风格化处理不是主要优势；更偏好可信与克制。",
+    "team_fit": "适合写实背景、城市、旅行、青春与情感剧场作品；适合重视光影统一的监督。",
+    "talent_note": "steady_floor：围绕摄影创作者的主要工作特征设计的候选特性，实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成一部对应专长的作品后，可作为专长成长线索。",
+      "与作画、美术或演出团队形成稳定协作后，可进一步发挥摄影专长。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名摄影创作者致敬人物；高能力定位体现其代表性摄影与合成影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以复杂合成、环境光影、动作摄影、光线连续性、长篇流程、克制摄影、实验影像、三维空间管理和三维手绘融合等不同专长映射七维；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》摄影组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}
