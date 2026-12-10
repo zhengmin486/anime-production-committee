@@ -33,6 +33,22 @@
 | 桥本敬史 | 桥本庆司 | 本批新增 | staff_hashimoto_qingsi.json |
 | 吉成曜 | 吉成皓 | 本批新增 | staff_yoshinari_hao.json |
 
+
+## 演出组
+
+| 原型 | 原稿 C 版改编名 | 当前处理 | 正式卡路径 / 备注 |
+| --- | --- | --- | --- |
+| 小川太一 | 小川汰一 | 本批新增 | staff_ogawa_taiichi.json |
+| 藤田春香 | 藤田淳湘 | 本批新增 | staff_fujita_chunxiang.json |
+| 御所园翔太 | 御所园昌泰 | 本批新增 | staff_gosho_changtai.json |
+| 高田阳介 | 高田尚捷 | 本批新增 | staff_takada_shangjie.json |
+| 石立太一 | 石立岱一 | 本批新增 | staff_ishidate_daiichi.json |
+| 夏目真悟 | 夏目深吾 | 本批新增 | staff_natsume_shingo.json |
+| 石井俊匡 | 石井俊光 | 本批新增 | staff_ishii_junguang.json |
+| 山村卓也 | 山村拓也 | 本批新增 | staff_yamamura_takuya.json |
+| 北之原孝将 | 北之原晓将 | 本批新增 | staff_kitano_hara_xiaojiang.json |
+| 泽真平 | 泽真星 | 本批新增 | staff_sawa_zhenxing.json |
+
 ## 转化约定
 
 - 保留原稿的 C 版改编名；如既有正式卡采用 A/B 版，不擅自覆盖既有卡，单独登记差异。
