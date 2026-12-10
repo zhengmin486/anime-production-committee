@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_honda_yuu",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_honda_yuu",
+    "name": "本田勇",
+    "role": "作画",
+    "employment": "core",
+    "abilities": {
+      "planning": 52,
+      "direction": 84,
+      "original_art": 96,
+      "animation": 94,
+      "photography": 80,
+      "sound": 40,
+      "coordination": 82
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 68,
+      "direction": 94,
+      "original_art": 100,
+      "animation": 100,
+      "photography": 92,
+      "sound": 58,
+      "coordination": 96
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "steady_floor",
+    "weekly_salary": 48800,
+    "signing_fee": 528000,
+    "fatigue": 0,
+    "morale": 67,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "age": 43,
+    "gender": "男",
+    "one_line": "关键时刻把整部作品的画面稳住的人。",
+    "bio": "长期参与高规格长篇与剧场作品，擅长在复杂制作条件下维持人物造型、动作质量和镜头连续性。工作风格沉稳，重视团队整体交付。",
+    "personality": [
+      "沉稳",
+      "可靠",
+      "少言"
+    ],
+    "quote": "最后交到观众面前的，必须是一部完整的作品。",
+    "visual": "朴素衬衫，桌面整齐摆放设定稿和修正稿；检查画面时先看整体比例，再逐项核对细节。",
+    "representative_works": [
+      "《远山旅人》剧场作画监督",
+      "《星海纪事》长篇角色作画"
+    ],
+    "story_hook": "交付前发现不同集数人物比例逐渐偏移，他没有大改镜头，而是先统一关键设定，再带团队逐段修正。"
+  },
+  "content_proposals": {
+    "strengths": "作画监督、人物造型统一、长篇连续性与关键镜头修正。",
+    "weaknesses": "极端实验风格与高风险即兴创作不是优势；推进节奏偏稳。",
+    "team_fit": "适合长篇和高规格剧场作品，尤其适合担任作画质量稳定器；与创意型监督搭档效果较好。",
+    "talent_note": "steady_floor：截止期临近或团队进度波动时，负责段落的交付稳定性较高。",
+    "potential_clues": [
+      "完成一部长篇作品后，解锁“造型统一”。",
+      "与固定作画班底合作后，团队返修效率提高。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP: 著名作画创作者致敬人物；七维能力按其代表性创作专长映射，数值定位为高规格人才候选，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以原型的作画专长为核心，区分动作、特效、实验性作画、作画监督与团队培养等不同方向；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP: 周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为《日本动画创作者名录》作画组；保留 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}
