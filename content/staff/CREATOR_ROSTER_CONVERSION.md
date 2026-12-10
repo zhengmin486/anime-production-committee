@@ -109,6 +109,23 @@
 | 石田彰 | 石田章 | 本批新增 | `staff_shitian_zhang.json` |
 | 松冈祯丞 | 松冈真成 | 本批新增 | `staff_songgang_zhencheng.json` |
 
+
+## 美术组
+
+| 原型 | 原稿 C 版改编名 | 当前处理 | 正式卡路径 |
+| --- | --- | --- | --- |
+| 丹治匠 | 丹治将 | 本批新增 | staff_danzhi_jiang.json |
+| 卫藤功二 | 卫藤恭二 | 本批新增 | staff_weiteng_gong_er.json |
+| 筱原睦雄 | 篠原牧勇 | 本批新增 | staff_shinohara_muyong.json |
+| 渡边美希子 | 渡边美纪子 | 本批新增 | staff_duobian_meijizi.json |
+| 东润一 | 东淳一 | 本批新增 | staff_dong_chunyi.json |
+| 武重洋二 | 武重祥二 | 本批新增 | staff_wuzhong_xiang_er.json |
+| 中村豪希 | 中村皓纪 | 本批新增 | staff_zhongcun_haoji.json |
+| 高木佐和子 | 高木佐和枝 | 本批新增 | staff_gaomu_zuohezi.json |
+| 杉山晋史 | 杉山新志 | 本批新增 | staff_shanshan_xinzhi.json |
+| 男鹿和雄 | 男鹿和勇 | 本批新增 | staff_nanga_heyong.json |
+
+
 ## 转化约定
 
 - 保留原稿的 C 版改编名；如既有正式卡采用 A/B 版，不擅自覆盖既有卡，单独登记差异。
