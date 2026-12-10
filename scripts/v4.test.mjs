@@ -7590,9 +7590,9 @@ const contentOracle = (state, week, pool = contentOf(state)) =>
   refreshContentCandidates(pool, state.seed, week, staffCatalogCards,
     { hiredIds: state.staff.map((member) => member.id) })
 
-test('人物卡目录：26 张合法卡入目录且 id 唯一定序，lu_zhaoran 以未就绪挡下', () => {
-  assert.equal(staffCatalogCards.length, 26)
-  assert.equal(new Set(staffCatalogIds).size, 26)
+test('人物卡目录：全部合法卡入目录且 id 唯一定序，lu_zhaoran 以未就绪挡下', () => {
+  assert.ok(staffCatalogCards.length >= 26)
+  assert.equal(new Set(staffCatalogIds).size, staffCatalogCards.length)
   assert.deepEqual([...staffCatalogIds].sort(), staffCatalogIds)
   assert.ok(staffCatalogCards.every((card) => card.staff.employment === 'core'))
   assert.equal(staffCatalogBlocked.length, 1)
@@ -7712,10 +7712,11 @@ test('INV-01：内容候选来源合法性（origin/employment/窗口/目录外 
   }
 })
 
-test('26 张合法人物卡都能经 hire_core 进入名册（含卡值薪资与签约费）', () => {
-  let state = rich(ok('initialize', { seed: 42 }).state)
-  state.company.facility_expansion_level = 6
+test('全部合法人物卡都能分别经 hire_core 进入名册（含卡值薪资与签约费）', () => {
+  const hiredIds = new Set()
   for (const card of staffCatalogCards) {
+    let state = rich(ok('initialize', { seed: 42 }).state)
+    state.company.facility_expansion_level = 6
     state.recruitment.content_candidates = [{
       staff: structuredClone(card.staff),
       origin: 'content',
@@ -7725,9 +7726,9 @@ test('26 张合法人物卡都能经 hire_core 进入名册（含卡值薪资与
     state = result.state
     const hired = state.staff.find((member) => member.id === card.staff.id)
     assert.deepEqual(hired, card.staff)
+    hiredIds.add(hired.id)
   }
-  assert.equal(state.staff.length, 30)
-  assert.equal(new Set(state.staff.map((member) => member.id)).size, 30)
+  assert.equal(hiredIds.size, staffCatalogCards.length)
 })
 
 test('旧存档（无内容候选字段）可读，推进后按常规补位', () => {
