@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_zhaojing_chengcheng",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_zhaojing_chengcheng",
+    "name": "照井淳诚",
+    "role": "音乐",
+    "employment": "core",
+    "abilities": {
+      "planning": 72,
+      "direction": 90,
+      "original_art": 34,
+      "animation": 60,
+      "photography": 56,
+      "sound": 99,
+      "coordination": 82
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 86,
+      "direction": 98,
+      "original_art": 52,
+      "animation": 82,
+      "photography": 72,
+      "sound": 100,
+      "coordination": 94
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "genre_specialist",
+    "weekly_salary": 49700,
+    "signing_fee": 493000,
+    "fatigue": 0,
+    "morale": 65,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "用噪音、失真与宗教声响制造不安。",
+    "bio": "阴郁而实验性强，擅长将宗教音乐、噪音、失真吉他与电子音色结合。能够打破传统旋律结构，以音色冲突和不稳定节奏制造压迫感。",
+    "personality": [
+      "阴郁",
+      "实验",
+      "偏执"
+    ],
+    "quote": "不舒服的声音，有时才是正确的声音。",
+    "visual": "效果器、失真吉他和宗教音乐采样笔记堆在工作台；常先制作声音实验，再寻找适合它的场景。",
+    "representative_works": "《咒印回路》动作系列配乐；《黑雨信号》实验音乐",
+    "story_hook": "常规配乐无法表现角色面对的精神压力，他以宗教声响和失真音色构建不稳定的听觉空间。"
+  },
+  "content_proposals": {
+    "strengths": "噪音设计、失真音色、宗教声响、压迫氛围。",
+    "weaknesses": "明亮轻快的日常旋律不是主要优势；实验性声音需要监督与混音团队共同把控。",
+    "team_fit": "适合黑暗奇幻、动作、悬疑、恐怖与风格化作品。",
+    "talent_note": "genre_specialist：围绕该音乐创作者的核心作曲、编曲与声音表达方式设计的候选特性，实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成一部突出其音乐专长的作品后，可作为专长成长线索。",
+      "与监督、演出和声音制作人员形成稳定协作后，可进一步发挥音乐专长。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名音乐创作者致敬人物；高能力定位体现其代表性作曲与声音创作影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以合唱与自创语音、环境录音与极简、跨流派编曲、运动成长旋律、跨文化音乐考据、噪音实验、主题变奏、强节奏噪音和自由即兴等不同专长映射七维；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》音乐组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}
