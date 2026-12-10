@@ -1,0 +1,88 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_ishidate_daiichi",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_ishidate_daiichi",
+    "name": "石立岱一",
+    "role": "演出",
+    "employment": "core",
+    "abilities": {
+      "planning": 82,
+      "direction": 98,
+      "original_art": 58,
+      "animation": 62,
+      "photography": 84,
+      "sound": 58,
+      "coordination": 90
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 96,
+      "direction": 100,
+      "original_art": 78,
+      "animation": 82,
+      "photography": 100,
+      "sound": 76,
+      "coordination": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "steady_floor",
+    "weekly_salary": 49400,
+    "signing_fee": 532000,
+    "fatigue": 0,
+    "morale": 67,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "age": 35,
+    "gender": "未设定",
+    "one_line": "分镜统合与质量把控",
+    "bio": "兼具分镜设计、人物演出和制作统筹视角，重视画面秩序与情绪精度，亲自检查分镜和演出细节以统一团队方向。",
+    "personality": [],
+    "quote": "每一个镜头都要知道自己为什么存在。",
+    "visual": "以分镜稿、镜头运动标注和场景调度草图作为主要工作习惯；具体外观留给角色美术统一设计。",
+    "representative_works": "《雾色花园》剧场分镜；《回声信笺》系列演出",
+    "story_hook": "交付前发现关键场景镜头逻辑不统一，他重新梳理分镜动机，再带团队逐段修正。"
+  },
+  "content_proposals": {
+    "strengths": "分镜统合、人物演出、镜头秩序与质量把控。",
+    "weaknesses": "即兴实验和极端快速制作不是优势；前期确认时间较长。",
+    "team_fit": "适合高完成度剧场作品与人物情感长篇；需预留分镜确认周期。",
+    "talent_note": "steady_floor：围绕人物的主要创作方式设计的候选特性，实际效果仍待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成一部对应专长的作品后，解锁专长工作习惯。",
+      "与稳定协作班底完成项目后，提升对应工序的交接效率。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP: 著名演出创作者致敬人物；七维能力按其代表性演出、分镜和叙事组织专长映射，数值定位为高规格人才候选，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "突出人物演技、动作调度、叙事结构、分镜统合、日常演出或喜剧节奏等不同能力；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP: 周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为《日本动画创作者名录》演出组；保留 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}
