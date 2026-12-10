@@ -51,7 +51,7 @@
       "coordination": false
     },
     "talent_type": "slow_polish",
-    "signing_fee": 385600,
+    "signing_fee": 544000,
     "weekly_salary": 48200,
     "fatigue": 0,
     "morale": 52,
@@ -93,7 +93,7 @@
     "ability_key_policy": "严格使用当前 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination。",
     "sound_basis": "按监督的视听统筹职责配置候选值；不是现实从业者的客观技能测量。",
     "potential_basis": "按角色成长方向设置上限；所有潜力初始未揭示。",
-    "salary_status": "候选周薪与签约费为正整数，待统一薪酬曲线及招聘池价格带模拟校准。",
+    "salary_status": "按当前招聘规则候选公式计算：周薪 = 20,000 + 主能力 × 300；签约费 = 七维能力总和 × 1,000。具体数值仍待职业分布与经济曲线模拟标定。",
     "source_note": "人物原型与现实日本动画创作者的对应关系为有意致敬；保留 C 版改编名与职业特征，代表作品与个人经历改写为游戏内虚构设定。"
   },
   "pending_fields": []
