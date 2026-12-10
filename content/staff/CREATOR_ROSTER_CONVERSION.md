@@ -17,6 +17,24 @@
 | 细田守 | 细田周 | 本批新增 | `staff_xitian_zhou.json` |
 | 今石洋之 | 今石阳治 | 本批新增 | `staff_jinshi_yangzhi.json` |
 
+
+## 作画组
+
+| 原型 | 原稿 C 版改编名 | 当前处理 | 正式卡路径 / 备注 |
+| --- | --- | --- | --- |
+| 阿部望 | 阿部翔 | 本批新增 | `staff_abe_xiang.json` |
+| 亀田祥伦 | 亀田翔纶 | 本批新增 | `staff_kameda_xianglun.json` |
+| 中村豊 | 中村礼 | 已有对应致敬卡，不重复新增 | `staff_zhongcun_shou.json`；现有卡名与原稿 C 版不同，保留既有卡并记录对应关系 |
+| 押山清高 | 押山晴昊 | 本批新增 | `staff_oshiyama_qinghao.json` |
+| 松本宪生 | 松本显声 | 本批新增 | `staff_matsumoto_xiansheng.json` |
+| 田中宏纪 | 田中弘毅 | 本批新增 | `staff_tanaka_hongyi.json` |
+| 大平晋也 | 大平新也 | 本批新增 | `staff_ohira_xinya.json` |
+| 本田雄 | 本田勇 | 本批新增 | `staff_honda_yong.json` |
+| 桥本敬史 | 桥本庆司 | 本批新增 | `staff_hashimoto_qingsi.json` |
+| 吉成曜 | 吉成皓 | 本批新增 | `staff_yoshinari_hao.json` |
+
+作画职业主能力按招聘映射使用 `original_art`；动作、特效、摄影合成等差异体现在其余能力维度与人物描述中。
+
 ## 转化约定
 
 - 保留原稿的 C 版改编名；如既有正式卡采用 A/B 版，不擅自覆盖既有卡，单独登记差异。
