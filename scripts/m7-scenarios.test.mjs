@@ -608,6 +608,21 @@ test('M7 策略：事件选项不可执行时顺延到下一个，不把事件�
   assert.deepEqual(attempts, ['expedite', 'reassign'], '无载荷外包选项不可执行时必须顺延到下一个选项')
   assert.equal(ctx.event_option_rejections.MODE_NOT_ALLOWED, 1)
   assert.equal(ctx.unresolved_event_weeks, 0, '顺延成功后不应记未解决事件')
+  assert.equal(ctx.event_resolutions, 1, 'event_resolutions 只记真正落地的解决次数，不记尝试次数')
+
+  // 所有选项都不可执行时：只记未解决，解决次数保持 0
+  const stuckCtx = newScenarioContext(1)
+  planWeek({
+    ctx: stuckCtx,
+    state: { ...state, events: { pending: [{ ...pending, options: [{ id: 'expedite', kind: 'outsource' }] }] } },
+    variant: findVariant('quality_single', 'single').variant,
+    call: (name, payload) => {
+      if (name === 'resolve_event') return { error: { code: 'MODE_NOT_ALLOWED', message: '全不可执行' } }
+      return { state: payload.state, report: { funds: { costs: { salary: 100 } } } }
+    }
+  })
+  assert.equal(stuckCtx.event_resolutions, 0, '没有选项落地时不得记解决次数')
+  assert.equal(stuckCtx.unresolved_event_weeks, 1)
 })
 
 test('M7 策略：Lv.1 按编制补执行席位，给监督留席、守住现金储备，单开不补', () => {

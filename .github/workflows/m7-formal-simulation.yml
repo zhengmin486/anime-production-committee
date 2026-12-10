@@ -21,7 +21,9 @@ jobs:
   m7-formal-simulation:
     name: Scenario ${{ matrix.scenario_index }} / 30
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # 520 周 WASM 长跑实测：27 组成功样本中位数 29 分钟、最长 53 分钟；三开路线最重，
+    # run 48313966233 有 3 组（Scenario 12/13/15）撞满 60 分钟被取消。留 2.3× 余量取 120。
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       max-parallel: 6
@@ -66,5 +68,6 @@ jobs:
         with:
           name: m7-formal-results-${{ github.run_id }}-${{ github.run_attempt }}-scenario-${{ matrix.scenario_index }}
           path: artifacts/m7/${{ github.run_id }}-${{ github.run_attempt }}/scenario-${{ matrix.scenario_index }}/
-          if-no-files-found: error
+          # 超时被取消时本就没有结果目录，这里再报一次失败只会掩盖原始原因；保留告警即可。
+          if-no-files-found: warn
           retention-days: 90

@@ -537,7 +537,8 @@ export function planWeek({ ctx, call, state, variant, allowed = M7_SCENARIO_COMM
       if (!result.error) { state = result.state; settled = true; break }
       ctx.event_option_rejections[result.error.code] = (ctx.event_option_rejections[result.error.code] ?? 0) + 1
     }
-    if (!settled) ctx.unresolved_event_weeks++
+    if (settled) ctx.event_resolutions++
+    else ctx.unresolved_event_weeks++
   }
 
   // Lv.1 由完成首作免费发放；此后按路线现金倍数付费扩建，为双开/三开腾出核心编制
@@ -795,10 +796,8 @@ export function runScenario({ call, route_id, variant_id, seed, weeks = M7_STOP_
   let forked = false
   let replayVerified = null
   while (state.company.status === 'running' && state.company.week < weeks) {
-    const pendingBefore = state.events.pending.length
     const step = planWeek({ ctx, call: traced, state, variant, allowed })
     state = step.state
-    ctx.event_resolutions += pendingBefore
     const week = state.company.week
     if (M7_STOP_LINE.milestone_weeks.includes(week)) snapshot(`milestone_week_${week}`)
     if (week === save_restore_week && !forked) {
