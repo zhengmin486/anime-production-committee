@@ -1,0 +1,101 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_kameda_xianglun",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "source": {
+    "document": "日本动画创作者名录（2016—2026）",
+    "category": "作画",
+    "inspiration": "亀田祥伦",
+    "adapted_name_version": "C"
+  },
+  "staff": {
+    "id": "staff_kameda_xianglun",
+    "name": "亀田翔纶",
+    "role": "作画",
+    "employment": "core",
+    "abilities": {
+      "planning": 48,
+      "direction": 68,
+      "original_art": 86,
+      "animation": 94,
+      "photography": 51,
+      "sound": 25,
+      "coordination": 72
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 70,
+      "direction": 88,
+      "original_art": 96,
+      "animation": 100,
+      "photography": 72,
+      "sound": 43,
+      "coordination": 90
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "mentor_boost",
+    "signing_fee": 444000,
+    "weekly_salary": 45800,
+    "fatigue": 0,
+    "morale": 72,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "age": 36,
+    "gender": "男",
+    "one_line": "动作到了他手里，会变得干净、准确，而且很容易被后来者学会。",
+    "bio": "以动作原画和作画监督工作积累声望，尤其擅长把复杂动作拆成清楚的重心变化与节奏节点。他不吝于向新人解释一张原画为什么要这样画，常把自己的修正稿留作团队内部教材。",
+    "personality": [
+      "豪爽",
+      "爱带新人",
+      "直接",
+      "讲究基本功"
+    ],
+    "quote": "先别追求快。把重心画对，动作自然就顺了。",
+    "visual": "短发，运动外套，工作台上常放着几本动作速写册；讲解时会亲自摆出人物姿势，让新人观察重心。",
+    "representative_works": [
+      "《拳风回响》动作作画监督（虚构）",
+      "《灵域巡游》原画（虚构）"
+    ],
+    "story_hook": "他把一段打斗拆成十几个重心变化，新人照着练了一周，终于明白为什么原画不能只画姿势。"
+  },
+  "content_proposals": {
+    "work_style": "动作原画、人物动态、重心与节奏控制突出；适合格斗、运动和高动作密度项目，也适合承担新人指导。对动作逻辑要求高，夸张设计必须先通过身体结构检验。",
+    "team_fit": "适合与演出、监督及制片协作，将个人作画专长转化为可执行的镜头任务；具体协作加成不在本卡中预设。",
+    "talent_note": "mentor_boost 作为内容原型标签；不直接代表 Runtime 已有专属效果，实际效果需后续规则议题裁决。",
+    "potential_clues": [
+      "参与不同类型作品并积累对应制作经验后，逐步显露更擅长的作画方向。",
+      "在高难度镜头与团队协作中积累经验后，成长上限可逐步揭示。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：七维能力、潜力、薪酬与天赋标签均为游戏化候选值，尚未完成职业分布及经济曲线标定。",
+    "ability_key_policy": "严格使用当前 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination。",
+    "primary_ability": "作画职业按当前招聘映射以 original_art 为主能力；animation、photography 按人物专长分配。",
+    "salary_status": "按当前招聘规则候选公式计算：周薪 = 20,000 + original_art × 300；签约费 = 七维能力总和 × 1,000。具体数值待模拟标定。",
+    "potential_basis": "按角色成长方向设置上限；所有潜力初始未揭示。",
+    "source_note": "人物原型：亀田祥伦。与现实创作者的对应关系为有意致敬；保留 C 版改编名与创作特征，人物经历及代表作品改写为游戏内虚构设定。"
+  },
+  "pending_fields": []
+}
