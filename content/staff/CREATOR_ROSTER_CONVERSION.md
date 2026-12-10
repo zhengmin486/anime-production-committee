@@ -49,6 +49,21 @@
 | 北之原孝将 | 北之原晓将 | 本批新增 | staff_kitano_hara_xiaojiang.json |
 | 泽真平 | 泽真星 | 本批新增 | staff_sawa_zhenxing.json |
 
+## 脚本组
+
+| 原型 | 原稿 C 版改编名 | 当前处理 | 正式卡路径 / 备注 |
+| --- | --- | --- | --- |
+| 花田十辉 | 花田诗绘 | 本批新增 | `staff_huatan_shihui.json` |
+| 吉田玲子 | 吉田晴子 | 本批新增 | `staff_jitian_qingzi.json` |
+| 大河内一楼 | 大河内逸舟 | 本批新增 | `staff_dahe_nei_yizhou.json` |
+| 冈田麿里 | 冈田茉莉 | 本批新增 | `staff_gang_tian_moli.json` |
+| 横谷昌宏 | 横谷尚弘 | 本批新增 | `staff_henggu_shanghong.json` |
+| 虚渊玄 | 虚渊泉 | 本批新增 | `staff_xuyuan_quan.json` |
+| 濑古浩司 | 濑古皓志 | 本批新增 | `staff_laigu_haozhi.json` |
+| 黑田洋介 | 黑田康杰 | 本批新增 | `staff_heitiankangjie.json` |
+| 上江洲诚 | 上江洲晟 | 本批新增 | `staff_shangjiangzhou_cheng.json` |
+| 岸本卓 | 岸本朔 | 本批新增 | `staff_anben_shuo.json` |
+
 ## 转化约定
 
 - 保留原稿的 C 版改编名；如既有正式卡采用 A/B 版，不擅自覆盖既有卡，单独登记差异。
