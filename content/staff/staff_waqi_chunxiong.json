@@ -1,0 +1,100 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_waqi_chunxiong",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "source": {
+    "document": "日本动画创作者名录（2016—2026）",
+    "category": "监督",
+    "inspiration": "外崎春雄",
+    "adapted_name_version": "C"
+  },
+  "staff": {
+    "id": "staff_waqi_chunxiong",
+    "name": "外崎淳雄",
+    "role": "监督",
+    "employment": "core",
+    "abilities": {
+      "planning": 68,
+      "direction": 84,
+      "original_art": 76,
+      "animation": 92,
+      "photography": 72,
+      "sound": 48,
+      "coordination": 88
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 82,
+      "direction": 94,
+      "original_art": 88,
+      "animation": 100,
+      "photography": 88,
+      "sound": 64,
+      "coordination": 98
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "steady_floor",
+    "signing_fee": 380800,
+    "weekly_salary": 47600,
+    "fatigue": 0,
+    "morale": 68,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "age": 43,
+    "gender": "男",
+    "one_line": "他相信宏大的场面，也必须从每一张原画扎实地搭起来。",
+    "bio": "从动作原画与作画监督一路成长为系列监督，长期负责高密度动作场面的制作统筹。他对关键镜头的完成度要求很高，但并不只盯着单张画面，而是会把镜头拆成可检查、可交付的工序，确保不同团队的成果最终能连成一体。",
+    "personality": [
+      "沉稳",
+      "耐性",
+      "重视细节",
+      "责任感强"
+    ],
+    "quote": "先把这一张画对。下一张才有地方站。",
+    "visual": "发型整齐，常穿简洁工作服；检查原画时会逐张对照动作轴线，在纸边标注节奏与衔接问题。",
+    "representative_works": [
+      "《赤刃回廊》系列监督（虚构）",
+      "《百夜巡行》剧场版监督（虚构）"
+    ]
+  },
+  "content_proposals": {
+    "work_style": "擅长动作演出、原画质量把控与大型制作协同；适合高作画密度、镜头数量多且工期紧的项目。对前期准备与作画流程要求较高，不适合频繁改变已确认的镜头方案。",
+    "talent_note": "steady_floor（稳定兜底型）作为内容提案：截止节点与制作波动下的稳定性突出；具体触发条件与效果待标定。",
+    "potential_clues": [
+      "从亲自检查关键张扩展到建立团队统一的动作标准",
+      "能够提前识别复杂镜头中的作画风险",
+      "把稳定的制作流程复制到不同规模的项目"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：七维能力、潜力与薪酬为游戏化候选值，尚未完成职业分布及经济曲线标定。",
+    "ability_key_policy": "严格使用当前 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination。",
+    "sound_basis": "按监督的视听统筹职责配置候选值；不是现实从业者的客观技能测量。",
+    "potential_basis": "按角色成长方向设置上限；所有潜力初始未揭示。",
+    "salary_status": "候选周薪与签约费为正整数，待统一薪酬曲线及招聘池价格带模拟校准。",
+    "source_note": "人物原型与现实日本动画创作者的对应关系为有意致敬；保留 C 版改编名与职业特征，代表作品与个人经历改写为游戏内虚构设定。"
+  },
+  "pending_fields": []
+}
