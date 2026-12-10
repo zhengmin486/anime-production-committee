@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_lin_youxi",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_lin_youxi",
+    "name": "林有希",
+    "role": "音乐",
+    "employment": "core",
+    "abilities": {
+      "planning": 72,
+      "direction": 88,
+      "original_art": 32,
+      "animation": 56,
+      "photography": 48,
+      "sound": 98,
+      "coordination": 90
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 86,
+      "direction": 96,
+      "original_art": 48,
+      "animation": 72,
+      "photography": 64,
+      "sound": 100,
+      "coordination": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "fast_push",
+    "weekly_salary": 49400,
+    "signing_fee": 484000,
+    "fatigue": 0,
+    "morale": 78,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "把努力、成长与团队胜利写成音乐推动力。",
+    "bio": "热血、体育系气质，擅长以明确节奏、强烈旋律和持续推进的配器表现努力与成长。能够让比赛、训练和团队协作场景获得清晰的情绪上升曲线。",
+    "personality": [
+      "热血",
+      "行动派",
+      "团队意识强"
+    ],
+    "quote": "努力不是一句台词，得让观众在音乐里听见它。",
+    "visual": "桌上摆着比赛节奏表、主题旋律草稿和不同强度的配器版本；习惯按剧情阶段逐步增加音乐推动力。",
+    "representative_works": "《胜利之线》系列配乐；《飞向看台》运动剧场音乐",
+    "story_hook": "比赛进入最后阶段，原本重复的主题旋律逐层增加节奏与配器密度，让团队成长在音乐中形成听觉回报。"
+  },
+  "content_proposals": {
+    "strengths": "运动题材、成长主题、节奏推进、热血旋律与团队情绪。",
+    "weaknesses": "低能量、长期压抑或完全去旋律化的作品不是主要优势；需要避免每场戏都推到高点。",
+    "team_fit": "适合运动、青春、团队成长、动作与励志作品。",
+    "talent_note": "fast_push：围绕该音乐创作者的核心作曲、编曲与声音表达方式设计的候选特性，实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成一部突出其音乐专长的作品后，可作为专长成长线索。",
+      "与监督、演出和声音制作人员形成稳定协作后，可进一步发挥音乐专长。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名音乐创作者致敬人物；高能力定位体现其代表性作曲与声音创作影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以合唱与自创语音、环境录音与极简、跨流派编曲、运动成长旋律、跨文化音乐考据、噪音实验、主题变奏、强节奏噪音和自由即兴等不同专长映射七维；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》音乐组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}
