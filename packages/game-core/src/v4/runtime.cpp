@@ -1056,7 +1056,14 @@ std::vector<PoolCandidate> rotate_pool(const std::vector<PoolCandidate>& pool,
     }
     if (kept.size() > static_cast<std::size_t>(kPoolCap)) kept.resize(static_cast<std::size_t>(kPoolCap));
     if (free_pool.size() > kFreePoolCap) {
-        free_pool.erase(free_pool.begin(), free_pool.end() - static_cast<std::ptrdiff_t>(kFreePoolCap));
+        // 原先丢最旧的 = 丢最先要回槽的那批，冷却期一拉长（2→12 周）就会被自己在满池时挤掉，
+        // DEC-STAFF-009 "同一身份重返"实际永不发生。改为保留最接近解冻的候选，远的（新进冷却）才丢。
+        std::stable_sort(free_pool.begin(), free_pool.end(), [](const PoolCandidate& lhs, const PoolCandidate& rhs) {
+            const int left = lhs.expires_week.value_or(std::numeric_limits<int>::max());
+            const int right = rhs.expires_week.value_or(std::numeric_limits<int>::max());
+            return left < right;
+        });
+        free_pool.resize(kFreePoolCap);
     }
     kept.insert(kept.end(), scouts.begin(), scouts.end());
     return kept;
@@ -4833,15 +4840,6 @@ int miss_reputation_permille(const std::string& rating) {
 // 所以同一部片，委员会模式下好评更值钱、差评和事故更伤——上限与下限都比承制拉开。
 constexpr int kCommitteeReputationPermille = 1400;
 
-// [M7_TEMP] 委员会模式的商业上下限放大。
-// 承制是"卖工时"：按合同拿制作费，片子好不好只影响罚款与后续口碑，收入波动天生小。
-// 委员会是"押投资"：质量差时渠道收入塌得比承制快（观众不买、窗口不给量），爆款时又能吃到
-// 多窗口分成与成功报酬。两条系数把这个差异显式化：
-//   kCommitteeQualityCurve   委员会模式的质量因子按平方衰减（千分比相乘），50 分的片子收入只剩六成
-//   kCommitteeGrossPermille  委员会模式整体毛收入放大，给爆款留出比承制更高的天花板
-constexpr int kCommitteeQualityCurve = 1000;
-constexpr int kCommitteeGrossPermille = 1300;
-
 int positive_reputation_delta(const std::string& rating, const std::string& scale, int fulfillment_permille) {
     const std::int64_t scaled = static_cast<std::int64_t>(positive_reputation_base(rating)) * scale_permille(scale) / 1000;
     return static_cast<int>(scaled * fulfillment_permille / 1000);
@@ -5206,16 +5204,12 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
             }
         }
 
-        // 委员会窗口用平方化质量曲线：低质塌得更快，高质不再线性拿到同样的量。
-        const int qf_effective = contract ? qf : static_cast<int>(static_cast<std::int64_t>(qf) * qf /
-                                                                 kCommitteeQualityCurve);
         std::int64_t gross = potential;
-        gross = gross * qf_effective / 1000;
+        gross = gross * qf / 1000;
         gross = gross * hf / 1000;
         gross = gross * rf / 1000;
         gross = gross * sf / 1000;
         if (tv_boost_window(window)) gross = gross * tv_multiplier / 1000;
-        if (!contract) gross = gross * kCommitteeGrossPermille / 1000;
         if (forced) gross = gross * kForcedCommercialPermille / 1000;
 
         int channel_fee_permille = 0;

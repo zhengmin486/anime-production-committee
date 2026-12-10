@@ -2804,21 +2804,23 @@ test('DEC-QUALITY-001：Q_min 未达标按 2%/分扣罚、扣声望与委员会�
     state, offer_id: 'offer_01', mode: 'committee', percent: 50,
     committee_partner_ids: ['partner_tv', 'partner_stream']
   }).state
-  state = completeWork(state, 'work_01', 40)   // 六维质量统一 40，低于 Q_min 65
+  state = completeWork(state, 'work_01', 40)   // 六维质量统一 40，低于 Q_min 60
   const reputationBefore = state.company.reputation
   const delivered = ok('deliver_work', { state, work_id: 'work_01' })
   const settlement = delivered.report
-  assert.equal(settlement.q_min, 65)
-  assert.ok(settlement.quality_score < 65)
-  const expected = Math.floor(170000000 * Math.min(300, (65 - settlement.quality_score) * 20) / 1000)
-  assert.equal(settlement.quality_gap, 65 - settlement.quality_score)
+  assert.equal(settlement.q_min, 60)
+  assert.ok(settlement.quality_score < 60)
+  const expected = Math.floor(170000000 * Math.min(300, (60 - settlement.quality_score) * 20) / 1000)
+  assert.equal(settlement.quality_gap, 60 - settlement.quality_score)
   assert.equal(settlement.quality_penalty, expected)
   assert.equal(settlement.penalty, expected, '未强制交付时不该有完成度扣罚')
   assert.equal(delivered.state.archive.works[0].finance_summary.penalty, expected)
-  // 声望：评级扣分 + Q_min 缺省 5 点
+  // 声望：DEC-REP-003 起未达标也按档计入正向（D 档 0），委员会模式下扣分放大 1.4 倍
   const qualityLog = delivered.state.company.reputation_log.find((entry) => entry.reason.includes('Q_min'))
   assert.ok(qualityLog, '应写一条 Q_min 声望记录')
-  assert.equal(qualityLog.delta, -5)
+  assert.equal(qualityLog.delta, -7, '委员会模式：缺省 5 点 × 1.4 截断')
+  // D 档的分档比例是 0，零增量不写日志；这条用例只验证 Q_min 处罚本身按委员会口径放大。
+  assert.equal(delivered.state.company.reputation_log.some((entry) => entry.reason.includes('按部分计入')), false)
   assert.ok(delivered.state.company.reputation < reputationBefore)
   // 委员会：Q_min 未达标额外 -2；评级由 Q_final 决定（监督修型后到 C，评级本身 0）
   const partner = delivered.state.partners.find((entry) => entry.id === 'partner_tv')
@@ -2833,8 +2835,8 @@ test('DEC-QUALITY-001：质量达标时不产生质量扣罚', () => {
   firstCommon.work_done = firstCommon.work_total
   firstCommon.contributors = ['staff_dir']
   const delivered = ok('deliver_work', { state, work_id: 'work_01' })
-  assert.equal(delivered.report.q_min, 65)
-  assert.ok(delivered.report.quality_score >= 65)
+  assert.equal(delivered.report.q_min, 60)
+  assert.ok(delivered.report.quality_score >= 60)
   assert.equal(delivered.report.quality_penalty, 0)
   assert.equal(delivered.report.penalty, 0)
 })
@@ -7495,23 +7497,25 @@ test('招聘四槽生命周期：换下的候选回自由池，冷却后同身�
   assert.equal(initialRegularIds.length, 6)
   assert.deepEqual(state.recruitment.free_pool, [])
 
-  // 第 1 周：轮换 2 个槽 → 被换下的进自由池，冷却到第 3 周
+  // 第 1 周：轮换 2 个槽 → 被换下的进自由池，冷却到第 13 周（DEC-REP-003 后冷却 2→12）
   state = ok('advance_week', { state }).state
   assert.equal(state.recruitment.free_pool.length, 2)
-  assert.ok(state.recruitment.free_pool.every((entry) => entry.expires_week === 3), '冷却结束周 = 换下周 + 2')
+  assert.ok(state.recruitment.free_pool.every((entry) => entry.expires_week === 13),
+    '冷却结束周 = 换下周 + 12')
   const retired = state.recruitment.free_pool.map((entry) => entry.staff.id)
   assert.ok(retired.every((id) => initialRegularIds.includes(id)), '回池的是原本在架上的候选')
 
-  // 第 2 周：再换 2 个，自由池 4 人且都还在冷却
-  state = ok('advance_week', { state }).state
-  assert.equal(state.recruitment.free_pool.length, 4)
+  // 第 2–12 周：每周再换 2 个，自由池涨到上限 8 人后稳定（这也是"人才市场不再封闭"的直接证据：
+  // 冷却 2 周时同一批人两周就回流，池子永远只有十来张脸；冷却 12 周后池子被填满、新人不断进场）
+  for (let week = 2; week <= 11; week += 1) state = ok('advance_week', { state }).state
+  assert.equal(state.recruitment.free_pool.length, 8, '自由池上限')
+  assert.ok(state.recruitment.free_pool.every((entry) => entry.expires_week > 12), '冷却期内不回槽')
 
-  // 第 3 周：最早那批冷却结束 → 同身份重返展示槽，自由池回落到 2
-  state = ok('advance_week', { state }).state
+  // 第 12 周起最早那批冷却结束 → 同身份重返展示槽，池子腾出的位置被新换下的人补上
+  for (let week = 12; week <= 13; week += 1) state = ok('advance_week', { state }).state
   const regularIds = state.recruitment.pool
     .filter((candidate) => candidate.origin === 'regular').map((candidate) => candidate.staff.id)
-  // 每周固定换下 2 人：累计 6 人入池、2 人重返，池里剩 4
-  assert.equal(state.recruitment.free_pool.length, 4)
+  assert.equal(state.recruitment.free_pool.length, 8)
   assert.ok(retired.some((id) => regularIds.includes(id)), '应出现至少一个同身份重返的候选')
 })
 
@@ -7767,10 +7771,10 @@ test('initialize 市场：开局四槽为 1 短篇 + 2 OVA + 1 TV-小并带齐�
                                        offer.contract_budget, offer.duration_weeks, offer.target_quality,
                                        offer.deposit_rate_permille]),
     [
-      ['offer_01', 'tv', 'tv_standard', 10, 170000000, 52, 65, 55],
-      ['offer_02', 'ova', 'ova_large', 3, 84000000, 30, 68, 50],
-      ['offer_03', 'ova', 'ova_small', 1, 28000000, 14, 55, 50],
-      ['offer_04', 'short', 'short_small', 4, 83000000, 46, 58, 60],
+      ['offer_01', 'tv', 'tv_standard', 10, 170000000, 52, 60, 55],
+      ['offer_02', 'ova', 'ova_large', 3, 84000000, 30, 62, 50],
+      ['offer_03', 'ova', 'ova_small', 1, 28000000, 14, 50, 50],
+      ['offer_04', 'short', 'short_small', 4, 83000000, 46, 53, 60],
     ]
   )
   assert.deepEqual(state.market.slots.map((offer) => offer.scale).sort(), ['ova', 'ova', 'short', 'tv'])
@@ -7789,10 +7793,10 @@ test('initialize 市场：开局四槽为 1 短篇 + 2 OVA + 1 TV-小并带齐�
 
 test('DEC-PROD-006：开局非 TV 企划按矩阵经济与蓝图立项', () => {
   for (const [offerId, expected, payload] of [
-    ['offer_02', { scale: 'ova', episodes: 3, budget: 84000000, weeks: 30, qMin: 68 }, { mode: 'contract' }],
-    ['offer_03', { scale: 'ova', episodes: 1, budget: 28000000, weeks: 14, qMin: 55 },
+    ['offer_02', { scale: 'ova', episodes: 3, budget: 84000000, weeks: 30, qMin: 62 }, { mode: 'contract' }],
+    ['offer_03', { scale: 'ova', episodes: 1, budget: 28000000, weeks: 14, qMin: 50 },
       { mode: 'committee', percent: 10, committee_partner_ids: ['partner_tv'] }],
-    ['offer_04', { scale: 'short', episodes: 4, budget: 83000000, weeks: 46, qMin: 58 }, { mode: 'contract' }],
+    ['offer_04', { scale: 'short', episodes: 4, budget: 83000000, weeks: 46, qMin: 53 }, { mode: 'contract' }],
   ]) {
     const state = funded(ok('initialize', { seed: 7 }).state)
     const offer = state.market.slots.find((entry) => entry.id === offerId)
