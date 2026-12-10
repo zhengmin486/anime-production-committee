@@ -1,0 +1,27 @@
+# 日本动画创作者名录：人物卡转化台账
+
+来源：Library《日本动画创作者名录》（2016—2026）。本表按原稿正文采用的 C 版改编名记录；现实创作者原型与游戏人物的相似性属于有意致敬，不作为去相似化目标。
+
+## 监督组
+
+| 原型 | 原稿 C 版改编名 | 当前处理 | 正式卡路径 / 备注 |
+| --- | --- | --- | --- |
+| 新海诚 | 新海晟 | 已有致敬卡，暂不重复新增 | `staff_shenhai_cheng.json`；现有卡名“深海诚”对应原稿 A 版写法，后续统一姓名时再裁决 |
+| 山田尚子 | 山田翔子 | 已有正式卡，暂不重复新增 | `staff_shantian_xiangzi.json` |
+| 汤浅政明 | 汤浅圣铭 | 本批新增 | `staff_tangqian_shengming.json` |
+| 庵野秀明 | 庵野修明 | 本批新增 | `staff_anye_xiuming.json` |
+| 外崎春雄 | 外崎淳雄 | 本批新增 | `staff_waqi_chunxiong.json` |
+| 宫崎骏 | 宫崎迅 | 本批新增 | `staff_gongqi_xun.json` |
+| 富野由悠季 | 富野悠游纪 | 本批新增 | `staff_fuye_youyouji.json` |
+| 押井守 | 押井舟 | 本批新增 | `staff_yajing_zhou.json` |
+| 细田守 | 细田周 | 本批新增 | `staff_xitian_zhou.json` |
+| 今石洋之 | 今石阳治 | 本批新增 | `staff_jinshi_yangzhi.json` |
+
+## 转化约定
+
+- 保留原稿的 C 版改编名；如既有正式卡采用 A/B 版，不擅自覆盖既有卡，单独登记差异。
+- 人物能力必须映射到当前 V4 七维：`planning / direction / original_art / animation / photography / sound / coordination`。
+- 代表作品、个人经历和轶事可在游戏内改写成虚构作品与事件；原型对应关系和职业创作特征保留。
+- 能力、潜力、薪酬和天赋效果属于游戏数值设计，不等同于对现实创作者的客观评价；未经模拟标定均标记为 `M7_TEMP`。
+- 每位人物独立 JSON；固定开局团队与招聘候选池分开维护，不因新增人物卡改变开局四人。
+- 已存在的其他人物卡必须先做原型映射核对，不能仅凭相似姓名或职业强项判断为重复。
