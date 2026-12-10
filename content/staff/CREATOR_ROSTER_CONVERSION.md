@@ -79,6 +79,21 @@
 | 西胁一树 | 西胁依树 | 本批新增 | `staff_xixie_yishu.json` |
 | 石川大辅 | 石川大甫 | 本批新增 | `staff_shichuan_dafu.json` |
 
+## 音乐组
+
+| 原型 | 原稿 C 版改编名 | 当前处理 | 正式卡路径 / 备注 |
+| --- | --- | --- | --- |
+| 泽野弘之 | 泽野鸿志 | 已有正式卡，不重复新增 | `staff_zeye_hongzhi.json` |
+| 梶浦由记 | 梶浦悠纪 | 本批新增 | `staff_jianpu_youji.json` |
+| 牛尾宪辅 | 牛尾贤甫 | 本批新增 | `staff_niuwei_xianfu.json` |
+| 菅野祐悟 | 菅野悠吾 | 本批新增 | `staff_jianye_youwu.json` |
+| 林ゆうき | 林有希 | 本批新增 | `staff_lin_youxi.json` |
+| Evan Call | 埃文·柯尔 | 本批新增 | `staff_aibun_keer.json` |
+| 照井顺政 | 照井淳诚 | 本批新增 | `staff_zhaojing_chengcheng.json` |
+| 末广健一郎 | 末广贤一朗 | 本批新增 | `staff_moguang_xianyi.json` |
+| 岩崎琢 | 岩崎拓 | 本批新增 | `staff_yanqi_tuo.json` |
+| 大友良英 | 大友朗英 | 本批新增 | `staff_dayou_langying.json` |
+
 ## 转化约定
 
 - 保留原稿的 C 版改编名；如既有正式卡采用 A/B 版，不擅自覆盖既有卡，单独登记差异。
