@@ -1,0 +1,101 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_honda_yong",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "source": {
+    "document": "日本动画创作者名录（2016—2026）",
+    "category": "作画",
+    "inspiration": "本田雄",
+    "adapted_name_version": "C"
+  },
+  "staff": {
+    "id": "staff_honda_yong",
+    "name": "本田勇",
+    "role": "作画",
+    "employment": "core",
+    "abilities": {
+      "planning": 56,
+      "direction": 68,
+      "original_art": 91,
+      "animation": 94,
+      "photography": 70,
+      "sound": 25,
+      "coordination": 86
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 76,
+      "direction": 88,
+      "original_art": 100,
+      "animation": 100,
+      "photography": 86,
+      "sound": 43,
+      "coordination": 98
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "steady_floor",
+    "signing_fee": 490000,
+    "weekly_salary": 47300,
+    "fatigue": 0,
+    "morale": 66,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "age": 52,
+    "gender": "男",
+    "one_line": "他不追求每一张都抢眼，只确保整段动作没有一处站不住脚。",
+    "bio": "在长篇动画与剧场制作中积累了丰富经验，擅长角色造型稳定、复杂动作衔接和大批原画的统一检查。他重视基础准备，习惯在正式作画前确认人物比例、动作轴线与关键姿势。",
+    "personality": [
+      "沉稳",
+      "寡言",
+      "可靠",
+      "重视团队标准"
+    ],
+    "quote": "画面可以不炫，但不能让角色突然变成另一个人。",
+    "visual": "穿着朴素，随身带着旧式速写本；检查画稿时会把人物轮廓与前后镜头并排摆放。",
+    "representative_works": [
+      "《晨星手稿》角色作画监督（虚构）",
+      "《最后的庭院》长篇动画原画（虚构）"
+    ],
+    "story_hook": "一组镜头被认为没有明显问题，他却指出角色转身时肩线偏了两毫米，避免后续整段动作越画越歪。"
+  },
+  "content_proposals": {
+    "work_style": "角色造型稳定、关键原画把控、动作衔接和团队统一能力强；适合长篇、剧场版及大规模作画协作。创作爆发力不以夸张效果见长，但能显著降低整体作画波动。",
+    "team_fit": "适合与演出、监督及制片协作，将个人作画专长转化为可执行的镜头任务；具体协作加成不在本卡中预设。",
+    "talent_note": "steady_floor 作为内容原型标签；不直接代表 Runtime 已有专属效果，实际效果需后续规则议题裁决。",
+    "potential_clues": [
+      "参与不同类型作品并积累对应制作经验后，逐步显露更擅长的作画方向。",
+      "在高难度镜头与团队协作中积累经验后，成长上限可逐步揭示。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：七维能力、潜力、薪酬与天赋标签均为游戏化候选值，尚未完成职业分布及经济曲线标定。",
+    "ability_key_policy": "严格使用当前 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination。",
+    "primary_ability": "作画职业按当前招聘映射以 original_art 为主能力；animation、photography 按人物专长分配。",
+    "salary_status": "按当前招聘规则候选公式计算：周薪 = 20,000 + original_art × 300；签约费 = 七维能力总和 × 1,000。具体数值待模拟标定。",
+    "potential_basis": "按角色成长方向设置上限；所有潜力初始未揭示。",
+    "source_note": "人物原型：本田雄。与现实创作者的对应关系为有意致敬；保留 C 版改编名与创作特征，人物经历及代表作品改写为游戏内虚构设定。"
+  },
+  "pending_fields": []
+}
