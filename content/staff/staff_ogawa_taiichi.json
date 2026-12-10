@@ -1,0 +1,88 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_ogawa_taiichi",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_ogawa_taiichi",
+    "name": "小川汰一",
+    "role": "演出",
+    "employment": "core",
+    "abilities": {
+      "planning": 72,
+      "direction": 97,
+      "original_art": 55,
+      "animation": 62,
+      "photography": 64,
+      "sound": 48,
+      "coordination": 82
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 88,
+      "direction": 100,
+      "original_art": 72,
+      "animation": 82,
+      "photography": 84,
+      "sound": 66,
+      "coordination": 96
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "slow_polish",
+    "weekly_salary": 49100,
+    "signing_fee": 480000,
+    "fatigue": 0,
+    "morale": 68,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "age": 35,
+    "gender": "未设定",
+    "one_line": "时间结构与情绪节拍",
+    "bio": "擅长用时间标记、重复意象和段落停顿组织人物一生。温和克制，对观众在每个时刻应感受到什么极为敏感。",
+    "personality": [],
+    "quote": "重要的不是发生了多少事，而是时间留下了什么。",
+    "visual": "以分镜稿、镜头运动标注和场景调度草图作为主要工作习惯；具体外观留给角色美术统一设计。",
+    "representative_works": "《四季来信》单集演出；《远方的回声》剧场分镜",
+    "story_hook": "一集故事跨越数十年，他用反复出现的物件和时间标记，让观众自行拼出人物一生。"
+  },
+  "content_proposals": {
+    "strengths": "跨时间叙事、情绪节拍、单集结构统合。",
+    "weaknesses": "高速动作和强刺激镜头设计不是专长；临时大改稿容易返工。",
+    "team_fit": "适合人物群像、成长故事与单集情感重点；需提前稳定关键时间节点。",
+    "talent_note": "slow_polish：围绕人物的主要创作方式设计的候选特性，实际效果仍待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成一部对应专长的作品后，解锁专长工作习惯。",
+      "与稳定协作班底完成项目后，提升对应工序的交接效率。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP: 著名演出创作者致敬人物；七维能力按其代表性演出、分镜和叙事组织专长映射，数值定位为高规格人才候选，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "突出人物演技、动作调度、叙事结构、分镜统合、日常演出或喜剧节奏等不同能力；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP: 周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为《日本动画创作者名录》演出组；保留 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}
