@@ -64,6 +64,21 @@
 | 上江洲诚 | 上江洲晟 | 本批新增 | `staff_shangjiangzhou_cheng.json` |
 | 岸本卓 | 岸本朔 | 本批新增 | `staff_anben_shuo.json` |
 
+## 摄影组
+
+| 原型 | 原稿 C 版改编名 | 当前处理 | 正式卡路径 / 备注 |
+| --- | --- | --- | --- |
+| 寺尾优一 | 寺尾祐一 | 本批新增 | `staff_sidao_youyi.json` |
+| 高尾一也 | 高尾依也 | 本批新增 | `staff_gaowei_yiye.json` |
+| 伊藤哲平 | 伊藤彻平 | 本批新增 | `staff_yiteng_cheping.json` |
+| 福士享 | 福士章 | 本批新增 | `staff_fushi_zhang.json` |
+| 船本孝平 | 船本晓平 | 本批新增 | `staff_chuanben_xiaoping.json` |
+| 山田和弘 | 山田贺弘 | 本批新增 | `staff_shantian_hehong.json` |
+| 奥井敦 | 奥井淳 | 本批新增 | `staff_aowei_chun.json` |
+| 关谷能弘 | 关谷恒弘 | 本批新增 | `staff_guangu_henghong.json` |
+| 西胁一树 | 西胁依树 | 本批新增 | `staff_xixie_yishu.json` |
+| 石川大辅 | 石川大甫 | 本批新增 | `staff_shichuan_dafu.json` |
+
 ## 转化约定
 
 - 保留原稿的 C 版改编名；如既有正式卡采用 A/B 版，不擅自覆盖既有卡，单独登记差异。
