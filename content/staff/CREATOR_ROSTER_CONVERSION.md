@@ -94,6 +94,21 @@
 | 岩崎琢 | 岩崎拓 | 本批新增 | `staff_yanqi_tuo.json` |
 | 大友良英 | 大友朗英 | 本批新增 | `staff_dayou_langying.json` |
 
+## 声优组
+
+| 原型 | 原稿 C 版改编名 | 当前处理 | 正式卡路径 |
+| --- | --- | --- | --- |
+| 津田健次郎 | 津田谦次朗 | 本批新增 | `staff_jintian_qian_cilang.json` |
+| 花江夏树 | 花江夏珠 | 本批新增 | `staff_huajiang_xiazhu.json` |
+| 早见沙织 | 早见纱枝 | 本批新增 | `staff_zaojian_shazhi.json` |
+| 花泽香菜 | 花沢佳奈 | 本批新增 | `staff_huazawa_jiana.json` |
+| 鬼头明里 | 鬼头明莉 | 本批新增 | `staff_guitou_mingli.json` |
+| 神谷浩史 | 神谷高志 | 本批新增 | `staff_shengu_gaozhi.json` |
+| 井上喜久子 | 井上希玖子 | 本批新增 | `staff_jingshang_xijiuzhi.json` |
+| 大塚明夫 | 大塚清夫 | 本批新增 | `staff_dazhong_qingfu.json` |
+| 石田彰 | 石田章 | 本批新增 | `staff_shitian_zhang.json` |
+| 松冈祯丞 | 松冈真成 | 本批新增 | `staff_songgang_zhencheng.json` |
+
 ## 转化约定
 
 - 保留原稿的 C 版改编名；如既有正式卡采用 A/B 版，不擅自覆盖既有卡，单独登记差异。
