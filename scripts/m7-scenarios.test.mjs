@@ -19,6 +19,7 @@ const {
   scenarioRuns, findVariant, variantCommands, assertStrategyCommand, runScenario, evaluateExpectations,
   evaluateReputationTargets, newScenarioContext, planWeek
 } = await import('./lib/m7-scenarios.mjs')
+const { REPUTATION_TIER_BOUNDARIES } = await import('./lib/reputation-oracle.mjs')
 
 function stubKernel() {
   const stubState = (week) => ({
@@ -100,10 +101,18 @@ test('M7 场景登记：三条路线、固定 seed、里程碑与命令白名单
       }
     }
   }
-  assert.equal(M7_REPUTATION_TARGETS['steady_normal/steady'].final_reputation_tier.min, 6,
-    '普通玩家 520 周落点登记为 T6')
-  assert.equal(M7_REPUTATION_TARGETS['quality_single/single'].final_reputation_tier.min, 7,
-    '熟练玩家冲刺登记为 T7')
+  assert.equal(M7_REPUTATION_TARGETS['steady_normal/steady'].final_reputation_tier.min, 4,
+    '稳健路线落点重登记为 T4（DEC-REP-003 实测中位）')
+  assert.equal(M7_REPUTATION_TARGETS['quality_single/single'].final_reputation_tier.min, 2,
+    '单线落点重登记为 T2（单线受产量所限）')
+  // 冻结档位结构不得因目标重登记而被改动
+  assert.deepEqual(REPUTATION_TIER_BOUNDARIES, [100, 250, 600, 2000, 10000, 60000, 300000],
+    '重登记只改 M7 预登记区间，不改 T0-T7 档位边界')
+  for (const key of Object.keys(M7_REPUTATION_TARGETS)) {
+    const target = M7_REPUTATION_TARGETS[key]
+    assert.ok(target.peak_reputation.max <= 60000,
+      `${key} 峰值上界应落在可达带（T6 起点），不得白送原 1M 标杆`)
+  }
 
   const runs = scenarioRuns()
   assert.equal(runs.length, 30, '三条路线/变体 × 30 个固定 seed 的正式运行清单')
@@ -349,20 +358,22 @@ test('M7 预登记断言：判定器只读登记区间，缺指标时不猜测',
   assert.ok(ok.every((entry) => entry.verdict === 'pass'))
 })
 
-test('M7 声望落点判定器：T6/T7 目标可判定且缺指标不猜测', () => {
+test('M7 声望落点判定器：重登记区间可判定且缺指标不猜测', () => {
   const steady = evaluateReputationTargets({
     route_id: 'steady_normal', variant_id: 'steady',
-    metrics: { final_reputation_tier: 6, peak_reputation: 120000 }
+    metrics: { final_reputation_tier: 5, peak_reputation: 30000 }
   })
   assert.ok(steady.every((entry) => entry.verdict === 'pass'))
   const quality = evaluateReputationTargets({
     route_id: 'quality_single', variant_id: 'single',
-    metrics: { final_reputation_tier: 4, peak_reputation: 120000 }
+    metrics: { final_reputation_tier: 6, peak_reputation: 120000 }
   })
   assert.equal(quality.find((entry) => entry.id === 'final_reputation_tier').verdict, 'fail')
+  assert.equal(quality.find((entry) => entry.id === 'peak_reputation').verdict, 'fail',
+    '峰值上界对齐 T6 起点，不应把原 1M 标杆当可达')
   const missing = evaluateReputationTargets({
     route_id: 'multi_project', variant_id: 'asset_light_dual',
-    metrics: { final_reputation_tier: 6 }
+    metrics: { final_reputation_tier: 4 }
   })
   assert.equal(missing.find((entry) => entry.id === 'peak_reputation').verdict, 'missing_metric')
   assert.throws(() => evaluateReputationTargets({ route_id: 'unknown', variant_id: 'unknown', metrics: {} }),

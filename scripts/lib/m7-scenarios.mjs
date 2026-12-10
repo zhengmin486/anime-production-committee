@@ -298,22 +298,27 @@ export const M7_ROUTES = deepFreeze([
 // #60 的 M7 声望落点目标：只在 520 周正式运行时判定，不参与 12 周预演。
 // 依据 issue #60 核心任务 3「普通玩家 520 周落点 T6、经验玩家冲刺 T7、1M 保持长期巅峰标杆」。
 // 全部为运行前登记，标 M7_TEMP；正式运行开始后不得修改。
+// 2026-12-10 负责人裁决：T6/T7 原区间在 DEC-REP-003 规则下 0/30 可达，重登记到实测可达带。
+// 根因是质量天花板（单项 q_cap≈s+8，执行者 S 51.5-62 → 上限 62-72，A/S 恒为 0），
+// 已证伪「排程」与「声望公式」两个方向，故不再拿不可达档位当失败门槛。
+// 区间边界仍对齐冻结档位 2000(T4)/10000(T5)/60000(T6)，不修改 REPUTATION_TIER_BOUNDARIES；
+// 以 DEC-REP-003 30 组分布为准，多数双达标、少数保留区分度。仍为 M7_TEMP，待质量传导链调整后复核。
 export const M7_REPUTATION_TARGETS = deepFreeze({
   'quality_single/single': {
-    final_reputation_tier: { min: 7, max: 7, basis: '熟练玩家高质量单线冲刺 T7（≥300,000）', status: 'M7_TEMP' },
-    peak_reputation: { min: 300000, max: 1000000, basis: 'T7 起点到 1M 长期巅峰标杆，1M 不是硬上限', status: 'M7_TEMP' }
+    final_reputation_tier: { min: 2, max: 4, basis: '重登记：单线受产量所限，实测终局 T2-T4（中位 T3）；原 T7 在 DEC-REP-003 下不可达', status: 'M7_TEMP' },
+    peak_reputation: { min: 2000, max: 10000, basis: '重登记：实测峰值 1,996-7,522（中位 2,994），对齐 T4-T5 边界', status: 'M7_TEMP' }
   },
   'multi_project/asset_light_dual': {
-    final_reputation_tier: { min: 6, max: 7, basis: '多开靠交付量累计，普通落点 T6、优秀可冲 T7', status: 'M7_TEMP' },
-    peak_reputation: { min: 60000, max: 1000000, basis: 'T6 起点到 1M 长期巅峰标杆，1M 不是硬上限', status: 'M7_TEMP' }
+    final_reputation_tier: { min: 3, max: 5, basis: '重登记：轻资产双开实测终局 T1-T5（中位 T4）', status: 'M7_TEMP' },
+    peak_reputation: { min: 2000, max: 60000, basis: '重登记：实测峰值 840-13,308（中位 5,337），上界对齐 T6 起点作护栏', status: 'M7_TEMP' }
   },
   'multi_project/in_house_triple': {
-    final_reputation_tier: { min: 6, max: 7, basis: '全社内三开靠交付量累计，普通落点 T6、优秀可冲 T7', status: 'M7_TEMP' },
-    peak_reputation: { min: 60000, max: 1000000, basis: 'T6 起点到 1M 长期巅峰标杆，1M 不是硬上限', status: 'M7_TEMP' }
+    final_reputation_tier: { min: 4, max: 5, basis: '重登记：全社内三开实测终局 T4-T5，三路线中密度最集中', status: 'M7_TEMP' },
+    peak_reputation: { min: 2000, max: 60000, basis: '重登记：实测峰值 3,156-15,498（中位 8,232），上界对齐 T6 起点作护栏', status: 'M7_TEMP' }
   },
   'steady_normal/steady': {
-    final_reputation_tier: { min: 6, max: 6, basis: '普通玩家保守经营 520 周落点 T6（60,000–299,999）', status: 'M7_TEMP' },
-    peak_reputation: { min: 60000, max: 299999, basis: '普通路径不应越级到 T7；越级即为过快跃迁的待校准证据', status: 'M7_TEMP' }
+    final_reputation_tier: { min: 4, max: 5, basis: '重登记：稳健经营实测终局 T0-T5（中位 T4-T5）', status: 'M7_TEMP' },
+    peak_reputation: { min: 2000, max: 60000, basis: '重登记：实测峰值 1,098-29,505（中位 10,218），上界对齐 T6 起点，不应越级', status: 'M7_TEMP' }
   }
 })
 
