@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_dahe_nei_yizhou",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_dahe_nei_yizhou",
+    "name": "大河内逸舟",
+    "role": "脚本",
+    "employment": "core",
+    "abilities": {
+      "planning": 99,
+      "direction": 94,
+      "original_art": 36,
+      "animation": 62,
+      "photography": 52,
+      "sound": 48,
+      "coordination": 84
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 100,
+      "direction": 100,
+      "original_art": 54,
+      "animation": 82,
+      "photography": 68,
+      "sound": 62,
+      "coordination": 96
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "fast_push",
+    "weekly_salary": 49700,
+    "signing_fee": 475000,
+    "fatigue": 0,
+    "morale": 61,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "结构反转与高速推进。",
+    "bio": "擅长高概念故事、强情节结构与连续反转，能在有限篇幅内快速建立目标、改变局势并推动角色做出代价高昂的选择。",
+    "personality": [
+      "狂放",
+      "大胆",
+      "热衷反转"
+    ],
+    "quote": "故事一旦停下来，下一次选择就该改变一切。",
+    "visual": "白板上布满因果箭头、反转节点和多层伏笔；手边常备不同版本的终盘结构图。",
+    "representative_works": "《王冠与彗星》系列构成；《零号航线》剧场脚本",
+    "story_hook": "原定终盘的胜负关系被彻底翻转，前半段埋下的线索因此获得新的解释。"
+  },
+  "content_proposals": {
+    "strengths": "高概念结构、情节推进、连续反转、戏剧钩子。",
+    "weaknesses": "慢热日常与细微关系变化需要搭档补足；结构大幅调整可能增加返工。",
+    "team_fit": "适合科幻、机战、政治戏、悬疑与高概念系列；需要共同锁定改稿边界。",
+    "talent_note": "fast_push：围绕该人物的主要创作方式设计的候选特性，实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成一部对应专长的作品后，可作为专长成长线索。",
+      "与擅长人物演出或结构统筹的团队成员合作，可放大其脚本专长。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名脚本创作者致敬人物；高能力定位用于体现其代表性创作影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以系列构成、人物关系、情节结构、文本改编、规则设计、动作叙事、政治群像或竞技心理等不同专长映射七维；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》脚本组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}
