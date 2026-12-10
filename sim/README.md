@@ -26,7 +26,7 @@ node sim/src/cli.mjs replay   --dir experiments/e01/runs/<run_id>
 | --- | --- | --- |
 | 引擎适配 | `src/core.mjs` | 加载 WASM、命令调用、耗时/字节计量、构建指纹 |
 | 驱动 | `src/driver.mjs` | 周时序、动作门（命令白名单）、事件生命周期、终局清场、不变量 |
-| 策略 | `src/policies.mjs` | 6 原型 × 3 水平 + 3 基线 |
+| 策略 | `src/policies.mjs` | 10 原型 × 3 水平 + 3 基线 |
 | 记录 | `src/run.mjs` | 单局执行、NDJSON 落盘、manifest/result |
 | 指标 | `src/metrics.mjs` | 口径唯一来源 |
 | 实验 | `src/experiment.mjs` + `src/exp-worker.mjs` | spec/矩阵/调度/缓存/续跑 |
@@ -50,11 +50,11 @@ node sim/src/cli.mjs replay   --dir experiments/e01/runs/<run_id>
 
 ## 策略模型
 
-**原型（偏好）× 水平（执行力）**，同一套子策略不同参数，共 18 个 agent：
+**原型（偏好）× 水平（执行力）**，同一套初版策略逻辑按偏好原型与执行水平组合，共 30 种策略配置：
 
-- 原型：`quality_first` / `volume_first` / `cash_guard` / `outsource_heavy` / `committee_heavy` / `generalist`
+- 原型：`quality_first` / `volume_first` / `cash_guard` / `outsource_heavy` / `committee_heavy` / `generalist` / `tv_specialist` / `ova_specialist` / `short_specialist` / `staff_investor`
 - 水平：`novice`（只看预算、不补监督、不用预览）/ `competent`（算可行性、会补监督）/ `expert`（管疲劳、补临时工、按期望损失选事件分支）
-- 基线：`baseline/idle`（只付固定成本）、`baseline/random_legal`（合法动作上随机）、`baseline/legacy`（旧 M7 剧本的等价预设）
+- 基线：`baseline/idle`、`baseline/random_legal`、`baseline/legacy`。它们是当前实现的三种参照策略，不代表架构设计要求的基线集合已经完整（`oracle_lite` 尚未实现）。
 
 三条已经踩过的坑，改策略时别再踩：
 
@@ -117,6 +117,11 @@ runs/<run_id>/
 ## 测试
 
 ```bash
-npm run sim:test     # 14 个单测：口径、矩阵、统计、记录
-npm run sim:doctor   # 端到端冒烟 + 吞吐
+npm run sim:test     # SEP 单元测试 + 真实 WASM 流程复刻验收
+npm run sim:doctor   # 26 周端到端冒烟；失败、不变量问题、终局清理或吞吐超预算均返回非零
 ```
+
+
+## CI 门禁
+
+`.github/workflows/sep-validation.yml` 在 SEP、V4 Runtime、内容资产、构建脚本或依赖变化时运行：先构建优化版 V4 WASM，再执行 `npm run sim:test` 和 `npm run sim:doctor`。该门禁不启动 520 周多策略正式实验；它只验证当前测试集、端到端基础流程和 520 周吞吐预算。CI 通过不等于 SEP 已完成完整架构验收。
