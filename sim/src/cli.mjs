@@ -83,8 +83,19 @@ async function cmdDoctor(argv) {
   log(`  现金 ${(result.metrics.final_cash / 1e6).toFixed(1)}M  覆盖 ${result.metrics.cash_coverage_weeks_min} 周  不变量 ${result.metrics.invariant_issues}`)
   const byCommand = engine.summary().by_command.slice(0, 6)
   for (const row of byCommand) log(`    ${row.cmd.padEnd(22)} ${String(row.calls).padStart(4)} 次  ${String(row.total_ms).padStart(6)}ms`)
-  log(seconds / 26 * 520 < 120 ? '\n✓ 吞吐满足 520 周 < 120s 的预算' : '\n✗ 吞吐不足，考虑 -O2 构建或减少命令数')
-  return 0
+  const projected520Seconds = seconds / 26 * 520
+  const checks = [
+    { name: '模拟运行完成', ok: result.manifest.status === 'completed', detail: result.manifest.status },
+    { name: '无 Runtime 不变量问题', ok: result.metrics.invariant_issues === 0, detail: 'issues=' + result.metrics.invariant_issues },
+    { name: '终局清理成功', ok: !result.manifest.close_error, detail: result.manifest.close_error?.message ?? 'ok' },
+    { name: '520 周吞吐预算 < 120s', ok: projected520Seconds < 120, detail: projected520Seconds.toFixed(1) + 's projected' }
+  ]
+  log('\n520 周预计耗时: ' + projected520Seconds.toFixed(1) + 's（预算 < 120s）')
+  for (const check of checks) log('  ' + (check.ok ? '✓' : '✗') + ' ' + check.name + ': ' + check.detail)
+  const failed = checks.filter((check) => !check.ok)
+  if (failed.length) log('\n✗ Doctor 未通过：' + failed.map((check) => check.name).join('、'))
+  else log('\n✓ Doctor 全部检查通过')
+  return failed.length ? 1 : 0
 }
 
 async function cmdReplay(argv) {
