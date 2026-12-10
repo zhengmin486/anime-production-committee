@@ -366,7 +366,7 @@
           "scale": "tv",
           "source": "publisher",
           "style": "standard",
-          "target_quality": 65,
+          "target_quality": 60,
           "tier": "small",
           "total_work": 25800,
           "workload_scale_permille": 1000
@@ -416,7 +416,7 @@
           "scale": "ova",
           "source": "publisher",
           "style": "standard",
-          "target_quality": 68,
+          "target_quality": 62,
           "tier": "large",
           "total_work": 7300,
           "workload_scale_permille": 1000
@@ -467,7 +467,7 @@
           "scale": "ova",
           "source": "studio",
           "style": "standard",
-          "target_quality": 55,
+          "target_quality": 50,
           "tier": "small",
           "total_work": 2700,
           "workload_scale_permille": 1000
@@ -516,7 +516,7 @@
           "scale": "short",
           "source": "publisher",
           "style": "standard",
-          "target_quality": 58,
+          "target_quality": 53,
           "tier": "small",
           "total_work": 9200,
           "workload_scale_permille": 1000
