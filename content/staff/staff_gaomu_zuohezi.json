@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_gaomu_zuohezi",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_gaomu_zuohezi",
+    "name": "高木佐和枝",
+    "role": "美术",
+    "employment": "core",
+    "abilities": {
+      "planning": 84,
+      "direction": 82,
+      "original_art": 94,
+      "animation": 34,
+      "photography": 97,
+      "sound": 28,
+      "coordination": 86
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 94,
+      "direction": 94,
+      "original_art": 99,
+      "animation": 50,
+      "photography": 100,
+      "sound": 40,
+      "coordination": 96
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "steady_floor",
+    "weekly_salary": 49100,
+    "signing_fee": 505000,
+    "fatigue": 0,
+    "morale": 76,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "她用安静的色彩，让田野、天空和季节拥有自己的时间。",
+    "bio": "安静而稳定，擅长欧洲田园、自然景观和柔和环境色彩。画面不依赖强烈对比，而是通过天空、草地、远山和光线的细微变化，表现季节与时间流动。",
+    "personality": [
+      "安静",
+      "稳定",
+      "细腻"
+    ],
+    "quote": "有时候，颜色最重要的工作是让时间慢下来。",
+    "visual": "习惯收集不同季节的天空、草地与远景照片；色彩稿常以低饱和度层次表现空气感和时间变化。",
+    "representative_works": "《旅途尽头的花园》背景美术；《远方的四季》色彩设定",
+    "story_hook": "同一片田野在清晨、黄昏和雨后呈现不同色调，她让这些变化成为故事时间的一部分。"
+  },
+  "content_proposals": {
+    "strengths": "擅长自然景观、欧洲田园、柔和色彩与环境空气感；能稳定保持长篇作品的季节色调。",
+    "weaknesses": "强烈工业质感、极端高对比和视觉冲击型场景不是主要优势。",
+    "team_fit": "适合旅行、治愈、奇幻冒险和以自然环境变化承载情绪的作品。",
+    "talent_note": "steady_floor：沿用现有 V4 人才类型；本卡的美术专长通过七维能力结构与人物内容表达，不新增规则字段。",
+    "potential_clues": [
+      "参与跨季节长篇项目后，可进一步提升环境色彩的连续性与变化层次。",
+      "与摄影团队提前统一色彩方向，能让场景氛围在镜头间保持稳定。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名美术创作者致敬人物；高能力定位体现其代表性创作影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination，不新增美术专属规则字段。",
+    "ability_basis": "original_art 表达背景绘制、视觉造型与美术设计；planning 表达场景规划、建筑/历史资料研究与设定组织；direction 表达整体视觉风格统合；coordination 表达美术团队协作；photography 表达环境色彩、光感与镜头画面适配。七维结构按人物专长分别配置。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力（photography）×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》美术组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}
