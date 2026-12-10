@@ -58,7 +58,10 @@
     "test:content-assets": "node --test scripts/content-assets.test.mjs scripts/generic-content.test.mjs",
     "derive:high-spec-blueprints": "node scripts/derive-high-spec-blueprints.mjs",
     "test:core:all": "npm run test:unit && npm run test:wasm && npm run test:native && npm run test:v4",
-    "test:m7:strategy": "node --test scripts/m7-scenarios.test.mjs"
+    "test:m7:strategy": "node --test scripts/m7-scenarios.test.mjs",
+    "sim:build": "node scripts/build-v4.mjs node --opt --out=build/v4-opt",
+    "sim:doctor": "node sim/src/cli.mjs doctor",
+    "sim:test": "node --test sim/tests/sep.test.mjs sim/tests/flow.test.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.65.1"

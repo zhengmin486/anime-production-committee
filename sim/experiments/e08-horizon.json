@@ -1,0 +1,15 @@
+{
+  "id": "e08-horizon",
+  "hypothesis": "调参后在 520 周完整航程里仍不破产、声望能持续累积，且 30 策略的结论不外推失真。",
+  "weeks": 520,
+  "seeds": [20261207, 20261223],
+  "policies": [
+    "committee_heavy/expert",
+    "generalist/competent",
+    "cash_guard/competent",
+    "tv_specialist/expert",
+    "short_specialist/novice",
+    "quality_first/expert"
+  ],
+  "maxRuns": 20
+}

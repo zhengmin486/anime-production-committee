@@ -5,36 +5,87 @@
       "id": "MC-01",
       "desc": "初始市场恰 4 个企划（STATUS-49/51）",
       "op": "initial",
-      "input": { "seed": 42 },
-      "expect": { "count": 4 }
+      "input": {
+        "seed": 42
+      },
+      "expect": {
+        "count": 4
+      }
     },
     {
       "id": "MC-02",
       "desc": "每周自然补充：存活企划逐字段不变，不清空重抽",
       "op": "topup",
       "input": {
-        "seed": 42, "week": 1,
+        "seed": 42,
+        "week": 1,
         "slots": [
-          { "id": "o0", "expires_week": 5, "locked_until": null, "lock_used": false, "deposit_paid": 0, "contract_budget": 10000000 },
-          { "id": "o1", "expires_week": 6, "locked_until": null, "lock_used": false, "deposit_paid": 0, "contract_budget": 20000000 }
+          {
+            "id": "o0",
+            "expires_week": 5,
+            "locked_until": null,
+            "lock_used": false,
+            "deposit_paid": 0,
+            "contract_budget": 10000000
+          },
+          {
+            "id": "o1",
+            "expires_week": 6,
+            "locked_until": null,
+            "lock_used": false,
+            "deposit_paid": 0,
+            "contract_budget": 20000000
+          }
         ]
       },
-      "expect": { "kept_identical": true, "added_count": 2, "total": 4 }
+      "expect": {
+        "kept_identical": true,
+        "added_count": 2,
+        "total": 4
+      }
     },
     {
       "id": "MC-03",
       "desc": "固定四槽满员不补充",
       "op": "topup",
       "input": {
-        "seed": 42, "week": 1,
+        "seed": 42,
+        "week": 1,
         "slots": [
-          { "id": "a0", "expires_week": 9, "locked_until": null, "lock_used": false, "deposit_paid": 0 },
-          { "id": "a1", "expires_week": 9, "locked_until": null, "lock_used": false, "deposit_paid": 0 },
-          { "id": "a2", "expires_week": 9, "locked_until": null, "lock_used": false, "deposit_paid": 0 },
-          { "id": "a3", "expires_week": 9, "locked_until": null, "lock_used": false, "deposit_paid": 0 }
+          {
+            "id": "a0",
+            "expires_week": 9,
+            "locked_until": null,
+            "lock_used": false,
+            "deposit_paid": 0
+          },
+          {
+            "id": "a1",
+            "expires_week": 9,
+            "locked_until": null,
+            "lock_used": false,
+            "deposit_paid": 0
+          },
+          {
+            "id": "a2",
+            "expires_week": 9,
+            "locked_until": null,
+            "lock_used": false,
+            "deposit_paid": 0
+          },
+          {
+            "id": "a3",
+            "expires_week": 9,
+            "locked_until": null,
+            "lock_used": false,
+            "deposit_paid": 0
+          }
         ]
       },
-      "expect": { "added_count": 0, "total": 4 }
+      "expect": {
+        "added_count": 0,
+        "total": 4
+      }
     },
     {
       "id": "MC-04",
@@ -43,12 +94,28 @@
       "input": {
         "week": 5,
         "slots": [
-          { "id": "e0", "expires_week": 4, "locked_until": null },
-          { "id": "e1", "expires_week": 5, "locked_until": null },
-          { "id": "e2", "expires_week": 6, "locked_until": null }
+          {
+            "id": "e0",
+            "expires_week": 4,
+            "locked_until": null
+          },
+          {
+            "id": "e1",
+            "expires_week": 5,
+            "locked_until": null
+          },
+          {
+            "id": "e2",
+            "expires_week": 6,
+            "locked_until": null
+          }
         ]
       },
-      "expect": { "remaining_ids": ["e2"] }
+      "expect": {
+        "remaining_ids": [
+          "e2"
+        ]
+      }
     },
     {
       "id": "MC-05",
@@ -57,11 +124,23 @@
       "input": {
         "week": 6,
         "slots": [
-          { "id": "L0", "expires_week": 4, "locked_until": 7 },
-          { "id": "L1", "expires_week": 4, "locked_until": null }
+          {
+            "id": "L0",
+            "expires_week": 4,
+            "locked_until": 7
+          },
+          {
+            "id": "L1",
+            "expires_week": 4,
+            "locked_until": null
+          }
         ]
       },
-      "expect": { "remaining_ids": ["L0"] }
+      "expect": {
+        "remaining_ids": [
+          "L0"
+        ]
+      }
     },
     {
       "id": "MC-06",
@@ -70,42 +149,88 @@
       "input": {
         "week": 8,
         "slots": [
-          { "id": "L0", "expires_week": 20, "locked_until": 7 },
-          { "id": "L1", "expires_week": 20, "locked_until": 8 },
-          { "id": "N0", "expires_week": 20, "locked_until": null }
+          {
+            "id": "L0",
+            "expires_week": 20,
+            "locked_until": 7
+          },
+          {
+            "id": "L1",
+            "expires_week": 20,
+            "locked_until": 8
+          },
+          {
+            "id": "N0",
+            "expires_week": 20,
+            "locked_until": null
+          }
         ]
       },
-      "expect": { "remaining_ids": ["N0"] }
+      "expect": {
+        "remaining_ids": [
+          "N0"
+        ]
+      }
     },
     {
       "id": "MC-07",
       "desc": "lock_offer 成功：locked_until=week+2、lock_used=true、deposit_paid 记录",
       "op": "lock",
       "input": {
-        "week": 5, "deposit": 800000,
-        "offer": { "id": "o", "expires_week": 8, "locked_until": null, "lock_used": false, "deposit_paid": 0 }
+        "week": 5,
+        "deposit": 800000,
+        "offer": {
+          "id": "o",
+          "expires_week": 8,
+          "locked_until": null,
+          "lock_used": false,
+          "deposit_paid": 0
+        }
       },
-      "expect": { "error": null, "locked_until": 7, "lock_used": true, "deposit_paid": 800000 }
+      "expect": {
+        "error": null,
+        "locked_until": 7,
+        "lock_used": true,
+        "deposit_paid": 800000
+      }
     },
     {
       "id": "MC-08",
       "desc": "终身一次：lock_used=true 的企划再次锁定被拒",
       "op": "lock",
       "input": {
-        "week": 10, "deposit": 800000,
-        "offer": { "id": "o", "expires_week": 30, "locked_until": null, "lock_used": true, "deposit_paid": 800000 }
+        "week": 10,
+        "deposit": 800000,
+        "offer": {
+          "id": "o",
+          "expires_week": 30,
+          "locked_until": null,
+          "lock_used": true,
+          "deposit_paid": 800000
+        }
       },
-      "expect": { "error": "INVALID_INPUT" }
+      "expect": {
+        "error": "INVALID_INPUT"
+      }
     },
     {
       "id": "MC-09",
       "desc": "已过期企划不可锁定",
       "op": "lock",
       "input": {
-        "week": 9, "deposit": 800000,
-        "offer": { "id": "o", "expires_week": 8, "locked_until": null, "lock_used": false, "deposit_paid": 0 }
+        "week": 9,
+        "deposit": 800000,
+        "offer": {
+          "id": "o",
+          "expires_week": 8,
+          "locked_until": null,
+          "lock_used": false,
+          "deposit_paid": 0
+        }
       },
-      "expect": { "error": "NOT_FOUND" }
+      "expect": {
+        "error": "NOT_FOUND"
+      }
     },
     {
       "id": "MC-10",
@@ -114,47 +239,90 @@
       "input": {
         "week": 5,
         "totalPayable": 10000000,
-        "offer": { "id": "o", "deposit_paid": 800000, "locked_until": 7 }
+        "offer": {
+          "id": "o",
+          "deposit_paid": 800000,
+          "locked_until": 7
+        }
       },
-      "expect": { "cash_due": 9200000, "deposit_applied": 800000 }
+      "expect": {
+        "cash_due": 9200000,
+        "deposit_applied": 800000
+      }
     },
     {
       "id": "MC-11",
       "desc": "企划 id 终身唯一：历史 id 复用被拒（防删除再生成绕过）",
       "op": "id_reuse",
-      "input": { "id": "offer_x_3_1", "historyIds": ["offer_x_3_1", "offer_y_2_0"] },
-      "expect": { "reuse": true }
+      "input": {
+        "id": "offer_x_3_1",
+        "historyIds": [
+          "offer_x_3_1",
+          "offer_y_2_0"
+        ]
+      },
+      "expect": {
+        "reuse": true
+      }
     },
     {
       "id": "MC-12",
       "desc": "坐标式随机：同 (seed,week,index) 企划逐字段一致",
       "op": "determinism",
-      "input": { "seed": 99, "week": 4, "index": 2 },
-      "expect": { "identical": true }
+      "input": {
+        "seed": 99,
+        "week": 4,
+        "index": 2
+      },
+      "expect": {
+        "identical": true
+      }
     },
     {
       "id": "MC-13",
       "desc": "坐标敏感：不同周生成不同企划 id",
       "op": "week_sensitivity",
-      "input": { "seed": 99, "week": 4, "index": 2 },
-      "expect": { "identical": false }
+      "input": {
+        "seed": 99,
+        "week": 4,
+        "index": 2
+      },
+      "expect": {
+        "identical": false
+      }
     },
     {
       "id": "MC-14",
       "desc": "热度由坐标决定：同 (seed,week,genre) 恒等，取值合法",
       "op": "heat",
-      "input": { "seed": 42, "week": 3, "genre": "action" },
-      "expect": { "deterministic": true, "valid_level": true }
+      "input": {
+        "seed": 42,
+        "week": 3,
+        "genre": "action"
+      },
+      "expect": {
+        "deterministic": true,
+        "valid_level": true
+      }
     },
     {
       "id": "MC-15",
       "desc": "锁定边界：expires_week 失效周当周企划已不存在，不可锁定",
       "op": "lock",
       "input": {
-        "week": 8, "deposit": 500000,
-        "offer": { "id": "o", "expires_week": 8, "locked_until": null, "lock_used": false, "deposit_paid": 0 }
+        "week": 8,
+        "deposit": 500000,
+        "offer": {
+          "id": "o",
+          "expires_week": 8,
+          "locked_until": null,
+          "lock_used": false,
+          "deposit_paid": 0
+        }
       },
-      "expect": { "error": "NOT_FOUND" }
+      "expect": {
+        "error": "NOT_FOUND"
+      }
     },
     {
       "id": "MC-16",
@@ -163,164 +331,499 @@
       "input": {
         "week": 7,
         "totalPayable": 10000000,
-        "offer": { "id": "o", "deposit_paid": 800000, "locked_until": 7 }
+        "offer": {
+          "id": "o",
+          "deposit_paid": 800000,
+          "locked_until": 7
+        }
       },
-      "expect": { "cash_due": 10000000, "deposit_applied": 0 }
+      "expect": {
+        "cash_due": 10000000,
+        "deposit_applied": 0
+      }
     },
     {
       "id": "MC-17",
       "desc": "定金档位（已冻结）：普通企划 deposit_basis × 5%",
       "op": "deposit",
-      "input": { "offer": { "id": "o", "offer_source_type": "market", "deposit_basis": 10000000, "contract_budget": 10000000 } },
-      "expect": { "deposit": 500000 }
+      "input": {
+        "offer": {
+          "id": "o",
+          "offer_source_type": "market",
+          "deposit_basis": 10000000,
+          "contract_budget": 10000000
+        }
+      },
+      "expect": {
+        "deposit": 500000
+      }
     },
     {
       "id": "MC-18",
       "desc": "定金档位（已冻结）：IP 上门企划 deposit_basis × 10%",
       "op": "deposit",
-      "input": { "offer": { "id": "o", "offer_source_type": "ip_visit", "deposit_basis": 10000000, "contract_budget": 10000000 } },
-      "expect": { "deposit": 1000000 }
+      "input": {
+        "offer": {
+          "id": "o",
+          "offer_source_type": "ip_visit",
+          "deposit_basis": 10000000,
+          "contract_budget": 10000000
+        }
+      },
+      "expect": {
+        "deposit": 1000000
+      }
     },
     {
       "id": "MC-19",
       "desc": "定金基数生成时固定：后续 contract_budget 调整不追溯改变定金",
       "op": "deposit",
-      "input": { "offer": { "id": "o", "offer_source_type": "market", "deposit_basis": 10000000, "contract_budget": 20000000 } },
-      "expect": { "deposit": 500000 }
+      "input": {
+        "offer": {
+          "id": "o",
+          "offer_source_type": "market",
+          "deposit_basis": 10000000,
+          "contract_budget": 20000000
+        }
+      },
+      "expect": {
+        "deposit": 500000
+      }
     },
     {
       "id": "MC-20",
       "desc": "DEC-PROD-006：TV-小定金快照为 170M × 5.5% = 9.35M",
       "op": "deposit",
-      "input": { "offer": { "id": "tv_small", "offer_source_type": "market", "deposit_basis": 170000000, "contract_budget": 170000000, "deposit_rate_permille": 55, "deposit_amount": 9350000 } },
-      "expect": { "deposit": 9350000 }
+      "input": {
+        "offer": {
+          "id": "tv_small",
+          "offer_source_type": "market",
+          "deposit_basis": 170000000,
+          "contract_budget": 170000000,
+          "deposit_rate_permille": 55,
+          "deposit_amount": 9350000
+        }
+      },
+      "expect": {
+        "deposit": 9350000
+      }
     },
     {
       "id": "MC-21",
       "desc": "定金金额快照优先于后续档位或预算篡改",
       "op": "deposit",
-      "input": { "offer": { "id": "tv_small", "offer_source_type": "ip_visit", "deposit_basis": 340000000, "contract_budget": 340000000, "deposit_rate_permille": 100, "deposit_amount": 9350000 } },
-      "expect": { "deposit": 9350000 }
+      "input": {
+        "offer": {
+          "id": "tv_small",
+          "offer_source_type": "ip_visit",
+          "deposit_basis": 340000000,
+          "contract_budget": 340000000,
+          "deposit_rate_permille": 100,
+          "deposit_amount": 9350000
+        }
+      },
+      "expect": {
+        "deposit": 9350000
+      }
     },
     {
       "id": "MC-22",
       "desc": "DEC-MARKET-003 矩阵驱动生成：坐标 (42,3,0) 落在已注册短篇一格并满足两道硬校验",
       "op": "offer_matrix",
-      "input": { "seed": 42, "week": 3, "index": 0, "coreStaffSlots": 4 },
-      "expect": { "matrix_cell": "short_small", "blueprint_id": "short_small", "episode_count": 4, "duration_weeks": 45, "contract_budget": 80510000, "workload_scale_permille": 930, "capacity_reachable": true, "above_profit_floor": true }
+      "input": {
+        "seed": 42,
+        "week": 3,
+        "index": 0,
+        "coreStaffSlots": 4
+      },
+      "expect": {
+        "matrix_cell": "short_small",
+        "blueprint_id": "short_small",
+        "episode_count": 4,
+        "duration_weeks": 45,
+        "contract_budget": 80510000,
+        "workload_scale_permille": 930,
+        "capacity_reachable": true,
+        "above_profit_floor": true
+      }
     },
     {
       "id": "MC-23",
       "desc": "DEC-MARKET-003 矩阵驱动生成：坐标 (42,5,0) 落在 OVA-小，工作量与工期同步微扰",
       "op": "offer_matrix",
-      "input": { "seed": 42, "week": 5, "index": 0, "coreStaffSlots": 4 },
-      "expect": { "matrix_cell": "ova_small", "blueprint_id": "ova_small", "episode_count": 1, "duration_weeks": 14, "contract_budget": 27720000, "workload_scale_permille": 970, "capacity_reachable": true, "above_profit_floor": true }
+      "input": {
+        "seed": 42,
+        "week": 5,
+        "index": 0,
+        "coreStaffSlots": 4
+      },
+      "expect": {
+        "matrix_cell": "ova_small",
+        "blueprint_id": "ova_small",
+        "episode_count": 1,
+        "duration_weeks": 14,
+        "contract_budget": 27720000,
+        "workload_scale_permille": 970,
+        "capacity_reachable": true,
+        "above_profit_floor": true
+      }
     },
     {
       "id": "MC-24",
       "desc": "DEC-MARKET-003 产能可达门：开局 4 工位阶段随机市场不出 TV 格，12 工位阶段才可能",
       "op": "market_stage_coverage",
-      "input": { "week": 5, "seeds": 40, "grownCoreSlots": 12 },
-      "expect": { "opening_scales": ["ova", "short"], "grown_scales": ["ova", "short", "tv"] }
+      "input": {
+        "week": 5,
+        "seeds": 40,
+        "grownCoreSlots": 12
+      },
+      "expect": {
+        "opening_scales": [
+          "ova",
+          "short"
+        ],
+        "grown_scales": [
+          "ova",
+          "short",
+          "tv"
+        ]
+      }
     },
     {
       "id": "MC-25",
       "desc": "issue #6 A（R1）竞争挤压：坐标 (42,7) 竞品为 scifi 500‰ / daily 200‰，同赛道未锁定企划门槛 +5/+2，异赛道与锁定期不动，封顶 120",
       "op": "competition",
-      "input": {"seed": 42, "week": 7, "reputation": 100, "slots": [{"id": "o1", "genre": "scifi", "min_reputation": 0, "locked_until": null}, {"id": "o2", "genre": "daily", "min_reputation": 10, "locked_until": null}, {"id": "o3", "genre": "action", "min_reputation": 0, "locked_until": null}, {"id": "o4", "genre": "scifi", "min_reputation": 0, "locked_until": 9}, {"id": "o5", "genre": "daily", "min_reputation": 118, "locked_until": null}]},
-      "expect": {"seats": 2, "focus_genres": ["scifi", "daily"], "pressures": [500, 200], "min_reputations": [5, 12, 0, 0, 120], "acceptable": 4, "competitors_kept": true, "last_competition_round": 7}
+      "input": {
+        "seed": 42,
+        "week": 7,
+        "reputation": 100,
+        "slots": [
+          {
+            "id": "o1",
+            "genre": "scifi",
+            "min_reputation": 0,
+            "locked_until": null
+          },
+          {
+            "id": "o2",
+            "genre": "daily",
+            "min_reputation": 10,
+            "locked_until": null
+          },
+          {
+            "id": "o3",
+            "genre": "action",
+            "min_reputation": 0,
+            "locked_until": null
+          },
+          {
+            "id": "o4",
+            "genre": "scifi",
+            "min_reputation": 0,
+            "locked_until": 9
+          },
+          {
+            "id": "o5",
+            "genre": "daily",
+            "min_reputation": 118,
+            "locked_until": null
+          }
+        ]
+      },
+      "expect": {
+        "seats": 2,
+        "focus_genres": [
+          "scifi",
+          "daily"
+        ],
+        "pressures": [
+          500,
+          200
+        ],
+        "min_reputations": [
+          5,
+          12,
+          0,
+          0,
+          120
+        ],
+        "acceptable": 4,
+        "competitors_kept": true,
+        "last_competition_round": 7
+      }
     },
     {
       "id": "MC-26",
       "desc": "issue #6 A（R1）DEC-MARKET-001 下限守卫：挤压会把可承接企划压出范围时跳过，已达不到的高门槛企划继续被压",
       "op": "competition",
-      "input": {"seed": 42, "week": 7, "reputation": 100, "slots": [{"id": "f1", "genre": "scifi", "min_reputation": 98, "locked_until": null}, {"id": "f2", "genre": "daily", "min_reputation": 100, "locked_until": null}, {"id": "f3", "genre": "scifi", "min_reputation": 115, "locked_until": null}, {"id": "f4", "genre": "action", "min_reputation": 118, "locked_until": null}]},
-      "expect": {"min_reputations": [98, 100, 120, 118], "acceptable": 2, "last_competition_round": 7}
+      "input": {
+        "seed": 42,
+        "week": 7,
+        "reputation": 100,
+        "slots": [
+          {
+            "id": "f1",
+            "genre": "scifi",
+            "min_reputation": 98,
+            "locked_until": null
+          },
+          {
+            "id": "f2",
+            "genre": "daily",
+            "min_reputation": 100,
+            "locked_until": null
+          },
+          {
+            "id": "f3",
+            "genre": "scifi",
+            "min_reputation": 115,
+            "locked_until": null
+          },
+          {
+            "id": "f4",
+            "genre": "action",
+            "min_reputation": 118,
+            "locked_until": null
+          }
+        ]
+      },
+      "expect": {
+        "min_reputations": [
+          98,
+          100,
+          120,
+          118
+        ],
+        "acceptable": 2,
+        "last_competition_round": 7
+      }
     },
     {
       "id": "MC-27",
       "desc": "issue #6 A（R1）空轮次：坐标 (42,3) 无竞品出场，门槛不动，名册与轮次游标沿用上一轮",
       "op": "competition",
-      "input": {"seed": 42, "week": 3, "reputation": 100, "market": {"competitors": [{"id": "prev"}], "last_competition_round": 2}, "slots": [{"id": "g1", "genre": "scifi", "min_reputation": 0, "locked_until": null}]},
-      "expect": {"seats": 0, "focus_genres": [], "pressures": [], "min_reputations": [0], "acceptable": 1, "competitors_kept": true, "last_competition_round": 2}
+      "input": {
+        "seed": 42,
+        "week": 3,
+        "reputation": 100,
+        "market": {
+          "competitors": [
+            {
+              "id": "prev"
+            }
+          ],
+          "last_competition_round": 2
+        },
+        "slots": [
+          {
+            "id": "g1",
+            "genre": "scifi",
+            "min_reputation": 0,
+            "locked_until": null
+          }
+        ]
+      },
+      "expect": {
+        "seats": 0,
+        "focus_genres": [],
+        "pressures": [],
+        "min_reputations": [
+          0
+        ],
+        "acceptable": 1,
+        "competitors_kept": true,
+        "last_competition_round": 2
+      }
     },
     {
       "id": "MC-28",
       "desc": "#182 DEC-PROD-007：坐标 (2,6,2) 在 24 核心工位下自然命中高规格，四个杠杆同批生效",
       "op": "offer_high_spec",
-      "input": { "seed": 2, "week": 6, "index": 2, "coreStaffSlots": 24 },
-      "expect": {"matrix_cell": "short_small", "blueprint_id": "short_small_high_spec", "is_high_spec": true,
-        "contract_budget": 102500000, "target_quality": 63, "total_work": 12007, "non_outsourceable_work": 8065,
-        "deposit_rate_permille": 60, "deposit_amount": 6150000, "channel_domestic_streaming": 235750000,
-        "capacity_reachable": true}
+      "input": {
+        "seed": 2,
+        "week": 6,
+        "index": 2,
+        "coreStaffSlots": 24
+      },
+      "expect": {
+        "matrix_cell": "short_small",
+        "blueprint_id": "short_small_high_spec",
+        "is_high_spec": true,
+        "contract_budget": 102500000,
+        "target_quality": 58,
+        "total_work": 12007,
+        "non_outsourceable_work": 8065,
+        "deposit_rate_permille": 60,
+        "deposit_amount": 6150000,
+        "channel_domestic_streaming": 235750000,
+        "capacity_reachable": true
+      }
     },
     {
       "id": "MC-29",
       "desc": "#182：同坐标在开局 4 工位产能下排不下去，回落同矩阵格普通方案（格与定金档不变）",
       "op": "offer_high_spec",
-      "input": { "seed": 2, "week": 6, "index": 2, "coreStaffSlots": 4 },
-      "expect": {"matrix_cell": "short_small", "blueprint_id": "short_small", "is_high_spec": false,
-        "contract_budget": 78850000, "target_quality": 58, "total_work": 9200, "non_outsourceable_work": 3959,
-        "deposit_rate_permille": 60, "deposit_amount": 4731000, "channel_domestic_streaming": 157700000,
-        "capacity_reachable": true}
+      "input": {
+        "seed": 2,
+        "week": 6,
+        "index": 2,
+        "coreStaffSlots": 4
+      },
+      "expect": {
+        "matrix_cell": "short_small",
+        "blueprint_id": "short_small",
+        "is_high_spec": false,
+        "contract_budget": 78850000,
+        "target_quality": 53,
+        "total_work": 9200,
+        "non_outsourceable_work": 3959,
+        "deposit_rate_permille": 60,
+        "deposit_amount": 4731000,
+        "channel_domestic_streaming": 157700000,
+        "capacity_reachable": true
+      }
     },
     {
       "id": "MC-30",
       "desc": "#182：TV-中 高规格（坐标 (1,4,2)@24），10% 定金档沿用同格普通基准",
       "op": "offer_high_spec",
-      "input": { "seed": 1, "week": 4, "index": 2, "coreStaffSlots": 24 },
-      "expect": {"matrix_cell": "tv_medium", "blueprint_id": "tv_medium_high_spec", "is_high_spec": true,
-        "contract_budget": 241800000, "target_quality": 73, "total_work": 35704, "non_outsourceable_work": 22556,
-        "deposit_rate_permille": 100, "deposit_amount": 24180000, "channel_domestic_streaming": 556140000,
-        "capacity_reachable": true}
+      "input": {
+        "seed": 1,
+        "week": 4,
+        "index": 2,
+        "coreStaffSlots": 24
+      },
+      "expect": {
+        "matrix_cell": "tv_medium",
+        "blueprint_id": "tv_medium_high_spec",
+        "is_high_spec": true,
+        "contract_budget": 241800000,
+        "target_quality": 67,
+        "total_work": 35704,
+        "non_outsourceable_work": 22556,
+        "deposit_rate_permille": 100,
+        "deposit_amount": 24180000,
+        "channel_domestic_streaming": 556140000,
+        "capacity_reachable": true
+      }
     },
     {
       "id": "MC-31",
       "desc": "#182：短篇-中 高规格（坐标 (2,2,2)@24），不可外包量约为普通方案两倍",
       "op": "offer_high_spec",
-      "input": { "seed": 2, "week": 2, "index": 2, "coreStaffSlots": 24 },
-      "expect": {"matrix_cell": "short_medium", "blueprint_id": "short_medium_high_spec", "is_high_spec": true,
-        "contract_budget": 171450000, "target_quality": 67, "total_work": 16875, "non_outsourceable_work": 11176,
-        "deposit_rate_permille": 60, "deposit_amount": 10287000, "channel_domestic_streaming": 394335000,
-        "capacity_reachable": true}
+      "input": {
+        "seed": 2,
+        "week": 2,
+        "index": 2,
+        "coreStaffSlots": 24
+      },
+      "expect": {
+        "matrix_cell": "short_medium",
+        "blueprint_id": "short_medium_high_spec",
+        "is_high_spec": true,
+        "contract_budget": 171450000,
+        "target_quality": 62,
+        "total_work": 16875,
+        "non_outsourceable_work": 11176,
+        "deposit_rate_permille": 60,
+        "deposit_amount": 10287000,
+        "channel_domestic_streaming": 394335000,
+        "capacity_reachable": true
+      }
     },
     {
       "id": "MC-32",
       "desc": "#182：OVA-小 无微扰高规格基准值（制作费 28,000,000→36,400,000、Q_min 55→60、渠道 ×1.15、定金档 50‰ 不变）",
       "op": "offer_high_spec",
-      "input": { "cell": "ova_small", "seed": 42, "week": 0, "index": 0, "coreStaffSlots": 24, "productionSpec": "high_spec" },
-      "expect": {"matrix_cell": "ova_small", "blueprint_id": "ova_small_high_spec", "is_high_spec": true,
-        "contract_budget": 36400000, "target_quality": 60, "total_work": 3390, "non_outsourceable_work": 2391,
-        "deposit_rate_permille": 50, "deposit_amount": 1820000, "channel_domestic_streaming": 83720000,
-        "capacity_reachable": true}
+      "input": {
+        "cell": "ova_small",
+        "seed": 42,
+        "week": 0,
+        "index": 0,
+        "coreStaffSlots": 24,
+        "productionSpec": "high_spec"
+      },
+      "expect": {
+        "matrix_cell": "ova_small",
+        "blueprint_id": "ova_small_high_spec",
+        "is_high_spec": true,
+        "contract_budget": 36400000,
+        "target_quality": 55,
+        "total_work": 3390,
+        "non_outsourceable_work": 2391,
+        "deposit_rate_permille": 50,
+        "deposit_amount": 1820000,
+        "channel_domestic_streaming": 83720000,
+        "capacity_reachable": true
+      }
     },
     {
       "id": "MC-33",
       "desc": "#182：同格同坐标的普通基准对照，证明高规格只在企划侧调杠杆、不改矩阵行",
       "op": "offer_high_spec",
-      "input": { "cell": "ova_small", "seed": 42, "week": 0, "index": 0, "coreStaffSlots": 24 },
-      "expect": {"matrix_cell": "ova_small", "blueprint_id": "ova_small", "is_high_spec": false,
-        "contract_budget": 28000000, "target_quality": 55, "total_work": 2700, "non_outsourceable_work": 1239,
-        "deposit_rate_permille": 50, "deposit_amount": 1400000, "channel_domestic_streaming": 56000000,
-        "capacity_reachable": true}
+      "input": {
+        "cell": "ova_small",
+        "seed": 42,
+        "week": 0,
+        "index": 0,
+        "coreStaffSlots": 24
+      },
+      "expect": {
+        "matrix_cell": "ova_small",
+        "blueprint_id": "ova_small",
+        "is_high_spec": false,
+        "contract_budget": 28000000,
+        "target_quality": 50,
+        "total_work": 2700,
+        "non_outsourceable_work": 1239,
+        "deposit_rate_permille": 50,
+        "deposit_amount": 1400000,
+        "channel_domestic_streaming": 56000000,
+        "capacity_reachable": true
+      }
     },
     {
       "id": "MC-34",
       "desc": "#182：强制高规格但开局产能排不下去时，绝不产出高规格蓝图（DEC-MARKET-003 优先于候选偏好）",
       "op": "offer_high_spec",
-      "input": { "cell": "tv_small", "seed": 42, "week": 0, "index": 0, "coreStaffSlots": 4, "productionSpec": "high_spec" },
-      "expect": {"matrix_cell": "ova_small", "blueprint_id": "ova_small", "is_high_spec": false,
-        "contract_budget": 28000000, "target_quality": 55, "total_work": 2511, "non_outsourceable_work": 1152,
-        "deposit_rate_permille": 50, "deposit_amount": 1400000, "channel_domestic_streaming": 56000000,
-        "capacity_reachable": true}
+      "input": {
+        "cell": "tv_small",
+        "seed": 42,
+        "week": 0,
+        "index": 0,
+        "coreStaffSlots": 4,
+        "productionSpec": "high_spec"
+      },
+      "expect": {
+        "matrix_cell": "ova_small",
+        "blueprint_id": "ova_small",
+        "is_high_spec": false,
+        "contract_budget": 28000000,
+        "target_quality": 50,
+        "total_work": 2511,
+        "non_outsourceable_work": 1152,
+        "deposit_rate_permille": 50,
+        "deposit_amount": 1400000,
+        "channel_domestic_streaming": 56000000,
+        "capacity_reachable": true
+      }
     },
     {
       "id": "MC-35",
       "desc": "#182：出现率以 15% 参数为上限且随编制增长（week 7、seeds 1–40×4 槽），候选池蓝图不泄漏其它蓝图",
       "op": "high_spec_rate",
-      "input": { "week": 7, "seeds": 40, "grownCoreSlots": 24 },
-      "expect": {"opening_high_spec": 0, "grown_high_spec": 24, "grown_total": 160,
-        "grown_rate_permille": 150, "off_roster": 0}
+      "input": {
+        "week": 7,
+        "seeds": 40,
+        "grownCoreSlots": 24
+      },
+      "expect": {
+        "opening_high_spec": 0,
+        "grown_high_spec": 24,
+        "grown_total": 160,
+        "grown_rate_permille": 150,
+        "off_roster": 0
+      }
     }
   ]
 }

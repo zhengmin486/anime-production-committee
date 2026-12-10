@@ -118,7 +118,7 @@ test('DEC-PROD-007：高规格企划使用高规格蓝图、预算/Q_min/渠道�
   })
   assert.equal(high.blueprint_id, 'ova_small_high_spec')
   assert.equal(high.contract_budget, 36400000)
-  assert.equal(high.target_quality, 60)
+  assert.equal(high.target_quality, 55)   // 矩阵 Q_min 50（DEC-REP-003 下调）+ 高规格 5
   assert.equal(high.total_work, blueprintMetrics('ova_small_high_spec').total_work)
   assert.equal(high.non_outsourceable_work, blueprintMetrics('ova_small_high_spec').non_outsourceable_work)
   assert.equal(high.channel_potentials.domestic_streaming,

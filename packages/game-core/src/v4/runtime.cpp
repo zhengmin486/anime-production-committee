@@ -887,7 +887,10 @@ constexpr int kScoutCount = 1;                     // [PLACEHOLDER]
 constexpr int kScoutWindowWeeks = 2;               // [PLACEHOLDER] 讨论范围 1–2 周
 constexpr int kPoolCap = 6;                        // [PLACEHOLDER] 常规池上限
 constexpr int kRotateCount = 2;                     // [PLACEHOLDER] 每周部分轮换数
-constexpr int kReappearCooldownWeeks = 2;          // [PLACEHOLDER] 被换下后回自由池的冷却周数
+// [M7_TEMP] 2 周时被换下的候选人两周后即以同一身份回到展示槽，人才市场退化成一个约 10 人的
+// 封闭循环（实测 160 周内全服只出现 10 个不同候选、最高能力 73），公司名册无法升级，
+// 「声望→人才→质量→声望」整条成长链在人才这一环断开。改 12 周后同一周期出现 62 个候选、最高 87。
+constexpr int kReappearCooldownWeeks = 12;         // [M7_TEMP] 被换下后回自由池的冷却周数
 constexpr std::size_t kFreePoolCap = 8;            // [PLACEHOLDER] 自由池写回上限，超出丢最旧的
 constexpr int kSsrRate = 30;                       // [PLACEHOLDER] 千分比
 constexpr int kSrRate = 150;                       // [PLACEHOLDER] 千分比
@@ -1053,7 +1056,14 @@ std::vector<PoolCandidate> rotate_pool(const std::vector<PoolCandidate>& pool,
     }
     if (kept.size() > static_cast<std::size_t>(kPoolCap)) kept.resize(static_cast<std::size_t>(kPoolCap));
     if (free_pool.size() > kFreePoolCap) {
-        free_pool.erase(free_pool.begin(), free_pool.end() - static_cast<std::ptrdiff_t>(kFreePoolCap));
+        // 原先丢最旧的 = 丢最先要回槽的那批，冷却期一拉长（2→12 周）就会被自己在满池时挤掉，
+        // DEC-STAFF-009 "同一身份重返"实际永不发生。改为保留最接近解冻的候选，远的（新进冷却）才丢。
+        std::stable_sort(free_pool.begin(), free_pool.end(), [](const PoolCandidate& lhs, const PoolCandidate& rhs) {
+            const int left = lhs.expires_week.value_or(std::numeric_limits<int>::max());
+            const int right = rhs.expires_week.value_or(std::numeric_limits<int>::max());
+            return left < right;
+        });
+        free_pool.resize(kFreePoolCap);
     }
     kept.insert(kept.end(), scouts.begin(), scouts.end());
     return kept;
@@ -1312,6 +1322,9 @@ bool is_heat_dimension(const std::string& name) {
     return false;
 }
 
+// [M7_TEMP] Q_min 整体下调约一成（55/60/68→50/55/62 等）：可达质量 ≈ 七维覆盖均值 − 10，
+// 而验收线原本就压在这个区间上沿，实测各规模「实际质量 − Q_min」为 −2 到 −6 分，
+// 等于中前期只有最小的两种活能达标、其余全部"未达标"（声望 0 收益 + 5–10 点处罚）。
 // DEC-PROD-006 4×3 矩阵（随机企划候选行）。集数/工期/制作费/Q_min/定金档为矩阵锚点，
 // 工作量口径不在此重复，统一由已注册蓝图推导（blueprint_work_metrics）。
 // [M7_TEMP] 候选行等概率抽取；TV-大与剧场版尚无蓝图，故不进入候选池。
@@ -1329,14 +1342,14 @@ struct ScaleSpec {
 };
 
 constexpr ScaleSpec kScaleSpecs[] = {
-    {"ova_small", "ova", "small", 1, 14, 28000000, 55, 50, "ova_small", "ova_small_high_spec"},
-    {"ova_medium", "ova", "medium", 2, 22, 55000000, 60, 50, "ova_medium", "ova_medium_high_spec"},
-    {"ova_large", "ova", "large", 3, 30, 84000000, 68, 50, "ova_large", "ova_large_high_spec"},
-    {"short_small", "short", "small", 4, 46, 83000000, 58, 60, "short_small", "short_small_high_spec"},
-    {"short_medium", "short", "medium", 6, 50, 121000000, 62, 60, "short_medium", "short_medium_high_spec"},
-    {"short_large", "short", "large", 8, 52, 163000000, 65, 70, "short_large", "short_large_high_spec"},
-    {"tv_small", "tv", "small", 10, 52, 170000000, 65, 55, "tv_standard", "tv_high_spec"},
-    {"tv_medium", "tv", "medium", 12, 52, 200000000, 68, 100, "tv_medium", "tv_medium_high_spec"},
+    {"ova_small", "ova", "small", 1, 14, 28000000, 50, 50, "ova_small", "ova_small_high_spec"},
+    {"ova_medium", "ova", "medium", 2, 22, 55000000, 55, 50, "ova_medium", "ova_medium_high_spec"},
+    {"ova_large", "ova", "large", 3, 30, 84000000, 62, 50, "ova_large", "ova_large_high_spec"},
+    {"short_small", "short", "small", 4, 46, 83000000, 53, 60, "short_small", "short_small_high_spec"},
+    {"short_medium", "short", "medium", 6, 50, 121000000, 57, 60, "short_medium", "short_medium_high_spec"},
+    {"short_large", "short", "large", 8, 52, 163000000, 60, 70, "short_large", "short_large_high_spec"},
+    {"tv_small", "tv", "small", 10, 52, 170000000, 60, 55, "tv_standard", "tv_high_spec"},
+    {"tv_medium", "tv", "medium", 12, 52, 200000000, 62, 100, "tv_medium", "tv_medium_high_spec"},
 };
 constexpr int kScaleSpecCount = static_cast<int>(sizeof(kScaleSpecs) / sizeof(kScaleSpecs[0]));
 
@@ -2454,7 +2467,14 @@ bool archive_work_record(const Json& record, const std::string& company_id, std:
             || !archive_text(episode.at("id")) || !cov_ok || !cap_ok
             || !episode_ids.insert(episode.at("id").get<std::string>()).second
             || !archive_quality(episode.at("quality"), path + ".episodes[].quality", error)) {
-            error("INV-22 archive.works[].episodes[] 非法或重复: " + id);
+            error("INV-22 archive.works[].episodes[] 非法或重复: " + id +
+                  " (object=" + std::to_string(static_cast<int>(episode.is_object())) +
+                  ",keys=" + std::to_string(static_cast<int>(episode_keys)) +
+                  ",id=" + std::to_string(static_cast<int>(episode.contains("id"))) +
+                  ",q=" + std::to_string(static_cast<int>(episode.contains("quality"))) +
+                  ",cov=" + std::to_string(static_cast<int>(cov_ok)) +
+                  ",cap=" + std::to_string(static_cast<int>(cap_ok)) +
+                  ",ep=" + (episode.is_object() && episode.contains("id") && episode.at("id").is_string() ? episode.at("id").get<std::string>() : std::string("?")) + ")");
             return false;
         }
     }
@@ -4804,8 +4824,31 @@ int negative_reputation_delta(ReputationPenalty penalty, std::int64_t reputation
     return -static_cast<int>(scaled * reputation_stage_permille(penalty, reputation_before) / 1000);
 }
 
+// [M7_TEMP] 质量未达标但仍完成交付的分档声望（占该评级达标基数的千分比）。
+// 现实口径：交了片但被压价、口碑打折，与"根本没交出来/被索赔"是两种后果，前者不该清零；
+// 中等质量的片子一部一部交出来，行业里也确实能慢慢累积信用（对应"安稳随缘也能玩"）。
+// S/A 给两成半是刻意压低——达标与未达标的落差必须还在，否则 Q_min 失去意义。
+int miss_reputation_permille(const std::string& rating) {
+    static const std::map<std::string, int> kPermille{{"S", 250}, {"A", 250}, {"B", 300}, {"C", 300}, {"D", 0}};
+    const auto found = kPermille.find(rating);
+    return found == kPermille.end() ? 0 : found->second;
+}
+
+// [M7_TEMP] 委员会模式的声望上下限放大系数。
+// 现实依据（docs/research/INDUSTRY_RESEARCH.md §3.1）：委员会是"共同出资分散高风险"，
+// 制作公司除了拿制作费，还可能吃到成功报酬与窗口分成；反之项目砸了，投资与口碑一起赔。
+// 所以同一部片，委员会模式下好评更值钱、差评和事故更伤——上限与下限都比承制拉开。
+constexpr int kCommitteeReputationPermille = 1400;
+
 int positive_reputation_delta(const std::string& rating, const std::string& scale, int fulfillment_permille) {
     const std::int64_t scaled = static_cast<std::int64_t>(positive_reputation_base(rating)) * scale_permille(scale) / 1000;
+    return static_cast<int>(scaled * fulfillment_permille / 1000);
+}
+
+int miss_reputation_delta(const std::string& rating, const std::string& scale, int fulfillment_permille) {
+    const std::int64_t base = static_cast<std::int64_t>(positive_reputation_base(rating)) *
+                              miss_reputation_permille(rating) / 1000;
+    const std::int64_t scaled = base * scale_permille(scale) / 1000;
     return static_cast<int>(scaled * fulfillment_permille / 1000);
 }
 
@@ -5448,19 +5491,26 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
             reputation_reason = "作品交付 " + rating + "（严重延期交付）";
             break;
         case Fulfillment::SlightDelay:
-            reputation_delta = quality_miss ? 0 : positive_reputation_delta(rating, scale, 700);
-            reputation_reason = "作品交付 " + rating + "（轻微延期）";
+            reputation_delta = quality_miss ? miss_reputation_delta(rating, scale, 700)
+                                            : positive_reputation_delta(rating, scale, 700);
+            reputation_reason = "作品交付 " + rating +
+                (quality_miss ? "（轻微延期，未达 Q_min 按部分计入）" : "（轻微延期）");
             break;
         case Fulfillment::Normal:
-            reputation_delta = quality_miss ? 0 : positive_reputation_delta(rating, scale, 1000);
-            reputation_reason = "作品交付 " + rating;
+            reputation_delta = quality_miss ? miss_reputation_delta(rating, scale, 1000)
+                                            : positive_reputation_delta(rating, scale, 1000);
+            reputation_reason = "作品交付 " + rating + (quality_miss ? "（未达 Q_min 按部分计入）" : "");
             break;
     }
+    // 委员会模式放大上下限：同一部片，好评更值钱、事故更伤（承制不变）。
+    if (!contract) reputation_delta = reputation_delta * kCommitteeReputationPermille / 1000;
     change_reputation(state, reputation_delta, reputation_reason, week);
     if (quality_miss) {
         // DEC-QUALITY-001：未达 Q_min 另扣 5–10 点，具体值由企划/事件预设提供，缺省 5。
-        const int preset_penalty = offer.value("q_min_reputation_penalty", 5);
-        change_reputation(state, -std::clamp(preset_penalty, 5, 10),
+        int preset_penalty = offer.value("q_min_reputation_penalty", 5);
+        preset_penalty = std::clamp(preset_penalty, 5, 10);
+        if (!contract) preset_penalty = preset_penalty * kCommitteeReputationPermille / 1000;
+        change_reputation(state, -preset_penalty,
                           "质量未达 Q_min（" + std::to_string(score) + "/" + std::to_string(q_min) + "）", week);
     }
 
@@ -5516,7 +5566,10 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
             }
         }
         if (elig > 0 && ext > 0) {
-            const int coverage_permille = static_cast<int>(ext * 1000 / elig);
+            // ext 可能大于 elig：供应商返工/重交会让 external_points 累计超过该集外包项的总点数，
+            // 于是比率会算出 >1000，归档校验（INV-22 要求 0..1000）直接判定记录非法。
+            // 覆盖率在这里只是"该集外包占比"的展示/封顶标注，夹到 1000 即可（超 100% 等于全外包）。
+            const int coverage_permille = static_cast<int>(std::clamp<std::int64_t>(ext * 1000 / elig, 0, 1000));
             record["external_coverage_permille"] = coverage_permille;
             if (coverage_permille >= kPackageCoverageThresholdPermille) record["grade_cap"] = std::string("B");
         }

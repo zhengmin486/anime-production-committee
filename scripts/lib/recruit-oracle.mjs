@@ -60,7 +60,7 @@ export const DEFAULT_PARAMS = Object.freeze({
   scout_count: 1,              // [PLACEHOLDER] 每次 scout 生成候选数
   scout_window_weeks: 2,       // [PLACEHOLDER] 讨论范围 1–2 周
   pool_cap: 6,                 // [PLACEHOLDER] 常规池上限（scout 候选另计）
-  reappear_cooldown_weeks: 2,  // [PLACEHOLDER] 被换下后回自由池的冷却周数
+  reappear_cooldown_weeks: 12, // [M7_TEMP] 被换下后回自由池的冷却周数（2→12：原值让人才市场成为约 10 人封闭循环）
   free_pool_cap: 8,            // [PLACEHOLDER] 自由池上限，超出丢最旧
   rotate_count: 2,             // [PLACEHOLDER] 每周部分轮换的常规候选数
   ssr_rate: 30,                // [PLACEHOLDER] 千分比
@@ -318,7 +318,11 @@ export function rotatePool(pool, seed, week, opts = {}) {
     const { staff } = generateCandidate(seed, week, slot, { purpose: PURPOSE.recruit, params })
     added.push({ staff, expires_week: null, origin: 'regular' })
   }
-  if (freePool.length > params.free_pool_cap) freePool.splice(0, freePool.length - params.free_pool_cap)
+  // 保留最接近解冻的候选（与 Runtime 一致：冷却期内不能被满池挤掉）
+  if (freePool.length > params.free_pool_cap) {
+    freePool.sort((lhs, rhs) => (lhs.expires_week ?? Infinity) - (rhs.expires_week ?? Infinity))
+    freePool.length = params.free_pool_cap
+  }
   const regularPool = [...kept, ...added].slice(0, params.pool_cap)
   return {
     pool: [...regularPool, ...scouts],

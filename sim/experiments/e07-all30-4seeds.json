@@ -1,0 +1,49 @@
+{
+  "id": "e07-all30-4seeds",
+  "hypothesis": "30 种策略 × 4 随机种子（260 周）是否都能玩，用来排除单种子运气。",
+  "weeks": 260,
+  "seeds": [
+    20261207,
+    20261223,
+    20261231,
+    20270103
+  ],
+  "policies": [
+    "quality_first/novice",
+    "quality_first/competent",
+    "quality_first/expert",
+    "volume_first/novice",
+    "volume_first/competent",
+    "volume_first/expert",
+    "cash_guard/novice",
+    "cash_guard/competent",
+    "cash_guard/expert",
+    "outsource_heavy/novice",
+    "outsource_heavy/competent",
+    "outsource_heavy/expert",
+    "committee_heavy/novice",
+    "committee_heavy/competent",
+    "committee_heavy/expert",
+    "generalist/novice",
+    "generalist/competent",
+    "generalist/expert",
+    "tv_specialist/novice",
+    "tv_specialist/competent",
+    "tv_specialist/expert",
+    "ova_specialist/novice",
+    "ova_specialist/competent",
+    "ova_specialist/expert",
+    "short_specialist/novice",
+    "short_specialist/competent",
+    "short_specialist/expert",
+    "staff_investor/novice",
+    "staff_investor/competent",
+    "staff_investor/expert"
+  ],
+  "maxRuns": 160,
+  "analysis": {
+    "baseline": "generalist/competent",
+    "alpha": 0.05,
+    "bootstrap": 2000
+  }
+}

@@ -4781,7 +4781,7 @@ TEST(V4StaffProposal, AdoptModifyRejectShareTheCustomDraftEconomy) {
 
 // #182 高规格企划变体（DEC-PROD-007）：原生侧必须与 JS oracle / 真实 WASM 给出同一批字段值。
 // 同坐标普通基准（scripts/lib/market-oracle.mjs, seed=42 week=1 index=1, 24 核心工位）：
-// ova_small 制作费 29,120,000 / Q_min 55 / 总量 2,727 / 内制 1,191 / 渠道流媒体 58,240,000。
+// ova_small 制作费 29,120,000 / Q_min 50（DEC-REP-003 后）/ 总量 2,727 / 内制 1,191 / 渠道流媒体 58,240,000。
 TEST(V4HighSpec, MarketTopUpAppliesTheFourLeversWithoutNewFields) {
     auto state = v4_call(apc::v4::initialize, Json{{"seed", 42}}).at("state");
     state.at("company")["facility_expansion_level"] = 5;
@@ -4802,7 +4802,8 @@ TEST(V4HighSpec, MarketTopUpAppliesTheFourLeversWithoutNewFields) {
     EXPECT_EQ(offer.at("scale").get<std::string>(), std::string("ova"));
     EXPECT_EQ(offer.at("episode_count").get<int>(), 1);
     EXPECT_EQ(offer.at("contract_budget").get<std::int64_t>(), 37850000);
-    EXPECT_EQ(offer.at("target_quality").get<int>(), 60);
+    // DEC-REP-003 同批把矩阵 Q_min 整体下调约一成：ova_small 55→50，高规格 +5 ⇒ 55。
+    EXPECT_EQ(offer.at("target_quality").get<int>(), 55);
     EXPECT_EQ(offer.at("total_work").get<std::int64_t>(), 3423);
     // DEC-MARKET-003：不可外包点数另有 ±5% 坐标微扰（#59），基准 2299 只作为上/下界中心。
     const std::int64_t non_out = offer.at("non_outsourceable_work").get<std::int64_t>();

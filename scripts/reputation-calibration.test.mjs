@@ -4,7 +4,7 @@ import {
   REPUTATION_TIER_BOUNDARIES, SCALE_PERMILLE, POSITIVE_BASE, NEGATIVE_BASE,
   FULFILLMENT_PERMILLE, STAGE_PERMILLE, MODERATE_PENALTY_PERMILLE, SLIGHT_DELAY_MAX_WEEKS,
   reputationTier, reputationStagePermille, positiveReputationDelta, negativeReputationDelta,
-  classifyFulfillment, settleReputation
+  classifyFulfillment, settleReputation, missReputationDelta
 } from './lib/reputation-oracle.mjs'
 
 // 议题 #60：DEC-REP-001 / DEC-REP-002 的参考实现与真实 v4 WASM 逐位对照。
@@ -196,10 +196,12 @@ test('#60 结算合并、质量未达线与归零', () => {
   assert.equal(forced.delta, negativeReputationDelta({ penalty: 'heavy', scale: 'ova', reputationBefore: 100 }))
   assert.ok(forced.delta < 0)
 
-  // 质量未达 Q_min：正向归零，Q_min 扣分由调用方另记（Runtime 里是第二条日志）。
+  // DEC-REP-003：质量未达 Q_min 不再归零，按 MISS_PERMILLE 计入部分正向；Q_min 扣分仍由调用方另记。
   const miss = settleReputation({ rating: 'S', scale: 'movie', reputationBefore: 100, qualityMiss: true })
-  assert.equal(miss.delta, 0)
-  assert.equal(miss.reputationAfter, 100)
+  assert.equal(miss.delta, missReputationDelta({ rating: 'S', scale: 'movie' }))
+  assert.equal(miss.delta, 10400)
+  assert.ok(miss.delta < positiveReputationDelta({ rating: 'S', scale: 'movie' }), '未达标必须明显低于达标')
+  assert.equal(miss.reputationAfter, 100 + 10400)
 
   const aborted = settleReputation({ rating: 'S', scale: 'tv', reputationBefore: 100, aborted: true })
   assert.equal(aborted.fulfillment, 'aborted')
@@ -291,13 +293,13 @@ test('#60 Runtime 真实周推进：原始截止日后第 1–2 周交付为轻�
     const log = delivered.state.company.reputation_log.find((entry) => /作品交付/.test(entry.reason))
     assert.match(log.reason, /轻微延期/)
     const expected = settleReputation({
-      rating: delivered.report.rating, scale: 'tv', reputationBefore: 100,
+      rating: delivered.report.rating, scale: 'tv', reputationBefore: 100, committee: true,
       deliveryWeek: originalDeadline + delayWeeks, deadlineWeek: originalDeadline + 4,
       extension: { used: true, weeks: 4 }
     })
     assert.equal(log.delta, expected.delta)
     assert.equal(log.delta, positiveReputationDelta({
-      rating: delivered.report.rating, scale: 'tv', fulfillment: 'slight_delay'
+      rating: delivered.report.rating, scale: 'tv', fulfillment: 'slight_delay', committee: true
     }))
   }
 })
@@ -309,13 +311,14 @@ test('#60 Runtime 真实周推进：第 3 周完成交付为严重延期达标',
   const log = delivered.state.company.reputation_log.find((entry) => /作品交付/.test(entry.reason))
   assert.match(log.reason, /严重延期交付/)
   const expected = settleReputation({
-    rating: delivered.report.rating, scale: 'tv', reputationBefore: 100,
+    rating: delivered.report.rating, scale: 'tv', reputationBefore: 100, committee: true,
     deliveryWeek: originalDeadline + 3, deadlineWeek: originalDeadline + 4,
     extension: { used: true, weeks: 4 }
   })
   assert.equal(expected.fulfillment, 'severe_delay_met')
   assert.equal(log.delta, expected.delta)
-  assert.equal(log.delta, negativeReputationDelta({ penalty: 'moderate', scale: 'tv', reputationBefore: 100 }))
+  assert.equal(log.delta, negativeReputationDelta({ penalty: 'moderate', scale: 'tv', reputationBefore: 100,
+    committee: true }))
 })
 
 test('#60 Runtime 延期窗口第 4 周自动结算：达标作品为严重延期，未达标作品为强制交付', () => {
@@ -325,7 +328,8 @@ test('#60 Runtime 延期窗口第 4 周自动结算：达标作品为严重延�
   assert.equal(completed.report.settlements[0].forced, false)
   const severeLog = completed.state.company.reputation_log.find((entry) => /严重延期交付/.test(entry.reason))
   assert.ok(severeLog)
-  assert.equal(severeLog.delta, negativeReputationDelta({ penalty: 'moderate', scale: 'tv', reputationBefore: 100 }))
+  assert.equal(severeLog.delta, negativeReputationDelta({ penalty: 'moderate', scale: 'tv', reputationBefore: 100,
+    committee: true }))
 
   let incomplete = committeeWorkWithExtension({ complete: false })
   const gates = gatesOf(incomplete.state, 'work_01')
@@ -335,7 +339,8 @@ test('#60 Runtime 延期窗口第 4 周自动结算：达标作品为严重延�
   assert.equal(forced.report.settlements[0].forced, true)
   const forcedLog = forced.state.company.reputation_log.find((entry) => /强制交付/.test(entry.reason))
   assert.ok(forcedLog)
-  assert.equal(forcedLog.delta, negativeReputationDelta({ penalty: 'heavy', scale: 'tv', reputationBefore: 100 }))
+  assert.equal(forcedLog.delta, negativeReputationDelta({ penalty: 'heavy', scale: 'tv', reputationBefore: 100,
+    committee: true }))
   assert.ok(severeLog.delta > forcedLog.delta, '严重延期达标必须优于到期强制交付')
 })
 
@@ -371,7 +376,7 @@ test('#60 Runtime 项目中止：顶格负向并按 0 截断', () => {
   assert.equal(result.state.company.reputation, 0)
 })
 
-test('#60 Runtime 质量未达 Q_min：正向收益被抑制，只留扣分', () => {
+test('#60 Runtime 质量未达 Q_min：按档计入部分正向，另记一条 Q_min 扣分', () => {
   let state = ok('initialize', { seed: 7 }).state
   state = startWork({ state, offer_id: 'offer_01', mode: 'contract' }).state
   state = assign(state, 'staff_dir')
@@ -379,14 +384,17 @@ test('#60 Runtime 质量未达 Q_min：正向收益被抑制，只留扣分', ()
   state.works[0].offer.target_quality = 100
   const delivered = ok('deliver_work', { state, work_id: 'work_01' })
   assert.equal(delivered.report.rating, 'B')
-  assert.equal(delivered.state.company.reputation_log.some((entry) => /^作品交付/.test(entry.reason)), false,
-    '质量未达线时不应再记正向交付')
+  // DEC-REP-003：交片本身有部分信用，理由里必须写明"未达 Q_min 按部分计入"，玩家才看得出差别。
+  const deliveryLog = delivered.state.company.reputation_log.find((entry) => /^作品交付/.test(entry.reason))
+  assert.ok(deliveryLog, '未达标也要记一条交付声望，只是按档打折')
+  assert.match(deliveryLog.reason, /未达 Q_min 按部分计入/)
+  assert.equal(deliveryLog.delta, missReputationDelta({ rating: 'B', scale: 'tv' }))
   const qMinLog = delivered.state.company.reputation_log.find((entry) => /质量未达 Q_min/.test(entry.reason))
   assert.ok(qMinLog)
   assert.ok(qMinLog.delta <= -5 && qMinLog.delta >= -10)
-  assert.equal(delivered.state.company.reputation, 100 + qMinLog.delta)
-  // settleReputation 只负责抑制正向；Q_min 的 5–10 点由 Runtime 另记，不在参考结算里重复计算。
+  assert.equal(delivered.state.company.reputation, 100 + deliveryLog.delta + qMinLog.delta)
+  // 参考结算与 Runtime 同口径：未达标不是 0，而是 MISS_PERMILLE 折后的正向；Q_min 的 5–10 点另记。
   assert.equal(settleReputation({
     rating: delivered.report.rating, scale: 'tv', reputationBefore: 100, qualityMiss: true
-  }).delta, 0)
+  }).delta, missReputationDelta({ rating: delivered.report.rating, scale: 'tv' }))
 })

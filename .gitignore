@@ -166,3 +166,12 @@ apps/web/public/wasm/*
 
 # Local agent workspace
 .workbuddy/
+
+# SEP 自检临时目录
+.tmp*/
+
+# SEP 模拟平台：运行产物与自检临时目录（可随时重跑，不入库）
+sim/experiments/*/runs/
+sim/.doctor/
+sim/experiments/*/status.json
+sim/experiments/*/spec.frozen.json

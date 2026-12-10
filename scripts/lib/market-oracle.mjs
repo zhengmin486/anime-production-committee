@@ -122,22 +122,23 @@ export const DEFAULT_PARAMS = Object.freeze({
   high_spec_chance_percent: 15,       // [M7_TEMP] 高规格候选出现率，待 M7 标定
   tv_small_budget: 170000000,
   tv_small_weeks: 52,
-  tv_small_target_quality: 65,
+  tv_small_target_quality: 60,
 })
 
 // ---- DEC-PROD-006 矩阵行（与 runtime.cpp kScaleSpecs 同序同值）----
 // 集数/工期/制作费/Q_min/定金档取自 DECISION_LOG 矩阵表；工作量口径由已注册蓝图推导，
 // 不在本表重复。TV-大与剧场版蓝图仍 pending，故不进入随机候选池。
 // [M7_TEMP] 候选行等概率抽取，规格权重由 M7 标定。
+// [M7_TEMP] 2026-12-10 DEC-REP-003 同批把 Q_min 整体下调约一成（55/60/68/58/62/65/65/68 → 50/55/62/53/57/60/60/62）。
 export const MATRIX_CELLS = Object.freeze([
-  { cell: 'ova_small', scale: 'ova', size: 'small', episodes: 1, weeks: 14, budget: 28000000, target_quality: 55, deposit_rate_permille: 50, blueprint_id: 'ova_small', high_spec_blueprint_id: 'ova_small_high_spec' },
-  { cell: 'ova_medium', scale: 'ova', size: 'medium', episodes: 2, weeks: 22, budget: 55000000, target_quality: 60, deposit_rate_permille: 50, blueprint_id: 'ova_medium', high_spec_blueprint_id: 'ova_medium_high_spec' },
-  { cell: 'ova_large', scale: 'ova', size: 'large', episodes: 3, weeks: 30, budget: 84000000, target_quality: 68, deposit_rate_permille: 50, blueprint_id: 'ova_large', high_spec_blueprint_id: 'ova_large_high_spec' },
-  { cell: 'short_small', scale: 'short', size: 'small', episodes: 4, weeks: 46, budget: 83000000, target_quality: 58, deposit_rate_permille: 60, blueprint_id: 'short_small', high_spec_blueprint_id: 'short_small_high_spec' },
-  { cell: 'short_medium', scale: 'short', size: 'medium', episodes: 6, weeks: 50, budget: 121000000, target_quality: 62, deposit_rate_permille: 60, blueprint_id: 'short_medium', high_spec_blueprint_id: 'short_medium_high_spec' },
-  { cell: 'short_large', scale: 'short', size: 'large', episodes: 8, weeks: 52, budget: 163000000, target_quality: 65, deposit_rate_permille: 70, blueprint_id: 'short_large', high_spec_blueprint_id: 'short_large_high_spec' },
-  { cell: 'tv_small', scale: 'tv', size: 'small', episodes: 10, weeks: 52, budget: 170000000, target_quality: 65, deposit_rate_permille: 55, blueprint_id: 'tv_standard', high_spec_blueprint_id: 'tv_high_spec' },
-  { cell: 'tv_medium', scale: 'tv', size: 'medium', episodes: 12, weeks: 52, budget: 200000000, target_quality: 68, deposit_rate_permille: 100, blueprint_id: 'tv_medium', high_spec_blueprint_id: 'tv_medium_high_spec' },
+  { cell: 'ova_small', scale: 'ova', size: 'small', episodes: 1, weeks: 14, budget: 28000000, target_quality: 50, deposit_rate_permille: 50, blueprint_id: 'ova_small', high_spec_blueprint_id: 'ova_small_high_spec' },
+  { cell: 'ova_medium', scale: 'ova', size: 'medium', episodes: 2, weeks: 22, budget: 55000000, target_quality: 55, deposit_rate_permille: 50, blueprint_id: 'ova_medium', high_spec_blueprint_id: 'ova_medium_high_spec' },
+  { cell: 'ova_large', scale: 'ova', size: 'large', episodes: 3, weeks: 30, budget: 84000000, target_quality: 62, deposit_rate_permille: 50, blueprint_id: 'ova_large', high_spec_blueprint_id: 'ova_large_high_spec' },
+  { cell: 'short_small', scale: 'short', size: 'small', episodes: 4, weeks: 46, budget: 83000000, target_quality: 53, deposit_rate_permille: 60, blueprint_id: 'short_small', high_spec_blueprint_id: 'short_small_high_spec' },
+  { cell: 'short_medium', scale: 'short', size: 'medium', episodes: 6, weeks: 50, budget: 121000000, target_quality: 57, deposit_rate_permille: 60, blueprint_id: 'short_medium', high_spec_blueprint_id: 'short_medium_high_spec' },
+  { cell: 'short_large', scale: 'short', size: 'large', episodes: 8, weeks: 52, budget: 163000000, target_quality: 60, deposit_rate_permille: 70, blueprint_id: 'short_large', high_spec_blueprint_id: 'short_large_high_spec' },
+  { cell: 'tv_small', scale: 'tv', size: 'small', episodes: 10, weeks: 52, budget: 170000000, target_quality: 60, deposit_rate_permille: 55, blueprint_id: 'tv_standard', high_spec_blueprint_id: 'tv_high_spec' },
+  { cell: 'tv_medium', scale: 'tv', size: 'medium', episodes: 12, weeks: 52, budget: 200000000, target_quality: 62, deposit_rate_permille: 100, blueprint_id: 'tv_medium', high_spec_blueprint_id: 'tv_medium_high_spec' },
 ])
 
 // ---- DEC-MARKET-003 坐标微扰与两项硬校验 ----
