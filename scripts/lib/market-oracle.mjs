@@ -139,6 +139,8 @@ export const MATRIX_CELLS = Object.freeze([
   { cell: 'short_large', scale: 'short', size: 'large', episodes: 8, weeks: 52, budget: 163000000, target_quality: 60, deposit_rate_permille: 70, blueprint_id: 'short_large', high_spec_blueprint_id: 'short_large_high_spec' },
   { cell: 'tv_small', scale: 'tv', size: 'small', episodes: 10, weeks: 52, budget: 170000000, target_quality: 60, deposit_rate_permille: 55, blueprint_id: 'tv_standard', high_spec_blueprint_id: 'tv_high_spec' },
   { cell: 'tv_medium', scale: 'tv', size: 'medium', episodes: 12, weeks: 52, budget: 200000000, target_quality: 62, deposit_rate_permille: 100, blueprint_id: 'tv_medium', high_spec_blueprint_id: 'tv_medium_high_spec' },
+  // TV-大在 DEC-REP-003 下调批次之外注册，沿用 DEC-PROD-006 Q_min=70。
+  { cell: 'tv_large', scale: 'tv', size: 'large', episodes: 16, weeks: 64, budget: 269000000, target_quality: 70, deposit_rate_permille: 120, blueprint_id: 'tv_large', high_spec_blueprint_id: 'tv_large_high_spec' },
 ])
 
 // ---- DEC-MARKET-003 坐标微扰与两项硬校验 ----
