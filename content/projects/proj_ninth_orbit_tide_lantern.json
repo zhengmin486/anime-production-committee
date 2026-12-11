@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "proj_ninth_orbit_tide_lantern",
+  "title": "第九轨道的潮汐灯塔",
+  "source_type": "game",
+  "genre": "scifi",
+  "scale": "movie",
+  "tier": "medium",
+  "blueprint_id": "movie_medium",
+  "episode_count": 1,
+  "contract_budget": 256000000,
+  "duration_weeks": 48,
+  "target_quality": 84,
+  "deposit_rate_permille": 150,
+  "min_reputation": 60,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "一座负责校准行星潮汐的轨道灯塔突然失联，退役导航员与年轻维修师必须在下一次潮汐窗口前修复信标，并查明灯塔为何开始向地面发送一段不存在的星图。",
+  "selling_points": [
+    "以完整单片叙事呈现太空科幻悬疑与搭档关系",
+    "场景、机械设计与声音氛围具有明确的视觉和听觉卖点"
+  ],
+  "production_challenges": [
+    "复杂机械与太空背景需要稳定的美术设定和摄影衔接",
+    "全片节奏、配乐与音效需在统一剪辑版本上完成整合"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 电影中型矩阵候选；工作量、预算与工期仍需 M7 场景校准。",
+  "blueprint_status": "registered",
+  "content_generation": {
+    "kind": "ai_template",
+    "template_id": "pt_movie_medium_b",
+    "template_revision": 1
+  }
+}

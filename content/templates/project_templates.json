@@ -927,12 +927,12 @@
       "tier": "small",
       "variant": "a",
       "label": "MOVIE-small · 常规商业企划线",
-      "blueprint_id": "movie_standard",
+      "blueprint_id": "movie_small",
       "episode_count": 1,
       "baseline": {
-        "public_work": 5500,
-        "episode_non_outsourceable": 0,
-        "episode_total": 4500,
+        "public_work": 1800,
+        "episode_non_outsourceable": 3700,
+        "episode_total": 8200,
         "total_work": 10000,
         "non_outsourceable_total": 5500,
         "duration_weeks": 36,
@@ -969,7 +969,7 @@
         "daily"
       ],
       "difficulty_focus": "稳健交付与成本控制为主，外包比例可适当弹性调整",
-      "blueprint_status": "pending"
+      "blueprint_status": "registered"
     },
     {
       "template_id": "pt_movie_small_b",
@@ -978,12 +978,12 @@
       "tier": "small",
       "variant": "b",
       "label": "MOVIE-small · 特色话题原创/改编线",
-      "blueprint_id": "movie_standard",
+      "blueprint_id": "movie_small",
       "episode_count": 1,
       "baseline": {
-        "public_work": 5500,
-        "episode_non_outsourceable": 0,
-        "episode_total": 4500,
+        "public_work": 1800,
+        "episode_non_outsourceable": 3700,
+        "episode_total": 8200,
         "total_work": 10000,
         "non_outsourceable_total": 5500,
         "duration_weeks": 36,
@@ -1020,7 +1020,7 @@
         "sports"
       ],
       "difficulty_focus": "强调演出辨识度与核心题材卖点，质量要求与商业潜力波动更大",
-      "blueprint_status": "pending"
+      "blueprint_status": "registered"
     },
     {
       "template_id": "pt_movie_medium_a",
@@ -1029,12 +1029,12 @@
       "tier": "medium",
       "variant": "a",
       "label": "MOVIE-medium · 常规商业企划线",
-      "blueprint_id": "movie_standard",
+      "blueprint_id": "movie_medium",
       "episode_count": 1,
       "baseline": {
-        "public_work": 9600,
-        "episode_non_outsourceable": 0,
-        "episode_total": 6400,
+        "public_work": 2400,
+        "episode_non_outsourceable": 7200,
+        "episode_total": 13600,
         "total_work": 16000,
         "non_outsourceable_total": 9600,
         "duration_weeks": 48,
@@ -1071,7 +1071,7 @@
         "daily"
       ],
       "difficulty_focus": "稳健交付与成本控制为主，外包比例可适当弹性调整",
-      "blueprint_status": "pending"
+      "blueprint_status": "registered"
     },
     {
       "template_id": "pt_movie_medium_b",
@@ -1080,12 +1080,12 @@
       "tier": "medium",
       "variant": "b",
       "label": "MOVIE-medium · 特色话题原创/改编线",
-      "blueprint_id": "movie_standard",
+      "blueprint_id": "movie_medium",
       "episode_count": 1,
       "baseline": {
-        "public_work": 9600,
-        "episode_non_outsourceable": 0,
-        "episode_total": 6400,
+        "public_work": 2400,
+        "episode_non_outsourceable": 7200,
+        "episode_total": 13600,
         "total_work": 16000,
         "non_outsourceable_total": 9600,
         "duration_weeks": 48,
@@ -1122,7 +1122,7 @@
         "sports"
       ],
       "difficulty_focus": "强调演出辨识度与核心题材卖点，质量要求与商业潜力波动更大",
-      "blueprint_status": "pending"
+      "blueprint_status": "registered"
     },
     {
       "template_id": "pt_movie_large_a",
@@ -1131,12 +1131,12 @@
       "tier": "large",
       "variant": "a",
       "label": "MOVIE-large · 常规商业企划线",
-      "blueprint_id": "movie_high_spec",
+      "blueprint_id": "movie_large",
       "episode_count": 1,
       "baseline": {
-        "public_work": 15600,
-        "episode_non_outsourceable": 0,
-        "episode_total": 8400,
+        "public_work": 3600,
+        "episode_non_outsourceable": 12000,
+        "episode_total": 20400,
         "total_work": 24000,
         "non_outsourceable_total": 15600,
         "duration_weeks": 64,
@@ -1173,7 +1173,7 @@
         "daily"
       ],
       "difficulty_focus": "稳健交付与成本控制为主，外包比例可适当弹性调整",
-      "blueprint_status": "pending"
+      "blueprint_status": "registered"
     },
     {
       "template_id": "pt_movie_large_b",
@@ -1182,12 +1182,12 @@
       "tier": "large",
       "variant": "b",
       "label": "MOVIE-large · 特色话题原创/改编线",
-      "blueprint_id": "movie_high_spec",
+      "blueprint_id": "movie_large",
       "episode_count": 1,
       "baseline": {
-        "public_work": 15600,
-        "episode_non_outsourceable": 0,
-        "episode_total": 8400,
+        "public_work": 3600,
+        "episode_non_outsourceable": 12000,
+        "episode_total": 20400,
         "total_work": 24000,
         "non_outsourceable_total": 15600,
         "duration_weeks": 64,
@@ -1224,7 +1224,7 @@
         "sports"
       ],
       "difficulty_focus": "强调演出辨识度与核心题材卖点，质量要求与商业潜力波动更大",
-      "blueprint_status": "pending"
+      "blueprint_status": "registered"
     },
     {
       "template_id": "pt_tv_small_a_high_spec",

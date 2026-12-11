@@ -13,7 +13,7 @@ import { draw, hashText, Stream } from './coordinate-random.mjs'
 // 卡片侧只投影「作品设定」，不投影经济数值；投影顺序即目录里的字段顺序。
 export const PROPOSAL_FIELDS = ['id', 'name', 'source_type', 'scale', 'tier', 'genre', 'logline', 'blueprint_id']
 // 与 runtime.cpp create_custom_offer 的 scale 枚举一致（剧场版无已注册蓝图）。
-export const DRAFT_SCALES = ['ova', 'short', 'tv']
+export const DRAFT_SCALES = ['ova', 'short', 'tv', 'movie']
 
 /**
  * 读取可作为员工原创提案的企划卡。
@@ -61,6 +61,7 @@ export const MARKET_PROJECT_CELLS = Object.freeze([
   'ova_small', 'ova_medium', 'ova_large',
   'short_small', 'short_medium', 'short_large',
   'tv_small', 'tv_medium',
+  'movie_small', 'movie_medium', 'movie_large',
 ])
 
 /**

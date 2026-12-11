@@ -6,7 +6,7 @@
   "genre": "daily",
   "scale": "movie",
   "tier": "small",
-  "blueprint_id": "movie_standard",
+  "blueprint_id": "movie_small",
   "episode_count": 1,
   "contract_budget": 135000000,
   "duration_weeks": 36,
@@ -35,6 +35,6 @@
     "overseas": true
   },
   "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵同格既有企划卡，未由 M7 模拟标定。",
-  "blueprint_status": "pending",
+  "blueprint_status": "registered",
   "content_source": "docs/content-submissions/2026-12-04-original-content-expansion.md"
 }
