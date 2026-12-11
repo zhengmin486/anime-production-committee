@@ -146,8 +146,10 @@ A/S 数量恒为 0；按当前评级阶梯与声望基准，登记要求的 T6�
    只约束策略的手动签约，`outsource_contracts` 也只统计手动合同。三开路线的真实外包量与费用**未被本报告覆盖**（见 `M7_SIMULATOR_FULL_AUDIT_2026-12-09.md` §2.1）。
 2. **指标口径问题仍在**：`event_resolutions` 按尝试前 pending 计数；`aborted_projects` 无递增路径；`cash_coverage_weeks_min` 是历史口径（同上 §2.4）。
 3. **没有过程数据**：本轮未保存逐周工作项、人员分配与外包轨迹，无法把质量缺口归因到具体工序、人员或外包（同上 §2.3）。
-4. **未验证 native 与 WASM 逐位一致**：CI 产物下载被网络挡住（302 跳转到 `productionresultssa18.blob.core.windows.net` 不可达）。
-   同源 C++、同 seed 的两次本机运行已验证确定性（终局 hash 与全部指标逐位相同），但跨实现一致性仍待补。
+4. **native 与 WASM 逐位一致已补验（2026-12-11，更正本条旧标注）**：此前误判 CI 产物「不可达」，实为 Python `urllib`
+   跨域重定向时把 `Authorization` 转发到 Azure blob 被 403；改用 `curl -L` 后 30 个 artifact 全部下载成功。
+   在 DEC-REP-003（`a6bbf67`）规则下，CI 的 WASM 与本机原生 30 组**9 项核心指标 + 第 260 周分叉 hash 全部逐位相等（30/30）**。
+   证据：`docs/evidence/ISSUE60_NATIVE_WASM_CROSSCHECK_2026-12-11.md`。
 
 ## 7. CI 侧发现：三组超时（已修）
 
