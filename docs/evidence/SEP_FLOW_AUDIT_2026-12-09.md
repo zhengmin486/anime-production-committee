@@ -42,7 +42,7 @@ superseded_by: []
 | 7 | `buy_tv_service` 电视服务 | 仅委员会；委员会有 TV 伙伴时免费且禁止重复购买 | **未使用** | 当前委员会默认带 `partner_tv`，所以这条多数情况下本来就不需要 |
 | 8 | `create_custom_offer` / `adopt_proposal` / `reject_proposal` / `review_staff_proposal` | 自主原创、外部提案、员工原创提案（adopt/modify/reject，有到期周） | **未使用** | 整条"原创 IP"路线没跑过：既没有自定义企划，也不会积累系列 |
 | 9 | `set_work_plan.target` / `item_locks` | 定向单集/阶段；把指定员工锁到指定工序 | **未使用** | 只用了强度/焦点/外包/加班/打磨/自动流转，微操层完全空着 |
-| 10 | `package_episode` 整集协力 | 需单一供应商覆盖整集全部工种 | 已测，**当前不可用**（6 家供应商没有一家覆盖整集） | 需要确认是设计还是缺口 |
+| 10 | `package_episode` 整集协力 | 多家供应商按工种协作覆盖整集（2026-12-11 澄清） | 已测：单商拒绝、四家协作可完成一集打包 | 已按 DEC-Q10-002 落地；单商路径保留 |
 
 ## 3. 顺序与语义上的两处偏差
 
@@ -94,7 +94,7 @@ superseded_by: []
 | `adopt_proposal` / `reject_proposal` / `review_staff_proposal` | ✅ 已用 | 提案是每周常规决策；原创只作 IP 投资 |
 | `create_custom_offer` | ✅ 可用 | style 取值是 `normal/meme/ai`；受 `kDraftMinReputation=120` 声望门槛约束 |
 | `assign_work_item` | ✅ 可用 | 策略暂未主动使用（微操层），但命令已通、测试覆盖 |
-| `package_episode` | ⚠️ 结构性不可用 | 没有供应商覆盖整集全部工种，运行时返回 `INVALID_INPUT` |
+| `package_episode` | ✅ 多家协作可用 | DEC-Q10-002 后按工种分包给多家供应商；单商覆盖不足仍返回 `INVALID_INPUT` |
 
 ## 8. 补齐过程中新发现的一条耦合
 
