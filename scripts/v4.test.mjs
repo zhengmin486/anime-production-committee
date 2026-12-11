@@ -1456,11 +1456,12 @@ test('电影运行时：单个特殊单集实例化整片，整集打包包含�
     const item = findItem(state, work.id, key)
     item.work_done = item.work_total
   }
-  state.suppliers = [{
-    id: 'supplier_movie_all', name: '电影全工序协力',
-    specialties: ['original_art', 'animation', 'sound'], capacity_per_week: 100,
-    quality: 70, speed: 100, price_per_unit: 40, reliability: 100, unlocked_week: 0,
-  }]
+  const supplier = structuredClone(state.suppliers[0])
+  supplier.id = 'supplier_movie_all'
+  supplier.name = '电影全工序协力'
+  supplier.specialties = ['original_art', 'animation', 'sound']
+  supplier.capacity_per_week = 100
+  state.suppliers = [supplier]
   const packed = ok('package_episode', {
     state, work_id: work.id, episode_id: 'ep01', supplier_id: 'supplier_movie_all',
   })
@@ -1473,9 +1474,15 @@ test('电影运行时：唯一单集的归档质量包含公共准备与整片�
   const started = startMovieFixture(20261213)
   let state = completeWork(started.state, started.work_id, 100)
   const work = state.works.find((entry) => entry.id === started.work_id)
-  for (const item of work.common.items) for (const dim of Object.keys(item.quality)) item.quality[dim] = 100
+  for (const item of work.common.items) {
+    for (const dim of Object.keys(item.quality.dims)) item.quality.dims[dim] = 100
+    item.quality.mean = 100
+  }
   for (const episode of work.episodes) for (const stage of episode.stages) {
-    for (const item of stage.items) for (const dim of Object.keys(item.quality)) item.quality[dim] = 0
+    for (const item of stage.items) {
+      for (const dim of Object.keys(item.quality.dims)) item.quality.dims[dim] = 0
+      item.quality.mean = 0
+    }
   }
   state.events.pending = []
   const delivered = ok('deliver_work', { state, work_id: started.work_id })
