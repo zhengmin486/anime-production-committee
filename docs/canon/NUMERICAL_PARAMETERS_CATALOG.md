@@ -62,7 +62,7 @@ superseded_by: []
 | 单周时间步 | 周结算的推进单位 | **已确认**：每次推进 1 周 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md) |
 | 项目制作周期 | 各规模、题材、目标质量的制作周数 | **待标定** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[蓝图规范](BLUEPRINT_SPEC.md)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
 | 合同期限 | 不同企划的合同死线、交付日期 | **待标定 / 内容实例值** | [DECISION_LOG](../decisions/DECISION_LOG.md)、[M0 契约](M0_CONTRACT_FREEZE.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
-| 不同作品规模的集数 | TV、短篇、OVA、剧场版等集数范围 | **已确认**：TV-小/中/大为 10/12/16 集；短篇小/中/大为 4/6/8 集；OVA 小/中/大为 1/2/3 集；剧场版独立建模、不折算集数 | [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](../blueprints/tv_standard.blueprint.json)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
+| 不同作品规模的集数 | TV、短篇、OVA、剧场版等集数范围 | **已确认**：TV-小/中/大为 10/12/16 集；短篇小/中/大为 4/6/8 集；OVA 小/中/大为 1/2/3 集；剧场版固定 `episode_count=1`，该特殊单集承载整片，不按 TV 集数组织 | [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](../blueprints/tv_standard.blueprint.json)、[#63 工期](https://github.com/zhengmin486/anime-production-committee/issues/63) |
 | 公共制作工作项数量 | 不同蓝图的公共制作项数量和拆分粒度 | **待细化 / 临时样例** | [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](../blueprints/tv_standard.blueprint.json)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md) |
 | 单集工作项数量 | 六阶段下各工作项数量及拆分粒度 | **待细化 / 临时样例** | [蓝图规范](BLUEPRINT_SPEC.md)、[TV 蓝图样例](../blueprints/tv_standard.blueprint.json) |
 | 核心员工编制上限 | 设施扩建等级允许的核心员工人数 | **部分确认**：开局 4 人；首部作品后暂定免费升至 8 人，后续 8→12→16→20→24→30；只统计核心员工、不含临时工。升级费用、维护费与精确触发时点待标定 | [DECISION_LOG](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#63 产能](https://github.com/zhengmin486/anime-production-committee/issues/63) |
@@ -574,8 +574,8 @@ superseded_by: []
 | 参数 | 实现值 | 单位 | 生效位置 |
 |---|---|---|---|
 | `kDraftMinReputation` | 120 | 声望点 | 原创草稿创建、员工原创提案采纳 |
-| 草稿合同预算 `draft_budget(scale)` | ova 600,000 / short 900,000 / tv 1,200,000 / movie 3,000,000（movie 当前无已注册蓝图，实际不可达） | 元 | `runtime.cpp:115-120` |
-| 草稿工期 `draft_weeks(scale)` | ova 12 / short 20 / tv 26 / movie 32（movie 实际不可达） | 周 | `runtime.cpp:121-127` |
+| 草稿合同预算 | OVA/短篇/TV 仍按 `draft_budget(scale)`；电影按所选正式矩阵档位取 140M/256M/444M，默认中型 256M | 元 | `runtime.cpp` `build_custom_draft` |
+| 草稿工期 | OVA/短篇/TV 仍按 `draft_weeks(scale)`；电影按所选正式矩阵档位取 36/48/64 周，默认中型 48 周 | 周 | `runtime.cpp` `build_custom_draft` |
 | 草稿开发费 `development_fee` | 0（未冻结，也未扣费） | 元 | `runtime.cpp:1605/7571` |
 
 **决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[PRODUCT.md](../archive/legacy/PRODUCT.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[#59 市场](https://github.com/zhengmin486/anime-production-committee/issues/59)、[#60 声望](https://github.com/zhengmin486/anime-production-committee/issues/60)、[#64 经济](https://github.com/zhengmin486/anime-production-committee/issues/64)。
@@ -1180,7 +1180,7 @@ W(N)=W_{base}+N\times W_{ep}
 - EpisodeTasks：每集2,100点，共25,200点；单集脚本125、分镜演出275、背景175、作画1,050、摄影合成250、配音剪辑225点。
 - 六阶段比例候选：企划脚本10%、分镜演出14%、美术背景12%、作画42%、摄影特效10%、音响后期12%；蓝图任务树汇总必须与阶段总量一致，不得重复计入公共成果。
 - 续作复用候选：同IP正统续作且核心世界观未大改时，仅复用角色/世界观美术设定1,500点与主音效库中的450点可复用部分；减免80%，合计1,560点。主音效库900点中450点可复用、450点为新作适配；新篇章剧本和新OP/ED不减免。
-- 以上规模、工作量和工期仍为历史候选估算，不是当前规格矩阵；其中 1 集短篇、4 集迷你剧仅保留为旧模型计算样例。当前集数边界以 DECISION_LOG 为准：短篇 4/6/8 集、OVA 1/2/3 集、TV 10/12/16 集，剧场版独立建模。本表不覆盖已确认规则。
+- 以上规模、工作量和工期仍为历史候选估算，不是当前规格矩阵；其中 1 集短篇、4 集迷你剧仅保留为旧模型计算样例。当前生产单元边界以 DECISION_LOG 为准：短篇 4/6/8 个单集、OVA 1/2/3 个单集、TV 10/12/16 个单集；剧场版使用一个特殊单集承载整片。本表不覆盖已确认规则。
 
 ### 25.3 薪酬、项目成本与公司费用（#54、#55、#61、#64）
 
