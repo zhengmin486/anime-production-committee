@@ -27,13 +27,13 @@
       "coordination": 0
     },
     "potential": {
-      "planning": "v",
-      "direction": "o",
-      "original_art": "i",
-      "animation": "c",
-      "photography": "e",
-      "sound": "_",
-      "coordination": "i"
+      "planning": 90,
+      "direction": 100,
+      "original_art": 55,
+      "animation": 67,
+      "photography": 89,
+      "sound": 100,
+      "coordination": 100
     },
     "revealed_potential": {
       "planning": false,
@@ -44,11 +44,11 @@
       "sound": false,
       "coordination": false
     },
-    "talent_type": 84,
+    "talent_type": "genre_specialist",
     "weekly_salary": 49700,
     "signing_fee": 529000,
     "fatigue": 0,
-    "morale": "温柔亲切的声线具有稳定辨识度，擅长长线角色与年龄跨度。",
+    "morale": 84,
     "departure_warning": false,
     "assignment_work_id": null,
     "last_participation": null,
@@ -71,11 +71,22 @@
   "content_proposals": {
     "strengths": "强烈粗粝与极端反差型声音不是主要标签；长期固定形象需要避免表演模式僵化。",
     "weaknesses": "适合母亲、导师、治愈系角色、长篇系列与跨年龄角色。",
-    "talent_note": "84：围绕声线辨识度、角色类型与表演方式设计的候选特性，当前通过 V4 七维能力表达，不新增声线专属规则字段；实际效果待系统规则与经营模拟验证。",
+    "talent_note": "V4 枚举占位（非语义映射；原始提案见 original_talent_proposal）：84：围绕声线辨识度、角色类型与表演方式设计的候选特性，当前通过 V4 七维能力表达，不新增声线专属规则字段；实际效果待系统规则与经营模拟验证。",
     "potential_clues": [
       "完成具有代表性的角色演绎后，可作为声优专长成长线索。",
       "与监督、演出及录音团队建立稳定合作后，可进一步发挥角色表演与声音控制能力。"
-    ]
+    ],
+    "original_talent_proposal": 84,
+    "original_morale_proposal": "温柔亲切的声线具有稳定辨识度，擅长长线角色与年龄跨度。",
+    "original_potential_proposal": {
+      "planning": "v",
+      "direction": "o",
+      "original_art": "i",
+      "animation": "c",
+      "photography": "e",
+      "sound": "_",
+      "coordination": "i"
+    }
   },
   "tuning": {
     "status": "M7_TEMP：著名声优创作者致敬人物；高能力定位体现其代表性声音表演影响力，尚待实际招聘与经营模拟验证。",

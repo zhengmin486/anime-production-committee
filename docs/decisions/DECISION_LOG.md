@@ -1691,3 +1691,12 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 - **边界**：不新增玩家命令、字段、错误码；不改结算顺序与 520 周停止线；不改 M7_TEMP 预登记区间；原登记模式保留回归。
 - **验证**：`node --test scripts/m7-scenarios.test.mjs`（新增全操作契约与执行用例）、`npm run audit:v4`（M0/期望表/场景模块三方一致）；12 周与 52 周实测状态合法、分叉重放一致。
 - **同批策略修复**：三开旧用例原先在干净基线也失败（`max_concurrent_projects=2`），根因有三层：① 策略把空闲监督派去当普通工序，INV-27 不再认它是新项目候选人；② `lastStartWeek` 每周刷新，使"长期无活就放宽可行性"的兜底永不触发；③ 观测层没暴露 `workload_scale_permille`，策略按中档估监督资格，比引擎门槛松。修复后三个固定 seed 均在 52 周内达到同时三开（首次第 33–45 周，持续 7–18 周）；三开用例改走正式的全操作执行路径。
+
+## 34. 声优致敬卡字段修复（2026-12-11 执行记录）
+
+### DEC-CONTENT-002｜内容提案按 V4 schema 修复，原始提案不丢
+
+- **问题**：10 张声优致敬卡在合并时潜力写成 `voice_...` 字符、3 张把描述写进 `morale`、`talent_type` 写成数字或自定义字符串；内容资产校验与人物卡目录生成同时失败，v4 契约测试按"只挡 1 张"断言而报红。
+- **处理**：原始天赋/士气/潜力值保存到 `content_proposals.original_*`，`staff` 字段按 V4 schema 回填。潜力按同批 7 张有效卡的平均增量（planning +12 / direction +4 / original_art +17 / animation +17 / photography +15 / sound +1 / coordination +9）计算并封顶 100；3 张误写 `morale` 的卡用原 `talent_type` 数值 70/84/68 回填。
+- **天赋口径**：`staff.talent_type` 统一用 `genre_specialist` 作 V4 枚举占位，明确不是语义映射；引擎当前只存该字段、不参与结算，自定义提案保留在 `content_proposals.original_talent_proposal`，待天赋枚举裁决后再替换。
+- **验证**：`validate-content-assets` 通过（104 张卡，103 合法 + 1 待裁决）；`build-staff-catalog` 生成 103 张、只挡 `lu_zhaoran`；定向 v4 契约用例通过。

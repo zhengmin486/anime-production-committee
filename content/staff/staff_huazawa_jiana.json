@@ -44,7 +44,7 @@
       "sound": false,
       "coordination": false
     },
-    "talent_type": "voice_expression",
+    "talent_type": "genre_specialist",
     "weekly_salary": 49400,
     "signing_fee": 516000,
     "fatigue": 0,
@@ -72,11 +72,12 @@
     "strengths": "元气角色、喜剧节奏、自然笑声、歌唱与台词切换。",
     "weaknesses": "持续低沉、压迫感强的成熟角色不是主要优势；歌唱与配音档期需要统筹。",
     "team_fit": "适合日常喜剧、青春群像、偶像、歌唱与高亲和力角色。",
-    "talent_note": "voice_expression：围绕声线辨识度、角色类型与表演方式设计的候选特性，当前通过 V4 七维能力表达，不新增声线专属规则字段；实际效果待系统规则与经营模拟验证。",
+    "talent_note": "V4 枚举占位（非语义映射；原始提案见 original_talent_proposal）：voice_expression：围绕声线辨识度、角色类型与表演方式设计的候选特性，当前通过 V4 七维能力表达，不新增声线专属规则字段；实际效果待系统规则与经营模拟验证。",
     "potential_clues": [
       "完成具有代表性的角色演绎后，可作为声优专长成长线索。",
       "与监督、演出及录音团队建立稳定合作后，可进一步发挥角色表演与声音控制能力。"
-    ]
+    ],
+    "original_talent_proposal": "voice_expression"
   },
   "tuning": {
     "status": "M7_TEMP：著名声优创作者致敬人物；高能力定位体现其代表性声音表演影响力，尚待实际招聘与经营模拟验证。",

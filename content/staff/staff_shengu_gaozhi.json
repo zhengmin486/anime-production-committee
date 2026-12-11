@@ -44,7 +44,7 @@
       "sound": false,
       "coordination": false
     },
-    "talent_type": "dialogue_rhythm",
+    "talent_type": "genre_specialist",
     "weekly_salary": 49700,
     "signing_fee": 547000,
     "fatigue": 0,
@@ -72,11 +72,12 @@
     "strengths": "高密度对白、吐槽节奏、信息表达、语气切换与对手戏。",
     "weaknesses": "极端沉默型角色不是最显著优势；快速台词若缺少停顿容易削弱情绪层次。",
     "team_fit": "适合群像、喜剧、旁白、知识密集型对白与节奏鲜明的角色。",
-    "talent_note": "dialogue_rhythm：围绕声线辨识度、角色类型与表演方式设计的候选特性，当前通过 V4 七维能力表达，不新增声线专属规则字段；实际效果待系统规则与经营模拟验证。",
+    "talent_note": "V4 枚举占位（非语义映射；原始提案见 original_talent_proposal）：dialogue_rhythm：围绕声线辨识度、角色类型与表演方式设计的候选特性，当前通过 V4 七维能力表达，不新增声线专属规则字段；实际效果待系统规则与经营模拟验证。",
     "potential_clues": [
       "完成具有代表性的角色演绎后，可作为声优专长成长线索。",
       "与监督、演出及录音团队建立稳定合作后，可进一步发挥角色表演与声音控制能力。"
-    ]
+    ],
+    "original_talent_proposal": "dialogue_rhythm"
   },
   "tuning": {
     "status": "M7_TEMP：著名声优创作者致敬人物；高能力定位体现其代表性声音表演影响力，尚待实际招聘与经营模拟验证。",

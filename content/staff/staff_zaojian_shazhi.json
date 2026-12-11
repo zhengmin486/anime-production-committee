@@ -44,7 +44,7 @@
       "sound": false,
       "coordination": false
     },
-    "talent_type": "voice_control",
+    "talent_type": "genre_specialist",
     "weekly_salary": 49700,
     "signing_fee": 519000,
     "fatigue": 0,
@@ -72,11 +72,12 @@
     "strengths": "清澈声线、细腻情绪、轻声表演、文学性台词与角色反差。",
     "weaknesses": "极端粗粝、强烈失控的声音表演不是主要标签；需要避免所有角色都落入清冷气质。",
     "team_fit": "适合优雅、神秘、温柔、克制或具有双重情绪的女性角色。",
-    "talent_note": "voice_control：围绕声线辨识度、角色类型与表演方式设计的候选特性，当前通过 V4 七维能力表达，不新增声线专属规则字段；实际效果待系统规则与经营模拟验证。",
+    "talent_note": "V4 枚举占位（非语义映射；原始提案见 original_talent_proposal）：voice_control：围绕声线辨识度、角色类型与表演方式设计的候选特性，当前通过 V4 七维能力表达，不新增声线专属规则字段；实际效果待系统规则与经营模拟验证。",
     "potential_clues": [
       "完成具有代表性的角色演绎后，可作为声优专长成长线索。",
       "与监督、演出及录音团队建立稳定合作后，可进一步发挥角色表演与声音控制能力。"
-    ]
+    ],
+    "original_talent_proposal": "voice_control"
   },
   "tuning": {
     "status": "M7_TEMP：著名声优创作者致敬人物；高能力定位体现其代表性声音表演影响力，尚待实际招聘与经营模拟验证。",
