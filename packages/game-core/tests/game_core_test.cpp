@@ -1928,14 +1928,13 @@ Json v4_series_deliveries(int rounds, const char* ip_id, const char* genre) {
             slot["ip_id"] = ip_id;
             slot["genre"] = genre;
             const auto min_reputation = slot.value("min_reputation", std::int64_t{0});
+            if (min_reputation > reputation) continue;
             if (offer_id.empty() || min_reputation < entry_barrier) {
                 offer_id = slot.at("id").get<std::string>();
                 entry_barrier = min_reputation;
             }
         }
-        EXPECT_FALSE(offer_id.empty());
-        // 长局声望门槛只用于稳定选到可接企划，不参与档位断言
-        if (entry_barrier > reputation) state["company"]["reputation"] = entry_barrier;
+        EXPECT_FALSE(offer_id.empty()) << "市场至少应保留一条当前声望可接的非电影系列企划";
         const auto started = v4_call(apc::v4::start_work, Json{{"state", state}, {"offer_id", offer_id}, {"mode", "contract"}});
         EXPECT_FALSE(started.contains("error")) << started.dump();
         const auto work_id = started.at("work_id").get<std::string>();
