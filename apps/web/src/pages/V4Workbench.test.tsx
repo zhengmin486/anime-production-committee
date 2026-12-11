@@ -31,6 +31,9 @@ const offer = {
   id: 'offer_01', name: '星海邮差', source: 'publisher', origin: 'publisher', genre: '科幻', scale: 'tv',
   blueprint_id: 'tv_standard',
   contract_budget: 1200000, duration_weeks: 26, target_quality: 70, episode_count: 12,
+  audience_base: 1000, channel_potentials: {}, channels_baseline: [], min_reputation: 0,
+  required_works: [], workload_scale_permille: 1000, offer_source_type: 'market', deposit_basis: 1200000,
+  locked_until: null, lock_used: false, deposit_paid: 0,
   commercial_potential: 600, allowed_modes: ['contract', 'committee'], expires_week: 6, style: '清爽',
   committee_candidates: ['partner_tv', 'partner_stream'],
 }
