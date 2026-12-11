@@ -7826,11 +7826,16 @@ std::string advance_week(const std::string& input) {
 // 矩阵行与已注册蓝图现算；企划卡只提供作品设定（片名/题材/规模），不作为数值权威。
 Json build_custom_draft(GameState& state, const std::string& name, const std::string& source,
                         const std::string& scale, const std::string& style, const std::string& genre,
-                        const std::string& proposed_by) {
-    const ScaleSpec& spec = *registered_spec_for_scale(scale);
+                        const std::string& proposed_by, const std::string& requested_tier = {}) {
+    const ScaleSpec* selected_spec = requested_tier.empty() ? registered_spec_for_scale(scale)
+                                                            : find_scale_spec(scale, requested_tier);
+    if (selected_spec == nullptr) throw std::invalid_argument("custom draft tier has no registered blueprint");
+    const ScaleSpec& spec = *selected_spec;
     const std::string draft_id = next_id(state, "custom_", static_cast<int>(state.archive.value("works", Json::array()).size()));
-    const std::int64_t budget = draft_budget(scale);
-    const int weeks = draft_weeks(scale);
+    const std::int64_t budget = scale == "movie" ? spec.budget : draft_budget(scale);
+    const int weeks = scale == "movie" ? spec.weeks : draft_weeks(scale);
+    const int target_quality = scale == "movie" ? spec.target_quality : 70;
+    const int deposit_rate = scale == "movie" ? spec.deposit_rate_permille : kDepositRegularPermille;
     const auto potential = [budget](int permille) { return budget * permille / 1000; };
     Json committee_candidates = Json::array();
     std::set<std::string> committee_channels;
@@ -7855,7 +7860,7 @@ Json build_custom_draft(GameState& state, const std::string& name, const std::st
                      {"created_week", state.company.week},
                      {"contract_budget", budget},
                      {"duration_weeks", weeks},
-                     {"target_quality", 70},
+                     {"target_quality", target_quality},
                      {"audience_base", 0},
                      {"commercial_potential", 0},
                      {"blueprint_id", spec.blueprint_id},
@@ -7864,8 +7869,8 @@ Json build_custom_draft(GameState& state, const std::string& name, const std::st
                      {"total_work", blueprint_work_metrics(spec.blueprint_id).total},
                      {"non_outsourceable_work", blueprint_work_metrics(spec.blueprint_id).non_outsourceable},
                      {"deposit_basis", budget},
-                     {"deposit_rate_permille", kDepositRegularPermille},
-                     {"deposit_amount", (budget / 1000) * kDepositRegularPermille + (budget % 1000) * kDepositRegularPermille / 1000},
+                     {"deposit_rate_permille", deposit_rate},
+                     {"deposit_amount", (budget / 1000) * deposit_rate + (budget % 1000) * deposit_rate / 1000},
                      {"expires_week", kMaxWeek},
                      {"locked_until", nullptr},
                      {"lock_used", false},
@@ -8046,9 +8051,10 @@ std::string review_staff_proposal(const std::string& input) {
             return encode(error_body("INVALID_INPUT", "声望不足，无法采纳原创提案"));
         }
         const std::string proposer = proposal.value("proposed_by", std::string{});
+        const std::string proposal_tier = scale == "movie" ? proposal.value("tier", std::string{}) : std::string{};
         state.market["custom_offer"] = build_custom_draft(state, proposal.value("name", std::string{}),
                                                           "original", scale, style,
-                                                          proposal.value("genre", std::string{"original"}), proposer);
+                                                          proposal.value("genre", std::string{"original"}), proposer, proposal_tier);
         state.market["staff_proposal"] = nullptr;
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", "采纳后状态非法: " + errors.front()));
