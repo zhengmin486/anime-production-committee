@@ -228,7 +228,7 @@ export function generateOffer(seed, week, index, opts = {}) {
   const legacyCells = MATRIX_CELLS.filter((cell) => cell.scale !== 'movie')
   const movieCells = MATRIX_CELLS.filter((cell) => cell.scale === 'movie')
   const movieRoll = subBelow(12, 100)
-  const drawn = forced ?? (movieRoll >= 30 && movieRoll < 55
+  const drawn = forced ?? (movieRoll >= 38 && movieRoll < 52
     ? movieCells[subBelow(13, movieCells.length)]
     : legacyCells[subBelow(1, legacyCells.length)])
   const highSpecRequested = opts.productionSpec === 'high_spec' ||
