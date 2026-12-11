@@ -1432,6 +1432,57 @@ test('质量：全片按公共 200‰ / 单集 800‰ 合成，单集内按工�
   assert.equal(oneWeight, 14, '单集内单个 140‰ 工作项满分应贡献 14 分')
 })
 
+function startMovieFixture(seed = 20261212) {
+  let state = funded(ok('initialize', { seed }).state, 600_000_000)
+  const offer = generateOffer(seed, 0, 0, {
+    cell: 'movie_small', applyCapacityFilter: false, workPct: 0, budgetPct: 0,
+    weekDelta: 0, nonOutPct: 0, sourceType: 'market', params: { high_spec_chance_percent: 0 },
+  })
+  state.market.slots[0] = { ...offer, id: 'offer_movie_test', min_reputation: 0, allowed_modes: ['contract'] }
+  return ok('start_work', { state, offer_id: 'offer_movie_test', mode: 'contract' })
+}
+
+test('电影运行时：单个特殊单集实例化整片，整集打包包含可外包声音工序', () => {
+  const started = startMovieFixture()
+  let state = started.state
+  const work = state.works.find((entry) => entry.id === started.work_id)
+  assert.equal(work.offer.scale, 'movie')
+  assert.equal(work.offer.blueprint_id, 'movie_small')
+  assert.equal(work.episodes.length, 1, '电影只能实例化一个特殊单集')
+  assert.equal(work.common.items.length, 4)
+  assert.equal(allItems(state, work.id).length, 18)
+  for (const item of work.common.items) item.work_done = item.work_total
+  for (const key of ['ep01.script', 'ep01.layout', 'ep01.animation_supervision', 'ep01.color_design', 'ep01.picture_editing']) {
+    const item = findItem(state, work.id, key)
+    item.work_done = item.work_total
+  }
+  state.suppliers = [{
+    id: 'supplier_movie_all', name: '电影全工序协力',
+    specialties: ['original_art', 'animation', 'sound'], capacity_per_week: 100,
+    quality: 70, speed: 100, price_per_unit: 40, reliability: 100, unlocked_week: 0,
+  }]
+  const packed = ok('package_episode', {
+    state, work_id: work.id, episode_id: 'ep01', supplier_id: 'supplier_movie_all',
+  })
+  assert.equal(packed.item_count, 5, '电影整集打包应覆盖四项画面外包工序与声音制作')
+  assert.ok(packed.contracts.some((contract) => contract.item_id.endsWith('.sound_production')),
+    '电影第六阶段的可外包声音制作必须纳入打包')
+})
+
+test('电影运行时：唯一单集的归档质量包含公共准备与整片生产', () => {
+  const started = startMovieFixture(20261213)
+  let state = completeWork(started.state, started.work_id, 100)
+  const work = state.works.find((entry) => entry.id === started.work_id)
+  for (const item of work.common.items) for (const dim of Object.keys(item.quality)) item.quality[dim] = 100
+  for (const episode of work.episodes) for (const stage of episode.stages) {
+    for (const item of stage.items) for (const dim of Object.keys(item.quality)) item.quality[dim] = 0
+  }
+  state.events.pending = []
+  const delivered = ok('deliver_work', { state, work_id: started.work_id })
+  const archivedEpisode = delivered.state.archive.works[0].episodes[0]
+  assert.equal(archivedEpisode.quality.dims.story, 16, '公共准备 160‰ 的质量贡献必须进入电影整片归档')
+  assert.equal(archivedEpisode.quality.mean, 16)
+})
 test('C-3：Archive 六维固定 0–100，全片终评仍保留 105 上限', () => {
   let state = setupTiny(31)
   completeWork(state, 'work_01', 105)
