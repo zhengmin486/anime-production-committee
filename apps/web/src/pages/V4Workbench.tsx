@@ -64,9 +64,9 @@ function itemsOf(work: V4Project): V4WorkItem[] {
   return [...work.common.items, ...work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
 }
 
-function productionUnitLabel(scale: string | undefined, episodeIndex: number): string {
-  if (scale === 'movie') return episodeIndex > 0 ? '整片' : '前期准备'
-  return episodeIndex > 0 ? `第 ${episodeIndex} 集` : '公共制作'
+function productionUnitLabel(scale: string | undefined, episodeIndex: number, isCommon = false): string {
+  if (scale === 'movie') return isCommon ? '前期准备' : '整片'
+  return isCommon || episodeIndex <= 0 ? '公共制作' : `第 ${episodeIndex} 集`
 }
 
 // §11.2：人工指派锁只反映核心状态；已完结项仍列出，避免下拉框丢失当前值。
@@ -103,7 +103,7 @@ function WeekReceiptPanel({ game, report }: { game: V4GameState; report: V4WeekR
   // 工作项归属：核心回执只给 item_id，界面用当前项目结构还原到「作品 / 生产单元 / 阶段」。
   const itemMeta = new Map<string, { work: string; unit: string; stage: string | null; key: string }>()
   for (const work of game.works) {
-    for (const item of work.common.items) itemMeta.set(item.id, { work: work.offer.name, unit: productionUnitLabel(work.offer.scale, 0), stage: null, key: item.key })
+    for (const item of work.common.items) itemMeta.set(item.id, { work: work.offer.name, unit: productionUnitLabel(work.offer.scale, 0, true), stage: null, key: item.key })
     for (const episode of work.episodes) {
       for (const stage of episode.stages) {
         for (const item of stage.items) itemMeta.set(item.id, { work: work.offer.name, unit: productionUnitLabel(work.offer.scale, episode.index), stage: stage.key, key: item.key })
@@ -778,7 +778,7 @@ function WeekPreviewPanel({ game, work }: { game: V4GameState; work: V4Project }
           <thead><tr><th>员工</th><th>工作项</th><th>预计点数</th><th>流转原因</th><th>排序档位</th></tr></thead>
           <tbody>{line.assignments.map((item, index) => <tr key={`${item.staff_id}.${item.item_id}.${index}`} className={item.polish ? 'is-polish' : ''}>
             <th>{item.staff_name}</th>
-            <td>{productionUnitLabel(work.offer.scale, item.episode_index)} · {stageLabel[item.stage] ?? (item.stage || '—')} · {item.item_key}</td>
+            <td>{productionUnitLabel(work.offer.scale, item.episode_index, item.stage == null)} · {stageLabel[item.stage] ?? (item.stage || '—')} · {item.item_key}</td>
             <td>{item.polish ? `打磨 ${item.points}` : item.points}</td>
             <td>{item.reason}{item.polish && item.polish_preview !== null && <small> · 预计 {item.polish_preview.recovery_milli > 0 ? `修复 +${item.polish_preview.recovery_milli / 1000}` : ''}{item.polish_preview.uplift_milli > 0 ? `${item.polish_preview.recovery_milli > 0 ? ' / ' : ''}拔高 +${item.polish_preview.uplift_milli / 1000}` : ''} 分</small>}{item.polish && item.polish_preview === null && <small> · 资格不符，本周不投入</small>}</td>
             <td>{item.priority}</td>
