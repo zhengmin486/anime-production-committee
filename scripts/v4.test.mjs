@@ -1433,7 +1433,7 @@ test('质量：全片按公共 200‰ / 单集 800‰ 合成，单集内按工�
 })
 
 function startMovieFixture(seed = 20261212) {
-  let state = funded(ok('initialize', { seed }).state, 600_000_000)
+  let state = addIdleSupervisor(funded(ok('initialize', { seed }).state, 600_000_000))
   const offer = generateOffer(seed, 0, 0, {
     cell: 'movie_small', applyCapacityFilter: false, workPct: 0, budgetPct: 0,
     weekDelta: 0, nonOutPct: 0, sourceType: 'market', params: { high_spec_chance_percent: 0 },
@@ -8003,7 +8003,7 @@ test('提案与原创草稿按 scale 映射已注册蓝图，含剧场版特殊�
     movie: ['movie_medium', 'movie_medium', 1],
   }
   for (const [scale, [cell, blueprintId, episodes]] of Object.entries(expected)) {
-    let state = rich(ok('initialize', { seed: 7 }).state)
+    let state = addIdleSupervisor(funded(rich(ok('initialize', { seed: 7 }).state), 150_000_000))
     state.company.reputation = 200
     const created = ok('create_custom_offer', {
       state, name: `原创_${scale}`, source: 'original', scale, style: 'normal',
@@ -8022,7 +8022,7 @@ test('提案与原创草稿按 scale 映射已注册蓝图，含剧场版特殊�
     assert.equal(started.state.works[0].episodes.length, episodes)
     assert.deepEqual(ok('validate_state', { state: started.state }), { valid: true })
   }
-  let largeState = rich(ok('initialize', { seed: 71 }).state)
+  let largeState = addIdleSupervisor(funded(rich(ok('initialize', { seed: 71 }).state), 150_000_000))
   largeState.company.reputation = 200
   const largeDraft = ok('create_custom_offer', {
     state: largeState, name: '原创电影_大型', source: 'original', scale: 'movie', tier: 'large', style: 'normal',
