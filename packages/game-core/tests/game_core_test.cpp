@@ -1927,6 +1927,8 @@ Json v4_series_deliveries(int rounds, const char* ip_id, const char* genre) {
             slot["allowed_modes"] = Json::array({"contract"});
             slot["ip_id"] = ip_id;
             slot["genre"] = genre;
+            // 本测试隔离续作商业继承，不覆盖市场声望门槛；将候选入口统一设为当前可接。
+            slot["min_reputation"] = 0;
             const auto min_reputation = slot.value("min_reputation", std::int64_t{0});
             if (min_reputation > reputation) continue;
             if (offer_id.empty() || min_reputation < entry_barrier) {
