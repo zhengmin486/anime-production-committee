@@ -3347,7 +3347,8 @@ test('裁决二：采纳走与玩家自主原创完全相同的经济口径，�
   const clean = structuredClone(state)
   clean.market.staff_proposal = null
   const reference = ok('create_custom_offer', {
-    state: clean, name: proposal.name, source: 'original', scale: proposal.scale, style: 'normal' })
+    state: clean, name: proposal.name, source: 'original', scale: proposal.scale, style: 'normal',
+    ...(proposal.scale === 'movie' ? { tier: proposal.tier } : {}) })
   const volatileKeys = new Set(['id', 'created_week', 'name', 'genre', 'proposed_by'])
   const strip = (entry) => Object.fromEntries(Object.entries(entry).filter(([key]) => !volatileKeys.has(key)))
   assert.deepEqual(strip(draft), strip(reference.state.market.custom_offer))
