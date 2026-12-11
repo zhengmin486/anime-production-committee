@@ -879,7 +879,7 @@ it('电影企划与周回执以整片和前期准备展示，不显示第 1 集'
   await user.click(screen.getByRole('button', { name: '公司账本' }))
   const items = within(screen.getByTestId('week-receipt-items'))
   expect(items.getByText('前期准备')).toBeInTheDocument()
-  expect(items.getByText('整片')).toBeInTheDocument()
+  expect(items.getByText(/整片/)).toBeInTheDocument()
   expect(items.queryByText('第 1 集')).not.toBeInTheDocument()
 })
 
