@@ -852,6 +852,37 @@ it('外包质量上限按供应商档位与目标质量给出分级说明，不�
   expect(screen.getByTestId('supplier-quality-note')).not.toHaveTextContent('700')
 })
 
+it('电影企划与周回执以整片和前期准备展示，不显示第 1 集', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.market.slots = [{ ...offer, scale: 'movie', blueprint_id: 'movie_small', episode_count: 1 }]
+  const work = producingWork()
+  work.offer = { ...work.offer, scale: 'movie', blueprint_id: 'movie_small', episode_count: 1 }
+  work.episodes = [{
+    id: 'ep01', index: 1,
+    stages: [{ key: 'content_design', items: [{ id: 'work_01.ep01.script', key: 'script' }] }],
+  }] as unknown as V4Project['episodes']
+  state.works = [work]
+  mocks.store.game = state
+  mocks.store.lastReport = {
+    week: 0, staff: [],
+    funds: { delta: 0, balance: 2000000, costs: {} },
+    works: [{ work_id: 'work_01', total_points: 30, quality: { mean: 0 }, items: [
+      { item_id: 'work_01.common.character_design', points: 10, quality_gain: 0 },
+      { item_id: 'work_01.ep01.script', points: 20, quality_gain: 0 },
+    ] }],
+    outsourcing: [], outsourcing_plan: [], settlements: [], events: { expired: [] },
+  } as unknown as V4WeekReport
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '企划市场' }))
+  expect(screen.getByText('科幻 · 剧场版整片 · 26 周')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '公司账本' }))
+  const items = within(screen.getByTestId('week-receipt-items'))
+  expect(items.getByText('前期准备')).toBeInTheDocument()
+  expect(items.getByText('整片')).toBeInTheDocument()
+  expect(items.queryByText('第 1 集')).not.toBeInTheDocument()
+})
+
 it('Archive 作品标注外包覆盖封顶 B 的集数，并给出去向建议', async () => {
   const user = userEvent.setup()
   const state = game()
@@ -864,6 +895,23 @@ it('Archive 作品标注外包覆盖封顶 B 的集数，并给出去向建议',
   render(<V4Workbench />)
   await user.click(screen.getByRole('button', { name: '委员会与 Archive' }))
   expect(screen.getByTestId('archive-grade-cap')).toHaveTextContent('外包覆盖较高的集数封顶 B')
+})
+
+it('电影 Archive 的外包覆盖封顶提示使用整片口径', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  const base = endedWork()
+  state.archive = {
+    works: [{
+      ...base, id: 'work_movie', name: '潮汐灯塔剧场版', scale: 'movie',
+      episodes: [{ id: 'ep01', quality: base.episodes[0].quality, external_coverage_permille: 820, grade_cap: 'B' }],
+    }],
+    series: [], company_result: null,
+  }
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '委员会与 Archive' }))
+  expect(screen.getByTestId('archive-grade-cap')).toHaveTextContent('外包覆盖较高的整片封顶 B')
 })
 
 it('员工行提供工作项指派与申请撤回入口，监督岗位不得直接撤空', async () => {
