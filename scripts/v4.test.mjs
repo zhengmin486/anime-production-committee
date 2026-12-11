@@ -3365,7 +3365,7 @@ test('裁决二：修改只开放规模与风格，经济字段仍按矩阵重�
   assert.equal(draft.duration_weeks, reference.state.market.custom_offer.duration_weeks)
   assert.equal(draft.total_work, reference.state.market.custom_offer.total_work)
   assert.equal(draft.blueprint_id, reference.state.market.custom_offer.blueprint_id)
-  for (const bad of [{ scale: 'movie' }, { scale: 'novella' }, { style: 'retro' }]) {
+  for (const bad of [{ scale: 'novella' }, { style: 'retro' }]) {
     const rejected = call('review_staff_proposal', { state, action: 'modify', ...bad })
     assert.equal(rejected.error?.code, 'INVALID_INPUT', JSON.stringify(bad))
   }
@@ -3408,7 +3408,7 @@ test('裁决二：提案命令的守卫齐全且失败原子', () => {
   const cases = [
     [{ action: 'publish' }, 'INVALID_INPUT'],
     [{ action: 1 }, 'INVALID_INPUT'],
-    [{ action: 'adopt', scale: 'movie' }, 'INVALID_INPUT'],
+    [{ action: 'adopt', scale: 'novella' }, 'INVALID_INPUT'],
     [{ action: 'adopt', style: 3 }, 'INVALID_INPUT'],
   ]
   for (const [extra, code] of cases) {
@@ -7958,11 +7958,12 @@ test('IP 上门企划进入运行时补位槽位并按 10% 档冻结定金', () 
   assert.ok(visits > 0 && visits < total, `IP 上门应随机出现但不占满（${visits}/${total}）`)
 })
 
-test('提案与原创草稿按 scale 映射已注册蓝图，剧场版未注册前不产出', () => {
+test('提案与原创草稿按 scale 映射已注册蓝图，含剧场版特殊单集', () => {
   const expected = {
     ova: ['ova_medium', 'ova_medium', 2],
     short: ['short_small', 'short_small', 4],
     tv: ['tv_small', 'tv_standard', 10],
+    movie: ['movie_medium', 'movie_medium', 1],
   }
   for (const [scale, [cell, blueprintId, episodes]] of Object.entries(expected)) {
     let state = rich(ok('initialize', { seed: 7 }).state)
@@ -7984,21 +7985,15 @@ test('提案与原创草稿按 scale 映射已注册蓝图，剧场版未注册�
     assert.equal(started.state.works[0].episodes.length, episodes)
     assert.deepEqual(ok('validate_state', { state: started.state }), { valid: true })
   }
-  let state = rich(ok('initialize', { seed: 7 }).state)
-  state.company.reputation = 200
-  assert.equal(call('create_custom_offer', {
-    state, name: '剧场版草稿', source: 'original', scale: 'movie', style: 'normal',
-  }).error.code, 'INVALID_INPUT')
-
   const seeds = new Map()
   for (let seed = 1; seed <= 30; seed++) {
     for (let week = 1; week <= 12; week++) {
       const proposal = generateProposal(seed, week, [{ id: 'partner_tv', status: 'known', channels: ['tv'] }])
       seeds.set(proposal.scale, [proposal.matrix_cell, proposal.blueprint_id, proposal.episode_count])
-      assert.notEqual(proposal.scale, 'movie')
+      assert.ok(['ova', 'short', 'tv', 'movie'].includes(proposal.scale))
     }
   }
-  assert.deepEqual(seeds.size, 3)
+  assert.deepEqual(seeds.size, 4)
   for (const [scale, value] of Object.entries(expected)) assert.deepEqual(seeds.get(scale), value)
 })
 

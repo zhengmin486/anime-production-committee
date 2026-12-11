@@ -565,7 +565,7 @@ export function registeredSpecForScale(scale) {
 
 // 提案每周生成概率 [PLACEHOLDER]；占用时保留既有提案（不重复堆叠）。
 export const PROPOSAL_CHANCE_PERCENT = 40
-const PROPOSAL_SCALES = Object.freeze(['ova', 'short', 'tv'])
+const PROPOSAL_SCALES = Object.freeze(['ova', 'short', 'tv', 'movie'])
 const PROPOSAL_SOURCES = Object.freeze(['manga', 'light_novel', 'game', 'original'])
 const PROPOSAL_STYLES = Object.freeze(['normal', 'meme', 'ai'])
 

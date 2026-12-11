@@ -1684,9 +1684,9 @@ Json generate_proposal(std::uint32_t seed, int week, const Json& partners) {
         return kernel::draw(seed, week, kernel::Stream::market, purpose_proposal_gen(), static_cast<std::uint32_t>(k));
     };
     const std::string genre = kOfferGenres[sub(1) % 6];
-    // 候选规模只保留已注册蓝图的三档；剧场版待 DEC-PROD-006 独立建模裁决。
-    const char* const kProposalScales[3] = {"ova", "short", "tv"};
-    const std::string scale = kProposalScales[sub(2) % 3];
+    // 候选规模只包含已注册蓝图的四类；电影草稿映射到中型整片基准。
+    const char* const kProposalScales[4] = {"ova", "short", "tv", "movie"};
+    const std::string scale = kProposalScales[sub(2) % 4];
     const ScaleSpec& spec = *registered_spec_for_scale(scale);
     const char* const kProposalSources[4] = {"manga", "light_novel", "game", "original"};
     const std::string source = kProposalSources[sub(3) % 4];
@@ -7904,10 +7904,7 @@ std::string create_custom_offer(const std::string& input) {
         if (!one_of_text(source, {"manga", "light_novel", "game", "original"})) {
             return encode(error_body("INVALID_INPUT", "source 非法"));
         }
-        if (scale == "movie") {
-            return encode(error_body("INVALID_INPUT", "剧场版尚无已注册蓝图（DEC-PROD-006 矩阵无 movie 行）"));
-        }
-        if (!one_of_text(scale, {"ova", "short", "tv"})) {
+        if (!one_of_text(scale, {"ova", "short", "tv", "movie"})) {
             return encode(error_body("INVALID_INPUT", "scale 非法"));
         }
         if (!one_of_text(style, {"normal", "meme", "ai"})) {
@@ -8020,10 +8017,7 @@ std::string review_staff_proposal(const std::string& input) {
             if (!request.at("scale").is_string()) return encode(error_body("INVALID_INPUT", "scale 必须是字符串"));
             scale = request.at("scale").get<std::string>();
         }
-        if (scale == "movie") {
-            return encode(error_body("INVALID_INPUT", "剧场版尚无已注册蓝图（DEC-PROD-006 矩阵无 movie 行）"));
-        }
-        if (!one_of_text(scale, {"ova", "short", "tv"})) return encode(error_body("INVALID_INPUT", "scale 非法"));
+        if (!one_of_text(scale, {"ova", "short", "tv", "movie"})) return encode(error_body("INVALID_INPUT", "scale 非法"));
         std::string style = "normal";
         if (request.contains("style")) {
             if (!request.at("style").is_string()) return encode(error_body("INVALID_INPUT", "style 必须是字符串"));
