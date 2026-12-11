@@ -127,7 +127,7 @@ export const DEFAULT_PARAMS = Object.freeze({
 
 // ---- DEC-PROD-006 矩阵行（与 runtime.cpp kScaleSpecs 同序同值）----
 // 集数/工期/制作费/Q_min/定金档取自 DECISION_LOG 矩阵表；工作量口径由已注册蓝图推导，
-// 不在本表重复。TV-大与剧场版蓝图仍 pending，故不进入随机候选池。
+// 不在本表重复。剧场版以一个特殊单集承载整片，现已注册小/中/大三档。
 // [M7_TEMP] 候选行等概率抽取，规格权重由 M7 标定。
 // [M7_TEMP] 2026-12-10 DEC-REP-003 同批把 Q_min 整体下调约一成（55/60/68/58/62/65/65/68 → 50/55/62/53/57/60/60/62）。
 export const MATRIX_CELLS = Object.freeze([
@@ -139,6 +139,9 @@ export const MATRIX_CELLS = Object.freeze([
   { cell: 'short_large', scale: 'short', size: 'large', episodes: 8, weeks: 52, budget: 163000000, target_quality: 60, deposit_rate_permille: 70, blueprint_id: 'short_large', high_spec_blueprint_id: 'short_large_high_spec' },
   { cell: 'tv_small', scale: 'tv', size: 'small', episodes: 10, weeks: 52, budget: 170000000, target_quality: 60, deposit_rate_permille: 55, blueprint_id: 'tv_standard', high_spec_blueprint_id: 'tv_high_spec' },
   { cell: 'tv_medium', scale: 'tv', size: 'medium', episodes: 12, weeks: 52, budget: 200000000, target_quality: 62, deposit_rate_permille: 100, blueprint_id: 'tv_medium', high_spec_blueprint_id: 'tv_medium_high_spec' },
+  { cell: 'movie_small', scale: 'movie', size: 'small', episodes: 1, weeks: 36, budget: 140000000, target_quality: 76, deposit_rate_permille: 150, blueprint_id: 'movie_small', high_spec_blueprint_id: 'movie_small_high_spec' },
+  { cell: 'movie_medium', scale: 'movie', size: 'medium', episodes: 1, weeks: 48, budget: 256000000, target_quality: 82, deposit_rate_permille: 150, blueprint_id: 'movie_medium', high_spec_blueprint_id: 'movie_medium_high_spec' },
+  { cell: 'movie_large', scale: 'movie', size: 'large', episodes: 1, weeks: 64, budget: 444000000, target_quality: 88, deposit_rate_permille: 150, blueprint_id: 'movie_large', high_spec_blueprint_id: 'movie_large_high_spec' },
 ])
 
 // ---- DEC-MARKET-003 坐标微扰与两项硬校验 ----

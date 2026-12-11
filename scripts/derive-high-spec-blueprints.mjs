@@ -12,6 +12,9 @@ const VARIANTS = [
   ['short_medium', 'short_medium_high_spec'],
   ['short_large', 'short_large_high_spec'],
   ['tv_medium', 'tv_medium_high_spec'],
+  ['movie_small', 'movie_small_high_spec'],
+  ['movie_medium', 'movie_medium_high_spec'],
+  ['movie_large', 'movie_large_high_spec'],
 ]
 const TARGET = 'docs/blueprints'
 const check = process.argv.includes('--check')
@@ -30,16 +33,27 @@ function build(baseId, id) {
   const base = JSON.parse(readFileSync(TARGET + '/' + baseId + '.blueprint.json', 'utf8'))
   const doc = JSON.parse(JSON.stringify(base))
   doc.id = id
-  doc.name = '高规格 ' + base.name.replace(/^常规\s*/, '')
-  const label = base.scale === 'tv' ? 'TV' : base.scale === 'ova' ? 'OVA' : '短篇'
-  doc.notes = '#182 高规格 ' + label + '：[M7_TEMP] 核心审美工序工作量 ×1.4、其他 ×1.1；一原与背景美术改为内制；核心审美质量权重按 1.15 上浮并在公共 200‰ / 单集 800‰ 内归一。企划侧制作费 ×1.30、Q_min +5、渠道收入潜力 ×1.15；不改监督资格或项目类型。'
+  doc.name = base.scale === 'movie' ? '高规格' + base.name : '高规格 ' + base.name.replace(/^常规\s*/, '')
+  const label = base.scale === 'tv' ? 'TV' : base.scale === 'ova' ? 'OVA' : base.scale === 'movie' ? '剧场版' : '短篇'
+  doc.notes = base.scale === 'movie'
+    ? 'DEC-PROD-007 高规格剧场版候选：[M7_TEMP] 核心审美工作项工作量 ×1.4、其他工作项 ×1.1；一原与背景美术改为内制；核心审美质量权重按 1.15 上浮，并在原公共/整片质量权重分配中归一。预算 ×1.30、Q_min +5、渠道回报 ×1.15，待 M7 标定。'
+    : '#182 高规格 ' + label + '：[M7_TEMP] 核心审美工序工作量 ×1.4、其他 ×1.1；一原与背景美术改为内制；核心审美质量权重按 1.15 上浮并在公共 200‰ / 单集 800‰ 内归一。企划侧制作费 ×1.30、Q_min +5、渠道收入潜力 ×1.15；不改监督资格或项目类型。'
   for (const group of ['common', 'episode']) {
     for (const item of doc[group]) {
       item.work_total = Math.round(item.work_total * (item.core_aesthetic ? 1.4 : 1.1))
-      if (group === 'episode' && item.key === 'key_animation') { item.outsourceable = false; item.name = '一原（内制）' }
-      if (group === 'episode' && item.key === 'background') { item.outsourceable = false; item.name = '背景美术（内制）' }
+      if (group === 'episode' && item.key === 'key_animation') {
+        item.outsourceable = false
+        item.name = base.scale === 'movie' ? '原画制作（内制）' : '一原（内制）'
+      }
+      if (group === 'episode' && ['background', 'background_art'].includes(item.key)) {
+        item.outsourceable = false
+        item.name = '背景美术（内制）'
+      }
     }
-    normalizeWeights(doc[group], group === 'common' ? 200 : 800)
+    const targetWeight = base.scale === 'movie'
+      ? base[group].reduce((sum, item) => sum + item.quality_weight_permille, 0)
+      : (group === 'common' ? 200 : 800)
+    normalizeWeights(doc[group], targetWeight)
   }
   return doc
 }
@@ -57,4 +71,4 @@ for (const [baseId, id] of VARIANTS) {
   else writeFileSync(path, content)
 }
 if (check && changed > 0) process.exit(1)
-console.log('高规格蓝图派生检查完成：8 份（差异 ' + changed + '）')
+console.log('高规格蓝图派生检查完成：11 份（差异 ' + changed + '）')

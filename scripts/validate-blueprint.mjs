@@ -29,6 +29,9 @@ const MATRIX_ANCHORS = {
   short_large: { episodes: 8, common: 2800, episode: 1800, core: 480, total: 17200, nonOutsourceable: 6640 },
   tv_standard: { episodes: 10, common: 4800, episode: 2100, core: 580, total: 25800, nonOutsourceable: 10600 },
   tv_medium: { episodes: 12, common: 4800, episode: 2100, core: 580, total: 30000, nonOutsourceable: 11760 },
+  movie_small: { episodes: 1, common: 1800, episode: 8200, core: 3700, total: 10000, nonOutsourceable: 5500 },
+  movie_medium: { episodes: 1, common: 2400, episode: 13600, core: 7200, total: 16000, nonOutsourceable: 9600 },
+  movie_large: { episodes: 1, common: 3600, episode: 20400, core: 12000, total: 24000, nonOutsourceable: 15600 },
 }
 const KEY = /^[a-z][a-z0-9_]{1,39}$/
 const COMMON_PREFIX = 'common:'
@@ -67,6 +70,7 @@ const range = EPISODE_RANGE[doc.scale]
 if (range && (doc.episode_count < range[0] || doc.episode_count > range[1])) {
   warn('root.episode_count', `${doc.scale} 的常见集数是 ${range[0]}–${range[1]}，当前 ${doc.episode_count}`)
 }
+if (doc.scale === 'movie' && doc.episode_count !== 1) fail('root.episode_count', '电影必须使用唯一的特殊单集作为整片生产容器')
 
 
 const checkAbilityPair = (where, item) => {
@@ -172,8 +176,10 @@ if (anchor) {
     fail('root', `DEC-PROD-006 不可外包总量必须为 ${anchor.nonOutsourceable} 点，当前 ${nonOutsourceableTotal}`)
   }
   if (doc.common.some((item) => item.outsourceable)) fail('common', '公共制作项不可外包（INV 外包边界）')
-  if (commonWeight !== 200) fail('common', `DEC-STAFF-008 公共层质量权重必须为 200‰，当前 ${commonWeight}‰`)
-  if (episodeWeight !== 800) fail('episode', `DEC-STAFF-008 单集质量权重必须为 800‰，当前 ${episodeWeight}‰`)
+  if (doc.scale !== 'movie') {
+    if (commonWeight !== 200) fail('common', `DEC-STAFF-008 公共层质量权重必须为 200‰，当前 ${commonWeight}‰`)
+    if (episodeWeight !== 800) fail('episode', `DEC-STAFF-008 单集质量权重必须为 800‰，当前 ${episodeWeight}‰`)
+  }
 }
 
 const HIGH_SPEC_BASES = Object.freeze({
@@ -185,6 +191,9 @@ const HIGH_SPEC_BASES = Object.freeze({
   short_medium_high_spec: 'short_medium',
   short_large_high_spec: 'short_large',
   tv_medium_high_spec: 'tv_medium',
+  movie_small_high_spec: 'movie_small',
+  movie_medium_high_spec: 'movie_medium',
+  movie_large_high_spec: 'movie_large',
 })
 
 const highSpecBaseId = HIGH_SPEC_BASES[doc.id]
@@ -195,7 +204,7 @@ if (highSpecBaseId) {
   if (doc.episode_count !== baseline.episode_count) fail('root.episode_count', '高规格不得改变类型或规模集数')
   if (total(doc) <= total(baseline)) fail('root', '高规格总工作量必须高于普通方案')
   if (total(doc) > total(baseline) * 1.4) fail('root', '高规格总工作量不得超过普通方案 40%')
-  if (commonWeight !== 200 || episodeWeight !== 800) fail('root', '高规格质量权重仍须公共 200‰ / 单集 800‰')
+  if (doc.scale !== 'movie' && (commonWeight !== 200 || episodeWeight !== 800)) fail('root', '高规格质量权重仍须公共 200‰ / 单集 800‰')
   for (const group of ['common', 'episode']) {
     const baseItems = new Map(baseline[group].map((item) => [item.key, item]))
     if (doc[group].length !== baseline[group].length) fail(group, '高规格不得增删工作项')
@@ -211,7 +220,7 @@ if (highSpecBaseId) {
         if (item[field] !== base[field]) fail(group + '.' + item.key, '高规格不得改写 ' + field)
       }
       if (JSON.stringify(item.deps) !== JSON.stringify(base.deps)) fail(group + '.' + item.key, '高规格不得改写工作项依赖')
-      const shouldInternalize = group === 'episode' && ['key_animation', 'background'].includes(item.key)
+      const shouldInternalize = group === 'episode' && ['key_animation', 'background', 'background_art'].includes(item.key)
       if (item.outsourceable !== (shouldInternalize ? false : base.outsourceable)) {
         fail(group + '.' + item.key, shouldInternalize ? '一原与背景美术必须改为内制' : '其他工作项不得改变外包边界')
       }
@@ -422,11 +431,13 @@ const perStage = STAGES.map((stage) => {
 console.log(`蓝图: ${doc.id} (${doc.name ?? '-'})`)
 console.log(`规模: ${doc.scale} / ${doc.episode_count} 集`)
 console.log('')
-console.log(`单集工作项: ${doc.episode.length} 个, ${episodeWork} 点 (${(episodeWork / POINTS_PER_STAFF_WEEK).toFixed(2)} 人周)`)
+console.log(`${doc.scale === 'movie' ? '整片生产' : '单集'}工作项: ${doc.episode.length} 个, ${episodeWork} 点 (${(episodeWork / POINTS_PER_STAFF_WEEK).toFixed(2)} 人周)`)
 console.log(`公共制作项: ${doc.common.length} 个, ${commonWork} 点 (${(commonWork / POINTS_PER_STAFF_WEEK).toFixed(2)} 人周)`)
 console.log(`实例化后: ${doc.episode.length * doc.episode_count + doc.common.length} 个工作项, ${perInstance} 点 (${(perInstance / POINTS_PER_STAFF_WEEK).toFixed(1)} 人周)`)
 console.log(`公共制作占总量: ${((commonWork / perInstance) * 100).toFixed(1)}%`)
-console.log(`全片质量权重: 公共 ${commonWeight}‰ / 单集 ${episodeWeight}‰`)
+console.log(doc.scale === 'movie'
+  ? `整片质量权重: 公共准备 ${commonWeight}‰ + 整片生产 ${episodeWeight}‰（全局直接加权）`
+  : `全片质量权重: 公共 ${commonWeight}‰ / 单集 ${episodeWeight}‰`)
 console.log(`关键路径最重链: ${criticalPath} 点 (${(criticalPath / POINTS_PER_STAFF_WEEK).toFixed(2)} 人周，单集内)`)
 console.log('')
 console.log('阶段分布:')
@@ -437,7 +448,7 @@ console.log('')
 
 // ---------- 量级体检（只报警，不判定平衡） ----------
 if (episodeWork < POINTS_PER_STAFF_WEEK) warn('scale', '单集工作量低于 1 人周，可能是量级写错或工作项过粗')
-if (episodeWork > 30 * POINTS_PER_STAFF_WEEK) warn('scale', '单集工作量超过 30 人周，请确认工作点是否按当前 70 点/人周口径填写')
+if (doc.scale !== 'movie' && episodeWork > 30 * POINTS_PER_STAFF_WEEK) warn('scale', '单集工作量超过 30 人周，请确认工作点是否按当前 70 点/人周口径填写')
 if (commonWork / perInstance > 0.3) {
   warn('scale', `公共制作占比 ${((commonWork / perInstance) * 100).toFixed(1)}% 偏高，公共项通常应少于单集总量`)
 }
