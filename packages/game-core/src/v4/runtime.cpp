@@ -7915,14 +7915,27 @@ std::string create_custom_offer(const std::string& input) {
         if (!one_of_text(style, {"normal", "meme", "ai"})) {
             return encode(error_body("INVALID_INPUT", "style 非法"));
         }
+        std::string tier;
+        if (request.contains("tier")) {
+            if (!request.at("tier").is_string()) return encode(error_body("INVALID_INPUT", "tier 必须是字符串"));
+            tier = request.at("tier").get<std::string>();
+        }
+        if (scale == "movie") {
+            if (!tier.empty() && (!one_of_text(tier, {"small", "medium", "large"}) || find_scale_spec(scale, tier) == nullptr)) {
+                return encode(error_body("INVALID_INPUT", "电影档位必须是 small、medium 或 large"));
+            }
+        } else if (!tier.empty()) {
+            return encode(error_body("INVALID_INPUT", "只有剧场版原创草稿支持显式档位"));
+        }
         if (state.company.reputation < kDraftMinReputation) {
             return encode(error_body("INVALID_INPUT", "声望不足，无法创建原创草稿"));
         }
-        state.market["custom_offer"] = build_custom_draft(state, request.at("name").get<std::string>(), source, scale, style, "original", std::string{});
+        state.market["custom_offer"] = build_custom_draft(state, request.at("name").get<std::string>(), source, scale, style, "original", std::string{}, tier);
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", "草稿创建后状态非法: " + errors.front()));
         const Json& draft = state.market.at("custom_offer");
         return encode(Json{{"state", state}, {"offer_id", draft.at("id")},
+                           {"tier", draft.at("tier")}, {"blueprint_id", draft.at("blueprint_id")},
                            {"contract_budget", draft.at("contract_budget")}, {"rules_status", draft.at("rules_status")}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
