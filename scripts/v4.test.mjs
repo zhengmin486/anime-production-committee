@@ -3380,15 +3380,15 @@ test('裁决二：修改只开放规模与风格，经济字段仍按矩阵重�
 
 test('电影员工原创提案按卡片档位实例化对应蓝图、预算与工期', () => {
   const expected = [
-    { tier: 'small', blueprint_id: 'movie_small', budget: 140000000, weeks: 36, work: 10000 },
-    { tier: 'medium', blueprint_id: 'movie_medium', budget: 256000000, weeks: 48, work: 16000 },
-    { tier: 'large', blueprint_id: 'movie_large', budget: 444000000, weeks: 64, work: 24000 },
+    { card_id: 'proj_summer_relay', tier: 'small', blueprint_id: 'movie_small', budget: 140000000, weeks: 36, work: 10000 },
+    { card_id: 'proj_moonback_signal_station', tier: 'medium', blueprint_id: 'movie_medium', budget: 256000000, weeks: 48, work: 16000 },
+    { card_id: 'proj_pale_era_surveyor', tier: 'large', blueprint_id: 'movie_large', budget: 444000000, weeks: 64, work: 24000 },
   ]
   for (const [index, spec] of expected.entries()) {
     const state = funded(ok('initialize', { seed: 20261220 + index }).state)
     state.company.reputation = 120
     state.market.staff_proposal = {
-      id: `staff_proposal_movie_${spec.tier}`, card_id: `proj_movie_${spec.tier}`,
+      id: `staff_proposal_movie_${spec.tier}`, card_id: spec.card_id,
       name: `测试电影 ${spec.tier}`, source: 'original', scale: 'movie', tier: spec.tier,
       blueprint_id: spec.blueprint_id, genre: 'scifi', logline: '电影原创提案档位回归测试',
       proposed_by: state.staff[0].id, proposed_week: 0, expires_week: 4,
