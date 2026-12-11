@@ -122,12 +122,16 @@ test('M7 场景登记：三条路线、固定 seed、里程碑与命令白名单
   assert.equal(new Set(runs.map((run) => `${run.route_id}/${run.variant_id}/${run.seed}`)).size, runs.length)
 })
 
-test('M7 停止线：未显式放行时拒绝 520 周执行，放行后只走登记命令', () => {
+test('M7 停止线：默认拒绝 520 周执行，未授权路径不启动完整运行', () => {
   assert.throws(() => runScenario({
     call: stubKernel(), route_id: 'steady_normal', variant_id: 'steady', seed: 20261241,
     weeks: M7_STOP_LINE.full_run_weeks, save_restore_week: M7_STOP_LINE.save_restore_week
   }), /M7_STOP_LINE/)
+})
 
+// 520 周完整运行不属于常规 CI 或 PR 验收；只有负责人单独设置 APC_M7_FULL_RUN_TEST=1 才执行。
+// M7 30 场景默认仍走 prep_run_max_weeks 内的有界预演。
+test('M7 显式授权后才执行 520 周完整运行', { skip: process.env.APC_M7_FULL_RUN_TEST !== '1' }, () => {
   const full = runScenario({
     call: stubKernel(), route_id: 'steady_normal', variant_id: 'steady', seed: 20261241,
     weeks: M7_STOP_LINE.full_run_weeks, save_restore_week: M7_STOP_LINE.save_restore_week,
