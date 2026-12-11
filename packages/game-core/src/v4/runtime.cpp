@@ -115,13 +115,13 @@ constexpr int kDraftMinReputation = 120;
 std::int64_t draft_budget(const std::string& scale) {
     if (scale == "ova") return 600000;
     if (scale == "short") return 900000;
-    if (scale == "movie") return 3000000;
+    if (scale == "movie") return 256000000;
     return 1200000;   // tv（默认）
 }
 int draft_weeks(const std::string& scale) {
     if (scale == "ova") return 12;
     if (scale == "short") return 20;
-    if (scale == "movie") return 32;
+    if (scale == "movie") return 48;
     return 26;        // tv（默认）
 }
 // 电视台委员会成员默认强力播出 125%；外部代理普通播出 115%；购买黄金档 130%。
@@ -1921,6 +1921,8 @@ void refresh_staff_proposal(GameState& state, int week) {
                                           {"name", card.name},
                                           {"source", "original"},
                                           {"scale", card.scale},
+                                          {"tier", card.tier},
+                                          {"blueprint_id", card.blueprint_id},
                                           {"genre", card.genre},
                                           {"logline", card.logline},
                                           {"proposed_by", proposer},
@@ -7821,11 +7823,13 @@ std::string advance_week(const std::string& input) {
 // 矩阵行与已注册蓝图现算；企划卡只提供作品设定（片名/题材/规模），不作为数值权威。
 Json build_custom_draft(GameState& state, const std::string& name, const std::string& source,
                         const std::string& scale, const std::string& style, const std::string& genre,
-                        const std::string& proposed_by) {
-    const ScaleSpec& spec = *registered_spec_for_scale(scale);
+                        const std::string& proposed_by, const std::string& tier = {}) {
+    const ScaleSpec* selected_spec = tier.empty() ? registered_spec_for_scale(scale) : find_scale_spec(scale, tier);
+    if (selected_spec == nullptr) throw std::invalid_argument("原创草稿规模/档位没有已注册蓝图");
+    const ScaleSpec& spec = *selected_spec;
     const std::string draft_id = next_id(state, "custom_", static_cast<int>(state.archive.value("works", Json::array()).size()));
-    const std::int64_t budget = draft_budget(scale);
-    const int weeks = draft_weeks(scale);
+    const std::int64_t budget = (scale == "movie" && !tier.empty()) ? spec.budget : draft_budget(scale);
+    const int weeks = (scale == "movie" && !tier.empty()) ? spec.weeks : draft_weeks(scale);
     const auto potential = [budget](int permille) { return budget * permille / 1000; };
     Json committee_candidates = Json::array();
     std::set<std::string> committee_channels;
@@ -8018,6 +8022,27 @@ std::string review_staff_proposal(const std::string& input) {
             scale = request.at("scale").get<std::string>();
         }
         if (!one_of_text(scale, {"ova", "short", "tv", "movie"})) return encode(error_body("INVALID_INPUT", "scale 非法"));
+        std::string tier = (scale == "movie" && proposal.value("scale", std::string{}) == "movie")
+            ? proposal.value("tier", std::string{"medium"}) : std::string{};
+        if (request.contains("scale") && scale != proposal.value("scale", std::string{})) tier.clear();
+        if (request.contains("tier")) {
+            if (!request.at("tier").is_string()) return encode(error_body("INVALID_INPUT", "tier 必须是字符串"));
+            tier = request.at("tier").get<std::string>();
+        }
+        if (scale == "movie") {
+            if (tier.empty()) tier = "medium";
+            if (!one_of_text(tier, {"small", "medium", "large"}) || find_scale_spec("movie", tier) == nullptr) {
+                return encode(error_body("INVALID_INPUT", "电影档位必须是 small、medium 或 large"));
+            }
+            const std::string card_blueprint = proposal.value("blueprint_id", std::string{});
+            if (!card_blueprint.empty() && !proposal.value("tier", std::string{}).empty() &&
+                tier == proposal.value("tier", std::string{}) &&
+                card_blueprint != find_scale_spec("movie", tier)->blueprint_id) {
+                return encode(error_body("INVALID_STATE", "员工原创提案的电影档位与蓝图不一致"));
+            }
+        } else if (!tier.empty()) {
+            return encode(error_body("INVALID_INPUT", "只有剧场版原创提案支持显式档位"));
+        }
         std::string style = "normal";
         if (request.contains("style")) {
             if (!request.at("style").is_string()) return encode(error_body("INVALID_INPUT", "style 必须是字符串"));
@@ -8030,7 +8055,7 @@ std::string review_staff_proposal(const std::string& input) {
         const std::string proposer = proposal.value("proposed_by", std::string{});
         state.market["custom_offer"] = build_custom_draft(state, proposal.value("name", std::string{}),
                                                           "original", scale, style,
-                                                          proposal.value("genre", std::string{"original"}), proposer);
+                                                          proposal.value("genre", std::string{"original"}), proposer, tier);
         state.market["staff_proposal"] = nullptr;
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", "采纳后状态非法: " + errors.front()));
@@ -8041,6 +8066,8 @@ std::string review_staff_proposal(const std::string& input) {
                           {"accepted", true},
                           {"offer_id", draft.at("id")},
                           {"scale", scale},
+                          {"tier", tier.empty() ? (scale == "movie" ? std::string{"medium"} : std::string{}) : tier},
+                          {"blueprint_id", draft.at("blueprint_id")},
                           {"style", style},
                           {"contract_budget", draft.at("contract_budget")},
                           {"proposed_by", proposer},
