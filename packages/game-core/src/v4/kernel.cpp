@@ -1106,6 +1106,13 @@ int final_quality_milli(const Project& work, const Staff* supervisor) {
         }
     }
     if (weight_sum <= 0) return 0;
+    const bool movie = work.offer.is_object() && work.offer.value("scale", std::string{}) == "movie";
+    if (movie) {
+        // 电影只有一个特殊单集：公共准备与整片生产的工作项直接按全局权重合成。
+        const std::int64_t base_milli = weighted / weight_sum;
+        const std::int64_t bonus_milli = bonus_weight > 0 ? bonus_num / bonus_weight : 0;
+        return static_cast<int>(std::clamp<std::int64_t>(base_milli + bonus_milli, 0, 105000));
+    }
     // 基础分按层合成：公共层（Σcommon）与单集层（每集 Σepisode）各自归一后加权。
     // 不能直接 weighted/1000——单集权重是"每集 800‰"，直接相加会随集数放大。
     std::int64_t common_weighted = 0;
@@ -1170,6 +1177,32 @@ AggregatedQuality aggregate_episode(const Episode& episode) {
 AggregatedQuality aggregate_work(const Project& work) {
     AggregatedQuality result;
     if (work.episodes.empty()) return result;
+    const bool movie = work.offer.is_object() && work.offer.value("scale", std::string{}) == "movie";
+    if (movie) {
+        // 电影整片质量：公共准备只计一次，唯一特殊单集承载整片生产；所有工作项直接按全局权重合成。
+        int total_weight = 0;
+        std::array<int, kDimensionCount> weighted_dims{};
+        const auto accumulate_film_item = [&](const WorkItem& item) {
+            const int weight = std::max(item.quality_weight_permille, 0);
+            if (weight == 0) return;
+            total_weight += weight;
+            for (int i = 0; i < kDimensionCount; ++i) {
+                weighted_dims[static_cast<std::size_t>(i)] += item.quality.dims[static_cast<std::size_t>(i)] * weight;
+            }
+        };
+        for (const auto& item : work.common.items) accumulate_film_item(item);
+        for (const auto& episode : work.episodes) {
+            for (const auto& stage : episode.stages) for (const auto& item : stage.items) accumulate_film_item(item);
+        }
+        if (total_weight > 0) {
+            for (int i = 0; i < kDimensionCount; ++i) {
+                result.dims[static_cast<std::size_t>(i)] =
+                    (weighted_dims[static_cast<std::size_t>(i)] + total_weight / 2) / total_weight;
+            }
+        }
+        result.mean = mean_of(result.dims);
+        return result;
+    }
     // 公共层与单集层各自归一到 1000‰，再按层权重合成：
     // 作品 = 公共层 × W_common + 单集均分 × W_episode（DEC-STAFF-008 的 20% / 80%）。
     // 层权重取自蓝图：Σcommon 与 每集 Σepisode，validate 保证两者之和为 1000‰。
