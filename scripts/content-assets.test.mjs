@@ -39,9 +39,9 @@ test('通用事件模板：同坐标复现且 32 套跨多种子全部通过 eve
   }
 })
 
-test('通用企划模板：40 套覆盖 4x3 普通/高规格方案，同坐标复现且扰动在 DEC-MARKET-003 边界内', () => {
-  assert.equal(projectDoc.templates.length, 40)
-  assert.equal(projectDoc.templates.filter((tpl) => tpl.blueprint_status === 'registered' && tpl.blueprint_id.endsWith('_high_spec')).length, 16)
+test('通用企划模板：46 套覆盖 4x3 普通/高规格方案，同坐标复现且扰动在 DEC-MARKET-003 边界内', () => {
+  assert.equal(projectDoc.templates.length, 46)
+  assert.equal(projectDoc.templates.filter((tpl) => tpl.blueprint_status === 'registered' && tpl.blueprint_id.endsWith('_high_spec')).length, 22)
   const cells = new Set()
   for (let i = 0; i < projectDoc.templates.length; i++) {
     const tpl = projectDoc.templates[i]
@@ -70,7 +70,7 @@ test('正式企划卡分流：原创进员工提案，改编进市场，AI 生�
   assert.ok(market.cards.length > 0)
   assert.ok(market.cards.every((card) => ['manga', 'light_novel', 'game'].includes(card.source_type)))
   const cells = new Set(market.cards.map((card) => `${card.scale}_${card.tier}`))
-  for (const cell of ['ova_small', 'ova_medium', 'ova_large', 'short_small', 'short_medium', 'short_large', 'tv_small', 'tv_medium']) {
+  for (const cell of ['ova_small', 'ova_medium', 'ova_large', 'short_small', 'short_medium', 'short_large', 'tv_small', 'tv_medium', 'movie_small', 'movie_medium', 'movie_large']) {
     assert.ok(cells.has(cell), `正式市场改编卡缺少矩阵格 ${cell}`)
   }
   const templated = market.cards.filter((card) => card.template_id != null)
@@ -85,9 +85,7 @@ test('固定初始团队：4 人配置含 1 监督 1 演出，满足 DEC-STAFF-0
   assert.equal(roles.filter((r) => r === '监督').length, 1)
   assert.equal(roles.filter((r) => r === '演出').length, 1)
   const supervisor = openingDoc.members.find((m) => m.role === '监督')
-  // 开局只开放到 TV-中（55）：TV-大 与剧场版仍是 pending、不进四槽市场
-  // （DECISION_LOG DEC-PROD-006 段与「构建期排除 pending 规格」条），
-  // 因此这里守的是现行可接档位的门槛，而不是把人物强行抬到未开放规格。
+  // 开局四人编制仍按 TV-中监督门槛验收；TV-大仍 pending，电影蓝图虽已注册但受产能可达门限制，不会因此抬高开局人员门槛。
   assert.ok(supervisor.composite_s >= 55) // 满足 TV-中 (55) 监督门槛
   const fv = openingDoc.first_project_verification
   assert.ok(fv.estimated_14w_internal_capacity > fv.non_outsourceable_work)
