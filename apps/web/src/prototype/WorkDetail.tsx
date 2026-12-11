@@ -30,7 +30,7 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
   const [outsourceAmount, setOutsourceAmount] = useState(1)
   const [outsourceMode, setOutsourceMode] = useState<'normal' | 'emergency'>('normal')
   const [packageEpisodeId, setPackageEpisodeId] = useState('')
-  const [packageSupplierId, setPackageSupplierId] = useState('')
+  const [packageSupplierIds, setPackageSupplierIds] = useState<string[]>([])
   const episode: Episode = project.episodes.find((item) => item.index === episodeIndex) ?? project.episodes[0]
   const allItems = [...project.commonItems, ...project.episodes.flatMap((item) => item.workItems)]
   const itemOf = (key: string) => allItems.find((item) => item.key === key)
@@ -71,13 +71,16 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
         .filter((contract) => contract.item_id === outsourceItem.id)
         .reduce((sum, contract) => sum + (contract.work_total - contract.work_done), 0)
     : 0
-  /* 整话打包：供应商要覆盖这一话的全部工种、且每周能交 40 点以上，这是核心的准入条件。 */
+  /* 整话打包：勾选的外包商合起来覆盖这一话工种即可，每家都要有 40 点以上的可用档期。 */
   const packageEpisode = coreProject.episodes.find((item) => item.id === packageEpisodeId) ?? coreProject.episodes[0]
-  const packageAbilities = packageEpisode ? [...new Set(packageEpisode.stages.flatMap((stage) => stage.items).map((item) => item.ability))] : []
+  const packageAbilities = packageEpisode ? [...new Set(packageEpisode.stages.flatMap((stage) => stage.items)
+    .filter((item) => item.outsourceable && !item.is_gate).map((item) => item.ability))] : []
   const packageSuppliers = state.suppliers.filter((supplier) => supplier.unlocked_week <= company.week
     && supplier.capacity_per_week >= 40 && supplierRoom(supplier.id) >= 40
-    && packageAbilities.every((ability) => supplier.specialties.includes(ability)))
-  const packageSupplier = packageSuppliers.find((supplier) => supplier.id === packageSupplierId) ?? packageSuppliers[0]
+    && supplier.specialties.some((ability) => packageAbilities.includes(ability)))
+  const packageChosen = packageSuppliers.filter((supplier) => packageSupplierIds.includes(supplier.id))
+  const packageCovered = packageAbilities.length > 0
+    && packageAbilities.every((ability) => packageChosen.some((supplier) => supplier.specialties.includes(ability)))
   const deliverable = [...coreProject.common.items, ...coreProject.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))].filter((item) => item.is_gate).every((item) => BigInt(item.work_done) * 1000n >= BigInt(item.deliver_at) * BigInt(item.work_total))
   const gateItems = episode.workItems.filter((item) => item.isGate)
 
@@ -87,7 +90,7 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
     setOutsourceAmount(1)
     setOutsourceMode('normal')
     setPackageEpisodeId('')
-    setPackageSupplierId('')
+    setPackageSupplierIds([])
   }, [project.id])
 
   useEffect(() => {
@@ -253,12 +256,21 @@ export function WorkDetail({ project, data, state, busy, execute, onBack, focus,
           <p className="proto-footnote">{panels.outsourceDesk.packageNote}</p>
           <form className="proto-outsource-form is-package" onSubmit={async (event) => {
             event.preventDefault()
-            if (!packageEpisode || !packageSupplier) return
-            await execute(() => packageEpisodeV4(state, project.id, packageEpisode.id, packageSupplier.id))
+            if (!packageEpisode || !packageCovered) return
+            await execute(() => packageEpisodeV4(state, project.id, packageEpisode.id, packageChosen.map((supplier) => supplier.id)))
           }}>
-            <label>{panels.outsourceDesk.packageEpisode}<select aria-label={panels.outsourceDesk.packageEpisode} value={packageEpisode?.id ?? ''} onChange={(event) => { setPackageEpisodeId(event.target.value); setPackageSupplierId('') }}>{coreProject.episodes.map((item) => <option key={item.id} value={item.id}>{fmt(panels.episodeList.noLabel, { no: item.index })}</option>)}</select></label>
-            <label>{panels.outsourceDesk.packageSupplier}<select aria-label={panels.outsourceDesk.packageSupplier} value={packageSupplier?.id ?? ''} disabled={packageSuppliers.length === 0} onChange={(event) => setPackageSupplierId(event.target.value)}>{packageSuppliers.length === 0 && <option value="">{ui.none}</option>}{packageSuppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select></label>
-            <button className="button primary" disabled={busy || !packageEpisode || !packageSupplier || coreProject.status !== 'producing' || state.company.status !== 'running'}>{panels.outsourceDesk.packageAction}</button>
+            <label>{panels.outsourceDesk.packageEpisode}<select aria-label={panels.outsourceDesk.packageEpisode} value={packageEpisode?.id ?? ''} onChange={(event) => { setPackageEpisodeId(event.target.value); setPackageSupplierIds([]) }}>{coreProject.episodes.map((item) => <option key={item.id} value={item.id}>{fmt(panels.episodeList.noLabel, { no: item.index })}</option>)}</select></label>
+            <div className="package-supplier-picks">
+              <span className="field-label">{panels.outsourceDesk.packageSupplier}</span>
+              <div className="package-supplier-list">
+                {packageSuppliers.length === 0 && <span className="package-supplier-empty">{ui.none}</span>}
+                {packageSuppliers.map((supplier) => <label key={supplier.id} className="package-supplier-pick">
+                  <input type="checkbox" checked={packageSupplierIds.includes(supplier.id)} onChange={(event) => setPackageSupplierIds((current) => event.target.checked ? [...current, supplier.id] : current.filter((id) => id !== supplier.id))} />
+                  <span>{supplier.name}</span>
+                </label>)}
+              </div>
+            </div>
+            <button className="button primary" disabled={busy || !packageEpisode || !packageCovered || coreProject.status !== 'producing' || state.company.status !== 'running'}>{panels.outsourceDesk.packageAction}</button>
           </form>
           <p className="proto-footnote">{packageSuppliers.length === 0 ? panels.outsourceDesk.packageEmpty : panels.outsourceDesk.packageNeed}</p>
         </Panel>
