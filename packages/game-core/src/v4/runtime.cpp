@@ -1354,7 +1354,7 @@ constexpr ScaleSpec kScaleSpecs[] = {
     {"movie_medium", "movie", "medium", 1, 48, 256000000, 82, 150, "movie_medium", "movie_medium_high_spec"},
     {"movie_large", "movie", "large", 1, 64, 444000000, 88, 150, "movie_large", "movie_large_high_spec"},
 };
-constexpr int kScaleSpecCount = static_cast<int>(sizeof(kScaleSpecs) / sizeof(kScaleSpecs[0]));
+constexpr int kLegacyScaleSpecCount = 8;  // 保留电影加入前的八格抽取坐标。
 
 // DEC-MARKET-003 坐标微扰范围（±8% / ±10% / ±2 周）与两项写入前硬校验。
 constexpr int kWorkPctBound = 8;
@@ -1558,7 +1558,7 @@ std::vector<const ScaleSpec*> cell_ladder(const ScaleSpec& drawn) {
 
 // 候选内子坐标 index*16+k，与 scripts/lib/market-oracle.mjs generateOffer 逐位一致：
 // k0 保留为历史题材坐标（现由独立 market_project_card purpose 选择题材）；k1 矩阵行、k2 工作量微扰、k3 制作费微扰、k4 工期微扰、k5 IP 上门、
-// k6 受众、k7 商业潜力、k8 声望门槛、k9 有效期、k10 高规格判定、k11 不可外包比例微扰、k12+ 渠道潜力。
+// k6 受众、k7 商业潜力、k8 声望门槛、k9 有效期、k10 高规格判定、k11 不可外包比例微扰、k12 电影格判定、k13 电影档位。
 Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capacity_centiper_week,
                     int reputation_cap = 120) {
     const auto sub = [&](int k) {
@@ -1574,7 +1574,12 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
     // DEC-MARKET-003 硬校验在写入市场前执行：先把工作量微扰钳到可行上界（不低于 -8% 下界），
     // 仍不可行则按不可外包总量升序回退到更小矩阵行，最后用工期 +2 周上界重试。
     // 只消费已抽取坐标、不重抽，保证同 (seed, week, index) 恒定产出且槽位数不受过滤影响。
-    const ScaleSpec& drawn = kScaleSpecs[sub(1) % kScaleSpecCount];
+    // 电影使用独立子坐标，不改变 TV/OVA/短篇既有随机序列。
+    const int movie_roll = static_cast<int>(sub(12) % 100);
+    const bool draw_movie = movie_roll >= 30 && movie_roll < 55;
+    const ScaleSpec& drawn = draw_movie
+        ? kScaleSpecs[8 + (sub(13) % 3)]
+        : kScaleSpecs[sub(1) % kLegacyScaleSpecCount];
     ScaleSpec high_spec_candidate = drawn;
     const bool high_spec_requested = sub(10) % 100 < static_cast<std::uint32_t>(kHighSpecChancePercent) &&
                                      drawn.high_spec_blueprint_id != nullptr;

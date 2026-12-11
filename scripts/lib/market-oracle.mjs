@@ -13,7 +13,7 @@
 //
 // 坐标随机统一使用 scripts/lib/coordinate-random.mjs，与 kernel.cpp 同一算法。
 // 坐标：stream=market(4)，purpose=hash('offer_gen') / hash('heat') / hash('market_project_card')。
-// Offer 数值仍用 offer_gen 的 index*16+k（k=1..15，k0 保留历史题材坐标）；内容卡身份另用 market_project_card 的 index 坐标。
+// Offer 数值仍用 offer_gen 的 index*16+k（k0 保留历史题材坐标；k12/k13 独立抽电影格与档位）；内容卡身份另用 market_project_card 的 index 坐标。
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { Stream, hashText, draw, drawBelow } from './coordinate-random.mjs'
@@ -224,7 +224,13 @@ export function generateOffer(seed, week, index, opts = {}) {
   // 开局目录槽（DEC-MARKET-005 的 TV-小挑战路线）不是随机企划，可显式关闭产能过滤。
   const forced = opts.cell ? MATRIX_CELLS.find((cell) => cell.cell === opts.cell) : null
   if (opts.cell && !forced) throw new Error(`未知矩阵行 ${opts.cell}`)
-  const drawn = forced ?? MATRIX_CELLS[subBelow(1, MATRIX_CELLS.length)]
+  // 电影使用独立坐标，保持既有八格矩阵的历史随机序列。
+  const legacyCells = MATRIX_CELLS.filter((cell) => cell.scale !== 'movie')
+  const movieCells = MATRIX_CELLS.filter((cell) => cell.scale === 'movie')
+  const movieRoll = subBelow(12, 100)
+  const drawn = forced ?? (movieRoll >= 30 && movieRoll < 55
+    ? movieCells[subBelow(13, movieCells.length)]
+    : legacyCells[subBelow(1, legacyCells.length)])
   const highSpecRequested = opts.productionSpec === 'high_spec' ||
     (!opts.cell && subBelow(10, 100) < params.high_spec_chance_percent)
   const highSpecCandidate = highSpecRequested && drawn.high_spec_blueprint_id
