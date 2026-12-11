@@ -385,7 +385,8 @@ export function createPolicy(spec) {
         } else if (bestCandidate && level.rosterChurn) {
           // 换血：名册填满就不再招人，等于永久锁死在开局那批人的维度覆盖上。
           const weakest = weakestMember(obs.staff.filter((member) => member.assignment === null &&
-            !producing(obs).some((work) => work.supervisor === member.id)))
+            !producing(obs).some((work) => work.supervisor === member.id) &&
+            !(opts.supervisorTarget > 1 && isSupervisorRole(member.role))))
           if (weakest && bestCandidate.gain > weakest.loss + (opts.fillCapacity ? 4 : 12)) {
             actions.push({ cmd: 'dismiss_staff', args: { staff_id: weakest.member.id }, reason: 'upgrade_roster' })
             actions.push({ cmd: 'hire_core', args: { staff_id: bestCandidate.entry.id }, reason: 'upgrade_roster' })
@@ -516,8 +517,11 @@ export function createPolicy(spec) {
 
       // --- 裁员：现金吃紧且有人长期闲置时，先砍固定成本 ---
       if (level.growRoster && obs.finance.balance < reserve * 0.8) {
+        // 多开路线的空闲监督是下一部作品的开工前提，不能在同周薪资裁剪里先裁掉、
+        // 又拿他当 pickOffer 的可用席位，否则 start_work 会撞 INV-27。
         const idle = obs.staff.filter((member) => member.employment === 'core' &&
-          member.assignment === null && !producing(obs).some((work) => work.supervisor === member.id))
+          member.assignment === null && !producing(obs).some((work) => work.supervisor === member.id) &&
+          !(opts.supervisorTarget > 1 && isSupervisorRole(member.role)))
         if (idle.length > 2) {
           const victim = idle.sort((a, b) => a.abilities.animation - b.abilities.animation)[0]
           actions.push({ cmd: 'dismiss_staff', args: { staff_id: victim.id }, reason: 'payroll_cut' })
@@ -535,7 +539,10 @@ export function createPolicy(spec) {
         // 每周刷新会让"长期没活就放宽规模/可行性"的兜底永远不触发。
         const idleWeeks = week - (memory.lastStartWeek ?? 0)
         const relaxScale = idleWeeks >= 6
-        const choice = pickOffer(obs, opts, level, reserve, relaxScale, memory)
+        const plannedBusy = new Set(actions
+          .filter((action) => action.cmd === 'appoint_supervisor')
+          .map((action) => action.args.staff_id))
+        const choice = pickOffer(obs, opts, level, reserve, relaxScale, memory, plannedBusy)
         if (choice) {
           const args = { offer_id: choice.offer.id, mode: choice.mode }
           if (choice.mode === 'committee') {
@@ -792,10 +799,11 @@ function supplierCapacity(obs) {
   return (obs.suppliers ?? []).reduce((sum, supplier) => sum + (supplier.capacity_per_week ?? 0), 0)
 }
 
-function pickOffer(obs, opts, level, reserve, relaxScale = false, memory = {}) {
+function pickOffer(obs, opts, level, reserve, relaxScale = false, memory = {}, plannedBusy = new Set()) {
   const candidates = []
   const liveCount = producing(obs).length
-  const busy = new Set(producing(obs).map((work) => work.supervisor))
+  // 同周先换监督会把替补占住；只看 obs 的旧在制席位会误判他仍空闲，开工撞 INV-27。
+  const busy = new Set([...producing(obs).map((work) => work.supervisor), ...plannedBusy])
   const freeSupervisors = (obs.staff ?? []).filter((member) => member.employment === 'core' &&
     !busy.has(member.id) && !member.assignment)
   for (const offer of obs.market) {
