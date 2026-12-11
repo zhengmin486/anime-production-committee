@@ -22,15 +22,18 @@ const V4_STAFF_KEYS = [
 // 人物卡源文件只写内容字段；forced_rest_weeks 是入职时注入的运行期状态。
 const CONTENT_STAFF_KEYS = V4_STAFF_KEYS.filter((field) => field !== 'forced_rest_weeks')
 
-// DEC-PROD-006 矩阵中尚无对应蓝图的格（剧场版独立建模、TV-大 待裁决）：
-// 内容目录允许引用，但必须显式标 blueprint_status="pending"，不得伪装成已注册。
-const PENDING_CELLS = new Set(['tv_large', 'movie_small', 'movie_medium', 'movie_large'])
+// 剧场版三格仍无可注册蓝图；TV-大矩阵已注册，但其原创卡暂留提案通道外，
+// 因 review_staff_proposal 仅接收 scale/style，build_custom_draft 会把 tv 映射为 tv_small。
+const PENDING_CELLS = new Set(['movie_small', 'movie_medium', 'movie_large'])
+const PENDING_ORIGINAL_PROPOSAL_CARDS = new Set(['proj_iron_vanguard'])
 let pendingBlueprintRefs = 0
 function checkBlueprintRef(scope, item) {
   const cell = item.matrix_cell ?? `${item.scale}_${item.tier}`
   const status = item.blueprint_status ?? 'registered'
   if (status === 'pending') {
-    if (!PENDING_CELLS.has(cell)) fail(scope, `未注册蓝图只允许出现在待裁决矩阵格，当前 ${cell}`)
+    const pendingOriginalProposal = scope.startsWith('content/projects/') && item.source_type === 'original' &&
+      PENDING_ORIGINAL_PROPOSAL_CARDS.has(item.id) && cell === 'tv_large'
+    if (!PENDING_CELLS.has(cell) && !pendingOriginalProposal) fail(scope, `未注册引用不允许出现在当前矩阵格/业务入口，当前 ${cell}`)
     pendingBlueprintRefs++
     return
   }
