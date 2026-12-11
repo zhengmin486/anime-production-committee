@@ -1860,6 +1860,8 @@ struct ProjectCard {
     std::string id;
     std::string name;
     std::string scale;
+    std::string tier;
+    std::string blueprint_id;
     std::string genre;
     std::string logline;
 };
@@ -1871,7 +1873,8 @@ const std::vector<ProjectCard>& project_card_catalog() {
             const Json bundle = Json::parse(apc::v4::projectcard::embedded_project_cards());
             for (const auto& raw : bundle.at("cards")) {
                 parsed.push_back(ProjectCard{raw.value("id", std::string{}), raw.value("name", std::string{}),
-                                             raw.value("scale", std::string{}), raw.value("genre", std::string{}),
+                                             raw.value("scale", std::string{}), raw.value("tier", std::string{}),
+                                             raw.value("blueprint_id", std::string{}), raw.value("genre", std::string{}),
                                              raw.value("logline", std::string{})});
             }
         } catch (const Json::exception&) {

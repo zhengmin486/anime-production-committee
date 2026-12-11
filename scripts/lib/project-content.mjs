@@ -172,6 +172,8 @@ export function staffProposalFor({ seed, week, cards, rosterIds, draftName = nul
     name: card.name,
     source: 'original',
     scale: card.scale,
+    tier: card.tier,
+    blueprint_id: card.blueprint_id,
     genre: card.genre,
     logline: card.logline,
     proposed_by: proposedBy,
