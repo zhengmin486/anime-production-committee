@@ -1922,6 +1922,8 @@ Json v4_series_deliveries(int rounds, const char* ip_id, const char* genre) {
         std::string offer_id;
         std::int64_t entry_barrier = 0;
         for (auto& slot : state.at("market").at("slots")) {
+            // 本用例验证既有 OVA/短篇/TV 的续作商业基数；电影另有单片商业节奏，不混入系列前缀样本。
+            if (slot.value("scale", std::string{}) == "movie") continue;
             slot["allowed_modes"] = Json::array({"contract"});
             slot["ip_id"] = ip_id;
             slot["genre"] = genre;
@@ -4768,7 +4770,7 @@ TEST(V4StaffProposal, AdoptModifyRejectShareTheCustomDraftEconomy) {
     };
     expect_rejected(Json{{"state", state}, {"action", "publish"}}, "INVALID_INPUT");
     expect_rejected(Json{{"state", state}, {"action", 1}}, "INVALID_INPUT");
-    expect_rejected(Json{{"state", state}, {"action", "modify"}, {"scale", "movie"}}, "INVALID_INPUT");
+    expect_rejected(Json{{"state", state}, {"action", "modify"}, {"scale", "novella"}}, "INVALID_INPUT");
     expect_rejected(Json{{"state", state}, {"action", "modify"}, {"style", 3}}, "INVALID_INPUT");
     auto empty = state;
     empty["market"]["staff_proposal"] = nullptr;
