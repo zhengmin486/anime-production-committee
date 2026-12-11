@@ -130,7 +130,19 @@
       "set_company_funds"
     ],
     "total_scenario_commands": 10,
-    "notes": "只扩充三条既有 §5 玩家命令；不新增调试或管理权限，越权命令必须被 Runtime 拒绝而不是绕过。"
+    "notes": "只扩充三条既有 §5 玩家命令；不新增调试或管理权限，越权命令必须被 Runtime 拒绝而不是绕过。",
+    "full_play_authority": "docs/canon/M0_CONTRACT_FREEZE.md §14.21.1（负责人 2026-12-11 裁决批准）",
+    "full_play_commands": [
+      "initialize", "assign_staff", "hire_core", "hire_temporary", "sign_outsourcing",
+      "advance_week", "resolve_event", "start_work", "deliver_work", "upgrade_facility_expansion",
+      "lock_offer", "abort_work", "request_extension", "dismiss_staff", "assign_work_item",
+      "appoint_supervisor", "change_staff_profession", "request_release", "set_work_plan",
+      "package_episode", "end_company", "create_custom_offer", "adopt_proposal", "reject_proposal",
+      "review_staff_proposal", "buy_tv_service"
+    ],
+    "full_play_total": 26,
+    "full_play_mode": "fullPlay",
+    "notes_full_play": "正式 M7 运行覆盖玩家全操作；原十条裁决原文不变，新增范围由 §14.21.1 单独登记。"
   },
   "contract_fields": {
     "state.archive": [

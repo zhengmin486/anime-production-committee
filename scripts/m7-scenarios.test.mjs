@@ -16,10 +16,12 @@ const {
   M7_COMMAND_WHITELIST, M7_SCENARIO_COMMAND_CONTRACT, M7_SCENARIO_EXTENSION_COMMANDS,
   M7_SCENARIO_EXTENSION_POSITIONS, M7_READ_ONLY_COMMANDS, M7_STOP_LINE,
   M7_ROUTES, M7_METRICS, M7_METRIC_IDS, M7_EXTRA_OBSERVATIONS, M7_REPUTATION_TARGETS,
+  M7_FULL_PLAY_AUTHORITY, M7_FULL_PLAY_COMMANDS, M7_FULL_PLAY_COMMAND_CONTRACT, M7_FULL_PLAY_POLICY,
   scenarioRuns, findVariant, variantCommands, assertStrategyCommand, runScenario, evaluateExpectations,
-  evaluateReputationTargets, newScenarioContext, planWeek
+  evaluateReputationTargets, newScenarioContext, planWeek, policyForVariant
 } = await import('./lib/m7-scenarios.mjs')
 const { REPUTATION_TIER_BOUNDARIES } = await import('./lib/reputation-oracle.mjs')
+const { POLICY_COMMANDS } = await import('../sim/src/driver.mjs')
 
 function stubKernel() {
   const stubState = (week) => ({
@@ -296,8 +298,11 @@ test('M7 策略跨首作交付预演：真实 Runtime 解锁 Lv.1 后能扩编�
     }
     return result
   }
+  // 三开是正式运行的路线目标，按全操作模式验证；原登记模式的简化策略不再是正式口径。
+  const fullEngine = { call: traceCall, fingerprint: { build_id: 'test' }, summary: () => ({}) }
   const prep = runScenario({
-    call: traceCall, route_id: 'multi_project', variant_id: 'in_house_triple', seed,
+    call: traceCall, engine: fullEngine, fullPlay: true, policySeed: seed,
+    route_id: 'multi_project', variant_id: 'in_house_triple', seed,
     weeks: M7_STOP_LINE.prep_run_max_weeks,
     save_restore_week: M7_STOP_LINE.prep_save_restore_week
   })
@@ -718,4 +723,59 @@ test('M7 交付指标：按 Runtime Archive 的 DELIVERED/ABORTED 状态区分�
   ] } } }
   assert.equal(metric('delivered_projects')(ctx), 2)
   assert.equal(metric('low_quality_deliveries')(ctx), 1)
+})
+
+test('M7 全操作契约：正式运行命令面与 SEP 玩家操作集一致，原十条裁决原文保留', () => {
+  assert.deepEqual([...M7_SCENARIO_COMMAND_CONTRACT],
+    [...M7_COMMAND_WHITELIST, ...M7_SCENARIO_EXTENSION_COMMANDS], '历史十条不得被新裁决改写')
+  assert.ok(M7_FULL_PLAY_COMMAND_CONTRACT.length > M7_SCENARIO_COMMAND_CONTRACT.length)
+  for (const name of POLICY_COMMANDS) {
+    assert.ok(M7_FULL_PLAY_COMMANDS.includes(name), `${name} 必须是玩家操作`)
+    assert.ok(M7_FULL_PLAY_COMMAND_CONTRACT.includes(name), `${name} 必须进入正式 M7 命令面`)
+  }
+  for (const name of ['abort_work', 'request_extension', 'dismiss_staff', 'assign_work_item',
+    'appoint_supervisor', 'change_staff_profession', 'request_release', 'set_work_plan',
+    'create_custom_offer', 'adopt_proposal', 'reject_proposal', 'review_staff_proposal',
+    'lock_offer', 'buy_tv_service']) {
+    assert.ok(M7_FULL_PLAY_COMMAND_CONTRACT.includes(name), `${name} 此前只在本地实验可用，现在必须进入正式场景`)
+    assert.ok(!M7_COMMAND_WHITELIST.includes(name), `${name} 不属于 2026-12-03 的历史白名单`)
+  }
+  for (const name of ['grant_funds', 'finalize_delivery', 'finalize_company', 'set_company_funds']) {
+    assert.ok(!M7_FULL_PLAY_COMMAND_CONTRACT.includes(name), `${name} 不是玩家操作`)
+  }
+  assert.match(M7_FULL_PLAY_AUTHORITY, /2026-12-11/)
+  for (const route of M7_ROUTES) {
+    for (const variant of route.variants) {
+      const key = `${route.id}/${variant.id}`
+      const policy = policyForVariant(route.id, variant.id)
+      assert.equal(policy.id.split('/')[0], M7_FULL_PLAY_POLICY[key].archetype)
+      assert.equal(typeof policy.snapshot, 'function', '策略必须可分叉快照')
+      assert.equal(typeof policy.restore, 'function', '策略必须可恢复快照')
+    }
+  }
+})
+
+test('M7 全操作执行：正式场景通过 SEP 周循环下发玩家命令，分叉重放一致', () => {
+  const fullEngine = { call, fingerprint: { build_id: 'test' }, summary: () => ({}) }
+  for (const [route_id, variant_id, seed] of [
+    ['quality_single', 'single', 20261207],
+    ['multi_project', 'asset_light_dual', 20261223]
+  ]) {
+    const result = runScenario({ call, engine: fullEngine, fullPlay: true, policySeed: seed,
+      route_id, variant_id, seed, weeks: 12, save_restore_week: 8 })
+    const label = `${route_id}/${variant_id}`
+    assert.equal(result.execution_mode, 'full_play')
+    assert.ok(result.policy_id, `${label} 必须登记实际策略`)
+    assert.ok(result.state_valid, `${label} 终局状态非法: ${JSON.stringify(result.state_error)}`)
+    assert.equal(result.metrics.weeks_advanced, 12)
+    assert.equal(result.metrics.opening_funds, openingDoc.initial_company_state.opening_funds)
+    assert.ok(result.commands.every((name) => M7_FULL_PLAY_COMMAND_CONTRACT.includes(name) ||
+      M7_READ_ONLY_COMMANDS.includes(name)), `${label} 出现未登记命令 ${result.commands}`)
+    assert.ok(result.commands.length >= 8, `${label} 全操作模式命令覆盖过窄: ${result.commands}`)
+    assert.equal(result.save_restore.replay.equal, true, `${label} 有记忆策略的分叉重放必须一致`)
+    assert.deepEqual(Object.keys(result.metrics).sort(), [...M7_METRIC_IDS].sort())
+  }
+  assert.throws(() => runScenario({ call, fullPlay: true, route_id: 'quality_single',
+    variant_id: 'single', seed: 20261207, weeks: 12 }), /需要带 call/,
+    '全操作模式不接受只传 call 的旧接线')
 })
