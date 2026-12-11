@@ -750,3 +750,10 @@ superseded_by: []
 - 性质变化：旧结论「质量天花板锁死 B 档、必须改传导链」只在旧 `registered` 路径成立；新路径证明 A 档可达，问题收窄为「S 档（≥85）仍未达、最高 83」。规则层事实（评级阶梯、正分基准、档位边界、弹性工位容量表）不变，但**可达性实测结论必须更新**。我在 `ISSUE60_FULLPLAY_BANKRUPTCY` §1 写的「规则层结论不受影响」只适用于规则定义，不适用于可达性判断，已更正。
 - **未擅自改目标区间**：`M7_REPUTATION_TARGETS` 是负责人裁决后登记，本文只报告其在新路径下失效的事实，是否再重登记需裁决。3 组单开破产仍在（见破产缺陷文档）。
 - 证据：`docs/evidence/ISSUE60_FULLPLAY_RESULTS_MAJOR_CORRECTION_2026-12-11.md`（阶段数据，5 组仍在跑）。
+
+## Issue #60 破产修复：设施维护费纳入现金储备（2026-12-11）
+
+- 自主决策修复 #342 全操作路径的 3 组单开破产。根因比初判更深：SEP `weeklyFixedCost()` 写死 Lv0 运营费 200k，而 Runtime `kernel.cpp:1224` 维护费按等级 200k→2.45M 跳涨；所有储备闸门（招聘/开工/升级）都低估 0.65–2.25M/周，现金被逐步抽干。
+- 修复（`sim/src/policies.mjs` +16/-2）：新增与 kernel 一致的 `FACILITY_MAINTENANCE` 表，`weeklyFixedCost` 按设施等级取真实维护费，设施升级额外留 `weeklyFixedCostAfterUpgrade × reserveWeeks` 的储备。不改 Runtime 经济公式/维护费数值/内容配置。
+- 验证：SEP 单测 14/14、`node --check` 通过；本地 CLI shim 缺 5 条 SEP 命令无法跑 fullPlay，以合并后正式模拟 run 验证原 3 个破产 seed 是否跑满 520 周。目标区间本 PR 未改（另需裁决）。
+- 证据：`docs/evidence/ISSUE60_BANKRUPTCY_FIX_2026-12-11.md`。
