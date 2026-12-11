@@ -213,12 +213,12 @@ test('#182 跨编制不变式：市场里出现的每个高规格企划都通过
   }
 })
 
-test('矩阵候选覆盖 OVA/短篇/TV 三类规模', () => {
+test('矩阵候选覆盖 OVA/短篇/TV/剧场版四类规模', () => {
   const scales = new Set()
   for (let seed = 1; seed < 40; seed++) {
     for (let i = 0; i < 4; i++) scales.add(generateOffer(seed, i, i, { coreStaffSlots: 24 }).scale)
   }
-  assert.deepEqual([...scales].sort(), ['ova', 'short', 'tv'])
+  assert.deepEqual([...scales].sort(), ['movie', 'ova', 'short', 'tv'])
 })
 
 test('DEC-MARKET-003 微扰边界：工作量 ±8%、制作费 ±10%、工期 ±2 周', () => {
