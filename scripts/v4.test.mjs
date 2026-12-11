@@ -3371,6 +3371,33 @@ test('裁决二：修改只开放规模与风格，经济字段仍按矩阵重�
   }
 })
 
+test('电影员工原创提案按卡片档位实例化对应蓝图、预算与工期', () => {
+  const expected = [
+    { tier: 'small', blueprint_id: 'movie_small', budget: 140000000, weeks: 36, work: 10000 },
+    { tier: 'medium', blueprint_id: 'movie_medium', budget: 256000000, weeks: 48, work: 16000 },
+    { tier: 'large', blueprint_id: 'movie_large', budget: 444000000, weeks: 64, work: 24000 },
+  ]
+  for (const [index, spec] of expected.entries()) {
+    const state = funded(ok('initialize', { seed: 20261220 + index }).state)
+    state.company.reputation = 120
+    state.market.staff_proposal = {
+      id: `staff_proposal_movie_${spec.tier}`, card_id: `proj_movie_${spec.tier}`,
+      name: `测试电影 ${spec.tier}`, source: 'original', scale: 'movie', tier: spec.tier,
+      blueprint_id: spec.blueprint_id, genre: 'scifi', logline: '电影原创提案档位回归测试',
+      proposed_by: state.staff[0].id, proposed_week: 0, expires_week: 4,
+    }
+    const adopted = ok('review_staff_proposal', { state, action: 'adopt' })
+    const draft = adopted.state.market.custom_offer
+    assert.equal(draft.scale, 'movie')
+    assert.equal(draft.tier, spec.tier)
+    assert.equal(draft.blueprint_id, spec.blueprint_id)
+    assert.equal(draft.contract_budget, spec.budget)
+    assert.equal(draft.duration_weeks, spec.weeks)
+    assert.equal(draft.total_work, spec.work)
+    assert.equal(draft.episode_count, 1)
+  }
+})
+
 test('裁决二：拒绝只清空提案槽，其余状态逐字段不变', () => {
   const state = staffProposalState()
   const rejected = ok('review_staff_proposal', { state, action: 'reject' })
@@ -3453,6 +3480,8 @@ test('裁决二：提案供给与 TS Oracle 逐周同式（含被占用与到期
       }
       assert.ok(actual, `seed ${seed} 第 ${week} 周应有提案`)
       assert.equal(actual.card_id, expectedSlot.card_id)
+      assert.equal(actual.tier, expectedSlot.tier)
+      assert.equal(actual.blueprint_id, expectedSlot.blueprint_id)
       assert.equal(actual.proposed_by, expectedSlot.proposed_by)
       assert.equal(actual.proposed_week, expectedSlot.proposed_week)
       assert.equal(actual.expires_week, expectedSlot.expires_week)
@@ -3492,7 +3521,7 @@ test('裁决二：两条来源交付后 WorkRecord 与 Archive 结构同构', ()
   const clean = structuredClone(base)
   clean.market.staff_proposal = null
   const custom = ok('create_custom_offer', { state: clean, name: proposal.name, source: 'original',
-    scale: proposal.scale, style: 'normal' })
+    scale: proposal.scale, style: 'normal', ...(proposal.scale === 'movie' ? { tier: proposal.tier } : {}) })
   const customStarted = ok('start_work', { state: custom.state, offer_id: custom.offer_id, mode: 'committee',
     percent: 10, committee_partner_ids: knownPartners })
   const customDelivered = deliver(customStarted.state, customStarted.work_id)
