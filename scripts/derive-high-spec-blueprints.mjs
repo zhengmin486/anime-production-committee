@@ -12,6 +12,7 @@ const VARIANTS = [
   ['short_medium', 'short_medium_high_spec'],
   ['short_large', 'short_large_high_spec'],
   ['tv_medium', 'tv_medium_high_spec'],
+  ['tv_large', 'tv_large_high_spec'],
 ]
 const TARGET = 'docs/blueprints'
 const check = process.argv.includes('--check')
