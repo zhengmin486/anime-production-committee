@@ -8021,6 +8021,21 @@ test('提案与原创草稿按 scale 映射已注册蓝图，含剧场版特殊�
     assert.equal(started.state.works[0].episodes.length, episodes)
     assert.deepEqual(ok('validate_state', { state: started.state }), { valid: true })
   }
+  let largeState = rich(ok('initialize', { seed: 71 }).state)
+  largeState.company.reputation = 200
+  const largeDraft = ok('create_custom_offer', {
+    state: largeState, name: '原创电影_大型', source: 'original', scale: 'movie', tier: 'large', style: 'normal',
+  }).state.market.custom_offer
+  assert.equal(largeDraft.tier, 'large')
+  assert.equal(largeDraft.blueprint_id, 'movie_large')
+  assert.equal(largeDraft.contract_budget, 444000000)
+  assert.equal(largeDraft.duration_weeks, 64)
+  assert.equal(largeDraft.total_work, 24000)
+  const invalidTier = call('create_custom_offer', {
+    state: largeState, name: '错误档位', source: 'original', scale: 'movie', tier: 'extra_large', style: 'normal',
+  })
+  assert.equal(invalidTier.error?.code, 'INVALID_INPUT')
+
   const seeds = new Map()
   for (let seed = 1; seed <= 30; seed++) {
     for (let week = 1; week <= 12; week++) {
