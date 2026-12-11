@@ -489,7 +489,8 @@ describe('v4 四工作区接入', () => {
     const drawer = await openWorkspace(user, '人事', '推荐人选')
     const group = within(drawer).getByRole('heading', { name: /^合作方推荐简历/ }).closest('.proto-panel') as HTMLElement
     /* 核心开局就供两份合作方推荐简历，与猎头池分开列，名字照实显示。 */
-    expect(within(group).getByText('泽野鸿志')).toBeVisible()
+    expect(within(group).getByText('石川小甫')).toBeVisible()
+    expect(within(group).getByText('神谷高志')).toBeVisible()
     /* 0 级编制 4 人、开局已有 4 名核心：核心会回 CAPACITY_EXCEEDED，界面提前禁用。 */
     expect(within(group).getAllByRole('button', { name: '签约' })[0]).toBeDisabled()
     expect(within(drawer).getByText('正式员工编制已满，扩建场地后才能继续签约')).toBeVisible()
