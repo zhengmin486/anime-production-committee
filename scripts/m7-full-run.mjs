@@ -36,9 +36,11 @@ if (existsSync(outputDir) && readdirSync(outputDir).length > 0) {
 }
 mkdirSync(outputDir, { recursive: true })
 
-const factory = (await import('../build/v4/v4.mjs')).default
-const core = await factory()
-const call = (name, payload) => JSON.parse(core[name](JSON.stringify(payload)))
+// 正式运行走 SEP 全操作驱动器：策略能用的命令面就是玩家能做的命令面。
+// 这里持有 engine 会话（而不只是 call 函数），驱动器才能按"事件→承诺→分配→推进→收尾"执行。
+const { loadEngine } = await import('../sim/src/core.mjs')
+const engine = await loadEngine({ entry: join(root, 'build', 'v4', 'v4.mjs') })
+const call = engine.call
 const allRuns = scenarioRuns()
 if (allRuns.length !== 30 || allRuns.some((run) => run.weeks !== M7_STOP_LINE.full_run_weeks)) {
   throw new Error(`正式运行清单异常：预期 30 组 × ${M7_STOP_LINE.full_run_weeks} 周，实际 ${allRuns.length} 组`)
@@ -69,6 +71,9 @@ for (let index = 0; index < runs.length; index++) {
   try {
     const result = runScenario({
       call,
+      engine,
+      fullPlay: true,
+      policySeed: scenario.seed,
       ...scenario,
       weeks: M7_STOP_LINE.full_run_weeks,
       save_restore_week: M7_STOP_LINE.save_restore_week,
@@ -99,6 +104,8 @@ for (let index = 0; index < runs.length; index++) {
       snapshots: result.snapshots,
       commands: result.commands,
       allowed_commands: result.allowed_commands,
+      execution_mode: result.execution_mode,
+      policy_id: result.policy_id,
       save_restore: result.save_restore,
       state_valid: result.state_valid,
       state_error: result.state_error,

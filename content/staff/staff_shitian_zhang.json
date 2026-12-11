@@ -27,13 +27,13 @@
       "coordination": 0
     },
     "potential": {
-      "planning": "v",
-      "direction": "o",
-      "original_art": "i",
-      "animation": "c",
-      "photography": "e",
-      "sound": "_",
-      "coordination": "c"
+      "planning": 90,
+      "direction": 100,
+      "original_art": 51,
+      "animation": 71,
+      "photography": 87,
+      "sound": 100,
+      "coordination": 99
     },
     "revealed_potential": {
       "planning": false,
@@ -44,11 +44,11 @@
       "sound": false,
       "coordination": false
     },
-    "talent_type": 68,
+    "talent_type": "genre_specialist",
     "weekly_salary": 49700,
     "signing_fee": 527000,
     "fatigue": 0,
-    "morale": "声线变化细腻，擅长神秘角色与难以判断真实意图的表演。",
+    "morale": 68,
     "departure_warning": false,
     "assignment_work_id": null,
     "last_participation": null,
@@ -71,11 +71,22 @@
   "content_proposals": {
     "strengths": "高能量热血演出不是最突出的个人标签；过度克制可能使情绪表达不够直观。",
     "weaknesses": "适合神秘人物、反派、复杂配角、奇幻与心理悬疑作品。",
-    "talent_note": "68：围绕声线辨识度、角色类型与表演方式设计的候选特性，当前通过 V4 七维能力表达，不新增声线专属规则字段；实际效果待系统规则与经营模拟验证。",
+    "talent_note": "V4 枚举占位（非语义映射；原始提案见 original_talent_proposal）：68：围绕声线辨识度、角色类型与表演方式设计的候选特性，当前通过 V4 七维能力表达，不新增声线专属规则字段；实际效果待系统规则与经营模拟验证。",
     "potential_clues": [
       "完成具有代表性的角色演绎后，可作为声优专长成长线索。",
       "与监督、演出及录音团队建立稳定合作后，可进一步发挥角色表演与声音控制能力。"
-    ]
+    ],
+    "original_talent_proposal": 68,
+    "original_morale_proposal": "声线变化细腻，擅长神秘角色与难以判断真实意图的表演。",
+    "original_potential_proposal": {
+      "planning": "v",
+      "direction": "o",
+      "original_art": "i",
+      "animation": "c",
+      "photography": "e",
+      "sound": "_",
+      "coordination": "c"
+    }
   },
   "tuning": {
     "status": "M7_TEMP：著名声优创作者致敬人物；高能力定位体现其代表性声音表演影响力，尚待实际招聘与经营模拟验证。",

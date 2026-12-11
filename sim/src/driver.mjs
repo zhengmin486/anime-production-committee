@@ -129,6 +129,7 @@ export function observe(state, engine, { preview = false } = {}) {
       scale: slot.scale,
       durationWeeks: slot.duration_weeks,
       totalWork: slot.total_work,
+      workloadScalePermille: slot.workload_scale_permille ?? 1000,
       nonOutsourceableWork: slot.non_outsourceable_work,
       episodeCount: slot.episode_count,
       budget: slot.contract_budget,
@@ -199,12 +200,21 @@ export function observe(state, engine, { preview = false } = {}) {
       id: contract.id, supplier_id: contract.supplier_id, item_id: contract.item_id,
       weekly_cap: contract.weekly_cap, work_total: contract.work_total, work_done: contract.work_done
     })),
-    recruitment: state.recruitment.pool.map((entry) => ({
-      id: entry.staff.id, name: entry.staff.name, role: entry.staff.role,
-      abilities: entry.staff.abilities, potential: entry.staff.potential,
-      salary: entry.staff.weekly_salary,
-      signingFee: entry.staff.signing_fee, origin: entry.origin, expiresWeek: entry.expires_week
-    })),
+    recruitment: [
+      ...state.recruitment.pool.map((entry) => ({
+        id: entry.staff.id, name: entry.staff.name, role: entry.staff.role,
+        abilities: entry.staff.abilities, potential: entry.staff.potential,
+        salary: entry.staff.weekly_salary,
+        signingFee: entry.staff.signing_fee, origin: entry.origin, expiresWeek: entry.expires_week
+      })),
+      // 内容人物卡是独立供给源（议题 #234），与常规 6 槽物理分离；不合并进来策略就永远看不到新卡。
+      ...(state.recruitment.content_candidates ?? []).map((entry) => ({
+        id: entry.staff.id, name: entry.staff.name, role: entry.staff.role,
+        abilities: entry.staff.abilities, potential: entry.staff.potential,
+        salary: entry.staff.weekly_salary,
+        signingFee: entry.staff.signing_fee, origin: entry.origin, expiresWeek: entry.expires_week
+      }))
+    ],
     temporary: state.temporary_candidates.map((entry) => ({
       id: entry.staff.id, role: entry.staff.role, abilities: entry.staff.abilities,
       potential: entry.staff.potential, salary: entry.staff.weekly_salary
@@ -220,7 +230,25 @@ export function observe(state, engine, { preview = false } = {}) {
         totalWork: total.total, doneWork: total.done, gates: total.gates, gatesDone: total.gatesDone,
         scale: work.offer?.scale ?? null, targetQuality: work.offer?.target_quality ?? null,
         teamSize: state.staff.filter((member) => member.assignment_work_id === work.id).length,
-        plan: work.plan
+        plan: work.plan,
+        // 工序级视图：assign_work_item 需要 item.id 与能力/进度；只暴露决策需要的字段。
+        items: (() => {
+          const rows = work.common.items.map((item) => ({ ...item, stage: 'common' }))
+          for (const [epIndex, episode] of work.episodes.entries()) {
+            for (const stage of episode.stages) {
+              for (const item of stage.items) rows.push({ ...item, stage: stage.key, episode: epIndex })
+            }
+          }
+          return rows.map((item) => ({
+            id: item.id, key: item.key, stage: item.stage, episode: item.episode ?? null,
+            ability: item.ability, secondary: item.secondary_ability ?? null,
+            workDone: item.work_done, workTotal: item.work_total,
+            deliverAt: item.deliver_at, isGate: item.is_gate,
+            weight: item.quality_weight_permille ?? 0,
+            deps: item.deps ?? [], contributors: item.contributors ?? [],
+            coreAesthetic: item.core_aesthetic ?? false
+          }))
+        })()
       }
     }),
     events: state.events.pending.map((pending) => ({

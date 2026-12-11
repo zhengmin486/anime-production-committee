@@ -110,14 +110,21 @@ test('指标：交付结果与声望原因被正确归类', () => {
 
 test('策略目录：每个 id 都能实例化，且行为接口齐全', () => {
   const ids = policyCatalog()
-  assert.ok(ids.length >= 30, '至少 30 种策略（10 原型 × 3 水平）')
+  assert.ok(ids.length >= 30, '至少 30 种策略（11 原型 × 3 水平）')
   for (const id of ids) {
     const policy = createPolicyById(id, { policySeed: 3 })
     assert.equal(typeof policy.chooseEvent, 'function', `${id} 缺少 chooseEvent`)
     assert.ok(policy.planCommit || policy.plan, `${id} 缺少承诺阶段`)
     assert.ok(policy.afterAdvance, `${id} 缺少收尾阶段`)
+    if (!id.startsWith('baseline/')) {
+      assert.equal(typeof policy.snapshot, 'function', `${id} 缺少策略快照（M7 分叉对照需要）`)
+      assert.equal(typeof policy.restore, 'function', `${id} 缺少策略恢复`)
+    }
   }
-  assert.equal(Object.keys(ARCHETYPES).length, 10)
+  assert.equal(Object.keys(ARCHETYPES).length, 11, '满编精工原型已随全操作覆盖进入正式目录')
+  for (const id of ['exp/staff_max', 'exp/staff_max_hire']) {
+    assert.ok(ids.includes(id), `${id} 必须出现在正式策略目录里`)
+  }
   assert.equal(Object.keys(LEVELS).length, 3)
   assert.throws(() => createPolicyById('not_a_thing/novice'), /未知原型/)
 })

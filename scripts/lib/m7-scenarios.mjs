@@ -3,6 +3,8 @@
 // M7 停止线：这里不启动 520 周正式运行，也不得依据尚未运行的结果调整任何参数。
 
 import { reputationTier } from './reputation-oracle.mjs'
+import { POLICY_COMMANDS, ActionGate, runWeek } from '../../sim/src/driver.mjs'
+import { createPolicy } from '../../sim/src/policies.mjs'
 
 export const M7_RULE_SOURCE = 'issue #8 §6/§7、M0 §14.21、issue #60 与 docs/evidence/M7_SCENARIO_INPUT_PREP_2026-12-03.md'
 
@@ -24,6 +26,25 @@ export const M7_SCENARIO_COMMAND_CONTRACT = Object.freeze([...M7_COMMAND_WHITELI
 
 // 只读的收尾与对照命令，不构成策略选择
 export const M7_READ_ONLY_COMMANDS = Object.freeze(['hash_state', 'validate_state', 'commercial_records'])
+
+// 2026-12-11 负责人裁决：M7 正式场景必须覆盖玩家全操作，而不是 2026-12-03 登记的十条子集。
+// 原十条保留为 M7_SCENARIO_COMMAND_CONTRACT（历史裁决原文不改写）；全操作执行模式独立登记，
+// 命令面直接取 SEP 驱动器的策略可用集，避免"正式场景一套、模拟器另一套"再次分叉。
+export const M7_FULL_PLAY_AUTHORITY = '负责人 2026-12-11 裁决：正式 M7 场景覆盖玩家全操作（M0 §14.21.1）'
+export const M7_FULL_PLAY_COMMANDS = Object.freeze([...POLICY_COMMANDS])
+export const M7_FULL_PLAY_COMMAND_CONTRACT = Object.freeze(
+  [...new Set([...M7_SCENARIO_COMMAND_CONTRACT, ...M7_FULL_PLAY_COMMANDS])]
+)
+// 路线 → SEP 原型。覆盖项保持路线意图（并发度、模式、外包），设施上限放开到 Lv6=30 人：
+// "单开不招人"是玩家的策略选择，不是编制限制；员工可换、可集中到同一项目。
+export const M7_FULL_PLAY_POLICY = deepFreeze({
+  'quality_single/single': { archetype: 'quality_first', level: 'expert', outsourcing: 'gap_fill' },
+  'multi_project/asset_light_dual': { archetype: 'outsource_heavy', level: 'expert', outsourcing: 'aggressive' },
+  // 三开要真的同时在制：早交会在门槛齐的当周把项目清掉，并发度永远堆不起来。
+  'multi_project/in_house_triple': { archetype: 'volume_first', level: 'expert', outsourcing: 'gap_fill',
+    deliveryRule: 'quality', supervisorTarget: 4 },
+  'steady_normal/steady': { archetype: 'cash_guard', level: 'expert', outsourcing: 'gap_fill' }
+})
 
 export const M7_STOP_LINE = deepFreeze({
   full_run_weeks: 520,
@@ -752,9 +773,86 @@ export function newScenarioContext(seed) {
   }
 }
 
+/** 路线 → SEP 策略实例。原型决定操作风格，路线决定并发/模式/外包，设施上限统一放开到 30 人编制。 */
+export function policyForVariant(route_id, variant_id, { policySeed = 1 } = {}) {
+  const key = `${route_id}/${variant_id}`
+  const spec = M7_FULL_PLAY_POLICY[key]
+  if (!spec) throw new Error(`M7_FULL_PLAY：路线 ${key} 未登记策略原型`)
+  const { variant } = findVariant(route_id, variant_id)
+  return createPolicy({
+    archetype: spec.archetype,
+    level: spec.level,
+    policySeed,
+    version: 'm7-fullplay-1.0.0',
+    overrides: {
+      concurrency: variant.concurrency,
+      preferModes: [...variant.mode_preference],
+      committeePercent: variant.committee?.percent ?? 0,
+      facilityTarget: 6,
+      outsourcing: spec.outsourcing,
+      ...(spec.deliveryRule ? { deliveryRule: spec.deliveryRule } : {}),
+      ...(spec.scalePreference ? { scalePreference: spec.scalePreference } : {}),
+      ...(spec.supervisorTarget ? { supervisorTarget: spec.supervisorTarget } : {})
+    }
+  })
+}
+
+/** 全操作模式的一周：由 SEP 驱动器执行，M7 只补登记指标，不重复实现玩家命令。 */
+export function runFullPlayWeek({ ctx, engine, policy, state, gate, week, previousRejects = [] }) {
+  const result = runWeek({ engine, policy, state, gate, week, previousRejects })
+  const fact = result.fact
+  const bump = (map, key) => { map[key] = (map[key] ?? 0) + 1 }
+  for (const action of fact.actions ?? []) {
+    ctx.commands_used.add(action.cmd)
+    if (!action.ok) continue
+    if (action.cmd === 'start_work') ctx.started_projects++
+    else if (action.cmd === 'hire_core') ctx.supervisor_hires++
+    else if (action.cmd === 'hire_temporary') ctx.temp_staff_hires++
+    else if (action.cmd === 'abort_work') ctx.aborted_projects++
+    else if (action.cmd === 'upgrade_facility_expansion') ctx.facility_upgrades++
+    else if (action.cmd === 'sign_outsourcing') ctx.outsource_contracts++
+    else if (action.cmd === 'resolve_event') ctx.event_resolutions++
+  }
+  for (const reject of result.rejects ?? []) {
+    if (reject.cmd === 'start_work') bump(ctx.start_rejections, reject.code ?? 'unknown')
+    if (reject.cmd === 'hire_temporary') bump(ctx.temp_rejections, reject.code ?? 'unknown')
+  }
+  // 与登记模式同口径：按周初真实在制状态采样，累计开工数不参与并发判断。
+  const activeWorks = state.works.filter((work) => work.status === 'producing')
+  ctx.max_concurrent_projects = Math.max(ctx.max_concurrent_projects, activeWorks.length)
+  if (activeWorks.length >= 3) {
+    ctx.weeks_at_concurrency_3++
+    if (ctx.first_reached_concurrency_3_week === null) ctx.first_reached_concurrency_3_week = week
+  }
+  ctx.supervisor_seats_peak = Math.max(ctx.supervisor_seats_peak,
+    new Set(activeWorks.map((work) => work.supervisor_staff_id).filter(Boolean)).size)
+  const current = result.state
+  ctx.min_cash = Math.min(ctx.min_cash, current.finance.balance)
+  const costs = fact.funds?.costs ?? {}
+  const weekly = Object.values(costs).reduce((sum, value) => sum + (typeof value === 'number' ? value : 0), 0)
+  if (weekly > 0) {
+    ctx.weekly_fixed_cost = weekly
+    ctx.cash_coverage_weeks_min = Math.min(ctx.cash_coverage_weeks_min, current.finance.balance / weekly)
+  }
+  ctx.salaried_staff_peak = Math.max(ctx.salaried_staff_peak,
+    current.staff.filter((member) => member.employment === 'core').length)
+  ctx.supplier_reserved_peak = Math.max(ctx.supplier_reserved_peak, current.contracts
+    .filter((contract) => contract.status === 'active')
+    .reduce((sum, contract) => sum + (contract.weekly_cap ?? 0), 0))
+  const coreCount = current.staff.filter((member) => member.employment === 'core').length
+  const assigned = current.staff.filter((member) => member.assignment_work_id).length
+  if (assigned < coreCount && current.works.some((work) => work.status === 'producing')) ctx.staffing_conflict_weeks++
+  for (const offer of current.market.slots) {
+    if (offer.ip_id || offer.offer_source_type === 'ip_visit') ctx.ip_offers_seen++
+    if (offer.ip_id && current.archive.series.some((series) => series.ip_id === offer.ip_id)) ctx.series_offer_matches++
+  }
+  return { state: current, fact, rejects: result.rejects ?? [] }
+}
+
 // 有界预演执行器：正式 520 周运行不在本分支触发（M7 停止线）。
 export function runScenario({ call, route_id, variant_id, seed, weeks = M7_STOP_LINE.prep_run_weeks,
-  save_restore_week = M7_STOP_LINE.prep_save_restore_week, environment = {} }) {
+  save_restore_week = M7_STOP_LINE.prep_save_restore_week, environment = {},
+  fullPlay = false, engine = null, policySeed = 1 }) {
   if (!Number.isInteger(weeks) || weeks < 1) throw new Error(`M7_STOP_LINE：weeks 必须是 ≥1 的整数，收到 ${weeks}`)
   if (!Number.isInteger(save_restore_week) || save_restore_week < 1) {
     throw new Error(`M7_STOP_LINE：save_restore_week 必须是 ≥1 的整数，收到 ${save_restore_week}`)
@@ -770,11 +868,16 @@ export function runScenario({ call, route_id, variant_id, seed, weeks = M7_STOP_
   if (save_restore_week >= weeks) {
     throw new Error(`M7_STOP_LINE：分叉对照周 ${save_restore_week} 必须早于运行长度 ${weeks}，否则分叉对照不会执行`)
   }
-  const allowed = variantCommands(variant)
+  const allowed = fullPlay ? M7_FULL_PLAY_COMMAND_CONTRACT : variantCommands(variant)
   const ctx = newScenarioContext(seed)
+  if (fullPlay && typeof engine?.call !== 'function') {
+    throw new Error('M7_FULL_PLAY：全操作模式需要带 call() 的引擎会话，策略命令由 SEP 驱动器统一执行')
+  }
+  const policy = fullPlay ? policyForVariant(route_id, variant_id, { policySeed }) : null
+  const gate = fullPlay ? new ActionGate(engine) : null
   const observed = (name, payload) => {
     if (!allowed.includes(name) && !M7_READ_ONLY_COMMANDS.includes(name)) {
-      throw new Error(`M7_WHITELIST：${name} 不是 #8 §6.1 登记的场景命令`)
+      throw new Error(`M7_WHITELIST：${name} 不是登记的场景命令`)
     }
     ctx.commands_used.add(name)
     return call(name, payload)
@@ -800,17 +903,24 @@ export function runScenario({ call, route_id, variant_id, seed, weeks = M7_STOP_
 
   let forked = false
   let replayVerified = null
+  let previousRejects = []
   while (state.company.status === 'running' && state.company.week < weeks) {
-    const step = planWeek({ ctx, call: traced, state, variant, allowed })
-    state = step.state
     const week = state.company.week
-    if (M7_STOP_LINE.milestone_weeks.includes(week)) snapshot(`milestone_week_${week}`)
-    if (week === save_restore_week && !forked) {
+    if (fullPlay) {
+      const step = runFullPlayWeek({ ctx, engine, policy, state, gate, week, previousRejects })
+      state = step.state
+      previousRejects = step.rejects
+    } else {
+      const step = planWeek({ ctx, call: traced, state, variant, allowed })
+      state = step.state
+    }
+    if (M7_STOP_LINE.milestone_weeks.includes(state.company.week)) snapshot(`milestone_week_${state.company.week}`)
+    if (state.company.week === save_restore_week && !forked) {
       // 第 260 周（预演为 prep 周）先做内存态 JSON 往返（M0 §8 的存档信封不在本模块范围），
       // 再与连续运行对照同一周的推进结果
       const restored = JSON.parse(JSON.stringify(state))
       if (JSON.stringify(restored) !== JSON.stringify(state)) throw new Error('M7_SAVE：状态 JSON 往返不一致')
-      snapshot(`save_restore_week_${week}`)
+      snapshot(`save_restore_week_${state.company.week}`)
       // 分叉周用一次性计数上下文（含 Map/Set 类字段独立副本），避免对照分支污染正式指标
       const branchContext = {
         ...ctx,
@@ -820,11 +930,23 @@ export function runScenario({ call, route_id, variant_id, seed, weeks = M7_STOP_
         min_cash: ctx.min_cash, cash_coverage_weeks_min: ctx.cash_coverage_weeks_min,
         weekly_fixed_cost: ctx.weekly_fixed_cost
       }
-      const branch = planWeek({ ctx: branchContext, call: traced, state: restored, variant, allowed })
-      const main = planWeek({ ctx, call: traced, state, variant, allowed })
+      let branch
+      let main
+      if (fullPlay) {
+        // 策略是有记忆的：先快照，分叉后原样恢复，主线与分叉才从同一决策状态起步。
+        const memory = policy.snapshot()
+        branch = runFullPlayWeek({ ctx: branchContext, engine, policy, state: restored, gate,
+          week: restored.company.week, previousRejects })
+        policy.restore(memory)
+        main = runFullPlayWeek({ ctx, engine, policy, state, gate, week: state.company.week, previousRejects })
+        previousRejects = main.rejects
+      } else {
+        branch = planWeek({ ctx: branchContext, call: traced, state: restored, variant, allowed })
+        main = planWeek({ ctx, call: traced, state, variant, allowed })
+      }
       const branchHash = observed('hash_state', { state: branch.state }).hash
       const mainHash = observed('hash_state', { state: main.state }).hash
-      replayVerified = { week, equal: branchHash === mainHash, branch: branchHash, main: mainHash }
+      replayVerified = { week: state.company.week, equal: branchHash === mainHash, branch: branchHash, main: mainHash }
       forked = true
       state = main.state
     }
@@ -838,6 +960,8 @@ export function runScenario({ call, route_id, variant_id, seed, weeks = M7_STOP_
     observations: Object.fromEntries(M7_EXTRA_OBSERVATIONS.map((id) => [id, ctx[id]])),
     commands: [...ctx.commands_used].sort(),
     allowed_commands: allowed,
+    execution_mode: fullPlay ? 'full_play' : 'registered',
+    policy_id: fullPlay ? policy.id : null,
     snapshots: ctx.snapshots,
     save_restore: { planned_week: save_restore_week, full_run_week: M7_STOP_LINE.save_restore_week, replay: replayVerified },
     state_valid: !validation.error,
