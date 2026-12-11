@@ -1924,6 +1924,8 @@ void refresh_staff_proposal(GameState& state, int week) {
                                           {"name", card.name},
                                           {"source", "original"},
                                           {"scale", card.scale},
+                                          {"tier", card.tier},
+                                          {"blueprint_id", card.blueprint_id},
                                           {"genre", card.genre},
                                           {"logline", card.logline},
                                           {"proposed_by", proposer},
