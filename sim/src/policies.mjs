@@ -8,6 +8,9 @@ const WEEKLY_POINTS_PER_STAFF = 70 // kernel：1 人周 = 70 点，只用于可�
 const DELIVERY_BUFFER_WEEKS = 1 // 截止前必须留出主动交付的窗口
 
 const FACILITY_COST = { 1: 24000000, 2: 48000000, 3: 85000000, 4: 135000000, 5: 210000000 }
+// kernel.cpp:1224 weekly_operations_cost——运营费随设施等级跳涨，早中期升级后最容易低估现金消耗。
+// 2026-12-11 修复：此前 weeklyFixedCost 写死 Lv0 的 200000，导致 #342 全操作正式模拟 3 组单开破产。
+const FACILITY_MAINTENANCE = [200000, 350000, 550000, 850000, 1250000, 1750000, 2450000]
 const CORE_CAPACITY = { 0: 4, 1: 8, 2: 12, 3: 16, 4: 20, 5: 24, 6: 30 }
 const TEMP_THRESHOLDS = [100, 250, 600, 2000, 10000, 60000, 300000]
 const TEMP_SEATS = [1, 1, 2, 2, 3, 3, 4, 4]
@@ -101,7 +104,15 @@ const producing = (obs) => obs.works.filter((work) => work.status === 'producing
 
 function weeklyFixedCost(obs) {
   const salaries = sum(obs.staff.filter((member) => member.employment === 'core').map((member) => member.salary))
-  return Math.max(400000, salaries + 200000)
+  const maintenance = FACILITY_MAINTENANCE[obs.company.facilityLevel] ?? FACILITY_MAINTENANCE[0]
+  return Math.max(400000, salaries + maintenance)
+}
+
+// 升级后每周固定支出（含新等级的维护费），用于升级前的现金储备闸门。
+function weeklyFixedCostAfterUpgrade(obs) {
+  const next = Math.min((obs.company.facilityLevel ?? 0) + 1, FACILITY_MAINTENANCE.length - 1)
+  const salaries = sum(obs.staff.filter((member) => member.employment === 'core').map((member) => member.salary))
+  return Math.max(400000, salaries + FACILITY_MAINTENANCE[next])
 }
 
 const REST_LOSS = 0.82 // 实测：每 12 周约 2 周全员强制休养，有效产能约为标称的 82%
@@ -360,7 +371,10 @@ export function createPolicy(spec) {
       if (level.facility && obs.company.facilityLevel >= 1 && obs.company.facilityLevel < opts.facilityTarget &&
           producing(obs).length > 0) {
         const cost = FACILITY_COST[obs.company.facilityLevel] ?? 0
-        if (cost > 0 && obs.finance.balance >= cost * (opts.fillCapacity ? 2.0 : 1.5)) {
+        // 升级费的 1.5-2 倍不够：升级后维护费按等级跳涨（Lv0 200k → Lv6 2.45M），
+        // 必须同时留够升级后 reserveWeeks 周的固定支出，否则现金流会被维护费逐步抽干到破产。
+        const reserveAfterUpgrade = weeklyFixedCostAfterUpgrade(obs) * opts.reserveWeeks
+        if (cost > 0 && obs.finance.balance >= cost * (opts.fillCapacity ? 2.0 : 1.5) + reserveAfterUpgrade) {
           actions.push({ cmd: 'upgrade_facility_expansion', args: {}, reason: 'capacity_upgrade' })
           memory.startBlockedUntil = 0
         }
