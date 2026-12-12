@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_yoshinari_hao",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_yoshinari_hao",
+    "name": "吉成皓",
+    "role": "作画",
+    "employment": "core",
+    "abilities": {
+      "planning": 64,
+      "direction": 92,
+      "original_art": 97,
+      "animation": 100,
+      "photography": 84,
+      "sound": 42,
+      "coordination": 88
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 80,
+      "direction": 100,
+      "original_art": 100,
+      "animation": 100,
+      "photography": 96,
+      "sound": 60,
+      "coordination": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "mentor_boost",
+    "weekly_salary": 49100,
+    "signing_fee": 567000,
+    "fatigue": 0,
+    "morale": 69,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "age": 36,
+    "gender": "男",
+    "one_line": "既能亲自画出关键镜头，也愿意把方法教给后来者。",
+    "bio": "从原画逐步拓展到角色设计、作画统筹和演出指导，尤其擅长夸张变形、动作爆发和富有设计感的视觉表现。重视团队创作活力，乐于培养年轻作画人员。",
+    "personality": [
+      "豪快",
+      "热情",
+      "乐于指导"
+    ],
+    "quote": "把想象画出来，再让更多人也能画出来。",
+    "visual": "色彩鲜明的休闲服，桌边贴满动作草图和新人练习稿；讲解时会亲自画出关键姿势，再让新人尝试不同解法。",
+    "representative_works": [
+      "《魔法工房》角色与作画统筹",
+      "《野性脉冲》动作演出"
+    ],
+    "story_hook": "新人无法画出夸张变形，他没有直接接手，而是示范三个不同程度的变形方案，让新人自己找到节奏。"
+  },
+  "content_proposals": {
+    "strengths": "高难度原画、角色设计、夸张变形、动作演出和新人培养。",
+    "weaknesses": "过度追求创作自由时容易忽略流程约束；需要制片明确资源和截止节点。",
+    "team_fit": "适合风格化动作、奇幻与原创项目；能提升团队创作能力，但需要稳定制片与流程支持。",
+    "talent_note": "mentor_boost：与成长型作画员工协作时能有效传递动作设计方法，带动团队能力成长。",
+    "potential_clues": [
+      "指导新人完成关键动作后，解锁“变形示范”。",
+      "连续担任作画统筹后，解锁“团队作画语言”。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP: 著名作画创作者致敬人物；七维能力按其代表性创作专长映射，数值定位为高规格人才候选，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以原型的作画专长为核心，区分动作、特效、实验性作画、作画监督与团队培养等不同方向；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP: 周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为《日本动画创作者名录》作画组；保留 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

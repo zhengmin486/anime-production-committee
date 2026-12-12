@@ -42,7 +42,7 @@ superseded_by: []
 | 7 | `buy_tv_service` 电视服务 | 仅委员会；委员会有 TV 伙伴时免费且禁止重复购买 | **未使用** | 当前委员会默认带 `partner_tv`，所以这条多数情况下本来就不需要 |
 | 8 | `create_custom_offer` / `adopt_proposal` / `reject_proposal` / `review_staff_proposal` | 自主原创、外部提案、员工原创提案（adopt/modify/reject，有到期周） | **未使用** | 整条"原创 IP"路线没跑过：既没有自定义企划，也不会积累系列 |
 | 9 | `set_work_plan.target` / `item_locks` | 定向单集/阶段；把指定员工锁到指定工序 | **未使用** | 只用了强度/焦点/外包/加班/打磨/自动流转，微操层完全空着 |
-| 10 | `package_episode` 整集协力 | 需单一供应商覆盖整集全部工种 | 已测，**当前不可用**（6 家供应商没有一家覆盖整集） | 需要确认是设计还是缺口 |
+| 10 | `package_episode` 整集协力 | 多家供应商按工种协作覆盖整集（2026-12-11 澄清） | 已测：单商拒绝、四家协作可完成一集打包 | 已按 DEC-Q10-002 落地；单商路径保留 |
 
 ## 3. 顺序与语义上的两处偏差
 
@@ -94,7 +94,7 @@ superseded_by: []
 | `adopt_proposal` / `reject_proposal` / `review_staff_proposal` | ✅ 已用 | 提案是每周常规决策；原创只作 IP 投资 |
 | `create_custom_offer` | ✅ 可用 | style 取值是 `normal/meme/ai`；受 `kDraftMinReputation=120` 声望门槛约束 |
 | `assign_work_item` | ✅ 可用 | 策略暂未主动使用（微操层），但命令已通、测试覆盖 |
-| `package_episode` | ⚠️ 结构性不可用 | 没有供应商覆盖整集全部工种，运行时返回 `INVALID_INPUT` |
+| `package_episode` | ✅ 多家协作可用 | DEC-Q10-002 后按工种分包给多家供应商；单商覆盖不足仍返回 `INVALID_INPUT` |
 
 ## 8. 补齐过程中新发现的一条耦合
 
@@ -107,3 +107,15 @@ superseded_by: []
 实测：200 周 9 部作品、质量 55.9，声望仍为 0，`create_custom_offer` 一次都没能触发（被门槛拒）。唯一跑出声望 >0 的是"外包 40% + 没有强制交付"那条（271），它才有资格谈原创。
 
 这条不是 bug，是两套系统耦合后的可达性问题：**声望既是长期目标，又是原创路线的入场券**。要不要解耦（例如降低草稿门槛、或让首次交付保底给声望），属于规则判断，需要你定。
+
+## 9. 2026-12-11 接入 M7 正式场景（全操作覆盖）
+
+负责人 2026-12-11 裁决：正式 M7 场景不能只跑 §7 补齐后仍留在模拟器里的玩家操作，必须覆盖玩家全操作。本节记录接入结果。
+
+- **命令面**：正式运行命令面取 SEP 驱动器 `POLICY_COMMANDS` 26 条（原十条历史登记 + 16 条补齐），登记于 `docs/fixtures/v4-contract-shape.json` 的 `full_play_commands`，裁决原文在 `docs/canon/M0_CONTRACT_FREEZE.md` §14.21.1。原十条常量与断言不改。
+- **执行器**：`scripts/m7-full-run.mjs` 持有引擎会话，走 SEP 周循环（事件→承诺→分配→推进→收尾）；`runScenario({ fullPlay: true, engine, policySeed })` 使用 `policyForVariant()` 按路线登记原型。旧的 `planWeek` 保留为登记模式回归，不再代表正式运行。
+- **编制口径**：设施上限按 Lv6=30 放开。"单开不招人"是策略配置，不是编制限制；员工可换、可全部集中到一个项目。这条直接来自对"8 人编制/员工可替换/30 人集中一个项目"三处误读的纠正。
+- **策略记忆**：`createPolicy()` 新增 `snapshot()` / `restore()`，只快照可变记忆并保持 `qualityByScale` 的闭包引用；第 260 周分叉对照从同一决策状态起步。
+- **实测**：单开 12 周下发 10 类命令、轻资产双开 52 周下发 15 类命令（含交付、监督替换、提案裁决、扩建），终局状态合法、分叉重放哈希一致；新增两条单文件测试全绿，`npm run audit:v4` 三方一致。
+- **仍未覆盖**：`package_episode` 是玩家命令且已进入正式命令面，但当前 6 家供应商没有一家覆盖整集全部工种，运行时仍返回 `INVALID_INPUT`；这是内容/供应商配置缺口，不是命令接线缺口。`end_company` 属于终局命令，在 520 周停止线的周循环里不下发，由运行时终局判定承担。
+- **三开修复**：旧登记模式的三开用例在干净基线也失败（同时最多 2 部）。全操作模式修了三处策略问题后，三个固定 seed 均在 52 周内真实达到三开：多开路线留空闲监督给下一部作品；`lastStartWeek` 只在真正开工时更新；观测补 `workload_scale_permille`，监督资格按引擎的类型×规模 S 门槛判定。用例已迁到正式执行路径。

@@ -237,6 +237,35 @@ if (!m7Shape) {
       if (outside.length) fail(`${route.id}/${variant.id} 使用了批准范围之外的命令：${outside.join(', ')}`)
     }
   }
+  // §14.21.1 全操作覆盖：正式运行命令面必须与 SEP 玩家操作集、期望表三方一致。
+  if (!Array.isArray(m7Shape.full_play_commands)) {
+    fail('期望表缺少 full_play_commands（M0 §14.21.1 的全操作契约）')
+  } else {
+    const fullModule = [...scenarioModule.M7_FULL_PLAY_COMMAND_CONTRACT]
+    if (fullModule.join(',') !== m7Shape.full_play_commands.join(',')) {
+      fail(`M7 全操作命令面与期望表不一致：${fullModule.join(', ')}`)
+    }
+    if (fullModule.length !== m7Shape.full_play_total) fail('M7 全操作命令总数与期望表不一致')
+    for (const name of scenarioModule.M7_FULL_PLAY_COMMANDS) {
+      if (!fullModule.includes(name)) fail(`SEP 玩家命令 ${name} 未进入正式 M7 命令面`)
+    }
+    const fullM0 = m0Source.match(/### 14\.21\.1[\s\S]*?(?=\n#{2,3} |$)/)?.[0] || ''
+    if (!fullM0.includes('2026-12-11')) fail('M0 §14.21.1 缺少 2026-12-11 裁决登记')
+    // initialize 是引擎入口；package_episode 是 §14.5 已登记的向后兼容增量（非 §5 编号）。
+    const nonNumbered = new Set(['initialize', 'package_episode'])
+    for (const name of m7Shape.full_play_commands) {
+      if (typeof core[name] !== 'function') fail(`全操作命令 ${name} 在 v4 核心不存在`)
+      if (nonNumbered.has(name)) {
+        if (!m0Source.includes(name) || !dictionarySource.includes(name)) {
+          fail(`全操作命令 ${name} 未在 M0/数据字典登记`)
+        }
+        continue
+      }
+      if (!documentedRows.some((row) => row.command === name)) {
+        fail(`全操作命令 ${name} 不是 M0 §5 登记的玩家命令`)
+      }
+    }
+  }
 }
 
 const dictionaryCommandRows = [...dictionarySource.matchAll(/^\|\s*(\d+)\s*\|\s*`([^`]+)`/gm)]
@@ -1619,6 +1648,7 @@ console.log(
     `${Object.keys(shape.receipt_keys).length} 条可观测成功回执、` +
     `${shape.commands.documented_total} 条命令（view_event=22 / lock_offer=23）、` +
     `M7 场景命令 ${shape.m7_scenario_commands.total_scenario_commands} 条（M0 §14.21）、` +
+    `全操作命令 ${shape.m7_scenario_commands.full_play_total} 条（M0 §14.21.1）、` +
     `${shape.reserved_fields.length} 个 reserved 字段、` +
     `${shape.invariants.asserted_in_validate.length}/${shape.invariants.declared_total} 条不变式有断言、` +
     `${produced.length} 个错误码在用、账本类目 ${[...categories].sort().join('/')}`

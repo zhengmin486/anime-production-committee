@@ -40,8 +40,8 @@ test('通用事件模板：同坐标复现且 32 套跨多种子全部通过 eve
 })
 
 test('通用企划模板：40 套覆盖 4x3 普通/高规格方案，同坐标复现且扰动在 DEC-MARKET-003 边界内', () => {
-  assert.equal(projectDoc.templates.length, 40)
-  assert.equal(projectDoc.templates.filter((tpl) => tpl.blueprint_status === 'registered' && tpl.blueprint_id.endsWith('_high_spec')).length, 16)
+  assert.equal(projectDoc.templates.length, 42)
+  assert.equal(projectDoc.templates.filter((tpl) => tpl.blueprint_status === 'registered' && tpl.blueprint_id.endsWith('_high_spec')).length, 18)
   const cells = new Set()
   for (let i = 0; i < projectDoc.templates.length; i++) {
     const tpl = projectDoc.templates[i]
@@ -67,10 +67,11 @@ test('正式企划卡分流：原创进员工提案，改编进市场，AI 生�
   assert.deepEqual(market.issues, [])
   assert.ok(originals.cards.length > 0)
   assert.ok(originals.cards.every((card) => card.source_type === 'original'))
+  assert.ok(!originals.cards.some((card) => card.id === 'proj_iron_vanguard'), 'TV-大型原创卡在提案命令保留档位前不得被错误采纳为 TV-小')
   assert.ok(market.cards.length > 0)
   assert.ok(market.cards.every((card) => ['manga', 'light_novel', 'game'].includes(card.source_type)))
   const cells = new Set(market.cards.map((card) => `${card.scale}_${card.tier}`))
-  for (const cell of ['ova_small', 'ova_medium', 'ova_large', 'short_small', 'short_medium', 'short_large', 'tv_small', 'tv_medium']) {
+  for (const cell of ['ova_small', 'ova_medium', 'ova_large', 'short_small', 'short_medium', 'short_large', 'tv_small', 'tv_medium', 'tv_large']) {
     assert.ok(cells.has(cell), `正式市场改编卡缺少矩阵格 ${cell}`)
   }
   const templated = market.cards.filter((card) => card.template_id != null)

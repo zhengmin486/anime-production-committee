@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_danzhi_jiang",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_danzhi_jiang",
+    "name": "丹治将",
+    "role": "美术",
+    "employment": "core",
+    "abilities": {
+      "planning": 90,
+      "direction": 82,
+      "original_art": 99,
+      "animation": 42,
+      "photography": 88,
+      "sound": 30,
+      "coordination": 84
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 98,
+      "direction": 92,
+      "original_art": 100,
+      "animation": 58,
+      "photography": 96,
+      "sound": 42,
+      "coordination": 94
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "slow_polish",
+    "weekly_salary": 49700,
+    "signing_fee": 515000,
+    "fatigue": 0,
+    "morale": 72,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "先把整座城镇的地形想清楚，再决定镜头应该从哪里看见它。",
+    "bio": "沉默而专注，习惯先建立完整的地理关系，再逐步确定建筑、道路、地势与镜头视点。画面不只是一张背景，而是角色真正能够行走和生活的空间。",
+    "personality": [
+      "沉默",
+      "严谨",
+      "考据癖"
+    ],
+    "quote": "空间关系成立了，镜头才有真正的落点。",
+    "visual": "工作台上常摊着地形草图、街区关系图和不同视角的建筑速写；完成一张背景前，会先确认远近层次与道路走向。",
+    "representative_works": "《星雨之城》背景美术；《远海之门》场景设计",
+    "story_hook": "一场看似只有几秒的街道戏，他先画出了整座小镇的地形和街区关系。"
+  },
+  "content_proposals": {
+    "strengths": "擅长从地形、道路和建筑关系建立可信的场景空间；能让多个镜头共享同一套地理逻辑。",
+    "weaknesses": "前期空间研究较细，临时推翻场景方案会带来较高返工；不以快速装饰性绘制见长。",
+    "team_fit": "适合城市探索、旅行、灾后重建和需要明确地理连续性的作品；与擅长镜头调度的演出合作效果更好。",
+    "talent_note": "slow_polish：沿用现有 V4 人才类型；本卡的美术专长通过七维能力结构与人物内容表达，不新增规则字段。",
+    "potential_clues": [
+      "完成多个连续场景后，可进一步提升复杂地形与多镜头空间一致性的处理能力。",
+      "在前期获得充分资料与设定时间时，更容易发挥场景规划优势。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名美术创作者致敬人物；高能力定位体现其代表性创作影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination，不新增美术专属规则字段。",
+    "ability_basis": "original_art 表达背景绘制、视觉造型与美术设计；planning 表达场景规划、建筑/历史资料研究与设定组织；direction 表达整体视觉风格统合；coordination 表达美术团队协作；photography 表达环境色彩、光感与镜头画面适配。七维结构按人物专长分别配置。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力（original_art）×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》美术组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

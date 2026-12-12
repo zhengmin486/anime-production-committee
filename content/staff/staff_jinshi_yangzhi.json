@@ -1,0 +1,100 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_jinshi_yangzhi",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "source": {
+    "document": "日本动画创作者名录（2016—2026）",
+    "category": "监督",
+    "inspiration": "今石洋之",
+    "adapted_name_version": "C"
+  },
+  "staff": {
+    "id": "staff_jinshi_yangzhi",
+    "name": "今石阳治",
+    "role": "监督",
+    "employment": "core",
+    "abilities": {
+      "planning": 74,
+      "direction": 94,
+      "original_art": 86,
+      "animation": 96,
+      "photography": 68,
+      "sound": 52,
+      "coordination": 76
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 86,
+      "direction": 100,
+      "original_art": 98,
+      "animation": 100,
+      "photography": 82,
+      "sound": 66,
+      "coordination": 90
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "burst_drain",
+    "signing_fee": 546000,
+    "weekly_salary": 48200,
+    "fatigue": 0,
+    "morale": 66,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "age": 43,
+    "gender": "男",
+    "one_line": "只要动作还在继续，他就能把一场戏推向更高的速度。",
+    "bio": "从高强度动作原画与演出工作起步，后来参与建立一支风格鲜明的创作团队。他偏爱夸张透视、快速剪辑和极具冲击力的动作设计，创作现场气氛热烈，鼓励成员把想法直接画出来，再从大量方案中挑选最有力量的一种。",
+    "personality": [
+      "狂热",
+      "直球",
+      "行动派",
+      "乐于鼓励新人"
+    ],
+    "quote": "先把它画到最夸张，再讨论怎么让它成立。",
+    "visual": "运动风格服装，常把袖子卷起；会议中会直接拿起笔在白板上画动作轨迹，讲到兴奋处会站起来演示。",
+    "representative_works": [
+      "《爆燃边界》系列监督（虚构）",
+      "《零秒冲锋》剧场版监督（虚构）"
+    ]
+  },
+  "content_proposals": {
+    "work_style": "擅长高速动作、夸张变形、热血节奏和团队风格统一；适合动作密集、视觉辨识度强的作品。高强度创作需要稳定的作画团队和清晰的制作边界。",
+    "talent_note": "burst_drain（爆发消耗型）作为内容提案：短期高强度创作突出，持续冲刺可能带来协作与疲劳压力；具体效果待标定。",
+    "potential_clues": [
+      "把个人标志性镜头语言转化为团队共同掌握的风格",
+      "让不同成员的动作设计保持差异而不失统一",
+      "在高强度动作之外找到更细腻的情绪节奏"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：七维能力、潜力与薪酬为游戏化候选值，尚未完成职业分布及经济曲线标定。",
+    "ability_key_policy": "严格使用当前 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination。",
+    "sound_basis": "按监督的视听统筹职责配置候选值；不是现实从业者的客观技能测量。",
+    "potential_basis": "按角色成长方向设置上限；所有潜力初始未揭示。",
+    "salary_status": "按当前招聘规则候选公式计算：周薪 = 20,000 + 主能力（监督为演出 direction）× 300；签约费 = 七维能力总和 × 1,000。具体数值仍待职业分布与经济曲线模拟标定。",
+    "source_note": "人物原型与现实日本动画创作者的对应关系为有意致敬；保留 C 版改编名与职业特征，代表作品与个人经历改写为游戏内虚构设定。"
+  },
+  "pending_fields": []
+}

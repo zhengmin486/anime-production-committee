@@ -165,10 +165,11 @@ export function setWorkPlanV4(state: V4GameState, workId: string, plan: Record<s
   return stateResponse('set_work_plan', { state, work_id: workId, plan })
 }
 
-/* 整话打包：把这一话剩下的活一次交给同一家外包商（DEC-Q10-001）。 */
-export async function packageEpisodeV4(state: V4GameState, workId: string, episodeId: string, supplierId: string): Promise<V4StateResponse & { contracts: unknown[]; fee_total: number; item_count: number; message?: string }> {
+/* 整话打包：把这一话剩下的活按工种分给几家外包商；传单个 id 时走老的单商路径。 */
+export async function packageEpisodeV4(state: V4GameState, workId: string, episodeId: string, supplierIds: string | string[]): Promise<V4StateResponse & { contracts: unknown[]; fee_total: number; item_count: number; message?: string }> {
   const result = await stateResponse('package_episode', {
-    state, work_id: workId, episode_id: episodeId, supplier_id: supplierId,
+    state, work_id: workId, episode_id: episodeId,
+    ...(Array.isArray(supplierIds) ? { supplier_ids: supplierIds } : { supplier_id: supplierIds }),
   }) as V4StateResponse & { contracts: unknown[]; fee_total: number; item_count: number; message?: string }
   result.message = `整话打包成功：${result.item_count} 件活，当场付款 ¥${result.fee_total.toLocaleString('zh-CN')}。`
   return result

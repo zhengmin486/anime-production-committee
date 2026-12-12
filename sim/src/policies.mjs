@@ -8,6 +8,9 @@ const WEEKLY_POINTS_PER_STAFF = 70 // kernel：1 人周 = 70 点，只用于可�
 const DELIVERY_BUFFER_WEEKS = 1 // 截止前必须留出主动交付的窗口
 
 const FACILITY_COST = { 1: 24000000, 2: 48000000, 3: 85000000, 4: 135000000, 5: 210000000 }
+// kernel.cpp:1224 weekly_operations_cost——运营费随设施等级跳涨，早中期升级后最容易低估现金消耗。
+// 2026-12-11 修复：此前 weeklyFixedCost 写死 Lv0 的 200000，导致 #342 全操作正式模拟 3 组单开破产。
+const FACILITY_MAINTENANCE = [200000, 350000, 550000, 850000, 1250000, 1750000, 2450000]
 const CORE_CAPACITY = { 0: 4, 1: 8, 2: 12, 3: 16, 4: 20, 5: 24, 6: 30 }
 const TEMP_THRESHOLDS = [100, 250, 600, 2000, 10000, 60000, 300000]
 const TEMP_SEATS = [1, 1, 2, 2, 3, 3, 4, 4]
@@ -64,6 +67,14 @@ export const ARCHETYPES = {
     outsourcing: 'gap_fill', overtime: 'never', polish: false, reserveWeeks: 12, facilityTarget: 3,
     hireBias: 'animation', deliveryRule: 'balanced', scalePreference: null
   }
+,
+  // 满编+换人原型：2026-12-10 实验验证过设施上限与人员替换会改变质量上界，
+  // 2026-12-11 随全操作覆盖一并进入正式策略目录（配合 M0 §14.21.1）。
+  staff_max: {
+    label: '满编精工', concurrency: 1, preferModes: ['committee', 'contract'], committeePercent: 50,
+    outsourcing: 'gap_fill', overtime: 'onRisk', polish: true, reserveWeeks: 6, facilityTarget: 6,
+    hireBias: 'animation', deliveryRule: 'quality', scalePreference: null
+  }
 }
 
 export const LEVELS = {
@@ -93,7 +104,15 @@ const producing = (obs) => obs.works.filter((work) => work.status === 'producing
 
 function weeklyFixedCost(obs) {
   const salaries = sum(obs.staff.filter((member) => member.employment === 'core').map((member) => member.salary))
-  return Math.max(400000, salaries + 200000)
+  const maintenance = FACILITY_MAINTENANCE[obs.company.facilityLevel] ?? FACILITY_MAINTENANCE[0]
+  return Math.max(400000, salaries + maintenance)
+}
+
+// 升级后每周固定支出（含新等级的维护费），用于升级前的现金储备闸门。
+function weeklyFixedCostAfterUpgrade(obs) {
+  const next = Math.min((obs.company.facilityLevel ?? 0) + 1, FACILITY_MAINTENANCE.length - 1)
+  const salaries = sum(obs.staff.filter((member) => member.employment === 'core').map((member) => member.salary))
+  return Math.max(400000, salaries + FACILITY_MAINTENANCE[next])
 }
 
 const REST_LOSS = 0.82 // 实测：每 12 周约 2 周全员强制休养，有效产能约为标称的 82%
@@ -172,6 +191,23 @@ function isSupervisorRole(role) {
   return role === '监督' || role === 'director' || role === 'animation_director' || role === 'production_manager'
 }
 
+// 与 kernel::can_supervise_project 同口径。多开路线按"这个 offer 现在有没有人能监督"选活，
+// 否则每周撞同一个 INVALID_STATE，三开永远起不来。单开路线不启用这层过滤。
+function canSuperviseOffer(member, offer) {
+  if (!member || member.employment === 'temporary' || (member.forcedRest ?? 0) > 0) return false
+  const scale = offer.scale ?? 'tv'
+  if (!isSupervisorRole(member.role) && !(member.role === '演出' && (scale === 'short' || scale === 'ova'))) return false
+  const typeIndex = scale === 'short' ? 0 : scale === 'ova' ? 1 : scale === 'movie' ? 3 : 2
+  const workload = offer.workloadScalePermille ?? 1000
+  const sizeIndex = workload < 900 ? 0 : workload <= 1100 ? 1 : 2
+  const thresholds = [[25, 40, 50], [0, 45, 55], [45, 55, 65], [50, 62, 72]]
+  const values = Object.values(member.abilities ?? {}).sort((a, b) => b - a)
+  if (values.length !== 7 || values.some((value) => !Number.isInteger(value))) return false
+  const centi = Math.floor(((values[0] + values[1] + values[2]) * 200 +
+    (values[3] + values[4]) * 120 + (values[5] + values[6]) * 80) / 10)
+  return centi >= thresholds[typeIndex][sizeIndex] * 100
+}
+
 /**
  * 可交付 ⇔ 每个单集的门槛项都达到 deliver_at（model.cpp:1097 Project::deliverable）。
  * 注意：只算 episode 内的 is_gate 项，公共制作层与普通工序不阻塞交付。
@@ -220,6 +256,24 @@ export function createPolicy(spec) {
     // 预览是完整的状态往返（约 20–40ms），策略没用它就不要每周付这笔钱。
     needsPreview: 'never',
     memory,
+
+    // M7 的第 260 周分叉对照要在同一周从同一份策略记忆重放。
+    // 只快照可变记忆；决策函数与原型参数不变，随机原型仍由自己的 seed 决定。
+    snapshot() {
+      return { memory: structuredClone(memory), applied: [...applied.entries()] }
+    },
+    restore(snapshot) {
+      const clone = structuredClone(snapshot.memory)
+      const learned = clone.qualityByScale
+      for (const key of Object.keys(memory)) delete memory[key]
+      Object.assign(memory, clone)
+      // qualityByScale 被 opts.qualityOf 闭包持有，只能原地替换内容，不能换引用。
+      qualityByScale.clear()
+      if (learned) for (const [key, values] of learned) qualityByScale.set(key, values)
+      memory.qualityByScale = qualityByScale
+      applied.clear()
+      for (const [key, value] of snapshot.applied) applied.set(key, value)
+    },
 
     chooseEvent(pending, obs) {
       if (!pending) return null
@@ -291,10 +345,36 @@ export function createPolicy(spec) {
         memory.supervisorNeeded = false
       }
 
+      // 多开路线要按并发目标备齐监督。只等开工被拒才补一个，并发会永远卡在 1：
+      // 每部作品占一名合格监督，3 开就需要 3 个空闲席位。单开路线不设 supervisorTarget，行为不变。
+      const supervisorGoal = Math.min(opts.concurrency, opts.supervisorTarget ?? 0)
+      if (level.proactiveSupervisor && supervisorGoal > 1) {
+        const plannedSeats = actions.filter((action) => ['hire_core', 'change_staff_profession'].includes(action.cmd)).length
+        const freeAfterPlanned = freeSupervisors + plannedSeats
+        let missing = supervisorGoal - freeAfterPlanned
+        if (missing > 0 && rosterSize + plannedSeats < rosterCap && producing(obs).length < opts.concurrency) {
+          const known = new Set(actions.filter((action) => action.cmd === 'hire_core').map((action) => action.args.staff_id))
+          const candidates = obs.recruitment
+            .filter((entry) => isSupervisorRole(entry.role))
+            .sort((a, b) => compositeS(b.abilities) - compositeS(a.abilities))
+          for (const candidate of candidates) {
+            if (missing <= 0) break
+            if (known.has(candidate.id)) continue
+            if (obs.finance.balance - (candidate.salary ?? 0) * 10 < weeklyFixedCost(obs) * opts.reserveWeeks) continue
+            actions.push({ cmd: 'hire_core', args: { staff_id: candidate.id }, reason: 'fill_supervisor_seats' })
+            known.add(candidate.id)
+            missing--
+          }
+        }
+      }
+
       if (level.facility && obs.company.facilityLevel >= 1 && obs.company.facilityLevel < opts.facilityTarget &&
           producing(obs).length > 0) {
         const cost = FACILITY_COST[obs.company.facilityLevel] ?? 0
-        if (cost > 0 && obs.finance.balance >= cost * 1.5) {
+        // 升级费的 1.5-2 倍不够：升级后维护费按等级跳涨（Lv0 200k → Lv6 2.45M），
+        // 必须同时留够升级后 reserveWeeks 周的固定支出，否则现金流会被维护费逐步抽干到破产。
+        const reserveAfterUpgrade = weeklyFixedCostAfterUpgrade(obs) * opts.reserveWeeks
+        if (cost > 0 && obs.finance.balance >= cost * (opts.fillCapacity ? 2.0 : 1.5) + reserveAfterUpgrade) {
           actions.push({ cmd: 'upgrade_facility_expansion', args: {}, reason: 'capacity_upgrade' })
           memory.startBlockedUntil = 0
         }
@@ -302,10 +382,12 @@ export function createPolicy(spec) {
 
       const core = obs.staff.filter((member) => member.employment === 'core').length
       const capacity = CORE_CAPACITY[obs.company.facilityLevel] ?? 4
-      if (level.growRoster && obs.company.facilityLevel >= 1 && obs.finance.balance > reserve + 12000000 &&
+      if (level.growRoster && obs.company.facilityLevel >= 1 &&
+          obs.finance.balance > reserve + (opts.fillCapacity ? 60000000 : 12000000) &&
           obs.week >= (memory.rosterCheckAt ?? 0)) {
         memory.rosterCheckAt = obs.week + 3
-        const wanted = Math.min(capacity, opts.concurrency * 4 + 2)
+        // 满编实验原型按编制上限招人；常规原型仍按并发度留余量。
+        const wanted = opts.fillCapacity ? capacity : Math.min(capacity, opts.concurrency * 4 + 2)
         const cover = coverageOf(obs.staff)
         const ranked = [...obs.recruitment]
           .filter((entry) => entry.salary * 10 < obs.finance.balance - reserve)
@@ -316,11 +398,24 @@ export function createPolicy(spec) {
           actions.push({ cmd: 'hire_core', args: { staff_id: bestCandidate.entry.id }, reason: 'grow_roster' })
         } else if (bestCandidate && level.rosterChurn) {
           // 换血：名册填满就不再招人，等于永久锁死在开局那批人的维度覆盖上。
-          const weakest = weakestMember(obs.staff.filter((member) => member.assignment === null &&
-            !producing(obs).some((work) => work.supervisor === member.id)))
-          if (weakest && bestCandidate.gain > weakest.loss + 12) {
+          // 监督席位单独处理：单开/稳健路线没有 supervisorTarget，此前把唯一监督当"最弱"换掉，
+          // 之后每次 start_work 都撞 INV-27（"名册中无可用候选人"），空转到破产（seed 20261207 第 47 周）。
+          // 现在只允许"以监督换监督"，且新人综合 S 必须更高——既保住开工前提，又不封死升级路径。
+          const idleRoster = obs.staff.filter((member) => member.assignment === null &&
+            !producing(obs).some((work) => work.supervisor === member.id))
+          const weakest = weakestMember(idleRoster.filter((member) => !isSupervisorRole(member.role)))
+          const supervisorSwap = idleRoster.filter(isSupervisorRole)
+            .sort((a, b) => compositeS(a.abilities) - compositeS(b.abilities))[0]
+          const betterSupervisor = supervisorSwap
+            ? ranked.find((entry) => isSupervisorRole(entry.entry.staff.role) &&
+              compositeS(entry.entry.staff.abilities) > compositeS(supervisorSwap.abilities))
+            : null
+          if (weakest && bestCandidate.gain > weakest.loss + (opts.fillCapacity ? 4 : 12)) {
             actions.push({ cmd: 'dismiss_staff', args: { staff_id: weakest.member.id }, reason: 'upgrade_roster' })
             actions.push({ cmd: 'hire_core', args: { staff_id: bestCandidate.entry.id }, reason: 'upgrade_roster' })
+          } else if (supervisorSwap && betterSupervisor) {
+            actions.push({ cmd: 'dismiss_staff', args: { staff_id: supervisorSwap.id }, reason: 'upgrade_supervisor' })
+            actions.push({ cmd: 'hire_core', args: { staff_id: betterSupervisor.entry.id }, reason: 'upgrade_supervisor' })
           }
         }
       }
@@ -448,8 +543,11 @@ export function createPolicy(spec) {
 
       // --- 裁员：现金吃紧且有人长期闲置时，先砍固定成本 ---
       if (level.growRoster && obs.finance.balance < reserve * 0.8) {
+        // 空闲监督是下一部作品的开工前提，任何路线都不能在薪资裁剪里裁掉，
+        // 否则 start_work 会撞 INV-27 并永远空转（此前只在 supervisorTarget>1 时保护，单开未覆盖）。
         const idle = obs.staff.filter((member) => member.employment === 'core' &&
-          member.assignment === null && !producing(obs).some((work) => work.supervisor === member.id))
+          member.assignment === null && !producing(obs).some((work) => work.supervisor === member.id) &&
+          !isSupervisorRole(member.role))
         if (idle.length > 2) {
           const victim = idle.sort((a, b) => a.abilities.animation - b.abilities.animation)[0]
           actions.push({ cmd: 'dismiss_staff', args: { staff_id: victim.id }, reason: 'payroll_cut' })
@@ -463,10 +561,14 @@ export function createPolicy(spec) {
       const targetConcurrency = Math.min(desiredConcurrency, live.length + freeSupervisors)
       const blocked = week < memory.startBlockedUntil
       if (live.length < targetConcurrency && !pendingStart && !blocked) {
+        // lastStartWeek 只在真正开工时更新（下方 start_work 分支）；
+        // 每周刷新会让"长期没活就放宽规模/可行性"的兜底永远不触发。
         const idleWeeks = week - (memory.lastStartWeek ?? 0)
-        memory.lastStartWeek = live.length > 0 ? week : (memory.lastStartWeek ?? week)
         const relaxScale = idleWeeks >= 6
-        const choice = pickOffer(obs, opts, level, reserve, relaxScale, memory)
+        const plannedBusy = new Set(actions
+          .filter((action) => action.cmd === 'appoint_supervisor')
+          .map((action) => action.args.staff_id))
+        const choice = pickOffer(obs, opts, level, reserve, relaxScale, memory, plannedBusy)
         if (choice) {
           const args = { offer_id: choice.offer.id, mode: choice.mode }
           if (choice.mode === 'committee') {
@@ -514,12 +616,45 @@ export function createPolicy(spec) {
       }))
 
       if (targets.length > 0) {
-        const idle = obs.staff.filter((member) => member.assignment === null && member.forcedRest === 0)
+        // 多开路线要留空闲监督给下一部作品：监督被派去当普通工序后，
+        // 引擎的 INV-27 不再认它是新项目的合格候选人，并发度就永远上不去。
+        const idle = obs.staff.filter((member) => member.assignment === null && member.forcedRest === 0 &&
+          !(opts.supervisorTarget > 1 && isSupervisorRole(member.role)))
         for (const member of idle) {
           const target = [...targets].sort((a, b) => a.ratio - b.ratio || a.team - b.team || a.id.localeCompare(b.id))[0]
           if (!target) break
           actions.push({ cmd: 'assign_staff', args: { staff_id: member.id, work_id: target.id }, reason: 'staff_idle' })
           target.team += 1
+        }
+
+        // 满编精工实验：把每个维度最强的核心员工锁到对应能力的关键工序。
+        // 只锁还没做完、依赖已满足、且有权重的高价值项；每人至多一条锁（引擎保证）。
+        if (opts.itemLocks) {
+          const roster = obs.staff.filter((member) => member.employment === 'core' && member.forcedRest === 0 &&
+            member.assignment !== null && producing(obs).some((work) => work.id === member.assignment))
+          for (const work of obs.works) {
+            if (work.status !== 'producing' || !Array.isArray(work.items)) continue
+            const assigned = new Set(obs.staff.filter((m) => m.assignment === work.id).map((m) => m.id))
+            if (assigned.size === 0) continue
+            const doneIds = new Set(assigned)
+            const pool = roster.filter((m) => doneIds.has(m.id))
+            const pending = work.items
+              .filter((item) => item.workDone * 1000 < item.deliverAt * item.workTotal && item.weight > 0)
+              .sort((a, b) => (b.isGate - a.isGate) || (b.weight - a.weight) || a.id.localeCompare(b.id))
+            for (const item of pending.slice(0, 6)) {
+              const best = [...pool].sort((a, b) =>
+                (b.abilities?.[item.ability] ?? 0) - (a.abilities?.[item.ability] ?? 0) || a.id.localeCompare(b.id))[0]
+              if (!best) break
+              const value = best.abilities?.[item.ability] ?? 0
+              if (value < 70) continue
+              actions.push({
+                cmd: 'assign_work_item',
+                args: { staff_id: best.id, item_id: item.id },
+                reason: `item_lock_${item.ability}`
+              })
+              pool.splice(pool.indexOf(best), 1)
+            }
+          }
         }
 
         if (level.hireTemps) {
@@ -690,10 +825,15 @@ function supplierCapacity(obs) {
   return (obs.suppliers ?? []).reduce((sum, supplier) => sum + (supplier.capacity_per_week ?? 0), 0)
 }
 
-function pickOffer(obs, opts, level, reserve, relaxScale = false, memory = {}) {
+function pickOffer(obs, opts, level, reserve, relaxScale = false, memory = {}, plannedBusy = new Set()) {
   const candidates = []
   const liveCount = producing(obs).length
+  // 同周先换监督会把替补占住；只看 obs 的旧在制席位会误判他仍空闲，开工撞 INV-27。
+  const busy = new Set([...producing(obs).map((work) => work.supervisor), ...plannedBusy])
+  const freeSupervisors = (obs.staff ?? []).filter((member) => member.employment === 'core' &&
+    !busy.has(member.id) && !member.assignment)
   for (const offer of obs.market) {
+    if (opts.supervisorTarget > 1 && !freeSupervisors.some((member) => canSuperviseOffer(member, offer))) continue
     if (obs.company.reputation < offer.minReputation) continue
     if (offer.expiresWeek !== null && offer.expiresWeek <= obs.week) continue
     if (!relaxScale && opts.scalePreference && !opts.scalePreference.includes(offer.scale)) continue
@@ -840,10 +980,19 @@ export function policyCatalog() {
   for (const archetype of Object.keys(ARCHETYPES)) {
     for (const level of Object.keys(LEVELS)) out.push(`${archetype}/${level}`)
   }
-  return [...out, 'baseline/idle', 'baseline/random_legal', 'baseline/legacy']
+  return [...out, 'baseline/idle', 'baseline/random_legal', 'baseline/legacy',
+    'exp/staff_max', 'exp/staff_max_hire']
 }
 
 export function createPolicyById(id, { policySeed = 1, version } = {}) {
+  if (id === 'exp/staff_max') return createPolicy({
+    archetype: 'staff_max', level: 'expert', policySeed,
+    overrides: { fillCapacity: true, itemLocks: true }
+  })
+  if (id === 'exp/staff_max_hire') return createPolicy({
+    archetype: 'staff_max', level: 'expert', policySeed,
+    overrides: { fillCapacity: true, itemLocks: false }
+  })
   if (id === 'baseline/idle') return createIdlePolicy()
   if (id === 'baseline/random_legal') return createRandomPolicy({ policySeed })
   if (id === 'baseline/legacy') return createLegacyPolicy({ policySeed })

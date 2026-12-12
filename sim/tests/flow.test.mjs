@@ -320,12 +320,54 @@ test('提案：外部提案可采纳为草稿并直接立项；员工提案可�
   }
 })
 
-test('整集协力：当前没有供应商能覆盖整集全部工种，命令应明确拒绝', () => {
+test('整集协力：单供应商覆盖不了全部工种时明确拒绝', () => {
   let state = withCash(init(), 200000000)
   state = ok('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
   const result = call('package_episode', { state, work_id: 'work_01', episode_id: state.works[0].episodes[0].id, supplier_id: 'supplier_genga' })
-  assert.ok(result.error, '当前应不可用')
+  assert.ok(result.error, '窄专业供应商不应包办整集')
   assert.equal(result.error.code, 'INVALID_INPUT')
+})
+
+function preparedEpisodeState(seed = 20261211) {
+  let state = withCash(init(seed), 200000000)
+  state = ok('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
+  // 构造前置条件：供应商全解锁、该集可外包项无上游依赖（与 v4-pressure 夹具做法一致）。
+  for (const supplier of state.suppliers) supplier.unlocked_week = 0
+  for (const stage of state.works[0].episodes[0].stages) {
+    for (const item of stage.items) {
+      if (item.outsourceable && !item.is_gate) item.deps = []
+    }
+  }
+  return state
+}
+
+test('整集协力：多家供应商按工种协作完成打包，保持原子与溢价口径', () => {
+  const state = preparedEpisodeState()
+  const episode = state.works[0].episodes[0]
+  const result = ok('package_episode', {
+    state, work_id: state.works[0].id, episode_id: episode.id,
+    supplier_ids: ['supplier_genga', 'supplier_douga', 'supplier_edit', 'supplier_sound']
+  })
+  assert.ok(result.item_count > 0)
+  const used = new Set(result.state.contracts.map((contract) => contract.supplier_id))
+  assert.ok(used.size >= 3, `合同应分给多家供应商，实际 ${[...used].join(',')}`)
+  assert.equal(result.contracts.length, result.item_count)
+  assert.equal(result.fee_total, result.contracts.reduce((sum, contract) => sum + contract.fee_total, 0))
+  assert.equal(call('validate_state', { state: result.state }).error, undefined)
+})
+
+test('整集协力：参数互斥与组合覆盖不足均整批拒绝', () => {
+  const state = preparedEpisodeState()
+  const episode = state.works[0].episodes[0]
+  const base = { state, work_id: state.works[0].id, episode_id: episode.id }
+  const both = call('package_episode', { ...base, supplier_id: 'supplier_genga', supplier_ids: ['supplier_genga'] })
+  assert.equal(both.error.code, 'INVALID_INPUT')
+  const missing = call('package_episode', { ...base })
+  assert.equal(missing.error.code, 'INVALID_INPUT')
+  const narrow = call('package_episode', { ...base, supplier_ids: ['supplier_genga', 'supplier_genga_sub'] })
+  assert.equal(narrow.error.code, 'INVALID_INPUT')
+  assert.match(narrow.error.message, /供应商组合不能覆盖/)
+  assert.deepEqual(state.contracts, [])
 })
 
 test('终局：end_company → finalize_delivery → finalize_company 全链路', () => {

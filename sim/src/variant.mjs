@@ -66,6 +66,7 @@ export const VARIANTS = {
     {"short_large", "short", "large", 8, 52, 163000000, 65, 70, "short_large", "short_large_high_spec"},
     {"tv_small", "tv", "small", 10, 52, 170000000, 65, 55, "tv_standard", "tv_high_spec"},
     {"tv_medium", "tv", "medium", 12, 52, 200000000, 68, 100, "tv_medium", "tv_medium_high_spec"},
+    {"tv_large", "tv", "large", 16, 64, 269000000, 70, 120, "tv_large", "tv_large_high_spec"},
 };`, `constexpr ScaleSpec kScaleSpecs[] = {
     {"ova_small", "ova", "small", 1, 14, 28000000, 47, 50, "ova_small", "ova_small_high_spec"},
     {"ova_medium", "ova", "medium", 2, 22, 55000000, 52, 50, "ova_medium", "ova_medium_high_spec"},
@@ -75,6 +76,7 @@ export const VARIANTS = {
     {"short_large", "short", "large", 8, 52, 163000000, 57, 70, "short_large", "short_large_high_spec"},
     {"tv_small", "tv", "small", 10, 52, 170000000, 57, 55, "tv_standard", "tv_high_spec"},
     {"tv_medium", "tv", "medium", 12, 52, 200000000, 60, 100, "tv_medium", "tv_medium_high_spec"},
+    {"tv_large", "tv", "large", 16, 64, 269000000, 62, 120, "tv_large", "tv_large_high_spec"},
 };`]]
   },
   'qmin-half-reward': {
@@ -145,7 +147,8 @@ export const VARIANTS = {
       + '    {"short_medium", "short", "medium", 6, 50, 121000000, 62, 60, "short_medium", "short_medium_high_spec"},\n'
       + '    {"short_large", "short", "large", 8, 52, 163000000, 65, 70, "short_large", "short_large_high_spec"},\n'
       + '    {"tv_small", "tv", "small", 10, 52, 170000000, 65, 55, "tv_standard", "tv_high_spec"},\n'
-      + '    {"tv_medium", "tv", "medium", 12, 52, 200000000, 68, 100, "tv_medium", "tv_medium_high_spec"},',
+      + '    {"tv_medium", "tv", "medium", 12, 52, 200000000, 68, 100, "tv_medium", "tv_medium_high_spec"},
+    {"tv_large", "tv", "large", 16, 64, 269000000, 70, 120, "tv_large", "tv_large_high_spec"},',
       '    {"ova_small", "ova", "small", 1, 14, 28000000, 50, 50, "ova_small", "ova_small_high_spec"},\n'
       + '    {"ova_medium", "ova", "medium", 2, 22, 55000000, 55, 50, "ova_medium", "ova_medium_high_spec"},\n'
       + '    {"ova_large", "ova", "large", 3, 30, 84000000, 62, 50, "ova_large", "ova_large_high_spec"},\n'
@@ -154,6 +157,7 @@ export const VARIANTS = {
       + '    {"short_large", "short", "large", 8, 52, 163000000, 60, 70, "short_large", "short_large_high_spec"},\n'
       + '    {"tv_small", "tv", "small", 10, 52, 170000000, 60, 55, "tv_standard", "tv_high_spec"},\n'
       + '    {"tv_medium", "tv", "medium", 12, 52, 200000000, 62, 100, "tv_medium", "tv_medium_high_spec"},']]
+      + '    {"tv_large", "tv", "large", 16, 64, 269000000, 70, 120, "tv_large", "tv_large_high_spec"},\n'
   },
   'rep-gentle': {
     label: '声望重扣基准 12000 → 3000（阶段倍率不变）',

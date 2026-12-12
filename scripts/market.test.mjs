@@ -99,7 +99,7 @@ test('DEC-PROD-006：每个矩阵行的 blueprint_id/集数/工作量与已注�
   const expected = {
     ova_small: [2700, 1180], ova_medium: [5000, 1960], ova_large: [7300, 2740],
     short_small: [9200, 3920], short_medium: [13200, 5280], short_large: [17200, 6640],
-    tv_small: [25800, 10600], tv_medium: [30000, 11760],
+    tv_small: [25800, 10600], tv_medium: [30000, 11760], tv_large: [38400, 14080],
   }
   for (const cell of MATRIX_CELLS) {
     const doc = JSON.parse(readFileSync(`docs/blueprints/${cell.blueprint_id}.blueprint.json`, 'utf8'))
@@ -109,6 +109,29 @@ test('DEC-PROD-006：每个矩阵行的 blueprint_id/集数/工作量与已注�
     assert.deepEqual([metrics.total_work, metrics.non_outsourceable_work], expected[cell.cell],
       `${cell.cell} 工作量与 DEC-PROD-006 矩阵不符`)
   }
+})
+
+test('TV-大型市场矩阵：普通与高规格方案均使用已注册蓝图和矩阵基准', () => {
+  const options = { cell: 'tv_large', coreStaffSlots: 24, workPct: 0, budgetPct: 0, weekDelta: 0, nonOutPct: 0, sourceType: 'market' }
+  const standard = generateOffer(42, 3, 0, options)
+  assert.equal(standard.blueprint_id, 'tv_large')
+  assert.equal(standard.episode_count, 16)
+  assert.equal(standard.duration_weeks, 64)
+  assert.equal(standard.contract_budget, 269000000)
+  assert.equal(standard.target_quality, 70)
+  assert.equal(standard.total_work, 38400)
+  assert.equal(standard.non_outsourceable_work, 14080)
+  assert.equal(standard.deposit_rate_permille, 120)
+  assert.equal(depositAmount(standard), 32280000)
+
+  const high = generateOffer(42, 3, 0, { ...options, productionSpec: 'high_spec' })
+  assert.equal(high.blueprint_id, 'tv_large_high_spec')
+  assert.equal(high.contract_budget, 349700000)
+  assert.equal(high.target_quality, 75)
+  assert.equal(high.total_work, 48060)
+  assert.equal(high.non_outsourceable_work, 30252)
+  assert.equal(high.deposit_rate_permille, 120)
+  assert.equal(depositAmount(high), 41964000)
 })
 
 test('DEC-PROD-007：高规格企划使用高规格蓝图、预算/Q_min/渠道回报杠杆；产能不足回落普通方案', () => {

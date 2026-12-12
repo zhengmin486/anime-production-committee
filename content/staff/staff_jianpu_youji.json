@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_jianpu_youji",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_jianpu_youji",
+    "name": "梶浦悠纪",
+    "role": "音乐",
+    "employment": "core",
+    "abilities": {
+      "planning": 78,
+      "direction": 82,
+      "original_art": 30,
+      "animation": 42,
+      "photography": 55,
+      "sound": 99,
+      "coordination": 88
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 92,
+      "direction": 96,
+      "original_art": 46,
+      "animation": 58,
+      "photography": 70,
+      "sound": 100,
+      "coordination": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "genre_specialist",
+    "weekly_salary": 49700,
+    "signing_fee": 474000,
+    "fatigue": 0,
+    "morale": 76,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "用自创语言与层叠合唱建立神秘的音乐世界。",
+    "bio": "气质优雅而神秘，擅长以合唱、弦乐与自创语音构筑具有仪式感的音乐世界。旋律动机清晰，常以不同声部和语言质感叠加情绪，让音乐成为作品世界观的一部分。",
+    "personality": [
+      "优雅",
+      "神秘",
+      "严谨"
+    ],
+    "quote": "听不懂歌词也没关系，声音本身会告诉你情绪。",
+    "visual": "谱架上摆着多声部合唱谱、语言音节表与弦乐分部记录；习惯先确定声音质地，再逐层安排旋律。",
+    "representative_works": "《月影圣歌》系列配乐；《炎之誓约》剧场音乐",
+    "story_hook": "一段重要仪式场景缺少独特声音，她以自创语音和多层合唱建立音乐符号，让观众无需理解歌词也能记住场景。"
+  },
+  "content_proposals": {
+    "strengths": "自创语音、合唱编排、旋律动机、仪式感与奇幻氛围。",
+    "weaknesses": "极简环境声和纯粹写实的日常配乐不是主要优势；复杂合唱需要较长录制与混音周期。",
+    "team_fit": "适合奇幻、历史、动作与宏大世界观作品；需要录音统筹提前安排合唱资源。",
+    "talent_note": "genre_specialist：围绕该音乐创作者的核心作曲、编曲与声音表达方式设计的候选特性，实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成一部突出其音乐专长的作品后，可作为专长成长线索。",
+      "与监督、演出和声音制作人员形成稳定协作后，可进一步发挥音乐专长。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名音乐创作者致敬人物；高能力定位体现其代表性作曲与声音创作影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以合唱与自创语音、环境录音与极简、跨流派编曲、运动成长旋律、跨文化音乐考据、噪音实验、主题变奏、强节奏噪音和自由即兴等不同专长映射七维；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》音乐组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

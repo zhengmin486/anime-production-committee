@@ -1,0 +1,91 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_shengu_gaozhi",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_shengu_gaozhi",
+    "name": "神谷高志",
+    "role": "声优",
+    "employment": "core",
+    "abilities": {
+      "planning": 86,
+      "direction": 98,
+      "original_art": 40,
+      "animation": 52,
+      "photography": 76,
+      "sound": 99,
+      "coordination": 96
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 96,
+      "direction": 100,
+      "original_art": 60,
+      "animation": 70,
+      "photography": 88,
+      "sound": 100,
+      "coordination": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "genre_specialist",
+    "weekly_salary": 49700,
+    "signing_fee": 547000,
+    "fatigue": 0,
+    "morale": 74,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "台词密度高、节奏精准，擅长把复杂信息说得自然有趣。",
+    "bio": "温和健谈，语言反应快，擅长高密度台词、快速吐槽与复杂语气切换。能够让信息量很大的对白保持清晰节奏，也能在轻松话语下隐藏人物的疲惫与孤独。",
+    "personality": [
+      "温和",
+      "健谈",
+      "反应快"
+    ],
+    "quote": "台词再多，也要让观众听见角色在想什么。",
+    "visual": "会在台本上标记信息重音、语速变化和对话接球点；录音时重视与对手演员的节奏配合。",
+    "representative_works": "《夏日巡游日志》系列；《第七码头》群像动画",
+    "story_hook": "角色连续解释复杂计划，表面像在轻松闲聊，他通过语速、停顿和重音让信息清晰，同时保留人物性格。"
+  },
+  "content_proposals": {
+    "strengths": "高密度对白、吐槽节奏、信息表达、语气切换与对手戏。",
+    "weaknesses": "极端沉默型角色不是最显著优势；快速台词若缺少停顿容易削弱情绪层次。",
+    "team_fit": "适合群像、喜剧、旁白、知识密集型对白与节奏鲜明的角色。",
+    "talent_note": "V4 枚举占位（非语义映射；原始提案见 original_talent_proposal）：dialogue_rhythm：围绕声线辨识度、角色类型与表演方式设计的候选特性，当前通过 V4 七维能力表达，不新增声线专属规则字段；实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成具有代表性的角色演绎后，可作为声优专长成长线索。",
+      "与监督、演出及录音团队建立稳定合作后，可进一步发挥角色表演与声音控制能力。"
+    ],
+    "original_talent_proposal": "dialogue_rhythm"
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名声优创作者致敬人物；高能力定位体现其代表性声音表演影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination，不新增声线字段。",
+    "ability_basis": "sound 表达发声与角色声音表现；direction 表达情绪、台词节奏与角色诠释；coordination 表达对手戏、群体录音及长期角色协作；planning 表达文本拆解与角色准备。各人能力结构按其表演特征区分。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》声优组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}

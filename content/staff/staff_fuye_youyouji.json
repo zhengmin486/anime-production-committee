@@ -1,0 +1,100 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_fuye_youyouji",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "source": {
+    "document": "日本动画创作者名录（2016—2026）",
+    "category": "监督",
+    "inspiration": "富野由悠季",
+    "adapted_name_version": "C"
+  },
+  "staff": {
+    "id": "staff_fuye_youyouji",
+    "name": "富野悠游纪",
+    "role": "监督",
+    "employment": "core",
+    "abilities": {
+      "planning": 90,
+      "direction": 92,
+      "original_art": 72,
+      "animation": 70,
+      "photography": 60,
+      "sound": 64,
+      "coordination": 84
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 100,
+      "direction": 100,
+      "original_art": 84,
+      "animation": 82,
+      "photography": 74,
+      "sound": 78,
+      "coordination": 96
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "burst_drain",
+    "signing_fee": 532000,
+    "weekly_salary": 47600,
+    "fatigue": 0,
+    "morale": 54,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "age": 60,
+    "gender": "男",
+    "one_line": "他总能把一场看似普通的对话，变成角色立场的正面碰撞。",
+    "bio": "长期从事系列构成与监督工作，擅长在群像故事中安排立场冲突、时代变化与人物选择。他对台词的节奏和角色动机有强烈要求，常在讨论中直接指出方案的问题。言辞锋利，但也愿意给年轻创作者提出具体修改方向。",
+    "personality": [
+      "毒舌",
+      "急切",
+      "思想强势",
+      "重视人物立场"
+    ],
+    "quote": "角色不是为了替作者说话才活着的。",
+    "visual": "习惯穿深色外套，桌上放着密集的角色关系图；讨论剧本时会用笔圈出人物动机断裂的位置。",
+    "representative_works": [
+      "《群星坠落之前》系列监督（虚构）",
+      "《远日环线》剧场版监督（虚构）"
+    ]
+  },
+  "content_proposals": {
+    "work_style": "擅长复杂群像、系列构成、政治与社会议题表达；适合人物关系密集、主题明确的作品。高压反馈可能让协作气氛紧张，需要脚本与制片共同管理讨论节奏。",
+    "talent_note": "burst_drain（爆发消耗型）作为内容提案：强压推进与高密度创作阶段突出，团队沟通成本需留意；具体效果待标定。",
+    "potential_clues": [
+      "从强烈的角色对立中找到更复杂的立场变化",
+      "学会让配角拥有独立于主角的叙事目标",
+      "将系列主题与单集情绪更紧密地结合"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：七维能力、潜力与薪酬为游戏化候选值，尚未完成职业分布及经济曲线标定。",
+    "ability_key_policy": "严格使用当前 V4 七维字段 planning/direction/original_art/animation/photography/sound/coordination。",
+    "sound_basis": "按监督的视听统筹职责配置候选值；不是现实从业者的客观技能测量。",
+    "potential_basis": "按角色成长方向设置上限；所有潜力初始未揭示。",
+    "salary_status": "按当前招聘规则候选公式计算：周薪 = 20,000 + 主能力（监督为演出 direction）× 300；签约费 = 七维能力总和 × 1,000。具体数值仍待职业分布与经济曲线模拟标定。",
+    "source_note": "人物原型与现实日本动画创作者的对应关系为有意致敬；保留 C 版改编名与职业特征，代表作品与个人经历改写为游戏内虚构设定。"
+  },
+  "pending_fields": []
+}

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { ensureDir, loadEngine, shortHash, writeJson, DEFAULT_ENTRY, OPT_ENTRY } from './core.mjs'
 import { ActionGate, closeout, runWeek } from './driver.mjs'
 import { createAccumulator, finalMetrics, ingest } from './metrics.mjs'
+import { isBankruptcyEndReason } from './end-reasons.mjs'
 import { createPolicyById } from './policies.mjs'
 
 export function runIdOf({ buildId, policyId, seed, weeks, scenarioId }) {
@@ -131,7 +132,7 @@ export async function runOne(options) {
   if (commands) commands.close()
 
   const metrics = finalMetrics(acc, state, manifest)
-  manifest.status = failed ? 'failed' : (state.company.end_reason === 'bankruptcy' ? 'bankrupt' : 'completed')
+  manifest.status = failed ? 'failed' : (isBankruptcyEndReason(state.company.end_reason) ? 'bankrupt' : 'completed')
   manifest.finished_at = new Date().toISOString()
   manifest.cpu_ms = Date.now() - startedAt
   manifest.terminal = {

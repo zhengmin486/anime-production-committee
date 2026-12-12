@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { median, percentile } from '../src/core.mjs'
 import { assembleFact, checkInvariants, sumItems } from '../src/driver.mjs'
 import { createAccumulator, finalMetrics, ingest } from '../src/metrics.mjs'
+import { isBankruptcyEndReason } from '../src/end-reasons.mjs'
 import { policyCatalog, createPolicyById, ARCHETYPES, LEVELS } from '../src/policies.mjs'
 import { buildMatrix, specHash, validateSpec } from '../src/experiment.mjs'
 import { bootstrapCI, cliffsDelta, decisionPower, pairedDiff, paretoFrontier, survivalByPolicy } from '../src/analysis.mjs'
@@ -53,6 +54,22 @@ test('sumItems 只统计真实工作量，不含打磨与超出部分', () => {
   assert.equal(total.done, 150)
   assert.equal(total.gates, 1)
   assert.equal(total.gatesDone, 0)
+})
+
+test('口径：end_reason=bankrupt 才算破产关闭', () => {
+  // Runtime 的 close_company 落的是 `bankrupt`；`bankruptcy` 只是终局评估项的 code（gameV4.ts:1014）。
+  // 这两个字面量混用会让破产局在指标层静默变成"未破产"，并让 bankruptcy_rate 永远算成 0%。
+  assert.equal(isBankruptcyEndReason('bankrupt'), true)
+  assert.equal(isBankruptcyEndReason('Bankruptcy'), true)
+  assert.equal(isBankruptcyEndReason('time_limit'), false)
+  assert.equal(isBankruptcyEndReason('voluntary'), false)
+  assert.equal(isBankruptcyEndReason(null), false)
+
+  const acc = createAccumulator()
+  const bankrupt = fakeState({ company: { week: 69, status: 'closing', reputation: 300, reputation_log: [], end_reason: 'bankrupt' } })
+  assert.equal(finalMetrics(acc, bankrupt, {}).closed_by_insolvency, true)
+  const ran_out = fakeState({ company: { week: 520, status: 'closing', reputation: 300, reputation_log: [], end_reason: 'time_limit' } })
+  assert.equal(finalMetrics(acc, ran_out, {}).closed_by_insolvency, false)
 })
 
 test('不变量：账本恒等式被破坏时能被抓到', () => {
@@ -110,14 +127,21 @@ test('指标：交付结果与声望原因被正确归类', () => {
 
 test('策略目录：每个 id 都能实例化，且行为接口齐全', () => {
   const ids = policyCatalog()
-  assert.ok(ids.length >= 30, '至少 30 种策略（10 原型 × 3 水平）')
+  assert.ok(ids.length >= 30, '至少 30 种策略（11 原型 × 3 水平）')
   for (const id of ids) {
     const policy = createPolicyById(id, { policySeed: 3 })
     assert.equal(typeof policy.chooseEvent, 'function', `${id} 缺少 chooseEvent`)
     assert.ok(policy.planCommit || policy.plan, `${id} 缺少承诺阶段`)
     assert.ok(policy.afterAdvance, `${id} 缺少收尾阶段`)
+    if (!id.startsWith('baseline/')) {
+      assert.equal(typeof policy.snapshot, 'function', `${id} 缺少策略快照（M7 分叉对照需要）`)
+      assert.equal(typeof policy.restore, 'function', `${id} 缺少策略恢复`)
+    }
   }
-  assert.equal(Object.keys(ARCHETYPES).length, 10)
+  assert.equal(Object.keys(ARCHETYPES).length, 11, '满编精工原型已随全操作覆盖进入正式目录')
+  for (const id of ['exp/staff_max', 'exp/staff_max_hire']) {
+    assert.ok(ids.includes(id), `${id} 必须出现在正式策略目录里`)
+  }
   assert.equal(Object.keys(LEVELS).length, 3)
   assert.throws(() => createPolicyById('not_a_thing/novice'), /未知原型/)
 })

@@ -1166,8 +1166,9 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 - **员工监督资格只由职业通道和四类型×三规模基础 S 矩阵决定。高规格不增加 S 门槛、不增加职业限制、不引入高规格专属监督资格。** 同一类型×规模下普通/高规格企划使用相同员工资格规则。
 - 排班不增加高规格专用分支；只按既有工作项职业资格、能力贡献、工作量、依赖、员工每周唯一项目归属和可用产能运行。
 - 当前 DEC-PROD-006 的 4×3 矩阵继续作为普通企划基准；高规格变体须另行扩展企划/蓝图配置并完成存档、读模型、UI、运行时和回归迁移。
-- **2026-12-04 首批实现状态（非冻结数值）**：8 个已注册市场矩阵格均有高规格蓝图；核心审美工作量 ×1.4、其他工作项 ×1.1，一原与背景美术改为内制，核心审美质量权重 ×1.15 后在公共 200‰ / 单集 800‰ 内归一。企划侧制作费 ×1.30、Q_min +5、渠道收入潜力 ×1.15、随机市场出现率 15%，均为 `[M7_TEMP]` 候选。
-- 高规格候选须先通过当前阶段产能过滤；不可达时先回落同矩阵格普通方案，再按既有规则缩小规模。该实现复用现有 `blueprint_id`，不增加 Offer/Project 存档字段或玩家命令；TV-大与剧场版继续 pending，不进入随机候选池。
+- **2026-12-04 首批实现状态（非冻结数值）**：8 个已注册市场矩阵格（2026-12-04 历史快照）均有高规格蓝图；核心审美工作量 ×1.4、其他工作项 ×1.1，一原与背景美术改为内制，核心审美质量权重 ×1.15 后在公共 200‰ / 单集 800‰ 内归一。企划侧制作费 ×1.30、Q_min +5、渠道收入潜力 ×1.15、随机市场出现率 15%，均为 `[M7_TEMP]` 候选。
+- 高规格候选须先通过当前阶段产能过滤；不可达时先回落同矩阵格普通方案，再按既有规则缩小规模。该实现复用现有 `blueprint_id`，不增加 Offer/Project 存档字段或玩家命令；剧场版三格继续 pending，不进入随机候选池。
+- **2026-12-11 TV-大型市场接入**：`tv_large` 普通蓝图与 `tv_large_high_spec` 高规格蓝图已注册，`runtime.cpp` 与 `market-oracle.mjs` 同步扩展为 9 个市场矩阵格；补入 1 张轻小说改编市场卡「风暴边境的第七航路」。TV-大基础值沿用 DEC-PROD-006（16 集、64 周、2.69 亿制作费、Q_min 70、定金 12%）；高规格仍按 DEC-PROD-007 `[M7_TEMP]` 派生。剧场版三格保持待独立重设计。
 - 首批实现及参数登记见 [BLUEPRINT_SPEC](../canon/BLUEPRINT_SPEC.md)、[NUMERICAL_PARAMETERS_CATALOG](../canon/NUMERICAL_PARAMETERS_CATALOG.md)；高规格出现率、制作费、Q_min 与渠道回报须在 M7 场景重新标定，不因本次迁移冻结。
 
 ### DEC-MARKET-003｜随机企划可行性过滤与双项目排产目标
@@ -1609,12 +1610,12 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 
 **状态：机制的裁决一已确认（issue #234，2026-12-04）；上限/窗口为 `[M7_TEMP]`，归 #59 招聘数值标定**
 
-- 来源边界：`content/staff/*.json` 中 `contract_injection_ready=true` 且 `pending_fields` 为空的合法人物卡，经 `scripts/build-staff-catalog.mjs` 打包为运行时内嵌目录（与事件/蓝图/伙伴/供应商同一构建模式）。当前 26 张入目录；`staff_lu_zhaoran`（职业「后期」、`contract_injection_ready=false`）与缺字段卡没有进入路径，构建日志明确列出拒绝理由。
+- 来源边界：`content/staff/*.json` 中 `contract_injection_ready=true` 且 `pending_fields` 为空的合法人物卡，经 `scripts/build-staff-catalog.mjs` 打包为运行时内嵌目录（与事件/蓝图/伙伴/供应商同一构建模式）。当前 34 张入目录；`staff_lu_zhaoran`（职业「后期」、`contract_injection_ready=false`）与缺字段卡没有进入路径，构建日志明确列出拒绝理由。
 - 供给形态：采纳"独立供给源"而非并入常规 6 槽。内容候选挂 `recruitment.content_candidates`，`origin="content"`、`employment="core"`、`expires_week` 必填；不占常规槽、不参与 `rotatePool`、不读写保底计数，常规池逐候选 oracle 断言与重放基线因此保持不变。
 - 身份与确定性：候选 id 直接使用卡内 `staff.id`（非 seed 派生的 `cand_*`），纳入 INV-02 全局唯一集合；抽取坐标 `draw(seed, week, "staff/recruit_content", slot)`，可用卡表按 `staff.id` 升序且排除已在候选表/名册者，`initialize_game` 与 `advance_week` 阶段 7 补位，同 seed 同操作序列可复现。
 - 节奏与数值：同屏上限 2 项、签约窗口 3 周，均标注 `[M7_TEMP]`，到期周移除、过期候选 `hire_core` 返回 `NOT_FOUND`（与 scout 同规则），过期不产生费用、不惩罚。
 - 薪资裁决：卡上 `weekly_salary/signing_fee` 直接生效（`M7_TEMP`），优先于 `salary_base + primary × salary_per_primary` 的 `[PLACEHOLDER]` 公式；卡内 `employment` 仅作提案，注入时统一投影为 `core`（13 张卡写 `temporary`，会与 INV-01 的临时薪资公式冲突），`card_employment` 保留在构建产物供内容侧追溯。薪资量级（36.5k–365k/周）与开局现金的关系留给 M7 标定，不在本议题改机制。
-- 验收：`npm run test:v4` 新增来源合法性、窗口/补位、轮换与保底隔离、26 张卡全量可入职、旧存档缺字段可读、同 seed 哈希稳定等用例；`npm run validate:recruit` 新增 RC-17~19；native `V4ContentCandidates` 四条 gtest；`npm run validate:content-assets` 保持 26 张合法卡 + 1 张待裁决口径不变。
+- 验收：`npm run test:v4` 新增来源合法性、窗口/补位、轮换与保底隔离、目录内全部合法卡均可入职、旧存档缺字段可读、同 seed 哈希稳定等用例；`npm run validate:recruit` 新增 RC-17~19；native `V4ContentCandidates` 四条 gtest；`npm run validate:content-assets` 当前 34 张合法卡 + 1 张待裁决卡。
 - 本条不授权：新增 Staff 字段/职业/效果类型/门槛，改动招聘机制语义（费用、保底、窗口、轮换规则本体）或运行 520 周模拟。
 
 ## 29. 项目来源分轨：员工原创提案卡与市场 Offer（2026-12-04，issue #235）
@@ -1627,6 +1628,7 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 - 新增 M0 命令 29 `review_staff_proposal(action, scale?, style?)`：`adopt` 按卡片设定采纳，`modify` 只开放规模与风格两个自由度，`reject` 只清空提案槽。提案槽为 `market.staff_proposal`（对象或 `null`，与 #146 的外部提案槽并列，互不堆叠），采纳后写入既有的 `market.custom_offer` 并保留 `proposed_by` 快照。
 - **企划卡不作为数值权威**：预算、工期、定金、工作量、蓝图与可外包量一律由 `build_custom_draft` 按 DEC-PROD-006 矩阵行现算，与玩家自主原创走同一段代码；卡片只投影作品设定（片名/规模/档位/题材/梗概）。因此不存在「卡上 `contract_budget`」与「矩阵预算」两套账。`create_custom_offer`（命令 12）的玩家入口语义与 DEC-PLAN-001「草稿 → 正式开工」的分阶段准入不变；共用的是内核构造函数，不是玩家命令面。
 - 来源约束在**构建期**落地：`scripts/build-project-catalog.mjs` 只收 `source_type="original"` 且规模有已注册蓝图的卡（当前 6 张）；11 张改编卡与 3 张 `blueprint_status=pending`（TV-大、剧场版）卡被显式排除并打印原因，不静默跳过，也不进四槽市场。
+- 2026-12-11 后续：TV-大市场格已注册，并新增 1 张 TV-大轻小说改编市场卡。`proj_iron_vanguard` 仍是待处理的员工原创提案卡：当前 `review_staff_proposal` 仅接收 scale/style，`build_custom_draft` 将 `tv` 固定映射为 TV-小；在提案命令支持档位之前，不得将该原创卡标为已接入。
 - 两种来源最终进入**同一套制作系统**：采纳后的草稿由既有 `start_work` 委员会模式立项，走同一份周结算、交付与归档路径；本条不新增项目类型、不新增制作阶段。
 - **提案人生成与开局推荐的关系**：提案人只取在册核心员工（按 id 定序后坐标抽取），不接受玩家代填；`content/opening/starting_team.json#recommended_opening_projects` 指向改编卡（light_novel），属市场 Offer 轨，不接入本通道。
 - **genre ↔ heat 词表不在本批扩列**：企划卡题材走内容侧词表（daily/scifi/sports），与 `market.heat` 的系统四键（sf/drama/family/romance）不同源；未命中时沿用 `heat_factor` 的中性 1000‰，不为接线新增映射表或系统词表，口味映射待内容标定。
@@ -1677,3 +1679,36 @@ DISC-16 的设施方向已完成裁定，并由 DEC-COMPANY-001/002 归档。后
 - **同批数值调整**（均为 `[M7_TEMP]`/`[PLACEHOLDER]`）：`kScaleSpecs` 的 Q_min 整体下调约一成（55/60/68/58/62/65/65/68 → 50/55/62/53/57/60/60/62），使中前期有可接的达标区间；`kReappearCooldownWeeks` 2→12，修掉人才市场的封闭循环（160 周只有 10 个不同候选、最高能力 73）。
 - **同批缺陷修复**：① 归档集外包覆盖率因供应商返工累计超过 100% 被判非法（INV-22），随机崩掉整周结算，夹到 0..1000；② `rotate_pool` 自由池超上限时"丢最旧的"= 丢最早解冻的那批，冷却拉长后"同一身份重返"永不发生，改为按解冻周次升序保留。
 - **边界**：不新增命令、字段与错误码；改动限于 `settle_project` 的声望换算、两处常量与两处缺陷修复，并同批同步 `scripts/lib/reputation-oracle.mjs`、`market-oracle.mjs`、`recruit-oracle.mjs` 与对应契约用例/夹具（`market_cases.json`、`v4-contract-shape.json`、`game_core_test.cpp`）。
+
+## 33. M7 正式场景覆盖玩家全操作（2026-12-11 裁决，当日落地）
+
+### DEC-M7-001｜正式运行的命令面等于玩家能做的操作面
+
+**状态：负责人 2026-12-11 裁决（场景范围正式修订）；工程契约见 [M0 §14.21.1](../canon/M0_CONTRACT_FREEZE.md)，证据见 [SEP_FLOW_AUDIT §9](../evidence/SEP_FLOW_AUDIT_2026-12-09.md)。**
+
+- **问题**：SEP 模拟器已经补齐 26 条玩家操作（`docs/evidence/SEP_FLOW_AUDIT_2026-12-09.md` §7），但正式 M7 场景仍只登记 10 条、用一套简化周策略。中止、延期、换人、转职、撤回、工序指派、计划、原创提案、定金、电视服务等只在本地实验里跑过，正式结论没有覆盖这些玩家选择。
+- **裁决**：正式 M7 执行器走 SEP 周循环，命令面取 `POLICY_COMMANDS` 全集；2026-12-03 的十条原文保留为历史登记，新增 16 条由 §14.21.1 单独登记，不改写旧裁决。
+- **编制纠正**：单开不招人是策略配置，不是编制限制；首个作品交付后至少 8 人编制，员工可替换，玩家可把 30 人集中到一个项目。路线原型保留并发度/模式/外包意图，设施上限统一放开到 Lv6=30。
+- **为什么**：缩小命令面等于替玩家固定策略，无法验证"安稳随缘、高质量、委员会、合同、多开中等作品"都可玩；让模拟器直接调内部函数则脱离玩家可达状态。两个替代方案都否掉。
+- **边界**：不新增玩家命令、字段、错误码；不改结算顺序与 520 周停止线；不改 M7_TEMP 预登记区间；原登记模式保留回归。
+- **验证**：`node --test scripts/m7-scenarios.test.mjs`（新增全操作契约与执行用例）、`npm run audit:v4`（M0/期望表/场景模块三方一致）；12 周与 52 周实测状态合法、分叉重放一致。
+- **同批策略修复**：三开旧用例原先在干净基线也失败（`max_concurrent_projects=2`），根因有三层：① 策略把空闲监督派去当普通工序，INV-27 不再认它是新项目候选人；② `lastStartWeek` 每周刷新，使"长期无活就放宽可行性"的兜底永不触发；③ 观测层没暴露 `workload_scale_permille`，策略按中档估监督资格，比引擎门槛松。修复后三个固定 seed 均在 52 周内达到同时三开（首次第 33–45 周，持续 7–18 周）；三开用例改走正式的全操作执行路径。
+- **同批第二次修复**：内容卡修复改变候选池后，第 39 周出现"换监督替补已占住席位、`pickOffer` 仍按旧观测认为他空闲"的同周竞态，导致一次 `INVALID_STATE`。现在换监督占用的替补计入同周 busy 集合；三开用例的 `start_rejections` 归零，19/19 通过。
+
+## 34. 声优致敬卡字段修复（2026-12-11 执行记录）
+
+### DEC-CONTENT-002｜内容提案按 V4 schema 修复，原始提案不丢
+
+- **问题**：10 张声优致敬卡在合并时潜力写成 `voice_...` 字符、3 张把描述写进 `morale`、`talent_type` 写成数字或自定义字符串；内容资产校验与人物卡目录生成同时失败，v4 契约测试按"只挡 1 张"断言而报红。
+- **处理**：原始天赋/士气/潜力值保存到 `content_proposals.original_*`，`staff` 字段按 V4 schema 回填。潜力按同批 7 张有效卡的平均增量（planning +12 / direction +4 / original_art +17 / animation +17 / photography +15 / sound +1 / coordination +9）计算并封顶 100；3 张误写 `morale` 的卡用原 `talent_type` 数值 70/84/68 回填。
+- **天赋口径**：`staff.talent_type` 统一用 `genre_specialist` 作 V4 枚举占位，明确不是语义映射；引擎当前只存该字段、不参与结算，自定义提案保留在 `content_proposals.original_talent_proposal`，待天赋枚举裁决后再替换。
+- **验证**：`validate-content-assets` 通过（104 张卡，103 合法 + 1 待裁决）；`build-staff-catalog` 生成 103 张、只挡 `lu_zhaoran`；定向 v4 契约用例通过。
+
+## 35. 整集外包多家协作（2026-12-11 负责人澄清）
+
+### DEC-Q10-002｜整集外包不要求单一供应商包办
+
+- **问题**：Q10 裁决原文写明覆盖率分子按跨供应商实际交付累计、多供应商拆分不同工序可产生协同损耗，但 DEC-Q10-001 的命令实现把准入写成「单一供应商 specialties 覆盖该集全部工种」。6 家供应商各只覆盖 1–2 类工种，命令在正式场景里实际不可用。
+- **裁决**：整集外包可由多家供应商协作。`package_episode` 保留 `supplier_id` 单商路径，新增可选 `supplier_ids` 数组；引擎按工作项工种顺序选第一家覆盖的供应商，每家仍需周产能 ≥ 40，组合覆盖该集全部可外化工种即可。任一项无人承接仍整批拒绝、零副作用；单价 1200‰、合同形状、现金结算顺序、封顶 B 口径不变。
+- **依据**：Q10「跨供应商累计」「多供应商拆分不同工序」；DEC-Q10-001 的原子性与单价口径。这是对命令实现与裁决原文不一致的纠正，不新增玩家命令、字段语义之外的权限，不改错误码。
+- **验证**：四家供应商（作画／动画／剪辑／音响）在真实引擎上完成一集打包，合同分落到多家、`validate_state` 通过；单商窄专业、参数互斥、组合覆盖不足均整批拒绝。前端整话打包改为按工种勾选多家外包商。

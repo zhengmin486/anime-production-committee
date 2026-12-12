@@ -29,6 +29,7 @@ const MATRIX_ANCHORS = {
   short_large: { episodes: 8, common: 2800, episode: 1800, core: 480, total: 17200, nonOutsourceable: 6640 },
   tv_standard: { episodes: 10, common: 4800, episode: 2100, core: 580, total: 25800, nonOutsourceable: 10600 },
   tv_medium: { episodes: 12, common: 4800, episode: 2100, core: 580, total: 30000, nonOutsourceable: 11760 },
+  tv_large: { episodes: 16, common: 4800, episode: 2100, core: 580, total: 38400, nonOutsourceable: 14080 },
 }
 const KEY = /^[a-z][a-z0-9_]{1,39}$/
 const COMMON_PREFIX = 'common:'
@@ -185,6 +186,7 @@ const HIGH_SPEC_BASES = Object.freeze({
   short_medium_high_spec: 'short_medium',
   short_large_high_spec: 'short_large',
   tv_medium_high_spec: 'tv_medium',
+  tv_large_high_spec: 'tv_large',
 })
 
 const highSpecBaseId = HIGH_SPEC_BASES[doc.id]

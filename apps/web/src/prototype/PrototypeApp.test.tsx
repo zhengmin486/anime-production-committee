@@ -46,7 +46,7 @@ vi.mock('../services/gameV4', async (importOriginal) => {
     resolveEventV4: (state: V4GameState, workId: string, eventId: string, optionId: string) => invoke('resolve_event', { state, work_id: workId, event_id: eventId, option_id: optionId }),
     createCustomOfferV4: (state: V4GameState, name: string, source: string, scale: string, style: string) => invoke('create_custom_offer', { state, name, source, scale, style }),
     hireTemporaryV4: (state: V4GameState, workId: string, candidateId: string) => invoke('hire_temporary', { state, work_id: workId, candidate_id: candidateId }),
-    packageEpisodeV4: (state: V4GameState, workId: string, episodeId: string, supplierId: string) => invoke('package_episode', { state, work_id: workId, episode_id: episodeId, supplier_id: supplierId }),
+    packageEpisodeV4: (state: V4GameState, workId: string, episodeId: string, supplierIds: string | string[]) => invoke('package_episode', { state, work_id: workId, episode_id: episodeId, ...(Array.isArray(supplierIds) ? { supplier_ids: supplierIds } : { supplier_id: supplierIds }) }),
     upgradeFacilityExpansionV4: (state: V4GameState) => invoke('upgrade_facility_expansion', { state }),
     reviewStaffProposalV4: (state: V4GameState, action: 'adopt' | 'modify' | 'reject', overrides: { scale?: string; style?: string } = {}) => invoke('review_staff_proposal', { state, action, ...overrides }),
     /* 存档要过核心校验：这里也走同一份内存核心，别让真 WASM 加载器在测试里拦路。 */
@@ -489,19 +489,20 @@ describe('v4 四工作区接入', () => {
     const drawer = await openWorkspace(user, '人事', '推荐人选')
     const group = within(drawer).getByRole('heading', { name: /^合作方推荐简历/ }).closest('.proto-panel') as HTMLElement
     /* 核心开局就供两份合作方推荐简历，与猎头池分开列，名字照实显示。 */
-    expect(within(group).getByText('泽野鸿志')).toBeVisible()
+    expect(within(group).getByText('石川小甫')).toBeVisible()
+    expect(within(group).getByText('神谷高志')).toBeVisible()
     /* 0 级编制 4 人、开局已有 4 名核心：核心会回 CAPACITY_EXCEEDED，界面提前禁用。 */
     expect(within(group).getAllByRole('button', { name: '签约' })[0]).toBeDisabled()
     expect(within(drawer).getByText('正式员工编制已满，扩建场地后才能继续签约')).toBeVisible()
   })
 
-  it('整话打包在没人能整包接下时写明原因并禁用', async () => {
+  it('整话打包在没勾齐工种时写明原因并禁用', async () => {
     const user = userEvent.setup()
     await renderApp()
     await startFirstProject(user)
     const drawer = await openWorkspace(user, '作品', '制作班底')
     expect(within(drawer).getByRole('button', { name: '整话打包' })).toBeDisabled()
-    expect(within(drawer).getByText('现在没有能整包接下的外包商')).toBeVisible()
+    expect(within(drawer).getByText('勾选的外包商合起来要覆盖这一话全部工种，每家每周能交 40 点以上')).toBeVisible()
   })
 
   it('场地等级读核心的编制表，首作交付前不能付费扩建', async () => {

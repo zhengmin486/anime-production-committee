@@ -16,9 +16,12 @@ const {
   M7_COMMAND_WHITELIST, M7_SCENARIO_COMMAND_CONTRACT, M7_SCENARIO_EXTENSION_COMMANDS,
   M7_SCENARIO_EXTENSION_POSITIONS, M7_READ_ONLY_COMMANDS, M7_STOP_LINE,
   M7_ROUTES, M7_METRICS, M7_METRIC_IDS, M7_EXTRA_OBSERVATIONS, M7_REPUTATION_TARGETS,
+  M7_FULL_PLAY_AUTHORITY, M7_FULL_PLAY_COMMANDS, M7_FULL_PLAY_COMMAND_CONTRACT, M7_FULL_PLAY_POLICY,
   scenarioRuns, findVariant, variantCommands, assertStrategyCommand, runScenario, evaluateExpectations,
-  evaluateReputationTargets, newScenarioContext, planWeek
+  evaluateReputationTargets, newScenarioContext, planWeek, policyForVariant
 } = await import('./lib/m7-scenarios.mjs')
+const { REPUTATION_TIER_BOUNDARIES } = await import('./lib/reputation-oracle.mjs')
+const { POLICY_COMMANDS, observe } = await import('../sim/src/driver.mjs')
 
 function stubKernel() {
   const stubState = (week) => ({
@@ -100,10 +103,18 @@ test('M7 场景登记：三条路线、固定 seed、里程碑与命令白名单
       }
     }
   }
-  assert.equal(M7_REPUTATION_TARGETS['steady_normal/steady'].final_reputation_tier.min, 6,
-    '普通玩家 520 周落点登记为 T6')
-  assert.equal(M7_REPUTATION_TARGETS['quality_single/single'].final_reputation_tier.min, 7,
-    '熟练玩家冲刺登记为 T7')
+  assert.equal(M7_REPUTATION_TARGETS['steady_normal/steady'].final_reputation_tier.min, 4,
+    '稳健路线落点重登记为 T4（DEC-REP-003 实测中位）')
+  assert.equal(M7_REPUTATION_TARGETS['quality_single/single'].final_reputation_tier.min, 2,
+    '单线落点重登记为 T2（单线受产量所限）')
+  // 冻结档位结构不得因目标重登记而被改动
+  assert.deepEqual(REPUTATION_TIER_BOUNDARIES, [100, 250, 600, 2000, 10000, 60000, 300000],
+    '重登记只改 M7 预登记区间，不改 T0-T7 档位边界')
+  for (const key of Object.keys(M7_REPUTATION_TARGETS)) {
+    const target = M7_REPUTATION_TARGETS[key]
+    assert.ok(target.peak_reputation.max <= 60000,
+      `${key} 峰值上界应落在可达带（T6 起点），不得白送原 1M 标杆`)
+  }
 
   const runs = scenarioRuns()
   assert.equal(runs.length, 30, '三条路线/变体 × 30 个固定 seed 的正式运行清单')
@@ -111,12 +122,16 @@ test('M7 场景登记：三条路线、固定 seed、里程碑与命令白名单
   assert.equal(new Set(runs.map((run) => `${run.route_id}/${run.variant_id}/${run.seed}`)).size, runs.length)
 })
 
-test('M7 停止线：未显式放行时拒绝 520 周执行，放行后只走登记命令', () => {
+test('M7 停止线：默认拒绝 520 周执行，未授权路径不启动完整运行', () => {
   assert.throws(() => runScenario({
     call: stubKernel(), route_id: 'steady_normal', variant_id: 'steady', seed: 20261241,
     weeks: M7_STOP_LINE.full_run_weeks, save_restore_week: M7_STOP_LINE.save_restore_week
   }), /M7_STOP_LINE/)
+})
 
+// 520 周完整运行不属于常规 CI 或 PR 验收；只有负责人单独设置 APC_M7_FULL_RUN_TEST=1 才执行。
+// M7 30 场景默认仍走 prep_run_max_weeks 内的有界预演。
+test('M7 显式授权后才执行 520 周完整运行', { skip: process.env.APC_M7_FULL_RUN_TEST !== '1' }, () => {
   const full = runScenario({
     call: stubKernel(), route_id: 'steady_normal', variant_id: 'steady', seed: 20261241,
     weeks: M7_STOP_LINE.full_run_weeks, save_restore_week: M7_STOP_LINE.save_restore_week,
@@ -287,8 +302,11 @@ test('M7 策略跨首作交付预演：真实 Runtime 解锁 Lv.1 后能扩编�
     }
     return result
   }
+  // 三开是正式运行的路线目标，按全操作模式验证；原登记模式的简化策略不再是正式口径。
+  const fullEngine = { call: traceCall, fingerprint: { build_id: 'test' }, summary: () => ({}) }
   const prep = runScenario({
-    call: traceCall, route_id: 'multi_project', variant_id: 'in_house_triple', seed,
+    call: traceCall, engine: fullEngine, fullPlay: true, policySeed: seed,
+    route_id: 'multi_project', variant_id: 'in_house_triple', seed,
     weeks: M7_STOP_LINE.prep_run_max_weeks,
     save_restore_week: M7_STOP_LINE.prep_save_restore_week
   })
@@ -349,20 +367,33 @@ test('M7 预登记断言：判定器只读登记区间，缺指标时不猜测',
   assert.ok(ok.every((entry) => entry.verdict === 'pass'))
 })
 
-test('M7 声望落点判定器：T6/T7 目标可判定且缺指标不猜测', () => {
+test('M7 指标口径：破产终局按 Runtime 的 end_reason=bankrupt 判定', () => {
+  const metric = M7_METRICS.find((entry) => entry.id === 'closed_by_insolvency')
+  assert.ok(metric, 'closed_by_insolvency 必须在 §6.2 指标表里')
+  const ctx = (end_reason) => ({ state: { company: { end_reason } } })
+  assert.equal(metric.read(ctx('bankrupt')), true,
+    'runtime.cpp close_company 落的终局原因是 bankrupt，写 bankruptcy 会让破产局全被记成未破产')
+  assert.equal(metric.read(ctx('time_limit')), false)
+  assert.equal(metric.read(ctx('voluntary')), false)
+  assert.equal(metric.read(ctx(null)), false)
+})
+
+test('M7 声望落点判定器：重登记区间可判定且缺指标不猜测', () => {
   const steady = evaluateReputationTargets({
     route_id: 'steady_normal', variant_id: 'steady',
-    metrics: { final_reputation_tier: 6, peak_reputation: 120000 }
+    metrics: { final_reputation_tier: 5, peak_reputation: 30000 }
   })
   assert.ok(steady.every((entry) => entry.verdict === 'pass'))
   const quality = evaluateReputationTargets({
     route_id: 'quality_single', variant_id: 'single',
-    metrics: { final_reputation_tier: 4, peak_reputation: 120000 }
+    metrics: { final_reputation_tier: 6, peak_reputation: 120000 }
   })
   assert.equal(quality.find((entry) => entry.id === 'final_reputation_tier').verdict, 'fail')
+  assert.equal(quality.find((entry) => entry.id === 'peak_reputation').verdict, 'fail',
+    '峰值上界对齐 T6 起点，不应把原 1M 标杆当可达')
   const missing = evaluateReputationTargets({
     route_id: 'multi_project', variant_id: 'asset_light_dual',
-    metrics: { final_reputation_tier: 6 }
+    metrics: { final_reputation_tier: 4 }
   })
   assert.equal(missing.find((entry) => entry.id === 'peak_reputation').verdict, 'missing_metric')
   assert.throws(() => evaluateReputationTargets({ route_id: 'unknown', variant_id: 'unknown', metrics: {} }),
@@ -707,4 +738,84 @@ test('M7 交付指标：按 Runtime Archive 的 DELIVERED/ABORTED 状态区分�
   ] } } }
   assert.equal(metric('delivered_projects')(ctx), 2)
   assert.equal(metric('low_quality_deliveries')(ctx), 1)
+})
+
+test('M7 全操作契约：正式运行命令面与 SEP 玩家操作集一致，原十条裁决原文保留', () => {
+  assert.deepEqual([...M7_SCENARIO_COMMAND_CONTRACT],
+    [...M7_COMMAND_WHITELIST, ...M7_SCENARIO_EXTENSION_COMMANDS], '历史十条不得被新裁决改写')
+  assert.ok(M7_FULL_PLAY_COMMAND_CONTRACT.length > M7_SCENARIO_COMMAND_CONTRACT.length)
+  for (const name of POLICY_COMMANDS) {
+    assert.ok(M7_FULL_PLAY_COMMANDS.includes(name), `${name} 必须是玩家操作`)
+    assert.ok(M7_FULL_PLAY_COMMAND_CONTRACT.includes(name), `${name} 必须进入正式 M7 命令面`)
+  }
+  for (const name of ['abort_work', 'request_extension', 'dismiss_staff', 'assign_work_item',
+    'appoint_supervisor', 'change_staff_profession', 'request_release', 'set_work_plan',
+    'create_custom_offer', 'adopt_proposal', 'reject_proposal', 'review_staff_proposal',
+    'lock_offer', 'buy_tv_service']) {
+    assert.ok(M7_FULL_PLAY_COMMAND_CONTRACT.includes(name), `${name} 此前只在本地实验可用，现在必须进入正式场景`)
+    assert.ok(!M7_COMMAND_WHITELIST.includes(name), `${name} 不属于 2026-12-03 的历史白名单`)
+  }
+  for (const name of ['grant_funds', 'finalize_delivery', 'finalize_company', 'set_company_funds']) {
+    assert.ok(!M7_FULL_PLAY_COMMAND_CONTRACT.includes(name), `${name} 不是玩家操作`)
+  }
+  assert.match(M7_FULL_PLAY_AUTHORITY, /2026-12-11/)
+  for (const route of M7_ROUTES) {
+    for (const variant of route.variants) {
+      const key = `${route.id}/${variant.id}`
+      const policy = policyForVariant(route.id, variant.id)
+      assert.equal(policy.id.split('/')[0], M7_FULL_PLAY_POLICY[key].archetype)
+      assert.equal(typeof policy.snapshot, 'function', '策略必须可分叉快照')
+      assert.equal(typeof policy.restore, 'function', '策略必须可恢复快照')
+    }
+  }
+})
+
+test('M7 全操作执行：正式场景通过 SEP 周循环下发玩家命令，分叉重放一致', () => {
+  const fullEngine = { call, fingerprint: { build_id: 'test' }, summary: () => ({}) }
+  for (const [route_id, variant_id, seed] of [
+    ['quality_single', 'single', 20261207],
+    ['multi_project', 'asset_light_dual', 20261223]
+  ]) {
+    const result = runScenario({ call, engine: fullEngine, fullPlay: true, policySeed: seed,
+      route_id, variant_id, seed, weeks: 12, save_restore_week: 8 })
+    const label = `${route_id}/${variant_id}`
+    assert.equal(result.execution_mode, 'full_play')
+    assert.ok(result.policy_id, `${label} 必须登记实际策略`)
+    assert.ok(result.state_valid, `${label} 终局状态非法: ${JSON.stringify(result.state_error)}`)
+    assert.equal(result.metrics.weeks_advanced, 12)
+    assert.equal(result.metrics.opening_funds, openingDoc.initial_company_state.opening_funds)
+    assert.ok(result.commands.every((name) => M7_FULL_PLAY_COMMAND_CONTRACT.includes(name) ||
+      M7_READ_ONLY_COMMANDS.includes(name)), `${label} 出现未登记命令 ${result.commands}`)
+    assert.ok(result.commands.length >= 8, `${label} 全操作模式命令覆盖过窄: ${result.commands}`)
+    assert.equal(result.save_restore.replay.equal, true, `${label} 有记忆策略的分叉重放必须一致`)
+    assert.deepEqual(Object.keys(result.metrics).sort(), [...M7_METRIC_IDS].sort())
+  }
+  assert.throws(() => runScenario({ call, fullPlay: true, route_id: 'quality_single',
+    variant_id: 'single', seed: 20261207, weeks: 12 }), /需要带 call/,
+    '全操作模式不接受只传 call 的旧接线')
+})
+
+test('M7 策略：任何路线都不得裁掉最后一个监督席位', () => {
+  // 事故：seed 20261207 在第 47 周把唯一监督当"最弱"裁掉（旧逻辑只在 supervisorTarget>1 时保护），
+  // 之后每次 start_work 都撞 INV-27（名册中无可用候选人），空转 22 周把 26M 现金烧到破产。
+  const ability = (animation) => ({
+    planning: 50, direction: 50, original_art: 50, animation, photography: 50, sound: 50, coordination: 50
+  })
+  const member = (id, role, animation) => ({
+    id, employment: 'core', role, assignment_work_id: null, forced_rest_weeks: 0, abilities: ability(animation),
+    weekly_salary: 44000, fatigue: 0, morale: 80
+  })
+  const state = {
+    company: { week: 50, reputation: 300, status: 'running', facility_expansion_level: 2 },
+    finance: { opening_funds: 10600000, balance: 300000 },
+    // 监督能力偏低：旧逻辑按 animation 升序裁人时他排第一。
+    staff: [member('sup1', '监督', 30), member('a1', '作画', 40), member('a2', '演出', 55), member('a3', '脚本', 60)],
+    works: [], contracts: [], suppliers: [], temporary_candidates: [],
+    recruitment: { pool: [] }, archive: { series: [] }, events: { pending: [] }, market: { slots: [] }
+  }
+  const policy = policyForVariant('quality_single', 'single')
+  const plan = policy.planCommit({ week: 50, state, obs: observe(state), lastRejects: [] })
+  const dismissals = plan.actions.filter((action) => action.cmd === 'dismiss_staff')
+  assert.equal(dismissals.length, 1, `现金吃紧时仍应裁掉闲置人手，实际 ${JSON.stringify(plan.actions)}`)
+  assert.equal(dismissals[0].args.staff_id, 'a1', '裁员按 animation 升序，但监督席位必须留下')
 })

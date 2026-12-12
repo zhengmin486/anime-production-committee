@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "card_id": "staff_heitiankangjie",
+  "status": "v4_7d_converted_m7_temp",
+  "contract_injection_ready": true,
+  "staff": {
+    "id": "staff_heitiankangjie",
+    "name": "黑田康杰",
+    "role": "脚本",
+    "employment": "core",
+    "abilities": {
+      "planning": 96,
+      "direction": 89,
+      "original_art": 34,
+      "animation": 52,
+      "photography": 68,
+      "sound": 58,
+      "coordination": 95
+    },
+    "experience": {
+      "planning": 0,
+      "direction": 0,
+      "original_art": 0,
+      "animation": 0,
+      "photography": 0,
+      "sound": 0,
+      "coordination": 0
+    },
+    "potential": {
+      "planning": 100,
+      "direction": 99,
+      "original_art": 50,
+      "animation": 68,
+      "photography": 84,
+      "sound": 76,
+      "coordination": 100
+    },
+    "revealed_potential": {
+      "planning": false,
+      "direction": false,
+      "original_art": false,
+      "animation": false,
+      "photography": false,
+      "sound": false,
+      "coordination": false
+    },
+    "talent_type": "deadline_calm",
+    "weekly_salary": 48800,
+    "signing_fee": 492000,
+    "fatigue": 0,
+    "morale": 69,
+    "departure_warning": false,
+    "assignment_work_id": null,
+    "last_participation": null,
+    "temporary_contract": null,
+    "release_after_week": null
+  },
+  "character_content": {
+    "one_line": "政治结构、组织关系与考据对白。",
+    "bio": "擅长将复杂组织、政治博弈和历史背景转化为人物行动与对话。重视设定考据和权力关系可信度，让台词承载制度与个人选择的冲突。",
+    "personality": [
+      "克制",
+      "政治脑",
+      "考据严谨"
+    ],
+    "quote": "立场可以不同，但每个人都必须知道自己为什么站在那里。",
+    "visual": "资料夹按组织、年代与人物立场分类；剧本旁标注权力关系图、时间线和台词依据。",
+    "representative_works": "《灰色边境》剧场脚本；《联邦档案》系列构成",
+    "story_hook": "谈判场景被拆解成多方利益交换，人物每一句台词都改变下一步谈判空间。"
+  },
+  "content_proposals": {
+    "strengths": "政治戏、组织关系、世界背景考据、多方立场与对白。",
+    "weaknesses": "纯粹依靠情绪直觉的私人关系戏不是主要优势；前期资料整理时间较长。",
+    "team_fit": "适合科幻、战争、政治悬疑与群像系列；需提前安排资料确认时间。",
+    "talent_note": "deadline_calm：围绕该人物的主要创作方式设计的候选特性，实际效果待系统规则与经营模拟验证。",
+    "potential_clues": [
+      "完成一部对应专长的作品后，可作为专长成长线索。",
+      "与擅长人物演出或结构统筹的团队成员合作，可放大其脚本专长。"
+    ]
+  },
+  "tuning": {
+    "status": "M7_TEMP：著名脚本创作者致敬人物；高能力定位用于体现其代表性创作影响力，尚待实际招聘与经营模拟验证。",
+    "ability_key_policy": "存档键固定使用 V4 七维 planning/direction/original_art/animation/photography/sound/coordination。",
+    "ability_basis": "以系列构成、人物关系、情节结构、文本改编、规则设计、动作叙事、政治群像或竞技心理等不同专长映射七维；不为压低数值而削弱人物定位。",
+    "potential_basis": "潜力代表后续成长上限，均不低于当前能力；入职时全部未揭示。",
+    "salary_status": "M7_TEMP：周薪按 20000 + 主能力×300；签约费按七维能力总和×1000。",
+    "source_note": "来源为 Library《日本动画创作者名录》脚本组；保留原稿 C 版致敬姓名与原型创作特征，代表作品改写为游戏内作品设定。"
+  },
+  "pending_fields": []
+}
