@@ -28,7 +28,7 @@ vi.mock('../stores/gameStoreV4', () => ({ useGameStoreV4: () => mocks.store }))
 vi.mock('../services/gameV4', () => ({ commercialRecordsV4: mocks.commercialRecordsV4, previewNextWeekV4: mocks.previewNextWeekV4 }))
 
 const offer = {
-  id: 'offer_01', name: '星海邮差', source: 'publisher', origin: 'publisher', genre: '科幻', scale: 'tv',
+  id: 'offer_01', name: '星海邮差', source: 'publisher' as const, origin: 'publisher', genre: '科幻', scale: 'tv',
   blueprint_id: 'tv_standard',
   contract_budget: 1200000, duration_weeks: 26, target_quality: 70, episode_count: 12,
   audience_base: 1000, channel_potentials: {}, channels_baseline: [], min_reputation: 0,
