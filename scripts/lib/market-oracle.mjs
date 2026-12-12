@@ -12,8 +12,8 @@
 // 危机机制已废除：守卫不含危机分支，CRISIS_COMMITMENT_BLOCKED 为废弃占位码。
 //
 // 坐标随机统一使用 scripts/lib/coordinate-random.mjs，与 kernel.cpp 同一算法。
-// 坐标：stream=market(4)，purpose=hash('offer_gen') / hash('heat') / hash('market_project_card')。
-// Offer 数值仍用 offer_gen 的 index*16+k（k0 保留历史题材坐标；k12/k13 独立抽电影格与档位）；内容卡身份另用 market_project_card 的 index 坐标。
+// 坐标：Offer 数值使用 market/offer_gen 的 index*16+k；固定内容卡使用 market/market_project_card；通用卡实例与选用门控使用 misc/generic_content 的 index*64+slot。
+// 通用卡身份生成不占用既有市场、经济或生产随机坐标；开局四个固定市场槽保持原样。
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { Stream, hashText, draw, drawBelow } from './coordinate-random.mjs'

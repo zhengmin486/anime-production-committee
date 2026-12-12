@@ -11,6 +11,8 @@ import { join } from 'node:path'
 import { draw, hashText, Stream } from './coordinate-random.mjs'
 import { instantiate, validateInstance } from './generic-content.mjs'
 
+const GENERIC_PROJECT_CARD_RULES = JSON.parse(readFileSync('content/generic/project_cards.json', 'utf8')).cards ?? []
+
 // 卡片侧只投影「作品设定」，不投影经济数值；投影顺序即目录里的字段顺序。
 export const PROPOSAL_FIELDS = ['id', 'name', 'source_type', 'scale', 'tier', 'genre', 'logline', 'blueprint_id']
 // 与 runtime.cpp create_custom_offer 的 scale 枚举一致；电影草稿使用中型整片基准。
@@ -161,8 +163,7 @@ export const DRAFT_MIN_REPUTATION = 120   // = runtime.cpp kDraftMinReputation
  */
 export function staffProposalFor({ seed, week, cards, rosterIds, draftName = null, reputation }) {
   const purpose = hashText(PROPOSAL_PURPOSE_TEXT)
-  const genericDoc = JSON.parse(readFileSync('content/generic/project_cards.json', 'utf8'))
-  const generated = (genericDoc.cards ?? []).filter((card) => card.kind === 'original').map((card) => {
+  const generated = GENERIC_PROJECT_CARD_RULES.filter((card) => card.kind === 'original').map((card) => {
     const instance = instantiate(seed, week, 0, card)
     const issues = validateInstance(instance)
     if (issues.length > 0) throw new Error(`通用原创提案实例非法：${issues.join('；')}`)

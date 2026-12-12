@@ -6,7 +6,7 @@ import { generateCandidate, generateTemporary, refreshTemporary, refreshContentC
 import { loadStaffCards } from './lib/staff-card-catalog.mjs'
 import { generateOffer, weeklyMarketStep, startWorkCash, depositAmount, generateProposal,
   MATRIX_CELLS, OPENING_CORE_SLOTS, capacityCentiPerWeek, capacityLimitCenti,
-  blueprintMetrics, minProfitableBudget,
+  blueprintMetrics, minProfitableBudget, marketProjectCardFor,
   SCALE_MIN_PERMILLE, SCALE_MAX_PERMILLE, WEEKS_DELTA_BOUND } from './lib/market-oracle.mjs'
 import { draw, hashText, Stream } from './lib/coordinate-random.mjs'
 import { finalQualityMilli } from './lib/quality-oracle.mjs'
@@ -3333,12 +3333,59 @@ function staffProposalState(seed = 7, weeks = 2) {
   return state
 }
 
+test('通用原创卡进入员工提案槽，实例 ID 记录卡片版本和生成坐标', () => {
+  let selected = null
+  for (let seed = 1; seed <= 5000; seed += 1) {
+    const weekOne = staffProposalFor({ seed, week: 1, cards: originalProjectCards, rosterIds: ['staff_test'], reputation: 200 })
+    const weekTwo = staffProposalFor({ seed, week: 2, cards: originalProjectCards, rosterIds: ['staff_test'], reputation: 200 })
+    if (weekOne === null && weekTwo?.card_id.startsWith('gpc_original_draft_r1_')) {
+      selected = { seed, expected: weekTwo }
+      break
+    }
+  }
+  assert.ok(selected, '应能找到通用原创卡被选入员工提案槽的确定性坐标')
+  const actual = staffProposalState(selected.seed, 2).market.staff_proposal
+  assert.equal(actual.card_id, selected.expected.card_id)
+  assert.equal(actual.name, selected.expected.name)
+  assert.equal(actual.blueprint_id, selected.expected.blueprint_id)
+  assert.match(actual.card_id, /^gpc_original_draft_r1_w2_i0_s\d+$/)
+})
+
+test('通用市场卡进入 Runtime 周更 Offer，且与 Oracle 同坐标同结果', () => {
+  let selectedSeed = null
+  for (let seed = 1; seed <= 2000 && selectedSeed === null; seed += 1) {
+    for (let index = 0; index < 4; index += 1) {
+      const expected = generateOffer(seed, 1, index, { coreStaffSlots: OPENING_CORE_SLOTS })
+      const card = marketProjectCardFor(seed, 1, index, expected.scale, expected.tier)
+      if (card.generic_card_id) { selectedSeed = seed; break }
+    }
+  }
+  assert.ok(selectedSeed, '应能找到通用市场卡进入周更市场的确定性坐标')
+  let state = structuredClone(ok('initialize', { seed: selectedSeed }).state)
+  state.market.slots = []
+  state.events.pending = []
+  state = ok('advance_week', { state }).state
+  assert.equal(state.market.slots.length, 4)
+  let genericSeen = false
+  for (const offer of state.market.slots) {
+    const match = /^offer_[0-9a-f]+_(\d+)_(\d+)$/.exec(offer.id)
+    assert.ok(match, `周更 Offer ID 必须保留原坐标格式: ${offer.id}`)
+    const week = Number(match[1])
+    const index = Number(match[2])
+    const card = marketProjectCardFor(selectedSeed, week, index, offer.scale, offer.tier)
+    assert.equal(offer.name, card.name)
+    assert.equal(offer.genre, card.genre)
+    if (card.generic_card_id) genericSeen = true
+  }
+  assert.ok(genericSeen, 'Runtime 周更市场至少应实际使用一张通用市场卡')
+})
+
 test('裁决二：员工原创提案按坐标确定性出现，且不占市场四槽', () => {
   const state = staffProposalState()
   const proposal = state.market.staff_proposal
   assert.ok(proposal && typeof proposal === 'object', '两周后应有一条员工原创提案')
   assert.equal(proposal.source, 'original', '提案通道只接受原创来源')
-  assert.ok(originalCardIds.has(proposal.card_id) || /^gpc_original_draft_r\\d+_w\\d+_i\\d+_s\\d+$/.test(proposal.card_id), `提案卡必须来自固定原创卡或带版本来源的通用原创卡: ${proposal.card_id}`)
+  assert.ok(originalCardIds.has(proposal.card_id) || /^gpc_original_draft_r\d+_w\d+_i\d+_s\d+$/.test(proposal.card_id), `提案卡必须来自固定原创卡或带版本来源的通用原创卡: ${proposal.card_id}`)
   assert.equal(state.staff.some((member) => member.id === proposal.proposed_by && member.employment === 'core'), true,
     '提案人必须是在册核心员工')
   assert.equal(proposal.expires_week, proposal.proposed_week + 4, '提案窗口 [M7_TEMP] 4 周')

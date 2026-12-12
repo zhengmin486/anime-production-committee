@@ -61,12 +61,9 @@ test('正式改编企划卡按矩阵格进入市场，卡片选择与 seed/周/�
     assert.equal(first.tier, cell.size)
   }
   const opening = initialMarket(42)
-  assert.equal(opening.length, 4, '通用卡不得改变市场四槽数量')
-  for (const [index, offer] of opening.entries()) {
-    const expected = marketProjectCardFor(42, 0, index, offer.scale, offer.tier)
-    assert.equal(offer.name, expected.name)
-    assert.equal(offer.genre, expected.genre)
-  }
+  assert.deepEqual(opening.map((offer) => [offer.name, offer.genre]), [
+    ['星海邮差', 'scifi'], ['雨夜食堂', 'daily'], ['机甲夏令营', 'action'], ['无声的告白', 'idol'],
+  ])
 })
 
 test('通用市场卡与固定卡共存，且生成身份可复现并受矩阵格约束', () => {
