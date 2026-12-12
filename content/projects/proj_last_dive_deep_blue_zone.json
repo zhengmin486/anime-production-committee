@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "proj_last_dive_deep_blue_zone",
+  "title": "深蓝禁区的最后一次下潜",
+  "source_type": "light_novel",
+  "genre": "scifi",
+  "scale": "movie",
+  "tier": "medium",
+  "blueprint_id": "movie_medium",
+  "episode_count": 1,
+  "contract_budget": 256000000,
+  "duration_weeks": 48,
+  "target_quality": 82,
+  "deposit_rate_permille": 150,
+  "min_reputation": 2000,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "地球海洋结冰两百年后，深海勘探潜艇小队下潜至万米海沟修复最后一座地热信标，在幽闭深海直面未知生态。",
+  "selling_points": [
+    "高规格视听剧场版，具备大银幕声场与海外发行潜力。"
+  ],
+  "production_challenges": [
+    "水下浮游粒子、潜艇灯光折射与压迫感音效混音要求极高。"
+  ],
+  "committee_profile": {
+    "tv": true,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": false,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP：经济参数沿用 DEC-PROD-006 当前 4×3 矩阵基准；未代表完成长期经济平衡标定。",
+  "blueprint_status": "registered"
+}

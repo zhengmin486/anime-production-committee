@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "broadcast_deadline_advanced",
+  "name": "电视放送档期调整，提前交片死线",
+  "category": "schedule",
+  "polarity": "negative",
+  "tier": "major",
+  "tag": "deadline_change",
+  "stages": [
+    "photography_editing",
+    "sound_delivery"
+  ],
+  "priority": 55,
+  "cooldown_weeks": 0,
+  "once_per_project": true,
+  "scope": "project",
+  "trigger": {
+    "metric": "weeks_to_deadline",
+    "op": "<=",
+    "threshold": 6
+  },
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "description": "电视台通知因后续档期调整，终审母版必须比原定计划提前一周送检。",
+  "options": [
+    {
+      "id": "emergency_overtime",
+      "kind": "overtime",
+      "label": "启用应急外包与加班抢工",
+      "cost": 1800000,
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "value": 2,
+          "stage": "photography_editing"
+        },
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 10
+        }
+      ]
+    },
+    {
+      "id": "rough_master",
+      "kind": "abandon",
+      "label": "压缩后期精修直接压制准母版",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "value": -4,
+          "stage": "sound_delivery"
+        }
+      ]
+    }
+  ]
+}

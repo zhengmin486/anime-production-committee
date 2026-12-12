@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "id": "wrist_tendinitis",
+  "name": "主力原画师手腕腱鞘炎发作",
+  "category": "personnel",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "fatigue",
+  "stages": [
+    "storyboard_key_animation",
+    "animation"
+  ],
+  "priority": 35,
+  "cooldown_weeks": 8,
+  "once_per_project": false,
+  "scope": "project",
+  "trigger": {
+    "metric": "max_fatigue",
+    "op": ">=",
+    "threshold": 65
+  },
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "description": "连续三周绘制高密度动作卡后，主力原画师右手贴着膏药进了工作室，握笔超过二十分钟就开始手抖。",
+  "options": [
+    {
+      "id": "rest_and_outsource",
+      "kind": "outsource",
+      "label": "安排调休并转外包分担",
+      "cost": 480000,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": -18
+        },
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "simplify_cuts",
+      "kind": "extension",
+      "label": "改画简单文戏卡暂缓",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": -5
+        },
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "value": 1,
+          "stage": "animation"
+        }
+      ]
+    },
+    {
+      "id": "push_through",
+      "kind": "abandon",
+      "label": "让他硬撑完本周",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 12
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "value": -3,
+          "stage": "animation"
+        }
+      ]
+    }
+  ]
+}

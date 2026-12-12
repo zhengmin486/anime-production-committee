@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "id": "studio_hotpot_night",
+  "name": "全员自发在休息室举办深夜火锅局",
+  "category": "personnel",
+  "polarity": "positive",
+  "tier": "normal",
+  "tag": "team_bonding",
+  "stages": [],
+  "priority": 30,
+  "cooldown_weeks": 10,
+  "once_per_project": false,
+  "scope": "company",
+  "trigger": {
+    "metric": "max_fatigue",
+    "op": ">=",
+    "threshold": 55
+  },
+  "random_weight": 20,
+  "expires_weeks": 0,
+  "description": "刚完成最难的一集分集交付，员工在休息室自发办起深夜火锅局，工作室终于松了口气。",
+  "options": [
+    {
+      "id": "company_treat",
+      "kind": "accept",
+      "label": "公司买单加菜并放宽明早打卡",
+      "cost": 120000,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": -8
+        },
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "id": "wrap_up",
+      "kind": "decline",
+      "label": "提醒消防安全后早点回家",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": -3
+        }
+      ]
+    }
+  ]
+}

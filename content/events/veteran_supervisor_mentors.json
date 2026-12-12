@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "veteran_supervisor_mentors",
+  "name": "知名老牌作监主动带新人查卡",
+  "category": "personnel",
+  "polarity": "positive",
+  "tier": "normal",
+  "tag": "mentorship",
+  "stages": [
+    "animation",
+    "art_visual"
+  ],
+  "priority": 35,
+  "cooldown_weeks": 10,
+  "once_per_project": false,
+  "scope": "project",
+  "trigger": {
+    "metric": "weeks_in_project",
+    "op": ">=",
+    "threshold": 4
+  },
+  "random_weight": 25,
+  "expires_weeks": 0,
+  "description": "半退休的资深作画监督来访，顺手帮年轻动画师修正透视崩坏的跑动镜头，办公室气氛活跃起来。",
+  "options": [
+    {
+      "id": "hire_mentor",
+      "kind": "accept",
+      "label": "聘请本周特邀指导",
+      "cost": 180000,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 5
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "value": 2,
+          "stage": "animation"
+        }
+      ]
+    },
+    {
+      "id": "thank_mentor",
+      "kind": "decline",
+      "label": "礼貌致谢送别",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 2
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "storm_logistics_delay",
+  "name": "夏季暴雨导致外包快递与胶片素材延误",
+  "category": "schedule",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "logistics_delay",
+  "stages": [
+    "animation",
+    "art_visual"
+  ],
+  "priority": 30,
+  "cooldown_weeks": 6,
+  "once_per_project": false,
+  "scope": "project",
+  "trigger": {
+    "metric": "weeks_to_deadline",
+    "op": "<=",
+    "threshold": 12
+  },
+  "random_weight": 20,
+  "expires_weeks": 0,
+  "description": "连续三天强台风导致城际物流停摆，外包工作室寄来的纸质原画原稿被困在中转站。",
+  "options": [
+    {
+      "id": "scan_transfer",
+      "kind": "outsource",
+      "label": "加价请合作方连夜扫描传输",
+      "cost": 420000,
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "value": 2,
+          "stage": "animation"
+        }
+      ]
+    },
+    {
+      "id": "resequence",
+      "kind": "abandon",
+      "label": "顺延排期先做备用镜头",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -2
+        },
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 2
+        }
+      ]
+    }
+  ]
+}

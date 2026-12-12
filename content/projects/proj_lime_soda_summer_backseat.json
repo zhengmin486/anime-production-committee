@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "proj_lime_soda_summer_backseat",
+  "title": "青柠汽水与后座的夏天",
+  "source_type": "manga",
+  "genre": "daily",
+  "scale": "tv",
+  "tier": "small",
+  "blueprint_id": "tv_small",
+  "episode_count": 10,
+  "contract_budget": 170000000,
+  "duration_weeks": 52,
+  "target_quality": 65,
+  "deposit_rate_permille": 55,
+  "min_reputation": 100,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "海滨小镇高中自行车社的十集日常，四名女生为了凑齐跨海大桥骑行赛的报名费，在暑假接了五花八门的奇怪兼职。",
+  "selling_points": [
+    "标准十集轻快季番，制作压力相对均衡，是工作室迈向 TV 制作的跳板。"
+  ],
+  "production_challenges": [
+    "自行车辐条旋转与海岸线长镜头透视容易露怯，需要动检与背景团队支撑。"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": false,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP：经济参数沿用 DEC-PROD-006 当前 4×3 矩阵基准；未代表完成长期经济平衡标定。",
+  "blueprint_status": "registered"
+}

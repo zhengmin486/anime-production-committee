@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "id": "director_roughcut_sprint",
+  "name": "导演审片效率爆发，单日连过三集粗剪",
+  "category": "schedule",
+  "polarity": "positive",
+  "tier": "normal",
+  "tag": "editing_sprint",
+  "stages": [
+    "photography_editing"
+  ],
+  "priority": 35,
+  "cooldown_weeks": 8,
+  "once_per_project": false,
+  "scope": "project",
+  "trigger": {
+    "metric": "weeks_to_deadline",
+    "op": ">",
+    "threshold": 6
+  },
+  "random_weight": 20,
+  "expires_weeks": 0,
+  "description": "监督状态出色，原本预计卡三天的三集粗剪一口气全部定版通过。",
+  "options": [
+    {
+      "id": "send_to_sound",
+      "kind": "accept",
+      "label": "乘胜追击交接音响组",
+      "cost": 120000,
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "value": 2,
+          "stage": "photography_editing"
+        }
+      ]
+    },
+    {
+      "id": "early_rest",
+      "kind": "decline",
+      "label": "见好就收让大家早点下班",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": -5
+        }
+      ]
+    }
+  ]
+}

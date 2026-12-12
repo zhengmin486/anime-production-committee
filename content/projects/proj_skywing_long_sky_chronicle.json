@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "proj_skywing_long_sky_chronicle",
+  "title": "苍穹铁翼：长空战记",
+  "source_type": "original",
+  "genre": "action",
+  "scale": "tv",
+  "tier": "large",
+  "blueprint_id": "tv_large",
+  "episode_count": 16,
+  "contract_budget": 269000000,
+  "duration_weeks": 64,
+  "target_quality": 70,
+  "deposit_rate_permille": 120,
+  "min_reputation": 2000,
+  "allowed_cooperation": [
+    "committee"
+  ],
+  "logline": "架空螺旋桨航空时代，一支由流放飞行员组成的边境中队在十六集里横跨三大洋护送和平条约特使。",
+  "selling_points": [
+    "大制作空战季番，海外流媒体与模型厂商具有潜在合作空间。"
+  ],
+  "production_challenges": [
+    "超长周期、云海空战三维摄影融合与十六集疲劳管理难度极高。"
+  ],
+  "committee_profile": {
+    "tv": true,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": false,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP：经济参数沿用 DEC-PROD-006 当前 4×3 矩阵基准；未代表完成长期经济平衡标定。",
+  "blueprint_status": "registered"
+}
