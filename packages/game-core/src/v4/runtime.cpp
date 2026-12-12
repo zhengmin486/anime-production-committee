@@ -736,7 +736,13 @@ SupervisorGate supervisor_gate(const Project& work) {
         return gate;
     }
     gate.type = kernel::project_type_from_scale(work.offer.value("scale", std::string{"tv"}));
-    gate.size = kernel::project_size_bucket(work.offer.value("workload_scale_permille", 1000));
+    // 规模档位来自市场矩阵/企划快照；workload_scale_permille 只是同档工作量微扰，
+    // 不能把 small 的 +8% 微扰误判为 medium，也不能把所有自定义企划都当成 medium。
+    const std::string tier = work.offer.value("tier", std::string{});
+    if (tier == "small") gate.size = 0;
+    else if (tier == "medium") gate.size = 1;
+    else if (tier == "large") gate.size = 2;
+    else gate.size = kernel::project_size_bucket(work.offer.value("workload_scale_permille", 1000));
     return gate;
 }
 
