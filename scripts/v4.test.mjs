@@ -3506,7 +3506,7 @@ test('裁决二：改编类与未注册蓝图企划卡不会成为员工原创�
   assert.ok(seen.size >= 2, `四十周内应出现至少两张不同的原创卡，实际 ${[...seen.keys()].join(',')}`)
   const invalid = [...seen.values()].filter((proposal) => {
     const fixedOriginal = originalCardIds.has(proposal.card_id)
-    const generatedOriginal = /^gpc_original_draft_r\\d+_w\\d+_i\\d+_s\\d+$/.test(proposal.card_id)
+    const generatedOriginal = /^gpc_original_draft_r\d+_w\d+_i\d+_s\d+$/.test(proposal.card_id)
     return (!fixedOriginal && !generatedOriginal) ||
       proposal.source !== 'original' ||
       !registeredBlueprintIds.has(proposal.blueprint_id)
