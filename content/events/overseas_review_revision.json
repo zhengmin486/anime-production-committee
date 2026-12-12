@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "overseas_review_revision",
+  "name": "海外审片方要求修改敏感台词与画面细节",
+  "category": "quality",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "compliance_revision",
+  "stages": [
+    "photography_editing",
+    "sound_delivery"
+  ],
+  "priority": 30,
+  "cooldown_weeks": 8,
+  "once_per_project": false,
+  "scope": "project",
+  "trigger": {
+    "metric": "weeks_to_deadline",
+    "op": "<=",
+    "threshold": 8
+  },
+  "random_weight": 20,
+  "expires_weeks": 0,
+  "description": "海外发行合作伙伴发来修改清单，要求调整三处路牌文字并重录两句双关台词，否则无法同步上线。",
+  "options": [
+    {
+      "id": "revise_now",
+      "kind": "accept",
+      "label": "安排摄影与声优补录修改",
+      "cost": 360000,
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "value": 2,
+          "stage": "photography_editing"
+        },
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "crop_audio",
+      "kind": "abandon",
+      "label": "仅做裁剪与消音处理",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "value": -3,
+          "stage": "sound_delivery"
+        }
+      ]
+    }
+  ]
+}

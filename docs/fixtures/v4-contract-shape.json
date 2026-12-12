@@ -704,6 +704,58 @@
           "animation"
         ],
         "unlocked_week": 16
+      },
+      {
+        "capacity_per_week": 350,
+        "id": "supplier_genga_elite",
+        "name": "天穹原画工房",
+        "price_per_unit": 7000,
+        "quality": 82,
+        "reliability": 94,
+        "speed": 25,
+        "specialties": [
+          "original_art"
+        ],
+        "unlocked_week": 16
+      },
+      {
+        "capacity_per_week": 300,
+        "id": "supplier_douga_elite",
+        "name": "星河动画制作",
+        "price_per_unit": 6800,
+        "quality": 82,
+        "reliability": 92,
+        "speed": 25,
+        "specialties": [
+          "animation"
+        ],
+        "unlocked_week": 16
+      },
+      {
+        "capacity_per_week": 120,
+        "id": "supplier_edit_elite",
+        "name": "映界摄影社",
+        "price_per_unit": 6500,
+        "quality": 80,
+        "reliability": 93,
+        "speed": 35,
+        "specialties": [
+          "photography"
+        ],
+        "unlocked_week": 20
+      },
+      {
+        "capacity_per_week": 180,
+        "id": "supplier_sound_elite",
+        "name": "音律后期工房",
+        "price_per_unit": 7500,
+        "quality": 84,
+        "reliability": 95,
+        "speed": 30,
+        "specialties": [
+          "sound"
+        ],
+        "unlocked_week": 20
       }
     ],
     "state.works": []

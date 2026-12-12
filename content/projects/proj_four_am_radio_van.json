@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "proj_four_am_radio_van",
+  "title": "凌晨四点的面包车广播",
+  "source_type": "original",
+  "genre": "daily",
+  "scale": "short",
+  "tier": "small",
+  "blueprint_id": "short_small",
+  "episode_count": 4,
+  "contract_budget": 83000000,
+  "duration_weeks": 46,
+  "target_quality": 58,
+  "deposit_rate_permille": 60,
+  "min_reputation": 100,
+  "allowed_cooperation": [
+    "committee"
+  ],
+  "logline": "只在凌晨四点开播的非法微型调频电台，开着旧面包车的女主播边送报纸边念听众的失眠来信。",
+  "selling_points": [
+    "极简作画也能依靠声优演技与配乐氛围出圈，适合稳健练兵。"
+  ],
+  "production_challenges": [
+    "画面信息量少，极其依赖演出分镜节奏与声优独白的情绪感染力。"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": false,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP：经济参数沿用 DEC-PROD-006 当前 4×3 矩阵基准；未代表完成长期经济平衡标定。",
+  "blueprint_status": "registered"
+}

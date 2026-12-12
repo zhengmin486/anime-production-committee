@@ -4680,6 +4680,21 @@ const Json* find_supplier(const GameState& state, const std::string& supplier_id
     return nullptr;
 }
 
+int supplier_reputation_requirement(const std::string& supplier_id) {
+    const auto& root = vendor_catalog();
+    if (!root.is_object() || !root.contains("supplier_unlocks") || !root.at("supplier_unlocks").is_array()) return 0;
+    for (const auto& entry : root.at("supplier_unlocks")) {
+        if (entry.is_object() && entry.value("id", std::string{}) == supplier_id) {
+            return entry.value("unlocked_reputation", 0);
+        }
+    }
+    return 0;
+}
+
+bool supplier_reputation_unlocked(const GameState& state, const std::string& supplier_id) {
+    return state.company.reputation >= supplier_reputation_requirement(supplier_id);
+}
+
 // 外包签约的专用/紧急两档（DEC-VENDOR-003）：speed 与价格同时缩放。
 constexpr int kOutsourceModeNormalSpeed = 100;
 constexpr int kOutsourceModeNormalPrice = 100;
@@ -6941,6 +6956,9 @@ Json sign_outsource_internal(GameState& state, const std::string& work_id, const
     if (state.company.week < supplier->at("unlocked_week").get<int>()) {
         return error_body("NOT_FOUND", "供应商尚未解锁");
     }
+    if (!supplier_reputation_unlocked(state, supplier_id)) {
+        return error_body("NOT_FOUND", "公司声望不足，尚未获得该供应商合作资格");
+    }
     bool specialty_ok = false;
     for (const auto& specialty : supplier->at("specialties")) {
         if (specialty.is_string() && specialty.get<std::string>() == item->ability) specialty_ok = true;
@@ -7155,6 +7173,9 @@ std::string package_episode(const std::string& input) {
             if (supplier == nullptr) return encode(error_body("NOT_FOUND", "供应商不存在"));
             if (state.company.week < supplier->at("unlocked_week").get<int>()) {
                 return encode(error_body("NOT_FOUND", "供应商尚未解锁"));
+            }
+            if (!supplier_reputation_unlocked(state, id)) {
+                return encode(error_body("NOT_FOUND", "公司声望不足，尚未获得该供应商合作资格"));
             }
             if (supplier->at("capacity_per_week").get<std::int64_t>() < kPackageMinCapacity) {
                 return encode(error_body("INVALID_INPUT", "供应商产能不足以承接整集打包"));
@@ -7929,6 +7950,8 @@ std::string advance_week(const std::string& input) {
                 if (need.want <= 0) continue;
                 for (const Json* supplier : suppliers) {
                     if (state.company.week < supplier->at("unlocked_week").get<int>()) continue;
+                    const std::string supplier_id = supplier->at("id").get<std::string>();
+                    if (!supplier_reputation_unlocked(state, supplier_id)) continue;
                     bool specialty_ok = false;
                     for (const auto& specialty : supplier->at("specialties")) {
                         if (specialty.is_string() && specialty.get<std::string>() == need.ability) specialty_ok = true;

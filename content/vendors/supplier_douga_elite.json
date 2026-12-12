@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "supplier_douga_elite",
+  "name": "星河动画制作",
+  "specialties": [
+    "animation"
+  ],
+  "capacity_per_week": 300,
+  "quality": 82,
+  "speed": 25,
+  "price_per_unit": 6800,
+  "reliability": 92,
+  "unlocked_week": 16,
+  "unlocked_reputation": 10000,
+  "catalog_order": 8,
+  "note": "A档高规格动画供应商；低产能、低速度、高单价。数值 [M7_TEMP]。"
+}

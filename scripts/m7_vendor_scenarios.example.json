@@ -4,16 +4,144 @@
   "schema_version": 1,
   "rule_version": "DEC-VENDOR-003/004 + DECISION_LOG Q10（2026-12-02）",
   "seed": 20261203,
-  "r_ext_b_cap_threshold_m7_temp": 0.70,
+  "r_ext_b_cap_threshold_m7_temp": 0.7,
   "_threshold_note": "[M7_TEMP] 首版候选值，非最终冻结；M7 统一校准（DECISION_LOG:984）。",
-  "supplier_catalog_m7_temp_source": "packages/game-core/src/v4/runtime.cpp kSupplierCatalog（数值 [PLACEHOLDER]/[M7_TEMP]）",
+  "supplier_catalog_m7_temp_source": "packages/game-core/src/v4/runtime.cpp kSupplierCatalog（数值 [PLACEHOLDER]/[M7_TEMP]）；新增 A 档供应商的 unlocked_reputation 为内容元数据，不进入 state.Supplier 九字段",
   "supplier_catalog_m7_temp": [
-    { "id": "supplier_genga", "name": "东云作画", "specialties": ["original_art"], "capacity_per_week": 600, "speed": 30, "quality": 72, "reliability": 90, "price_per_unit": 4200, "unlocked_week": 0 },
-    { "id": "supplier_genga_sub", "name": "三河作画", "specialties": ["original_art"], "capacity_per_week": 500, "speed": 25, "quality": 62, "reliability": 80, "price_per_unit": 3600, "unlocked_week": 0 },
-    { "id": "supplier_douga", "name": "白鲸中割", "specialties": ["animation"], "capacity_per_week": 700, "speed": 35, "quality": 58, "reliability": 75, "price_per_unit": 3200, "unlocked_week": 0 },
-    { "id": "supplier_sound", "name": "音匠 Studio", "specialties": ["sound"], "capacity_per_week": 300, "speed": 40, "quality": 75, "reliability": 92, "price_per_unit": 4600, "unlocked_week": 0 },
-    { "id": "supplier_edit", "name": "剪辑工房", "specialties": ["photography"], "capacity_per_week": 200, "speed": 50, "quality": 68, "reliability": 85, "price_per_unit": 3800, "unlocked_week": 8 },
-    { "id": "supplier_douga_hi", "name": "御影动画", "specialties": ["animation"], "capacity_per_week": 450, "speed": 30, "quality": 70, "reliability": 88, "price_per_unit": 4000, "unlocked_week": 16 }
+    {
+      "id": "supplier_genga",
+      "name": "东云作画",
+      "specialties": [
+        "original_art"
+      ],
+      "capacity_per_week": 600,
+      "speed": 30,
+      "quality": 72,
+      "reliability": 90,
+      "price_per_unit": 4200,
+      "unlocked_week": 0
+    },
+    {
+      "id": "supplier_genga_sub",
+      "name": "三河作画",
+      "specialties": [
+        "original_art"
+      ],
+      "capacity_per_week": 500,
+      "speed": 25,
+      "quality": 62,
+      "reliability": 80,
+      "price_per_unit": 3600,
+      "unlocked_week": 0
+    },
+    {
+      "id": "supplier_douga",
+      "name": "白鲸中割",
+      "specialties": [
+        "animation"
+      ],
+      "capacity_per_week": 700,
+      "speed": 35,
+      "quality": 58,
+      "reliability": 75,
+      "price_per_unit": 3200,
+      "unlocked_week": 0
+    },
+    {
+      "id": "supplier_sound",
+      "name": "音匠 Studio",
+      "specialties": [
+        "sound"
+      ],
+      "capacity_per_week": 300,
+      "speed": 40,
+      "quality": 75,
+      "reliability": 92,
+      "price_per_unit": 4600,
+      "unlocked_week": 0
+    },
+    {
+      "id": "supplier_edit",
+      "name": "剪辑工房",
+      "specialties": [
+        "photography"
+      ],
+      "capacity_per_week": 200,
+      "speed": 50,
+      "quality": 68,
+      "reliability": 85,
+      "price_per_unit": 3800,
+      "unlocked_week": 8
+    },
+    {
+      "id": "supplier_douga_hi",
+      "name": "御影动画",
+      "specialties": [
+        "animation"
+      ],
+      "capacity_per_week": 450,
+      "speed": 30,
+      "quality": 70,
+      "reliability": 88,
+      "price_per_unit": 4000,
+      "unlocked_week": 16
+    },
+    {
+      "id": "supplier_genga_elite",
+      "name": "天穹原画工房",
+      "specialties": [
+        "original_art"
+      ],
+      "capacity_per_week": 350,
+      "speed": 25,
+      "quality": 82,
+      "reliability": 94,
+      "price_per_unit": 7000,
+      "unlocked_week": 16,
+      "unlocked_reputation": 2000
+    },
+    {
+      "id": "supplier_douga_elite",
+      "name": "星河动画制作",
+      "specialties": [
+        "animation"
+      ],
+      "capacity_per_week": 300,
+      "speed": 25,
+      "quality": 82,
+      "reliability": 92,
+      "price_per_unit": 6800,
+      "unlocked_week": 16,
+      "unlocked_reputation": 10000
+    },
+    {
+      "id": "supplier_edit_elite",
+      "name": "映界摄影社",
+      "specialties": [
+        "photography"
+      ],
+      "capacity_per_week": 120,
+      "speed": 35,
+      "quality": 80,
+      "reliability": 93,
+      "price_per_unit": 6500,
+      "unlocked_week": 20,
+      "unlocked_reputation": 60000
+    },
+    {
+      "id": "supplier_sound_elite",
+      "name": "音律后期工房",
+      "specialties": [
+        "sound"
+      ],
+      "capacity_per_week": 180,
+      "speed": 30,
+      "quality": 84,
+      "reliability": 95,
+      "price_per_unit": 7500,
+      "unlocked_week": 20,
+      "unlocked_reputation": 100000
+    }
   ],
   "scenarios": [
     {

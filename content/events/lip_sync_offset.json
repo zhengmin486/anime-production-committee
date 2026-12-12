@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "lip_sync_offset",
+  "name": "部分角色口型与台词音轨出现半秒错位",
+  "category": "quality",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "lip_sync",
+  "stages": [
+    "sound_delivery"
+  ],
+  "priority": 35,
+  "cooldown_weeks": 6,
+  "once_per_project": false,
+  "scope": "project",
+  "trigger": {
+    "metric": "stage_quality",
+    "op": "<",
+    "threshold": 65
+  },
+  "random_weight": 25,
+  "expires_weeks": 0,
+  "description": "成片试看时，第三段高潮对话的口型始终比声音慢半拍，观感明显受损。",
+  "options": [
+    {
+      "id": "resync",
+      "kind": "accept",
+      "label": "返修口型帧并重对齐音轨",
+      "cost": 280000,
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "value": 3,
+          "stage": "sound_delivery"
+        }
+      ]
+    },
+    {
+      "id": "audio_delay",
+      "kind": "abandon",
+      "label": "微调音频延迟凑合过去",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "value": -2,
+          "stage": "sound_delivery"
+        }
+      ]
+    }
+  ]
+}

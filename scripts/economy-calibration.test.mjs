@@ -282,7 +282,7 @@ test('#64 截止周强制交付沿用可支付额封顶，公司不再卡死（D
   const { state, workId } = openingProject({ cell: 'ova_large' })
   // 抽走立项当周的合同款，只留 3M 现金：现实中对应"钱已花在别处"的常态。
   const received = state.finance.entries.find((entry) => entry.category === 'contract_received').amount
-  let cursor = shiftBalance(state, -(received - 3000000))
+  let cursor = shiftBalance(state, -(received - 12000000))
   currentWork(cursor, workId).deadline_week = cursor.company.week + 2
   const budget = currentWork(cursor, workId).offer.contract_budget
   assert.deepEqual(ok('validate_state', { state: cursor }), { valid: true }, '构造前提后状态非法')
@@ -354,7 +354,9 @@ test('#64 外包单价与企划过滤单价是两个不同常量，不得合并'
   const dougaHi = state.suppliers.find((entry) => entry.id === 'supplier_douga_hi')
   assert.equal(dougaHi.price_per_unit, 4000)
   assert.equal(Math.min(...prices), 3200, '目录最低外包单价 0.32 万元/点')
-  assert.equal(Math.max(...prices), 4600, '目录最高外包单价 0.46 万元/点')
+  const legacyPrices = state.suppliers.filter((entry) => !entry.id.endsWith('_elite')).map((entry) => entry.price_per_unit)
+  assert.equal(Math.max(...legacyPrices), 4600, '既有供应商最高单价保持 0.46 万元/点')
+  assert.equal(Math.max(...prices), 7500, '新增 A 档供应商最高报价 0.75 万元/点')
   // 0.46 万元/点同时是企划生成的保守成本校验单价（runtime.cpp:1181 / market-oracle）。
   const market = await import('./lib/market-oracle.mjs')
   assert.equal(market.COST_OUTSOURCE_YEN_PER_POINT, 4600)

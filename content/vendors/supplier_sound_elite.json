@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "supplier_sound_elite",
+  "name": "音律后期工房",
+  "specialties": [
+    "sound"
+  ],
+  "capacity_per_week": 180,
+  "quality": 84,
+  "speed": 30,
+  "price_per_unit": 7500,
+  "reliability": 95,
+  "unlocked_week": 20,
+  "unlocked_reputation": 100000,
+  "catalog_order": 10,
+  "note": "A档高规格声音供应商；顶级质量、最高报价、较晚开放。数值 [M7_TEMP]。"
+}

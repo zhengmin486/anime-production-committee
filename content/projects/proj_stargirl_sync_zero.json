@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "proj_stargirl_sync_zero",
+  "title": "星界歌姬：同步率零点",
+  "source_type": "game",
+  "genre": "idol",
+  "scale": "tv",
+  "tier": "medium",
+  "blueprint_id": "tv_medium",
+  "episode_count": 12,
+  "contract_budget": 200000000,
+  "duration_weeks": 52,
+  "target_quality": 68,
+  "deposit_rate_permille": 100,
+  "min_reputation": 600,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "近未来轨道城市里靠歌声维持能量护盾的五人偶像团体，在十二集里一边举行巡回 Live，一边揭开主唱记忆被篡改的阴谋。",
+  "selling_points": [
+    "音游 IP 受众基础明确，音乐唱片、Live 周边与长尾讨论空间较大。"
+  ],
+  "production_challenges": [
+    "歌舞舞台卡点帧数要求高，声优录音、编曲与动画协同密集。"
+  ],
+  "committee_profile": {
+    "tv": true,
+    "domestic_streaming": true,
+    "publishing": false,
+    "merchandise": true,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP：经济参数沿用 DEC-PROD-006 当前 4×3 矩阵基准；未代表完成长期经济平衡标定。",
+  "blueprint_status": "registered"
+}

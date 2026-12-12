@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "id": "software_license_price_hike",
+  "name": "核心绘图软件批量授权突然涨价",
+  "category": "budget",
+  "polarity": "negative",
+  "tier": "normal",
+  "tag": "license_cost",
+  "stages": [],
+  "priority": 40,
+  "cooldown_weeks": 12,
+  "once_per_project": false,
+  "scope": "company",
+  "trigger": {
+    "metric": "funds",
+    "op": "<=",
+    "threshold": 5000000
+  },
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "description": "行业标准作画与合成软件宣布年度订阅涨价四成，财务提醒不续费将失去工程导出功能。",
+  "options": [
+    {
+      "id": "renew_licenses",
+      "kind": "accept",
+      "label": "按新价格续费必要授权",
+      "cost": 520000,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "switch_tools",
+      "kind": "abandon",
+      "label": "临时切换替代插件",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -4
+        },
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 3
+        }
+      ]
+    }
+  ]
+}

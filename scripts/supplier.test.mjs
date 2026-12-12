@@ -120,12 +120,22 @@ test('整集全外包触发封顶，且拆给多供应商不降低覆盖率（�
 const pkgSupplier = {
   id: 'sup_pkg', name: '综合大厂',
   specialties: ['planning', 'direction', 'drawing', 'animation', 'postproduction'],
-  capacity_per_week: 100, speed: 60, price_per_unit: 10, reliability: 80, unlocked_week: 0,
+  capacity_per_week: 100, speed: 60, price_per_unit: 10, reliability: 80, unlocked_week: 0, unlocked_reputation: 0,
 }
 const pkgItems = [
   { id: 'e1s2', stageIndex: 1, ability: 'drawing', workTotal: 50, workDone: 0, outsourceable: true, hasEpisode: true, isGate: false, unlocked: true },
   { id: 'e1s3', stageIndex: 2, ability: 'animation', workTotal: 80, workDone: 0, outsourceable: true, hasEpisode: true, isGate: false, unlocked: true },
 ]
+
+test('声望门槛未达时整集打包拒绝，达到门槛后可签约', () => {
+  const gatedSupplier = { ...pkgSupplier, unlocked_reputation: 2000 }
+  const locked = packageEpisodePrecheck({ supplier: gatedSupplier, items: pkgItems, week: 0, deadlineWeek: 26, balance: 10000, reputation: 1999, mode: 'normal' })
+  assert.equal(locked.ok, false)
+  assert.equal(locked.blockers[0].code, 'NOT_FOUND')
+  assert.match(locked.blockers[0].message, /声望不足/)
+  const unlocked = packageEpisodePrecheck({ supplier: gatedSupplier, items: pkgItems, week: 0, deadlineWeek: 26, balance: 10000, reputation: 2000, mode: 'normal' })
+  assert.equal(unlocked.ok, true)
+})
 
 test('整集打包正常模式：全项通过，共享池按序占用并汇总', () => {
   const res = packageEpisodePrecheck({ supplier: pkgSupplier, items: pkgItems, week: 0, deadlineWeek: 26, balance: 10000, mode: 'normal' })
@@ -187,7 +197,7 @@ test('M7 供应商场景输入清单可解析，目录镜像 runtime 且声明�
   const manifest = JSON.parse(readFileSync('scripts/m7_vendor_scenarios.example.json', 'utf8'))
   assert.equal(manifest.schema_version, 1)
   assert.equal(manifest.r_ext_b_cap_threshold_m7_temp, R_EXT_B_CAP_THRESHOLD)
-  assert.equal(manifest.supplier_catalog_m7_temp.length, 6)
+  assert.equal(manifest.supplier_catalog_m7_temp.length, 10)
   const genga = manifest.supplier_catalog_m7_temp.find((s) => s.id === 'supplier_genga')
   // 与 content/vendors/*.json 逐字段一致（[M7_TEMP] 快照）
   assert.deepEqual(
@@ -196,6 +206,10 @@ test('M7 供应商场景输入清单可解析，目录镜像 runtime 且声明�
   )
   const late = manifest.supplier_catalog_m7_temp.find((s) => s.id === 'supplier_douga_hi')
   assert.equal(late.unlocked_week, 16)
+  const elite = manifest.supplier_catalog_m7_temp.find((s) => s.id === 'supplier_sound_elite')
+  assert.equal(elite.quality, 84)
+  assert.equal(elite.price_per_unit, 7500)
+  assert.equal(elite.unlocked_reputation, 100000)
   assert.ok(manifest.scenarios.length >= 4)
   assert.match(manifest.stop_line, /520/)
 })

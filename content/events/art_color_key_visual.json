@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "art_color_key_visual",
+  "name": "美术监督手绘概念色稿在内部引发惊艳反响",
+  "category": "quality",
+  "polarity": "positive",
+  "tier": "normal",
+  "tag": "visual_development",
+  "stages": [
+    "art_visual",
+    "photography_editing"
+  ],
+  "priority": 30,
+  "cooldown_weeks": 8,
+  "once_per_project": false,
+  "scope": "project",
+  "trigger": {
+    "metric": "stage_quality",
+    "op": "<",
+    "threshold": 75
+  },
+  "random_weight": 25,
+  "expires_weeks": 0,
+  "description": "美术组交出的黄昏街道概念图得到一致好评，摄影组主动提出按此重写光影预设。",
+  "options": [
+    {
+      "id": "adopt_palette",
+      "kind": "accept",
+      "label": "采纳为全集视觉基准并追加调色",
+      "cost": 190000,
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "value": 2,
+          "stage": "art_visual"
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "value": 1,
+          "stage": "photography_editing"
+        }
+      ]
+    },
+    {
+      "id": "endcard_only",
+      "kind": "decline",
+      "label": "仅用作片尾插画",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 2
+        }
+      ]
+    }
+  ]
+}

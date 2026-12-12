@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "proj_bench_side_substitutes",
+  "title": "球场边线的替补席",
+  "source_type": "manga",
+  "genre": "sports",
+  "scale": "short",
+  "tier": "medium",
+  "blueprint_id": "short_medium",
+  "episode_count": 6,
+  "contract_budget": 121000000,
+  "duration_weeks": 50,
+  "target_quality": 62,
+  "deposit_rate_permille": 60,
+  "min_reputation": 250,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "不拍场上的王牌球员，六集全部聚焦高中棒球部永远坐冷板凳的三名三年级替补，从最后一个夏天的练习赛讲到退役仪式。",
+  "selling_points": [
+    "反套路体育群像题材，情感共鸣强，青春向周边与线下联动空间较大。"
+  ],
+  "production_challenges": [
+    "夏日烈日逆光、红土扬尘与群戏口型同步工作量大，中段演出负荷集中。"
+  ],
+  "committee_profile": {
+    "tv": true,
+    "domestic_streaming": true,
+    "publishing": false,
+    "merchandise": true,
+    "music": false,
+    "overseas": false
+  },
+  "tuning_status": "M7_TEMP：经济参数沿用 DEC-PROD-006 当前 4×3 矩阵基准；未代表完成长期经济平衡标定。",
+  "blueprint_status": "registered"
+}

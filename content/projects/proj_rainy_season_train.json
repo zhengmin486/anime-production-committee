@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "proj_rainy_season_train",
+  "title": "穿过梅雨季的列车",
+  "source_type": "manga",
+  "genre": "daily",
+  "scale": "movie",
+  "tier": "small",
+  "blueprint_id": "movie_small",
+  "episode_count": 1,
+  "contract_budget": 140000000,
+  "duration_weeks": 36,
+  "target_quality": 76,
+  "deposit_rate_permille": 150,
+  "min_reputation": 600,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "乡下支线铁道即将废线前的最后一个梅雨季，返乡整理母亲遗物的插画师在每日通勤列车上与小镇居民告别。",
+  "selling_points": [
+    "中小规模剧场版，适合院线与区域发行，文艺口碑潜力高。"
+  ],
+  "production_challenges": [
+    "全片质量阶段需保持稳定，车厢窗外流动风景与情绪配乐必须协调。"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": false,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP：经济参数沿用 DEC-PROD-006 当前 4×3 矩阵基准；未代表完成长期经济平衡标定。",
+  "blueprint_status": "registered"
+}

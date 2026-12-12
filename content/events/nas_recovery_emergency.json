@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "nas_recovery_emergency",
+  "name": "工作室老旧服务器硬盘损坏触发数据紧急恢复",
+  "category": "budget",
+  "polarity": "negative",
+  "tier": "major",
+  "tag": "data_recovery",
+  "stages": [],
+  "priority": 55,
+  "cooldown_weeks": 0,
+  "once_per_project": true,
+  "scope": "company",
+  "trigger": {
+    "metric": "funds",
+    "op": "<=",
+    "threshold": 4000000
+  },
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "description": "存放分集工程文件的 NAS 阵列出现硬盘故障，最近三天的原画扫描件面临丢失风险。",
+  "options": [
+    {
+      "id": "hire_recovery_lab",
+      "kind": "accept",
+      "label": "聘请专业数据恢复团队",
+      "cost": 1500000,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 2
+        },
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": -2
+        }
+      ]
+    },
+    {
+      "id": "restore_backup",
+      "kind": "abandon",
+      "label": "从冷备份恢复并重画缺失部分",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -8
+        },
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": 5
+        }
+      ]
+    }
+  ]
+}

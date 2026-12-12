@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "supplier_edit_elite",
+  "name": "映界摄影社",
+  "specialties": [
+    "photography"
+  ],
+  "capacity_per_week": 120,
+  "quality": 80,
+  "speed": 35,
+  "price_per_unit": 6500,
+  "reliability": 93,
+  "unlocked_week": 20,
+  "unlocked_reputation": 60000,
+  "catalog_order": 9,
+  "note": "A档高规格摄影供应商；专业产能有限、价格高。数值 [M7_TEMP]。"
+}

@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "junior_animator_qc_script",
+  "name": "新入职动画师自制批量命名与自动检错脚本",
+  "category": "schedule",
+  "polarity": "positive",
+  "tier": "normal",
+  "tag": "workflow_automation",
+  "stages": [
+    "animation",
+    "photography_editing"
+  ],
+  "priority": 30,
+  "cooldown_weeks": 10,
+  "once_per_project": false,
+  "scope": "project",
+  "trigger": {
+    "metric": "weeks_in_project",
+    "op": ">=",
+    "threshold": 3
+  },
+  "random_weight": 20,
+  "expires_weeks": 0,
+  "description": "年轻动画师编写脚本，自动核对图层编号并减少摄影组退修核对时间。",
+  "options": [
+    {
+      "id": "reward_and_rollout",
+      "kind": "accept",
+      "label": "全组推广并发效率奖金",
+      "cost": 160000,
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "value": 2,
+          "stage": "photography_editing"
+        },
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "pilot_only",
+      "kind": "decline",
+      "label": "先在本组内部试用",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "work_done",
+          "value": 1,
+          "stage": "animation"
+        }
+      ]
+    }
+  ]
+}
