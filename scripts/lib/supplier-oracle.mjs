@@ -183,7 +183,7 @@ export function episodeOutsourceCoverage(items) {
  * @param {Array} p.items                [{ id, stageIndex, ability, workTotal, workDone, outsourceable, hasEpisode, isGate, unlocked }]
  * @returns {{ ok:boolean, blockers:Array, plans:Array, totalFee:number, totalWeeklyCap:number }}
  */
-export function packageEpisodePrecheck({ supplier, week, deadlineWeek, balance,
+export function packageEpisodePrecheck({ supplier, week, deadlineWeek, balance, reputation = 0,
                                          usedCapacity = 0, reservedByItem = {}, mode = 'normal', items }) {
   assertMode(mode)
   const blockers = []
@@ -193,6 +193,9 @@ export function packageEpisodePrecheck({ supplier, week, deadlineWeek, balance,
   }
   if (week < supplier.unlocked_week) {
     return { ok: false, blockers: [{ code: 'NOT_FOUND', message: '供应商尚未解锁' }], plans, totalFee: 0, totalWeeklyCap: 0 }
+  }
+  if (reputation < (supplier.unlocked_reputation ?? 0)) {
+    return { ok: false, blockers: [{ code: 'NOT_FOUND', message: '公司声望不足，尚未获得该供应商合作资格' }], plans, totalFee: 0, totalWeeklyCap: 0 }
   }
   const specialties = new Set(supplier.specialties)
   let remainingCapacity = supplier.capacity_per_week - usedCapacity
