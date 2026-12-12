@@ -6,7 +6,7 @@
   "genre": "daily",
   "scale": "tv",
   "tier": "small",
-  "blueprint_id": "tv_small",
+  "blueprint_id": "tv_standard",
   "episode_count": 10,
   "contract_budget": 170000000,
   "duration_weeks": 52,

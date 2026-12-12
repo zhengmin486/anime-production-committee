@@ -1,3 +1,14 @@
+---
+title: 待接入事件提案：正向资金结算
+kind: content-submission
+status: reference
+owner: content
+updated: 2026-12-13
+canonical_for: creator-event-pack-2-pending-income
+supersedes: none
+superseded_by: none
+---
+
 # 待接入事件提案：正向资金结算
 
 本文件归档源文件中的两张收入事件。当前 `scripts/lib/event-schema.mjs` 明确拒绝正向 `funds` 效果；公司级事件也禁止正向加钱。因此两张卡不进入 `content/events/*.json`，不伪造为士气、质量或进度收益。
