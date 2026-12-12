@@ -3489,7 +3489,7 @@ test('裁决二：拒绝只清空提案槽，其余状态逐字段不变', () =>
 })
 
 test('裁决二：改编类与未注册蓝图企划卡不会成为员工原创提案', () => {
-  const seen = new Set()
+  const seen = new Map()
   for (const seed of [7, 42]) {
     let state = staffProposalState(seed)
     state.company.reputation = 300
@@ -3497,15 +3497,23 @@ test('裁决二：改编类与未注册蓝图企划卡不会成为员工原创�
       state.events.pending = []
       state = ok('advance_week', { state }).state
       const proposal = state.market.staff_proposal
-      if (proposal && typeof proposal === 'object') seen.add(proposal.card_id)
+      if (proposal && typeof proposal === 'object') seen.set(proposal.card_id, proposal)
       if (proposal && typeof proposal === 'object' && !state.market.custom_offer) {
         state = ok('review_staff_proposal', { state, action: 'reject' }).state
       }
     }
   }
-  assert.ok(seen.size >= 2, `四十周内应出现至少两张不同的原创卡，实际 ${[...seen].join(',')}`)
-  const strays = [...seen].filter((id) => !originalCardIds.has(id))
-  assert.deepEqual(strays, [], `不该出现改编或未注册蓝图来源: ${strays.join(',')}`)
+  assert.ok(seen.size >= 2, `四十周内应出现至少两张不同的原创卡，实际 ${[...seen.keys()].join(',')}`)
+  const invalid = [...seen.values()].filter((proposal) => {
+    const fixedOriginal = originalCardIds.has(proposal.card_id)
+    const generatedOriginal = /^gpc_original_draft_r\\d+_w\\d+_i\\d+_s\\d+$/.test(proposal.card_id)
+    return (!fixedOriginal && !generatedOriginal) ||
+      proposal.source !== 'original' ||
+      !registeredBlueprintIds.has(proposal.blueprint_id)
+  })
+  assert.deepEqual(invalid.map((proposal) => ({
+    card_id: proposal.card_id, source: proposal.source, blueprint_id: proposal.blueprint_id,
+  })), [], '员工原创提案只能来自固定原创卡或具有有效蓝图的通用原创实例；改编卡和未注册蓝图不得入池')
 })
 
 test('裁决二：提案命令的守卫齐全且失败原子', () => {
