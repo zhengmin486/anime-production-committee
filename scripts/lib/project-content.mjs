@@ -11,7 +11,8 @@ import { join } from 'node:path'
 import { draw, hashText, Stream } from './coordinate-random.mjs'
 import { instantiate, validateInstance } from './generic-content.mjs'
 
-const GENERIC_PROJECT_CARD_RULES = JSON.parse(readFileSync('content/generic/project_cards.json', 'utf8')).cards ?? []
+const GENERIC_PROJECT_CARD_RULES = (JSON.parse(readFileSync('content/generic/project_cards.json', 'utf8')).cards ?? [])
+  .slice().sort((a, b) => a.card_id.localeCompare(b.card_id))
 
 // 卡片侧只投影「作品设定」，不投影经济数值；投影顺序即目录里的字段顺序。
 export const PROPOSAL_FIELDS = ['id', 'name', 'source_type', 'scale', 'tier', 'genre', 'logline', 'blueprint_id']

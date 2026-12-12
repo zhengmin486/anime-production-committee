@@ -3362,7 +3362,7 @@ test('通用市场卡进入 Runtime 周更 Offer，且与 Oracle 同坐标同结
   }
   assert.ok(selectedSeed, '应能找到通用市场卡进入周更市场的确定性坐标')
   let state = structuredClone(ok('initialize', { seed: selectedSeed }).state)
-  state.market.slots = []
+  for (const offer of state.market.slots) offer.expires_week = 1
   state.events.pending = []
   state = ok('advance_week', { state }).state
   assert.equal(state.market.slots.length, 4)

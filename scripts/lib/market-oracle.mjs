@@ -41,7 +41,8 @@ if (MARKET_PROJECT_LOAD.issues.length > 0) {
 }
 export const MARKET_PROJECT_CARDS = Object.freeze(MARKET_PROJECT_LOAD.cards)
 const GENERIC_PROJECT_CARDS = JSON.parse(readFileSync('content/generic/project_cards.json', 'utf8')).cards ?? []
-const GENERIC_MARKET_CARDS = Object.freeze(GENERIC_PROJECT_CARDS.filter((card) => card.kind === 'market'))
+const GENERIC_MARKET_CARDS = Object.freeze(GENERIC_PROJECT_CARDS.filter((card) => card.kind === 'market')
+  .slice().sort((a, b) => a.card_id.localeCompare(b.card_id)))
 
 export function marketProjectCardById(id) {
   const card = MARKET_PROJECT_CARDS.find((entry) => entry.id === id)

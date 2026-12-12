@@ -13,7 +13,7 @@ const registered = new Set(
 const proposal = loadOriginalProjectCards(registered)
 const market = loadMarketProjectCards(registered)
 const genericDoc = JSON.parse(readFileSync('content/generic/project_cards.json', 'utf8'))
-const genericCards = genericDoc.cards ?? []
+const genericCards = [...(genericDoc.cards ?? [])].sort((a, b) => a.card_id.localeCompare(b.card_id))
 const genericIds = new Set()
 const genericIssues = []
 if (genericDoc.schema_version !== 1 || genericCards.length === 0) {
