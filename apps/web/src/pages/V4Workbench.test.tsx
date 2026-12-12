@@ -35,6 +35,7 @@ const offer = {
   required_works: [], workload_scale_permille: 1000, offer_source_type: 'market', deposit_basis: 1200000,
   locked_until: null, lock_used: false, deposit_paid: 0,
   commercial_potential: 600, allowed_modes: ['contract', 'committee'], expires_week: 6, style: '清爽',
+  allowed_modes: ['contract', 'committee'] as ('contract' | 'committee')[],
   committee_candidates: ['partner_tv', 'partner_stream'],
 }
 const candidateStaff = (id: string, name: string, employment: V4Staff['employment'] = 'core'): V4Staff => ({
