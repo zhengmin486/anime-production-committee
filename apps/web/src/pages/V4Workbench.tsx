@@ -933,8 +933,18 @@ function SupplierPanel({ game, work, busy, run }: { game: V4GameState; work: V4P
   const [amount, setAmount] = useState(1)
   const [mode, setMode] = useState<'normal' | 'emergency'>('normal')
   const item = items.find((entry) => entry.id === itemId) ?? items[0]
-  const suppliers = game.suppliers.filter((supplier) => number(supplier.unlocked_week) <= game.company.week)
-  const supplier = suppliers.find((entry) => entry.id === supplierId && (entry.specialties as string[] ?? []).includes(item?.ability)) ?? suppliers.find((entry) => (entry.specialties as string[] ?? []).includes(item?.ability))
+  const reputationRequirements: Record<string, number> = {
+    supplier_genga_elite: 2000,
+    supplier_douga_elite: 10000,
+    supplier_edit_elite: 60000,
+    supplier_sound_elite: 100000,
+  }
+  const specialtyMatches = (entry: V4JsonObject) => (entry.specialties as string[] ?? []).includes(item?.ability)
+  const suppliers = game.suppliers.filter((entry) => number(entry.unlocked_week) <= game.company.week
+    && game.company.reputation >= (reputationRequirements[text(entry.id, '')] ?? 0))
+  const reputationLockedSuppliers = game.suppliers.filter((entry) => number(entry.unlocked_week) <= game.company.week
+    && (reputationRequirements[text(entry.id, '')] ?? 0) > game.company.reputation && specialtyMatches(entry))
+  const supplier = suppliers.find((entry) => entry.id === supplierId && specialtyMatches(entry)) ?? suppliers.find(specialtyMatches)
   useEffect(() => {
     setItemId(items[0]?.id ?? '')
     setSupplierId('')
@@ -948,7 +958,8 @@ function SupplierPanel({ game, work, busy, run }: { game: V4GameState; work: V4P
   return <section className="v4-subsection" aria-labelledby="outsource-title"><div className="v4-section-title"><div><p className="v4-index">SHARED CAPACITY</p><h3 id="outsource-title">外包签约</h3></div><p>签约时全额预付；正常与加急共用供应商周产能。</p></div>
     <form className="v4-outsource-form" onSubmit={(event) => { event.preventDefault(); if (item && supplier) run('sign_outsourcing', { work_id: work.id, item_id: item.id, supplier_id: supplier.id, work_total: amount, mode }) }}>
       <label>工作项<select value={item?.id ?? ''} onChange={(event) => { setItemId(event.target.value); setSupplierId('') }}>{items.map((entry) => <option key={entry.id} value={entry.id}>{entry.id} · {abilityLabel[entry.ability]} · 余 {entry.work_total - entry.work_done}</option>)}</select></label>
-      <label>供应商<select value={text(supplier?.id, '')} onChange={(event) => setSupplierId(event.target.value)}>{suppliers.filter((entry) => (entry.specialties as string[] ?? []).includes(item?.ability)).map((entry) => <option key={text(entry.id)} value={text(entry.id)}>{text(entry.name)} · 余 {number(entry.capacity_per_week) - game.contracts.filter((contract) => contract.status === 'active' && contract.supplier_id === entry.id).reduce((sum, contract) => sum + number(contract.weekly_cap), 0)}</option>)}</select></label>
+      <label>供应商<select value={text(supplier?.id, '')} onChange={(event) => setSupplierId(event.target.value)}>{suppliers.filter(specialtyMatches).map((entry) => <option key={text(entry.id)} value={text(entry.id)}>{text(entry.name)} · 余 {number(entry.capacity_per_week) - game.contracts.filter((contract) => contract.status === 'active' && contract.supplier_id === entry.id).reduce((sum, contract) => sum + number(contract.weekly_cap), 0)}</option>)}</select></label>
+      {reputationLockedSuppliers.length > 0 && <p className="v4-fineprint">高规格供应商尚未开放：{reputationLockedSuppliers.map((entry) => `${text(entry.name)}（声望达到 ${reputationRequirements[text(entry.id, '')].toLocaleString()}）`).join('、')}。</p>}
       <label>工作量<input type="number" min={1} max={Math.max(1, Math.min(room, capacity))} value={amount} onChange={(event) => setAmount(Number(event.target.value))} /></label>
       <label>模式<select value={mode} onChange={(event) => setMode(event.target.value as 'normal' | 'emergency')}><option value="normal">正常</option><option value="emergency">加急 ×1.4</option></select></label>
       <div className="v4-quote"><span>预付报价</span><strong>{money(fee)}</strong><small>可用产能 {capacity}</small></div>

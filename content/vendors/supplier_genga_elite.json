@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "supplier_genga_elite",
+  "name": "天穹原画工房",
+  "specialties": [
+    "original_art"
+  ],
+  "capacity_per_week": 350,
+  "quality": 82,
+  "speed": 25,
+  "price_per_unit": 7000,
+  "reliability": 94,
+  "unlocked_week": 16,
+  "unlocked_reputation": 2000,
+  "catalog_order": 7,
+  "note": "A档高规格原画供应商；低产能、低速度、高单价。数值 [M7_TEMP]。"
+}

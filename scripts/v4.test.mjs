@@ -4590,16 +4590,43 @@ function outsourcedState() {
   return state
 }
 
-test('initialize 自带基础供应商目录，按周解锁', () => {
+test('initialize 自带基础与 A 档供应商目录，按周解锁', () => {
   const state = ok('initialize', { seed: 7 }).state
-  assert.equal(state.suppliers.length, 6)
+  assert.equal(state.suppliers.length, 10)
   assert.deepEqual(state.suppliers.map((supplier) => supplier.id), [
     'supplier_genga', 'supplier_genga_sub', 'supplier_douga',
-    'supplier_sound', 'supplier_edit', 'supplier_douga_hi'
+    'supplier_sound', 'supplier_edit', 'supplier_douga_hi',
+    'supplier_genga_elite', 'supplier_douga_elite', 'supplier_edit_elite', 'supplier_sound_elite'
   ])
   const edit = state.suppliers.find((supplier) => supplier.id === 'supplier_edit')
   assert.equal(edit.unlocked_week, 8)
   assert.deepEqual(edit.specialties, ['photography'])
+})
+
+test('A 档供应商签约同时受周数与声望门槛约束', () => {
+  const state = outsourcedState()
+  const elite = state.suppliers.find((entry) => entry.id === 'supplier_douga_elite')
+  elite.unlocked_week = 0 // 本用例隔离验证声望门槛；实际卡片仍要求第 16 周
+  const item = findItem(state, 'work_01', 'ep01.inbetween')
+  const before = ok('hash_state', { state }).hash
+  const blocked = call('sign_outsourcing', {
+    state, work_id: 'work_01', item_id: item.id, supplier_id: elite.id, work_total: 100, mode: 'normal'
+  })
+  assert.equal(blocked.error?.code, 'NOT_FOUND')
+  assert.match(blocked.error?.message ?? '', /声望不足/)
+  assert.equal('state' in blocked, false)
+  assert.equal(ok('hash_state', { state }).hash, before, '声望不足时失败必须零副作用')
+
+  const previous = state.company.reputation
+  state.company.reputation = 10000
+  state.company.reputation_log.push({
+    week: state.company.week, reason: 'test: unlock A-tier supplier',
+    delta: 10000 - previous, after: 10000,
+  })
+  const accepted = ok('sign_outsourcing', {
+    state, work_id: 'work_01', item_id: item.id, supplier_id: elite.id, work_total: 100, mode: 'normal'
+  })
+  assert.equal(accepted.fee_total, 680000)
 })
 
 test('sign_outsourcing：weekly_cap/due_week/签约费与台账按公式落地', () => {

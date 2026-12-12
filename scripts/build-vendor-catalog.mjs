@@ -10,7 +10,7 @@ import { ABILITIES } from './lib/recruit-oracle.mjs'
 import { SUPPLIER_FIELDS, validateSupplierCatalog } from './lib/supplier-oracle.mjs'
 
 // 内容卡 = 九字段契约 + 三个编排字段；编排字段在投影时被剥掉。
-const CARD_ONLY_FIELDS = ['schema_version', 'catalog_order', 'note']
+const CARD_ONLY_FIELDS = ['schema_version', 'catalog_order', 'note', 'unlocked_reputation']
 
 const files = readdirSync('content/vendors').filter((name) => name.endsWith('.json')).sort()
 const issues = []
@@ -34,6 +34,7 @@ for (const file of files) {
   if (doc.id !== file.replace(/\.json$/, '')) issues.push(`${scope}: id 与文件名不一致`)
   const extra = Object.keys(doc).filter((key) => !SUPPLIER_FIELDS.includes(key) && !CARD_ONLY_FIELDS.includes(key))
   if (extra.length > 0) issues.push(`${scope}: 含契约外字段 ${extra.join(',')}（供应商卡不得新增 #7 之外的字段）`)
+  if (doc.unlocked_reputation !== undefined && (!Number.isInteger(doc.unlocked_reputation) || doc.unlocked_reputation < 0 || doc.unlocked_reputation > 300000)) issues.push(`${scope}: unlocked_reputation 必须是 0..300000 的整数`)
   if (!Number.isInteger(doc.catalog_order)) issues.push(`${scope}: catalog_order 必须为整数`)
   else if (usedOrders.has(doc.catalog_order)) issues.push(`${scope}: catalog_order 与 ${usedOrders.get(doc.catalog_order)} 重复`)
   else usedOrders.set(doc.catalog_order, scope)
@@ -51,7 +52,11 @@ for (const file of files) {
 const suppliers = [...cards]
   .sort((a, b) => (a.catalog_order ?? 0) - (b.catalog_order ?? 0))
   .map((doc) => Object.fromEntries(SUPPLIER_FIELDS.map((field) => [field, doc[field]])))
-const bundle = { schema_version: 1, suppliers }
+const supplier_unlocks = [...cards]
+  .sort((a, b) => (a.catalog_order ?? 0) - (b.catalog_order ?? 0))
+  .filter((doc) => Number.isInteger(doc.unlocked_reputation) && doc.unlocked_reputation > 0)
+  .map((doc) => ({ id: doc.id, unlocked_reputation: doc.unlocked_reputation }))
+const bundle = { schema_version: 1, suppliers, supplier_unlocks }
 for (const issue of validateSupplierCatalog(bundle)) {
   issues.push(`运行态目录 ${issue.field}: ${issue.message}`)
 }
