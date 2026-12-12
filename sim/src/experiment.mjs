@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
-import { DEFAULT_ENTRY, OPT_ENTRY, REPO_ROOT, ensureDir, shortHash, writeJson } from './core.mjs'
+import { DEFAULT_ENTRY, OPT_ENTRY, REPO_ROOT, ensureDir, sepSourceFingerprint, shortHash, writeJson } from './core.mjs'
 import { runIdOf } from './run.mjs'
 
 export function loadSpec(path) {
@@ -79,8 +79,11 @@ export async function runExperiment({ spec, outDir, workers = 4, resume = true, 
   const runsDir = join(outDir, 'runs')
   ensureDir(runsDir)
 
+  // 预登记与 runOne 用同一套身份参数：policySeed 默认取 cell.seed，sepSource 取当前源码指纹。
+  // buildId 仍是 'pending'（真实 build_id 要等 worker 加载引擎才知道），只用于 dry-run 估算。
+  const sepSource = sepSourceFingerprint()
   const planned = cells.map((cell) => {
-    const runId = runIdOf({ buildId: 'pending', policyId: cell.policy, seed: cell.seed, weeks: cell.weeks, scenarioId: cell.scenario_id })
+    const runId = runIdOf({ buildId: 'pending', sepSource, policyId: cell.policy, policySeed: cell.seed, seed: cell.seed, weeks: cell.weeks, scenarioId: cell.scenario_id })
     return { ...cell, run_id: runId }
   })
 

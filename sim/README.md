@@ -72,7 +72,7 @@ runs/<run_id>/
   result.json        指标 + 终局
 ```
 
-`<run_id>` 当前由 `(build_id, scenario, policy, seed, weeks)` 计算；当前指纹尚未包含完整 SEP/策略代码版本，且 `policy_seed` 未纳入身份。**在这些缺口修复前，不应将 run_id 视为完整实验身份或据此保证跨版本结果可复现。** `sim replay` 会逐周比对哈希链。
+`<run_id>` 由 `(build_id, sep_source_hash, scenario, policy, policy_seed, seed, weeks)` 计算：`build_id` 覆盖引擎源码/内容/产物，`sep_source_hash` 覆盖 `sim/src` 全部 `.mjs`（策略、驱动、指标、执行器）。两者任一变化都会换 id，因此**同 id 可跨版本逐位复现**；manifest 里同时落了这两份指纹便于核对。`sim replay` 会逐周比对哈希链。
 
 ## 指标（首批）
 
