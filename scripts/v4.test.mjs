@@ -1433,7 +1433,7 @@ test('质量：全片按公共 200‰ / 单集 800‰ 合成，单集内按工�
 })
 
 function startMovieFixture(seed = 20261212) {
-  let state = addIdleSupervisor(funded(ok('initialize', { seed }).state, 600_000_000))
+  let state = funded(ok('initialize', { seed }).state, 600_000_000)
   const offer = generateOffer(seed, 0, 0, {
     cell: 'movie_small', applyCapacityFilter: false, workPct: 0, budgetPct: 0,
     weekDelta: 0, nonOutPct: 0, sourceType: 'market', params: { high_spec_chance_percent: 0 },
@@ -3299,6 +3299,24 @@ test('M0 命令 12-14：原创草稿创建、提案采纳/拒绝', () => {
 
 // ---- 裁决二（issue #235）：员工原创提案与市场 Offer 按项目来源分轨 ----
 
+function addMovieQualifiedSupervisor(state, id = 'staff_movie_supervisor') {
+  const next = structuredClone(state)
+  const source = next.staff.find((member) => member.role === '监督')
+  assert.ok(source, '电影测试夹具必须从正式监督职业员工复制资格')
+  const member = structuredClone(source)
+  member.id = id
+  member.name = `电影测试监督 ${id}`
+  for (const ability of Object.keys(member.abilities)) {
+    member.abilities[ability] = 100
+    member.potential[ability] = 100
+  }
+  member.assignment_work_id = null
+  member.last_participation = null
+  member.forced_rest_weeks = 0
+  next.staff.push(member)
+  return next
+}
+
 function staffProposalState(seed = 7, weeks = 2) {
   let state = funded(ok('initialize', { seed }).state)
   state.company.reputation = 200   // 高于原创草稿门槛 kDraftMinReputation=120（DEC-PLAN-001）
@@ -3330,7 +3348,7 @@ test('裁决二：员工原创提案按坐标确定性出现，且不占市场�
 })
 
 test('裁决二：采纳走与玩家自主原创完全相同的经济口径，并能委员会立项', () => {
-  const state = staffProposalState()
+  const state = addMovieQualifiedSupervisor(staffProposalState())
   const proposal = state.market.staff_proposal
   const adopted = ok('review_staff_proposal', { state, action: 'adopt' })
   assert.equal(adopted.state.market.staff_proposal, null, '采纳后提案槽必须清空')
@@ -3509,7 +3527,7 @@ test('裁决二：提案供给与处理同 seed 可复现，存档 round-trip �
 })
 
 test('裁决二：两条来源交付后 WorkRecord 与 Archive 结构同构', () => {
-  const base = staffProposalState()
+  const base = addMovieQualifiedSupervisor(staffProposalState())
   const proposal = base.market.staff_proposal
   assert.ok(proposal && typeof proposal === 'object')
   const knownPartners = base.partners.filter((partner) => partner.status === 'known').slice(0, 1).map((partner) => partner.id)
@@ -8003,7 +8021,7 @@ test('提案与原创草稿按 scale 映射已注册蓝图，含剧场版特殊�
     movie: ['movie_medium', 'movie_medium', 1],
   }
   for (const [scale, [cell, blueprintId, episodes]] of Object.entries(expected)) {
-    let state = addIdleSupervisor(funded(rich(ok('initialize', { seed: 7 }).state), 150_000_000))
+    let state = addMovieQualifiedSupervisor(funded(rich(ok('initialize', { seed: 7 }).state), 600_000_000))
     state.company.reputation = 200
     const created = ok('create_custom_offer', {
       state, name: `原创_${scale}`, source: 'original', scale, style: 'normal',
@@ -8022,7 +8040,7 @@ test('提案与原创草稿按 scale 映射已注册蓝图，含剧场版特殊�
     assert.equal(started.state.works[0].episodes.length, episodes)
     assert.deepEqual(ok('validate_state', { state: started.state }), { valid: true })
   }
-  let largeState = addIdleSupervisor(funded(rich(ok('initialize', { seed: 71 }).state), 150_000_000))
+  let largeState = addMovieQualifiedSupervisor(funded(rich(ok('initialize', { seed: 71 }).state), 600_000_000))
   largeState.company.reputation = 200
   const largeDraft = ok('create_custom_offer', {
     state: largeState, name: '原创电影_大型', source: 'original', scale: 'movie', tier: 'large', style: 'normal',
