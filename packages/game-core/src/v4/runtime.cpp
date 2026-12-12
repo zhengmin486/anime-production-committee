@@ -102,6 +102,29 @@ int forced_rest_weeks_for_fatigue(int fatigue) {
 // 数值待 M7 模拟器标定。疲劳与士气沿用"本周有产出"的既有结算，不另造一套惩罚。
 constexpr int kPolishCostPermille = 300;  // [M7_TEMP]
 
+// ---- M7 V1 六项设施（DEC-FACILITY-001/002，成本/维护 [M7_TEMP]）----
+// 六类设施类型与成本/周维护费（元），顺序一一对应。效果在 kernel/结算侧按 type 定向注入。
+constexpr const char* kFacilityTypes[6] = {
+    "rest_corner", "animation_studio", "reference_library",
+    "inhouse_photography", "planning_room", "screening_room"
+};
+constexpr std::int64_t kFacilityBuildCost[6] = {15000000, 30000000, 25000000, 35000000, 40000000, 50000000};
+constexpr std::int64_t kFacilityWeeklyMaintenance[6] = {1200000, 2000000, 1800000, 2500000, 2800000, 3000000};
+constexpr int kFacilityBuildWeeks = 2;           // [M7_TEMP] 建设期（当前只记账，效果在建成周生效）
+constexpr int kFacilityUpgradeCostPermille = 2000; // [M7_TEMP] 升级费 = 建设成本 ×2.0
+constexpr int kFacilityUpgradeMaintenancePermille = 1800; // [M7_TEMP] 升级后维护 ×1.8
+constexpr int kFacilityMaxLevel = 2;
+
+// 办公场地扩容：target_tier 1=中型/4槽、2=大型/6槽；搬迁费与每周租金增量 [M7_TEMP]。
+constexpr std::int64_t kOfficeMoveCost[3] = {0, 25000000, 60000000};
+constexpr std::int64_t kOfficeRentDelta[3] = {0, 800000, 2000000};
+constexpr int kOfficeSlots[3] = {2, 4, 6};
+
+int facility_type_index(const std::string& type) {
+    for (int i = 0; i < 6; ++i) if (kFacilityTypes[i] == type) return i;
+    return -1;
+}
+
 // DEC-COMM-001/002、DEC-BD-001：六个常规商业窗口。
 // BD/DVD 公司所得固定为毛收入 50%；其余窗口按委员会成员渠道或外部代理开放。
 constexpr const char* kWindowBd = "bd_dvd";
@@ -506,6 +529,15 @@ GameState decode_state(const Json& request) {
     if (state.at("company").contains("facility_expansion_level") &&
         !state.at("company").at("facility_expansion_level").is_number_integer()) {
         throw Json::type_error::create(302, "company.facility_expansion_level 必须是整数", nullptr);
+    }
+    // M7 V1：设施字段类型校验（DEC-FACILITY-002）。
+    if (state.at("company").contains("office_tier") &&
+        !state.at("company").at("office_tier").is_number_integer()) {
+        throw Json::type_error::create(302, "company.office_tier 必须是整数", nullptr);
+    }
+    if (state.at("company").contains("facilities") &&
+        !state.at("company").at("facilities").is_array()) {
+        throw Json::type_error::create(302, "company.facilities 必须是数组", nullptr);
     }
     require(state.at("finance"), "opening_funds", "finance");
     require(state.at("finance"), "balance", "finance");
@@ -7367,11 +7399,20 @@ std::string advance_week(const std::string& input) {
                 // #147：加班开关提升团队周产能 [PLACEHOLDER 待 #59 标定]。
                 if (work->plan.overtime) {
                     team_permille = team_permille * (1000 + kOvertimeBoostPermille) / 1000;
+                    // M7 V1：burst_drain 成员加班时团队产能额外 +5%（团队级近似，DEC-FACILITY-003）。
+                    const bool has_burst = std::any_of(assigned.begin(), assigned.end(), [](const Staff* m) {
+                        return m != nullptr && m->talent_type == "burst_drain";
+                    });
+                    if (has_burst) team_permille = team_permille * 1050 / 1000;
                     for (const Staff* member : assigned) overtime_staff.insert(member->id);
                 }
                 // 老搭档只降低接手磨合损失；不改变产能系数、质量上限或能力值。
-                const int team_synergy = kernel::synergy_permille(
-                    veteran_pairs_for(state, assigned, work->supervisor_staff_id));
+                // M7 V1：team_smooth 在场时额外磨合减免（DEC-FACILITY-003）。
+                const bool has_team_smooth = std::any_of(assigned.begin(), assigned.end(), [](const Staff* m) {
+                    return m != nullptr && m->talent_type == "team_smooth";
+                });
+                const int team_synergy = kernel::synergy_with_team_smooth(
+                    veteran_pairs_for(state, assigned, work->supervisor_staff_id), has_team_smooth);
                 const int handover_loss = kernel::handover_loss_permille(team_synergy);
                 const auto assignments = kernel::allocate(*work, assigned, team_permille);
 
@@ -7452,9 +7493,21 @@ std::string advance_week(const std::string& input) {
                                                          [](const auto& c) { return c.primary; });
                     const bool has_assist = std::any_of(contributions.begin(), contributions.end(),
                                                         [](const auto& c) { return !c.primary; });
+                    // M7 V1：mentor_boost 主责带协力时，协力者经验 +35%（talent_experience_permille）。
+                    bool mentor_active = false;
+                    if (has_assist) {
+                        for (const auto& c : contributions) {
+                            if (!c.primary) continue;
+                            const Staff* lead = find_staff(state, c.staff_id);
+                            if (lead != nullptr && lead->talent_type == "mentor_boost") mentor_active = true;
+                        }
+                    }
                     for (const auto& contribution : contributions) {
                         // 设计基线 §3：只有主责职业拿主责经验，其余职业按协力结算；纯协力团队不凭空产生主责。
-                        const int gain = kernel::experience_for_participation(contribution.primary);
+                        int gain = kernel::experience_for_participation(contribution.primary);
+                        if (mentor_active && !contribution.primary) {
+                            gain = gain * (1000 + kernel::talent_experience_permille("mentor_boost", true)) / 1000;
+                        }
                         int& current = experience_gains[contribution.staff_id][static_cast<std::size_t>(ability)];
                         current = std::max(current, gain);
                         // DEC-STAFF-011：工作项声明了辅能力时，参与者另按辅能力获得次要经验。
@@ -8557,6 +8610,128 @@ std::string upgrade_facility_expansion(const std::string& input) {
     }
 }
 
+// ---- M7 V1 设施命令（DEC-FACILITY-002）----
+// 三条命令均沿用 upgrade_facility_expansion 的原子模式：decode→validate→守卫→改状态+账本→再validate。
+std::string build_facility(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        if (state.company.status != "running") return encode(error_body("COMPANY_ENDED", "公司已结束"));
+        if (!request.contains("facility_type") || !request.at("facility_type").is_string()) {
+            return encode(error_body("INVALID_INPUT", "facility_type 必须是字符串"));
+        }
+        const std::string type = request.at("facility_type").get<std::string>();
+        const int idx = facility_type_index(type);
+        if (idx < 0) return encode(error_body("NOT_FOUND", "未注册的设施类型"));
+        // 同类最多一座
+        for (const auto& f : state.company.facilities) {
+            if (f.type == type) return encode(error_body("INVALID_STATE", "同类设施每家公司最多一座"));
+        }
+        // 槽位 = office_tier 派生
+        const int tier = clamp_int(state.company.office_tier, 0, 2);
+        if (static_cast<int>(state.company.facilities.size()) >= kOfficeSlots[tier]) {
+            return encode(error_body("INVALID_STATE", "设施槽位已满，先扩容办公场地"));
+        }
+        const std::int64_t cost = kFacilityBuildCost[idx];
+        if (state.finance.balance < cost) return encode(error_body("INSUFFICIENT_FUNDS", "现金不足：无法支付设施建设费"));
+        const int week = state.company.week;
+        state.company.facilities.push_back(Facility{type, 1, week});
+        const std::string ledger_id = "w" + std::to_string(week) + ".operations.facility_build." + type;
+        state.finance.entries.push_back(LedgerEntry{ledger_id, week, std::nullopt, "operations", -cost,
+                                                     std::nullopt, "facility_build"});
+        state.finance.balance -= cost;
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", errors.front()));
+        return encode(Json{{"state", state},
+                           {"facility", Json{{"type", type}, {"level", 1}, {"build_week", week},
+                                             {"cost", cost}, {"weekly_maintenance", kFacilityWeeklyMaintenance[idx]},
+                                             {"ledger_entry_id", ledger_id}}}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
+std::string upgrade_facility(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        if (state.company.status != "running") return encode(error_body("COMPANY_ENDED", "公司已结束"));
+        if (!request.contains("facility_type") || !request.at("facility_type").is_string()) {
+            return encode(error_body("INVALID_INPUT", "facility_type 必须是字符串"));
+        }
+        const std::string type = request.at("facility_type").get<std::string>();
+        const int idx = facility_type_index(type);
+        if (idx < 0) return encode(error_body("NOT_FOUND", "未注册的设施类型"));
+        Facility* facility = nullptr;
+        for (auto& f : state.company.facilities) if (f.type == type) { facility = &f; break; }
+        if (facility == nullptr) return encode(error_body("INVALID_PHASE", "该设施尚未建设"));
+        if (facility->level >= kFacilityMaxLevel) return encode(error_body("INVALID_PHASE", "设施已达最高等级"));
+        const std::int64_t cost = kFacilityBuildCost[idx] * kFacilityUpgradeCostPermille / 1000;
+        if (state.finance.balance < cost) return encode(error_body("INSUFFICIENT_FUNDS", "现金不足：无法支付设施升级费"));
+        const int week = state.company.week;
+        facility->level = kFacilityMaxLevel;
+        const std::string ledger_id = "w" + std::to_string(week) + ".operations.facility_upgrade." + type;
+        state.finance.entries.push_back(LedgerEntry{ledger_id, week, std::nullopt, "operations", -cost,
+                                                     std::nullopt, "facility_upgrade"});
+        state.finance.balance -= cost;
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", errors.front()));
+        return encode(Json{{"state", state},
+                           {"facility", Json{{"type", type}, {"level", facility->level},
+                                             {"cost", cost},
+                                             {"weekly_maintenance", kFacilityWeeklyMaintenance[idx] * kFacilityUpgradeMaintenancePermille / 1000},
+                                             {"ledger_entry_id", ledger_id}}}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
+std::string expand_office(const std::string& input) {
+    try {
+        const Json request = Json::parse(input);
+        GameState state = decode_state(request);
+        const auto input_errors = validate(state);
+        if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        if (state.company.status != "running") return encode(error_body("COMPANY_ENDED", "公司已结束"));
+        if (!request.contains("target_tier") || !request.at("target_tier").is_number_integer()) {
+            return encode(error_body("INVALID_INPUT", "target_tier 必须是整数"));
+        }
+        const int tier = request.at("target_tier").get<int>();
+        if (tier < 1 || tier > 2) return encode(error_body("INVALID_INPUT", "target_tier 只能是 1 或 2"));
+        if (tier <= state.company.office_tier) return encode(error_body("INVALID_PHASE", "目标规模不大于当前规模"));
+        // 跨级直达时需要能容纳已建设施，否则不允许缩小/冲突。
+        if (static_cast<int>(state.company.facilities.size()) > kOfficeSlots[tier]) {
+            return encode(error_body("INVALID_STATE", "已建设施数超过目标规模的槽位"));
+        }
+        const std::int64_t cost = kOfficeMoveCost[tier];
+        if (state.finance.balance < cost) return encode(error_body("INSUFFICIENT_FUNDS", "现金不足：无法支付搬迁费"));
+        const int week = state.company.week;
+        state.company.office_tier = tier;
+        const std::string ledger_id = "w" + std::to_string(week) + ".operations.office_expand.tier" + std::to_string(tier);
+        state.finance.entries.push_back(LedgerEntry{ledger_id, week, std::nullopt, "operations", -cost,
+                                                     std::nullopt, "office_expand"});
+        state.finance.balance -= cost;
+        const auto errors = validate(state);
+        if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", errors.front()));
+        return encode(Json{{"state", state},
+                           {"office", Json{{"office_tier", tier}, {"slots", kOfficeSlots[tier]},
+                                           {"cost", cost}, {"weekly_rent_delta", kOfficeRentDelta[tier]},
+                                           {"ledger_entry_id", ledger_id}}}});
+    } catch (const Json::exception&) {
+        return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
+    } catch (...) {
+        return encode(error_body("INTERNAL_ERROR", "内部错误"));
+    }
+}
+
 std::string buy_tv_service(const std::string& input) {
     try {
         const Json request = Json::parse(input);
@@ -8958,9 +9133,18 @@ std::string preview_next_week(const std::string& input) {
             if (!assigned.empty()) staffed_work_ids.insert(work.id);
             // 与周结算阶段 5 同一套口径：团队协作系数 × 加班加成；无人投入时不给产能。
             int team_permille = kernel::team_capacity_permille(supervisor_switch);
-            if (work.plan.overtime) team_permille = team_permille * (1000 + kOvertimeBoostPermille) / 1000;
-            const int team_synergy = kernel::synergy_permille(
-                veteran_pairs_for(state, assigned, work.supervisor_staff_id));
+            if (work.plan.overtime) {
+                team_permille = team_permille * (1000 + kOvertimeBoostPermille) / 1000;
+                const bool has_burst = std::any_of(assigned.begin(), assigned.end(), [](const Staff* m) {
+                    return m != nullptr && m->talent_type == "burst_drain";
+                });
+                if (has_burst) team_permille = team_permille * 1050 / 1000;
+            }
+            const bool has_team_smooth = std::any_of(assigned.begin(), assigned.end(), [](const Staff* m) {
+                return m != nullptr && m->talent_type == "team_smooth";
+            });
+            const int team_synergy = kernel::synergy_with_team_smooth(
+                veteran_pairs_for(state, assigned, work.supervisor_staff_id), has_team_smooth);
             const int handover_loss = kernel::handover_loss_permille(team_synergy);
             std::map<std::string, int> predicted_gain;
             std::map<std::string, int> simulated_remaining;

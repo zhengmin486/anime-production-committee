@@ -66,6 +66,11 @@ std::string lock_offer(const std::string& input);
 // M0 命令 24：{state}。设施扩建付费升级，现金扣减与等级变更原子完成。
 std::string upgrade_facility_expansion(const std::string& input);
 
+// M7 V1 设施命令（DEC-FACILITY-002）：{state, facility_type} / {state, facility_type} / {state, target_tier}。
+std::string build_facility(const std::string& input);
+std::string upgrade_facility(const std::string& input);
+std::string expand_office(const std::string& input);
+
 // 内部/构建诊断：校验一份事件卡目录，返回 {ok,count,ids,issues}。不是玩家命令。
 std::string validate_event_catalog(const std::string& input);  // {catalog, source?}
 std::string event_catalog_info(const std::string& input);      // 内嵌目录自检，忽略入参

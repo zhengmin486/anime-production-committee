@@ -51,6 +51,13 @@ struct ReputationLog {
     int64_t after = 0;
 };
 
+// M7 V1（DEC-FACILITY-002）：一座已建设施。type 为六类枚举，level 1/2，build_week 为建设周。
+struct Facility {
+    std::string type;
+    int level = 1;
+    int build_week = 0;
+};
+
 struct Company {
     std::string id;
     std::string name;
@@ -61,6 +68,9 @@ struct Company {
     int64_t reputation = 0;
     std::vector<ReputationLog> reputation_log;
     int facility_expansion_level = 0;
+    // M7 V1（DEC-FACILITY-002）：六项设施与办公场地规模。缺字段按缺省反序列化，兼容旧存档。
+    int office_tier = 0;                       // 0=小型/2 槽，1=中型/4 槽，2=大型/6 槽
+    std::vector<Facility> facilities;          // 同类型最多一座
 };
 
 struct Participation {

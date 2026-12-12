@@ -22,8 +22,13 @@ constexpr int kCoordinationExperiencePermille = 280;
 // DEC-STAFF-011：有辅能力时 80/20，无辅能力时 85/15（其余六维均值）。
 constexpr int kPrimaryWithSecondaryPermille = 800;
 constexpr int kSecondaryWeightPermille = 200;
+// M7 V1 分段传导：高段专精（主能力 >= 70）减少六维均值摊薄，让专精主创真正值钱；
+// 低段维持 850/150 不变，随缘团队不会被抬高。DEC-FACILITY-001 / 数值体系 V1 §2。
 constexpr int kPrimaryWithoutSecondaryPermille = 850;
 constexpr int kOtherMeanPermille = 150;
+constexpr int kPrimaryHighSegmentPermille = 900;   // [M7_TEMP] 主能力 >= 70 时启用
+constexpr int kOtherMeanHighSegmentPermille = 100; // [M7_TEMP] 与上一行配套，和为 1000
+constexpr int kPrimaryHighSegmentThreshold = 70;
 constexpr int kPotentialRevealGap = 5;
 constexpr int kHandoverLoss = 250;           // 接手磨合：该员工在该项产出扣 25%
 // [M7_TEMP] DEC-STAFF-004 老搭档效应：关键主创每有一对共同成功交付 A/S 级作品 +5%，统一上限 20%。
@@ -32,7 +37,8 @@ constexpr int kSynergyPerVeteranPairPermille = 50;
 constexpr int kSynergyCapPermille = 200;
 constexpr int kSupervisorSwitchLoss = 100;   // 监督换项目：团队级扣 10%
 constexpr int kQualityApproach = 300;        // 质量评级向本周样本靠拢 30%
-constexpr int kCarryOverPermille = 600;      // 质量传递上限：依赖质量的 60%
+constexpr int kCarryOverPermille = 600;      // 质量传递上限：依赖质量的 60%（保留，供他处引用）
+constexpr int kCarryOverUpliftPermille = 700; // [M7_TEMP] M7 V1 依赖传递放宽到 70%（数值体系 V1 §2）
 constexpr int kCarryOverOffset = 40;         // 质量传递上限：+40
 constexpr int kSTop3Permille = 600;
 constexpr int kSMiddlePermille = 240;
@@ -55,6 +61,22 @@ constexpr int kPolishDecayTailPermille = 100;
 constexpr int kPolishGuestPermille = 800;
 
 int clamp(int value, int low, int high) { return std::max(low, std::min(high, value)); }
+
+// ---- M7 V1 天赋效果（DEC-FACILITY-003，全部 [M7_TEMP]）----
+// 八特性各自作用于确定对象，不形成全员通用乘数、不改潜力上限。集中于此，便于精细调整议题标定。
+// 样本层适配加成（quality_sample 的 fit 修正，单位：分）：
+//   genre_specialist 题材专精在主职业上额外 +2；steady_floor 稳守不在此处，走下限兜底。
+// is_specialty 由调用点用 staff_specialty 判定后传入，避免本函数前置依赖该定义。
+int talent_fit_bonus(const Staff& staff, bool is_specialty) {
+    if (staff.talent_type == "genre_specialist" && is_specialty) return 2;
+    return 0;
+}
+
+// 样本下限兜底（单位：分）：steady_floor 保证样本不低于主能力−2；deadline_calm 在高疲劳时减免错配惩罚。
+int talent_sample_floor_delta(const Staff& staff, int base) {
+    if (staff.talent_type == "steady_floor") return base - 2;
+    return 0;
+}
 
 std::uint64_t splitmix64(std::uint64_t value) {
     value += 0x9E3779B97F4A7C15ULL;
@@ -101,6 +123,20 @@ bool target_hit(const Project& work, const std::string& episode_id, const std::s
 }
 
 }  // namespace
+
+// ---- M7 V1 天赋效果公开入口（DEC-FACILITY-003，[M7_TEMP]）----
+// 产能倍率修正（‰）：fast_push +10%；burst_drain 加班时 +15%（加班由 runtime 调用点传 overtime）。
+int talent_capacity_permille(const Staff& staff, bool overtime) {
+    if (staff.talent_type == "fast_push") return 100;
+    if (staff.talent_type == "burst_drain" && overtime) return 150;
+    return 0;
+}
+
+// 经验倍率修正（‰）：mentor_boost 带协力时 +35%。
+int talent_experience_permille(const std::string& talent_type, bool assisting) {
+    if (talent_type == "mentor_boost" && assisting) return 350;
+    return 0;
+}
 
 // FNV-1a 32 位。purpose 坐标的统一入口（runtime 招聘/市场与测试 oracle 共用同一算法）。
 std::uint32_t hash_text(const std::string& text) {
@@ -241,8 +277,11 @@ int capacity_permille(const Staff& staff, const std::string& ability) {
     }
     const int other_mean = other_count == 0 ? 0 : other_sum / other_count;
     const int effective = (kPrimaryWithoutSecondaryPermille * primary + kOtherMeanPermille * other_mean) / 1000;
-    if (effective <= 60) return 650 + (effective - 30) * 350 / 30;
-    return 1000 + (effective - 60) * 300 / 40;
+    int permille = effective <= 60 ? 650 + (effective - 30) * 350 / 30
+                                   : 1000 + (effective - 60) * 300 / 40;
+    // M7 V1：fast_push 产能 +10%（talent_capacity_permille 的加班项由 runtime 调用点注入）。
+    permille += talent_capacity_permille(staff, false);
+    return permille;
 }
 
 int capacity_permille(const Staff& staff, const std::string& ability, const std::string& secondary) {
@@ -349,10 +388,15 @@ namespace {
 int quality_sample(const Staff& staff, const std::string& ability, std::uint32_t seed, int week,
                    std::uint32_t purpose, int dimension) {
     const int base = ability_value(staff, ability);
-    const int fit = staff_specialty(staff) == ability ? 4 : -4;
+    const bool is_specialty = staff_specialty(staff) == ability;
+    const int fit = (is_specialty ? 4 : -4) + talent_fit_bonus(staff, is_specialty);
     const std::uint32_t jitter =
         draw_below(seed, week, Stream::quality, purpose, static_cast<std::uint32_t>(dimension + 1), 11);
-    return clamp(base + fit + static_cast<int>(jitter) - 5, 0, kQualityMax);
+    int sample = base + fit + static_cast<int>(jitter) - 5;
+    // M7 V1：steady_floor 样本不低于主能力−2；deadline_calm 高疲劳时把错配惩罚减半。
+    if (staff.talent_type == "steady_floor") sample = std::max(sample, talent_sample_floor_delta(staff, base));
+    if (staff.talent_type == "deadline_calm" && staff.fatigue >= 60 && !is_specialty) sample += 2;
+    return clamp(sample, 0, kQualityMax);
 }
 
 // 工作项是否已经形成过质量。首次接触会把整项基准铺到六维，
@@ -616,7 +660,9 @@ PolishResult apply_polish(WorkItem& item, const Staff& staff, int points, int el
                          : week == 2 ? kPolishDecaySecondPermille
                                      : kPolishDecayTailPermille;
     const std::int64_t nominal = static_cast<std::int64_t>(effective_points) * 1000 / kPolishPointsPerQuality;
-    const std::int64_t room = kPolishUpliftCapMilli - item.polish_quality_milli;
+    // M7 V1：slow_polish 慢工天赋单项拔高封顶 +2 分（DEC-FACILITY-003，[M7_TEMP]）。
+    const std::int64_t uplift_cap = kPolishUpliftCapMilli + (staff.talent_type == "slow_polish" ? 2000 : 0);
+    const std::int64_t room = uplift_cap - item.polish_quality_milli;
     result.uplift_milli = static_cast<int>(std::max<std::int64_t>(0, std::min<std::int64_t>(room, nominal * marginal / 1000)));
     item.polish_quality_milli += result.uplift_milli;
     item.polish_uplift_weeks = std::max(item.polish_uplift_weeks, week);
@@ -861,7 +907,8 @@ std::array<int, kDimensionCount> quality_caps(const Project& work, const WorkIte
         const WorkItem* dep = find_item(work, dep_id);
         if (dep == nullptr || !dep->delivered()) continue;
         for (int i = 0; i < kDimensionCount; ++i) {
-            const int cap = dep->quality.dims[static_cast<std::size_t>(i)] * kCarryOverPermille / 1000 + kCarryOverOffset;
+            // M7 V1：依赖传递 600‰→700‰（数值体系 V1 §2），缓解单集六阶段长依赖链压顶；kCarryOverOffset 保持 40。
+            const int cap = dep->quality.dims[static_cast<std::size_t>(i)] * kCarryOverUpliftPermille / 1000 + kCarryOverOffset;
             caps[static_cast<std::size_t>(i)] = std::min(caps[static_cast<std::size_t>(i)], std::min(cap, kQualityMax));
         }
     }
@@ -963,6 +1010,13 @@ int synergy_permille(int veteran_pairs) {
     return std::min(kSynergyCapPermille, veteran_pairs * kSynergyPerVeteranPairPermille);
 }
 
+// M7 V1：team_smooth 顺协作天赋额外 +50‰ 磨合减免，仍受统一 200‰ 上限约束（DEC-FACILITY-003）。
+int synergy_with_team_smooth(int veteran_pairs, bool team_smooth) {
+    const int base = synergy_permille(veteran_pairs);
+    if (!team_smooth) return base;
+    return std::min(kSynergyCapPermille, base + 50);
+}
+
 int handover_loss_permille(int synergy_permille_value) {
     const int clamped = clamp(synergy_permille_value, 0, kSynergyCapPermille);
     return kHandoverLoss * (1000 - clamped) / 1000;
@@ -1009,7 +1063,11 @@ int effective_ability_centi(const Staff& staff, const std::string& ability) {
         ++other_count;
     }
     const int other_mean = other_count == 0 ? 0 : other_sum / other_count;
-    return (kPrimaryWithoutSecondaryPermille * primary + kOtherMeanPermille * other_mean * 100) / 1000;
+    // M7 V1 分段传导：主能力 >= 70 时用 900/100 减少专精摊薄；低段保持 850/150。
+    const bool high = staff.abilities[static_cast<std::size_t>(primary_index)] >= kPrimaryHighSegmentThreshold;
+    const int primary_w = high ? kPrimaryHighSegmentPermille : kPrimaryWithoutSecondaryPermille;
+    const int other_w = high ? kOtherMeanHighSegmentPermille : kOtherMeanPermille;
+    return (primary_w * primary + other_w * other_mean * 100) / 1000;
 }
 
 int effective_ability_centi(const Staff& staff, const std::string& primary_ability,
@@ -1042,8 +1100,10 @@ LedgerQuality ledger_quality(const WorkItem& item, std::int64_t supervisor_milli
     const std::int64_t base_sum = in_house_milli_sum + item.external_quality_milli_sum;
     result.q_base = base_sum / total;
 
-    // Q_sup：监督修型，只向上抬 35%，且不得超过监督自身水准
-    result.q_sup = result.q_base + 35 * std::max<std::int64_t>(0, supervisor_milli - result.q_base) / 100;
+    // Q_sup：监督修型。M7 V1 分段——强监督（S≥70）抬 50%，其余仍 35%，且不得超过监督自身水准。
+    // DEC-FACILITY-001 / 数值体系 V1 §2：让"好监督"真正带动团队，弱监督仍抬不动。
+    const int supervisor_transfer = supervisor_milli >= 70000 ? 50 : 35;
+    result.q_sup = result.q_base + supervisor_transfer * std::max<std::int64_t>(0, supervisor_milli - result.q_base) / 100;
 
     // Q_cap：主责团队质量上限（整数分 half-up 后再 +8）
     // DEC-QUALITY-002：没有社内核心产出时，用 Q_base 代替 Q_inhouse 代入上限公式
@@ -1093,10 +1153,11 @@ int final_quality_milli(const Project& work, const Staff* supervisor) {
         weight_sum += weight;
         if (!item.core_aesthetic) return;
         bonus_weight += weight;
-        // bonus_milli = floor(5 × max(0, min(S_sup, Q_item) − 70) / 30)，上限 5 分（5000 milli）
-        if (s_sup_milli > 70000 && q_milli > 70000) {
+        // M7 V1：核心审美奖励阈值 70→60、系数 5→6，让 A 档也能部分触发、S 档满拿，仍要求强监督在场。
+        // bonus_milli = floor(6 × max(0, min(S_sup, Q_item) − 60) / 45)，Q=105 时封顶 6 分
+        if (s_sup_milli > 60000 && q_milli > 60000) {
             const std::int64_t limit = std::min(s_sup_milli, q_milli);
-            bonus_num += static_cast<std::int64_t>(weight) * (5 * (limit - 70000) / 30);
+            bonus_num += static_cast<std::int64_t>(weight) * (6 * (limit - 60000) / 45);
         }
     };
     for (const auto& item : work.common.items) accumulate(item);

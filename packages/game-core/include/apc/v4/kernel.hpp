@@ -37,6 +37,11 @@ int capacity_permille(const Staff& staff, const std::string& ability);
 int capacity_permille(const Staff& staff, const std::string& ability, const std::string& secondary);
 // 产能换算为工作点：1 人周 = 70 点。
 int points_from_capacity(int capacity_permille_value);
+
+// ---- M7 V1 天赋效果（DEC-FACILITY-003，全部 [M7_TEMP]）----
+// 各函数返回相对修正（单位 ‰），由调用方按确定对象应用，不做全局乘数。
+int talent_capacity_permille(const Staff& staff, bool overtime);
+int talent_experience_permille(const std::string& talent_type, bool assisting);
 // 员工主专业（由岗位推导，未知岗位按最高能力兜底）
 std::string staff_specialty(const Staff& staff);
 
@@ -196,6 +201,7 @@ int team_capacity_permille(bool supervisor_switched_in);
 // 只降低"接手他人已开工工作"的一次性磨合损失，不增加能力、不提高基础质量、不突破质量上限。
 // 入参是本次项目中「曾共同成功交付 A/S 级作品」的主创对数；每对 +50‰，同一对不重复叠加，上限 200‰。
 int synergy_permille(int veteran_pairs);
+int synergy_with_team_smooth(int veteran_pairs, bool team_smooth);
 int handover_loss_permille(int synergy_permille);
 
 // ---- 质量聚合（§7.3.4 / DEC-STAFF-008）----
