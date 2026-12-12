@@ -3,7 +3,7 @@ title: "当前进度与方向（2026-12-04）"
 kind: status
 status: active
 owner: project
-updated: 2026-12-07
+updated: 2026-12-12
 canonical_for: project-progress
 supersedes: []
 superseded_by: []
@@ -757,3 +757,14 @@ superseded_by: []
 - 修复（`sim/src/policies.mjs` +16/-2）：新增与 kernel 一致的 `FACILITY_MAINTENANCE` 表，`weeklyFixedCost` 按设施等级取真实维护费，设施升级额外留 `weeklyFixedCostAfterUpgrade × reserveWeeks` 的储备。不改 Runtime 经济公式/维护费数值/内容配置。
 - 验证：SEP 单测 14/14、`node --check` 通过；本地 CLI shim 缺 5 条 SEP 命令无法跑 fullPlay，以合并后正式模拟 run 验证原 3 个破产 seed 是否跑满 520 周。目标区间本 PR 未改（另需裁决）。
 - 证据：`docs/evidence/ISSUE60_BANKRUPTCY_FIX_2026-12-11.md`。
+
+## Issue #60 全操作 30 组基线、破产口径修复与监督席位（2026-12-12）
+
+- run `48811385337` 跑满 30 组：**27 组成年、3 组单开破产**（第 69/188/194 周）。它的 `head_sha` 是 `74b03757`，比 #347（`08b7c1ea`）早 42 分钟，所以这是 `full_play` 的**修复前基线**，不是修复验证；3 组破产周数与上一轮 `48764317195` 完全一致，跨 run 可复现。
+- **口径缺陷**：Runtime 落 `end_reason=bankrupt`，SEP 三处按 `bankruptcy` 判（`metrics.mjs` / `run.mjs` / `m7-scenarios.mjs`）。3 组真破产被 M7 预登记 `closed_by_insolvency: equals false` 判成 pass，`PLAYABLE_RULES.bankruptcy_rate_max` 也永远算出 0%。已抽 `sim/src/end-reasons.mjs` 单一判定源并加两条口径单测；修正后 30 组期望失败项 18→21。
+- **基线数据**：780 部交付（S 0 / A 115 / B 497 / C 154 / D 72）；声望终局四路线都落 T5，`single` 声望断言 **0/8**；`cash_coverage_weeks_min` 8 组不达 8 周（最差 0.32 周）；三开 `outsource_contracts` **7/7 组失败**（463–569 份 vs 登记 0），同批产出 D 档 72 部、中止 58 次、声望由峰值 39,724/9,810 清零——"全社内三开"名不副实。
+- **#347 本地验证**：补齐本地原生 CLI 缺的 5 条 SEP 命令后首次本地跑通 `fullPlay`。`20261243`/`20261273` 从第 194/188 周破产变为跑满 520 周（交付 21/22、声望 44,941/54,281）；`20261207` 仍破产。
+- **20261207 真根因**：不是维护费，而是唯一监督在第 47 周被换血逻辑当"最弱"裁掉，之后 `start_work` 恒报 `INV-27`（名册中无可用候选人），空转 22 周把 26M 现金烧到 0.74M。根子在换血/裁员只在 `supervisorTarget>1` 时保护监督。修法（`policies.mjs` +18/−6）：监督席位只允许"以监督换监督"、闲置监督不进裁员名单。三个 seed 本地均跑满 520 周。
+- 代价与边界：保住监督后名册不再靠"把监督换成高覆盖普通员工"抬综合 S，`20261243/20261273` 声望 44,941/54,281（A 2/9）降到 14,833/14,179（A 1/0）。另试过"`pickOffer` 监督闸门 + INV-27 补救"的完整版，换来 20261273 第 268 周破产——单开是刀锋平衡，单 seed 结论不可当优化目标，正式口径交给 30 组 run。
+- 未改 `M7_REPUTATION_TARGETS`/`M7_ROUTES`/`REPUTATION_TIER_BOUNDARIES`：声望目标等修复后正式 run 一次性重登记。
+- 证据：`docs/evidence/ISSUE60_FULLPLAY_30GROUP_BASELINE_2026-12-12.md`。

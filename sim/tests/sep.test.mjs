@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { median, percentile } from '../src/core.mjs'
 import { assembleFact, checkInvariants, sumItems } from '../src/driver.mjs'
 import { createAccumulator, finalMetrics, ingest } from '../src/metrics.mjs'
+import { isBankruptcyEndReason } from '../src/end-reasons.mjs'
 import { policyCatalog, createPolicyById, ARCHETYPES, LEVELS } from '../src/policies.mjs'
 import { buildMatrix, specHash, validateSpec } from '../src/experiment.mjs'
 import { bootstrapCI, cliffsDelta, decisionPower, pairedDiff, paretoFrontier, survivalByPolicy } from '../src/analysis.mjs'
@@ -53,6 +54,22 @@ test('sumItems 只统计真实工作量，不含打磨与超出部分', () => {
   assert.equal(total.done, 150)
   assert.equal(total.gates, 1)
   assert.equal(total.gatesDone, 0)
+})
+
+test('口径：end_reason=bankrupt 才算破产关闭', () => {
+  // Runtime 的 close_company 落的是 `bankrupt`；`bankruptcy` 只是终局评估项的 code（gameV4.ts:1014）。
+  // 这两个字面量混用会让破产局在指标层静默变成"未破产"，并让 bankruptcy_rate 永远算成 0%。
+  assert.equal(isBankruptcyEndReason('bankrupt'), true)
+  assert.equal(isBankruptcyEndReason('Bankruptcy'), true)
+  assert.equal(isBankruptcyEndReason('time_limit'), false)
+  assert.equal(isBankruptcyEndReason('voluntary'), false)
+  assert.equal(isBankruptcyEndReason(null), false)
+
+  const acc = createAccumulator()
+  const bankrupt = fakeState({ company: { week: 69, status: 'closing', reputation: 300, reputation_log: [], end_reason: 'bankrupt' } })
+  assert.equal(finalMetrics(acc, bankrupt, {}).closed_by_insolvency, true)
+  const ran_out = fakeState({ company: { week: 520, status: 'closing', reputation: 300, reputation_log: [], end_reason: 'time_limit' } })
+  assert.equal(finalMetrics(acc, ran_out, {}).closed_by_insolvency, false)
 })
 
 test('不变量：账本恒等式被破坏时能被抓到', () => {

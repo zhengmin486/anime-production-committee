@@ -1,5 +1,7 @@
 // SEP 指标层：口径唯一来源。全部从周事实 + 终局状态读取，不在分析脚本里重算规则。
 
+import { isBankruptcyEndReason } from './end-reasons.mjs'
+
 const RATING_ORDER = ['S', 'A', 'B', 'C', 'D']
 
 function emptyRating() {
@@ -110,7 +112,7 @@ export function finalMetrics(acc, state, manifest) {
     final_cash: state.finance?.balance ?? 0,
     min_cash: Math.min(Number.isFinite(acc.minCash) ? acc.minCash : Number.POSITIVE_INFINITY, state.finance?.balance ?? Number.POSITIVE_INFINITY),
     cash_coverage_weeks_min: Number.isFinite(acc.minCoverage) ? Number(acc.minCoverage.toFixed(2)) : null,
-    closed_by_insolvency: state.company?.end_reason === 'bankruptcy',
+    closed_by_insolvency: isBankruptcyEndReason(state.company?.end_reason),
     terminal_reason: state.company?.end_reason ?? state.company?.status ?? 'unknown',
     weeks_used: state.company?.week ?? 0,
     // 项目
