@@ -3,6 +3,7 @@
 // M7 停止线：这里不启动 520 周正式运行，也不得依据尚未运行的结果调整任何参数。
 
 import { reputationTier } from './reputation-oracle.mjs'
+import { isBankruptcyEndReason } from '../../sim/src/end-reasons.mjs'
 import { POLICY_COMMANDS, ActionGate, runWeek } from '../../sim/src/driver.mjs'
 import { createPolicy } from '../../sim/src/policies.mjs'
 
@@ -132,7 +133,7 @@ export const M7_METRICS = deepFreeze([
   { id: 'min_cash', label: '最低现金', read: (ctx) => ctx.min_cash },
   { id: 'final_cash', label: '终局现金', read: (ctx) => ctx.state.finance.balance },
   { id: 'cash_coverage_weeks_min', label: '现金覆盖周数下限', read: (ctx) => ctx.cash_coverage_weeks_min },
-  { id: 'closed_by_insolvency', label: '是否破产关闭', read: (ctx) => ctx.state.company.end_reason === 'bankruptcy' },
+  { id: 'closed_by_insolvency', label: '是否破产关闭', read: (ctx) => isBankruptcyEndReason(ctx.state.company.end_reason) },
   { id: 'started_projects', label: '项目启动数', read: (ctx) => ctx.started_projects },
   { id: 'max_concurrent_projects', label: '最高同时在制项目数', read: (ctx) => ctx.max_concurrent_projects },
   { id: 'weeks_at_concurrency_3', label: '同时三开周数', read: (ctx) => ctx.weeks_at_concurrency_3 },

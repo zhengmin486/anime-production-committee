@@ -398,12 +398,24 @@ export function createPolicy(spec) {
           actions.push({ cmd: 'hire_core', args: { staff_id: bestCandidate.entry.id }, reason: 'grow_roster' })
         } else if (bestCandidate && level.rosterChurn) {
           // 换血：名册填满就不再招人，等于永久锁死在开局那批人的维度覆盖上。
-          const weakest = weakestMember(obs.staff.filter((member) => member.assignment === null &&
-            !producing(obs).some((work) => work.supervisor === member.id) &&
-            !(opts.supervisorTarget > 1 && isSupervisorRole(member.role))))
+          // 监督席位单独处理：单开/稳健路线没有 supervisorTarget，此前把唯一监督当"最弱"换掉，
+          // 之后每次 start_work 都撞 INV-27（"名册中无可用候选人"），空转到破产（seed 20261207 第 47 周）。
+          // 现在只允许"以监督换监督"，且新人综合 S 必须更高——既保住开工前提，又不封死升级路径。
+          const idleRoster = obs.staff.filter((member) => member.assignment === null &&
+            !producing(obs).some((work) => work.supervisor === member.id))
+          const weakest = weakestMember(idleRoster.filter((member) => !isSupervisorRole(member.role)))
+          const supervisorSwap = idleRoster.filter(isSupervisorRole)
+            .sort((a, b) => compositeS(a.abilities) - compositeS(b.abilities))[0]
+          const betterSupervisor = supervisorSwap
+            ? ranked.find((entry) => isSupervisorRole(entry.entry.staff.role) &&
+              compositeS(entry.entry.staff.abilities) > compositeS(supervisorSwap.abilities))
+            : null
           if (weakest && bestCandidate.gain > weakest.loss + (opts.fillCapacity ? 4 : 12)) {
             actions.push({ cmd: 'dismiss_staff', args: { staff_id: weakest.member.id }, reason: 'upgrade_roster' })
             actions.push({ cmd: 'hire_core', args: { staff_id: bestCandidate.entry.id }, reason: 'upgrade_roster' })
+          } else if (supervisorSwap && betterSupervisor) {
+            actions.push({ cmd: 'dismiss_staff', args: { staff_id: supervisorSwap.id }, reason: 'upgrade_supervisor' })
+            actions.push({ cmd: 'hire_core', args: { staff_id: betterSupervisor.entry.id }, reason: 'upgrade_supervisor' })
           }
         }
       }
@@ -531,11 +543,11 @@ export function createPolicy(spec) {
 
       // --- 裁员：现金吃紧且有人长期闲置时，先砍固定成本 ---
       if (level.growRoster && obs.finance.balance < reserve * 0.8) {
-        // 多开路线的空闲监督是下一部作品的开工前提，不能在同周薪资裁剪里先裁掉、
-        // 又拿他当 pickOffer 的可用席位，否则 start_work 会撞 INV-27。
+        // 空闲监督是下一部作品的开工前提，任何路线都不能在薪资裁剪里裁掉，
+        // 否则 start_work 会撞 INV-27 并永远空转（此前只在 supervisorTarget>1 时保护，单开未覆盖）。
         const idle = obs.staff.filter((member) => member.employment === 'core' &&
           member.assignment === null && !producing(obs).some((work) => work.supervisor === member.id) &&
-          !(opts.supervisorTarget > 1 && isSupervisorRole(member.role)))
+          !isSupervisorRole(member.role))
         if (idle.length > 2) {
           const victim = idle.sort((a, b) => a.abilities.animation - b.abilities.animation)[0]
           actions.push({ cmd: 'dismiss_staff', args: { staff_id: victim.id }, reason: 'payroll_cut' })
