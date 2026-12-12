@@ -1460,7 +1460,7 @@ test('电影运行时：单个特殊单集实例化整片，整集打包包含�
   supplier.id = 'supplier_movie_all'
   supplier.name = '电影全工序协力'
   supplier.specialties = ['original_art', 'animation', 'sound']
-  supplier.capacity_per_week = 100
+  supplier.capacity_per_week = 5000
   state.suppliers = [supplier]
   const packed = ok('package_episode', {
     state, work_id: work.id, episode_id: 'ep01', supplier_id: 'supplier_movie_all',
@@ -1475,13 +1475,21 @@ test('电影运行时：唯一单集的归档质量包含公共准备与整片�
   let state = completeWork(started.state, started.work_id, 100)
   const work = state.works.find((entry) => entry.id === started.work_id)
   for (const item of work.common.items) {
-    for (const dim of Object.keys(item.quality.dims)) item.quality.dims[dim] = 100
-    item.quality.mean = 100
+    for (const dim of Object.keys(item.quality)) item.quality[dim] = 100
+    item.in_house_points = item.work_total
+    item.in_house_ability_centi_sum = item.work_total * 100 * 100
+    item.external_points = 0
+    item.external_quality_milli_sum = 0
+    item.external_min_quality = 0
   }
   for (const episode of work.episodes) for (const stage of episode.stages) {
     for (const item of stage.items) {
-      for (const dim of Object.keys(item.quality.dims)) item.quality.dims[dim] = 0
-      item.quality.mean = 0
+      for (const dim of Object.keys(item.quality)) item.quality[dim] = 0
+      item.in_house_points = item.work_total
+      item.in_house_ability_centi_sum = 0
+      item.external_points = 0
+      item.external_quality_milli_sum = 0
+      item.external_min_quality = 0
     }
   }
   state.events.pending = []

@@ -557,9 +557,9 @@ export function draftWeeks(scale) {
 }
 
 // 提案/草稿的 scale → 矩阵代表行（与 C++ registered_spec_for_scale 同序）：
-// 剧场版在 DEC-PROD-006 无矩阵行，未注册蓝图前不产出。
+// 剧场版已注册小/中/大矩阵格，草稿与提案统一映射到中型整片基准。
 export function registeredSpecForScale(scale) {
-  const cell = { ova: 'ova_medium', short: 'short_small', tv: 'tv_small' }[scale]
+  const cell = { ova: 'ova_medium', short: 'short_small', tv: 'tv_small', movie: 'movie_medium' }[scale]
   return cell ? MATRIX_CELLS.find((row) => row.cell === cell) ?? null : null
 }
 
