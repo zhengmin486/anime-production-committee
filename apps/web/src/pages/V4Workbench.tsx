@@ -799,7 +799,7 @@ function WeekPreviewPanel({ game, work }: { game: V4GameState; work: V4Project }
             <caption>核心只读预演明细，界面不另算缺口</caption>
             <thead><tr><th>工作项</th><th>剩余</th><th>需求·周</th><th>预计社内</th><th>已签覆盖</th><th>计划外购</th></tr></thead>
             <tbody>{gapRows.map((item) => <tr key={item.item_id}>
-              <th>{productionUnitLabel(work.offer.scale, item.episode_index)} · {stageLabel[item.stage] ?? (item.stage || '—')} · {item.item_key}</th>
+              <th>{productionUnitLabel(work.offer.scale, item.episode_index, item.episode_index <= 0)} · {stageLabel[item.stage] ?? (item.stage || '—')} · {item.item_key}</th>
               <td>{item.remaining}</td><td>{item.demand_per_week}</td><td>{item.inhouse_points}</td>
               <td>{item.committed_per_week}</td><td>{item.gap}</td>
             </tr>)}</tbody>
