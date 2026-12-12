@@ -34,7 +34,7 @@ const offer = {
   audience_base: 1000, channel_potentials: {}, channels_baseline: [], min_reputation: 0,
   required_works: [], workload_scale_permille: 1000, offer_source_type: 'market', deposit_basis: 1200000,
   locked_until: null, lock_used: false, deposit_paid: 0,
-  commercial_potential: 600, allowed_modes: ['contract', 'committee'], expires_week: 6, style: '清爽',
+  commercial_potential: 600, expires_week: 6, style: '清爽',
   allowed_modes: ['contract', 'committee'] as ('contract' | 'committee')[],
   committee_candidates: ['partner_tv', 'partner_stream'],
 }
