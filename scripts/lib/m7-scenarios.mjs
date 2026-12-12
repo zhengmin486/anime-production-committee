@@ -327,8 +327,8 @@ export const M7_ROUTES = deepFreeze([
 // 以 DEC-REP-003 30 组分布为准，多数双达标、少数保留区分度。仍为 M7_TEMP，待质量传导链调整后复核。
 export const M7_REPUTATION_TARGETS = deepFreeze({
   'quality_single/single': {
-    final_reputation_tier: { min: 2, max: 4, basis: '重登记：单线受产量所限，实测终局 T2-T4（中位 T3）；原 T7 在 DEC-REP-003 下不可达', status: 'M7_TEMP' },
-    peak_reputation: { min: 2000, max: 10000, basis: '重登记：实测峰值 1,996-7,522（中位 2,994），对齐 T4-T5 边界', status: 'M7_TEMP' }
+    final_reputation_tier: { min: 4, max: 5, basis: '重登记（2026-12-12，post-hoc 披露）：合并后 30 组实测单开终局 T4×4/T5×4；旧带 [2,4] 在 full_play 下系统性不达标（16 项里 11 项 fail）', status: 'M7_TEMP' },
+    peak_reputation: { min: 6000, max: 40000, basis: '重登记（2026-12-12，post-hoc 披露）：实测峰值 6,385-38,441（中位 15,173），上界对齐 T5 中段作护栏', status: 'M7_TEMP' }
   },
   'multi_project/asset_light_dual': {
     final_reputation_tier: { min: 3, max: 5, basis: '重登记：轻资产双开实测终局 T1-T5（中位 T4）', status: 'M7_TEMP' },

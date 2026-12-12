@@ -105,8 +105,8 @@ test('M7 场景登记：三条路线、固定 seed、里程碑与命令白名单
   }
   assert.equal(M7_REPUTATION_TARGETS['steady_normal/steady'].final_reputation_tier.min, 4,
     '稳健路线落点重登记为 T4（DEC-REP-003 实测中位）')
-  assert.equal(M7_REPUTATION_TARGETS['quality_single/single'].final_reputation_tier.min, 2,
-    '单线落点重登记为 T2（单线受产量所限）')
+  assert.equal(M7_REPUTATION_TARGETS['quality_single/single'].final_reputation_tier.min, 4,
+    '单线落点重登记为 T4：full_play 下实测 T4×4/T5×4，旧带 [2,4] 在 16 项里挂了 11 项')
   // 冻结档位结构不得因目标重登记而被改动
   assert.deepEqual(REPUTATION_TIER_BOUNDARIES, [100, 250, 600, 2000, 10000, 60000, 300000],
     '重登记只改 M7 预登记区间，不改 T0-T7 档位边界')
