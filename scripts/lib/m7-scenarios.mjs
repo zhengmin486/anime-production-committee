@@ -39,7 +39,11 @@ export const M7_FULL_PLAY_COMMAND_CONTRACT = Object.freeze(
 // 路线 → SEP 原型。覆盖项保持路线意图（并发度、模式、外包），设施上限放开到 Lv6=30 人：
 // "单开不招人"是玩家的策略选择，不是编制限制；员工可换、可集中到同一项目。
 export const M7_FULL_PLAY_POLICY = deepFreeze({
-  'quality_single/single': { archetype: 'quality_first', level: 'expert', outsourcing: 'gap_fill' },
+  // 单开设施封顶 Lv3：扩建是为了支撑并行编制，单开不需要 30 人。Lv6 维护费 2.45M/周，520 周光维护
+  // 就 12.7 亿，单部作品的回款撑不住；2026-12-12 实测单开在 Lv6 上把现金空转到破产（seed 20261243
+  // 第 219 周起无在制作品、每周照付 2.45M，第 231 周破产）。多开路线维持默认上限（回到 Lv6），
+  // 因为封顶会直接砍掉它们的产能（实测双开交付 26→19、稳健 31→18）。
+  'quality_single/single': { archetype: 'quality_first', level: 'expert', outsourcing: 'gap_fill', facilityTarget: 4 },
   'multi_project/asset_light_dual': { archetype: 'outsource_heavy', level: 'expert', outsourcing: 'aggressive' },
   // 三开要真的同时在制：早交会在门槛齐的当周把项目清掉，并发度永远堆不起来。
   'multi_project/in_house_triple': { archetype: 'volume_first', level: 'expert', outsourcing: 'gap_fill',
@@ -789,7 +793,7 @@ export function policyForVariant(route_id, variant_id, { policySeed = 1 } = {}) 
       concurrency: variant.concurrency,
       preferModes: [...variant.mode_preference],
       committeePercent: variant.committee?.percent ?? 0,
-      facilityTarget: 6,
+      facilityTarget: spec.facilityTarget ?? 6,
       outsourcing: spec.outsourcing,
       ...(spec.deliveryRule ? { deliveryRule: spec.deliveryRule } : {}),
       ...(spec.scalePreference ? { scalePreference: spec.scalePreference } : {}),

@@ -373,7 +373,17 @@ export function createPolicy(spec) {
         const cost = FACILITY_COST[obs.company.facilityLevel] ?? 0
         // 升级费的 1.5-2 倍不够：升级后维护费按等级跳涨（Lv0 200k → Lv6 2.45M），
         // 必须同时留够升级后 reserveWeeks 周的固定支出，否则现金流会被维护费逐步抽干到破产。
-        const reserveAfterUpgrade = weeklyFixedCostAfterUpgrade(obs) * opts.reserveWeeks
+        // 2026-12-12 追加：储备要覆盖「在制作品剩余工期」而不是固定 6 周。注册剧场版/大档期后，
+        // 单开会接 60+ 周的长活；此时把 55% 现金砸进 Lv4→5（1.35 亿）会让剩余现金撑不到交付
+        // （seed 20261207 第 50 周升级后第 83 周破产，作品还差 34 周）。
+        // 储备要覆盖到"下一笔回款"，而不是固定 6 周，也不是最长工期：
+        // 用最近一部在制作品的到期周（多开时回款会陆续到，按最长工期卡会砍掉三开产能：
+        // 实测三开交付 44→30、中止 7→15；只按单开算又会漏掉双开 —— 20261267 第 108 周破产）。
+        const liveWeeks = producing(obs).length === 0
+          ? 0
+          : Math.min(...producing(obs).map((work) => Math.max(0, work.deadlineWeek - obs.week)))
+        const runwayWeeks = Math.max(opts.reserveWeeks, liveWeeks + 2)
+        const reserveAfterUpgrade = weeklyFixedCostAfterUpgrade(obs) * runwayWeeks
         if (cost > 0 && obs.finance.balance >= cost * (opts.fillCapacity ? 2.0 : 1.5) + reserveAfterUpgrade) {
           actions.push({ cmd: 'upgrade_facility_expansion', args: {}, reason: 'capacity_upgrade' })
           memory.startBlockedUntil = 0
