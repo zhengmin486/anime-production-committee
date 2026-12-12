@@ -60,7 +60,7 @@ for (let i = 0; i < json.length;) {
   i = end
 }
 const literal = chunks.map((c) => `R"APC_PROJECTS(${c})APC_PROJECTS"`).join('\n           ')
-writeFileSync(target, `// 由 scripts/build-project-catalog.mjs 从 content/projects/*.json 生成，请勿手改。
+writeFileSync(target, `// 由 scripts/build-project-catalog.mjs 从 content/projects/*.json 与 content/generic/project_cards.json 生成，请勿手改。
 namespace apc::v4::projectcard {
 
 const char* embedded_project_cards() {

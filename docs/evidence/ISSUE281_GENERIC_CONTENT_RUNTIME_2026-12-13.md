@@ -1,3 +1,14 @@
+---
+title: "议题 #281 通用随机内容卡 Runtime 接入证据（2026-12-13）"
+kind: evidence
+status: snapshot
+owner: project
+updated: 2026-12-13
+canonical_for: issue281-generic-content-runtime-2026-12-13
+supersedes: []
+superseded_by: []
+---
+
 # #281 通用随机内容卡 Runtime 接入证据
 
 日期：2026-12-13  
