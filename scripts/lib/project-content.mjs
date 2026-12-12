@@ -1,7 +1,7 @@
 // 原创企划卡 → 员工原创提案通道（裁决二，issue #235）。
 //
 // 按项目来源分轨，不把企划卡和市场 Offer 合并成一种项目卡：
-// - source_type="original" 且规模有已注册蓝图的企划卡，才可能成为员工原创提案；
+// - 固定 source_type="original" 企划卡与通用卡生成的 original 实例，共同进入员工原创提案候选池；
 // - 改编（manga/light_novel/game）与外部商业合作一律走市场 Offer，不进这条通道；
 // - 经济字段（预算/工期/定金/工作量）不在卡片目录里投影，运行期一律按 DEC-PROD-006 矩阵
 //   与 create_custom_offer 同一口径现算，避免「卡上设定值」与「矩阵权威值」两套账。
@@ -9,6 +9,10 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { draw, hashText, Stream } from './coordinate-random.mjs'
+import { instantiate, validateInstance } from './generic-content.mjs'
+
+const GENERIC_PROJECT_CARD_RULES = (JSON.parse(readFileSync('content/generic/project_cards.json', 'utf8')).cards ?? [])
+  .slice().sort((a, b) => a.card_id.localeCompare(b.card_id))
 
 // 卡片侧只投影「作品设定」，不投影经济数值；投影顺序即目录里的字段顺序。
 export const PROPOSAL_FIELDS = ['id', 'name', 'source_type', 'scale', 'tier', 'genre', 'logline', 'blueprint_id']
@@ -160,7 +164,17 @@ export const DRAFT_MIN_REPUTATION = 120   // = runtime.cpp kDraftMinReputation
  */
 export function staffProposalFor({ seed, week, cards, rosterIds, draftName = null, reputation }) {
   const purpose = hashText(PROPOSAL_PURPOSE_TEXT)
-  const eligible = cards.filter((card) => draftName === null || card.name !== draftName)
+  const generated = GENERIC_PROJECT_CARD_RULES.filter((card) => card.kind === 'original').map((card) => {
+    const instance = instantiate(seed, week, 0, card)
+    const issues = validateInstance(instance)
+    if (issues.length > 0) throw new Error(`通用原创提案实例非法：${issues.join('；')}`)
+    return {
+      id: instance.id, name: instance.name, source_type: instance.source_type,
+      scale: instance.scale, tier: instance.tier, blueprint_id: instance.blueprint_id,
+      genre: instance.genre, logline: instance.logline,
+    }
+  })
+  const eligible = [...cards, ...generated].filter((card) => draftName === null || card.name !== draftName)
   const proposers = [...rosterIds].sort()
   if (eligible.length === 0 || proposers.length === 0 || reputation < DRAFT_MIN_REPUTATION) return null
   if (draw(seed, week, Stream.market, purpose, 0) % PROPOSAL_EVERY_WEEKS !== 0) return null
