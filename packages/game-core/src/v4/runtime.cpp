@@ -6785,8 +6785,10 @@ std::string sign_outsourcing(const std::string& input) {
         return encode(error_body("INTERNAL_ERROR", "内部错误"));
     }
 }
-// DEC-Q10-001：整集协力打包（M0 命令面增量，向后兼容）。单价为逐项 normal 的 1200‰，
-// 供应商周产能门槛 40；仅覆盖单集第 2–5 阶段的可外包非门槛项，第 1/6 阶段留社内。
+// DEC-Q10-001 / 2026-12-11 澄清：整集协力打包（M0 命令面增量，向后兼容）。
+// 单价为逐项 normal 的 1200‰，供应商周产能门槛 40；仅覆盖单集第 2–5 阶段的可外包非门槛项，
+// 第 1/6 阶段留社内。整集可由多家供应商协作：supplier_id 保留单供应商路径，
+// supplier_ids 为可选数组，按工作项工种分配，二者不可同时提供。
 std::string package_episode(const std::string& input) {
     try {
         const Json request = Json::parse(input);
@@ -6794,14 +6796,40 @@ std::string package_episode(const std::string& input) {
         const auto input_errors = validate(state);
         if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
         if (state.company.status != "running") return encode(error_body("COMPANY_ENDED", "公司已结束"));
-        for (const char* key : {"work_id", "episode_id", "supplier_id"}) {
+        for (const char* key : {"work_id", "episode_id"}) {
             if (!request.contains(key) || !request.at(key).is_string() || request.at(key).get<std::string>().empty()) {
                 return encode(error_body("INVALID_INPUT", std::string(key) + " 必须是非空字符串"));
             }
         }
+        const bool has_single = request.contains("supplier_id") && request.at("supplier_id").is_string() &&
+                                !request.at("supplier_id").get<std::string>().empty();
+        const bool has_multi = request.contains("supplier_ids") && request.at("supplier_ids").is_array() &&
+                               !request.at("supplier_ids").empty();
+        if (request.contains("supplier_id") && !has_single) {
+            return encode(error_body("INVALID_INPUT", "supplier_id 必须是非空字符串"));
+        }
+        if (request.contains("supplier_ids") && !has_multi) {
+            return encode(error_body("INVALID_INPUT", "supplier_ids 必须是非空字符串数组"));
+        }
+        if (has_single == has_multi) {
+            return encode(error_body("INVALID_INPUT", "supplier_id 与 supplier_ids 必须且只能提供一个"));
+        }
+        std::vector<std::string> supplier_ids;
+        if (has_multi) {
+            for (const auto& entry : request.at("supplier_ids")) {
+                if (!entry.is_string() || entry.get<std::string>().empty()) {
+                    return encode(error_body("INVALID_INPUT", "supplier_ids 的每一项必须是非空字符串"));
+                }
+                const std::string candidate = entry.get<std::string>();
+                if (std::find(supplier_ids.begin(), supplier_ids.end(), candidate) == supplier_ids.end()) {
+                    supplier_ids.push_back(candidate);
+                }
+            }
+        } else {
+            supplier_ids.push_back(request.at("supplier_id").get<std::string>());
+        }
         const std::string work_id = request.at("work_id").get<std::string>();
         const std::string episode_id = request.at("episode_id").get<std::string>();
-        const std::string supplier_id = request.at("supplier_id").get<std::string>();
 
         Project* work = find_work(state, work_id);
         if (work == nullptr) return encode(error_body("NOT_FOUND", "项目不存在"));
@@ -6823,35 +6851,50 @@ std::string package_episode(const std::string& input) {
         if (targets.empty()) return encode(error_body("INVALID_INPUT", "该集打包范围内没有可外包工作项"));
         const std::set<std::string> batch_items(targets.begin(), targets.end());
 
-        const Json* supplier = find_supplier(state, supplier_id);
-        if (supplier == nullptr) return encode(error_body("NOT_FOUND", "供应商不存在"));
-        if (state.company.week < supplier->at("unlocked_week").get<int>()) {
-            return encode(error_body("NOT_FOUND", "供应商尚未解锁"));
+        struct PackageVendor { std::string id; std::set<std::string> specialties; };
+        std::vector<PackageVendor> vendors;
+        for (const auto& id : supplier_ids) {
+            const Json* supplier = find_supplier(state, id);
+            if (supplier == nullptr) return encode(error_body("NOT_FOUND", "供应商不存在"));
+            if (state.company.week < supplier->at("unlocked_week").get<int>()) {
+                return encode(error_body("NOT_FOUND", "供应商尚未解锁"));
+            }
+            if (supplier->at("capacity_per_week").get<std::int64_t>() < kPackageMinCapacity) {
+                return encode(error_body("INVALID_INPUT", "供应商产能不足以承接整集打包"));
+            }
+            PackageVendor vendor{id, {}};
+            for (const auto& entry : supplier->at("specialties")) {
+                if (entry.is_string()) vendor.specialties.insert(entry.get<std::string>());
+            }
+            vendors.push_back(std::move(vendor));
         }
-        std::set<std::string> specialties;
-        for (const auto& entry : supplier->at("specialties")) {
-            if (entry.is_string()) specialties.insert(entry.get<std::string>());
-        }
+        // 按传入顺序为每个工作项挑第一家覆盖该工种的供应商；任一项无人可接即整批拒绝。
+        std::vector<std::string> assignments;
+        assignments.reserve(targets.size());
         for (const auto& item_id : targets) {
             const WorkItem* item = find_item(*work, item_id);
-            if (item == nullptr || specialties.count(item->ability) == 0) {
-                return encode(error_body("INVALID_INPUT", "供应商专业不能覆盖该集全部工种"));
+            std::string chosen;
+            for (const auto& vendor : vendors) {
+                if (vendor.specialties.count(item->ability) != 0) { chosen = vendor.id; break; }
             }
-        }
-        if (supplier->at("capacity_per_week").get<std::int64_t>() < kPackageMinCapacity) {
-            return encode(error_body("INVALID_INPUT", "供应商产能不足以承接整集打包"));
+            if (chosen.empty()) {
+                return encode(error_body("INVALID_INPUT", has_multi
+                    ? "供应商组合不能覆盖该集全部工种" : "供应商专业不能覆盖该集全部工种"));
+            }
+            assignments.push_back(std::move(chosen));
         }
 
         // 在副本上逐项签约；任一项失败直接返回错误，原 state 从未被写入（原子、零副作用）。
         GameState draft = state;
         Json contracts = Json::array();
         std::int64_t fee_total = 0;
-        for (const auto& item_id : targets) {
+        for (std::size_t index = 0; index < targets.size(); ++index) {
+            const std::string& item_id = targets[index];
             Project* draft_work = find_work(draft, work_id);
             WorkItem* item = find_item(*draft_work, item_id);
             const std::int64_t requested = item->remaining();
             if (requested <= 0) return encode(error_body("INVALID_INPUT", "工作项已在这批签约中完成"));
-            Json contract = sign_outsource_internal(draft, work_id, item_id, supplier_id, requested, "normal",
+            Json contract = sign_outsource_internal(draft, work_id, item_id, assignments[index], requested, "normal",
                                                     false, kPackagePricePermille, &batch_items);
             if (contract.contains("error")) return encode(contract);
             if (!archive_add(fee_total, contract.at("fee_total").get<std::int64_t>())) {

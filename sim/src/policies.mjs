@@ -8,6 +8,9 @@ const WEEKLY_POINTS_PER_STAFF = 70 // kernel：1 人周 = 70 点，只用于可�
 const DELIVERY_BUFFER_WEEKS = 1 // 截止前必须留出主动交付的窗口
 
 const FACILITY_COST = { 1: 24000000, 2: 48000000, 3: 85000000, 4: 135000000, 5: 210000000 }
+// kernel.cpp:1224 weekly_operations_cost——运营费随设施等级跳涨，早中期升级后最容易低估现金消耗。
+// 2026-12-11 修复：此前 weeklyFixedCost 写死 Lv0 的 200000，导致 #342 全操作正式模拟 3 组单开破产。
+const FACILITY_MAINTENANCE = [200000, 350000, 550000, 850000, 1250000, 1750000, 2450000]
 const CORE_CAPACITY = { 0: 4, 1: 8, 2: 12, 3: 16, 4: 20, 5: 24, 6: 30 }
 const TEMP_THRESHOLDS = [100, 250, 600, 2000, 10000, 60000, 300000]
 const TEMP_SEATS = [1, 1, 2, 2, 3, 3, 4, 4]
@@ -101,7 +104,15 @@ const producing = (obs) => obs.works.filter((work) => work.status === 'producing
 
 function weeklyFixedCost(obs) {
   const salaries = sum(obs.staff.filter((member) => member.employment === 'core').map((member) => member.salary))
-  return Math.max(400000, salaries + 200000)
+  const maintenance = FACILITY_MAINTENANCE[obs.company.facilityLevel] ?? FACILITY_MAINTENANCE[0]
+  return Math.max(400000, salaries + maintenance)
+}
+
+// 升级后每周固定支出（含新等级的维护费），用于升级前的现金储备闸门。
+function weeklyFixedCostAfterUpgrade(obs) {
+  const next = Math.min((obs.company.facilityLevel ?? 0) + 1, FACILITY_MAINTENANCE.length - 1)
+  const salaries = sum(obs.staff.filter((member) => member.employment === 'core').map((member) => member.salary))
+  return Math.max(400000, salaries + FACILITY_MAINTENANCE[next])
 }
 
 const REST_LOSS = 0.82 // 实测：每 12 周约 2 周全员强制休养，有效产能约为标称的 82%
@@ -360,7 +371,10 @@ export function createPolicy(spec) {
       if (level.facility && obs.company.facilityLevel >= 1 && obs.company.facilityLevel < opts.facilityTarget &&
           producing(obs).length > 0) {
         const cost = FACILITY_COST[obs.company.facilityLevel] ?? 0
-        if (cost > 0 && obs.finance.balance >= cost * (opts.fillCapacity ? 2.0 : 1.5)) {
+        // 升级费的 1.5-2 倍不够：升级后维护费按等级跳涨（Lv0 200k → Lv6 2.45M），
+        // 必须同时留够升级后 reserveWeeks 周的固定支出，否则现金流会被维护费逐步抽干到破产。
+        const reserveAfterUpgrade = weeklyFixedCostAfterUpgrade(obs) * opts.reserveWeeks
+        if (cost > 0 && obs.finance.balance >= cost * (opts.fillCapacity ? 2.0 : 1.5) + reserveAfterUpgrade) {
           actions.push({ cmd: 'upgrade_facility_expansion', args: {}, reason: 'capacity_upgrade' })
           memory.startBlockedUntil = 0
         }
@@ -384,12 +398,24 @@ export function createPolicy(spec) {
           actions.push({ cmd: 'hire_core', args: { staff_id: bestCandidate.entry.id }, reason: 'grow_roster' })
         } else if (bestCandidate && level.rosterChurn) {
           // 换血：名册填满就不再招人，等于永久锁死在开局那批人的维度覆盖上。
-          const weakest = weakestMember(obs.staff.filter((member) => member.assignment === null &&
-            !producing(obs).some((work) => work.supervisor === member.id) &&
-            !(opts.supervisorTarget > 1 && isSupervisorRole(member.role))))
+          // 监督席位单独处理：单开/稳健路线没有 supervisorTarget，此前把唯一监督当"最弱"换掉，
+          // 之后每次 start_work 都撞 INV-27（"名册中无可用候选人"），空转到破产（seed 20261207 第 47 周）。
+          // 现在只允许"以监督换监督"，且新人综合 S 必须更高——既保住开工前提，又不封死升级路径。
+          const idleRoster = obs.staff.filter((member) => member.assignment === null &&
+            !producing(obs).some((work) => work.supervisor === member.id))
+          const weakest = weakestMember(idleRoster.filter((member) => !isSupervisorRole(member.role)))
+          const supervisorSwap = idleRoster.filter(isSupervisorRole)
+            .sort((a, b) => compositeS(a.abilities) - compositeS(b.abilities))[0]
+          const betterSupervisor = supervisorSwap
+            ? ranked.find((entry) => isSupervisorRole(entry.entry.staff.role) &&
+              compositeS(entry.entry.staff.abilities) > compositeS(supervisorSwap.abilities))
+            : null
           if (weakest && bestCandidate.gain > weakest.loss + (opts.fillCapacity ? 4 : 12)) {
             actions.push({ cmd: 'dismiss_staff', args: { staff_id: weakest.member.id }, reason: 'upgrade_roster' })
             actions.push({ cmd: 'hire_core', args: { staff_id: bestCandidate.entry.id }, reason: 'upgrade_roster' })
+          } else if (supervisorSwap && betterSupervisor) {
+            actions.push({ cmd: 'dismiss_staff', args: { staff_id: supervisorSwap.id }, reason: 'upgrade_supervisor' })
+            actions.push({ cmd: 'hire_core', args: { staff_id: betterSupervisor.entry.id }, reason: 'upgrade_supervisor' })
           }
         }
       }
@@ -517,11 +543,11 @@ export function createPolicy(spec) {
 
       // --- 裁员：现金吃紧且有人长期闲置时，先砍固定成本 ---
       if (level.growRoster && obs.finance.balance < reserve * 0.8) {
-        // 多开路线的空闲监督是下一部作品的开工前提，不能在同周薪资裁剪里先裁掉、
-        // 又拿他当 pickOffer 的可用席位，否则 start_work 会撞 INV-27。
+        // 空闲监督是下一部作品的开工前提，任何路线都不能在薪资裁剪里裁掉，
+        // 否则 start_work 会撞 INV-27 并永远空转（此前只在 supervisorTarget>1 时保护，单开未覆盖）。
         const idle = obs.staff.filter((member) => member.employment === 'core' &&
           member.assignment === null && !producing(obs).some((work) => work.supervisor === member.id) &&
-          !(opts.supervisorTarget > 1 && isSupervisorRole(member.role)))
+          !isSupervisorRole(member.role))
         if (idle.length > 2) {
           const victim = idle.sort((a, b) => a.abilities.animation - b.abilities.animation)[0]
           actions.push({ cmd: 'dismiss_staff', args: { staff_id: victim.id }, reason: 'payroll_cut' })

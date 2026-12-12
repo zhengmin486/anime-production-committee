@@ -2694,6 +2694,11 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
 .dispatch-row select { min-width: 108px; }
 .facility-expansion { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 2px solid var(--px-quiet); }
 .proto-outsource-form.is-package { grid-template-columns: 1.4fr 1.4fr auto; }
+.proto-outsource-form .package-supplier-picks { display: grid; gap: 6px; min-width: 0; color: var(--site-muted); font-size: 10px; }
+.proto-outsource-form .package-supplier-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; }
+.proto-outsource-form .package-supplier-pick { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; color: var(--site-muted); font-size: 10px; cursor: pointer; }
+.proto-outsource-form .package-supplier-pick input { width: auto; min-height: 0; }
+.proto-outsource-form .package-supplier-empty { color: var(--site-muted); }
 
 /* C18：抽屉里一屏放下。面板、标题、说明各收紧一档，长名单由 FoldList 折叠，
    列表末尾的「还有 N 条」是唯一的展开入口。 */

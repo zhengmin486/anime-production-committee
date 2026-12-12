@@ -21,7 +21,7 @@ const {
   evaluateReputationTargets, newScenarioContext, planWeek, policyForVariant
 } = await import('./lib/m7-scenarios.mjs')
 const { REPUTATION_TIER_BOUNDARIES } = await import('./lib/reputation-oracle.mjs')
-const { POLICY_COMMANDS } = await import('../sim/src/driver.mjs')
+const { POLICY_COMMANDS, observe } = await import('../sim/src/driver.mjs')
 
 function stubKernel() {
   const stubState = (week) => ({
@@ -365,6 +365,17 @@ test('M7 预登记断言：判定器只读登记区间，缺指标时不猜测',
     started_projects: 2, delivered_projects: 1, low_quality_deliveries: 0, avg_quality: 72,
     cash_coverage_weeks_min: 20, closed_by_insolvency: false, series_inherited_works: 1 } })
   assert.ok(ok.every((entry) => entry.verdict === 'pass'))
+})
+
+test('M7 指标口径：破产终局按 Runtime 的 end_reason=bankrupt 判定', () => {
+  const metric = M7_METRICS.find((entry) => entry.id === 'closed_by_insolvency')
+  assert.ok(metric, 'closed_by_insolvency 必须在 §6.2 指标表里')
+  const ctx = (end_reason) => ({ state: { company: { end_reason } } })
+  assert.equal(metric.read(ctx('bankrupt')), true,
+    'runtime.cpp close_company 落的终局原因是 bankrupt，写 bankruptcy 会让破产局全被记成未破产')
+  assert.equal(metric.read(ctx('time_limit')), false)
+  assert.equal(metric.read(ctx('voluntary')), false)
+  assert.equal(metric.read(ctx(null)), false)
 })
 
 test('M7 声望落点判定器：重登记区间可判定且缺指标不猜测', () => {
@@ -782,4 +793,29 @@ test('M7 全操作执行：正式场景通过 SEP 周循环下发玩家命令，
   assert.throws(() => runScenario({ call, fullPlay: true, route_id: 'quality_single',
     variant_id: 'single', seed: 20261207, weeks: 12 }), /需要带 call/,
     '全操作模式不接受只传 call 的旧接线')
+})
+
+test('M7 策略：任何路线都不得裁掉最后一个监督席位', () => {
+  // 事故：seed 20261207 在第 47 周把唯一监督当"最弱"裁掉（旧逻辑只在 supervisorTarget>1 时保护），
+  // 之后每次 start_work 都撞 INV-27（名册中无可用候选人），空转 22 周把 26M 现金烧到破产。
+  const ability = (animation) => ({
+    planning: 50, direction: 50, original_art: 50, animation, photography: 50, sound: 50, coordination: 50
+  })
+  const member = (id, role, animation) => ({
+    id, employment: 'core', role, assignment_work_id: null, forced_rest_weeks: 0, abilities: ability(animation),
+    weekly_salary: 44000, fatigue: 0, morale: 80
+  })
+  const state = {
+    company: { week: 50, reputation: 300, status: 'running', facility_expansion_level: 2 },
+    finance: { opening_funds: 10600000, balance: 300000 },
+    // 监督能力偏低：旧逻辑按 animation 升序裁人时他排第一。
+    staff: [member('sup1', '监督', 30), member('a1', '作画', 40), member('a2', '演出', 55), member('a3', '脚本', 60)],
+    works: [], contracts: [], suppliers: [], temporary_candidates: [],
+    recruitment: { pool: [] }, archive: { series: [] }, events: { pending: [] }, market: { slots: [] }
+  }
+  const policy = policyForVariant('quality_single', 'single')
+  const plan = policy.planCommit({ week: 50, state, obs: observe(state), lastRejects: [] })
+  const dismissals = plan.actions.filter((action) => action.cmd === 'dismiss_staff')
+  assert.equal(dismissals.length, 1, `现金吃紧时仍应裁掉闲置人手，实际 ${JSON.stringify(plan.actions)}`)
+  assert.equal(dismissals[0].args.staff_id, 'a1', '裁员按 animation 升序，但监督席位必须留下')
 })

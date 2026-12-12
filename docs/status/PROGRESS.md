@@ -3,7 +3,7 @@ title: "当前进度与方向（2026-12-11）"
 kind: status
 status: active
 owner: project
-updated: 2026-12-11
+updated: 2026-12-12
 canonical_for: project-progress
 supersedes: []
 superseded_by: []
@@ -750,3 +750,28 @@ superseded_by: []
 - 新 run `48764317195` 首批 **3 组破产提前结束**（均为单开：20261207 第69周、20261273 第188周、20261243 第194周，`end_reason=bankrupt`）。根因：SEP 策略在现金不足以支撑升级后维护费时仍激进升级设施（破产组 52 周 Lv3/现金 20M 继续升到 Lv6，现金被抽干到 <1M）；成功组同期 Lv4/26M。非 Runtime 契约错误（`state_valid=true`），是策略现金门槛缺口，与 #315 对 hire_core 的处理同类。
 - 建议（未实施）：`upgrade_facility_expansion` 前按升级后周运营成本重算现金储备。修法触及经济结算，待裁决。另：`M7_FULL_PLAY_POLICY` 三开 `outsourcing='gap_fill'` 且 `set_work_plan` 已进命令面，此前裁决项 3 的事实基础可能变化，待新 run 全量结果重评。
 - 证据：`docs/evidence/ISSUE60_FULLPLAY_BANKRUPTCY_2026-12-11.md`。
+
+## Issue #60 全操作路径实测的重大结论更正（2026-12-11）
+
+- run `48764317195`（`full_play` 路径，截至 25/30 组）**推翻两条旧路径实测结论**：① A 档并非不可达——22 个完成组出现 **A 档 96 部、最高单部质量 83**（旧路径 A/S=0、最高 72）；② 按旧数据重登记的 `M7_REPUTATION_TARGETS` 在 `single` 上 **0/5 达标**（新路径单开全 T5、峰值 23k–58k，我登记 tier[2,4]/peak[2000,10000]）。其余三路基本可用但上界略紧（双开/稳健各一组 peak 超 60k）。22 完成组合计双达标 12/22。
+- 性质变化：旧结论「质量天花板锁死 B 档、必须改传导链」只在旧 `registered` 路径成立；新路径证明 A 档可达，问题收窄为「S 档（≥85）仍未达、最高 83」。规则层事实（评级阶梯、正分基准、档位边界、弹性工位容量表）不变，但**可达性实测结论必须更新**。我在 `ISSUE60_FULLPLAY_BANKRUPTCY` §1 写的「规则层结论不受影响」只适用于规则定义，不适用于可达性判断，已更正。
+- **未擅自改目标区间**：`M7_REPUTATION_TARGETS` 是负责人裁决后登记，本文只报告其在新路径下失效的事实，是否再重登记需裁决。3 组单开破产仍在（见破产缺陷文档）。
+- 证据：`docs/evidence/ISSUE60_FULLPLAY_RESULTS_MAJOR_CORRECTION_2026-12-11.md`（阶段数据，5 组仍在跑）。
+
+## Issue #60 破产修复：设施维护费纳入现金储备（2026-12-11）
+
+- 自主决策修复 #342 全操作路径的 3 组单开破产。根因比初判更深：SEP `weeklyFixedCost()` 写死 Lv0 运营费 200k，而 Runtime `kernel.cpp:1224` 维护费按等级 200k→2.45M 跳涨；所有储备闸门（招聘/开工/升级）都低估 0.65–2.25M/周，现金被逐步抽干。
+- 修复（`sim/src/policies.mjs` +16/-2）：新增与 kernel 一致的 `FACILITY_MAINTENANCE` 表，`weeklyFixedCost` 按设施等级取真实维护费，设施升级额外留 `weeklyFixedCostAfterUpgrade × reserveWeeks` 的储备。不改 Runtime 经济公式/维护费数值/内容配置。
+- 验证：SEP 单测 14/14、`node --check` 通过；本地 CLI shim 缺 5 条 SEP 命令无法跑 fullPlay，以合并后正式模拟 run 验证原 3 个破产 seed 是否跑满 520 周。目标区间本 PR 未改（另需裁决）。
+- 证据：`docs/evidence/ISSUE60_BANKRUPTCY_FIX_2026-12-11.md`。
+
+## Issue #60 全操作 30 组基线、破产口径修复与监督席位（2026-12-12）
+
+- run `48811385337` 跑满 30 组：**27 组成年、3 组单开破产**（第 69/188/194 周）。它的 `head_sha` 是 `74b03757`，比 #347（`08b7c1ea`）早 42 分钟，所以这是 `full_play` 的**修复前基线**，不是修复验证；3 组破产周数与上一轮 `48764317195` 完全一致，跨 run 可复现。
+- **口径缺陷**：Runtime 落 `end_reason=bankrupt`，SEP 三处按 `bankruptcy` 判（`metrics.mjs` / `run.mjs` / `m7-scenarios.mjs`）。3 组真破产被 M7 预登记 `closed_by_insolvency: equals false` 判成 pass，`PLAYABLE_RULES.bankruptcy_rate_max` 也永远算出 0%。已抽 `sim/src/end-reasons.mjs` 单一判定源并加两条口径单测；修正后 30 组期望失败项 18→21。
+- **基线数据**：780 部交付（S 0 / A 115 / B 497 / C 154 / D 72）；声望终局四路线都落 T5，`single` 声望断言 **0/8**；`cash_coverage_weeks_min` 8 组不达 8 周（最差 0.32 周）；三开 `outsource_contracts` **7/7 组失败**（463–569 份 vs 登记 0），同批产出 D 档 72 部、中止 58 次、声望由峰值 39,724/9,810 清零——"全社内三开"名不副实。
+- **#347 本地验证**：补齐本地原生 CLI 缺的 5 条 SEP 命令后首次本地跑通 `fullPlay`。`20261243`/`20261273` 从第 194/188 周破产变为跑满 520 周（交付 21/22、声望 44,941/54,281）；`20261207` 仍破产。
+- **20261207 真根因**：不是维护费，而是唯一监督在第 47 周被换血逻辑当"最弱"裁掉，之后 `start_work` 恒报 `INV-27`（名册中无可用候选人），空转 22 周把 26M 现金烧到 0.74M。根子在换血/裁员只在 `supervisorTarget>1` 时保护监督。修法（`policies.mjs` +18/−6）：监督席位只允许"以监督换监督"、闲置监督不进裁员名单。三个 seed 本地均跑满 520 周。
+- 代价与边界：保住监督后名册不再靠"把监督换成高覆盖普通员工"抬综合 S，`20261243/20261273` 声望 44,941/54,281（A 2/9）降到 14,833/14,179（A 1/0）。另试过"`pickOffer` 监督闸门 + INV-27 补救"的完整版，换来 20261273 第 268 周破产——单开是刀锋平衡，单 seed 结论不可当优化目标，正式口径交给 30 组 run。
+- 未改 `M7_REPUTATION_TARGETS`/`M7_ROUTES`/`REPUTATION_TIER_BOUNDARIES`：声望目标等修复后正式 run 一次性重登记。
+- 证据：`docs/evidence/ISSUE60_FULLPLAY_30GROUP_BASELINE_2026-12-12.md`。
