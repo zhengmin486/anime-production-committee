@@ -240,6 +240,22 @@ describe('v4 GameState 关键不变式', () => {
     expect(isV4Company(value.company)).toBe(false)
   })
 
+  it('六设施与办公场地字段可选，旧档缺省且新档校验形状', () => {
+    const value = state()
+    expect(isV4Company(value.company)).toBe(true)
+    value.company.office_tier = 2
+    value.company.facilities = [{ type: 'rest_corner', level: 2, build_week: 5 }]
+    expect(isV4Company(value.company)).toBe(true)
+    expect(isV4GameState(value)).toBe(true)
+    for (const officeTier of [-1, 3, 1.5, '1']) {
+      Object.assign(value.company, { office_tier: officeTier })
+      expect(isV4Company(value.company)).toBe(false)
+    }
+    value.company.office_tier = 0
+    value.company.facilities = [{ type: 'rest_corner', level: 3, build_week: 5 }]
+    expect(isV4Company(value.company)).toBe(false)
+  })
+
   it('Company 与声望日志要求完整字段、合法周和最终余额一致', () => {
     const value = state()
     value.company.week = 3

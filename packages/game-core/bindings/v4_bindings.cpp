@@ -42,6 +42,9 @@ EMSCRIPTEN_BINDINGS(apc_v4) {
     emscripten::function("view_event", &apc::v4::view_event);
     emscripten::function("lock_offer", &apc::v4::lock_offer);
     emscripten::function("upgrade_facility_expansion", &apc::v4::upgrade_facility_expansion);
+    emscripten::function("build_facility", &apc::v4::build_facility);
+    emscripten::function("upgrade_facility", &apc::v4::upgrade_facility);
+    emscripten::function("expand_office", &apc::v4::expand_office);
     emscripten::function("hash_state", &apc::v4::hash_state);
     emscripten::function("commercial_records", &apc::v4::commercial_records);
     emscripten::function("preview_next_week", &apc::v4::preview_next_week);

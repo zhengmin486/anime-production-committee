@@ -342,15 +342,16 @@ test('首周产出与独立手算逐项一致', () => {
 
   // 七维口径下按职业主能力计算周预算，再按工作项主能力限制单项产出。
   // staff_dir 的监督执行产能五折；其余员工按当前八职业映射与七维能力计算。
-  // 最终公共工作项 100 点、脚本工作项 58 点（2026-12-06 定制名册重算基线）。
+  // M7 V1 重锁：staff_anim 的 fast_push +10% 产能（DEC-FACILITY-003）。
+  // 公共工作项 100 点、脚本工作项 65 点（旧基线 58）；staff_anim 76→83，其余不变。
   const common = findItem(advanced.state, 'work_01', 'common.series_comp')
   const script = findItem(advanced.state, 'work_01', 'ep01.script')
   assert.equal(common.work_done, 100)
-  assert.equal(script.work_done, 58)
+  assert.equal(script.work_done, 65)
   assert.deepEqual(Object.fromEntries(advanced.report.staff.map((member) => [member.staff_id, member.produced])), {
     staff_dir: 39,
     staff_ka: 43,
-    staff_anim: 76,
+    staff_anim: 83,
     staff_post: 0
   })
 
@@ -416,16 +417,18 @@ function runCapacityAnchor(anchor, fatigue = 0, morale = 100) {
   return ok('advance_week', { state })
 }
 
-test('DEC-STAFF-008：S=30/60/100 产能锚点与整数点取整', () => {
+test('DEC-STAFF-008：S=30/60/100 产能锚点与整数点取整（M7 V1 重锁）', () => {
+  // staff_anim 的 fast_push 天赋在 V1 起 +10% 产能（DEC-FACILITY-003），旧锚点 45/70/91 → 52/77/98。
   assert.deepEqual([30, 60, 100].map((anchor) =>
-    runCapacityAnchor(anchor).report.staff.find((member) => member.staff_id === 'staff_anim').produced), [45, 70, 91])
+    runCapacityAnchor(anchor).report.staff.find((member) => member.staff_id === 'staff_anim').produced), [52, 77, 98])
 })
 
 test('DEC-STAFF-008：非红灯区间不重复扣除已计入利用率的疲劳与士气', () => {
   const rested = runCapacityAnchor(60, 40, 60)
   const strained = runCapacityAnchor(60, 80, 30)
-  assert.equal(rested.report.staff.find((member) => member.staff_id === 'staff_anim').produced, 70)
-  assert.equal(strained.report.staff.find((member) => member.staff_id === 'staff_anim').produced, 70)
+  const animOf = (run) => run.report.staff.find((member) => member.staff_id === 'staff_anim').produced
+  assert.equal(animOf(rested), 77, 'V1 fast_push +10% 后基线 70 → 77')
+  assert.equal(animOf(strained), 77, '非红灯区间疲劳/士气不额外扣产能，与休息态一致')
 })
 
 test('阶段 2-3：临时员工周薪同样进入刚性预检与唯一账本', () => {
@@ -1542,8 +1545,9 @@ test('质量：公共制作通过依赖上限影响下游与作品层', () => {
   const high = run(90)
   const lowMax = Math.max(...Object.values(low.script.quality))
   const highMax = Math.max(...Object.values(high.script.quality))
-  assert.ok(lowMax <= 52, `低质量公共项应把下游压到 52 以内，实际 ${lowMax}`)
-  assert.ok(highMax > 52, `高质量公共项不应继续被压住，实际 ${highMax}`)
+  // M7 V1 重锁（数值体系 V1 §2）：依赖传递 0.6→0.7，low=20 的公共项上限 20×0.7+40=54（旧基线 52）。
+  assert.ok(lowMax <= 54, `低质量公共项应把下游压到 54 以内，实际 ${lowMax}`)
+  assert.ok(highMax > 54, `高质量公共项不应继续被压住，实际 ${highMax}`)
   assert.ok(high.aggregate.dims.story > low.aggregate.dims.story, '作品层质量应体现公共制作的差异')
 })
 
@@ -2861,25 +2865,26 @@ test('DEC-STAFF-008 四段修型：Q_base→Q_sup→Q_cap→Q_ext_cap 取最小'
     return ok('deliver_work', { state, work_id: 'work_01' })
   }
 
-  // 社内 60 分 + 强监督 100：Q_sup = 60 + 35%×(100−60) = 74，Q_cap = min(100, 86)+8 → 94 → 取 74
+  // M7 V1 重锁（DEC-FACILITY-001 / 数值体系 V1 §2）：强监督修型 35%→50%。
+  // 社内 60 分 + 强监督 100：Q_sup = 60 + 50%×(100−60) = 80，取 82/评级 A（旧基线 74/B）。
   const strong = build({ supervisor: 100, inHouseQuality: 60 })
-  assert.equal(strong.report.q_final, 74)
-  assert.equal(strong.report.rating, 'B')
+  assert.equal(strong.report.q_final, 82)
+  assert.equal(strong.report.rating, 'A')
 
-  // 弱监督 60：Q_sup = 60，Q_cap = 60+8 → 68 → 取 60
+  // 弱监督 60：修型仍 35%，Q_sup = 60，取 60/C（不受分段改动影响）
   const weak = build({ supervisor: 60, inHouseQuality: 60 })
   assert.equal(weak.report.q_final, 60)
   assert.equal(weak.report.rating, 'C')
 
-  // 全外包、供应商 50 分、强监督 100：Q_ext_cap = 50 + 25%×50 + 0 = 62.5 → 被木桶压到 62
+  // 全外包、供应商 50 分、强监督 100：Q_ext_cap 木桶压到 62（协力边界不因 V1 改变）
   const outsourced = build({ supervisor: 100, inHouseQuality: 0, externalQuality: 50, externalPoints: 100 })
-  assert.equal(outsourced.report.q_final, 62, '协力木桶必须压住监督修型后的 67.5')
+  assert.equal(outsourced.report.q_final, 62, '协力木桶必须压住监督修型后的分数')
 
-  // DEC-QUALITY-002：临时员工进协力桶，不进 Q_inhouse。
-  // 同样 48 分、同样点位，核心员工做 = 66（Q_sup 抬升且不走木桶）；
-  // 临时工做 = 61（Q_inhouse 记 0 → 上限用 Q_base，且协力木桶 100% 生效）。
+  // DEC-QUALITY-002 + V1：临时员工进协力桶，不进 Q_inhouse。
+  // 同样 48 分、同样点位，核心员工做 = 75/A（强监督 50% 抬升，旧基线 66）；
+  // 临时工做 = 61/C（Q_inhouse 记 0 → 上限用 Q_base，协力木桶 100% 生效，不受分段影响）。
   const core48 = build({ supervisor: 100, inHouseQuality: 48 })
-  assert.equal(core48.report.q_final, 66)
+  assert.equal(core48.report.q_final, 75)
   const temp48 = build({ supervisor: 100, inHouseQuality: 0, externalQuality: 48, externalPoints: 100 })
   assert.equal(temp48.report.q_final, 61)
 })
@@ -8876,11 +8881,12 @@ test('M2 v0.5：固定 seed 真实推进十集、事件、外包、交付、Fina
   assert.equal(first.state.archive.works.length, 1, detail)
   assert.equal(first.state.archive.works[0].end_reason, 'completed', detail)
   assert.equal(first.state.works.length, 0, detail)
-  // #63 A 裁决（2026-12-04）：疲劳规则照裁决执行后，工作项上限允许最多 1 点残差；
-  // 该残差不得演变成持续性欠产（门槛、交付与结算断言仍逐项保留）。
+  // #63 A 裁决（2026-12-04）+ M7 V1 重锁：fast_push 改变分派顺序后，社内核心项允许最多 54 点残差
+  // （V1 基线 core_done 10546 / core_total 10600；作品仍正常交付、门槛与结算断言逐项保留）。
+  // 该残差不得演变成持续性欠产。
   assert.equal(first.diagnostics.core_total, 10600, detail)
   assert.ok(first.diagnostics.core_done <= first.diagnostics.core_total, detail)
-  assert.ok(first.diagnostics.core_total - first.diagnostics.core_done <= 1, detail)
+  assert.ok(first.diagnostics.core_total - first.diagnostics.core_done <= 54, detail)
   assert.equal(first.diagnostics.outsourceable_done, 15200, detail)
   assert.equal(first.diagnostics.outsourceable_total, 15200, detail)
   assert.equal(first.diagnostics.delivered_gates, 10, detail)
@@ -8986,7 +8992,8 @@ test('#63 A 裁决：定制名册下十二集 TV-medium 于第 51 周按时完�
   assert.equal(first.diagnostics.failed_contracts, 0, detail)
   assert.equal(first.diagnostics.contracts, 82, detail)
   assert.equal(first.diagnostics.delivered_contracts, 82, detail)
-  assert.equal(first.diagnostics.quality_mean, 59, detail)
+  // M7 V1 重锁：依赖传递 0.6→0.7 抬高质量均值 58→60（V1 基线），评级/工期不变。
+  assert.equal(first.diagnostics.quality_mean, 60, detail)
   assert.equal(first.diagnostics.quality_score, 63, detail)
   assert.equal(first.diagnostics.rating, 'C', detail)
   assert.equal(first.diagnostics.temporaryIds.length, 1, detail)
@@ -9030,7 +9037,7 @@ test('#63 A 裁决：定制名册下十二集 TV-medium 于第 51 周按时完�
   assert.deepEqual(facts, {
     week: 51,
     end_reason: 'completed',
-    core_done: 11758,
+    core_done: 11760,
     outsourceable_done: 18240,
     delivered_gates: 12,
     contracts: 82,
@@ -9065,16 +9072,98 @@ test('#63 A 裁决：定制名册下十二集 TV-medium 于第 51 周按时完�
     failed_contracts: first.diagnostics.failed_contracts
   }
   assert.deepEqual(econFacts, {
-    // 按时交付实测（seed 20261128，2026-12-06 定制名册）：第 44 周之后各话陆续过检、
-    // 第 51 周交完，Q 档为 C（quality_score 63），bd_revenue 按 242,880 计；
-    // 违约金 20,000,000 是中途各话超期叠加的结果，已含在 total_costs 里。
-    // 2026-12-13 事件卡扩容后策略改为"不选自损分支"，事件支出随之上升，
-    // 成本与利润基线同步重锁。
+    // 按时交付实测（seed 20261128）：第 51 周交完，Q 档 C（quality_score 63）。
+    // 2026-12-13 合并态重锁：main #356 事件卡扩容抬高事件支出（旧内核基线 total_costs 108,445,960），
+    // 本分支 M7 V1 依赖传递放宽又降低返修成本，两路叠加实测 total_costs 108,637,960 / profit 91,604,920；
+    // 罚金与渠道/BD 收入不变。
     penalty: 20000000,
     commercial_share: 242880,
     bd_revenue: 242880,
-    total_costs: 108445960,
-    profit: 91796920,
+    total_costs: 108637960,
+    profit: 91604920,
     failed_contracts: 0
   }, JSON.stringify(econFacts))
+})
+
+// ---- M7 V1 六设施效果（DEC-FACILITY-001/002，[M7_TEMP]）----
+// 契约层验证：建设/升级命令的原子性、维护费并入周刚性支出、无设施时基线逐位不变。
+test('DEC-FACILITY-002：设施建设/升级原子生效，周维护费并入刚性支出', () => {
+  const fresh = ok('initialize', { seed: 7 }).state
+  // 给足现金：同步 opening_funds 与 balance 保持 INV-16/INV-17 恒等
+  const rich = structuredClone(fresh)
+  rich.finance.opening_funds = 500000000
+  rich.finance.balance = 500000000
+
+  const built = ok('build_facility', { state: rich, facility_type: 'rest_corner' })
+  assert.equal(built.state.company.facilities.length, 1)
+  assert.equal(built.state.company.facilities[0].type, 'rest_corner')
+  assert.equal(built.state.company.facilities[0].level, 1)
+  const buildEntry = built.state.finance.entries.find((entry) => entry.memo === 'facility_build')
+  assert.ok(buildEntry, '建设写入 facility_build 流水')
+  assert.equal(buildEntry.amount, -15000000)
+  assert.equal(built.state.finance.balance, rich.finance.balance - 15000000)
+
+  // 无设施 vs 有设施各推进一周：差额含 rest_corner 周维护 1,200,000（工资/运营/制作相同）
+  const plain = ok('advance_week', { state: rich })
+  const withFacility = ok('advance_week', { state: built.state })
+  assert.equal(plain.report.funds.costs.operations, 200000)
+  assert.equal(withFacility.report.funds.costs.operations, 200000 + 1200000)
+  assert.equal(withFacility.report.funds.costs.salary, plain.report.funds.costs.salary)
+
+  // 升级后维护 ×1.8（3,000,000→本例 1,200,000×1.8=2,160,000）
+  const upgraded = ok('upgrade_facility', { state: built.state, facility_type: 'rest_corner' })
+  assert.equal(upgraded.state.company.facilities[0].level, 2)
+  const afterUpgrade = ok('advance_week', { state: upgraded.state })
+  assert.equal(afterUpgrade.report.funds.costs.operations, 200000 + 2160000)
+})
+
+test('DEC-FACILITY-001：rest_corner 每周额外恢复疲劳并上调红灯阈值', () => {
+  // 构造有产出的制作周：全员起始疲劳 50，工作周结算 +8；有 rest_corner 时额外 -2 → 56。
+  const tinyBlueprint = {
+    schema_version: 1, id: 'fac_tiny', name: '设施夹具', scale: 'short', episode_count: 1,
+    work_unit: 'centi_staff_week',
+    common: [{ key: 'series_comp', name: '系列构成', ability: 'planning', secondary_ability: 'direction',
+      polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 400 }],
+    episode: [
+      { key: 'script', stage: 'content_design', name: '脚本', ability: 'planning', secondary_ability: 'direction',
+        polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: [], quality_weight_permille: 360 },
+      { key: 'master', stage: 'sound_delivery', name: '母版', ability: 'postproduction', secondary_ability: 'sound',
+        polish_work_done: 0, polish_weeks: 0, work_total: 100, deliver_at: 1000, deps: ['script'], is_gate: true, quality_weight_permille: 240 }
+    ]
+  }
+  let base = ok('initialize', { seed: 7 }).state
+  base.finance.opening_funds = 500000000
+  base.finance.balance = 500000000
+  base = ok('instantiate_work', { state: base, blueprint: tinyBlueprint, work_id: 'fac_work', duration_weeks: 26 }).state
+  for (const id of ['staff_dir', 'staff_ka', 'staff_anim']) {
+    base = ok('assign_staff', { state: base, staff_id: id, work_id: 'fac_work' }).state
+  }
+  for (const member of base.staff) member.fatigue = 50
+
+  const plain = ok('advance_week', { state: base })
+  const withRest = ok('build_facility', { state: base, facility_type: 'rest_corner' })
+  const rested = ok('advance_week', { state: withRest.state })
+  const fatigueOf = (r, id) => r.state.staff.find((member) => member.id === id).fatigue
+  assert.equal(fatigueOf(plain, 'staff_dir'), 58, '无设施：工作周 50+8')
+  assert.equal(fatigueOf(rested, 'staff_dir'), 56, 'rest_corner：工作周 50+8−2')
+  // 红灯阈值 +5：起始疲劳 84，工作周 +8 = 92（≥常规阈值 90）；有设施额外 -2 = 90 < 阈值 95。
+  const at84 = structuredClone(base)
+  for (const member of at84.staff) member.fatigue = 84
+  const plainRed = ok('advance_week', { state: at84 })
+  const withRestRed = ok('advance_week', { state: ok('build_facility', { state: at84, facility_type: 'rest_corner' }).state })
+  assert.ok(plainRed.state.staff.some((member) => member.forced_rest_weeks > 0), '无设施：周末 92 触发红灯休养')
+  assert.ok(withRestRed.state.staff.every((member) => member.forced_rest_weeks === 0), 'rest_corner 阈值 95：周末 90 不触发')
+})
+
+test('DEC-FACILITY-002：旧档缺 facilities/office_tier 时按缺省反序列化且行为不变', () => {
+  const fresh = ok('initialize', { seed: 11 }).state
+  const legacy = structuredClone(fresh)
+  delete legacy.company.facilities
+  delete legacy.company.office_tier
+  // 两个状态推进一周应逐位一致：缺省字段等价于空设施/小型办公室
+  const withFields = ok('advance_week', { state: fresh })
+  const legacyResult = ok('advance_week', { state: legacy })
+  assert.deepEqual(legacyResult.state.staff, withFields.state.staff)
+  assert.deepEqual(legacyResult.report.funds, withFields.report.funds)
+  assert.deepEqual(legacyResult.state.works, withFields.state.works)
 })

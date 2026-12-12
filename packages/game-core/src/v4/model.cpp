@@ -230,6 +230,10 @@ void to_json(Json& j, const Company& value) {
     for (const auto& entry : value.reputation_log) {
         log.push_back({{"week", entry.week}, {"reason", entry.reason}, {"delta", entry.delta}, {"after", entry.after}});
     }
+    Json facilities = Json::array();
+    for (const auto& f : value.facilities) {
+        facilities.push_back({{"type", f.type}, {"level", f.level}, {"build_week", f.build_week}});
+    }
     j = Json{{"id", value.id},
              {"name", value.name},
              {"founded_week", value.founded_week},
@@ -238,7 +242,9 @@ void to_json(Json& j, const Company& value) {
              {"end_reason", value.end_reason ? Json(*value.end_reason) : Json(nullptr)},
              {"reputation", value.reputation},
              {"reputation_log", log},
-             {"facility_expansion_level", value.facility_expansion_level}};
+             {"facility_expansion_level", value.facility_expansion_level},
+             {"office_tier", value.office_tier},
+             {"facilities", facilities}};
 }
 
 void from_json(const Json& j, Company& value) {
@@ -250,7 +256,7 @@ void from_json(const Json& j, Company& value) {
         const std::string& key = field.key();
         if (key != "id" && key != "name" && key != "founded_week" && key != "week" && key != "status"
             && key != "end_reason" && key != "reputation" && key != "reputation_log"
-            && key != "facility_expansion_level") {
+            && key != "facility_expansion_level" && key != "office_tier" && key != "facilities") {
             throw Json::type_error::create(302, "company 含未知字段: " + key, nullptr);
         }
     }
@@ -324,6 +330,20 @@ void from_json(const Json& j, Company& value) {
         value.facility_expansion_level = level.get<int>();
     } else {
         value.facility_expansion_level = 0;
+    }
+    // M7 V1（DEC-FACILITY-002）：缺字段按缺省值，旧存档兼容（Level B）。
+    value.office_tier = j.value("office_tier", 0);
+    if (j.contains("facilities")) {
+        const auto& arr = j.at("facilities");
+        if (!arr.is_array()) throw Json::type_error::create(302, "company.facilities 必须是数组", nullptr);
+        for (const auto& item : arr) {
+            if (!item.is_object()) throw Json::type_error::create(302, "company.facilities[] 必须是对象", nullptr);
+            Facility f;
+            f.type = item.value("type", std::string{});
+            f.level = item.value("level", 1);
+            f.build_week = item.value("build_week", 0);
+            value.facilities.push_back(f);
+        }
     }
 }
 

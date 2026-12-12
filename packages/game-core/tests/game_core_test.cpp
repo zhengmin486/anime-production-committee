@@ -4979,3 +4979,108 @@ TEST(V4ContentCandidates, ValidationRejectsTamperedSource) {
     EXPECT_NE(missing.at("error").at("message").get<std::string>().find("不在人物卡目录内"),
               std::string::npos);
 }
+
+// ---- M7 V1 数值体系（DEC-FACILITY-001/003，[M7_TEMP]）----
+// 分段传导：高段专精（主能力>=70）用 900/100 减少摊薄，低段维持 850/150。
+TEST(M7NumericalV1, SegmentedSpecialtyWeight) {
+    apc::v4::Staff low, high;
+    low.abilities.fill(50); low.abilities[0] = 65;   // 主 65，其余 50（低段）
+    high.abilities.fill(50); high.abilities[0] = 80; // 主 80，其余 50（高段）
+    const auto& primary = apc::v4::kAbilities[0];
+    // 低段 65：850*6500 + 150*5000 = 6,275,000 /1000 = 6275 centi
+    EXPECT_EQ(apc::v4::kernel::effective_ability_centi(low, primary), 6275);
+    // 高段 80：900*8000 + 100*5000 = 7,700,000 /1000 = 7700 centi
+    EXPECT_EQ(apc::v4::kernel::effective_ability_centi(high, primary), 7700);
+}
+
+// 慢工天赋 slow_polish 单项拔高封顶 +2 分（+2000 milli）。
+TEST(M7NumericalV1, SlowPolishRaisesUpliftCap) {
+    apc::v4::WorkItem plain = polish_fixture_item();
+    apc::v4::WorkItem slow = polish_fixture_item();
+    const auto normal = polish_fixture_staff("normal", 30);
+    auto talented = normal;
+    talented.talent_type = "slow_polish";
+    for (int i = 0; i < 40; ++i) {
+        apc::v4::kernel::apply_polish(plain, normal, 70, 1000);
+        apc::v4::kernel::apply_polish(slow, talented, 70, 1000);
+    }
+    EXPECT_EQ(plain.polish_quality_milli, apc::v4::kernel::kPolishUpliftCapMilli);
+    EXPECT_EQ(slow.polish_quality_milli, apc::v4::kernel::kPolishUpliftCapMilli + 2000);
+}
+
+// 顺协作天赋 team_smooth：磨合减免 +50‰，仍受统一 200‰ 上限约束。
+TEST(M7NumericalV1, TeamSmoothSynergyCapped) {
+    EXPECT_EQ(apc::v4::kernel::synergy_with_team_smooth(1, false), 50);
+    EXPECT_EQ(apc::v4::kernel::synergy_with_team_smooth(1, true), 100);
+    EXPECT_EQ(apc::v4::kernel::synergy_with_team_smooth(3, false), 150);
+    EXPECT_EQ(apc::v4::kernel::synergy_with_team_smooth(3, true), 200); // 触顶
+    EXPECT_EQ(apc::v4::kernel::synergy_with_team_smooth(5, true), 200); // 不越上限
+}
+
+// ---- M7 六设施效果注入（DEC-FACILITY-001/002，[M7_TEMP]）----
+// 缺省（无设施）时派生效果全 0，保证旧存档/无设施路线逐位不变。
+TEST(M7FacilityEffects, NoFacilityIsNeutral) {
+    const Json init = v4_call(apc::v4::initialize, Json{{"seed", 7}});
+    const auto state = init.at("state").get<apc::v4::GameState>();
+    const auto fx = apc::v4::facility_effects_of(state);
+    EXPECT_EQ(fx.fatigue_recovery_delta, 0);
+    EXPECT_EQ(fx.red_light_threshold_delta, 0);
+    EXPECT_EQ(fx.drawing_capacity_permille, 0);
+    EXPECT_EQ(fx.script_sample_floor_delta, 0);
+    EXPECT_EQ(fx.photography_capacity_permille, 0);
+    EXPECT_EQ(fx.sound_polish_permille, 0);
+    EXPECT_EQ(apc::v4::facility_maintenance_of(state), 0);
+}
+
+// 单项设施按作用对象给定向效果，不交叉、不成全员通用乘数。
+TEST(M7FacilityEffects, EachFacilityTargetsItsOwnEffect) {
+    Json init = v4_call(apc::v4::initialize, Json{{"seed", 7}});
+    Json state_json = init.at("state");
+    state_json["finance"]["opening_funds"] = 500000000;
+    state_json["finance"]["balance"] = 500000000;
+
+    const auto built_rest = v4_call(apc::v4::build_facility,
+        Json{{"state", state_json}, {"facility_type", "rest_corner"}});
+    ASSERT_FALSE(built_rest.contains("error"));
+    const auto fx_rest = apc::v4::facility_effects_of(built_rest.at("state").get<apc::v4::GameState>());
+    EXPECT_EQ(fx_rest.fatigue_recovery_delta, 2);
+    EXPECT_EQ(fx_rest.red_light_threshold_delta, 5);
+    EXPECT_EQ(fx_rest.drawing_capacity_permille, 0);
+    EXPECT_EQ(apc::v4::facility_maintenance_of(built_rest.at("state").get<apc::v4::GameState>()), 1200000);
+
+    const auto built_lib = v4_call(apc::v4::build_facility,
+        Json{{"state", state_json}, {"facility_type", "reference_library"}});
+    ASSERT_FALSE(built_lib.contains("error"));
+    const auto fx_lib = apc::v4::facility_effects_of(built_lib.at("state").get<apc::v4::GameState>());
+    EXPECT_EQ(fx_lib.script_sample_floor_delta, 3);
+    EXPECT_EQ(fx_lib.drawing_capacity_permille, 0);
+    EXPECT_EQ(fx_lib.photography_capacity_permille, 0);
+}
+
+// Lv.2 效果与维护按升级倍率 1.8× 提高。
+TEST(M7FacilityEffects, UpgradeScalesEffectAndMaintenance) {
+    Json init = v4_call(apc::v4::initialize, Json{{"seed", 7}});
+    Json state_json = init.at("state");
+    state_json["finance"]["opening_funds"] = 500000000;
+    state_json["finance"]["balance"] = 500000000;
+    const auto built = v4_call(apc::v4::build_facility,
+        Json{{"state", state_json}, {"facility_type", "rest_corner"}});
+    ASSERT_FALSE(built.contains("error"));
+    const auto upgraded = v4_call(apc::v4::upgrade_facility,
+        Json{{"state", built.at("state")}, {"facility_type", "rest_corner"}});
+    ASSERT_FALSE(upgraded.contains("error"));
+    const auto fx = apc::v4::facility_effects_of(upgraded.at("state").get<apc::v4::GameState>());
+    EXPECT_EQ(fx.fatigue_recovery_delta, 3);   // 2 * 1.8 = 3.6 截断
+    EXPECT_EQ(fx.red_light_threshold_delta, 9); // 5 * 1.8 = 9
+    EXPECT_EQ(apc::v4::facility_maintenance_of(upgraded.at("state").get<apc::v4::GameState>()), 2160000);
+}
+
+// 内核层：作画工作室只抬高作画/动画工作项的社内产能上限，其他工种不变。
+TEST(M7FacilityEffects, StudioCapacityOnlyForDrawing) {
+    apc::v4::kernel::FacilityEffects fx;
+    fx.drawing_capacity_permille = 100;
+    EXPECT_EQ(apc::v4::kernel::facility_capacity_permille("original_art", fx), 100);
+    EXPECT_EQ(apc::v4::kernel::facility_capacity_permille("animation", fx), 100);
+    EXPECT_EQ(apc::v4::kernel::facility_capacity_permille("planning", fx), 0);
+    EXPECT_EQ(apc::v4::kernel::facility_capacity_permille("sound", fx), 0);
+}

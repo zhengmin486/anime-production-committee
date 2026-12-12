@@ -649,6 +649,26 @@ superseded_by: []
 
 **决定前应查阅：** [DECISION_LOG.md](../decisions/DECISION_LOG.md)、[DOMAIN_ARCHITECTURE](DOMAIN_ARCHITECTURE.md)、[DESIGN_BACKLOG](../status/DESIGN_BACKLOG_2026-11-25.md)、[#62 设施](https://github.com/zhengmin486/anime-production-committee/issues/62)。
 
+### 13.1 M7 V1 设施效果首版值（2026-12-13，全部 `[M7_TEMP]`，未冻结）
+
+按 DEC-FACILITY-001/002 走 A 接入，六设施各有确定作用对象，统一走有效能力/效率入口，不做全员通用乘数。
+成本与周维护见 `runtime.cpp:kFacilityBuildCost/kFacilityWeeklyMaintenance`；Lv.2 效果与维护按 `kFacilityEffectUpgradePermille=1800`（1.8×）放大，整数截断。
+
+| 设施 | 建设费 / 周维护 | V1 定向效果（Lv.1，全部 `[M7_TEMP]`） | Runtime 消费者 |
+|---|---|---|---|
+| `rest_corner` 休息与保健角 | 15M / 1.2M | 常规周疲劳额外恢复 −2、红灯阈值 90→95 | `runtime.cpp:compute_facility_effects` → 阶段 5 疲劳结算 / `forced_rest_weeks_for_fatigue` |
+| `animation_studio` 作画工作室 | 30M / 2.0M | 作画/动画工序社内产能上限 +100‰，须核心编制 ≥8 人才生效 | `kernel.cpp:facility_capacity_permille` → `allocate` 的 `weekly_cap` |
+| `reference_library` 创作资料库 | 25M / 1.8M | 脚本/企划（planning）工序样本下限 +3 分 | `kernel.cpp:quality_sample` 的 `sample_floor_delta` → `apply_production` |
+| `inhouse_photography` 社内摄影合成室 | 35M / 2.5M | 摄影/剪辑工序社内产能上限 +100‰ | 同 `animation_studio` 入口，按 `photography` 工种 |
+| `planning_room` 企划与委员会会议室 | 40M / 2.8M | 本周到期企划确定性续期 +1 周、原创筹备预算 −200‰ | `runtime.cpp:weekly_market_step` / `create_custom_draft` |
+| `screening_room` 社内试片音控室 | 50M / 3.0M | 声音工序打磨修复系数 80‰→120‰ | `kernel.cpp:apply_polish` 的 `recovery_permille` |
+
+- 维护费并入 `compute_rigid_weekly_costs` 的 `operations`，与工资/制作费一起受 DEC-FIN-003 周原子预检。
+- `facilities`/`office_tier` 为可选字段（缺省 `[]`/0），`schema_version` 保持 2；效果只读这两个字段，不改字段形状。
+- 预览 `preview_next_week` 与周结算共用 `compute_facility_effects`，玩家看到的分派/打磨预测与实际一致。
+- 数值来源：[数值体系 V1 方案](../plans/NUMERICAL_SYSTEM_V1_2026-12-12.md) §4；状态盘点：[议题 #357](../evidence/ISSUE357_NUMERICAL_STATUS_2026-12-13.md)。
+- **未标定**：升级开放条件、建设周期的实际等待、同类叠加边际递减、投资回收周期均仍未标定，交精细调整议题；本节值不得写成冻结规则。
+
 ---
 
 ## 14. 供应商、外包和整集协力
