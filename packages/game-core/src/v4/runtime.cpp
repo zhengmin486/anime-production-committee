@@ -10,6 +10,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #if defined(_MSC_VER)
@@ -1480,8 +1481,127 @@ struct MarketProjectCard {
 };
 
 std::uint32_t purpose_market_project_card() { return kernel::hash_text("market_project_card"); }
+std::uint32_t purpose_generic_content() { return kernel::hash_text("generic_content"); }
 
-// 改编企划卡来自正式 market_cards 目录；经济和蓝图仍由 DEC-PROD-006 市场矩阵决定。
+// 通用企划卡规则由构建期从 content/generic/project_cards.json 嵌入；
+// 每次实例化均使用 misc/generic_content 独立坐标，不占用市场、生产或经济随机坐标。
+const std::vector<Json>& generic_project_card_rules() {
+    static const std::vector<Json> rules = [] {
+        const Json bundle = Json::parse(apc::v4::projectcard::embedded_project_cards());
+        if (!bundle.is_object() || !bundle.contains("generic_cards") ||
+            !bundle.at("generic_cards").is_array() || bundle.at("generic_cards").empty()) {
+            throw std::runtime_error("通用企划卡规则目录缺失或为空");
+        }
+        std::vector<Json> parsed = bundle.at("generic_cards").get<std::vector<Json>>();
+        std::sort(parsed.begin(), parsed.end(), [](const Json& a, const Json& b) {
+            return a.value("card_id", std::string{}) < b.value("card_id", std::string{});
+        });
+        return parsed;
+    }();
+    return rules;
+}
+
+Json instantiate_generic_project_card(const Json& card, std::uint32_t seed, int week, int index) {
+    if (!card.is_object() || card.value("schema_version", 0) != 1 ||
+        !card.contains("card_id") || !card.at("card_id").is_string() ||
+        !card.contains("revision") || !card.at("revision").is_number_integer() ||
+        !card.contains("kind") || !card.at("kind").is_string() || index < 0) {
+        throw std::runtime_error("通用企划卡结构或实例坐标无效");
+    }
+    const std::string card_id = card.at("card_id").get<std::string>();
+    const int revision = card.at("revision").get<int>();
+    Json instance = Json::object();
+    const Json fixed = card.value("fixed", Json::object());
+    const Json candidates = card.value("candidates", Json::object());
+    const Json ranges = card.value("ranges", Json::object());
+    const Json depends = card.value("depends", Json::array());
+    const std::vector<std::string> fields = {
+        "source_type", "blueprint_id", "scale", "tier", "episode_count", "genre",
+        "target_quality", "name_head", "name_tail", "logline_head", "logline_tail"
+    };
+    for (std::size_t slot = 0; slot < fields.size(); ++slot) {
+        const std::string& field = fields[slot];
+        if (fixed.contains(field)) {
+            instance[field] = fixed.at(field);
+            continue;
+        }
+        const std::uint32_t roll = kernel::draw(seed, week, kernel::Stream::misc, purpose_generic_content(),
+            static_cast<std::uint32_t>(index * 64 + static_cast<int>(slot)));
+        if (candidates.contains(field)) {
+            Json pool = candidates.at(field);
+            if (!pool.is_array() || pool.empty()) throw std::runtime_error("通用企划卡候选池为空: " + field);
+            for (const auto& rule : depends) {
+                if (!rule.is_object() || rule.value("target_field", std::string{}) != field) continue;
+                const std::string when_field = rule.value("when_field", std::string{});
+                if (!instance.contains(when_field)) continue;
+                bool when_matches = false;
+                for (const auto& value : rule.value("when_in", Json::array())) {
+                    if (value == instance.at(when_field)) { when_matches = true; break; }
+                }
+                if (!when_matches) continue;
+                Json narrowed = Json::array();
+                for (const auto& value : pool) {
+                    for (const auto& allowed : rule.value("allow", Json::array())) {
+                        if (value == allowed) { narrowed.push_back(value); break; }
+                    }
+                }
+                pool = std::move(narrowed);
+            }
+            if (pool.empty()) throw std::runtime_error("通用企划卡条件依赖收窄后候选池为空: " + field);
+            instance[field] = pool[static_cast<std::size_t>(roll % static_cast<std::uint32_t>(pool.size()))];
+        } else if (ranges.contains(field)) {
+            const Json range = ranges.at(field);
+            if (!range.is_array() || range.size() != 2 || !range[0].is_number_integer() ||
+                !range[1].is_number_integer() || range[1].get<int>() < range[0].get<int>()) {
+                throw std::runtime_error("通用企划卡数值范围非法: " + field);
+            }
+            const int minimum = range[0].get<int>();
+            const int maximum = range[1].get<int>();
+            instance[field] = minimum + static_cast<int>(roll % static_cast<std::uint32_t>(maximum - minimum + 1));
+        }
+    }
+    if (!instance.contains("blueprint_id") || !card.contains("blueprint_specs") ||
+        !card.at("blueprint_specs").is_object() ||
+        !card.at("blueprint_specs").contains(instance.at("blueprint_id").get<std::string>())) {
+        throw std::runtime_error("通用企划卡无法推导已注册蓝图规格");
+    }
+    const Json& spec = card.at("blueprint_specs").at(instance.at("blueprint_id").get<std::string>());
+    instance["scale"] = spec.at("scale");
+    instance["tier"] = spec.at("tier");
+    instance["episode_count"] = spec.at("episode_count");
+    const Json derive = card.value("derive", Json::object());
+    const auto join_fields = [&instance, &derive](const char* key) {
+        if (!derive.contains(key) || !derive.at(key).is_array()) throw std::runtime_error(std::string("通用企划卡缺少 derive.") + key);
+        std::string result;
+        for (const auto& field_value : derive.at(key)) {
+            if (!field_value.is_string()) throw std::runtime_error("通用企划卡推导字段名无效");
+            const std::string field = field_value.get<std::string>();
+            if (!instance.contains(field) || !instance.at(field).is_string()) throw std::runtime_error("通用企划卡推导字段缺失: " + field);
+            result += instance.at(field).get<std::string>();
+        }
+        return result;
+    };
+    instance["name"] = join_fields("name");
+    instance["logline"] = join_fields("logline");
+    instance["id"] = card_id + "_r" + std::to_string(revision) + "_w" + std::to_string(week) +
+                     "_i" + std::to_string(index) + "_s" + std::to_string(seed);
+    instance["generic_card_id"] = card_id;
+    instance["generic_revision"] = revision;
+    instance["generic_seed"] = seed;
+    instance["generic_week"] = week;
+    instance["generic_index"] = index;
+    for (const char* field : {"name", "source_type", "blueprint_id", "scale", "tier", "genre", "logline"}) {
+        if (!instance.contains(field) || !instance.at(field).is_string() || instance.at(field).get<std::string>().empty()) {
+            throw std::runtime_error(std::string("通用企划实例缺少必需字段: ") + field);
+        }
+    }
+    if (!instance.at("episode_count").is_number_integer() || instance.at("episode_count").get<int>() < 1) {
+        throw std::runtime_error("通用企划实例 episode_count 非法");
+    }
+    return instance;
+}
+
+// 改编企划卡来自固定 market_cards 与通用随机卡；经济和蓝图仍由 DEC-PROD-006 市场矩阵决定。
 const std::vector<MarketProjectCard>& market_project_card_catalog() {
     static const std::vector<MarketProjectCard> catalog = [] {
         const Json bundle = Json::parse(apc::v4::projectcard::embedded_project_cards());
@@ -1517,11 +1637,35 @@ const MarketProjectCard& market_project_card_by_id(const std::string& id) {
     return *it;
 }
 
-const MarketProjectCard& market_project_card_for(std::uint32_t seed, int week, int index,
-                                                   const std::string& scale, const std::string& tier) {
+MarketProjectCard market_project_card_for(std::uint32_t seed, int week, int index,
+                                            const std::string& scale, const std::string& tier) {
     std::vector<const MarketProjectCard*> eligible;
     for (const auto& card : market_project_card_catalog()) {
         if (card.scale == scale && card.tier == tier) eligible.push_back(&card);
+    }
+    std::vector<MarketProjectCard> generated;
+    for (const auto& rule : generic_project_card_rules()) {
+        if (rule.value("kind", std::string{}) != "market") continue;
+        const Json instance = instantiate_generic_project_card(rule, seed, week, index);
+        if (instance.at("scale").get<std::string>() != scale || instance.at("tier").get<std::string>() != tier) continue;
+        const ScaleSpec* spec = find_scale_spec(scale, tier);
+        if (spec == nullptr || std::string(spec->blueprint_id) != instance.at("blueprint_id").get<std::string>() ||
+            spec->episodes != instance.at("episode_count").get<int>()) {
+            throw std::runtime_error("通用市场企划卡蓝图规格与正式矩阵不一致");
+        }
+        const std::string source = instance.at("source_type").get<std::string>();
+        if (source != "manga" && source != "light_novel" && source != "game") {
+            throw std::runtime_error("通用市场企划卡来源必须为 manga/light_novel/game");
+        }
+        generated.push_back(MarketProjectCard{instance.at("id").get<std::string>(), instance.at("name").get<std::string>(),
+            source, scale, tier, instance.at("genre").get<std::string>(), instance.at("logline").get<std::string>(),
+            instance.at("blueprint_id").get<std::string>()});
+    }
+    if (!generated.empty() && kernel::draw(seed, week, kernel::Stream::misc, purpose_generic_content(),
+        static_cast<std::uint32_t>(index * 64 + 63)) % 2 == 0) {
+        const std::uint32_t pick = kernel::draw(seed, week, kernel::Stream::misc, purpose_generic_content(),
+            static_cast<std::uint32_t>(index * 64 + 62));
+        return generated[static_cast<std::size_t>(pick % static_cast<std::uint32_t>(generated.size()))];
     }
     if (eligible.empty()) throw std::runtime_error("正式市场企划卡缺少矩阵格内容: " + scale + "_" + tier);
     const std::uint32_t pick = kernel::draw(seed, week, kernel::Stream::market,
@@ -1622,7 +1766,7 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
         if (picked) break;
     }
 
-    const MarketProjectCard& content_card = market_project_card_for(seed, week, index, picked_spec->scale, picked_spec->size);
+    const MarketProjectCard content_card = market_project_card_for(seed, week, index, picked_spec->scale, picked_spec->size);
     const std::string& genre = content_card.genre;
     const BlueprintWork metrics = blueprint_work_metrics(picked_spec->blueprint_id);
     const std::int64_t total_work = metrics.total * picked_scale / 1000;
@@ -1908,9 +2052,27 @@ void refresh_staff_proposal(GameState& state, int week) {
         if (week < expires) return;
         state.market["staff_proposal"] = nullptr;
     }
+    std::vector<ProjectCard> generated_cards;
+    for (const auto& rule : generic_project_card_rules()) {
+        if (rule.value("kind", std::string{}) != "original") continue;
+        const Json instance = instantiate_generic_project_card(rule, state.seed, week, 0);
+        const ScaleSpec* spec = find_scale_spec(instance.at("scale").get<std::string>(), instance.at("tier").get<std::string>());
+        if (spec == nullptr || std::string(spec->blueprint_id) != instance.at("blueprint_id").get<std::string>() ||
+            spec->episodes != instance.at("episode_count").get<int>()) {
+            throw std::runtime_error("通用原创提案卡蓝图规格与正式矩阵不一致");
+        }
+        generated_cards.push_back(ProjectCard{instance.at("id").get<std::string>(), instance.at("name").get<std::string>(),
+            instance.at("scale").get<std::string>(), instance.at("tier").get<std::string>(),
+            instance.at("blueprint_id").get<std::string>(), instance.at("genre").get<std::string>(),
+            instance.at("logline").get<std::string>()});
+    }
     std::vector<const ProjectCard*> eligible;
     const bool draft_busy = state.market.contains("custom_offer") && state.market.at("custom_offer").is_object();
     for (const auto& card : project_card_catalog()) {
+        if (draft_busy && state.market.at("custom_offer").value("name", std::string{}) == card.name) continue;
+        eligible.push_back(&card);
+    }
+    for (const auto& card : generated_cards) {
         if (draft_busy && state.market.at("custom_offer").value("name", std::string{}) == card.name) continue;
         eligible.push_back(&card);
     }

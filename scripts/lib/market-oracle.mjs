@@ -12,11 +12,12 @@
 // 危机机制已废除：守卫不含危机分支，CRISIS_COMMITMENT_BLOCKED 为废弃占位码。
 //
 // 坐标随机统一使用 scripts/lib/coordinate-random.mjs，与 kernel.cpp 同一算法。
-// 坐标：stream=market(4)，purpose=hash('offer_gen') / hash('heat') / hash('market_project_card')。
-// Offer 数值仍用 offer_gen 的 index*16+k（k0 保留历史题材坐标；k12/k13 独立抽电影格与档位）；内容卡身份另用 market_project_card 的 index 坐标。
+// 坐标：Offer 数值使用 market/offer_gen 的 index*16+k；固定内容卡使用 market/market_project_card；通用卡实例与选用门控使用 misc/generic_content 的 index*64+slot。
+// 通用卡身份生成不占用既有市场、经济或生产随机坐标；开局四个固定市场槽保持原样。
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { Stream, hashText, draw, drawBelow } from './coordinate-random.mjs'
+import { GENERIC_PURPOSE, GENERIC_STREAM, instantiate, validateInstance } from './generic-content.mjs'
 import { loadMarketProjectCards } from './project-content.mjs'
 
 export const PURPOSE = Object.freeze({
@@ -39,6 +40,9 @@ if (MARKET_PROJECT_LOAD.issues.length > 0) {
   throw new Error(`正式市场企划卡目录无效: ${MARKET_PROJECT_LOAD.issues.join('; ')}`)
 }
 export const MARKET_PROJECT_CARDS = Object.freeze(MARKET_PROJECT_LOAD.cards)
+const GENERIC_PROJECT_CARDS = JSON.parse(readFileSync('content/generic/project_cards.json', 'utf8')).cards ?? []
+const GENERIC_MARKET_CARDS = Object.freeze(GENERIC_PROJECT_CARDS.filter((card) => card.kind === 'market')
+  .slice().sort((a, b) => a.card_id.localeCompare(b.card_id)))
 
 export function marketProjectCardById(id) {
   const card = MARKET_PROJECT_CARDS.find((entry) => entry.id === id)
@@ -47,6 +51,19 @@ export function marketProjectCardById(id) {
 }
 
 export function marketProjectCardFor(seed, week, index, scale, tier) {
+  const generated = GENERIC_MARKET_CARDS.map((card) => {
+    const instance = instantiate(seed, week, index, card)
+    const issues = validateInstance(instance)
+    if (issues.length > 0) throw new Error(`通用市场企划实例非法：${issues.join('；')}`)
+    return instance
+  }).filter((instance) => instance.scale === scale && instance.tier === tier)
+  // 通用卡只扩展内容身份池，不改变 Offer 数量、矩阵规格或既有市场数值坐标。
+  // 独立 misc/generic_content 坐标决定是否采用通用实例；固定卡仍保留原 market_project_card 抽取路径。
+  if (generated.length > 0 &&
+      draw(seed, week, GENERIC_STREAM, GENERIC_PURPOSE, index * 64 + 63) % 2 === 0) {
+    const pick = draw(seed, week, GENERIC_STREAM, GENERIC_PURPOSE, index * 64 + 62)
+    return generated[pick % generated.length]
+  }
   const eligible = MARKET_PROJECT_CARDS.filter((card) => card.scale === scale && card.tier === tier)
   if (eligible.length === 0) throw new Error(`正式市场企划卡缺少矩阵格内容: ${scale}_${tier}`)
   const pick = draw(seed, week, Stream.market, PURPOSE.market_project_card, index)
