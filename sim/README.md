@@ -9,7 +9,7 @@
 
 ```bash
 npm run sim:build        # 编译优化产物到 build/v4-opt（-O2，比默认产物快约 7 倍，结果逐位一致）
-npm run sim:doctor       # 自检：指纹、26 周冒烟、吞吐、命令耗时
+npm run sim:doctor       # 26 周端到端冒烟 + 不变量/终局/吞吐门禁
 
 node sim/src/cli.mjs run --policy generalist/expert --seed 20261207 --weeks 120
 node sim/src/cli.mjs exp plan --spec sim/experiments/e01-opening.json
@@ -26,7 +26,7 @@ node sim/src/cli.mjs replay   --dir experiments/e01/runs/<run_id>
 | --- | --- | --- |
 | 引擎适配 | `src/core.mjs` | 加载 WASM、命令调用、耗时/字节计量、构建指纹 |
 | 驱动 | `src/driver.mjs` | 周时序、动作门（命令白名单）、事件生命周期、终局清场、不变量 |
-| 策略 | `src/policies.mjs` | 6 原型 × 3 水平 + 3 基线 |
+| 策略 | `src/policies.mjs` | 10 原型 × 3 水平 + 3 基线 |
 | 记录 | `src/run.mjs` | 单局执行、NDJSON 落盘、manifest/result |
 | 指标 | `src/metrics.mjs` | 口径唯一来源 |
 | 实验 | `src/experiment.mjs` + `src/exp-worker.mjs` | spec/矩阵/调度/缓存/续跑 |
@@ -34,8 +34,8 @@ node sim/src/cli.mjs replay   --dir experiments/e01/runs/<run_id>
 
 层间约束（写代码时请守住）：
 
-- 策略**不调用引擎**，只返回 `{cmd, args, reason}`；由 `ActionGate` 执行并记账。命令白名单因此是结构性保证。
-- 指标**只读周事实与终局状态**，不在分析层重算规则。
+- **目标约束**：策略只读取玩家可见 Observation，只返回 `{cmd, args, reason}`，由 `ActionGate` 执行。**当前实现尚未满足此约束**：Driver 仍把原始 `state` 与 `engine` 传入策略，信息隔离不是结构性保证；详见架构文档 §20.1。
+- **目标约束**：指标只读周事实与终局状态，不在分析层重算规则；当前指标实现仍需审查口径和来源唯一性。
 - 分析**只读数据集**。
 
 ## 一周怎么过
@@ -50,11 +50,11 @@ node sim/src/cli.mjs replay   --dir experiments/e01/runs/<run_id>
 
 ## 策略模型
 
-**原型（偏好）× 水平（执行力）**，同一套子策略不同参数，共 18 个 agent：
+**原型（偏好）× 水平（执行力）**，同一套初版策略逻辑按偏好原型与执行水平组合，共 30 种策略配置：
 
-- 原型：`quality_first` / `volume_first` / `cash_guard` / `outsource_heavy` / `committee_heavy` / `generalist`
+- 原型：`quality_first` / `volume_first` / `cash_guard` / `outsource_heavy` / `committee_heavy` / `generalist` / `tv_specialist` / `ova_specialist` / `short_specialist` / `staff_investor`
 - 水平：`novice`（只看预算、不补监督、不用预览）/ `competent`（算可行性、会补监督）/ `expert`（管疲劳、补临时工、按期望损失选事件分支）
-- 基线：`baseline/idle`（只付固定成本）、`baseline/random_legal`（合法动作上随机）、`baseline/legacy`（旧 M7 剧本的等价预设）
+- 基线：`baseline/idle`、`baseline/random_legal`、`baseline/legacy`。它们是当前实现的三种参照策略，不代表架构设计要求的基线集合已经完整（`oracle_lite` 尚未实现）。
 
 三条已经踩过的坑，改策略时别再踩：
 
@@ -72,7 +72,7 @@ runs/<run_id>/
   result.json        指标 + 终局
 ```
 
-`<run_id>` 由 `(build_id, scenario, policy, seed, weeks)` 决定：同身份重跑必然逐位一致，`sim replay` 会逐周比对哈希链。
+`<run_id>` 当前由 `(build_id, scenario, policy, seed, weeks)` 计算；当前指纹尚未包含完整 SEP/策略代码版本，且 `policy_seed` 未纳入身份。**在这些缺口修复前，不应将 run_id 视为完整实验身份或据此保证跨版本结果可复现。** `sim replay` 会逐周比对哈希链。
 
 ## 指标（首批）
 
@@ -109,14 +109,21 @@ runs/<run_id>/
 ## 已知限制
 
 - 策略是 v1 基线，目标是"能区分、可解释"，不是最优解。
-- 策略没有使用 `preview_next_week`（每次都是一次全量状态往返，约 20–40ms）；预留了 `needsPreview` 开关。
+- 策略当前没有实际使用 `preview_next_week`；`needsPreview` 配置与预览能力尚未形成有效决策链。
 - 没有参数注入：所有数值是编译期常量。要比较参数只能做变体构建（见架构文档 §17 D2）。
 - 会话句柄（状态留引擎内存）尚未实现，所以单命令成本仍是 O(存档大小)；520 周单局 50–140s（取决于作品数与状态体积：20 部作品约 50s，43 部约 140s）。
 - 不校验 M0 存档信封；`sim replay` 是"同命令序列重放"，不是"读档重放"。
+- 实验断点续跑的运行目录标识与实际 run_id、已完成结果回载仍有缺陷；不要依赖当前续跑实现作为正式实验恢复保障。
+- 周事实与实体命运记录尚不完整，现有日志不足以覆盖每个实体从创建到终局的完整生命周期。
 
 ## 测试
 
 ```bash
-npm run sim:test     # 14 个单测：口径、矩阵、统计、记录
-npm run sim:doctor   # 端到端冒烟 + 吞吐
+npm run sim:test     # SEP 单元测试 + 真实 WASM 流程复刻验收
+npm run sim:doctor   # 26 周端到端冒烟；失败、不变量问题、终局清理或吞吐超预算均返回非零
 ```
+
+
+## CI 门禁
+
+`.github/workflows/sep-validation.yml` 在 SEP、V4 Runtime、内容资产、构建脚本或依赖变化时运行：先构建优化版 V4 WASM，再执行 `npm run sim:test` 和 `npm run sim:doctor`。该门禁不启动 520 周多策略正式实验；它只验证当前测试集、端到端基础流程和 520 周吞吐预算。CI 通过不等于 SEP 已完成完整架构验收。

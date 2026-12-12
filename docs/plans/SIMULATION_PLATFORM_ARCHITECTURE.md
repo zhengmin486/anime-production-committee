@@ -1,9 +1,9 @@
 ---
 title: "数值平衡模拟平台（SEP）架构设计"
 kind: plan
-status: proposed
+status: mixed
 owner: project
-updated: 2026-12-09
+updated: 2026-12-10
 canonical_for: null
 supersedes: []
 superseded_by: []
@@ -11,7 +11,7 @@ superseded_by: []
 
 # 数值平衡模拟平台（SEP）架构设计
 
-> 范围：本文只做**研究与架构设计**。不修改任何游戏规则、数值常量或现有代码；不改 M0 命令契约；不产出平衡结论。
+> 范围：本文定义 SEP 的目标架构与验收基线，并记录实际实现状态。实现代码位于 `sim/`；本文不授权模拟器绕过 V4 Runtime、不修改 M0 命令契约，也不把平台验证结果直接视为平衡结论。
 > 规则权威：[DECISION_LOG.md](../decisions/DECISION_LOG.md)、[M0_CONTRACT_FREEZE.md](../canon/M0_CONTRACT_FREEZE.md)；领域与状态契约见 [DOMAIN_ARCHITECTURE.md](../canon/DOMAIN_ARCHITECTURE.md) 与 [DATA_DICTIONARY_V4.md](../canon/DATA_DICTIONARY_V4.md)。
 > 本文结论分三档：**可直接实现**（由现行权威唯一推出）、**实验性设计**（有多种合理做法，本文选定并说明理由，标记 `[SEP_TEMP]`）、**需裁决**（涉及契约/控制权/经济语义，见 §17）。
 > 文中所有实测数字来自本地临时脚本（`.tmp/`，不入库），方法与复现命令见 §14.5。
@@ -914,21 +914,21 @@ ICC_like = 1 - mean_g( Var(y | g) ) / Var(y)
 
 ---
 
-## 20. 实现状态（2026-12-09）
+## 20. 实现状态（2026-12-10）
 
-架构已按本文 P0–P3 落地为可运行代码，入口 `sim/`，说明见 [sim/README.md](../../sim/README.md)。
+SEP 已有可运行首版，入口 `sim/`，但**尚未满足本文全部 P0–P3 出口标准**。本节区分已实现能力、已知偏差和 CI 验收边界；不得将“首版可运行”解释为“架构全部落地”。
 
 ### 20.1 与设计的对应
 
 | 设计层 | 实现 | 差异 |
 | --- | --- | --- |
-| L0 Engine Adapter | `sim/src/core.mjs` | 用 ESM + JSDoc 替代 TS（零构建步骤，与 `scripts/lib/*.mjs` 一致）；`-O2` 产物由 `scripts/build-v4.mjs --opt --out=` 生成，不动默认构建 |
-| L1 Driver | `sim/src/driver.mjs` | 周时序按 §5.2 实现；新增"承诺/分配"两段式，解决开工当周无法派工的问题 |
-| L2 Policy | `sim/src/policies.mjs` | 6 原型 × 3 水平 + 3 基线全部实现；暂未使用 `preview_next_week`（开关保留），原因见 §20.4 |
-| L3 Recorder | `sim/src/run.mjs` | T1 用"输出串 sha256"替代每命令 `hash_state`（约 1–2ms vs 40ms），T3 锚点按需 |
-| L4 Metrics | `sim/src/metrics.mjs` | 首批 30 项，含交付结果、声望原因、事件健康度 |
-| L5 Experiment | `sim/src/experiment.mjs` + `exp-worker.mjs` | spec 冻结 + 矩阵 + worker 池 + 断点续跑 + 结果缓存键 |
-| L6 Analysis | `sim/src/analysis.mjs` | 分布、配对差、bootstrap、Cliff δ、KM 生存、决策解释力、漏斗、Pareto、事件健康度 |
+| L0 Engine Adapter | `sim/src/core.mjs` | WASM 调用与优化构建可用；Runtime/SEP/策略/工具链指纹尚未完整绑定，native 适配未形成统一接口 |
+| L1 Driver | `sim/src/driver.mjs` | 周时序与两段式决策已实现；策略仍可收到原始 state/engine，错误恢复、Runtime 周期校验与终局分类未达到设计要求 |
+| L2 Policy | `sim/src/policies.mjs` | 10 原型 × 3 水平 + 3 基线已存在；Observation 信息隔离、子策略插件化、oracle_lite 基线及动作空间覆盖仍不完整 |
+| L3 Recorder | `sim/src/run.mjs` | NDJSON、周哈希链与重放基础已实现；实体命运、命令参数摘要、状态哈希和完整周事实尚未达到设计覆盖率 |
+| L4 Metrics | `sim/src/metrics.mjs` | 首批指标已实现；尚无 Metrics Registry，成本和现金续航等口径仍需核验 |
+| L5 Experiment | `sim/src/experiment.mjs` + `exp-worker.mjs` | 基础策略×seed矩阵与 Worker 已实现；完整因子设计、运行身份一致性、断点续跑和全量结果汇总仍有缺陷 |
+| L6 Analysis | `sim/src/analysis.mjs` | 探索性统计工具已实现；多重比较、参数效应/交互、效力分析和指标方向治理未完成 |
 
 ### 20.2 实测（本机，Windows，emsdk 本地）
 
@@ -950,6 +950,16 @@ ICC_like = 1 - mean_g( Var(y | g) ) / Var(y)
 
 ### 20.4 已知偏差与后续
 
-- 策略未用 `preview_next_week`：它每周都是一次全量状态往返（20–40ms），在当前吞吐下性价比不高；已留 `needsPreview` 开关，等会话句柄（§17 D1）落地后再接。
+- 策略当前未实际使用 `preview_next_week`：虽然策略配置中存在预览相关字段，但 `needsPreview` 固定为 `never`，也没有策略消费预览结果；这不是已接通但暂缓启用的能力。
 - 单命令成本仍 O(存档大小)。520 周单局 50–140s（作品越多状态越大），实验设计应按"少格数、多信息量"安排（§10.1 的两阶段设计因此更重要）。
 - 参数注入仍未解决：实验只能比较策略，不能比较数值。要做参数扫描必须先落 §17 D2。
+
+### 20.5 当前验收边界与 CI 门禁（2026-12-10）
+
+SEP 的自动化门禁由 `.github/workflows/sep-validation.yml` 提供，在 SEP 代码、V4 Runtime、内容资产、构建脚本或依赖清单变化时触发 PR 与 main 检查。
+
+- `npm run sim:test`：运行 SEP 单元测试与真实 WASM 流程复刻测试。它不是纯 JS 单测，必须先构建 V4 Node/WASM 模块。
+- `npm run sim:doctor`：构建优化版 Runtime 后执行 26 周端到端冒烟，并作为门禁检查运行状态、Runtime 不变量、终局清理和 520 周吞吐预算（预计耗时必须低于 120 秒）。任何一项失败均返回非零退出码。
+- CI 不运行 520 周多策略大样本实验；长周期实验应由单独的实验工作流执行并保存原始结果与报告。
+
+该门禁只证明基础流程、当前测试集和性能预算通过，不代表 SEP 已满足完整架构验收。以下项目仍未关闭：策略信息隔离、完整构建与运行指纹、实体命运覆盖、实验续跑正确性、全因子实验设计、完整统计检验以及新 SEP 的 520 周专项验证。实现审查和后续整改应以这些缺口为准，不得因 CI 通过而将本文状态改为“全部完成”。

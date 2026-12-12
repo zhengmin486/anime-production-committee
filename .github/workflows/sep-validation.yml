@@ -1,0 +1,70 @@
+name: SEP simulation platform validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "sim/**"
+      - "packages/game-core/**"
+      - "content/**"
+      - "scripts/build-v4.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/sep-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "sim/**"
+      - "packages/game-core/**"
+      - "content/**"
+      - "scripts/build-v4.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/sep-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sep-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sep-validation:
+    name: SEP tests + runtime doctor
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out exact PR or main commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Emscripten SDK
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+          "$HOME/emsdk/emsdk" install latest
+          "$HOME/emsdk/emsdk" activate latest
+          source "$HOME/emsdk/emsdk_env.sh"
+          echo "$PATH" >> "$GITHUB_PATH"
+          em++ --version
+
+      - name: Build optimized V4 Runtime for SEP
+        run: npm run sim:build
+
+      - name: Run SEP unit and real-runtime flow tests
+        run: npm run sim:test
+
+      - name: Run SEP end-to-end doctor gate
+        run: npm run sim:doctor
