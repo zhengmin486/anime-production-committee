@@ -1356,11 +1356,13 @@ constexpr ScaleSpec kScaleSpecs[] = {
     {"short_large", "short", "large", 8, 52, 163000000, 60, 70, "short_large", "short_large_high_spec"},
     {"tv_small", "tv", "small", 10, 52, 170000000, 60, 55, "tv_standard", "tv_high_spec"},
     {"tv_medium", "tv", "medium", 12, 52, 200000000, 62, 100, "tv_medium", "tv_medium_high_spec"},
+    {"tv_large", "tv", "large", 16, 64, 269000000, 70, 120, "tv_large", "tv_large_high_spec"},
     {"movie_small", "movie", "small", 1, 36, 140000000, 76, 150, "movie_small", "movie_small_high_spec"},
     {"movie_medium", "movie", "medium", 1, 48, 256000000, 82, 150, "movie_medium", "movie_medium_high_spec"},
     {"movie_large", "movie", "large", 1, 64, 444000000, 88, 150, "movie_large", "movie_large_high_spec"},
 };
-constexpr int kLegacyScaleSpecCount = 8;  // 保留电影加入前的八格抽取坐标。
+constexpr int kLegacyScaleSpecCount = 9;  // 保留电影加入前的九格抽取坐标（八格 + TV-大）。
+constexpr int kMovieScaleSpecOffset = 9;  // 电影三档在 kScaleSpecs 中的起始下标。
 
 // DEC-MARKET-003 坐标微扰范围（±8% / ±10% / ±2 周）与两项写入前硬校验。
 constexpr int kWorkPctBound = 8;
@@ -1584,7 +1586,7 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
     const int movie_roll = static_cast<int>(sub(12) % 100);
     const bool draw_movie = movie_roll >= 38 && movie_roll < 52;
     const ScaleSpec& drawn = draw_movie
-        ? kScaleSpecs[8 + (sub(13) % 3)]
+        ? kScaleSpecs[kMovieScaleSpecOffset + (sub(13) % 3)]
         : kScaleSpecs[sub(1) % kLegacyScaleSpecCount];
     ScaleSpec high_spec_candidate = drawn;
     const bool high_spec_requested = sub(10) % 100 < static_cast<std::uint32_t>(kHighSpecChancePercent) &&

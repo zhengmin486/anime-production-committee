@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "proj_storm_border_seventh_route",
+  "title": "风暴边境的第七航路",
+  "source_type": "light_novel",
+  "genre": "action",
+  "scale": "tv",
+  "tier": "large",
+  "blueprint_id": "tv_large",
+  "episode_count": 16,
+  "contract_budget": 269000000,
+  "duration_weeks": 64,
+  "target_quality": 70,
+  "deposit_rate_permille": 120,
+  "min_reputation": 2000,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "边境航路即将关闭，民间救援船队必须在十六次跨星区运输中护送难民撤离，并查明失踪殖民船队留下的航行记录。",
+  "selling_points": [
+    "轻小说原作拥有稳定读者基础，16 集长篇结构可支撑角色群像与多段航线任务。",
+    "舰船追逐、救援行动与边境政治冲突兼具，适合海外配信和模型周边联动。"
+  ],
+  "production_challenges": [
+    "多型舰船与大规模空战需要统一机械设定、原画与摄影合成标准。",
+    "16 集长篇对分集演出、跨集连续性和团队疲劳管理要求较高。"
+  ],
+  "committee_profile": {
+    "tv": true,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵",
+  "blueprint_status": "registered"
+}

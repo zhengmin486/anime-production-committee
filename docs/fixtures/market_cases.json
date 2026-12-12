@@ -638,7 +638,7 @@
     },
     {
       "id": "MC-28",
-      "desc": "#182 DEC-PROD-007：坐标 (2,6,2) 在 24 核心工位下自然命中高规格，四个杠杆同批生效",
+      "desc": "#182：坐标 (2,6,2) 在 24 核心工位下自然命中 TV-小高规格，四个杠杆同批生效",
       "op": "offer_high_spec",
       "input": {
         "seed": 2,
@@ -647,22 +647,22 @@
         "coreStaffSlots": 24
       },
       "expect": {
-        "matrix_cell": "short_small",
-        "blueprint_id": "short_small_high_spec",
+        "matrix_cell": "tv_small",
+        "blueprint_id": "tv_high_spec",
         "is_high_spec": true,
-        "contract_budget": 102500000,
-        "target_quality": 58,
-        "total_work": 12007,
-        "non_outsourceable_work": 8065,
-        "deposit_rate_permille": 60,
-        "deposit_amount": 6150000,
-        "channel_domestic_streaming": 235750000,
+        "contract_budget": 209950000,
+        "target_quality": 65,
+        "total_work": 33644,
+        "non_outsourceable_work": 22289,
+        "deposit_rate_permille": 55,
+        "deposit_amount": 11547250,
+        "channel_domestic_streaming": 482885000,
         "capacity_reachable": true
       }
     },
     {
       "id": "MC-29",
-      "desc": "#182：同坐标在开局 4 工位产能下排不下去，回落同矩阵格普通方案（格与定金档不变）",
+      "desc": "#182：同坐标在开局 4 工位下无法承接 TV-小，按可行性过滤回退到 OVA-小普通方案，规格与定金档随最终矩阵格变化",
       "op": "offer_high_spec",
       "input": {
         "seed": 2,
@@ -671,16 +671,16 @@
         "coreStaffSlots": 4
       },
       "expect": {
-        "matrix_cell": "short_small",
-        "blueprint_id": "short_small",
+        "matrix_cell": "ova_small",
+        "blueprint_id": "ova_small",
         "is_high_spec": false,
-        "contract_budget": 78850000,
-        "target_quality": 53,
-        "total_work": 9200,
-        "non_outsourceable_work": 3959,
-        "deposit_rate_permille": 60,
-        "deposit_amount": 4731000,
-        "channel_domestic_streaming": 157700000,
+        "contract_budget": 26600000,
+        "target_quality": 50,
+        "total_work": 2808,
+        "non_outsourceable_work": 1239,
+        "deposit_rate_permille": 50,
+        "deposit_amount": 1330000,
+        "channel_domestic_streaming": 53200000,
         "capacity_reachable": true
       }
     },
@@ -710,7 +710,7 @@
     },
     {
       "id": "MC-31",
-      "desc": "#182：短篇-中 高规格（坐标 (2,2,2)@24），不可外包量约为普通方案两倍",
+      "desc": "#182：TV-中高规格（坐标 (2,2,2)@24），不可外包量约为普通方案两倍",
       "op": "offer_high_spec",
       "input": {
         "seed": 2,
@@ -719,16 +719,16 @@
         "coreStaffSlots": 24
       },
       "expect": {
-        "matrix_cell": "short_medium",
-        "blueprint_id": "short_medium_high_spec",
+        "matrix_cell": "tv_medium",
+        "blueprint_id": "tv_medium_high_spec",
         "is_high_spec": true,
-        "contract_budget": 171450000,
-        "target_quality": 62,
-        "total_work": 16875,
-        "non_outsourceable_work": 11176,
-        "deposit_rate_permille": 60,
-        "deposit_amount": 10287000,
-        "channel_domestic_streaming": 394335000,
+        "contract_budget": 283400000,
+        "target_quality": 67,
+        "total_work": 38335,
+        "non_outsourceable_work": 25206,
+        "deposit_rate_permille": 100,
+        "deposit_amount": 28340000,
+        "channel_domestic_streaming": 651820000,
         "capacity_reachable": true
       }
     },

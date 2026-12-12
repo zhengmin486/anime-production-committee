@@ -2586,10 +2586,12 @@
       "totals"
     ],
     "create_custom_offer": [
+      "blueprint_id",
       "contract_budget",
       "offer_id",
       "rules_status",
-      "state"
+      "state",
+      "tier"
     ],
     "deliver_work": [
       "report",

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 46,
+  "count": 48,
   "templates": [
     {
       "template_id": "pt_ova_small_a",
@@ -867,7 +867,7 @@
         "daily"
       ],
       "difficulty_focus": "稳健交付与成本控制为主，外包比例可适当弹性调整",
-      "blueprint_status": "pending"
+      "blueprint_status": "registered"
     },
     {
       "template_id": "pt_tv_large_b",
@@ -918,7 +918,7 @@
         "sports"
       ],
       "difficulty_focus": "强调演出辨识度与核心题材卖点，质量要求与商业潜力波动更大",
-      "blueprint_status": "pending"
+      "blueprint_status": "registered"
     },
     {
       "template_id": "pt_movie_small_a",
@@ -2040,6 +2040,108 @@
         "sports"
       ],
       "difficulty_focus": "高规格方案：核心审美工作量增加、关键工序内制，预算与验收线同步提高",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_tv_large_a_high_spec",
+      "matrix_cell": "tv_large",
+      "scale": "tv",
+      "tier": "large",
+      "variant": "a_high_spec",
+      "label": "TV-large · 高规格稳健商业企划线",
+      "blueprint_id": "tv_large_high_spec",
+      "episode_count": 16,
+      "baseline": {
+        "public_work": 6188,
+        "episode_non_outsourceable": 1504,
+        "episode_total": 2617,
+        "total_work": 48060,
+        "non_outsourceable_total": 30252,
+        "duration_weeks": 64,
+        "contract_budget": 349700000,
+        "deposit_rate_permille": 120,
+        "target_quality": 75
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "manga",
+        "light_novel",
+        "game"
+      ],
+      "genre_pool": [
+        "action",
+        "fantasy",
+        "daily"
+      ],
+      "difficulty_focus": "高规格制作：一原与背景美术内制，增加核心审美工作量与质量权重；需更高团队产能与资金缓冲。",
+      "blueprint_status": "registered"
+    },
+    {
+      "template_id": "pt_tv_large_b_high_spec",
+      "matrix_cell": "tv_large",
+      "scale": "tv",
+      "tier": "large",
+      "variant": "b_high_spec",
+      "label": "TV-large · 高规格特色题材企划线",
+      "blueprint_id": "tv_large_high_spec",
+      "episode_count": 16,
+      "baseline": {
+        "public_work": 6188,
+        "episode_non_outsourceable": 1504,
+        "episode_total": 2617,
+        "total_work": 48060,
+        "non_outsourceable_total": 30252,
+        "duration_weeks": 64,
+        "contract_budget": 349700000,
+        "deposit_rate_permille": 120,
+        "target_quality": 77
+      },
+      "perturbation_bounds": {
+        "work_pct": [
+          -8,
+          8
+        ],
+        "budget_pct": [
+          -10,
+          10
+        ],
+        "duration_weeks_delta": [
+          -2,
+          2
+        ],
+        "non_outsourceable_pct": [
+          -5,
+          5
+        ]
+      },
+      "source_pool": [
+        "original",
+        "manga",
+        "game"
+      ],
+      "genre_pool": [
+        "scifi",
+        "idol",
+        "sports"
+      ],
+      "difficulty_focus": "高规格制作：一原与背景美术内制，增加核心审美工作量与质量权重；需更高团队产能与资金缓冲。",
       "blueprint_status": "registered"
     },
     {

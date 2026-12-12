@@ -4783,8 +4783,7 @@ TEST(V4StaffProposal, AdoptModifyRejectShareTheCustomDraftEconomy) {
 
 
 // #182 高规格企划变体（DEC-PROD-007）：原生侧必须与 JS oracle / 真实 WASM 给出同一批字段值。
-// 同坐标普通基准（scripts/lib/market-oracle.mjs, seed=42 week=1 index=1, 24 核心工位）：
-// ova_small 制作费 29,120,000 / Q_min 50（DEC-REP-003 后）/ 总量 2,727 / 内制 1,191 / 渠道流媒体 58,240,000。
+// 九格矩阵下 seed=42 的开局市场回执：slot[1] 命中 short_medium 高规格；下列值与 Oracle / WASM 同步。
 TEST(V4HighSpec, MarketTopUpAppliesTheFourLeversWithoutNewFields) {
     auto state = v4_call(apc::v4::initialize, Json{{"seed", 42}}).at("state");
     state.at("company")["facility_expansion_level"] = 5;
@@ -4797,25 +4796,25 @@ TEST(V4HighSpec, MarketTopUpAppliesTheFourLeversWithoutNewFields) {
         const std::string blueprint = offer.at("blueprint_id").get<std::string>();
         if (blueprint.find("_high_spec") != std::string::npos) drawn.push_back(blueprint);
     }
-    EXPECT_EQ(drawn, (std::vector<std::string>{"ova_small_high_spec", "ova_large_high_spec"}));
+    EXPECT_EQ(drawn, (std::vector<std::string>{"short_medium_high_spec", "tv_medium_high_spec"}));
 
     const auto& offer = advanced.at("state").at("market").at("slots").at(1);
-    EXPECT_EQ(offer.at("matrix_cell").get<std::string>(), std::string("ova_small"));
-    EXPECT_EQ(offer.at("blueprint_id").get<std::string>(), std::string("ova_small_high_spec"));
-    EXPECT_EQ(offer.at("scale").get<std::string>(), std::string("ova"));
-    EXPECT_EQ(offer.at("episode_count").get<int>(), 1);
-    EXPECT_EQ(offer.at("contract_budget").get<std::int64_t>(), 37850000);
-    // DEC-REP-003 同批把矩阵 Q_min 整体下调约一成：ova_small 55→50，高规格 +5 ⇒ 55。
-    EXPECT_EQ(offer.at("target_quality").get<int>(), 55);
-    EXPECT_EQ(offer.at("total_work").get<std::int64_t>(), 3423);
-    // DEC-MARKET-003：不可外包点数另有 ±5% 坐标微扰（#59），基准 2299 只作为上/下界中心。
+    EXPECT_EQ(offer.at("matrix_cell").get<std::string>(), std::string("short_medium"));
+    EXPECT_EQ(offer.at("blueprint_id").get<std::string>(), std::string("short_medium_high_spec"));
+    EXPECT_EQ(offer.at("scale").get<std::string>(), std::string("short"));
+    EXPECT_EQ(offer.at("episode_count").get<int>(), 6);
+    EXPECT_EQ(offer.at("contract_budget").get<std::int64_t>(), 163590000);
+    // DEC-REP-003：short_medium 当前 Q_min=57，高规格 +5 ⇒ 62。
+    EXPECT_EQ(offer.at("target_quality").get<int>(), 62);
+    EXPECT_EQ(offer.at("total_work").get<std::int64_t>(), 16710);
+    // DEC-MARKET-003：不可外包点数另有 ±5% 坐标微扰（#59），short_medium 高规格基准 11,176 只作为上下界中心。
     const std::int64_t non_out = offer.at("non_outsourceable_work").get<std::int64_t>();
-    EXPECT_GE(non_out, 2299 * 95 / 100);
-    EXPECT_LE(non_out, (2299 * 105 + 99) / 100);
-    EXPECT_EQ(offer.at("deposit_rate_permille").get<int>(), 50);
-    EXPECT_EQ(offer.at("duration_weeks").get<int>(), 16);
+    EXPECT_GE(non_out, 11176 * 95 / 100);
+    EXPECT_LE(non_out, (11176 * 105 + 99) / 100);
+    EXPECT_EQ(offer.at("deposit_rate_permille").get<int>(), 60);
+    EXPECT_EQ(offer.at("duration_weeks").get<int>(), 52);
     EXPECT_EQ(offer.at("workload_scale_permille").get<int>(), 1010);
-    EXPECT_EQ(offer.at("channel_potentials").at("domestic_streaming").get<std::int64_t>(), 87055000);
+    EXPECT_EQ(offer.at("channel_potentials").at("domestic_streaming").get<std::int64_t>(), 376257000);
 }
 
 // 高规格把一原与背景美术收归内制：实例化后 outsourceable=false，签约命令必须拒绝，其余可外包工序不受影响。
@@ -4825,7 +4824,7 @@ TEST(V4HighSpec, InternalizedKeyAnimationAndBackgroundRejectOutsourcing) {
     state["market"]["slots"] = Json::array();
     state = v4_call(apc::v4::advance_week, Json{{"state", state}}).at("state");
     Json offer = state.at("market").at("slots").at(1);
-    ASSERT_EQ(offer.at("blueprint_id").get<std::string>(), std::string("ova_small_high_spec"));
+    ASSERT_EQ(offer.at("blueprint_id").get<std::string>(), std::string("short_medium_high_spec"));
     const std::string offer_id = offer.at("id").get<std::string>();
     state["market"]["slots"] = Json::array({offer});
 

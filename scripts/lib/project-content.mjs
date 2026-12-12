@@ -60,7 +60,7 @@ export const MARKET_PROJECT_SOURCES = Object.freeze(['manga', 'light_novel', 'ga
 export const MARKET_PROJECT_CELLS = Object.freeze([
   'ova_small', 'ova_medium', 'ova_large',
   'short_small', 'short_medium', 'short_large',
-  'tv_small', 'tv_medium',
+  'tv_small', 'tv_medium', 'tv_large',
   'movie_small', 'movie_medium', 'movie_large',
 ])
 

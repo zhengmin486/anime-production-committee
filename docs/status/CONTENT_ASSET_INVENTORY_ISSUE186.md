@@ -3,7 +3,7 @@ title: "Issue #186 首发内容资产复核清单与补齐说明"
 kind: status
 status: active
 owner: content
-updated: 2026-12-04
+updated: 2026-12-11
 canonical_for: content-asset-inventory-issue186
 supersedes: []
 superseded_by: []
@@ -13,6 +13,7 @@ superseded_by: []
 
 > 状态：已完成内容资产转换、补齐、模板库构建与 Schema/Oracle 校验（已按边界在 M7 520 周模拟前停止）。2026-12-03 依 #186 四项裁决补齐遗留项：4 套正向资金模板改为配套出资（funds 负）、6 张历史人物卡转 V4 七维、补 4 张事件卡至 12 张、补齐 TV-大与剧场版 3 份蓝图，并将内容资产全量校验接入 CI。
 > 规则依据：`DEC-STAFF-011`（七维能力与监督 S 矩阵）、`DEC-PROD-006`（4×3 企划基准矩阵）、`DEC-MARKET-003`（随机企划可行性过滤）、`scripts/lib/event-schema.mjs`。
+> 2026-12-11 更新：TV-大型市场矩阵已注册，普通/高规格蓝图均已接入；蓝图目录 20 份（9 个普通市场格、9 个高规格变体、2 份剧场版 pending 蓝图），企划模板 42 套（18 套高规格），市场改编卡池新增 1 张 TV-大型卡。`proj_iron_vanguard` 原创卡仍因员工提案入口不支持档位而 pending；剧场版三格继续独立重设计。
 
 ## 一、现有资产复核与处理结论
 

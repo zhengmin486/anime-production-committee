@@ -8100,7 +8100,7 @@ test('#182 高规格企划在真实 WASM 与 oracle 逐字段一致，且内制�
   const cells = new Map(MATRIX_CELLS.map((cell) => [cell.cell, cell]))
   const high = state.market.slots.filter((offer) => offer.blueprint_id === cells.get(offer.matrix_cell).high_spec_blueprint_id)
   assert.deepEqual(high.map((offer) => [offer.matrix_cell, offer.blueprint_id]),
-    [['ova_small', 'ova_small_high_spec'], ['ova_large', 'ova_large_high_spec']])
+    [['short_medium', 'short_medium_high_spec'], ['tv_medium', 'tv_medium_high_spec']])
   for (const offer of high) {
     const cell = cells.get(offer.matrix_cell)
     const normalNonOut = Math.floor(blueprintMetrics(cell.blueprint_id).non_outsourceable_work *
