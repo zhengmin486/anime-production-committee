@@ -10,6 +10,7 @@ import { instantiateEventFromTemplate } from './lib/event-template-oracle.mjs'
 import { GENRES, SCALES, generateOfferFromMatrix, blueprintMetrics, registeredCells } from './lib/market-oracle.mjs'
 import { loadPartnerCatalog } from './lib/partner-oracle.mjs'
 import { loadMarketProjectCards, loadOriginalProjectCards } from './lib/project-content.mjs'
+import { validateCard as validateGenericCard, instantiate as instantiateGenericCard, validateInstance as validateGenericInstance } from './lib/generic-content.mjs'
 
 const errors = []
 const fail = (scope, msg) => errors.push(`[${scope}] ${msg}`)
@@ -221,6 +222,32 @@ if (Object.keys(cellCounts).length !== 12 || Object.values(cellCounts).some((c) 
   for (const cell of registeredCells()) {
     if (!marketCells.has(cell)) fail('project_content', `市场矩阵格缺少正式改编卡: ${cell}`)
   }
+}
+
+// 6c. 通用随机企划卡：规则模型、来源分轨、蓝图引用和生成实例必须可校验。
+{
+  const doc = JSON.parse(readFileSync('content/generic/project_cards.json', 'utf8'))
+  const cards = doc.cards ?? []
+  if (doc.schema_version !== 1 || cards.length < 2) fail('generic_project_cards', 'schema_version 必须为 1，且原创/市场通用卡均须存在')
+  const ids = new Set()
+  const kinds = new Set()
+  const registered = new Set(readdirSync('docs/blueprints').filter((name) => name.endsWith('.blueprint.json'))
+    .map((name) => name.replace(/\.blueprint\.json$/, '')))
+  for (const card of cards) {
+    for (const issue of validateGenericCard(card)) fail(`generic:${card.card_id}`, issue)
+    if (ids.has(card.card_id)) fail('generic_project_cards', `重复 card_id: ${card.card_id}`)
+    ids.add(card.card_id)
+    kinds.add(card.kind)
+    for (const blueprintId of card.candidates?.blueprint_id ?? []) {
+      if (!registered.has(blueprintId)) fail(card.card_id, `引用未注册蓝图: ${blueprintId}`)
+    }
+    for (const seed of [20261213, 4242]) {
+      const instance = instantiateGenericCard(seed, 3, 0, card)
+      for (const issue of validateGenericInstance(instance)) fail(card.card_id, issue)
+      if (!registered.has(instance.blueprint_id)) fail(card.card_id, `生成实例引用未注册蓝图: ${instance.blueprint_id}`)
+    }
+  }
+  if (!kinds.has('original') || !kinds.has('market')) fail('generic_project_cards', '必须同时覆盖 original 与 market 两个业务来源')
 }
 
 // 7. 固定初始团队配置校验（恰好 1 监督 + 1 演出 + 逐周现金流 > 0）
