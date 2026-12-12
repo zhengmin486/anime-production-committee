@@ -12,8 +12,8 @@ import { draw, hashText, Stream } from './coordinate-random.mjs'
 
 // 卡片侧只投影「作品设定」，不投影经济数值；投影顺序即目录里的字段顺序。
 export const PROPOSAL_FIELDS = ['id', 'name', 'source_type', 'scale', 'tier', 'genre', 'logline', 'blueprint_id']
-// 与 runtime.cpp create_custom_offer 的 scale 枚举一致（剧场版无已注册蓝图）。
-export const DRAFT_SCALES = ['ova', 'short', 'tv']
+// 与 runtime.cpp create_custom_offer 的 scale 枚举一致；电影草稿使用中型整片基准。
+export const DRAFT_SCALES = ['ova', 'short', 'tv', 'movie']
 
 /**
  * 读取可作为员工原创提案的企划卡。
@@ -61,11 +61,12 @@ export const MARKET_PROJECT_CELLS = Object.freeze([
   'ova_small', 'ova_medium', 'ova_large',
   'short_small', 'short_medium', 'short_large',
   'tv_small', 'tv_medium', 'tv_large',
+  'movie_small', 'movie_medium', 'movie_large',
 ])
 
 /**
  * 读取适用于市场 Offer 的改编企划卡。
- * 原创卡继续留在员工提案通道；未注册蓝图/剧场版 pending 卡不会进入当前市场。
+ * 原创卡继续留在员工提案通道；未注册蓝图（当前 TV-大 pending）不会进入当前市场。
  * 卡片只提供作品身份，预算、工期、工作量和定金仍由 Runtime 的 DEC-PROD-006 矩阵计算。
  */
 export function loadMarketProjectCards(registeredBlueprints, dir = 'content/projects') {
@@ -171,6 +172,8 @@ export function staffProposalFor({ seed, week, cards, rosterIds, draftName = nul
     name: card.name,
     source: 'original',
     scale: card.scale,
+    tier: card.tier,
+    blueprint_id: card.blueprint_id,
     genre: card.genre,
     logline: card.logline,
     proposed_by: proposedBy,

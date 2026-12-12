@@ -736,7 +736,13 @@ SupervisorGate supervisor_gate(const Project& work) {
         return gate;
     }
     gate.type = kernel::project_type_from_scale(work.offer.value("scale", std::string{"tv"}));
-    gate.size = kernel::project_size_bucket(work.offer.value("workload_scale_permille", 1000));
+    // 规模档位来自市场矩阵/企划快照；workload_scale_permille 只是同档工作量微扰，
+    // 不能把 small 的 +8% 微扰误判为 medium，也不能把所有自定义企划都当成 medium。
+    const std::string tier = work.offer.value("tier", std::string{});
+    if (tier == "small") gate.size = 0;
+    else if (tier == "medium") gate.size = 1;
+    else if (tier == "large") gate.size = 2;
+    else gate.size = kernel::project_size_bucket(work.offer.value("workload_scale_permille", 1000));
     return gate;
 }
 
@@ -1327,7 +1333,7 @@ bool is_heat_dimension(const std::string& name) {
 // 等于中前期只有最小的两种活能达标、其余全部"未达标"（声望 0 收益 + 5–10 点处罚）。
 // DEC-PROD-006 4×3 矩阵（随机企划候选行）。集数/工期/制作费/Q_min/定金档为矩阵锚点，
 // 工作量口径不在此重复，统一由已注册蓝图推导（blueprint_work_metrics）。
-// [M7_TEMP] 候选行等概率抽取；TV-大与剧场版尚无蓝图，故不进入候选池。
+// [M7_TEMP] 候选行等概率抽取；剧场版三档已正式注册。
 struct ScaleSpec {
     const char* cell;
     const char* scale;
@@ -1351,8 +1357,12 @@ constexpr ScaleSpec kScaleSpecs[] = {
     {"tv_small", "tv", "small", 10, 52, 170000000, 60, 55, "tv_standard", "tv_high_spec"},
     {"tv_medium", "tv", "medium", 12, 52, 200000000, 62, 100, "tv_medium", "tv_medium_high_spec"},
     {"tv_large", "tv", "large", 16, 64, 269000000, 70, 120, "tv_large", "tv_large_high_spec"},
+    {"movie_small", "movie", "small", 1, 36, 140000000, 76, 150, "movie_small", "movie_small_high_spec"},
+    {"movie_medium", "movie", "medium", 1, 48, 256000000, 82, 150, "movie_medium", "movie_medium_high_spec"},
+    {"movie_large", "movie", "large", 1, 64, 444000000, 88, 150, "movie_large", "movie_large_high_spec"},
 };
-constexpr int kScaleSpecCount = static_cast<int>(sizeof(kScaleSpecs) / sizeof(kScaleSpecs[0]));
+constexpr int kLegacyScaleSpecCount = 9;  // 保留电影加入前的九格抽取坐标（八格 + TV-大）。
+constexpr int kMovieScaleSpecOffset = 9;  // 电影三档在 kScaleSpecs 中的起始下标。
 
 // DEC-MARKET-003 坐标微扰范围（±8% / ±10% / ±2 周）与两项写入前硬校验。
 constexpr int kWorkPctBound = 8;
@@ -1454,11 +1464,12 @@ const ScaleSpec& require_scale_spec(const char* scale, const char* size) {
 
 // 提案/自定草稿的规模 → 已注册蓝图行映射（[M7_TEMP] 档位固定，待规格抽取标定）。
 // start_work 有 episode_count == blueprint.episode_count 的硬门，因此草稿只能挂已注册矩阵行；
-// 剧场版按 DEC-PROD-006「独立建模、不折算集数」尚未注册蓝图，返回 nullptr 由调用方拒绝。
+// 自定电影草稿映射到电影中型基准，市场企划仍可按小/中/大矩阵格选择。
 const ScaleSpec* registered_spec_for_scale(const std::string& scale) {
     if (scale == "ova") return find_scale_spec("ova", "medium");
     if (scale == "short") return find_scale_spec("short", "small");
     if (scale == "tv") return find_scale_spec("tv", "small");
+    if (scale == "movie") return find_scale_spec("movie", "medium");
     return nullptr;
 }
 
@@ -1555,7 +1566,7 @@ std::vector<const ScaleSpec*> cell_ladder(const ScaleSpec& drawn) {
 
 // 候选内子坐标 index*16+k，与 scripts/lib/market-oracle.mjs generateOffer 逐位一致：
 // k0 保留为历史题材坐标（现由独立 market_project_card purpose 选择题材）；k1 矩阵行、k2 工作量微扰、k3 制作费微扰、k4 工期微扰、k5 IP 上门、
-// k6 受众、k7 商业潜力、k8 声望门槛、k9 有效期、k10 高规格判定、k11 不可外包比例微扰、k12+ 渠道潜力。
+// k6 受众、k7 商业潜力、k8 声望门槛、k9 有效期、k10 高规格判定、k11 不可外包比例微扰、k12 电影格判定、k13 电影档位。
 Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capacity_centiper_week,
                     int reputation_cap = 120) {
     const auto sub = [&](int k) {
@@ -1571,7 +1582,12 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
     // DEC-MARKET-003 硬校验在写入市场前执行：先把工作量微扰钳到可行上界（不低于 -8% 下界），
     // 仍不可行则按不可外包总量升序回退到更小矩阵行，最后用工期 +2 周上界重试。
     // 只消费已抽取坐标、不重抽，保证同 (seed, week, index) 恒定产出且槽位数不受过滤影响。
-    const ScaleSpec& drawn = kScaleSpecs[sub(1) % kScaleSpecCount];
+    // 电影使用独立子坐标，不改变 TV/OVA/短篇既有随机序列。
+    const int movie_roll = static_cast<int>(sub(12) % 100);
+    const bool draw_movie = movie_roll >= 38 && movie_roll < 52;
+    const ScaleSpec& drawn = draw_movie
+        ? kScaleSpecs[kMovieScaleSpecOffset + (sub(13) % 3)]
+        : kScaleSpecs[sub(1) % kLegacyScaleSpecCount];
     ScaleSpec high_spec_candidate = drawn;
     const bool high_spec_requested = sub(10) % 100 < static_cast<std::uint32_t>(kHighSpecChancePercent) &&
                                      drawn.high_spec_blueprint_id != nullptr;
@@ -1676,9 +1692,9 @@ Json generate_proposal(std::uint32_t seed, int week, const Json& partners) {
         return kernel::draw(seed, week, kernel::Stream::market, purpose_proposal_gen(), static_cast<std::uint32_t>(k));
     };
     const std::string genre = kOfferGenres[sub(1) % 6];
-    // 候选规模只保留已注册蓝图的三档；剧场版待 DEC-PROD-006 独立建模裁决。
-    const char* const kProposalScales[3] = {"ova", "short", "tv"};
-    const std::string scale = kProposalScales[sub(2) % 3];
+    // 候选规模只包含已注册蓝图的四类；电影草稿映射到中型整片基准。
+    const char* const kProposalScales[4] = {"ova", "short", "tv", "movie"};
+    const std::string scale = kProposalScales[sub(2) % 4];
     const ScaleSpec& spec = *registered_spec_for_scale(scale);
     const char* const kProposalSources[4] = {"manga", "light_novel", "game", "original"};
     const std::string source = kProposalSources[sub(3) % 4];
@@ -1852,6 +1868,8 @@ struct ProjectCard {
     std::string id;
     std::string name;
     std::string scale;
+    std::string tier;
+    std::string blueprint_id;
     std::string genre;
     std::string logline;
 };
@@ -1863,7 +1881,8 @@ const std::vector<ProjectCard>& project_card_catalog() {
             const Json bundle = Json::parse(apc::v4::projectcard::embedded_project_cards());
             for (const auto& raw : bundle.at("cards")) {
                 parsed.push_back(ProjectCard{raw.value("id", std::string{}), raw.value("name", std::string{}),
-                                             raw.value("scale", std::string{}), raw.value("genre", std::string{}),
+                                             raw.value("scale", std::string{}), raw.value("tier", std::string{}),
+                                             raw.value("blueprint_id", std::string{}), raw.value("genre", std::string{}),
                                              raw.value("logline", std::string{})});
             }
         } catch (const Json::exception&) {
@@ -1913,6 +1932,8 @@ void refresh_staff_proposal(GameState& state, int week) {
                                           {"name", card.name},
                                           {"source", "original"},
                                           {"scale", card.scale},
+                                          {"tier", card.tier},
+                                          {"blueprint_id", card.blueprint_id},
                                           {"genre", card.genre},
                                           {"logline", card.logline},
                                           {"proposed_by", proposer},
@@ -5542,9 +5563,10 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
     }
 
     // Archive：只追加，记录交付所需事实与对账
+    const bool movie_project = work.offer.is_object() && work.offer.value("scale", std::string{}) == "movie";
     Json episode_records = Json::array();
     for (const auto& episode : work.episodes) {
-        const auto ep = kernel::aggregate_episode(episode);
+        const auto ep = movie_project ? kernel::aggregate_work(work) : kernel::aggregate_episode(episode);
         Json dims = Json::object();
         // C-3：Archive 的六维展示固定 0–100；终评的 105 上限只在最终质量/评级侧使用。
         int dim_sum = 0;
@@ -5559,7 +5581,8 @@ SettlementOutcome settle_project(GameState& state, Project& work, const std::str
         // 记录（可选字段，未外包集仍为 {id, quality}）。达阈值 700‰ [M7_TEMP] ⇒ 该集封顶 B。
         std::int64_t elig = 0;
         std::int64_t ext = 0;
-        for (std::size_t s = 1; s + 1 < episode.stages.size(); ++s) {  // 第 2–5 阶段
+        const std::size_t stage_end = episode.stages.size() - (movie_project ? 0 : 1);
+        for (std::size_t s = 1; s < stage_end; ++s) {  // TV/OVA/短篇第 2–5 阶段；电影包含可外包声音工序
             for (const auto& item : episode.stages[s].items) {
                 if (!item.outsourceable) continue;
                 elig += item.work_total;
@@ -6786,8 +6809,8 @@ std::string sign_outsourcing(const std::string& input) {
     }
 }
 // DEC-Q10-001 / 2026-12-11 澄清：整集协力打包（M0 命令面增量，向后兼容）。
-// 单价为逐项 normal 的 1200‰，供应商周产能门槛 40；仅覆盖单集第 2–5 阶段的可外包非门槛项，
-// 第 1/6 阶段留社内。整集可由多家供应商协作：supplier_id 保留单供应商路径，
+// 单价为逐项 normal 的 1200‰，供应商周产能门槛 40；TV/OVA/短篇覆盖第 2–5 阶段，
+// 电影额外纳入第 6 阶段可外包声音工序；最终混音与母版 gate 始终留社内。整集可由多家供应商协作：supplier_id 保留单供应商路径，
 // supplier_ids 为可选数组，按工作项工种分配，二者不可同时提供。
 std::string package_episode(const std::string& input) {
     try {
@@ -6840,10 +6863,11 @@ std::string package_episode(const std::string& input) {
         }
         if (episode == nullptr) return encode(error_body("NOT_FOUND", "单集不存在"));
 
+        const bool movie_project = work->offer.is_object() && work->offer.value("scale", std::string{}) == "movie";
         std::vector<std::string> targets;
         for (const auto& stage : episode->stages) {
             const int order = stage_index(stage.key);
-            if (order < 1 || order >= static_cast<int>(kStageCount) - 1) continue;  // 第 2–5 阶段
+            if (order < 1 || order >= static_cast<int>(kStageCount) - (movie_project ? 0 : 1)) continue;  // 电影额外纳入可外包声音工序
             for (const auto& item : stage.items) {
                 if (item.outsourceable && !item.is_gate && !item.complete()) targets.push_back(item.id);
             }
@@ -7810,11 +7834,16 @@ std::string advance_week(const std::string& input) {
 // 矩阵行与已注册蓝图现算；企划卡只提供作品设定（片名/题材/规模），不作为数值权威。
 Json build_custom_draft(GameState& state, const std::string& name, const std::string& source,
                         const std::string& scale, const std::string& style, const std::string& genre,
-                        const std::string& proposed_by) {
-    const ScaleSpec& spec = *registered_spec_for_scale(scale);
+                        const std::string& proposed_by, const std::string& requested_tier = {}) {
+    const ScaleSpec* selected_spec = requested_tier.empty() ? registered_spec_for_scale(scale)
+                                                            : find_scale_spec(scale, requested_tier);
+    if (selected_spec == nullptr) throw std::invalid_argument("custom draft tier has no registered blueprint");
+    const ScaleSpec& spec = *selected_spec;
     const std::string draft_id = next_id(state, "custom_", static_cast<int>(state.archive.value("works", Json::array()).size()));
-    const std::int64_t budget = draft_budget(scale);
-    const int weeks = draft_weeks(scale);
+    const std::int64_t budget = scale == "movie" ? spec.budget : draft_budget(scale);
+    const int weeks = scale == "movie" ? spec.weeks : draft_weeks(scale);
+    const int target_quality = scale == "movie" ? spec.target_quality : 70;
+    const int deposit_rate = scale == "movie" ? spec.deposit_rate_permille : kDepositRegularPermille;
     const auto potential = [budget](int permille) { return budget * permille / 1000; };
     Json committee_candidates = Json::array();
     std::set<std::string> committee_channels;
@@ -7839,7 +7868,7 @@ Json build_custom_draft(GameState& state, const std::string& name, const std::st
                      {"created_week", state.company.week},
                      {"contract_budget", budget},
                      {"duration_weeks", weeks},
-                     {"target_quality", 70},
+                     {"target_quality", target_quality},
                      {"audience_base", 0},
                      {"commercial_potential", 0},
                      {"blueprint_id", spec.blueprint_id},
@@ -7848,8 +7877,8 @@ Json build_custom_draft(GameState& state, const std::string& name, const std::st
                      {"total_work", blueprint_work_metrics(spec.blueprint_id).total},
                      {"non_outsourceable_work", blueprint_work_metrics(spec.blueprint_id).non_outsourceable},
                      {"deposit_basis", budget},
-                     {"deposit_rate_permille", kDepositRegularPermille},
-                     {"deposit_amount", (budget / 1000) * kDepositRegularPermille + (budget % 1000) * kDepositRegularPermille / 1000},
+                     {"deposit_rate_permille", deposit_rate},
+                     {"deposit_amount", (budget / 1000) * deposit_rate + (budget % 1000) * deposit_rate / 1000},
                      {"expires_week", kMaxWeek},
                      {"locked_until", nullptr},
                      {"lock_used", false},
@@ -7893,23 +7922,33 @@ std::string create_custom_offer(const std::string& input) {
         if (!one_of_text(source, {"manga", "light_novel", "game", "original"})) {
             return encode(error_body("INVALID_INPUT", "source 非法"));
         }
-        if (scale == "movie") {
-            return encode(error_body("INVALID_INPUT", "剧场版尚无已注册蓝图（DEC-PROD-006 矩阵无 movie 行）"));
-        }
-        if (!one_of_text(scale, {"ova", "short", "tv"})) {
+        if (!one_of_text(scale, {"ova", "short", "tv", "movie"})) {
             return encode(error_body("INVALID_INPUT", "scale 非法"));
         }
         if (!one_of_text(style, {"normal", "meme", "ai"})) {
             return encode(error_body("INVALID_INPUT", "style 非法"));
         }
+        std::string tier;
+        if (request.contains("tier")) {
+            if (!request.at("tier").is_string()) return encode(error_body("INVALID_INPUT", "tier 必须是字符串"));
+            tier = request.at("tier").get<std::string>();
+        }
+        if (scale == "movie") {
+            if (!tier.empty() && (!one_of_text(tier, {"small", "medium", "large"}) || find_scale_spec(scale, tier) == nullptr)) {
+                return encode(error_body("INVALID_INPUT", "电影档位必须是 small、medium 或 large"));
+            }
+        } else if (!tier.empty()) {
+            return encode(error_body("INVALID_INPUT", "只有剧场版原创草稿支持显式档位"));
+        }
         if (state.company.reputation < kDraftMinReputation) {
             return encode(error_body("INVALID_INPUT", "声望不足，无法创建原创草稿"));
         }
-        state.market["custom_offer"] = build_custom_draft(state, request.at("name").get<std::string>(), source, scale, style, "original", std::string{});
+        state.market["custom_offer"] = build_custom_draft(state, request.at("name").get<std::string>(), source, scale, style, "original", std::string{}, tier);
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", "草稿创建后状态非法: " + errors.front()));
         const Json& draft = state.market.at("custom_offer");
         return encode(Json{{"state", state}, {"offer_id", draft.at("id")},
+                           {"tier", draft.at("tier")}, {"blueprint_id", draft.at("blueprint_id")},
                            {"contract_budget", draft.at("contract_budget")}, {"rules_status", draft.at("rules_status")}});
     } catch (const Json::exception&) {
         return encode(error_body("INVALID_INPUT", "JSON 或字段类型无效"));
@@ -8009,10 +8048,7 @@ std::string review_staff_proposal(const std::string& input) {
             if (!request.at("scale").is_string()) return encode(error_body("INVALID_INPUT", "scale 必须是字符串"));
             scale = request.at("scale").get<std::string>();
         }
-        if (scale == "movie") {
-            return encode(error_body("INVALID_INPUT", "剧场版尚无已注册蓝图（DEC-PROD-006 矩阵无 movie 行）"));
-        }
-        if (!one_of_text(scale, {"ova", "short", "tv"})) return encode(error_body("INVALID_INPUT", "scale 非法"));
+        if (!one_of_text(scale, {"ova", "short", "tv", "movie"})) return encode(error_body("INVALID_INPUT", "scale 非法"));
         std::string style = "normal";
         if (request.contains("style")) {
             if (!request.at("style").is_string()) return encode(error_body("INVALID_INPUT", "style 必须是字符串"));
@@ -8023,9 +8059,10 @@ std::string review_staff_proposal(const std::string& input) {
             return encode(error_body("INVALID_INPUT", "声望不足，无法采纳原创提案"));
         }
         const std::string proposer = proposal.value("proposed_by", std::string{});
+        const std::string proposal_tier = scale == "movie" ? proposal.value("tier", std::string{}) : std::string{};
         state.market["custom_offer"] = build_custom_draft(state, proposal.value("name", std::string{}),
                                                           "original", scale, style,
-                                                          proposal.value("genre", std::string{"original"}), proposer);
+                                                          proposal.value("genre", std::string{"original"}), proposer, proposal_tier);
         state.market["staff_proposal"] = nullptr;
         const auto errors = validate(state);
         if (!errors.empty()) return encode(error_body("INTERNAL_ERROR", "采纳后状态非法: " + errors.front()));

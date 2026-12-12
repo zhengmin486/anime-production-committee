@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "proj_moonback_signal_station",
+  "title": "月背信号站",
+  "source_type": "original",
+  "genre": "scifi",
+  "scale": "movie",
+  "tier": "medium",
+  "blueprint_id": "movie_medium",
+  "episode_count": 1,
+  "contract_budget": 256000000,
+  "duration_weeks": 48,
+  "target_quality": 82,
+  "deposit_rate_permille": 150,
+  "min_reputation": 65,
+  "allowed_cooperation": [
+    "committee"
+  ],
+  "logline": "月背一座废弃信号站在多年沉默后重新发出求救讯号，负责回收旧设备的工程师与一名地面通信员必须在轨道窗口关闭前抵达现场，并确认那段声音究竟来自谁。",
+  "selling_points": [
+    "以一部完整剧场版呈现月背探索、通信悬疑与双主角关系",
+    "封闭空间、月面环境与声音叙事形成鲜明视听辨识度"
+  ],
+  "production_challenges": [
+    "月面环境与信号站内部场景需要统一的美术设定和背景制作",
+    "配音、无线电音效、配乐与最终混音必须围绕全片剪辑版本协同"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": false,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP: 原创中型剧场版提案卡，工作量、预算和工期采用 DEC-PROD-006 当前矩阵候选锚点。",
+  "blueprint_status": "registered"
+}

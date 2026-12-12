@@ -28,10 +28,14 @@ vi.mock('../stores/gameStoreV4', () => ({ useGameStoreV4: () => mocks.store }))
 vi.mock('../services/gameV4', () => ({ commercialRecordsV4: mocks.commercialRecordsV4, previewNextWeekV4: mocks.previewNextWeekV4 }))
 
 const offer = {
-  id: 'offer_01', name: '星海邮差', source: 'publisher', origin: 'publisher', genre: '科幻', scale: 'tv',
+  id: 'offer_01', name: '星海邮差', source: 'publisher' as const, origin: 'publisher', genre: '科幻', scale: 'tv',
   blueprint_id: 'tv_standard',
   contract_budget: 1200000, duration_weeks: 26, target_quality: 70, episode_count: 12,
-  commercial_potential: 600, allowed_modes: ['contract', 'committee'], expires_week: 6, style: '清爽',
+  audience_base: 1000, channel_potentials: {}, channels_baseline: [], min_reputation: 0,
+  required_works: [], workload_scale_permille: 1000, offer_source_type: 'market', deposit_basis: 1200000,
+  locked_until: null, lock_used: false, deposit_paid: 0,
+  commercial_potential: 600, expires_week: 6, style: '清爽',
+  allowed_modes: ['contract', 'committee'] as ('contract' | 'committee')[],
   committee_candidates: ['partner_tv', 'partner_stream'],
 }
 const candidateStaff = (id: string, name: string, employment: V4Staff['employment'] = 'core'): V4Staff => ({
@@ -852,6 +856,37 @@ it('外包质量上限按供应商档位与目标质量给出分级说明，不�
   expect(screen.getByTestId('supplier-quality-note')).not.toHaveTextContent('700')
 })
 
+it('电影企划与周回执以整片和前期准备展示，不显示第 1 集', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  state.market.slots = [{ ...offer, scale: 'movie', blueprint_id: 'movie_small', episode_count: 1 }]
+  const work = producingWork()
+  work.offer = { ...work.offer, scale: 'movie', blueprint_id: 'movie_small', episode_count: 1 }
+  work.episodes = [{
+    id: 'ep01', index: 1,
+    stages: [{ key: 'content_design', items: [{ id: 'work_01.ep01.script', key: 'script' }] }],
+  }] as unknown as V4Project['episodes']
+  state.works = [work]
+  mocks.store.game = state
+  mocks.store.lastReport = {
+    week: 0, staff: [],
+    funds: { delta: 0, balance: 2000000, costs: {} },
+    works: [{ work_id: 'work_01', total_points: 30, quality: { mean: 0 }, items: [
+      { item_id: 'work_01.common.character_design', points: 10, quality_gain: 0 },
+      { item_id: 'work_01.ep01.script', points: 20, quality_gain: 0 },
+    ] }],
+    outsourcing: [], outsourcing_plan: [], settlements: [], events: { expired: [] },
+  } as unknown as V4WeekReport
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '企划市场' }))
+  expect(screen.getByText('科幻 · 剧场版整片 · 26 周')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '公司账本' }))
+  const items = within(screen.getByTestId('week-receipt-items'))
+  expect(items.getByText('前期准备')).toBeInTheDocument()
+  expect(items.getByText(/整片/)).toBeInTheDocument()
+  expect(items.queryByText('第 1 集')).not.toBeInTheDocument()
+})
+
 it('Archive 作品标注外包覆盖封顶 B 的集数，并给出去向建议', async () => {
   const user = userEvent.setup()
   const state = game()
@@ -864,6 +899,23 @@ it('Archive 作品标注外包覆盖封顶 B 的集数，并给出去向建议',
   render(<V4Workbench />)
   await user.click(screen.getByRole('button', { name: '委员会与 Archive' }))
   expect(screen.getByTestId('archive-grade-cap')).toHaveTextContent('外包覆盖较高的集数封顶 B')
+})
+
+it('电影 Archive 的外包覆盖封顶提示使用整片口径', async () => {
+  const user = userEvent.setup()
+  const state = game()
+  const base = endedWork()
+  state.archive = {
+    works: [{
+      ...base, id: 'work_movie', name: '潮汐灯塔剧场版', scale: 'movie',
+      episodes: [{ id: 'ep01', quality: base.episodes[0].quality, external_coverage_permille: 820, grade_cap: 'B' }],
+    }],
+    series: [], company_result: null,
+  }
+  mocks.store.game = state
+  render(<V4Workbench />)
+  await user.click(screen.getByRole('button', { name: '委员会与 Archive' }))
+  expect(screen.getByTestId('archive-grade-cap')).toHaveTextContent('外包覆盖较高的整片封顶 B')
 })
 
 it('员工行提供工作项指派与申请撤回入口，监督岗位不得直接撤空', async () => {

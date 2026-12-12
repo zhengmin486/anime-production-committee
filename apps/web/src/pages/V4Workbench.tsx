@@ -64,6 +64,11 @@ function itemsOf(work: V4Project): V4WorkItem[] {
   return [...work.common.items, ...work.episodes.flatMap((episode) => episode.stages.flatMap((stage) => stage.items))]
 }
 
+function productionUnitLabel(scale: string | undefined, episodeIndex: number, isCommon = false): string {
+  if (scale === 'movie') return isCommon ? '前期准备' : '整片'
+  return isCommon || episodeIndex <= 0 ? '公共制作' : `第 ${episodeIndex} 集`
+}
+
 // §11.2：人工指派锁只反映核心状态；已完结项仍列出，避免下拉框丢失当前值。
 function lockableItemsOf(work: V4Project): V4WorkItem[] {
   const locked = new Set((work.plan.item_locks ?? []).map((lock) => lock.item_id))
@@ -95,13 +100,13 @@ function WeekReceiptPanel({ game, report }: { game: V4GameState; report: V4WeekR
   const supplierName = (id: unknown) => text(game.suppliers.find((supplier) => supplier.id === id)?.name, text(id))
   const resultLabel: Record<string, string> = { normal: '正常交付', delivered: '正常交付', delay: '延误', rework: '返工' }
 
-  // 工作项归属：核心回执只给 item_id，界面用当前项目结构还原到「作品 / 集 / 阶段」，不推断任何未记录的结果。
-  const itemMeta = new Map<string, { work: string; episode: number | null; stage: string | null; key: string }>()
+  // 工作项归属：核心回执只给 item_id，界面用当前项目结构还原到「作品 / 生产单元 / 阶段」。
+  const itemMeta = new Map<string, { work: string; unit: string; stage: string | null; key: string }>()
   for (const work of game.works) {
-    for (const item of work.common.items) itemMeta.set(item.id, { work: work.offer.name, episode: null, stage: null, key: item.key })
+    for (const item of work.common.items) itemMeta.set(item.id, { work: work.offer.name, unit: productionUnitLabel(work.offer.scale, 0, true), stage: null, key: item.key })
     for (const episode of work.episodes) {
       for (const stage of episode.stages) {
-        for (const item of stage.items) itemMeta.set(item.id, { work: work.offer.name, episode: episode.index, stage: stage.key, key: item.key })
+        for (const item of stage.items) itemMeta.set(item.id, { work: work.offer.name, unit: productionUnitLabel(work.offer.scale, episode.index), stage: stage.key, key: item.key })
       }
     }
   }
@@ -109,7 +114,7 @@ function WeekReceiptPanel({ game, report }: { game: V4GameState; report: V4WeekR
     const id = text(item.item_id)
     const meta = itemMeta.get(id)
     return {
-      id, work: meta?.work ?? workName(line.work_id), episode: meta?.episode ?? null,
+      id, work: meta?.work ?? workName(line.work_id), unit: meta?.unit ?? '未知生产单元',
       stage: meta?.stage ?? null, key: meta?.key ?? id.split('.').pop() ?? id, points: number(item.points), qualityGain: number(item.quality_gain),
     }
   })).filter((line) => line.points !== 0 || line.qualityGain !== 0)
@@ -160,9 +165,9 @@ function WeekReceiptPanel({ game, report }: { game: V4GameState; report: V4WeekR
       <div className="v4-subheading"><h4 id="week-item-title">工作项产出明细</h4><span>{itemLines.length} 个工作项本周有变化</span></div>
       <div className="v4-table-wrap"><table data-testid="week-receipt-items">
         <caption>核心按工作项结算的周产出；只列出本周点数或质量有变化的工作项</caption>
-        <thead><tr><th>作品</th><th>集 / 阶段</th><th>工作项</th><th>本周点数</th><th>质量增量</th></tr></thead>
+        <thead><tr><th>作品</th><th>生产单元 / 阶段</th><th>工作项</th><th>本周点数</th><th>质量增量</th></tr></thead>
         <tbody>{itemLines.map((line) => <tr key={line.id}>
-          <th>{line.work}</th><td>{line.episode === null ? '公共制作' : `第 ${line.episode} 集`}{line.stage ? ` · ${stageLabel[line.stage] ?? line.stage}` : ''}</td>
+          <th>{line.work}</th><td>{line.unit}{line.stage ? ` · ${stageLabel[line.stage] ?? line.stage}` : ''}</td>
           <td>{line.key}</td><td>{line.points > 0 ? `+${line.points}` : line.points}</td><td>{line.qualityGain > 0 ? `+${line.qualityGain}` : line.qualityGain}</td>
         </tr>)}</tbody>
       </table></div>
@@ -370,7 +375,7 @@ export default function V4Workbench() {
       <div className="v4-offer-layout">
         <div className="v4-offer-list">{game.market.slots.length === 0 ? <p className="v4-empty">本周没有可接企划。推进周次以刷新市场。</p> : game.market.slots.map((offer) =>
           <article className={`v4-offer ${selectedOfferId === offer.id ? 'is-selected' : ''}`} key={offer.id}>
-            <div><span className="v4-tag">{offer.offer_source_type === 'market' || offer.source === 'market' ? '市场企划' : offer.origin}</span>{productionSpecTag(offer.blueprint_id) && <span className="v4-tag">{productionSpecTag(offer.blueprint_id)}</span>}<h3>{offer.name}</h3><p>{offer.genre} · {offer.episode_count} 集 · {offer.duration_weeks} 周</p>
+            <div><span className="v4-tag">{offer.offer_source_type === 'market' || offer.source === 'market' ? '市场企划' : offer.origin}</span>{productionSpecTag(offer.blueprint_id) && <span className="v4-tag">{productionSpecTag(offer.blueprint_id)}</span>}<h3>{offer.name}</h3><p>{offer.genre} · {offer.scale === 'movie' ? '剧场版整片' : `${offer.episode_count} 集`} · {offer.duration_weeks} 周</p>
               <p className="v4-fineprint">声望门槛 {offer.min_reputation}{game.company.reputation < offer.min_reputation ? `（当前 ${game.company.reputation}，未达标）` : ''} · 热度 {genreHeatText(game.market.heat, offer.genre)}{offer.locked_until ? ` · 锁定期至 W${offer.locked_until}` : ''}{offer.deposit_paid > 0 ? ` · 已付定金 ${money(offer.deposit_paid)}` : ''}</p>
             </div>
             <dl><div><dt>合同预算</dt><dd>{money(offer.contract_budget)}</dd></div><div><dt>目标质量</dt><dd>{offer.target_quality}</dd></div><div><dt>到期</dt><dd>W{offer.expires_week}</dd></div></dl>
@@ -440,7 +445,7 @@ export default function V4Workbench() {
         <header><div><span className="v4-tag">{modeLabel(work.mode)} · {work.source}</span><h3>{work.name}</h3></div><div className="v4-rating"><span>评级</span><strong>{work.rating}</strong></div></header>
         <dl><div><dt>结束周 / 原因</dt><dd>W{work.end_week} · {work.end_reason}</dd></div><div><dt>质量</dt><dd>{work.quality_score}</dd></div><div><dt>BD/DVD 公司净收</dt><dd>{money(work.bd_revenue)}</dd></div><div><dt>委员会池</dt><dd>{money(work.committee_pool)}</dd></div><div><dt>商业应收合计</dt><dd>{money(work.finance_summary.commercial_share)}</dd></div><div><dt>项目归因利润</dt><dd>{money(work.finance_summary.profit)}</dd></div></dl>
         <div className="v4-table-wrap"><table><caption>逐渠道结算对账</caption><thead><tr><th>渠道</th><th>总票房</th><th>净额</th><th>归属</th><th>公司实收</th></tr></thead><tbody>{work.channel_breakdown.map((channel) => <tr key={channel.window}><th>{windowLabel[channel.window]}</th><td>{money(channel.gross)}</td><td>{money(channel.net)}</td><td>{channel.owner === 'company' ? '公司' : '委员会池'}</td><td>{money(channel.company_received)}</td></tr>)}</tbody><tfoot><tr><th>合计</th><td>{money(work.commercial_revenue)}</td><td>{money(work.committee_pool + work.bd_revenue)}</td><td>—</td><td>{money(work.finance_summary.commercial_share)}</td></tr></tfoot></table></div><BdInheritanceNote work={work} />
-        {work.episodes.some((episode) => episode.grade_cap) && <p className="v4-fineprint" data-testid="archive-grade-cap">评级上限：外包覆盖较高的集数封顶 B。这是承包覆盖度带来的上限，想提高最终表现需要提高社内占比或由监督修型。</p>}
+        {work.episodes.some((episode) => episode.grade_cap) && <p className="v4-fineprint" data-testid="archive-grade-cap">评级上限：外包覆盖较高的{work.scale === 'movie' ? '整片' : '集数'}封顶 B。这是承包覆盖度带来的上限，想提高最终表现需要提高社内占比或由监督修型。</p>}
         <p className="v4-fineprint">Archive 为公司应收归因，不另设项目现金池。团队：{work.team.map((member) => member.name).join('、') || '无'}。</p>
         <TeamSnapshotTable team={work.team} caption={`${work.name} · 交付时团队快照`} />
       </article>)}</div>
@@ -773,7 +778,7 @@ function WeekPreviewPanel({ game, work }: { game: V4GameState; work: V4Project }
           <thead><tr><th>员工</th><th>工作项</th><th>预计点数</th><th>流转原因</th><th>排序档位</th></tr></thead>
           <tbody>{line.assignments.map((item, index) => <tr key={`${item.staff_id}.${item.item_id}.${index}`} className={item.polish ? 'is-polish' : ''}>
             <th>{item.staff_name}</th>
-            <td>{item.episode_index > 0 ? `第 ${item.episode_index} 集 · ` : '公共制作 · '}{stageLabel[item.stage] ?? (item.stage || '—')} · {item.item_key}</td>
+            <td>{productionUnitLabel(work.offer.scale, item.episode_index, item.stage == null)} · {stageLabel[item.stage] ?? (item.stage || '—')} · {item.item_key}</td>
             <td>{item.polish ? `打磨 ${item.points}` : item.points}</td>
             <td>{item.reason}{item.polish && item.polish_preview !== null && <small> · 预计 {item.polish_preview.recovery_milli > 0 ? `修复 +${item.polish_preview.recovery_milli / 1000}` : ''}{item.polish_preview.uplift_milli > 0 ? `${item.polish_preview.recovery_milli > 0 ? ' / ' : ''}拔高 +${item.polish_preview.uplift_milli / 1000}` : ''} 分</small>}{item.polish && item.polish_preview === null && <small> · 资格不符，本周不投入</small>}</td>
             <td>{item.priority}</td>
@@ -794,7 +799,7 @@ function WeekPreviewPanel({ game, work }: { game: V4GameState; work: V4Project }
             <caption>核心只读预演明细，界面不另算缺口</caption>
             <thead><tr><th>工作项</th><th>剩余</th><th>需求·周</th><th>预计社内</th><th>已签覆盖</th><th>计划外购</th></tr></thead>
             <tbody>{gapRows.map((item) => <tr key={item.item_id}>
-              <th>{item.episode_index > 0 ? `第 ${item.episode_index} 集 · ` : '公共制作 · '}{stageLabel[item.stage] ?? (item.stage || '—')} · {item.item_key}</th>
+              <th>{productionUnitLabel(work.offer.scale, item.episode_index, item.episode_index <= 0)} · {stageLabel[item.stage] ?? (item.stage || '—')} · {item.item_key}</th>
               <td>{item.remaining}</td><td>{item.demand_per_week}</td><td>{item.inhouse_points}</td>
               <td>{item.committed_per_week}</td><td>{item.gap}</td>
             </tr>)}</tbody>

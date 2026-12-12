@@ -1432,6 +1432,72 @@ test('质量：全片按公共 200‰ / 单集 800‰ 合成，单集内按工�
   assert.equal(oneWeight, 14, '单集内单个 140‰ 工作项满分应贡献 14 分')
 })
 
+function startMovieFixture(seed = 20261212) {
+  let state = funded(ok('initialize', { seed }).state, 600_000_000)
+  const offer = generateOffer(seed, 0, 0, {
+    cell: 'movie_small', applyCapacityFilter: false, workPct: 0, budgetPct: 0,
+    weekDelta: 0, nonOutPct: 0, sourceType: 'market', params: { high_spec_chance_percent: 0 },
+  })
+  state.market.slots[0] = { ...offer, id: 'offer_movie_test', min_reputation: 0, allowed_modes: ['contract'] }
+  return ok('start_work', { state, offer_id: 'offer_movie_test', mode: 'contract' })
+}
+
+test('电影运行时：单个特殊单集实例化整片，整集打包包含可外包声音工序', () => {
+  const started = startMovieFixture()
+  let state = started.state
+  const work = state.works.find((entry) => entry.id === started.work_id)
+  assert.equal(work.offer.scale, 'movie')
+  assert.equal(work.offer.blueprint_id, 'movie_small')
+  assert.equal(work.episodes.length, 1, '电影只能实例化一个特殊单集')
+  assert.equal(work.common.items.length, 4)
+  assert.equal(allItems(state, work.id).length, 18)
+  for (const item of work.common.items) item.work_done = item.work_total
+  for (const key of ['ep01.script', 'ep01.layout', 'ep01.animation_supervision', 'ep01.color_design', 'ep01.picture_editing']) {
+    const item = findItem(state, work.id, key)
+    item.work_done = item.work_total
+  }
+  const supplier = structuredClone(state.suppliers[0])
+  supplier.id = 'supplier_movie_all'
+  supplier.name = '电影全工序协力'
+  supplier.specialties = ['original_art', 'animation', 'sound']
+  supplier.capacity_per_week = 5000
+  state.suppliers = [supplier]
+  const packed = ok('package_episode', {
+    state, work_id: work.id, episode_id: 'ep01', supplier_id: 'supplier_movie_all',
+  })
+  assert.equal(packed.item_count, 5, '电影整集打包应覆盖四项画面外包工序与声音制作')
+  assert.ok(packed.contracts.some((contract) => contract.item_id.endsWith('.sound_production')),
+    '电影第六阶段的可外包声音制作必须纳入打包')
+})
+
+test('电影运行时：唯一单集的归档质量包含公共准备与整片生产', () => {
+  const started = startMovieFixture(20261213)
+  let state = completeWork(started.state, started.work_id, 100)
+  const work = state.works.find((entry) => entry.id === started.work_id)
+  for (const item of work.common.items) {
+    for (const dim of Object.keys(item.quality)) item.quality[dim] = 100
+    item.in_house_points = item.work_total
+    item.in_house_ability_centi_sum = item.work_total * 100 * 100
+    item.external_points = 0
+    item.external_quality_milli_sum = 0
+    item.external_min_quality = 0
+  }
+  for (const episode of work.episodes) for (const stage of episode.stages) {
+    for (const item of stage.items) {
+      for (const dim of Object.keys(item.quality)) item.quality[dim] = 0
+      item.in_house_points = item.work_total
+      item.in_house_ability_centi_sum = 0
+      item.external_points = 0
+      item.external_quality_milli_sum = 0
+      item.external_min_quality = 0
+    }
+  }
+  state.events.pending = []
+  const delivered = ok('deliver_work', { state, work_id: started.work_id })
+  const archivedEpisode = delivered.state.archive.works[0].episodes[0]
+  assert.equal(archivedEpisode.quality.dims.story, 16, '公共准备 160‰ 的质量贡献必须进入电影整片归档')
+  assert.equal(archivedEpisode.quality.mean, 16)
+})
 test('C-3：Archive 六维固定 0–100，全片终评仍保留 105 上限', () => {
   let state = setupTiny(31)
   completeWork(state, 'work_01', 105)
@@ -3241,6 +3307,22 @@ test('M0 命令 12-14：原创草稿创建、提案采纳/拒绝', () => {
 
 // ---- 裁决二（issue #235）：员工原创提案与市场 Offer 按项目来源分轨 ----
 
+function addMovieQualifiedSupervisor(state) {
+  const next = structuredClone(state)
+  const member = next.staff.find((entry) => entry.role === '监督')
+  assert.ok(member, '电影测试夹具必须使用正式监督职业员工')
+  // 本组验证草稿经济与蓝图映射，不验证开局监督能否承接中型电影；
+  // 将既有监督调整为合格值，保持四人编制，不额外制造第五个核心员工。
+  for (const ability of Object.keys(member.abilities)) {
+    member.abilities[ability] = 100
+    member.potential[ability] = 100
+  }
+  member.assignment_work_id = null
+  member.last_participation = null
+  member.forced_rest_weeks = 0
+  return next
+}
+
 function staffProposalState(seed = 7, weeks = 2) {
   let state = funded(ok('initialize', { seed }).state)
   state.company.reputation = 200   // 高于原创草稿门槛 kDraftMinReputation=120（DEC-PLAN-001）
@@ -3272,7 +3354,7 @@ test('裁决二：员工原创提案按坐标确定性出现，且不占市场�
 })
 
 test('裁决二：采纳走与玩家自主原创完全相同的经济口径，并能委员会立项', () => {
-  const state = staffProposalState()
+  const state = addMovieQualifiedSupervisor(staffProposalState())
   const proposal = state.market.staff_proposal
   const adopted = ok('review_staff_proposal', { state, action: 'adopt' })
   assert.equal(adopted.state.market.staff_proposal, null, '采纳后提案槽必须清空')
@@ -3289,7 +3371,8 @@ test('裁决二：采纳走与玩家自主原创完全相同的经济口径，�
   const clean = structuredClone(state)
   clean.market.staff_proposal = null
   const reference = ok('create_custom_offer', {
-    state: clean, name: proposal.name, source: 'original', scale: proposal.scale, style: 'normal' })
+    state: clean, name: proposal.name, source: 'original', scale: proposal.scale, style: 'normal',
+    ...(proposal.scale === 'movie' ? { tier: proposal.tier } : {}) })
   const volatileKeys = new Set(['id', 'created_week', 'name', 'genre', 'proposed_by'])
   const strip = (entry) => Object.fromEntries(Object.entries(entry).filter(([key]) => !volatileKeys.has(key)))
   assert.deepEqual(strip(draft), strip(reference.state.market.custom_offer))
@@ -3314,9 +3397,36 @@ test('裁决二：修改只开放规模与风格，经济字段仍按矩阵重�
   assert.equal(draft.duration_weeks, reference.state.market.custom_offer.duration_weeks)
   assert.equal(draft.total_work, reference.state.market.custom_offer.total_work)
   assert.equal(draft.blueprint_id, reference.state.market.custom_offer.blueprint_id)
-  for (const bad of [{ scale: 'movie' }, { scale: 'novella' }, { style: 'retro' }]) {
+  for (const bad of [{ scale: 'novella' }, { style: 'retro' }]) {
     const rejected = call('review_staff_proposal', { state, action: 'modify', ...bad })
     assert.equal(rejected.error?.code, 'INVALID_INPUT', JSON.stringify(bad))
+  }
+})
+
+test('电影员工原创提案按卡片档位实例化对应蓝图、预算与工期', () => {
+  const expected = [
+    { card_id: 'proj_summer_relay', tier: 'small', blueprint_id: 'movie_small', budget: 140000000, weeks: 36, work: 10000 },
+    { card_id: 'proj_moonback_signal_station', tier: 'medium', blueprint_id: 'movie_medium', budget: 256000000, weeks: 48, work: 16000 },
+    { card_id: 'proj_pale_era_surveyor', tier: 'large', blueprint_id: 'movie_large', budget: 444000000, weeks: 64, work: 24000 },
+  ]
+  for (const [index, spec] of expected.entries()) {
+    const state = funded(ok('initialize', { seed: 20261220 + index }).state)
+    state.company.reputation = 120
+    state.market.staff_proposal = {
+      id: `staff_proposal_movie_${spec.tier}`, card_id: spec.card_id,
+      name: `测试电影 ${spec.tier}`, source: 'original', scale: 'movie', tier: spec.tier,
+      blueprint_id: spec.blueprint_id, genre: 'scifi', logline: '电影原创提案档位回归测试',
+      proposed_by: state.staff[0].id, proposed_week: 0, expires_week: 4,
+    }
+    const adopted = ok('review_staff_proposal', { state, action: 'adopt' })
+    const draft = adopted.state.market.custom_offer
+    assert.equal(draft.scale, 'movie')
+    assert.equal(draft.tier, spec.tier)
+    assert.equal(draft.blueprint_id, spec.blueprint_id)
+    assert.equal(draft.contract_budget, spec.budget)
+    assert.equal(draft.duration_weeks, spec.weeks)
+    assert.equal(draft.total_work, spec.work)
+    assert.equal(draft.episode_count, 1)
   }
 })
 
@@ -3357,7 +3467,7 @@ test('裁决二：提案命令的守卫齐全且失败原子', () => {
   const cases = [
     [{ action: 'publish' }, 'INVALID_INPUT'],
     [{ action: 1 }, 'INVALID_INPUT'],
-    [{ action: 'adopt', scale: 'movie' }, 'INVALID_INPUT'],
+    [{ action: 'adopt', scale: 'novella' }, 'INVALID_INPUT'],
     [{ action: 'adopt', style: 3 }, 'INVALID_INPUT'],
   ]
   for (const [extra, code] of cases) {
@@ -3402,6 +3512,8 @@ test('裁决二：提案供给与 TS Oracle 逐周同式（含被占用与到期
       }
       assert.ok(actual, `seed ${seed} 第 ${week} 周应有提案`)
       assert.equal(actual.card_id, expectedSlot.card_id)
+      assert.equal(actual.tier, expectedSlot.tier)
+      assert.equal(actual.blueprint_id, expectedSlot.blueprint_id)
       assert.equal(actual.proposed_by, expectedSlot.proposed_by)
       assert.equal(actual.proposed_week, expectedSlot.proposed_week)
       assert.equal(actual.expires_week, expectedSlot.expires_week)
@@ -3421,7 +3533,7 @@ test('裁决二：提案供给与处理同 seed 可复现，存档 round-trip �
 })
 
 test('裁决二：两条来源交付后 WorkRecord 与 Archive 结构同构', () => {
-  const base = staffProposalState()
+  const base = addMovieQualifiedSupervisor(staffProposalState())
   const proposal = base.market.staff_proposal
   assert.ok(proposal && typeof proposal === 'object')
   const knownPartners = base.partners.filter((partner) => partner.status === 'known').slice(0, 1).map((partner) => partner.id)
@@ -3441,7 +3553,7 @@ test('裁决二：两条来源交付后 WorkRecord 与 Archive 结构同构', ()
   const clean = structuredClone(base)
   clean.market.staff_proposal = null
   const custom = ok('create_custom_offer', { state: clean, name: proposal.name, source: 'original',
-    scale: proposal.scale, style: 'normal' })
+    scale: proposal.scale, style: 'normal', ...(proposal.scale === 'movie' ? { tier: proposal.tier } : {}) })
   const customStarted = ok('start_work', { state: custom.state, offer_id: custom.offer_id, mode: 'committee',
     percent: 10, committee_partner_ids: knownPartners })
   const customDelivered = deliver(customStarted.state, customStarted.work_id)
@@ -7907,14 +8019,15 @@ test('IP 上门企划进入运行时补位槽位并按 10% 档冻结定金', () 
   assert.ok(visits > 0 && visits < total, `IP 上门应随机出现但不占满（${visits}/${total}）`)
 })
 
-test('提案与原创草稿按 scale 映射已注册蓝图，剧场版未注册前不产出', () => {
+test('提案与原创草稿按 scale 映射已注册蓝图，含剧场版特殊单集', () => {
   const expected = {
     ova: ['ova_medium', 'ova_medium', 2],
     short: ['short_small', 'short_small', 4],
     tv: ['tv_small', 'tv_standard', 10],
+    movie: ['movie_medium', 'movie_medium', 1],
   }
   for (const [scale, [cell, blueprintId, episodes]] of Object.entries(expected)) {
-    let state = rich(ok('initialize', { seed: 7 }).state)
+    let state = addMovieQualifiedSupervisor(funded(rich(ok('initialize', { seed: 7 }).state), 600_000_000))
     state.company.reputation = 200
     const created = ok('create_custom_offer', {
       state, name: `原创_${scale}`, source: 'original', scale, style: 'normal',
@@ -7933,21 +8046,30 @@ test('提案与原创草稿按 scale 映射已注册蓝图，剧场版未注册�
     assert.equal(started.state.works[0].episodes.length, episodes)
     assert.deepEqual(ok('validate_state', { state: started.state }), { valid: true })
   }
-  let state = rich(ok('initialize', { seed: 7 }).state)
-  state.company.reputation = 200
-  assert.equal(call('create_custom_offer', {
-    state, name: '剧场版草稿', source: 'original', scale: 'movie', style: 'normal',
-  }).error.code, 'INVALID_INPUT')
+  let largeState = addMovieQualifiedSupervisor(funded(rich(ok('initialize', { seed: 71 }).state), 600_000_000))
+  largeState.company.reputation = 200
+  const largeDraft = ok('create_custom_offer', {
+    state: largeState, name: '原创电影_大型', source: 'original', scale: 'movie', tier: 'large', style: 'normal',
+  }).state.market.custom_offer
+  assert.equal(largeDraft.tier, 'large')
+  assert.equal(largeDraft.blueprint_id, 'movie_large')
+  assert.equal(largeDraft.contract_budget, 444000000)
+  assert.equal(largeDraft.duration_weeks, 64)
+  assert.equal(largeDraft.total_work, 24000)
+  const invalidTier = call('create_custom_offer', {
+    state: largeState, name: '错误档位', source: 'original', scale: 'movie', tier: 'extra_large', style: 'normal',
+  })
+  assert.equal(invalidTier.error?.code, 'INVALID_INPUT')
 
   const seeds = new Map()
   for (let seed = 1; seed <= 30; seed++) {
     for (let week = 1; week <= 12; week++) {
       const proposal = generateProposal(seed, week, [{ id: 'partner_tv', status: 'known', channels: ['tv'] }])
       seeds.set(proposal.scale, [proposal.matrix_cell, proposal.blueprint_id, proposal.episode_count])
-      assert.notEqual(proposal.scale, 'movie')
+      assert.ok(['ova', 'short', 'tv', 'movie'].includes(proposal.scale))
     }
   }
-  assert.deepEqual(seeds.size, 3)
+  assert.deepEqual(seeds.size, 4)
   for (const [scale, value] of Object.entries(expected)) assert.deepEqual(seeds.get(scale), value)
 })
 

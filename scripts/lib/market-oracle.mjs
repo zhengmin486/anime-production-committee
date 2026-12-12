@@ -13,7 +13,7 @@
 //
 // 坐标随机统一使用 scripts/lib/coordinate-random.mjs，与 kernel.cpp 同一算法。
 // 坐标：stream=market(4)，purpose=hash('offer_gen') / hash('heat') / hash('market_project_card')。
-// Offer 数值仍用 offer_gen 的 index*16+k（k=1..15，k0 保留历史题材坐标）；内容卡身份另用 market_project_card 的 index 坐标。
+// Offer 数值仍用 offer_gen 的 index*16+k（k0 保留历史题材坐标；k12/k13 独立抽电影格与档位）；内容卡身份另用 market_project_card 的 index 坐标。
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { Stream, hashText, draw, drawBelow } from './coordinate-random.mjs'
@@ -127,7 +127,7 @@ export const DEFAULT_PARAMS = Object.freeze({
 
 // ---- DEC-PROD-006 矩阵行（与 runtime.cpp kScaleSpecs 同序同值）----
 // 集数/工期/制作费/Q_min/定金档取自 DECISION_LOG 矩阵表；工作量口径由已注册蓝图推导，
-// 不在本表重复。TV-大与剧场版蓝图仍 pending，故不进入随机候选池。
+// 不在本表重复。剧场版以一个特殊单集承载整片，现已注册小/中/大三档。
 // [M7_TEMP] 候选行等概率抽取，规格权重由 M7 标定。
 // [M7_TEMP] 2026-12-10 DEC-REP-003 同批把 Q_min 整体下调约一成（55/60/68/58/62/65/65/68 → 50/55/62/53/57/60/60/62）。
 export const MATRIX_CELLS = Object.freeze([
@@ -141,6 +141,9 @@ export const MATRIX_CELLS = Object.freeze([
   { cell: 'tv_medium', scale: 'tv', size: 'medium', episodes: 12, weeks: 52, budget: 200000000, target_quality: 62, deposit_rate_permille: 100, blueprint_id: 'tv_medium', high_spec_blueprint_id: 'tv_medium_high_spec' },
   // TV-大在 DEC-REP-003 下调批次之外注册，沿用 DEC-PROD-006 Q_min=70。
   { cell: 'tv_large', scale: 'tv', size: 'large', episodes: 16, weeks: 64, budget: 269000000, target_quality: 70, deposit_rate_permille: 120, blueprint_id: 'tv_large', high_spec_blueprint_id: 'tv_large_high_spec' },
+  { cell: 'movie_small', scale: 'movie', size: 'small', episodes: 1, weeks: 36, budget: 140000000, target_quality: 76, deposit_rate_permille: 150, blueprint_id: 'movie_small', high_spec_blueprint_id: 'movie_small_high_spec' },
+  { cell: 'movie_medium', scale: 'movie', size: 'medium', episodes: 1, weeks: 48, budget: 256000000, target_quality: 82, deposit_rate_permille: 150, blueprint_id: 'movie_medium', high_spec_blueprint_id: 'movie_medium_high_spec' },
+  { cell: 'movie_large', scale: 'movie', size: 'large', episodes: 1, weeks: 64, budget: 444000000, target_quality: 88, deposit_rate_permille: 150, blueprint_id: 'movie_large', high_spec_blueprint_id: 'movie_large_high_spec' },
 ])
 
 // ---- DEC-MARKET-003 坐标微扰与两项硬校验 ----
@@ -223,7 +226,13 @@ export function generateOffer(seed, week, index, opts = {}) {
   // 开局目录槽（DEC-MARKET-005 的 TV-小挑战路线）不是随机企划，可显式关闭产能过滤。
   const forced = opts.cell ? MATRIX_CELLS.find((cell) => cell.cell === opts.cell) : null
   if (opts.cell && !forced) throw new Error(`未知矩阵行 ${opts.cell}`)
-  const drawn = forced ?? MATRIX_CELLS[subBelow(1, MATRIX_CELLS.length)]
+  // 电影使用独立坐标，保持既有八格矩阵的历史随机序列。
+  const legacyCells = MATRIX_CELLS.filter((cell) => cell.scale !== 'movie')
+  const movieCells = MATRIX_CELLS.filter((cell) => cell.scale === 'movie')
+  const movieRoll = subBelow(12, 100)
+  const drawn = forced ?? (movieRoll >= 38 && movieRoll < 52
+    ? movieCells[subBelow(13, movieCells.length)]
+    : legacyCells[subBelow(1, legacyCells.length)])
   const highSpecRequested = opts.productionSpec === 'high_spec' ||
     (!opts.cell && subBelow(10, 100) < params.high_spec_chance_percent)
   const highSpecCandidate = highSpecRequested && drawn.high_spec_blueprint_id
@@ -550,15 +559,15 @@ export function draftWeeks(scale) {
 }
 
 // 提案/草稿的 scale → 矩阵代表行（与 C++ registered_spec_for_scale 同序）：
-// 剧场版在 DEC-PROD-006 无矩阵行，未注册蓝图前不产出。
+// 剧场版已注册小/中/大矩阵格，草稿与提案统一映射到中型整片基准。
 export function registeredSpecForScale(scale) {
-  const cell = { ova: 'ova_medium', short: 'short_small', tv: 'tv_small' }[scale]
+  const cell = { ova: 'ova_medium', short: 'short_small', tv: 'tv_small', movie: 'movie_medium' }[scale]
   return cell ? MATRIX_CELLS.find((row) => row.cell === cell) ?? null : null
 }
 
 // 提案每周生成概率 [PLACEHOLDER]；占用时保留既有提案（不重复堆叠）。
 export const PROPOSAL_CHANCE_PERCENT = 40
-const PROPOSAL_SCALES = Object.freeze(['ova', 'short', 'tv'])
+const PROPOSAL_SCALES = Object.freeze(['ova', 'short', 'tv', 'movie'])
 const PROPOSAL_SOURCES = Object.freeze(['manga', 'light_novel', 'game', 'original'])
 const PROPOSAL_STYLES = Object.freeze(['normal', 'meme', 'ai'])
 

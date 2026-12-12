@@ -6,7 +6,7 @@
   "genre": "fantasy",
   "scale": "movie",
   "tier": "large",
-  "blueprint_id": "movie_high_spec",
+  "blueprint_id": "movie_large",
   "episode_count": 1,
   "contract_budget": 444000000,
   "duration_weeks": 64,
@@ -35,5 +35,5 @@
     "overseas": true
   },
   "tuning_status": "M7_TEMP: 数值锚定 DEC-PROD-006 4x3 矩阵",
-  "blueprint_status": "pending"
+  "blueprint_status": "registered"
 }

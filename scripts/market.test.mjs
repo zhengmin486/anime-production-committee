@@ -100,6 +100,7 @@ test('DEC-PROD-006：每个矩阵行的 blueprint_id/集数/工作量与已注�
     ova_small: [2700, 1180], ova_medium: [5000, 1960], ova_large: [7300, 2740],
     short_small: [9200, 3920], short_medium: [13200, 5280], short_large: [17200, 6640],
     tv_small: [25800, 10600], tv_medium: [30000, 11760], tv_large: [38400, 14080],
+    movie_small: [10000, 5500], movie_medium: [16000, 9600], movie_large: [24000, 15600],
   }
   for (const cell of MATRIX_CELLS) {
     const doc = JSON.parse(readFileSync(`docs/blueprints/${cell.blueprint_id}.blueprint.json`, 'utf8'))
@@ -108,6 +109,28 @@ test('DEC-PROD-006：每个矩阵行的 blueprint_id/集数/工作量与已注�
     const metrics = blueprintMetrics(cell.blueprint_id)
     assert.deepEqual([metrics.total_work, metrics.non_outsourceable_work], expected[cell.cell],
       `${cell.cell} 工作量与 DEC-PROD-006 矩阵不符`)
+  }
+})
+
+test('电影蓝图：特殊单集承载整片，三档工作项结构与全片权重分别成立', () => {
+  const expected = {
+    movie_small: { common: 4, episode: 14, commonWeight: 160, total: 10000, nonOut: 5500 },
+    movie_medium: { common: 5, episode: 16, commonWeight: 150, total: 16000, nonOut: 9600 },
+    movie_large: { common: 5, episode: 19, commonWeight: 140, total: 24000, nonOut: 15600 },
+  }
+  for (const [cell, spec] of Object.entries(expected)) {
+    const doc = JSON.parse(readFileSync(`docs/blueprints/${cell}.blueprint.json`, 'utf8'))
+    const weights = [...doc.common, ...doc.episode].reduce((sum, item) => sum + item.quality_weight_permille, 0)
+    const commonWeight = doc.common.reduce((sum, item) => sum + item.quality_weight_permille, 0)
+    const metrics = blueprintMetrics(cell)
+    assert.equal(doc.scale, 'movie')
+    assert.equal(doc.episode_count, 1)
+    assert.equal(doc.common.length, spec.common)
+    assert.equal(doc.episode.length, spec.episode)
+    assert.equal(commonWeight, spec.commonWeight)
+    assert.equal(weights, 1000, '电影全片质量权重必须全局合计 1000‰')
+    assert.ok(doc.episode.some((item) => item.is_gate === true), '整片必须有交付门槛')
+    assert.deepEqual([metrics.total_work, metrics.non_outsourceable_work], [spec.total, spec.nonOut])
   }
 })
 
@@ -213,12 +236,12 @@ test('#182 跨编制不变式：市场里出现的每个高规格企划都通过
   }
 })
 
-test('矩阵候选覆盖 OVA/短篇/TV 三类规模', () => {
+test('矩阵候选覆盖 OVA/短篇/TV/剧场版四类规模', () => {
   const scales = new Set()
   for (let seed = 1; seed < 40; seed++) {
     for (let i = 0; i < 4; i++) scales.add(generateOffer(seed, i, i, { coreStaffSlots: 24 }).scale)
   }
-  assert.deepEqual([...scales].sort(), ['ova', 'short', 'tv'])
+  assert.deepEqual([...scales].sort(), ['movie', 'ova', 'short', 'tv'])
 })
 
 test('DEC-MARKET-003 微扰边界：工作量 ±8%、制作费 ±10%、工期 ±2 周', () => {
