@@ -53,6 +53,7 @@ const suppliers = [...cards]
   .sort((a, b) => (a.catalog_order ?? 0) - (b.catalog_order ?? 0))
   .map((doc) => Object.fromEntries(SUPPLIER_FIELDS.map((field) => [field, doc[field]])))
 const supplier_unlocks = [...cards]
+  .sort((a, b) => (a.catalog_order ?? 0) - (b.catalog_order ?? 0))
   .filter((doc) => Number.isInteger(doc.unlocked_reputation) && doc.unlocked_reputation > 0)
   .map((doc) => ({ id: doc.id, unlocked_reputation: doc.unlocked_reputation }))
 const bundle = { schema_version: 1, suppliers, supplier_unlocks }
