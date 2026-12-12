@@ -82,6 +82,23 @@ export function buildFingerprint(entry = DEFAULT_ENTRY, extra = {}) {
   }
 }
 
+/**
+ * SEP 自身源码指纹：sim/src 下所有 .mjs（策略、驱动、指标、执行器）的内容摘要。
+ * buildFingerprint 只覆盖引擎/内容/产物，不含 SEP 代码；同一 build 上改了策略或指标规则，
+ * 结果会变但 run_id 不变。把这份指纹并入 run_id，才能让「同身份逐位一致」的承诺成立。
+ */
+export function sepSourceFingerprint() {
+  const srcDir = join(SIM_ROOT, 'src')
+  const files = readdirSync(srcDir).filter((name) => name.endsWith('.mjs')).sort()
+  if (files.length === 0) throw new Error('SEP 源码指纹找不到 sim/src/*.mjs')
+  const digest = createHash('sha256')
+  for (const name of files) {
+    digest.update(name)
+    digest.update(readFileSync(join(srcDir, name)))
+  }
+  return digest.digest('hex')
+}
+
 function readFileSyncDir(dir) {
   return readdirSync(dir)
 }

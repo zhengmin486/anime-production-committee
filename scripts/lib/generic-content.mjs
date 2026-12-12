@@ -124,7 +124,7 @@ export function instantiate(seed, week, index, card, options = {}) {
 
   instance.name = joinText(card.derive.name.map((field) => instance[field]), '')
   instance.logline = joinText(card.derive.logline.map((field) => instance[field]), '')
-  instance.id = `${card.card_id}_w${week}_i${index}_s${seed}`
+  instance.id = `${card.card_id}_r${card.revision}_w${week}_i${index}_s${seed}`
   instance.generic_card_id = card.card_id
   instance.generic_revision = card.revision
   instance.generic_seed = seed

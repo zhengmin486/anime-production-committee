@@ -3,7 +3,8 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { median, percentile } from '../src/core.mjs'
+import { median, percentile, sepSourceFingerprint } from '../src/core.mjs'
+import { runIdOf } from '../src/run.mjs'
 import { assembleFact, checkInvariants, sumItems } from '../src/driver.mjs'
 import { createAccumulator, finalMetrics, ingest } from '../src/metrics.mjs'
 import { isBankruptcyEndReason } from '../src/end-reasons.mjs'
@@ -173,6 +174,21 @@ test('实验：spec 校验、哈希稳定、矩阵可复现', () => {
   assert.throws(() => validateSpec({ ...spec, hypothesis: '' }), /hypothesis/)
   assert.throws(() => validateSpec({ ...spec, weeks: 521 }), /520/)
   assert.throws(() => validateSpec({ ...spec, maxRuns: 2 }), /maxRuns/)
+})
+
+test('run_id：身份纳入 SEP 源码指纹与 policy_seed，同参数稳定', () => {
+  const sep = sepSourceFingerprint()
+  assert.match(sep, /^[0-9a-f]{64}$/, 'SEP 指纹应是完整 sha256')
+  assert.notEqual(sep, 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', '指纹不能是空文件列表的摘要')
+  assert.equal(sep, sepSourceFingerprint(), '同一份源码的指纹必须稳定')
+  const base = { buildId: 'b_test', sepSource: sep, policyId: 'generalist/expert', policySeed: 3, seed: 7, weeks: 520, scenarioId: 'default' }
+  const id = runIdOf(base)
+  assert.equal(id, runIdOf(base), '同身份必须同 id')
+  assert.match(id, /^r_[0-9a-f]{12}$/)
+  assert.notEqual(id, runIdOf({ ...base, policySeed: 4 }), 'policy_seed 变化必须换身份')
+  assert.notEqual(id, runIdOf({ ...base, sepSource: 'f'.repeat(64) }), 'SEP 代码变化必须换身份')
+  assert.notEqual(id, runIdOf({ ...base, seed: 8 }), '引擎 seed 变化必须换身份')
+  assert.notEqual(id, runIdOf({ ...base, buildId: 'b_other' }), '引擎 build 变化必须换身份')
 })
 
 test('统计：bootstrap 区间包含点估计，Cliff δ 有界', () => {

@@ -1,16 +1,16 @@
 // SEP 单局执行器：开引擎 → 逐周驱动 → 落盘 → 计算指标。
-// 一局的身份由 (build_id, scenario, policy, seed, weeks) 决定，同身份重跑必然逐位一致。
+// 一局的身份由 (build_id, sep_source, scenario, policy, policy_seed, seed, weeks) 决定，同身份重跑必然逐位一致。
 
 import { closeSync, existsSync, openSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
-import { ensureDir, loadEngine, shortHash, writeJson, DEFAULT_ENTRY, OPT_ENTRY } from './core.mjs'
+import { ensureDir, loadEngine, sepSourceFingerprint, shortHash, writeJson, DEFAULT_ENTRY, OPT_ENTRY } from './core.mjs'
 import { ActionGate, closeout, runWeek } from './driver.mjs'
 import { createAccumulator, finalMetrics, ingest } from './metrics.mjs'
 import { isBankruptcyEndReason } from './end-reasons.mjs'
 import { createPolicyById } from './policies.mjs'
 
-export function runIdOf({ buildId, policyId, seed, weeks, scenarioId }) {
-  return `r_${shortHash(`${buildId}|${scenarioId}|${policyId}|${seed}|${weeks}`, 12)}`
+export function runIdOf({ buildId, sepSource, policyId, policySeed, seed, weeks, scenarioId }) {
+  return `r_${shortHash(`${buildId}|${sepSource}|${scenarioId}|${policyId}|${policySeed}|${seed}|${weeks}`, 12)}`
 }
 
 function openSink(path) {
@@ -54,7 +54,8 @@ export async function runOne(options) {
   const acc = createAccumulator()
 
   const build = engine.fingerprint
-  const runId = runIdOf({ buildId: build.build_id, policyId, seed, weeks, scenarioId })
+  const sepSource = sepSourceFingerprint()
+  const runId = runIdOf({ buildId: build.build_id, sepSource, policyId, policySeed, seed, weeks, scenarioId })
   const dir = outDir ?? join('runs', runId)
   ensureDir(dir)
 
@@ -66,6 +67,7 @@ export async function runOne(options) {
   const manifest = {
     run_id: runId,
     build_id: build.build_id,
+    sep_source_hash: `sha256:${sepSource}`,
     entry: build.entry,
     scenario_id: scenarioId,
     policy: { id: policy.id, version: policy.version },
