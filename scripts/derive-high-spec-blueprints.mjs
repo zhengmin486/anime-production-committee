@@ -12,6 +12,7 @@ const VARIANTS = [
   ['short_medium', 'short_medium_high_spec'],
   ['short_large', 'short_large_high_spec'],
   ['tv_medium', 'tv_medium_high_spec'],
+  ['tv_large', 'tv_large_high_spec'],
 ]
 const TARGET = 'docs/blueprints'
 const check = process.argv.includes('--check')
@@ -57,4 +58,4 @@ for (const [baseId, id] of VARIANTS) {
   else writeFileSync(path, content)
 }
 if (check && changed > 0) process.exit(1)
-console.log('高规格蓝图派生检查完成：8 份（差异 ' + changed + '）')
+console.log('高规格蓝图派生检查完成：9 份（差异 ' + changed + '）')

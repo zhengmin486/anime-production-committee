@@ -1,5 +1,5 @@
 ---
-title: "当前进度与方向（2026-12-04）"
+title: "当前进度与方向（2026-12-11）"
 kind: status
 status: active
 owner: project
@@ -12,6 +12,13 @@ superseded_by: []
 # 当前进度与方向（2026-12-04）
 
 > 玩法规则以 [DECISION_LOG.md](../decisions/DECISION_LOG.md) 为唯一权威；目标领域架构以 [DOMAIN_ARCHITECTURE.md](../canon/DOMAIN_ARCHITECTURE.md) 为准；M0 工程契约及其 2026-11-25 修订见 [M0_CONTRACT_FREEZE.md](../canon/M0_CONTRACT_FREEZE.md)。规则确认、契约冻结、代码实现和验收是不同状态，不得混写。
+## TV-大型市场矩阵接入（2026-12-11）
+
+- TV-大型已作为第九个已注册市场矩阵格接入 Runtime 与 TypeScript Oracle；普通蓝图 `tv_large` 与高规格蓝图 `tv_large_high_spec` 均已注册。
+- 市场模板扩至 42 套，其中已注册高规格模板 18 套；市场改编卡池新增 1 张 TV-大型轻小说改编卡「风暴边境的第七航路」。
+- TV-大型普通基准为 16 集、64 周、2.69 亿元、Q_min 70、定金 12%；普通蓝图总工作量 38,400、不可外包 14,080。高规格蓝图总工作量 48,060、不可外包 30,252，相关倍率仍为 `[M7_TEMP]`。
+- `proj_iron_vanguard` 的 TV-大型原创卡仍待员工提案通道支持 tier；当前提案命令只接受 scale/style 且 `tv` 映射 TV-小，因此不把它误标为已接入。剧场版小/中/大保持 pending，按独立规格重新设计。
+- 本次只做内容/蓝图/市场链路与定向验证，不启动 520 周正式经营模拟。
 
 ## M7 正式开局输入确认（2026-12-07）
 
