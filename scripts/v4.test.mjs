@@ -3338,7 +3338,7 @@ test('裁决二：员工原创提案按坐标确定性出现，且不占市场�
   const proposal = state.market.staff_proposal
   assert.ok(proposal && typeof proposal === 'object', '两周后应有一条员工原创提案')
   assert.equal(proposal.source, 'original', '提案通道只接受原创来源')
-  assert.ok(originalCardIds.has(proposal.card_id), `提案卡必须在可提案目录里: ${proposal.card_id}`)
+  assert.ok(originalCardIds.has(proposal.card_id) || /^gpc_original_draft_r\\d+_w\\d+_i\\d+_s\\d+$/.test(proposal.card_id), `提案卡必须来自固定原创卡或带版本来源的通用原创卡: ${proposal.card_id}`)
   assert.equal(state.staff.some((member) => member.id === proposal.proposed_by && member.employment === 'core'), true,
     '提案人必须是在册核心员工')
   assert.equal(proposal.expires_week, proposal.proposed_week + 4, '提案窗口 [M7_TEMP] 4 周')

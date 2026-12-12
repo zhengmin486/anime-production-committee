@@ -9,6 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { draw, hashText, Stream } from './coordinate-random.mjs'
+import { instantiate, validateInstance } from './generic-content.mjs'
 
 // 卡片侧只投影「作品设定」，不投影经济数值；投影顺序即目录里的字段顺序。
 export const PROPOSAL_FIELDS = ['id', 'name', 'source_type', 'scale', 'tier', 'genre', 'logline', 'blueprint_id']
@@ -160,7 +161,18 @@ export const DRAFT_MIN_REPUTATION = 120   // = runtime.cpp kDraftMinReputation
  */
 export function staffProposalFor({ seed, week, cards, rosterIds, draftName = null, reputation }) {
   const purpose = hashText(PROPOSAL_PURPOSE_TEXT)
-  const eligible = cards.filter((card) => draftName === null || card.name !== draftName)
+  const genericDoc = JSON.parse(readFileSync('content/generic/project_cards.json', 'utf8'))
+  const generated = (genericDoc.cards ?? []).filter((card) => card.kind === 'original').map((card) => {
+    const instance = instantiate(seed, week, 0, card)
+    const issues = validateInstance(instance)
+    if (issues.length > 0) throw new Error(`通用原创提案实例非法：${issues.join('；')}`)
+    return {
+      id: instance.id, name: instance.name, source_type: instance.source_type,
+      scale: instance.scale, tier: instance.tier, blueprint_id: instance.blueprint_id,
+      genre: instance.genre, logline: instance.logline,
+    }
+  })
+  const eligible = [...cards, ...generated].filter((card) => draftName === null || card.name !== draftName)
   const proposers = [...rosterIds].sort()
   if (eligible.length === 0 || proposers.length === 0 || reputation < DRAFT_MIN_REPUTATION) return null
   if (draw(seed, week, Stream.market, purpose, 0) % PROPOSAL_EVERY_WEEKS !== 0) return null

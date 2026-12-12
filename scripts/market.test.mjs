@@ -61,9 +61,29 @@ test('正式改编企划卡按矩阵格进入市场，卡片选择与 seed/周/�
     assert.equal(first.tier, cell.size)
   }
   const opening = initialMarket(42)
-  assert.deepEqual(opening.map((offer) => [offer.name, offer.genre]), [
-    ['星海邮差', 'scifi'], ['雨夜食堂', 'daily'], ['机甲夏令营', 'action'], ['无声的告白', 'idol'],
-  ])
+  assert.equal(opening.length, 4, '通用卡不得改变市场四槽数量')
+  for (const [index, offer] of opening.entries()) {
+    const expected = marketProjectCardFor(42, 0, index, offer.scale, offer.tier)
+    assert.equal(offer.name, expected.name)
+    assert.equal(offer.genre, expected.genre)
+  }
+})
+
+test('通用市场卡与固定卡共存，且生成身份可复现并受矩阵格约束', () => {
+  const kinds = new Set()
+  for (const scaleTier of [['ova', 'small'], ['short', 'small']]) {
+    for (let seed = 1; seed <= 600; seed++) {
+      const [scale, tier] = scaleTier
+      const card = marketProjectCardFor(seed, 5, 0, scale, tier)
+      assert.equal(card.scale, scale)
+      assert.equal(card.tier, tier)
+      const repeated = marketProjectCardFor(seed, 5, 0, scale, tier)
+      assert.deepEqual(card, repeated)
+      kinds.add(card.generic_card_id ? 'generic' : 'fixed')
+    }
+  }
+  assert.ok(kinds.has('generic'), '覆盖到通用随机卡')
+  assert.ok(kinds.has('fixed'), '固定内容卡仍参与市场内容供给')
 })
 
 test('企划形状符合架构 §7.4 + §14.13 生命周期字段', () => {
