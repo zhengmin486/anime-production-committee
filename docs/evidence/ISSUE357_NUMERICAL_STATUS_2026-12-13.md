@@ -89,6 +89,6 @@ superseded_by: []
 ## 8. 本轮执行结果（2026-12-13）
 
 - **已落地**：六设施效果进入 `advance_week` 与 `preview_next_week` 共用路径；维护费并入 `compute_rigid_weekly_costs`；首版值全部登记在 [NUMERICAL_PARAMETERS_CATALOG §13.1](../canon/NUMERICAL_PARAMETERS_CATALOG.md)，仍为 `[M7_TEMP]`。
-- **锚点债**：干净 V1 提交 `1d33a95` 复现同 8 个失败，确认是 V1 自身遗留；同步 TS Oracle 并重锁受影响锚点后，`scripts/v4.test.mjs` 全量 **328/328 通过**。
+- **锚点债**：干净 V1 提交 `1d33a95` 复现同 8 个失败，确认是 V1 自身遗留；同步 TS Oracle 并重锁受影响锚点后，`scripts/v4.test.mjs` 全量通过（本分支 328/328，并入 `origin/main` 后重建 333/333）。`test:m7:strategy` 21/22 pass（1 skip），`sim:test` 30/30 通过。
 - **原生用例**：`game_core_test.cpp` 已补 `M7FacilityEffects.*`（中性、定向、升级放大、产能只作用对应工种）；本地 Windows 工具链缺 `rc.exe`，交 CI 执行。
 - **未做**：520 周正式模拟与 30 seed 分布仍未授权、未启动；因此本轮**不声称 S 档已可达**，只说明设施已能按设定影响结算。
