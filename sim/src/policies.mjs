@@ -376,11 +376,12 @@ export function createPolicy(spec) {
         // 2026-12-12 追加：储备要覆盖「在制作品剩余工期」而不是固定 6 周。注册剧场版/大档期后，
         // 单开会接 60+ 周的长活；此时把 55% 现金砸进 Lv4→5（1.35 亿）会让剩余现金撑不到交付
         // （seed 20261207 第 50 周升级后第 83 周破产，作品还差 34 周）。
-        // 只对单开按"剩余工期"算：多开的回款是错峰到达的，按最长在制工期卡会把三开的产能砍掉
-        // （实测三开交付 44→30、中止 7→15）。
-        const liveWeeks = opts.concurrency === 1
-          ? Math.max(0, ...producing(obs).map((work) => work.deadlineWeek - obs.week))
-          : 0
+        // 储备要覆盖到"下一笔回款"，而不是固定 6 周，也不是最长工期：
+        // 用最近一部在制作品的到期周（多开时回款会陆续到，按最长工期卡会砍掉三开产能：
+        // 实测三开交付 44→30、中止 7→15；只按单开算又会漏掉双开 —— 20261267 第 108 周破产）。
+        const liveWeeks = producing(obs).length === 0
+          ? 0
+          : Math.min(...producing(obs).map((work) => Math.max(0, work.deadlineWeek - obs.week)))
         const runwayWeeks = Math.max(opts.reserveWeeks, liveWeeks + 2)
         const reserveAfterUpgrade = weeklyFixedCostAfterUpgrade(obs) * runwayWeeks
         if (cost > 0 && obs.finance.balance >= cost * (opts.fillCapacity ? 2.0 : 1.5) + reserveAfterUpgrade) {
