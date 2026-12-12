@@ -25,7 +25,7 @@
   "options": [
     {
       "id": "scan_transfer",
-      "kind": "outsource",
+      "kind": "overtime",
       "label": "加价请合作方连夜扫描传输",
       "cost": 420000,
       "effects": [

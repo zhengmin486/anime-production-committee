@@ -25,7 +25,7 @@
   "options": [
     {
       "id": "rest_and_outsource",
-      "kind": "outsource",
+      "kind": "overtime",
       "label": "安排调休并转外包分担",
       "cost": 480000,
       "effects": [
@@ -43,7 +43,7 @@
     },
     {
       "id": "simplify_cuts",
-      "kind": "extension",
+      "kind": "accept",
       "label": "改画简单文戏卡暂缓",
       "cost": 0,
       "effects": [
