@@ -3299,13 +3299,12 @@ test('M0 命令 12-14：原创草稿创建、提案采纳/拒绝', () => {
 
 // ---- 裁决二（issue #235）：员工原创提案与市场 Offer 按项目来源分轨 ----
 
-function addMovieQualifiedSupervisor(state, id = 'staff_movie_supervisor') {
+function addMovieQualifiedSupervisor(state) {
   const next = structuredClone(state)
-  const source = next.staff.find((member) => member.role === '监督')
-  assert.ok(source, '电影测试夹具必须从正式监督职业员工复制资格')
-  const member = structuredClone(source)
-  member.id = id
-  member.name = `电影测试监督 ${id}`
+  const member = next.staff.find((entry) => entry.role === '监督')
+  assert.ok(member, '电影测试夹具必须使用正式监督职业员工')
+  // 本组验证草稿经济与蓝图映射，不验证开局监督能否承接中型电影；
+  // 将既有监督调整为合格值，保持四人编制，不额外制造第五个核心员工。
   for (const ability of Object.keys(member.abilities)) {
     member.abilities[ability] = 100
     member.potential[ability] = 100
@@ -3313,7 +3312,6 @@ function addMovieQualifiedSupervisor(state, id = 'staff_movie_supervisor') {
   member.assignment_work_id = null
   member.last_participation = null
   member.forced_rest_weeks = 0
-  next.staff.push(member)
   return next
 }
 
