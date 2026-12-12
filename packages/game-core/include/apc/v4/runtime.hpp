@@ -6,6 +6,7 @@
 #include <string>
 
 #include "apc/v4/model.hpp"
+#include "apc/v4/kernel.hpp"
 
 namespace apc::v4 {
 
@@ -70,6 +71,11 @@ std::string upgrade_facility_expansion(const std::string& input);
 std::string build_facility(const std::string& input);
 std::string upgrade_facility(const std::string& input);
 std::string expand_office(const std::string& input);
+
+// 从公司设施状态派生当周定向效果（DEC-FACILITY-002）。测试与周结算共用同一实现，
+// 保证"有设施 vs 无设施"的断言直接对着实际注入值，而不是测试侧另写一套。
+kernel::FacilityEffects facility_effects_of(const GameState& state);
+int64_t facility_maintenance_of(const GameState& state);
 
 // 内部/构建诊断：校验一份事件卡目录，返回 {ok,count,ids,issues}。不是玩家命令。
 std::string validate_event_catalog(const std::string& input);  // {catalog, source?}

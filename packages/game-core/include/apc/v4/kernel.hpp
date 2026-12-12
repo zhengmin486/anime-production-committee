@@ -45,6 +45,21 @@ int talent_experience_permille(const std::string& talent_type, bool assisting);
 // 员工主专业（由岗位推导，未知岗位按最高能力兜底）
 std::string staff_specialty(const Staff& staff);
 
+// ---- M7 V1 六设施定向效果（DEC-FACILITY-001/002，全部 [M7_TEMP]）----
+// 由 runtime 从 company.facilities 计算一次，按作用对象注入结算；不形成全员通用乘数。
+// 每项为相对修正（‰）或绝对分（下限/阈值），缺省全 0 表示"未建设施"，保证既有调用行为不变。
+struct FacilityEffects {
+    int fatigue_recovery_delta = 0;       // rest_corner：无产出周疲劳恢复额外量（分/周）
+    int red_light_threshold_delta = 0;    // rest_corner：红灯疲劳阈值提高（分）
+    int drawing_capacity_permille = 0;    // animation_studio：作画/动画工作项社内产能 +
+    int script_sample_floor_delta = 0;    // reference_library：脚本/设定工作项样本下限 +（分）
+    int photography_capacity_permille = 0;// inhouse_photography：摄影/剪辑工作项社内产能 +
+    int sound_polish_permille = 0;         // screening_room：声音/母版工作项打磨修复 +
+    // planning_room 作用于市场层（offer 名额 / 原创筹备消耗），在 runtime 侧直接消费，不进本结构。
+};
+// 某能力走哪个设施产能加成（‰），供 allocate 与测试共用；只认确定工种，不交叉。
+int facility_capacity_permille(const std::string& ability, const FacilityEffects& fx);
+
 // ---- 综合能力与监督准入（DEC-STAFF-011）----
 int composite_s_centi(const Staff& staff);
 int composite_s(const Staff& staff);
@@ -100,7 +115,8 @@ bool is_unlocked(const Project& work, const WorkItem& item);
 bool is_lead_profession(const std::string& role, const WorkItem& item);
 std::vector<ItemCandidate> order_candidates(const Project& work);
 // team_permille：团队级系数（监督换项目的团队磨合），默认 1000 表示无惩罚。
-std::vector<ItemAssignment> allocate(const Project& work, const std::vector<const Staff*>& staff, int team_permille = 1000);
+std::vector<ItemAssignment> allocate(const Project& work, const std::vector<const Staff*>& staff, int team_permille = 1000,
+                                      const FacilityEffects& fx = {});
 
 // ---- 专项打磨（设计基线 §10.2/§10.3，数值全部 `[M7_TEMP]`）----
 // 打磨对象：已到达 100% 完成度（含已交付）的工作项，按阶段顺序、id 稳定排序；
@@ -131,10 +147,11 @@ struct PolishResult {
 // advance_week=false 用于同一周内的后续打磨者：只累加工时与收益，不推进递减周次。
 // supervisor_milli：监督 S 值（千分之一分）；0 表示无监督。修复只补到"当前质量"（含监督修型）与基准线的差额。
 PolishResult apply_polish(WorkItem& item, const Staff& staff, int points, int eligibility_permille,
-                          bool advance_week = true, std::int64_t supervisor_milli = 0);
+                          bool advance_week = true, std::int64_t supervisor_milli = 0,
+                          const FacilityEffects& fx = {});
 // 只读预估：在副本上跑同一套公式，供 preview_next_week 展示"本周打磨能补回/拔高多少"，不写状态。
 PolishResult preview_polish(const WorkItem& item, const Staff& staff, int points, int eligibility_permille,
-                            std::int64_t supervisor_milli = 0);
+                            std::int64_t supervisor_milli = 0, const FacilityEffects& fx = {});
 
 // 打磨后的工作项质量（千分之一分）= item_quality_milli + 修复 + 拔高，受工序上限与全片 105 约束。
 int polished_item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli);
@@ -168,7 +185,7 @@ std::array<int, kDimensionCount> quality_caps(const Project& work, const WorkIte
 ProductionResult apply_production(WorkItem& item, const Staff& staff, int points, bool hands_over,
                                   std::uint32_t seed, int week, const std::string& stage_key,
                                   const std::array<int, kDimensionCount>& caps,
-                                  int handover_loss_permille);
+                                  int handover_loss_permille, const FacilityEffects& fx = {});
 
 // 外包协力质量：样本来自供应商 quality（不是员工能力），其余与社内同构——
 // 同一条维度权重抽取、同样的 30% 靠拢、同样的依赖上限。工作量本身仍不进质量公式。

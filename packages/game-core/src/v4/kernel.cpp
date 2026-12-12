@@ -386,7 +386,7 @@ namespace {
 // 质量样本：能力（0..100）+ 专业适配 ±4 + 独立随机 ±5，v0.5 截顶到 105。
 // 与投入点数无关——同一份工作量，不同的人、不同的周得到不同质量。
 int quality_sample(const Staff& staff, const std::string& ability, std::uint32_t seed, int week,
-                   std::uint32_t purpose, int dimension) {
+                   std::uint32_t purpose, int dimension, int sample_floor_delta = 0) {
     const int base = ability_value(staff, ability);
     const bool is_specialty = staff_specialty(staff) == ability;
     const int fit = (is_specialty ? 4 : -4) + talent_fit_bonus(staff, is_specialty);
@@ -396,6 +396,8 @@ int quality_sample(const Staff& staff, const std::string& ability, std::uint32_t
     // M7 V1：steady_floor 样本不低于主能力−2；deadline_calm 高疲劳时把错配惩罚减半。
     if (staff.talent_type == "steady_floor") sample = std::max(sample, talent_sample_floor_delta(staff, base));
     if (staff.talent_type == "deadline_calm" && staff.fatigue >= 60 && !is_specialty) sample += 2;
+    // M7 V1：reference_library 对脚本/设定工作项给样本下限兜底，只抬下限不直接加分（[M7_TEMP]）。
+    if (sample_floor_delta > 0) sample = std::max(sample, base + sample_floor_delta);
     return clamp(sample, 0, kQualityMax);
 }
 
@@ -471,7 +473,16 @@ std::vector<ItemCandidate> order_candidates(const Project& work) {
     return candidates;
 }
 
-std::vector<ItemAssignment> allocate(const Project& work, const std::vector<const Staff*>& staff, int team_permille) {
+// M7 V1：设施对特定工种社内产能的定向加成（‰）。只认工作项 ability 的确定对象，
+// 不形成全员通用乘数；drawing/animation 走作画工作室，photography 走摄影合成室。
+int facility_capacity_permille(const std::string& ability, const FacilityEffects& fx) {
+    if (ability == "original_art" || ability == "animation") return fx.drawing_capacity_permille;
+    if (ability == "photography") return fx.photography_capacity_permille;
+    return 0;
+}
+
+std::vector<ItemAssignment> allocate(const Project& work, const std::vector<const Staff*>& staff, int team_permille,
+                                      const FacilityEffects& fx) {
     std::vector<ItemAssignment> assignments;
     std::vector<ItemCandidate> candidates = order_candidates(work);
     // 专项打磨关闭时，没有未完成工作项可分派的员工本周闲置（§11.1 第 3 档的另一半）。
@@ -540,10 +551,12 @@ std::vector<ItemAssignment> allocate(const Project& work, const std::vector<cons
             if (available <= 0) continue;
             // 周上限按工作项主辅能力计算，与 apply_production 的有效能力口径一致。
             const WorkItem* candidate_item = find_item(work, candidate.item_id);
-            const int weekly_cap = points_from_capacity(
-                candidate_item && candidate_item->secondary_ability
-                    ? capacity_permille(*member, candidate.ability, *candidate_item->secondary_ability)
-                    : capacity_permille(*member, candidate.ability));
+            int cap_permille = candidate_item && candidate_item->secondary_ability
+                ? capacity_permille(*member, candidate.ability, *candidate_item->secondary_ability)
+                : capacity_permille(*member, candidate.ability);
+            // M7 V1：animation_studio / inhouse_photography 只加成对应工种的社内产能上限。
+            cap_permille = cap_permille * (1000 + facility_capacity_permille(candidate.ability, fx)) / 1000;
+            const int weekly_cap = points_from_capacity(cap_permille);
             const int take = std::min({budget, available, weekly_cap});
             if (take <= 0) continue;
             const bool primary = candidate_item != nullptr && is_lead_profession(member->role, *candidate_item);
@@ -560,10 +573,11 @@ std::vector<ItemAssignment> allocate(const Project& work, const std::vector<cons
                 if (candidate.remaining <= 0) continue;
                 const WorkItem* item = find_item(work, candidate.item_id);
                 if (item == nullptr || polish_eligibility_permille(*item, *member) <= 0) continue;
-                const int weekly_cap = points_from_capacity(
-                    item->secondary_ability
-                        ? capacity_permille(*member, candidate.ability, *item->secondary_ability)
-                        : capacity_permille(*member, candidate.ability));
+                int cap_permille = item->secondary_ability
+                    ? capacity_permille(*member, candidate.ability, *item->secondary_ability)
+                    : capacity_permille(*member, candidate.ability);
+                cap_permille = cap_permille * (1000 + facility_capacity_permille(candidate.ability, fx)) / 1000;
+                const int weekly_cap = points_from_capacity(cap_permille);
                 const int take = std::min({budget, candidate.remaining, weekly_cap});
                 if (take <= 0) continue;
                 assignments.push_back(ItemAssignment{work.id, candidate.item_id, candidate.episode_id,
@@ -625,9 +639,12 @@ int polish_eligibility_permille(const WorkItem& item, const Staff& staff) {
 // advance_week：本周是否为该项的第一个打磨投入。同一工作项一周内多人打磨只推进一个打磨周次，
 // 各自的点数都按当前档折算，避免"三人同周"把递减曲线提前跑完。
 PolishResult apply_polish(WorkItem& item, const Staff& staff, int points, int eligibility_permille,
-                          bool advance_week, std::int64_t supervisor_milli) {
+                          bool advance_week, std::int64_t supervisor_milli, const FacilityEffects& fx) {
     PolishResult result;
     if (points <= 0 || eligibility_permille <= 0 || !item.complete()) return result;
+    // M7 V1：screening_room 只提高声音/母版工作项的修复效率（[M7_TEMP]），不碰通用拔高封顶。
+    const int recovery_permille = kPolishRecoveryMilliPerPoint +
+        (item.ability == "sound" ? fx.sound_polish_permille : 0);
     const int effective_points = points * eligibility_permille / 1000;
     if (effective_points <= 0) return result;
 
@@ -646,7 +663,7 @@ PolishResult apply_polish(WorkItem& item, const Staff& staff, int points, int el
         // 第一段：先修复赶工、低质量协力或外包造成的质量稀释，最多恢复到主责当前能力的应有基准线，
         // 绝不倒退；缺口未补满的这一周不产生基准线以上拔高（§10.3 的"超过主责基准线后才递减"）。
         result.recovery_milli = static_cast<int>(
-            std::min<std::int64_t>(gap, static_cast<std::int64_t>(effective_points) * kPolishRecoveryMilliPerPoint));
+            std::min<std::int64_t>(gap, static_cast<std::int64_t>(effective_points) * recovery_permille));
         item.polish_recovery_milli += result.recovery_milli;
         result.recovered = static_cast<std::int64_t>(result.recovery_milli) >= gap;
         return result;
@@ -671,9 +688,9 @@ PolishResult apply_polish(WorkItem& item, const Staff& staff, int points, int el
 }
 
 PolishResult preview_polish(const WorkItem& item, const Staff& staff, int points, int eligibility_permille,
-                            std::int64_t supervisor_milli) {
+                            std::int64_t supervisor_milli, const FacilityEffects& fx) {
     WorkItem copy = item;      // 只读预估：副本上跑同一套公式，避免预演与结算两套口径
-    return apply_polish(copy, staff, points, eligibility_permille, true, supervisor_milli);
+    return apply_polish(copy, staff, points, eligibility_permille, true, supervisor_milli, fx);
 }
 
 int polished_item_quality_milli(const WorkItem& item, std::int64_t supervisor_milli) {
@@ -833,7 +850,7 @@ bool apply_staff_effect(Staff& staff, const std::string& target, int value) {
 ProductionResult apply_production(WorkItem& item, const Staff& staff, int points, bool hands_over,
                                   std::uint32_t seed, int week, const std::string& stage_key,
                                   const std::array<int, kDimensionCount>& caps,
-                                  int handover_loss_permille) {
+                                  int handover_loss_permille, const FacilityEffects& fx) {
     ProductionResult result;
     int effective = points;
     if (hands_over) effective = points * (1000 - clamp(handover_loss_permille, 0, 1000)) / 1000;
@@ -880,7 +897,9 @@ ProductionResult apply_production(WorkItem& item, const Staff& staff, int points
     const int dim = weighted_dimension(weights, roll);
     if (dim < 0) return result;
 
-    const int sample = quality_sample(staff, item.ability, seed, week, purpose, dim);
+    // M7 V1：reference_library 命中脚本/设定（planning）工作项时抬样本下限（[M7_TEMP]）。
+    const int sample_floor = (item.ability == "planning") ? fx.script_sample_floor_delta : 0;
+    const int sample = quality_sample(staff, item.ability, seed, week, purpose, dim, sample_floor);
     if (!item_exposed(item)) {
         // 首次接触：整项基准 = 本次样本（逐维受依赖上限约束）
         for (int i = 0; i < kDimensionCount; ++i) {

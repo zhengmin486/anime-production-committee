@@ -93,8 +93,8 @@ constexpr int kForcedRestWeeks = 2;             // [M7_TEMP] 连续休养周数�
 constexpr int kForcedRestFatigueLoss = 25;      // [M7_TEMP] 休养周疲劳恢复高于普通闲置
 constexpr int kMaxForcedRestWeeks = kForcedRestWeeks;
 
-int forced_rest_weeks_for_fatigue(int fatigue) {
-    if (fatigue < kRedLightFatigueThreshold) return 0;
+int forced_rest_weeks_for_fatigue(int fatigue, int threshold = kRedLightFatigueThreshold) {
+    if (fatigue < threshold) return 0;
     return kForcedRestWeeks;
 }
 
@@ -123,6 +123,68 @@ constexpr int kOfficeSlots[3] = {2, 4, 6};
 int facility_type_index(const std::string& type) {
     for (int i = 0; i < 6; ++i) if (kFacilityTypes[i] == type) return i;
     return -1;
+}
+
+// ---- M7 V1 设施效果派生（DEC-FACILITY-002，全部 [M7_TEMP]）----
+// 每次 advance_week 从 company.facilities 读当前状态算一次，按作用对象注入结算；
+// 缺省或旧档无 facilities 时返回全 0，行为与接入前逐位一致。
+// Lv.2 效果强度按升级倍率提高（与维护费 1.8× 一致的口径），标 [M7_TEMP]。
+constexpr int kFacilityEffectUpgradePermille = 1800;
+
+int facility_level_multiplier(int level) {
+    return level >= 2 ? kFacilityEffectUpgradePermille : 1000;
+}
+
+int facility_level(const GameState& state, const std::string& type) {
+    for (const auto& f : state.company.facilities) {
+        if (f.type == type) return f.level;
+    }
+    return 0;
+}
+
+kernel::FacilityEffects compute_facility_effects(const GameState& state) {
+    kernel::FacilityEffects fx;
+    if (const int level = facility_level(state, "rest_corner"); level > 0) {
+        const int mul = facility_level_multiplier(level);
+        fx.fatigue_recovery_delta = 2 * mul / 1000;
+        fx.red_light_threshold_delta = 5 * mul / 1000;
+    }
+    if (const int level = facility_level(state, "animation_studio"); level > 0) {
+        // 规模适用范围≥8 名核心员工（DEC-FACILITY-002 口径），未达规模时该设施产能效果不生效。
+        int core_count = 0;
+        for (const auto& member : state.staff) {
+            if (member.employment == "core") ++core_count;
+        }
+        if (core_count >= 8) fx.drawing_capacity_permille = 100 * facility_level_multiplier(level) / 1000;
+    }
+    if (const int level = facility_level(state, "reference_library"); level > 0) {
+        fx.script_sample_floor_delta = 3 * facility_level_multiplier(level) / 1000;
+    }
+    if (const int level = facility_level(state, "inhouse_photography"); level > 0) {
+        fx.photography_capacity_permille = 100 * facility_level_multiplier(level) / 1000;
+    }
+    if (const int level = facility_level(state, "screening_room"); level > 0) {
+        // 声音返修：把修复系数从 80‰ 提到 120‰（+40‰），Lv.2 按倍率放大。
+        fx.sound_polish_permille = 40 * facility_level_multiplier(level) / 1000;
+    }
+    return fx;
+}
+
+// 六设施周维护费合计（DEC-FACILITY-002）：Lv.2 按维护倍率上调。
+std::int64_t facility_weekly_maintenance(const GameState& state) {
+    std::int64_t total = 0;
+    for (const auto& f : state.company.facilities) {
+        const int idx = facility_type_index(f.type);
+        if (idx < 0) continue;
+        total += kFacilityWeeklyMaintenance[idx] * facility_level_multiplier(f.level) / 1000;
+    }
+    return total;
+}
+
+// planning_room：企划强留名额 +1、原创筹备消耗 −20‰（[M7_TEMP]），作用于市场层。
+int planning_keep_bonus(const GameState& state) {
+    const int level = facility_level(state, "planning_room");
+    return level > 0 ? level : 0;
 }
 
 // DEC-COMM-001/002、DEC-BD-001：六个常规商业窗口。
@@ -1719,7 +1781,7 @@ Json generate_offer(std::uint32_t seed, int week, int index, std::int64_t capaci
 // #146：外部提案生成（weekly_market_step 消费）。字段形状与 create_custom_offer 的原创草稿一致，
 // 采纳后可直接走 start_work 委员会模式；规模/预算沿用草稿基线，[PLACEHOLDER] 内容样本待 #59 标定。
 // 坐标：stream=market，purpose=hash('proposal_gen')，候选内子坐标 k（k=0..7）。
-Json generate_proposal(std::uint32_t seed, int week, const Json& partners) {
+Json generate_proposal(std::uint32_t seed, int week, const Json& partners, int draft_cost_permille = 1000) {
     const auto sub = [&](int k) {
         return kernel::draw(seed, week, kernel::Stream::market, purpose_proposal_gen(), static_cast<std::uint32_t>(k));
     };
@@ -1732,7 +1794,8 @@ Json generate_proposal(std::uint32_t seed, int week, const Json& partners) {
     const std::string source = kProposalSources[sub(3) % 4];
     const char* const kProposalStyles[3] = {"normal", "meme", "ai"};
     const std::string style = kProposalStyles[sub(4) % 3];
-    const std::int64_t budget = draft_budget(scale);
+    // M7 V1：planning_room 降低原创筹备预算消耗（[M7_TEMP]），默认 1000‰ 不改变基线。
+    const std::int64_t budget = draft_budget(scale) * draft_cost_permille / 1000;
     const int weeks = draft_weeks(scale);
     const auto potential = [budget](int permille) { return budget * permille / 1000; };
     Json committee_candidates = Json::array();
@@ -1974,7 +2037,7 @@ void refresh_staff_proposal(GameState& state, int week) {
 }
 
 Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int reputation, const Json& partners,
-                        int core_slots) {
+                        int core_slots, int draft_cost_permille = 1000, int keep_bonus = 0) {
     Json next = market;
     Json slots = Json::array();
     if (market.contains("slots") && market.at("slots").is_array()) {
@@ -1982,8 +2045,15 @@ Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int re
             if (!offer.is_object()) continue;
             const bool has_lock = offer.contains("locked_until") && offer.at("locked_until").is_number_integer();
             if (has_lock && week >= offer.at("locked_until").get<int>()) continue;
-            if (week >= offer.value("expires_week", kMaxWeek) && !offer_in_lock(offer, week)) continue;
-            slots.push_back(offer);
+            // M7 V1：planning_room 给本周恰好到期的企划一次确定性续期（强留名额 +1，[M7_TEMP]）。
+            // 只对"本周到期且非锁定"的企划生效，keep_bonus=0 时逐位等价于基线。
+            Json held = offer;
+            if (keep_bonus > 0 && !offer_in_lock(offer, week) &&
+                offer.value("expires_week", kMaxWeek) == week) {
+                held["expires_week"] = week + keep_bonus;
+            }
+            if (week >= held.value("expires_week", kMaxWeek) && !offer_in_lock(held, week)) continue;
+            slots.push_back(std::move(held));
         }
     }
     int acceptable = 0;
@@ -2019,7 +2089,7 @@ Json weekly_market_step(const Json& market, std::uint32_t seed, int week, int re
     if (!market.contains("proposal") || !market.at("proposal").is_object()) {
         const std::uint32_t roll = kernel::draw(seed, week, kernel::Stream::market, purpose_proposal_gen(), 0);
         if (static_cast<int>(roll % 100) < kProposalChancePercent) {
-            next["proposal"] = generate_proposal(seed, week, partners);
+            next["proposal"] = generate_proposal(seed, week, partners, draft_cost_permille);
         } else {
             next["proposal"] = nullptr;
         }
@@ -5954,6 +6024,15 @@ bool settle_pending_for_terminal(GameState& state, int week, Json& expired, std:
 
 }  // namespace
 
+// 公开只读入口：把匿名命名空间里的派生函数暴露给测试，保证断言对着实际注入值。
+kernel::FacilityEffects facility_effects_of(const GameState& state) {
+    return compute_facility_effects(state);
+}
+
+std::int64_t facility_maintenance_of(const GameState& state) {
+    return facility_weekly_maintenance(state);
+}
+
 std::string initialize(const std::string& input) {
     try {
         const Json request = Json::parse(input);
@@ -7103,6 +7182,8 @@ RigidWeeklyCosts compute_rigid_weekly_costs(const GameState& state, const std::s
         }
     }
     costs.operations = kernel::weekly_operations_cost(state.company.facility_expansion_level);
+    // DEC-FACILITY-002：六项设施周维护费并入同周刚性 operations 支出，Lv.2 按维护倍率上调。
+    costs.operations += facility_weekly_maintenance(state);
     std::vector<const Project*> ordered;
     for (const auto& work : state.works) ordered.push_back(&work);
     std::sort(ordered.begin(), ordered.end(), [](const Project* a, const Project* b) { return a->id < b->id; });
@@ -7208,6 +7289,8 @@ std::string advance_week(const std::string& input) {
         };
 
         const int week = state.company.week;
+        // DEC-FACILITY-002：设施效果按当周 facilities 状态派生一次，注入生产/质量/疲劳结算。
+        const kernel::FacilityEffects fx = compute_facility_effects(state);
         Json works_report = Json::array();
         std::map<std::string, int> produced_by_staff;
 
@@ -7414,7 +7497,7 @@ std::string advance_week(const std::string& input) {
                 const int team_synergy = kernel::synergy_with_team_smooth(
                     veteran_pairs_for(state, assigned, work->supervisor_staff_id), has_team_smooth);
                 const int handover_loss = kernel::handover_loss_permille(team_synergy);
-                const auto assignments = kernel::allocate(*work, assigned, team_permille);
+                const auto assignments = kernel::allocate(*work, assigned, team_permille, fx);
 
                 for (const auto& assignment : assignments) {
                     Staff* member = find_staff(state, assignment.staff_id);
@@ -7426,7 +7509,7 @@ std::string advance_week(const std::string& input) {
                         const int eligibility = kernel::polish_eligibility_permille(*item, *member);
                         const bool new_week = polished_this_week.insert(item->id).second;
                         const auto polish = kernel::apply_polish(*item, *member, assignment.points, eligibility, new_week,
-                                                                 supervisor_milli);
+                                                                 supervisor_milli, fx);
                         if (polish.points <= 0) continue;
                         produced_by_staff[member->id] += polish.points;
                         member->last_participation = Participation{work->id, item->id, week};
@@ -7465,7 +7548,7 @@ std::string advance_week(const std::string& input) {
                                                                    prior_contributed, *member, appointed);
                     const auto caps = kernel::quality_caps(*work, *item);
                     const auto result = kernel::apply_production(*item, *member, assignment.points, hands_over, state.seed,
-                                                                 week, assignment.stage_key, caps, handover_loss);
+                                                                 week, assignment.stage_key, caps, handover_loss, fx);
                     produced_by_staff[member->id] += result.points;
                     if (item_reports.find(item->id) == item_reports.end()) {
                         order.push_back(item->id);
@@ -7604,11 +7687,17 @@ std::string advance_week(const std::string& input) {
                 // 不能留着两周前的记录让校验器与磨合判定各说一套。
                 member->last_participation.reset();
             }
+            // M7 V1：rest_corner 全员每周额外恢复、红灯阈值上调（[M7_TEMP]，DEC-FACILITY-002）。
+            // 只在常规周结算生效；休养周用既有恢复口径，避免与强制休养叠加。
+            if (!was_resting && (fx.fatigue_recovery_delta > 0 || fx.red_light_threshold_delta > 0)) {
+                member->fatigue = clamp_int(member->fatigue - fx.fatigue_recovery_delta, 0, 100);
+            }
             // DECISION_LOG 828：红灯只在本周正常结算后触发；W 周仍出活、照发工资，
             // W+1..W+K 才进入休养。倒计时在本周阶段 7 不递减。
             // 2026-12-04 zm 裁决（#63）：只看周末最终疲劳值，常规周达到阈值同样触发，
             // 不再限定"仅加班周"；已在休养中的员工不重开计时。
-            const int rest_weeks = was_resting ? 0 : forced_rest_weeks_for_fatigue(member->fatigue);
+            const int effective_threshold = kRedLightFatigueThreshold + (was_resting ? 0 : fx.red_light_threshold_delta);
+            const int rest_weeks = was_resting ? 0 : forced_rest_weeks_for_fatigue(member->fatigue, effective_threshold);
             if (rest_weeks > 0) {
                 member->forced_rest_weeks = rest_weeks;
                 red_light_staff.insert(member->id);
@@ -7819,8 +7908,11 @@ std::string advance_week(const std::string& input) {
         refresh_staff_proposal(state, next_week);
         refresh_content_candidates(state, next_week);
         unlock_partners(state);
+        // DEC-FACILITY-002：planning_room 降低原创筹备预算并强留一个到期企划名额（[M7_TEMP]）。
+        const int planning_keep = planning_keep_bonus(state);
+        const int draft_cost_permille = planning_keep > 0 ? 800 : 1000;
         state.market = weekly_market_step(state.market, state.seed, next_week, state.company.reputation,
-                                         state.partners, core_staff_capacity(state));
+                                         state.partners, core_staff_capacity(state), draft_cost_permille, planning_keep);
 
         // ---- 阶段 8：随机事件抽取与周数 +1 ----
         // 每个 producing 项目各自至多一条；已有待处理事件的项目不再追加。
@@ -7893,7 +7985,9 @@ Json build_custom_draft(GameState& state, const std::string& name, const std::st
     if (selected_spec == nullptr) throw std::invalid_argument("custom draft tier has no registered blueprint");
     const ScaleSpec& spec = *selected_spec;
     const std::string draft_id = next_id(state, "custom_", static_cast<int>(state.archive.value("works", Json::array()).size()));
-    const std::int64_t budget = scale == "movie" ? spec.budget : draft_budget(scale);
+    // M7 V1：planning_room 降低玩家原创草稿的筹备预算消耗（[M7_TEMP]）。
+    const int draft_permille = planning_keep_bonus(state) > 0 ? 800 : 1000;
+    const std::int64_t budget = (scale == "movie" ? spec.budget : draft_budget(scale)) * draft_permille / 1000;
     const int weeks = scale == "movie" ? spec.weeks : draft_weeks(scale);
     const int target_quality = scale == "movie" ? spec.target_quality : 70;
     const int deposit_rate = scale == "movie" ? spec.deposit_rate_permille : kDepositRegularPermille;
@@ -9095,10 +9189,11 @@ const char* flow_reason(const Staff& member, const Project& work, const WorkItem
 
 // §10.3 打磨只读预估：与周结算共用 kernel::apply_polish 的公式（在副本上跑），不写状态。
 // 不合格（eligibility=0）时返回 null，前端据此不显示预估行。
-Json polish_preview_json(const WorkItem& item, const Staff& staff, int points, std::int64_t supervisor_milli) {
+Json polish_preview_json(const WorkItem& item, const Staff& staff, int points, std::int64_t supervisor_milli,
+                         const kernel::FacilityEffects& fx = {}) {
     const int eligibility = kernel::polish_eligibility_permille(item, staff);
     if (eligibility <= 0) return Json();
-    const auto preview = kernel::preview_polish(item, staff, points, eligibility, supervisor_milli);
+    const auto preview = kernel::preview_polish(item, staff, points, eligibility, supervisor_milli, fx);
     return Json{{"eligibility_permille", eligibility},
                 {"points", preview.points},
                 {"recovery_milli", preview.recovery_milli},
@@ -9115,6 +9210,8 @@ std::string preview_next_week(const std::string& input) {
         const GameState state = decode_state(request);
         const auto input_errors = validate(state);
         if (!input_errors.empty()) return encode(error_body("INVALID_STATE", input_errors.front()));
+        // 预览与实结用同一份设施效果派生，保证玩家看到的分派/打磨预测与实际结算一致。
+        const kernel::FacilityEffects fx = compute_facility_effects(state);
         Json works = Json::array();
         std::set<std::string> staffed_work_ids;
         std::set<std::string> productive_staff;
@@ -9166,7 +9263,7 @@ std::string preview_next_week(const std::string& input) {
             for (const auto& lock : work.plan.item_locks) locked_items[lock.staff_id] = lock.item_id;
             Json lines = Json::array();
             if (!assigned.empty()) {
-                for (const auto& assignment : kernel::allocate(work, assigned, team_permille)) {
+                for (const auto& assignment : kernel::allocate(work, assigned, team_permille, fx)) {
                     const Staff* member = nullptr;
                     for (const auto& entry : state.staff) {
                         if (entry.id == assignment.staff_id) member = &entry;
@@ -9215,7 +9312,7 @@ std::string preview_next_week(const std::string& input) {
                                          {"points", assignment.points},
                                          {"locked", locked},
                                          {"polish", assignment.polish},
-                                         {"polish_preview", assignment.polish ? polish_preview_json(*item, *member, assignment.points, preview_supervisor_milli) : Json()},
+                                         {"polish_preview", assignment.polish ? polish_preview_json(*item, *member, assignment.points, preview_supervisor_milli, fx) : Json()},
                                          {"reason", assignment.polish ? "专项打磨"
                                                                        : flow_reason(*member, work, *item, assignment.stage_key, locked)},
                                          {"priority", target_hit ? "定向目标" : delivered ? "阶段推进" : "未达门槛"}});

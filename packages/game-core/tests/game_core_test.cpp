@@ -5016,3 +5016,71 @@ TEST(M7NumericalV1, TeamSmoothSynergyCapped) {
     EXPECT_EQ(apc::v4::kernel::synergy_with_team_smooth(3, true), 200); // 触顶
     EXPECT_EQ(apc::v4::kernel::synergy_with_team_smooth(5, true), 200); // 不越上限
 }
+
+// ---- M7 六设施效果注入（DEC-FACILITY-001/002，[M7_TEMP]）----
+// 缺省（无设施）时派生效果全 0，保证旧存档/无设施路线逐位不变。
+TEST(M7FacilityEffects, NoFacilityIsNeutral) {
+    const Json init = call(apc::v4::initialize, Json{{"seed", 7}});
+    const auto state = apc::v4::decode_state(init.at("state"));
+    const auto fx = apc::v4::facility_effects_of(state);
+    EXPECT_EQ(fx.fatigue_recovery_delta, 0);
+    EXPECT_EQ(fx.red_light_threshold_delta, 0);
+    EXPECT_EQ(fx.drawing_capacity_permille, 0);
+    EXPECT_EQ(fx.script_sample_floor_delta, 0);
+    EXPECT_EQ(fx.photography_capacity_permille, 0);
+    EXPECT_EQ(fx.sound_polish_permille, 0);
+    EXPECT_EQ(apc::v4::facility_maintenance_of(state), 0);
+}
+
+// 单项设施按作用对象给定向效果，不交叉、不成全员通用乘数。
+TEST(M7FacilityEffects, EachFacilityTargetsItsOwnEffect) {
+    Json init = call(apc::v4::initialize, Json{{"seed", 7}});
+    Json state_json = init.at("state");
+    state_json["finance"]["opening_funds"] = 500000000;
+    state_json["finance"]["balance"] = 500000000;
+
+    const auto built_rest = call(apc::v4::build_facility,
+        Json{{"state", state_json}, {"facility_type", "rest_corner"}});
+    ASSERT_FALSE(built_rest.contains("error"));
+    const auto fx_rest = apc::v4::facility_effects_of(apc::v4::decode_state(built_rest.at("state")));
+    EXPECT_EQ(fx_rest.fatigue_recovery_delta, 2);
+    EXPECT_EQ(fx_rest.red_light_threshold_delta, 5);
+    EXPECT_EQ(fx_rest.drawing_capacity_permille, 0);
+    EXPECT_EQ(apc::v4::facility_maintenance_of(apc::v4::decode_state(built_rest.at("state"))), 1200000);
+
+    const auto built_lib = call(apc::v4::build_facility,
+        Json{{"state", state_json}, {"facility_type", "reference_library"}});
+    ASSERT_FALSE(built_lib.contains("error"));
+    const auto fx_lib = apc::v4::facility_effects_of(apc::v4::decode_state(built_lib.at("state")));
+    EXPECT_EQ(fx_lib.script_sample_floor_delta, 3);
+    EXPECT_EQ(fx_lib.drawing_capacity_permille, 0);
+    EXPECT_EQ(fx_lib.photography_capacity_permille, 0);
+}
+
+// Lv.2 效果与维护按升级倍率 1.8× 提高。
+TEST(M7FacilityEffects, UpgradeScalesEffectAndMaintenance) {
+    Json init = call(apc::v4::initialize, Json{{"seed", 7}});
+    Json state_json = init.at("state");
+    state_json["finance"]["opening_funds"] = 500000000;
+    state_json["finance"]["balance"] = 500000000;
+    const auto built = call(apc::v4::build_facility,
+        Json{{"state", state_json}, {"facility_type", "rest_corner"}});
+    ASSERT_FALSE(built.contains("error"));
+    const auto upgraded = call(apc::v4::upgrade_facility,
+        Json{{"state", built.at("state")}, {"facility_type", "rest_corner"}});
+    ASSERT_FALSE(upgraded.contains("error"));
+    const auto fx = apc::v4::facility_effects_of(apc::v4::decode_state(upgraded.at("state")));
+    EXPECT_EQ(fx.fatigue_recovery_delta, 3);   // 2 * 1.8 = 3.6 截断
+    EXPECT_EQ(fx.red_light_threshold_delta, 9); // 5 * 1.8 = 9
+    EXPECT_EQ(apc::v4::facility_maintenance_of(apc::v4::decode_state(upgraded.at("state"))), 2160000);
+}
+
+// 内核层：作画工作室只抬高作画/动画工作项的社内产能上限，其他工种不变。
+TEST(M7FacilityEffects, StudioCapacityOnlyForDrawing) {
+    apc::v4::kernel::FacilityEffects fx;
+    fx.drawing_capacity_permille = 100;
+    EXPECT_EQ(apc::v4::kernel::facility_capacity_permille("original_art", fx), 100);
+    EXPECT_EQ(apc::v4::kernel::facility_capacity_permille("animation", fx), 100);
+    EXPECT_EQ(apc::v4::kernel::facility_capacity_permille("planning", fx), 0);
+    EXPECT_EQ(apc::v4::kernel::facility_capacity_permille("sound", fx), 0);
+}

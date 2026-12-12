@@ -94,7 +94,9 @@ export function itemQualityMilli(item, supervisorMilli) {
   const inHouseMilliSum = (item.in_house_ability_centi_sum ?? 0) * 10
   const baseSum = inHouseMilliSum + (item.external_quality_milli_sum ?? 0)
   const qBase = floorDiv(baseSum, total)
-  const qSup = qBase + floorDiv(35 * Math.max(0, supervisorMilli - qBase), 100)
+  // M7 V1（DEC-FACILITY-001 / 数值体系 V1 §2）：分段监督修型，强监督（S≥70）抬 50%，其余 35%。
+  const supervisorTransfer = supervisorMilli >= 70000 ? 50 : 35
+  const qSup = qBase + floorDiv(supervisorTransfer * Math.max(0, supervisorMilli - qBase), 100)
   return Math.max(0, Math.min(100000, Math.min(qSup, itemQualityCeilingMilli(item, supervisorMilli))))
 }
 
@@ -113,13 +115,13 @@ const itemsOf = (work) => {
   return items
 }
 
-// 核心审美奖励：bonus = floor(5×max(0, min(S_sup,Q_item) − 70)/30)，需 S_sup>70 且 Q_item>70。
+// M7 V1 核心审美奖励：阈值 70→60、系数 5→6、除数 30→45（Q=105 封顶 6 分），仍需强监督在场。
 const bonusMilli = (item, supervisorMilli) => {
   if (!item.core_aesthetic) return null
   const qItem = polishedItemQualityMilli(item, supervisorMilli)
-  if (supervisorMilli <= 70000 || qItem <= 70000) return 0
+  if (supervisorMilli <= 60000 || qItem <= 60000) return 0
   const limit = Math.min(supervisorMilli, qItem)
-  return floorDiv(5 * (limit - 70000), 30)
+  return floorDiv(6 * (limit - 60000), 45)
 }
 
 // 全片最终质量 Q_final（milli）：分层加权基础分 + 核心审美权重加权平均奖励，上限 105000。
