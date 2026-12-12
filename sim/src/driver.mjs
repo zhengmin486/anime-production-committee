@@ -13,7 +13,9 @@ export const POLICY_COMMANDS = Object.freeze([
   'set_work_plan', 'sign_outsourcing', 'package_episode',
   'deliver_work', 'end_company', 'upgrade_facility_expansion',
   'create_custom_offer', 'adopt_proposal', 'reject_proposal', 'review_staff_proposal',
-  'buy_tv_service'
+  'buy_tv_service',
+  // DEC-FACILITY-002：设施是人可达的长期经营操作，正式 M7 命令面一并开放。
+  'build_facility', 'upgrade_facility', 'expand_office'
 ])
 
 export const READ_ONLY_COMMANDS = Object.freeze([

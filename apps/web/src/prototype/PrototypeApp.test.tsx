@@ -421,29 +421,29 @@ describe('v4 四工作区接入', () => {
     const user = userEvent.setup()
     await renderApp()
     await startFirstProject(user)
-    /* 事件目录里第 1 周就会冒出「实拍参考误当背景底图」，先不处理，看它怎么挡推进。 */
-    const drawer = await advanceWeeks(user, 1, { clear: false })
-    expect((drawer.textContent ?? '').slice(0, 400)).toContain('实拍参考误当背景底图')
+    /* V1 数值下该种子第 6 周触发「电视台探班」；数值再调时以实际首条待处理事件为准。 */
+    const drawer = await advanceWeeks(user, 6, { clear: false })
+    expect((drawer.textContent ?? '').slice(0, 400)).toContain('电视台探班')
     /* 现金卡会带一个「本周变化」的飘字，只比金额本身。 */
     const cash = screen.getByRole('button', { name: '看公司现金' }).textContent?.match(/¥[\d,]+/)?.[0]
-    const option = within(drawer).getByRole('radio', { name: /让摄影组用重度景深与暗角糊过去/ })
+    const option = within(drawer).getByRole('radio', { name: /婉拒，专注制作/ })
     expect(option).toBeDisabled()
     /* 事件没看过时推进被挡住：回执页的按钮是禁用的。 */
     await user.click(within(drawer).getByRole('button', { name: '本周回执' }))
     expect(within(drawer).getByRole('button', { name: '推进本周' })).toBeDisabled()
     await user.click(within(drawer).getByRole('button', { name: '现场异常' }))
     await user.click(within(drawer).getByRole('button', { name: '查看' }))
-    await waitFor(() => expect(within(drawer).getByRole('radio', { name: /让摄影组用重度景深与暗角糊过去/ })).toBeEnabled())
+    await waitFor(() => expect(within(drawer).getByRole('radio', { name: /婉拒，专注制作/ })).toBeEnabled())
     expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent(cash!)
     await user.click(within(drawer).getByRole('button', { name: '本周回执' }))
     expect(within(drawer).getByRole('button', { name: '推进本周' })).toBeEnabled()
     await user.click(within(drawer).getByRole('button', { name: '现场异常' }))
-    await user.click(within(drawer).getByRole('radio', { name: /让摄影组用重度景深与暗角糊过去/ }))
+    await user.click(within(drawer).getByRole('radio', { name: /婉拒，专注制作/ }))
     await user.click(within(drawer).getByRole('button', { name: '确认处理' }))
-    await waitFor(() => expect(within(drawer).queryByRole('radio', { name: /让摄影组用重度景深与暗角糊过去/ })).not.toBeInTheDocument())
+    await waitFor(() => expect(within(drawer).queryByRole('radio', { name: /婉拒，专注制作/ })).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: '看公司现金' })).toHaveTextContent(cash!)
-    expect(screen.getByRole('button', { name: '看本周经营' })).toHaveTextContent('1')
-  }, 15_000)
+    expect(screen.getByRole('button', { name: '看本周经营' })).toHaveTextContent('6')
+  }, 30_000)
 
   it('时间弹层两步推进：未看事件时禁用，推进后周次前进', async () => {
     const user = userEvent.setup()
@@ -546,8 +546,8 @@ describe('v4 四工作区接入', () => {
     const user = userEvent.setup()
     await renderApp()
     await startFirstProject(user)
-    await advanceWeeks(user, 1, { clear: false })
-    /* 第 1 周的事件卡自动浮出：看一眼解除阻塞，事件进入「看过还没处理」。 */
+    await advanceWeeks(user, 6, { clear: false })
+    /* V1 数值下第 6 周的事件卡自动浮出：看一眼解除阻塞，事件进入「看过还没处理」。 */
     const eventCard = screen.getByRole('dialog', { name: '要拍板的事' })
     await user.click(within(eventCard).getByRole('button', { name: '查看' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '要拍板的事' })).not.toBeInTheDocument())
@@ -557,7 +557,7 @@ describe('v4 四工作区接入', () => {
     expect(within(page).getByRole('button', { name: '重新打开这件事' })).toBeVisible()
     await user.click(within(page).getByRole('button', { name: '重新打开这件事' }))
     expect(screen.getByRole('dialog', { name: '要拍板的事' })).toBeVisible()
-  }, 15_000)
+  }, 30_000)
 
   it('低声望原创草稿由核心拒绝，显示错误且不改变经营状态', async () => {
     const user = userEvent.setup()

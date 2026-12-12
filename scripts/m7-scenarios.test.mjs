@@ -751,7 +751,7 @@ test('M7 全操作契约：正式运行命令面与 SEP 玩家操作集一致，
   for (const name of ['abort_work', 'request_extension', 'dismiss_staff', 'assign_work_item',
     'appoint_supervisor', 'change_staff_profession', 'request_release', 'set_work_plan',
     'create_custom_offer', 'adopt_proposal', 'reject_proposal', 'review_staff_proposal',
-    'lock_offer', 'buy_tv_service']) {
+    'lock_offer', 'buy_tv_service', 'build_facility', 'upgrade_facility', 'expand_office']) {
     assert.ok(M7_FULL_PLAY_COMMAND_CONTRACT.includes(name), `${name} 此前只在本地实验可用，现在必须进入正式场景`)
     assert.ok(!M7_COMMAND_WHITELIST.includes(name), `${name} 不属于 2026-12-03 的历史白名单`)
   }

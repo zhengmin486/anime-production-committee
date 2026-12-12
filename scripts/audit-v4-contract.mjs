@@ -161,17 +161,21 @@ const leakedCommands = documentedNotExported.filter((name) => typeof core[name] 
 if (missingExports.length) fail(`核心缺少已登记入口：${missingExports.join(', ')}`)
 if (leakedCommands.length) fail(`M0 §5 未实现命令已出现入口，请同步数据字典 §4：${leakedCommands.join(', ')}`)
 const expectedCommandCount = shape.commands.documented_total
-// 裁决二（issue #235）新增命令 29 review_staff_proposal：M0 §5 冻结数随权威表同步。
-if (expectedCommandCount !== 29) fail('M0 §5 当前冻结命令总数必须为 29')
+// 裁决二（issue #235）命令 29；DEC-FACILITY-002 追加命令 30–32：M0 §5 冻结数随权威表同步。
+if (expectedCommandCount !== 32) fail('M0 §5 当前冻结命令总数必须为 32')
 if (shape.commands.documented_total !== shape.commands.documented.length) fail('M0 §5 命令总数与命令清单不一致')
 if (new Set(shape.commands.documented).size !== shape.commands.documented.length) fail('M0 §5 命令清单存在重复项')
 if (shape.commands.positions.view_event !== 22 || shape.commands.positions.lock_offer !== 23 ||
     shape.commands.positions.upgrade_facility_expansion !== 24 ||
     shape.commands.positions.assign_work_item !== 26 || shape.commands.positions.request_release !== 27 ||
     shape.commands.positions.appoint_supervisor !== 28 ||
-    shape.commands.positions.review_staff_proposal !== 29) {
+    shape.commands.positions.review_staff_proposal !== 29 ||
+    shape.commands.positions.build_facility !== 30 ||
+    shape.commands.positions.upgrade_facility !== 31 ||
+    shape.commands.positions.expand_office !== 32) {
   fail('M0 §5 命令编号必须保持 view_event=22、lock_offer=23、upgrade_facility_expansion=24、' +
-    'assign_work_item=26、request_release=27、appoint_supervisor=28、review_staff_proposal=29')
+    'assign_work_item=26、request_release=27、appoint_supervisor=28、review_staff_proposal=29、' +
+    'build_facility=30、upgrade_facility=31、expand_office=32')
 }
 
 const m0Source = readText('docs', 'canon', 'M0_CONTRACT_FREEZE.md')

@@ -42,6 +42,12 @@ export interface V4ReputationLog {
   after: number
 }
 
+export interface V4Facility {
+  type: string
+  level: number
+  build_week: number
+}
+
 export interface V4Company {
   id: string
   name: string
@@ -52,6 +58,8 @@ export interface V4Company {
   reputation: number
   reputation_log: V4ReputationLog[]
   facility_expansion_level?: number
+  office_tier?: number
+  facilities?: V4Facility[]
 }
 
 export const facilityExpansionLevel = (company: Pick<V4Company, 'facility_expansion_level'>) =>
@@ -479,10 +487,13 @@ export const isV4Offer = (value: unknown): value is V4Offer => {
 const isV4ReputationLog = (value: unknown): value is V4ReputationLog => exactFields(value, ['week', 'reason', 'delta', 'after'])
   && integer(value.week, 0, 520) && isText(value.reason) && signed(value.delta) && integer(value.after)
 
+const isV4Facility = (value: unknown): value is V4Facility => exactFields(value, ['type', 'level', 'build_week'])
+  && isText(value.type) && integer(value.level, 1, 2) && integer(value.build_week, 0, 520)
+
 export const isV4Company = (value: unknown): value is V4Company => {
   if (!exactFieldsWithOptional(value,
     ['id', 'name', 'founded_week', 'week', 'status', 'end_reason', 'reputation', 'reputation_log'],
-    ['facility_expansion_level'])) return false
+    ['facility_expansion_level', 'office_tier', 'facilities'])) return false
   if (!isText(value.id) || !isText(value.name)
     || !integer(value.founded_week, 0, 520) || !integer(value.week, 0, 520)) return false
   const foundedWeek = value.founded_week
@@ -498,6 +509,8 @@ export const isV4Company = (value: unknown): value is V4Company => {
   return reputationLog.every((entry) => entry.week <= week)
     && (reputationLog.length === 0 || reputationLog.at(-1)?.after === reputation)
     && (!Object.hasOwn(value, 'facility_expansion_level') || integer(value.facility_expansion_level, 0, V4_FACILITY_EXPANSION_MAX_LEVEL))
+    && (!Object.hasOwn(value, 'office_tier') || integer(value.office_tier, 0, 2))
+    && (!Object.hasOwn(value, 'facilities') || arrayOf(value.facilities, isV4Facility))
 }
 
 const isV4Participation = (value: unknown): value is V4Participation => exactFields(value, ['work_id', 'item_id', 'week'])

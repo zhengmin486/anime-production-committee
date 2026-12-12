@@ -4984,11 +4984,11 @@ TEST(V4ContentCandidates, ValidationRejectsTamperedSource) {
 // 分段传导：高段专精（主能力>=70）用 900/100 减少摊薄，低段维持 850/150。
 TEST(M7NumericalV1, SegmentedSpecialtyWeight) {
     apc::v4::Staff low, high;
-    low.abilities.fill(50); low.abilities[0] = 75;   // 主 75，其余 50
-    high.abilities.fill(50); high.abilities[0] = 80; // 主 80，其余 50
+    low.abilities.fill(50); low.abilities[0] = 65;   // 主 65，其余 50（低段）
+    high.abilities.fill(50); high.abilities[0] = 80; // 主 80，其余 50（高段）
     const auto& primary = apc::v4::kAbilities[0];
-    // 低段 75：850*7500 + 150*5000 = 7,125,000 /1000 = 7125 centi
-    EXPECT_EQ(apc::v4::kernel::effective_ability_centi(low, primary), 7125);
+    // 低段 65：850*6500 + 150*5000 = 6,275,000 /1000 = 6275 centi
+    EXPECT_EQ(apc::v4::kernel::effective_ability_centi(low, primary), 6275);
     // 高段 80：900*8000 + 100*5000 = 7,700,000 /1000 = 7700 centi
     EXPECT_EQ(apc::v4::kernel::effective_ability_centi(high, primary), 7700);
 }

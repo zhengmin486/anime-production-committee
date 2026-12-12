@@ -99,13 +99,14 @@ GameState {
 
 ### 3.1 `Company`
 
-实测键：`end_reason, facility_expansion_level, founded_week, id, name, reputation, reputation_log, status, week`。
+实测键：`end_reason, facilities, facility_expansion_level, founded_week, id, name, office_tier, reputation, reputation_log, status, week`；`facilities`/`office_tier` 对旧档缺省。
 
 | 字段 | 类型 | 可空 | 说明 | 状态 |
 | --- | --- | --- | --- | --- |
 | `id` `name` `founded_week` `week` `status` `reputation` `reputation_log` | — | 否 | M0 §3 必填 | `实现` |
 | `end_reason` | string\|null | 是 | `voluntary/time_limit/bankrupt`；`time_limit` 必须发生在第 520 周；running 必须为 null，closing/ended 必须填写，主动关闭路径写 voluntary | `实现` |
-| `facilities` | Facility[] | 是（可空数组） | §14.7 阶段 2 的设施维护费、§14.9 扩容的数据前提 | `待实现`——代码无此字段；六项具体设施效果不属于本次等级扩建切片 |
+| `facilities` | Facility[] | 是（可空数组，旧档缺省 `[]`） | `{type, level:1\|2, build_week}`；六项设施定向效果见 M0 §14.24 / NUMERICAL_PARAMETERS_CATALOG §13.1；不是编制权威 | `实现`；Level B 兼容，同类最多一座 |
+| `office_tier` | int | 是（旧档缺省 0） | 0/1/2 = 小型 2 槽、中型 4 槽、大型 6 槽；仅决定设施槽位，与 `facility_expansion_level` 的编制阶梯分离 | `实现`；`expand_office` 即时更新槽位，房租增量下一周结算起计提 |
 | `facility_expansion_level` | int | 否；旧 v4 缺省 0 | §14.9 / DEC-COMPANY-004；新存档始终序列化，解析接受整数 0..6 | `实现`；Level B 兼容扩展，前端不新增静默迁移 |
 | `core_staff_capacity` | int（派生） | — | §14.9 / #63：由设施扩建等级派生，仅统计核心员工 | `实现`；Lv.0..6 对应 4/8/12/16/20/24/30，不存入存档 |
 | `status` 取值 | `running/closing/ended` | — | `runtime.cpp` 校验 | `实现` |
@@ -450,7 +451,7 @@ Offer 矩阵字段：tier, matrix_cell, blueprint_id, episode_count, workload_sc
 
 ## 4. 命令矩阵
 
-M0 §5 冻结 **29 条命令**。核心实际导出 **39 个绑定入口**：29 个 §5 命令均已接入、3 个测试/内部别名、6 个状态/内容工具（含 `commercial_records`、`preview_next_week` 只读查询与 `validate_state` 存档校验）、1 个 §14.5 命令面向后兼容增量 `package_episode`（非 §5 编号玩家命令）。临时员工由 §3.12 的根 `state.temporary_candidates` 提供正常候选来源，不再使用 pool 内固定用工卡。文档命令数与实现覆盖度必须分开，不能继续使用旧的 22/23 条基线；只读查询与存档校验不得计入 §5 玩家命令面。
+M0 §5 冻结 **32 条命令**。核心实际导出 **42 个绑定入口**：32 个 §5 命令均已接入、3 个测试/内部别名、6 个状态/内容工具（含 `commercial_records`、`preview_next_week` 只读查询与 `validate_state` 存档校验）、1 个 §14.5 命令面向后兼容增量 `package_episode`（非 §5 编号玩家命令）。临时员工由 §3.12 的根 `state.temporary_candidates` 提供正常候选来源，不再使用 pool 内固定用工卡。文档命令数与实现覆盖度必须分开，不能继续使用旧的 22/23 条基线；只读查询与存档校验不得计入 §5 玩家命令面。
 
 | # | 命令 | 入口 | 输入（实测必填） | 主要错误码（实测） | 回执（实测） | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -483,12 +484,15 @@ M0 §5 冻结 **29 条命令**。核心实际导出 **39 个绑定入口**：29 
 | 27 | `request_release(staff_id)` | ✅ | `state, staff_id` | `INVALID_INPUT/NOT_FOUND/INVALID_PHASE/INVALID_STATE` | `{state, staff_id, work_id, release_after_week, message}` | `实现`；§11.3 周末撤回，本周仍按原归属结算产能、成长与工资，周结算后进入公司空闲池并记入 `works[].released_staff_ids`；在任监督与本周仍有有效工作（含 §10.3 有效打磨安排）的员工拒绝；同一员工同一作品最多成功一次 |
 | 28 | `appoint_supervisor(work_id, staff_id)` | ✅ | `state, work_id, staff_id` | `INVALID_INPUT/NOT_FOUND/INVALID_PHASE/INVALID_STATE` | `{state, work_id, staff_id, previous_supervisor_staff_id, message}` | `实现`；§11.3「先指定合格替补再原子交接」。资格复用 §14.8 开工定岗与 INV-27 的同一份判定（职业通道 + 项目类型×规模 S 门槛，临时员工一律拒绝），候选不得归属其他项目或监督其他在制项目；成功时原子写 `works[].supervisor_staff_id` 与替补的 `staff[].assignment_work_id` 并清除其 `plan.item_locks`，不动资金、进度与质量；旧监督降为普通成员后才可 `request_release`（M0 §14.22） |
 | 29 | `review_staff_proposal(action, scale?, style?)` | ✅ | `state, action` + 可选 `scale/style` | `NOT_FOUND/INVALID_INPUT/INVALID_PHASE/COMPANY_ENDED/INTERNAL_ERROR` | adopt/modify：`{state, proposal_id, action, accepted, offer_id, scale, style, contract_budget, proposed_by, rules_status}`；reject：`{state, proposal_id, action, accepted}` | `实现`（裁决二，issue #235）；只处理 `source_type="original"` 的员工原创提案 |
+| 30 | `build_facility(facility_type)` | ✅ | `state, facility_type` | `INVALID_INPUT/INVALID_STATE/INVALID_PHASE/COMPANY_ENDED/INSUFFICIENT_FUNDS/NOT_FOUND` | `{state, facility}` | `实现`；六类设施同类限一座，扣建造费后立即占槽，建设期不生效 |
+| 31 | `upgrade_facility(facility_type)` | ✅ | `state, facility_type` | `INVALID_INPUT/INVALID_PHASE/COMPANY_ENDED/INSUFFICIENT_FUNDS/NOT_FOUND` | `{state, facility}` | `实现`；Lv.1→2 原子扣费，效果与维护 1.8×，下一周结算起生效 |
+| 32 | `expand_office(target_tier)` | ✅ | `state, target_tier` | `INVALID_INPUT/INVALID_PHASE/COMPANY_ENDED/INSUFFICIENT_FUNDS` | `{state, office_tier}` | `实现`；即时扣搬迁费并扩槽，房租增量下一周结算起计提 |
 
 非 §5 命令：`hash_state(state)`（工具）、`validate_state({state})`（只读存档校验工具）、`validate_event_catalog` / `event_catalog_info`（内容工具）、`initialize` / `instantiate_work` / `set_plan`（别名）。
 
 ### 4.1 未实现行为的回执
 
-M0 §5 的 28 条命令均已有入口。`NOT_IMPLEMENTED` 不再用于非整除委员会净池分配；该路径已按 M0 §14.14.2 的最大余数法原子结算。当前核心不产生 `NOT_IMPLEMENTED`；事件升级使用 §3.8 的冻结快照，不得伪造升级效果。失败信封不携带 `state`，不清事件、不关闭项目、不伪造处罚或归档。破产/第 520 周携带 pending 时已按稳定顺序执行默认保守分支后进入强制终局。
+M0 §5 的 32 条命令均已有入口。`NOT_IMPLEMENTED` 不再用于非整除委员会净池分配；该路径已按 M0 §14.14.2 的最大余数法原子结算。当前核心不产生 `NOT_IMPLEMENTED`；事件升级使用 §3.8 的冻结快照，不得伪造升级效果。失败信封不携带 `state`，不清事件、不关闭项目、不伪造处罚或归档。破产/第 520 周携带 pending 时已按稳定顺序执行默认保守分支后进入强制终局。
 
 ### 4.2 通用信封
 
@@ -517,7 +521,7 @@ M0 §5 的 28 条命令均已有入口。`NOT_IMPLEMENTED` 不再用于非整除
 
 ### 4.5 `validate_state`
 
-`{state}`：只读校验工具，不属于 §5 的 28 条玩家命令。先按存档结构严格 `decode_state`，再执行 `validate` 不变量校验；成功返回 `{valid: true}`，结构/类型错误返回 `INVALID_INPUT`，不变量错误返回 `INVALID_STATE`。不修改输入状态，不返回新状态，不推进周次，不产生经营效果。
+`{state}`：只读校验工具，不属于 §5 的 32 条玩家命令。先按存档结构严格 `decode_state`，再执行 `validate` 不变量校验；成功返回 `{valid: true}`，结构/类型错误返回 `INVALID_INPUT`，不变量错误返回 `INVALID_STATE`。不修改输入状态，不返回新状态，不推进周次，不产生经营效果。
 
 ---
 
@@ -574,6 +578,9 @@ report {
 | `start_work` | `state, work_id, committee_id` | 承制项目 `committee_id=null` |
 | `deliver_work` | `state, report`；`report.facility_expansion` 仅首作正常直接交付出现 | 赠送回执固定 `{granted, previous_level, facility_expansion_level, core_staff_capacity, cost, weekly_maintenance, ledger_entry_id}` |
 | `upgrade_facility_expansion` | `state, facility_expansion` | `facility_expansion` 字段与首作赠送回执相同；付费时 `granted=false`、`ledger_entry_id` 指向 operations 流水 |
+| `build_facility` | `state, facility` | `facility={type, level:1, build_week}`；建设期占槽不生效，不收维护费 |
+| `upgrade_facility` | `state, facility` | `facility.level=2`；效果与维护 1.8×，下一周结算起计提 |
+| `expand_office` | `state, office_tier` | 搬迁费即时扣款并扩槽；房租增量下一周结算起计提 |
 | `finalize_delivery` | `state, report, company_status` | 关闭路径逐项目结清 |
 | `finalize_company` | `state, result` | 结局只生成一次 |
 | `instantiate_work`（别名） | `state, work_id` | 当前别名入口 |
@@ -674,7 +681,7 @@ M0 §4 共 **30 条**。当前 `validate()` 实际断言 **24 条**：`INV-01/02
 | D-09 | pending 扩展字段 | **已确认并实现** | §3.8 / EVENT_ESCALATION.md | `expires_week/timeout_option_id/escalated/escalation` 已冻结；当前 pending 不含 `episode_id/stage/item_id` |
 | D-10 | 未实现形状冻结节奏 | B | §3.10/§4.1 | 随实现批次冻结 |
 | D-11 | 别名是否保留 | B | §4 | 命令实现后评估移除 |
-| D-12 | 未实现行为 NOT_IMPLEMENTED 占位 | B | §4.1 | 28 条命令均已有入口，当前核心不产生该码；非整除分配与事件升级均已实现，不得伪造成功回执 |
+| D-12 | 未实现行为 NOT_IMPLEMENTED 占位 | B | §4.1 | 32 条命令均已有入口，当前核心不产生该码；非整除分配与事件升级均已实现，不得伪造成功回执 |
 | D-13 | report 成本分解 | B | §5.1 | 建议按 category 汇总 |
 | D-14 | report/WeekReceipt 边界 | B/C | §5.1 | report 为结算回执，WeekReceipt 为前端派生 |
 | D-15 | resolve_event 回执效果 | B | §5.2 | 建议增补，不改变业务规则 |
@@ -692,7 +699,7 @@ npm run test:v4 && npm run audit:v4
 
 `scripts/audit-v4-contract.mjs` 加载真实 WASM，跑固定 seed 闭环，并与 `docs/v4-contract-shape.json` 双向比对：
 
-1. **命令面**：绑定源与导出清单精确一致；M0 命令表 28 条、编号连续；`view_event=22`、`lock_offer=23`、`upgrade_facility_expansion=24`、`assign_work_item=26`、`request_release=27`、`appoint_supervisor=28`；未实现命令出现入口即红。
+1. **命令面**：绑定源与导出清单精确一致；M0 命令表 32 条、编号连续；`view_event=22`、`lock_offer=23`、`upgrade_facility_expansion=24`、`assign_work_item=26`、`request_release=27`、`appoint_supervisor=28`、`review_staff_proposal=29`、`build_facility=30`、`upgrade_facility=31`、`expand_office=32`；未实现命令出现入口即红。
 2. **键树**：逐路径断言字段集合完全相等；动态业务 id 映射归一化；可选路径存在即校验；`optional_fields` 只允许已登记的可选附字段。
 3. **解析必填**：逐个删除字段，必须 `INVALID_INPUT`；包括 reserved fields 与 `signing_fee/weekly_salary`。
 4. **回执键**：30 个成功回执逐项校验必填键；`assign_work_item` 的 `work_id/item_key/auto_flow` 为加锁分支的可选中附字段；`report.works[].items[].polish` 与 `polish.staff[]` 为 §10.3 打磨行的可选中附形状，出现时按固定四/五字段校验；`report.settlements[].facility_expansion` 为可选中附字段，存在时按固定七字段校验。
