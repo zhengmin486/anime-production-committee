@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "proj_watchers_eternal_sun_tower",
+  "title": "永昼之塔的守望者",
+  "source_type": "original",
+  "genre": "fantasy",
+  "scale": "movie",
+  "tier": "large",
+  "blueprint_id": "movie_large",
+  "episode_count": 1,
+  "contract_budget": 444000000,
+  "duration_weeks": 64,
+  "target_quality": 88,
+  "deposit_rate_permille": 150,
+  "min_reputation": 10000,
+  "allowed_cooperation": [
+    "committee"
+  ],
+  "logline": "太阳停止落下的极昼世界里，守塔少女与盲眼乐师攀登通天高塔寻找黑夜的开关，用一百三十分钟呈现绘画感奇幻史诗。",
+  "selling_points": [
+    "旗舰级奇幻剧场版，具备全渠道发行与高规格作品的展示潜力。"
+  ],
+  "production_challenges": [
+    "不可外包核心工作量占比高，质量目标与超长周期要求顶级班底和现金储备。"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP：经济参数沿用 DEC-PROD-006 当前 4×3 矩阵基准；未代表完成长期经济平衡标定。",
+  "blueprint_status": "registered"
+}

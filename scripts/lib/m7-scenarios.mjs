@@ -533,7 +533,12 @@ function coreTopUp({ ctx, call, state, variant }) {
 // 旧写法「固定取第一个」会让事件一直留在 pending 且未查看，advance_week 随后报
 // INVALID_PHASE 直接把 520 周运行打断（30 组里 7 组踩到，单开 seed=20261237 第 21 周即复现）。
 function eventOptionOrder(pending) {
-  return (pending.options ?? []).map((option) => option.id).filter(Boolean)
+  // 第 355 批内容扩容后事件池变大、单卡多分支成本跨度也变大；策略按成本升序尝试，
+  // 与"玩家优先挑不额外花钱的保守分支"一致，避免零成本分支被排在后面而白耗现金。
+  return [...(pending.options ?? [])]
+    .sort((a, b) => (a.cost ?? 0) - (b.cost ?? 0) || String(a.id).localeCompare(String(b.id)))
+    .map((option) => option.id)
+    .filter(Boolean)
 }
 
 // 缺省守卫表 = §6.1 七条 + M0 §14.21 批准的三条补齐命令；runScenario 会按具体变体传入更窄的表。

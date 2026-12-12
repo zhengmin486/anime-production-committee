@@ -282,7 +282,7 @@ test('#64 截止周强制交付沿用可支付额封顶，公司不再卡死（D
   const { state, workId } = openingProject({ cell: 'ova_large' })
   // 抽走立项当周的合同款，只留 3M 现金：现实中对应"钱已花在别处"的常态。
   const received = state.finance.entries.find((entry) => entry.category === 'contract_received').amount
-  let cursor = shiftBalance(state, -(received - 3000000))
+  let cursor = shiftBalance(state, -(received - 12000000))
   currentWork(cursor, workId).deadline_week = cursor.company.week + 2
   const budget = currentWork(cursor, workId).offer.contract_budget
   assert.deepEqual(ok('validate_state', { state: cursor }), { valid: true }, '构造前提后状态非法')

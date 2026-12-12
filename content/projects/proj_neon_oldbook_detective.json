@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "proj_neon_oldbook_detective",
+  "title": "霓虹灯下的旧书侦探",
+  "source_type": "light_novel",
+  "genre": "action",
+  "scale": "short",
+  "tier": "large",
+  "blueprint_id": "short_large",
+  "episode_count": 8,
+  "contract_budget": 163000000,
+  "duration_weeks": 52,
+  "target_quality": 65,
+  "deposit_rate_permille": 70,
+  "min_reputation": 600,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "专门替古书店追回失窃孤本的地下赏金猎人，在八个单元夜里卷入城市地下黑市的连环暗战。",
+  "selling_points": [
+    "八集节奏明快，兼顾冷峻打斗与都市怪谈氛围，适合流媒体发行。"
+  ],
+  "production_challenges": [
+    "夜战霓虹光影与近身格斗原画张数密集，摄影与作画需深度协同。"
+  ],
+  "committee_profile": {
+    "tv": true,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": false,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP：经济参数沿用 DEC-PROD-006 当前 4×3 矩阵基准；未代表完成长期经济平衡标定。",
+  "blueprint_status": "registered"
+}

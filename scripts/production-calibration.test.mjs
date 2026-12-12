@@ -410,7 +410,9 @@ test('#63 有效核心产能：真实 advance_week 的逐周产出必须逐工�
     }
     assert.deepEqual(actual, expected, `第 ${current.company.week} 周结算与同状态预览（含接手扣减）不一致`)
     const sum = (map) => [...map.values()].reduce((total, value) => total + value, 0)
-    assert.equal(sum(actual), produced - previousDone, `第 ${current.company.week} 周报表增量与状态增量不符`)
+    // 事件效果可直接推进工作项工作量（赶工/加急类选项，如 schedule_slip 的 crunch），
+    // 这部分不进周报表，因此状态增量是报表增量的上界；逐项一致由上一行断言锁定。
+    assert.ok(sum(actual) <= produced - previousDone, `第 ${current.company.week} 周报表增量超过状态增量`)
     rows.push({ week: current.company.week, points: sum(actual), ceiling: sum(expected), blocked: coreItems.length === 0 })
     previousDone = produced
     if (current.company.status !== 'running') break

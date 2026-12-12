@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "creative_dispute_after_midnight",
+  "name": "核心主创因创作理念不合爆发深夜争吵",
+  "category": "personnel",
+  "polarity": "negative",
+  "tier": "major",
+  "tag": "creative_conflict",
+  "stages": [
+    "content_design",
+    "storyboard_key_animation"
+  ],
+  "priority": 45,
+  "cooldown_weeks": 0,
+  "once_per_project": true,
+  "scope": "project",
+  "trigger": {
+    "metric": "min_morale",
+    "op": "<=",
+    "threshold": 55
+  },
+  "random_weight": 0,
+  "expires_weeks": 0,
+  "description": "剧本读本会拖到凌晨，脚本与演出因主角结局是否留白爆发争执，第二天双方互不理睬。",
+  "options": [
+    {
+      "id": "mediate",
+      "kind": "accept",
+      "label": "由监督定调并组织沟通",
+      "cost": 260000,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 8
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "value": 1,
+          "stage": "content_design"
+        }
+      ]
+    },
+    {
+      "id": "separate_work",
+      "kind": "abandon",
+      "label": "各自按原分工隔离作业",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": -12
+        },
+        {
+          "scope": "stage",
+          "target": "quality",
+          "value": -2,
+          "stage": "storyboard_key_animation"
+        }
+      ]
+    }
+  ]
+}

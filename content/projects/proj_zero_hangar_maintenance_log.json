@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "proj_zero_hangar_maintenance_log",
+  "title": "零号机库的维修日志",
+  "source_type": "original",
+  "genre": "scifi",
+  "scale": "ova",
+  "tier": "medium",
+  "blueprint_id": "ova_medium",
+  "episode_count": 2,
+  "contract_budget": 55000000,
+  "duration_weeks": 22,
+  "target_quality": 60,
+  "deposit_rate_permille": 50,
+  "min_reputation": 250,
+  "allowed_cooperation": [
+    "committee"
+  ],
+  "logline": "在废止的空间站修理厂，一名老机械师与检测仪花了两周修好一艘三十年前的无人探测器，却发现它带回了地球最后的无线电录音。",
+  "selling_points": [
+    "双集高浓度硬科幻密室剧，机械作画与声效细节突出。"
+  ],
+  "production_challenges": [
+    "大量机械仪表与失重悬浮动作原画，对原画与摄影要求严格。"
+  ],
+  "committee_profile": {
+    "tv": true,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": true,
+    "music": false,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP：经济参数沿用 DEC-PROD-006 当前 4×3 矩阵基准；未代表完成长期经济平衡标定。",
+  "blueprint_status": "registered"
+}

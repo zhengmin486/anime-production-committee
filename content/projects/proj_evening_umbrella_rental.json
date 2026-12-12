@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "proj_evening_umbrella_rental",
+  "title": "雨伞租赁店的黄昏",
+  "source_type": "light_novel",
+  "genre": "daily",
+  "scale": "ova",
+  "tier": "small",
+  "blueprint_id": "ova_small",
+  "episode_count": 1,
+  "contract_budget": 28000000,
+  "duration_weeks": 14,
+  "target_quality": 55,
+  "deposit_rate_permille": 50,
+  "min_reputation": 100,
+  "allowed_cooperation": [
+    "contract",
+    "committee"
+  ],
+  "logline": "地铁口专借透明雨伞给忘带伞上班族的小店，一集浓缩三个雨夜里伞柄便签引发的陌生人善意传递。",
+  "selling_points": [
+    "单集成本低、周期短，易做出口碑长尾与轻小说单行本联动推广。"
+  ],
+  "production_challenges": [
+    "雨滴落在透明伞面与积水倒影的摄影合成需要细腻调教；美术与摄影工序负荷偏高。"
+  ],
+  "committee_profile": {
+    "tv": false,
+    "domestic_streaming": true,
+    "publishing": true,
+    "merchandise": false,
+    "music": true,
+    "overseas": true
+  },
+  "tuning_status": "M7_TEMP：经济参数沿用 DEC-PROD-006 当前 4×3 矩阵基准；未代表完成长期经济平衡标定。",
+  "blueprint_status": "registered"
+}

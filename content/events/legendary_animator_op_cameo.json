@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "legendary_animator_op_cameo",
+  "name": "片头曲画面分镜临时获得神秘大神无偿客串",
+  "category": "quality",
+  "polarity": "positive",
+  "tier": "major",
+  "tag": "guest_animation",
+  "stages": [
+    "storyboard_key_animation",
+    "photography_editing"
+  ],
+  "priority": 50,
+  "cooldown_weeks": 0,
+  "once_per_project": true,
+  "scope": "project",
+  "trigger": {
+    "metric": "stage_quality",
+    "op": "<",
+    "threshold": 70
+  },
+  "random_weight": 15,
+  "expires_weeks": 0,
+  "description": "业内一位隐退多年的传奇原画师看中企划气质，愿意亲自完成 OP 副歌高潮段落的作画。",
+  "options": [
+    {
+      "id": "coordinate_guest",
+      "kind": "accept",
+      "label": "配合调整 OP 剪辑与摄影",
+      "cost": 220000,
+      "effects": [
+        {
+          "scope": "stage",
+          "target": "quality",
+          "value": 4,
+          "stage": "storyboard_key_animation"
+        },
+        {
+          "scope": "instant",
+          "target": "morale",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "keep_schedule",
+      "kind": "decline",
+      "label": "保持原定 OP 制作标准",
+      "cost": 0,
+      "effects": [
+        {
+          "scope": "instant",
+          "target": "fatigue",
+          "value": -2
+        }
+      ]
+    }
+  ]
+}

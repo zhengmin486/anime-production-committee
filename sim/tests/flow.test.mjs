@@ -168,6 +168,13 @@ test('中止：producing 项目可以中途止损', () => {
   let state = init()
   state = ok('start_work', { state, offer_id: 'offer_02', mode: 'contract' }).state
   state = advanceUntil(state, (current) => current.company.week >= 3, 4)
+  // 事件目录扩容后第 3 周可能挂着事件卡；中止要求先处理事件，这里按需清空待处理事件。
+  for (const pending of [...state.events.pending]) {
+    for (const option of pending.options) {
+      const resolved = call('resolve_event', { state, work_id: pending.work_id, event_id: pending.event_id, option_id: option.id })
+      if (!resolved.error) { state = resolved.state; break }
+    }
+  }
   const aborted = ok('abort_work', { state, work_id: 'work_01' })
   state = aborted.state
   assert.equal(state.works.length, 0)
