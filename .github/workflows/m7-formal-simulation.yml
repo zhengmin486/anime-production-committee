@@ -25,8 +25,10 @@ jobs:
     name: Scenario ${{ matrix.scenario_index }} / 30
     runs-on: ubuntu-latest
     # 520 周 WASM 长跑实测：27 组成功样本中位数 29 分钟、最长 53 分钟；三开路线最重，
-    # run 48313966233 有 3 组（Scenario 12/13/15）撞满 60 分钟被取消。留 2.3× 余量取 120。
-    timeout-minutes: 120
+    # run 48313966233 有 3 组（Scenario 12/13/15）撞满 60 分钟被取消。
+    # run 49058863643 的两组三开（Scenario 18/21）又撞满 120 分钟被取消——长档期注册后
+    # 三开单组已能跑到 2 小时以上。给 3× 余量取 180，避免把"跑得慢"误报成失败。
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       max-parallel: 6

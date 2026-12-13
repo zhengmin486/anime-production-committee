@@ -4035,8 +4035,12 @@ std::vector<std::string> validate(const GameState& state) {
                 error("INV-31 polish_uplift_weeks 不得超过 polish_weeks: " + item.id);
             }
             // §10.2 [M7_TEMP]：基准线以上的单项拔高封顶 +5 分，全片 105 硬上限另有 clamp。
-            if (item.polish_quality_milli > kernel::kPolishUpliftCapMilli) {
-                error("INV-31 polish_quality_milli 超过单项 +5 上限: " + item.id);
+            // M7 V1 的 slow_polish 慢工天赋可以在单项上再拔 +2（DEC-FACILITY-003，kernel::apply_polish
+            // 的 uplift_cap = kPolishUpliftCapMilli + 2000），所以这里必须按同一口径校验，
+            // 否则慢工打磨过的合法状态会被 INV-31 拒掉：run 49058863643 的 s4/s7 第 234/269 周
+            // advance_week 直接抛 INTERNAL_ERROR。
+            if (item.polish_quality_milli > kernel::kPolishUpliftCapMilli + 2000) {
+                error("INV-31 polish_quality_milli 超过单项 +7 上限（含 slow_polish +2）: " + item.id);
             }
             if (item.work_done < item.work_total && (item.polish_work_done != 0 || item.polish_weeks != 0 ||
                                                      item.polish_recovery_milli != 0 ||
