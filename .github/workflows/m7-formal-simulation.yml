@@ -9,6 +9,9 @@ on:
       - "scripts/lib/m7-scenarios.mjs"
       - "scripts/lib/reputation-oracle.mjs"
       - "scripts/build-v4.mjs"
+      # 策略与驱动决定这 30 组怎么打，2026-12-12 实测漏了它们：只改 sim/src/policies.mjs 时
+      # 不会自动跑正式模拟，PR #354 只剩 docs + SEP 两条门禁，靠手动 workflow_dispatch 补跑。
+      - "sim/src/**"
       - "packages/game-core/**"
       - "content/**"
       - ".github/workflows/m7-formal-simulation.yml"

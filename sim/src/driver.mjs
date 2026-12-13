@@ -426,7 +426,18 @@ export function runWeek({ engine, policy, state, gate, week, previousRejects = [
       lastError = result.error
     }
     if (resolved) current = resolved
-    else if (lastError) rejects.push({ cmd: 'resolve_event', eventId: pending.event_id, code: lastError.code })
+    else if (lastError) {
+      rejects.push({ cmd: 'resolve_event', eventId: pending.event_id, code: lastError.code })
+      // 全部选项都不可执行时必须先"看一眼"：未查看事件会阻塞 advance_week（INV-23），
+      // 三开一周内同时压两条事件、两条都解不掉时，推进会被直接卡死
+      // （2026-12-12 run 48985093170 的 Scenario 22：第 93 周 INVALID_PHASE「存在 2 条未查看事件」）。
+      if (!pending.viewed) {
+        const viewed = engine.call('view_event', { state: current, work_id: pending.work_id, event_id: pending.event_id })
+        actions.push({ cmd: 'view_event', reason: 'event_unresolvable', ok: !viewed.error, code: viewed.error?.code ?? null, ms: Number((viewed.__ms ?? 0).toFixed(2)) })
+        if (!viewed.error) current = viewed.state
+        else rejects.push({ cmd: 'view_event', code: viewed.error.code })
+      }
+    }
   }
 
   // 2. 承诺：雇人 / 扩建 / 开工。
