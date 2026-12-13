@@ -803,3 +803,12 @@ superseded_by: []
 - **CI 盲区已补**：`m7-formal-simulation.yml` 的 paths 增加 `sim/src/**`。此前只改策略不会自动跑 30 组（PR #354 只剩 docs + SEP 门禁，靠手动 dispatch 补跑）。
 - 下一步：① `chooseMode` 按"失败时要退的钱"做现金闸门；② 三开排程重写（限档期优先）；③ 三开声望目标等重做后再谈重登记。
 - 证据：`docs/evidence/ISSUE60_FULLPLAY_30GROUP_2026-12-13.md`。
+
+## Issue #60 INV-31 打磨上限与 WASM 超时误报（2026-12-13）
+
+- run `49058863643`（`c5dd94a2`，含 #359 数值重平衡）4 组失败，均非策略回归：
+  - 单开 `20261237`/`20261261` 第 234/269 周 `INTERNAL_ERROR INV-31 polish_quality_milli 超过单项 +5 上限`。根因是 `kernel::apply_polish` 按 DEC-FACILITY-003 允许 slow_polish 再拔 +2（上限 +7），但 `runtime.cpp:4038` 的 `validate_state` 仍按 +5 校验，把合法状态拒掉。已对齐到 +7，原生用例越界样本 6000→8000；原生 171/171 通过，本地复跑两组均跑满 520 周。
+  - 三开 `20261231`/`20261279` 无模拟错误，日志只有 `The operation was canceled` —— 撞满 120 分钟 CI 上限。长档期注册后三开单组已能跑 2 小时以上，`timeout-minutes` 120→180。
+- #359 数值重平衡抬高 A 档（双开 19→46、稳健 10→31），但**三开仍是唯一病灶**：D 75 部、中止 67 次、声望中位 0。
+- 未动：committee 退款闸门（按"失败时要退的钱"算）、三开排程重写（按档期 × 并行度 × 单部团队限档期）。
+- 证据：`docs/evidence/ISSUE60_POLISH_CAP_AND_TIMEOUT_2026-12-13.md`。

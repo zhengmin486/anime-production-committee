@@ -4547,11 +4547,13 @@ TEST(V4StaffPolish, MalformedPolishFieldsFailClosed) {
     EXPECT_NE(negative_result.at("error").at("message").get<std::string>().find("不能为负"), std::string::npos)
         << negative_result.dump();
 
+    // M7 V1 的 slow_polish 慢工天赋允许单项再拔 +2（DEC-FACILITY-003），校验上限同步放宽到 +7。
+    // 用 8000 越界，6000 在合法区间内。
     auto overcap = state;
-    overcap["works"][0]["common"]["items"][0]["polish_quality_milli"] = 6000;
+    overcap["works"][0]["common"]["items"][0]["polish_quality_milli"] = 8000;
     const auto capped = v4_call(apc::v4::validate_state, Json{{"state", overcap}});
     ASSERT_TRUE(capped.contains("error")) << capped.dump();
-    EXPECT_NE(capped.at("error").at("message").get<std::string>().find("+5 上限"), std::string::npos) << capped.dump();
+    EXPECT_NE(capped.at("error").at("message").get<std::string>().find("+7 上限"), std::string::npos) << capped.dump();
 
     auto open_item = state;
     open_item["works"][0]["episodes"][0]["stages"][2]["items"][0]["work_done"] = 1;
