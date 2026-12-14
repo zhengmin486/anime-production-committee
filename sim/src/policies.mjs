@@ -804,7 +804,12 @@ function requiredPace(offer) {
  * 只按社内算会把 TV 判死——而 TV 正是靠外包做的（实测可外包 15200/25800 点）。
  */
 function feasibleFor(offer, obs, opts, liveCount) {
-  const perWork = coreCapacity(obs) / Math.max(1, liveCount + 1)
+  // 按"这部活最终会分到多少人"估算产能，而不是按"现在只有它一部"估算。
+  // 三开在手上没活时会用全部 14 人算 pace，签下 60 周大档期后再开到 3 部，
+  // 每部只剩 4-5 人 → 大量赶不上截止 → 止损中止 96 次、D 档 110 部、声望清零。
+  // 至少按路线并发度预留席位（单开仍是 1，不受影响）。
+  const plannedSlots = Math.max(1, liveCount + 1, opts.concurrency ?? 1)
+  const perWork = coreCapacity(obs) / plannedSlots
   const weeks = Math.max(1, offer.durationWeeks - DELIVERY_BUFFER_WEEKS)
   const inHousePace = offer.nonOutsourceableWork / weeks
   const outsourcePace = Math.max(0, offer.totalWork - offer.nonOutsourceableWork) / weeks
