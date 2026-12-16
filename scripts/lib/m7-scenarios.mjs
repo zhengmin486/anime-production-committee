@@ -46,8 +46,11 @@ export const M7_FULL_PLAY_POLICY = deepFreeze({
   'quality_single/single': { archetype: 'quality_first', level: 'expert', outsourcing: 'gap_fill', facilityTarget: 4 },
   'multi_project/asset_light_dual': { archetype: 'outsource_heavy', level: 'expert', outsourcing: 'aggressive' },
   // 三开要真的同时在制：早交会在门槛齐的当周把项目清掉，并发度永远堆不起来。
+  // 三开按"同时在制 3 部短制作周期"设计：14 人拆到 3 部后每部 4-5 人，
+  // 接 38-66 周的剧场版/TV 大档期必然赶不上截止，止损中止 96 次 → D 110 部 → 声望 0。
+  // 限定 OVA（12-31 周）后靠并行数量取胜；这条只改路线档期筛选，不改全局规则。
   'multi_project/in_house_triple': { archetype: 'volume_first', level: 'expert', outsourcing: 'gap_fill',
-    deliveryRule: 'quality', supervisorTarget: 4 },
+    deliveryRule: 'quality', supervisorTarget: 4, scalePreference: ['ova'] },
   'steady_normal/steady': { archetype: 'cash_guard', level: 'expert', outsourcing: 'gap_fill' }
 })
 
