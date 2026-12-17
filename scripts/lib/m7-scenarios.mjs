@@ -57,7 +57,10 @@ export const M7_FULL_PLAY_POLICY = deepFreeze({
 export const M7_STOP_LINE = deepFreeze({
   full_run_weeks: 520,
   prep_run_weeks: 12,
-  prep_run_max_weeks: 52, // 覆盖首作交付、Lv.1 免费扩编与后续监督招聘的真实 Runtime 路径
+  // 三开限定 OVA 后首作周期 12-31 周，交付到 Lv.1 解锁 + 招监督 + 启动第三部
+  // 会越过 52 周（run 49787896605 实测 52 周只到"已交付但没解锁 Lv.1"）。
+  // 放宽有界预演上限到 104 周，仍远小于 520 周。
+  prep_run_max_weeks: 104,
   milestone_weeks: Object.freeze([52, 104, 208, 312, 416, 520]),
   save_restore_week: 260,
   prep_save_restore_week: 8,
