@@ -1,0 +1,83 @@
+import { act, cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { ScenePresentation } from './ScenePresentation'
+import { OFFICE_BACKGROUND } from './SceneBackground'
+import { OFFICE_SLOTS } from './CharacterLayer'
+
+afterEach(cleanup)
+
+const config = { background: OFFICE_BACKGROUND, slots: OFFICE_SLOTS }
+
+describe('#369 办公室场景表现层', () => {
+  it('默认渲染静态背景，不渲染对话层', () => {
+    const { container } = render(
+      <ScenePresentation config={config} members={[]} sceneKey="office-0" />,
+    )
+    expect(container.querySelector('.scene-presentation-bg img')).toBeTruthy()
+    expect(container.querySelector('.scene-dialogue')).toBeNull()
+  })
+
+  it('核心员工显示立绘，未知员工显示明确占位，不用别人的脸顶替', () => {
+    const { container } = render(
+      <ScenePresentation
+        config={config}
+        members={[
+          { id: 'staff_dir', name: '陆知远' },
+          { id: 'staff_recruited_42', name: '新同事' },
+        ]}
+        sceneKey="office-0"
+      />,
+    )
+    const imgs = Array.from(container.querySelectorAll('.scene-portrait img')) as HTMLImageElement[]
+    expect(imgs).toHaveLength(1)
+    expect(imgs[0].getAttribute('src')).toBe('/assets/portraits/staff_dir.png')
+    expect(container.querySelector('[data-portrait-missing="新同事"]')).toBeTruthy()
+    expect(container.textContent).toContain('新同事')
+  })
+
+  it('立绘文件加载失败时回落到占位，不显示裂图、不阻塞', () => {
+    const { container } = render(
+      <ScenePresentation
+        config={config}
+        members={[{ id: 'staff_dir', name: '陆知远' }]}
+        sceneKey="office-0"
+      />,
+    )
+    const img = container.querySelector('.scene-portrait img') as HTMLImageElement
+    expect(img).toBeTruthy()
+    // 触发加载失败
+    act(() => { img.dispatchEvent(new Event('error')) })
+    expect(container.querySelector('.scene-portrait img')).toBeNull()
+    expect(container.querySelector('[data-portrait-missing="陆知远"]')).toBeTruthy()
+  })
+
+  it('人物数量超过站位时不溢出', () => {
+    const { container } = render(
+      <ScenePresentation
+        config={config}
+        members={Array.from({ length: OFFICE_SLOTS.length + 3 }, (_, i) => ({ id: `s${i}`, name: `人${i}` }))}
+        sceneKey="office-0"
+      />,
+    )
+    expect(container.querySelectorAll('.scene-character-slot')).toHaveLength(OFFICE_SLOTS.length)
+  })
+
+  it('对话可选：提供时显示文本并可跳过，不提供时正常经营画面', () => {
+    const { container, rerender } = render(
+      <ScenePresentation config={config} members={[]} sceneKey="office-0" />,
+    )
+    expect(container.querySelector('.scene-dialogue')).toBeNull()
+    rerender(
+      <ScenePresentation
+        config={config}
+        members={[]}
+        sceneKey="office-0"
+        dialogue={{ speakerId: 'staff_dir', speakerName: '陆知远', text: '本周的分工确定了。' }}
+        skipLabel="跳过"
+        onSkipDialogue={() => {}}
+      />,
+    )
+    expect(screen.getByText('本周的分工确定了。')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '跳过' })).toBeTruthy()
+  })
+})
