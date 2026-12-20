@@ -1,0 +1,139 @@
+/* 场景表现层（#369）：静态背景 + 静态立绘 + 轻量演出。
+   全部尺寸用 cqw（画框宽度百分比），跟随画框缩放，窗口变化不与人物脱钩。
+   本层只做视觉，不放任何可点对象；经营入口仍在画框边缘的 HUD 与抽屉。 */
+
+/* 办公室楼板改用静态背景后，清掉旧格纸/占位框/十字线装饰（它们是为程序化占位准备的）。
+   specificity 高于 prototype.css 的 .prototype-shell .scene-plate 规则。 */
+.prototype-shell .scene-office .scene-plate {
+  background: none;
+  border: 0;
+  display: block;
+}
+.prototype-shell .scene-office .scene-plate::before,
+.prototype-shell .scene-office .scene-plate::after { content: none; }
+
+.scene-presentation {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* 背景：铺满画框，底部对齐裁切，避免人物脚底与画面地面脱节。 */
+.scene-presentation-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.scene-presentation-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  display: block;
+  user-select: none;
+}
+
+/* 人物层：画布坐标定位，指针穿透，不接收任何交互。 */
+.scene-character-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.scene-character-slot {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+.scene-portrait {
+  position: relative;
+  transform: translateX(-50%);
+}
+.scene-portrait img {
+  height: 100%;
+  width: auto;
+  display: block;
+  object-fit: contain;
+  object-position: bottom;
+  user-select: none;
+  filter: drop-shadow(0 calc(3 * 100cqw / 1024) calc(5 * 100cqw / 1024) rgb(12 28 36 / 35%));
+}
+
+/* 缺失立绘的明确占位：软框色块 + 记号 + 姓名，不套用别人的形象。 */
+.scene-portrait-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * 100cqw / 1024);
+  width: calc(150 * 100cqw / 1024);
+  border: 2px solid var(--px-quiet, #a8bdc9);
+  background: color-mix(in srgb, var(--px-panel, #dce9f0) 88%, transparent);
+  color: var(--px-dim, #4e6472);
+}
+.scene-portrait-placeholder-mark {
+  font: 700 calc(48 * 100cqw / 1024) / 1 monospace;
+  opacity: .55;
+}
+.scene-portrait-placeholder-name {
+  font-size: calc(20 * 100cqw / 1024);
+  letter-spacing: .05em;
+}
+
+/* 转场：轻微淡入淡出，不阻塞操作。 */
+.scene-transition {
+  position: absolute;
+  inset: 0;
+  transition: opacity .14s ease;
+}
+.scene-transition.is-fading { opacity: .35; }
+
+/* 对话层：贴画框底部，不遮挡 HUD；纯展示，可跳过。 */
+.scene-dialogue {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  gap: calc(12 * 100cqw / 1024);
+  padding: calc(16 * 100cqw / 1024);
+  pointer-events: none;
+}
+.scene-dialogue-box {
+  flex: 1;
+  min-width: 0;
+  border: 2px solid var(--px-ink, #16222b);
+  background: var(--px-surface, #f7fbfd);
+  padding: calc(12 * 100cqw / 1024) calc(16 * 100cqw / 1024);
+  pointer-events: auto;
+}
+.scene-dialogue-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: calc(6 * 100cqw / 1024);
+}
+.scene-dialogue-head strong { color: var(--px-ink, #16222b); font-size: calc(22 * 100cqw / 1024); }
+.scene-dialogue-box p { margin: 0; color: var(--px-fg, #16222b); font-size: calc(20 * 100cqw / 1024); line-height: 1.5; }
+.scene-dialogue-skip {
+  pointer-events: auto;
+  border: 0;
+  background: none;
+  color: var(--px-dim, #4e6472);
+  font-size: calc(18 * 100cqw / 1024);
+  cursor: pointer;
+}
+.scene-dialogue-face {
+  width: calc(150 * 100cqw / 1024);
+  height: auto;
+  align-self: flex-end;
+  object-fit: contain;
+  object-position: bottom;
+}
+
+/* 窄屏：人物略缩小，站位仍贴地；对话字号随 cqw 已经自动缩放。 */
+@media (max-width: 620px) {
+  .scene-portrait { max-height: 44cqh; }
+}

@@ -1,8 +1,11 @@
 
 import { useRef } from 'react'
 import { fmt, panels, percent as pct, shell, ui } from '../copy'
-import { officeSceneSvgs } from './officeArt'
 import type { Project, Staff } from './model'
+import { ScenePresentation } from './scene/ScenePresentation'
+import { OFFICE_BACKGROUND } from './scene/SceneBackground'
+import { OFFICE_SLOTS } from './scene/CharacterLayer'
+import './scene/scene-presentation.css'
 
 export type MainScene = 'office' | 'studio' | 'meeting' | 'market'
 export type SceneAction = 'company' | 'work' | 'week' | 'finance' | 'market' | 'release' | 'archive' | 'performance'
@@ -10,13 +13,13 @@ export type SceneAction = 'company' | 'work' | 'week' | 'finance' | 'market' | '
 const ANTEA = '/assets/pixel/office/antea-furniture-office-equipment/Office-Furniture-Pixel-Art/Office-Furniture-Pixel-Art'
 
 function OfficeScene({ staff, capacity }: { staff: Staff[]; capacity: number }) {
-  // 冷色卡通剖面办公室：静态底图与工位底座随场地常驻，人物与桌面道具按在职名册渲染，
-  // 招聘即出现、离职即消失。整套几何在 officeArt 内用同一套 1024×896 坐标，
-  // 画面内不放可点对象，入口仍走画框四角（DECISION: 场景内不放可点对象）。
-  // 扩建多出的房间横向排列、靠滑动查看：单间比例与 Lv.0 画面都不变。
-  const rooms = officeSceneSvgs(
-    staff.map((person) => ({ id: person.id, role: person.role })),
-    capacity,
+  // 静态背景 + 静态立绘（#369 办公室样板）：背景是卡通办公室插画，人物按员工 id 取立绘，
+  // 招聘即出现、离职即消失，缺失立绘显示明确占位。画面内不放可点对象，入口仍走画框四角。
+  // 扩建多出的房间横向排列、靠滑动查看：沿用每间 5 个站位的分页规则。
+  const seatsPerRoom = OFFICE_SLOTS.length
+  const roomCount = Math.min(6, Math.max(1, Math.ceil(capacity / seatsPerRoom)))
+  const rooms = Array.from({ length: roomCount }, (_, room) =>
+    staff.slice(room * seatsPerRoom, (room + 1) * seatsPerRoom).map((person) => ({ id: person.id, name: person.name })),
   )
   const strip = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; left: number } | null>(null)
@@ -39,7 +42,13 @@ function OfficeScene({ staff, capacity }: { staff: Staff[]; capacity: number }) 
       }}
       onPointerUp={() => { drag.current = null; snap() }}
       onPointerCancel={() => { drag.current = null; snap() }}>
-      {rooms.map((svg, index) => <div className="scene-plate" key={index} dangerouslySetInnerHTML={{ __html: svg }} />)}
+      {rooms.map((members, index) => <div className="scene-plate" key={index}>
+        <ScenePresentation
+          config={{ background: OFFICE_BACKGROUND, slots: OFFICE_SLOTS }}
+          members={members}
+          sceneKey={`office-${index}`}
+        />
+      </div>)}
     </div>
   </div>
 }
