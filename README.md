@@ -71,6 +71,8 @@ npm run build
 
 这些命令是验证入口，不表示每次改动都已执行或必然需要全部执行。具体脚本定义以根目录 package.json 和 [scripts/README.md](scripts/README.md) 为准；提交验收结论时必须写明实际运行范围。
 
+云存档 / 赛季模板 / 回放榜服务在 [services/cloud/README.md](services/cloud/README.md)：本地可用 `.\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local` 以 H2 + 内存排行榜启动，`npm run dev` 会把 `/api` 代理到 `http://127.0.0.1:8080`；设置菜单的「云端与赛季」可直接联调。
+
 ## 当前实现与历史入口
 
 - 默认页面进入 V4 Workbench；`?view=v4` 显式进入 V4，`?view=v3` 进入隔离的旧 V3 页面，`?view=prototype` 进入 WP10 展示原型。

@@ -6,7 +6,7 @@
 2. **赛季/市场模板热更新**：模板包按赛季版本化管理，启动时从仓库 `content/templates` 幂等导入种子；管理端可校验并原子发布新 active 版本；前端通过 ETag / `since` 增量拉取，无需重编译前端。
 3. **排行榜 + 回放指纹校验**：Redis ZSet 排行榜（Top N、个人排名、同玩家保留最高分），提交成绩必须携带 seed、操作序列（或压缩操作日志）、客户端结果哈希与声称分数；服务端使用与仓库一致的坐标随机与规范化 JSON 哈希重算，校验失败返回 422。
 
-> 仓库现有 Node/TS 前端、C++ 核心与测试未做任何修改；本服务是独立新增目录。
+> C++ 核心与既有玩法未改动；主前端（`apps/web/src/prototype`）已通过 `services/cloudApi.ts` 接入云存档、模板包与最小回放榜，入口在设置菜单的「云端与赛季」。
 
 ---
 
@@ -67,7 +67,7 @@ services/cloud/
 | `LEADERBOARD_KEY_PREFIX` | `apc:leaderboard` | Redis key 前缀：`{prefix}:{season}:{board}` |
 | `LEADERBOARD_MAX_TOP` | `1000` | Top N 接口允许的最大 limit |
 | `LEADERBOARD_MAX_OPERATION_LOG_BYTES` | `262144` | 操作序列/压缩日志大小上限 |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:4173` | 逗号分隔的允许来源 |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173` | 逗号分隔的允许来源 |
 | `ACTUATOR_HEALTH_DETAILS` | `never` | Actuator health 详情级别 |
 | `ACTUATOR_REDIS_HEALTH_ENABLED` | `true` | 是否启用 Redis health indicator |
 
@@ -411,7 +411,61 @@ curl 'http://localhost:8080/api/leaderboards/season-2026/weekly/rank/player-a'
 
 ---
 
-## 6. 测试
+## 6. 前端接入
+
+主前端入口是 `apps/web` 的周制经营界面（`PrototypeApp`）。设置菜单新增「云端与赛季」面板，相关代码：
+
+- `apps/web/src/services/cloudApi.ts`：保存 / 模板 / 排行榜 HTTP 客户端、玩家 ID 与云存档版本元数据。
+- `apps/web/src/services/cloudReplay.ts`：与服务端 `apc-minimal-replay-v1` 位级一致的 TS 回放（FNV-1a、splitmix64、规范化 JSON、同步 SHA-256）。
+- `apps/web/src/prototype/useV4Game.ts`：本机存档成功后异步推送云端；409 只进入冲突态，由玩家选择。
+- `apps/web/src/prototype/useCloudTemplates.ts`：ETag 拉取 + localStorage 缓存，离线/304 沿用缓存。
+- `apps/web/src/prototype/CloudPanel.tsx`：玩家 ID、云存档状态与冲突二选一、模板包状态、回放榜提交。
+
+### 6.1 本地联调
+
+```powershell
+# 终端 1：云服务用 H2 + 内存排行榜，不需要 PostgreSQL / Redis
+cd services/cloud
+.\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local
+
+# 终端 2：前端 dev server；/api 默认代理到 http://127.0.0.1:8080
+cd E:\anime-production-committee
+npm run dev
+```
+
+Vite 代理目标可用 `VITE_CLOUD_PROXY_TARGET` 修改。独立部署前端且不同源时：
+
+```powershell
+$env:VITE_CLOUD_API_BASE='http://127.0.0.1:8080'
+# 服务端同时把前端来源加入白名单
+$env:CORS_ALLOWED_ORIGINS='http://localhost:5173,https://your-frontend.example'
+```
+
+可选环境变量：`VITE_CLOUD_SEASON`（默认 `season-2026`）、`VITE_CLOUD_BOARD`（默认 `weekly`）。
+
+### 6.2 交互约定
+
+- **玩家 ID**：首次生成 `player-xxxxxxxx` 并写入 localStorage；面板可改成同一 ID 供多台设备共享云存档与排名。
+- **云存档**：仍以本机 IndexedDB 为主档；保存本机成功后异步 `PUT /api/saves/{playerId}/main`，`baseVersion` 取本机记录的云端版本。
+  409 `SAVE_VERSION_CONFLICT` 时出现冲突卡片，只有点击「本机覆盖云端」（携带服务端 version 重试）或「采用云端存档」（拉取、校验并覆盖本机）才会继续。
+- **模板热更新**：启动与网络恢复时向 `/api/templates/active?season=...` 发 `If-None-Match`；304 保留缓存，200 覆盖缓存并展示项目 / 事件 / 简历模板数量，无需重新构建前端。
+- **回放榜**：使用当前局 `seed` 与 12 周预设动作在浏览器本地算分和指纹，提交 `seed / operations / clientResultHash / claimedScore`；服务端重算一致才写入榜单，422 直接显示原因。
+- 模板包当前只做运行时下发、缓存与展示，尚未接入 C++ 规则内核生成目录；完整 V4 回放同样仍是后续项。
+
+### 6.3 前端验证
+
+```powershell
+cd E:\anime-production-committee
+npm run typecheck
+npm run test --workspace @anime/web -- src/services/cloudReplay.test.ts src/services/cloudApi.test.ts src/prototype/CloudPanel.test.tsx
+npm run build:web
+```
+
+`cloudReplay.test.ts` 用 seed 42 参考向量核对 TS 回放与服务端 Java 结果（2812 / `64ea...`）完全一致。
+
+---
+
+## 7. 测试
 
 ```bash
 cd services/cloud
@@ -442,7 +496,7 @@ BUILD SUCCESS
 
 ---
 
-## 7. 已知边界与后续项
+## 8. 已知边界与后续项
 
 - **完整 V4 回放未移植**：当前是 `apc-minimal-replay-v1` 最小回放协议 + Java 校验器；底层 `draw/hashText/canonical JSON` 已与仓库对齐，参考向量已用仓库 Node 实现交叉核对。完整 V4 命令回放需要接入 C++/WASM 核心。
 - **Redis 实时集成测试**：当前环境以 Mockito 单测验证 Redis 仓储调用，并以内存实现跑通完整 MockMvc 集成测试；生产路径已实现 Redis Lua `ZADD`/ZREVRANGE/ZREVRANK/ZCARD，部署时设置 `LEADERBOARD_STORE=redis` 连接真实 Redis 验证。
