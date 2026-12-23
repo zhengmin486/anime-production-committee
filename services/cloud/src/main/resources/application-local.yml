@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:anime_cloud;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+
+app:
+  leaderboard:
+    store: memory
+
+management:
+  health:
+    redis:
+      enabled: false
