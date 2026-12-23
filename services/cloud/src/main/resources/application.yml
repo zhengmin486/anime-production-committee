@@ -42,7 +42,7 @@ app:
     max-top: ${LEADERBOARD_MAX_TOP:1000}
     max-operation-log-bytes: ${LEADERBOARD_MAX_OPERATION_LOG_BYTES:262144}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173}
 
 management:
   endpoints:

@@ -2839,3 +2839,26 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
 @media (max-width: 560px) {
   .tutorial-coach { max-width: calc(100vw - 24px); }
 }
+
+/* 云端同步 / 赛季模板 / 回放榜：沿用设置面板的卡片与按钮变量。 */
+.cloud-panel { display: flex; flex-direction: column; gap: 16px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--rule); }
+.cloud-panel > section { display: flex; flex-direction: column; gap: 10px; }
+.cloud-panel h3 { margin: 0; font-family: var(--display-font); font-size: 14px; }
+.cloud-grid { display: flex; flex-direction: column; gap: 10px; }
+.cloud-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--site-border); border-radius: var(--site-radius); background: var(--site-surface); }
+.cloud-row strong { display: block; font-size: 12.5px; }
+.cloud-note { margin: 3px 0 0; font-size: 11px; line-height: 1.55; color: var(--site-muted); }
+.cloud-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: 0 0 auto; }
+.cloud-field { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--site-muted); }
+.cloud-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cloud-inline input, .cloud-inline select { flex: 1 1 140px; min-width: 0; padding: 7px 9px; border: 1px solid var(--site-border); border-radius: var(--site-radius); background: var(--site-surface); color: var(--site-fg); font: 12px/1.4 var(--site-font); }
+.cloud-conflict { padding: 10px 12px; border: 1px solid var(--site-accent); border-radius: var(--site-radius); background: color-mix(in srgb, var(--site-accent) 8%, var(--site-surface)); }
+.cloud-conflict strong { display: block; font-size: 12.5px; }
+.cloud-conflict p { margin: 4px 0 8px; font-size: 11.5px; line-height: 1.55; }
+.cloud-board-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.cloud-board-list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border: 1px solid var(--site-border); border-radius: var(--site-radius); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cloud-board-list b { color: var(--site-accent); }
+@media (max-width: 560px) {
+  .cloud-row { flex-direction: column; }
+  .cloud-actions { justify-content: flex-start; }
+}

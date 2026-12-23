@@ -29,12 +29,14 @@ import type { WorkSection } from './WorkHome'
 import { WorkSectionView } from './WorkSectionView'
 import { StaffProfile } from './StaffProfile'
 import { StartScreen } from './StartScreen'
+import { CloudPanel } from './CloudPanel'
+import { useCloudTemplates } from './useCloudTemplates'
 import { Assistant } from './Assistant'
 import type { AssistantAction } from './Assistant'
 import { AssistantPage } from './AssistantPage'
 import { readStudioName, writeStudioName } from './studioName'
 import { shouldAutoShow } from './guideSeen'
-import { useV4Game } from './useV4Game'
+import { useV4Game, type CloudConflictChoice } from './useV4Game'
 import { advanceWeekV4, appointSupervisorV4, assignStaffV4, resolveEventV4, startWorkV4, viewEventV4, workActionV4 } from '../services/gameV4'
 import { supervisorCandidates } from './supervisorEligibility'
 import { StartWithSupervisor } from './StartWithSupervisor'
@@ -120,7 +122,12 @@ function PanelLikeStatus({ busy, error }: { busy: boolean; error: string | null 
 }
 
 export default function PrototypeApp() {
-  const { state, data, busy, error, notice, saveInfo, preview, execute, save, load, clearError, dismissNotice } = useV4Game()
+  const {
+    state, data, busy, error, notice, saveInfo, preview, execute, save, load,
+    cloud, syncCloud, loadCloud, resolveCloudConflict, setCloudPlayerId,
+    clearError, dismissNotice,
+  } = useV4Game()
+  const templates = useCloudTemplates()
   const [stack, setStack] = useState<Card[]>([])
   const [menuOpen, setMenuOpen] = useState(false)
   const [sceneProjectIds, setSceneProjectIds] = useState<Record<MainScene, string>>({ office: '', studio: '', meeting: '', market: '' })
@@ -346,6 +353,16 @@ export default function PrototypeApp() {
     if (outcome === 'loaded') resetRunView()
     return outcome
   }
+  const pullCloudFromMenu = async () => {
+    const outcome = await loadCloud()
+    if (outcome === 'loaded') resetRunView()
+    return outcome
+  }
+  const resolveCloudFromMenu = async (choice: CloudConflictChoice) => {
+    const outcome = await resolveCloudConflict(choice)
+    if (outcome === 'cloud') resetRunView()
+    return outcome
+  }
 
   if (!begun) return <StartScreen busy={busy} save={saveInfo} error={error} onStart={() => setBegun(true)} onLoad={() => void startFromSave()} />
   if (!data || !state || !receipt || !currentReceipt) return <div className="proto-root"><main className="prototype-main"><section className="proto-screen"><PanelLikeStatus busy={busy} error={error} /></section></main></div>
@@ -546,6 +563,17 @@ export default function PrototypeApp() {
             <header className="drawer-header"><div><p className="eyebrow">{shell.nav.home}</p><h2>{shell.menu.title}</h2></div><button className="drawer-close" onClick={() => setMenuOpen(false)} aria-label={shell.menu.close} autoFocus><PixelIcon name="close" size={16} /></button></header>
             <div className="drawer-content">
               <MenuSettings soundOn={soundOn} onToggleSound={() => { const next = !soundOn; setSoundOn(next); writeSoundEnabled(next) }} onHome={goHome} version={shell.menu.about.value} hasSave={saveInfo !== null} onSave={save} onLoad={loadFromMenu} />
+              <CloudPanel
+                playerId={cloud.playerId}
+                cloud={cloud}
+                templates={templates}
+                hasLocalSave={saveInfo !== null}
+                seed={state.seed}
+                onPlayerIdChange={setCloudPlayerId}
+                onSyncCloud={syncCloud}
+                onLoadCloud={pullCloudFromMenu}
+                onResolveConflict={resolveCloudFromMenu}
+              />
             </div>
           </aside>
         </div>}
