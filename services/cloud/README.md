@@ -136,12 +136,12 @@ java -jar target/cloud-service.jar
 
 | 文件 | 类型 | 数量 |
 |---|---|---:|
-| `project_templates.json` | `project`（市场/企划模板） | 40 |
+| `project_templates.json` | `project`（市场/企划模板） | 48 |
 | `event_templates.json` | `event` | 32 |
 | `resume_templates.json` | `resume` | 24 |
-| **合计** | | **96** |
+| **合计** | | **104** |
 
-> 需求中提到“42 套”，但仓库当前 `content/templates/project_templates.json` 实际为 40 套，加上事件/简历模板共 96 套。本服务以仓库实际内容为准，全部导入；`project` 类型即市场/企划模板，当前 40 套。
+> 需求中提到“42 套”，但仓库当前 `content/templates/project_templates.json` 实际为 48 套，加上事件/简历模板共 104 套。本服务以仓库实际内容为准，全部导入；`project` 类型即市场/企划模板，当前 48 套。
 
 导入规则：
 
@@ -483,7 +483,7 @@ mvn test
 - `TemplateValidatorTest`：类型推断、必填字段、重复 ID、大小上限、etag 稳定性。
 - `RedisLeaderboardRepositoryTest`：Mockito 验证 Lua 提交脚本、ZREVRANGE/ZREVRANK/ZCARD 读取与 key 命名。
 - `SaveApiIntegrationTest`：MockMvc 完整创建 → 更新 → 409 冲突 → 携带服务器版本重试 → 列表/拉取/删除。
-- `TemplateApiIntegrationTest`：种子 96 套导入与幂等、ETag/If-None-Match/`since` 304、发布新版本、旧版本保留、非法发布不污染线上、版本冲突 409。
+- `TemplateApiIntegrationTest`：种子 104 套导入与幂等、ETag/If-None-Match/`since` 304、发布新版本、旧版本保留、非法发布不污染线上、版本冲突 409。
 - `LeaderboardApiIntegrationTest`：提交、最高分保留、Top N、个人排名、422 篡改场景、压缩操作日志。
 - `HealthAndErrorIntegrationTest`：`/api/health`、`/actuator/health`、统一错误信封、CORS 预检。
 
@@ -500,6 +500,6 @@ BUILD SUCCESS
 
 - **完整 V4 回放未移植**：当前是 `apc-minimal-replay-v1` 最小回放协议 + Java 校验器；底层 `draw/hashText/canonical JSON` 已与仓库对齐，参考向量已用仓库 Node 实现交叉核对。完整 V4 命令回放需要接入 C++/WASM 核心。
 - **Redis 实时集成测试**：当前环境以 Mockito 单测验证 Redis 仓储调用，并以内存实现跑通完整 MockMvc 集成测试；生产路径已实现 Redis Lua `ZADD`/ZREVRANGE/ZREVRANK/ZCARD，部署时设置 `LEADERBOARD_STORE=redis` 连接真实 Redis 验证。
-- **模板数量**：仓库实际 `project_templates.json` 为 40 套（非 42），已连同 32 套事件模板、24 套简历模板共 96 套全部导入。
+- **模板数量**：仓库实际 `project_templates.json` 为 48 套（非 42），已连同 32 套事件模板、24 套简历模板共 104 套全部导入。
 - **鉴权**：模板发布、存档删除等管理接口当前未加身份认证，生产部署应置于网关/鉴权层之后。
 - **数据库迁移**：当前使用幂等 `schema.sql`（`CREATE TABLE IF NOT EXISTS`），未引入 Flyway/Liquibase；后续如需要版本化迁移可替换。

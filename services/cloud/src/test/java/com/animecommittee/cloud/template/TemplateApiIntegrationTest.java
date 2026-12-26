@@ -34,13 +34,13 @@ class TemplateApiIntegrationTest extends AbstractApiIntegrationTest {
                 .andExpect(jsonPath("$.seasonId").value("season-2026"))
                 .andExpect(jsonPath("$.version").value(1))
                 .andExpect(jsonPath("$.status").value("active"))
-                .andExpect(jsonPath("$.templateCount").value(96))
+                .andExpect(jsonPath("$.templateCount").value(104))
                 .andExpect(header().exists(HttpHeaders.ETAG))
                 .andReturn();
 
         JsonNode root = objectMapper.readTree(active.getResponse().getContentAsString(StandardCharsets.UTF_8));
         JsonNode templates = root.get("templates");
-        assertEquals(96, templates.size());
+        assertEquals(104, templates.size());
         int projects = 0;
         int events = 0;
         int resumes = 0;
@@ -52,7 +52,7 @@ class TemplateApiIntegrationTest extends AbstractApiIntegrationTest {
                 default -> throw new AssertionError("unexpected type");
             }
         }
-        assertEquals(40, projects);
+        assertEquals(48, projects);
         assertEquals(32, events);
         assertEquals(24, resumes);
         String etag = root.get("etag").asText();
