@@ -124,6 +124,20 @@ function storage(): Storage | null {
   }
 }
 
+// localStorage 是缓存而非云端操作的事务依赖。配额耗尽或浏览器策略拒绝访问时，
+// 读取降级为空、写入/删除降级为 no-op，不能反向把已成功的云端操作报告为失败。
+function readStorage(key: string): string | null {
+  try { return storage()?.getItem(key) ?? null } catch { return null }
+}
+
+function writeStorage(key: string, value: string): void {
+  try { storage()?.setItem(key, value) } catch { /* best-effort cache */ }
+}
+
+function removeStorage(key: string): void {
+  try { storage()?.removeItem(key) } catch { /* best-effort cache */ }
+}
+
 function randomHex(bytes: number): string {
   const values = new Uint8Array(bytes)
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
@@ -136,52 +150,64 @@ function randomHex(bytes: number): string {
 
 export const validCloudPlayerId = (value: string): boolean => /^[A-Za-z0-9_.-]{1,64}$/.test(value)
 
+let sessionPlayerId: string | null = null
+let sessionDeviceId: string | null = null
+const sessionSaveMeta = new Map<string, CloudSaveMeta>()
+
 export function getCloudPlayerId(): string {
-  const store = storage()
-  const existing = store?.getItem(playerKey)?.trim() ?? ''
-  if (validCloudPlayerId(existing)) return existing
-  const generated = `player-${randomHex(4)}`
-  store?.setItem(playerKey, generated)
-  return generated
+  const existing = readStorage(playerKey)?.trim() ?? ''
+  if (validCloudPlayerId(existing)) { sessionPlayerId = existing; return existing }
+  if (sessionPlayerId && validCloudPlayerId(sessionPlayerId)) return sessionPlayerId
+  sessionPlayerId = `player-${randomHex(4)}`
+  writeStorage(playerKey, sessionPlayerId)
+  return sessionPlayerId
 }
 
 export function setCloudPlayerId(raw: string): string {
   const next = raw.trim()
   if (!validCloudPlayerId(next)) throw new Error('玩家 ID 只能包含字母、数字、下划线、点和连字符，最长 64 位。')
-  storage()?.setItem(playerKey, next)
+  sessionPlayerId = next
+  writeStorage(playerKey, next)
   return next
 }
 
 export function getCloudDeviceId(): string {
-  const store = storage()
-  const existing = store?.getItem(deviceKey)?.trim() ?? ''
-  if (/^[A-Za-z0-9_.:-]{1,128}$/.test(existing)) return existing
-  const generated = `web-${randomHex(6)}`
-  store?.setItem(deviceKey, generated)
-  return generated
+  const existing = readStorage(deviceKey)?.trim() ?? ''
+  if (/^[A-Za-z0-9_.:-]{1,128}$/.test(existing)) { sessionDeviceId = existing; return existing }
+  if (sessionDeviceId && /^[A-Za-z0-9_.:-]{1,128}$/.test(sessionDeviceId)) return sessionDeviceId
+  sessionDeviceId = `web-${randomHex(6)}`
+  writeStorage(deviceKey, sessionDeviceId)
+  return sessionDeviceId
 }
 
 const metaKey = (playerId: string, slot: string) => `${metaPrefix}.${playerId}.${slot}`
 
 export function readCloudSaveMeta(playerId: string, slot = CLOUD_SAVE_SLOT): CloudSaveMeta | null {
-  const raw = storage()?.getItem(metaKey(playerId, slot))
-  if (!raw) return null
+  const key = metaKey(playerId, slot)
+  const raw = readStorage(key)
+  if (!raw) return sessionSaveMeta.get(key) ?? null
   try {
     const value = JSON.parse(raw) as Partial<CloudSaveMeta>
     if (!Number.isSafeInteger(value.version) || (value.version as number) < 1
-      || typeof value.sha256 !== 'string' || typeof value.updatedAt !== 'string') return null
-    return { version: value.version as number, sha256: value.sha256, updatedAt: value.updatedAt }
+      || typeof value.sha256 !== 'string' || typeof value.updatedAt !== 'string') return sessionSaveMeta.get(key) ?? null
+    const meta = { version: value.version as number, sha256: value.sha256, updatedAt: value.updatedAt }
+    sessionSaveMeta.set(key, meta)
+    return meta
   } catch {
-    return null
+    return sessionSaveMeta.get(key) ?? null
   }
 }
 
 export function writeCloudSaveMeta(playerId: string, meta: CloudSaveMeta, slot = CLOUD_SAVE_SLOT): void {
-  storage()?.setItem(metaKey(playerId, slot), JSON.stringify(meta))
+  const key = metaKey(playerId, slot)
+  sessionSaveMeta.set(key, meta)
+  writeStorage(key, JSON.stringify(meta))
 }
 
 export function clearCloudSaveMeta(playerId: string, slot = CLOUD_SAVE_SLOT): void {
-  storage()?.removeItem(metaKey(playerId, slot))
+  const key = metaKey(playerId, slot)
+  sessionSaveMeta.delete(key)
+  removeStorage(key)
 }
 
 function errorFromBody(status: number, parsed: unknown): CloudApiError {
