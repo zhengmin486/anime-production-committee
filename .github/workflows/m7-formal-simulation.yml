@@ -13,8 +13,8 @@ on:
       # 不会自动跑正式模拟，PR #354 只剩 docs + SEP 两条门禁，靠手动 workflow_dispatch 补跑。
       - "sim/src/**"
       - "packages/game-core/**"
+      - "!packages/game-core/CMakeLists.txt"
       - "content/**"
-      - ".github/workflows/m7-formal-simulation.yml"
   workflow_dispatch:
 
 permissions:
@@ -50,6 +50,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Install nlohmann/json headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nlohmann-json3-dev
+          mkdir -p "$GITHUB_WORKSPACE/build/deps/nlohmann"
+          cp -a /usr/include/nlohmann "$GITHUB_WORKSPACE/build/deps/nlohmann/"
+          echo "JSON_INCLUDE=$GITHUB_WORKSPACE/build/deps/nlohmann" >> "$GITHUB_ENV"
+          test -f "$GITHUB_WORKSPACE/build/deps/nlohmann/nlohmann/json.hpp"
 
       - name: Install Emscripten SDK
         shell: bash

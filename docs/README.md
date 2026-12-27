@@ -29,6 +29,7 @@ superseded_by: []
 | 查看接下来工作 | [开发路线 M0–M7](plans/DEVELOPMENT_ROADMAP.md) | 阶段目标、依赖和出口标准；实时任务看 GitHub Issues/PR |
 | 查询员工系统目标规则 | [员工系统基线](canon/STAFF_SYSTEM_DESIGN_BASELINE_2026-12-02.md) | DEC-STAFF-011 七维员工系统目标规则 |
 | 查询员工系统迁移工作包 | [员工系统 V4 迁移清单](plans/STAFF_SYSTEM_V4_MIGRATION_CHECKLIST_2026-12-02.md) | Schema、旧档、蓝图、Runtime、Oracle、UI、回归迁移 |
+| 查询 Bug 分诊与发版门禁 | [Bug 分诊、状态流转与发版门禁](canon/BUG_TRIAGE_AND_RELEASE_GATE.md) | Severity/Priority、复现概率、状态流转、P0/P1 门禁与回归通过率口径 |
 | 查找内容资产样例 | [六类内容资产样例](reference/CONTENT_ASSET_SAMPLE_DESIGNS_2026-12-02.md) | 人物卡、简历、事件、企划与通用模板质量参考 |
 | 查询首发内容资产清单 | [Issue #186 资产复核清单](status/CONTENT_ASSET_INVENTORY_ISSUE186.md) | 现有资产复核、补齐结果与首作手算闭环 |
 | 复核 Issue #186 审查意见处理 | [Issue #186 修正与闭环验证报告](status/ISSUE_186_REMEDIATION_AND_VERIFICATION.md) | 逐条修正状态、七维口径清理与 0–14 周现金流重算 |

@@ -1,6 +1,7 @@
 name: 缺陷报告
 description: 提供可复现的环境、步骤、输入与实际结果。
 title: "[缺陷] "
+labels: ["bug", "status:triage"]
 body:
   - type: markdown
     attributes:
@@ -11,6 +12,40 @@ body:
     attributes:
       label: 问题与影响
       description: 描述哪里出错、影响哪些操作，是否阻断开发或验收。
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: 严重程度（Severity）
+      description: 影响范围与后果；不要用修复紧急程度代替严重程度。
+      options:
+        - Blocker（崩溃或主流程完全阻断）
+        - Critical（核心功能失效、数据丢失或严重错误）
+        - Major（重要功能异常，有有限绕过方案）
+        - Minor（局部 UI、文案或轻微体验问题）
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 修复优先级（Priority）
+      description: 由负责人结合版本计划、影响面和风险确定；与 Severity 分开评估。
+      options:
+        - P0（立即处理，阻断发布/主流程）
+        - P1（当前迭代或发版前修复）
+        - P2（排入后续迭代）
+    validations:
+      required: true
+  - type: dropdown
+    id: repro_rate
+    attributes:
+      label: 复现概率
+      options:
+        - 必现（10/10）
+        - 高频（6–9/10）
+        - 偶现（1–5/10）
+        - 仅单次出现
     validations:
       required: true
   - type: dropdown

@@ -53,6 +53,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install nlohmann/json headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nlohmann-json3-dev
+          mkdir -p "$GITHUB_WORKSPACE/build/deps/nlohmann"
+          cp -a /usr/include/nlohmann "$GITHUB_WORKSPACE/build/deps/nlohmann/"
+          echo "JSON_INCLUDE=$GITHUB_WORKSPACE/build/deps/nlohmann" >> "$GITHUB_ENV"
+          test -f "$GITHUB_WORKSPACE/build/deps/nlohmann/nlohmann/json.hpp"
+
       - name: Install Emscripten SDK
         run: |
           git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
@@ -109,6 +118,15 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Install nlohmann/json headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nlohmann-json3-dev
+          mkdir -p "$GITHUB_WORKSPACE/build/deps/nlohmann"
+          cp -a /usr/include/nlohmann "$GITHUB_WORKSPACE/build/deps/nlohmann/"
+          echo "JSON_INCLUDE=$GITHUB_WORKSPACE/build/deps/nlohmann" >> "$GITHUB_ENV"
+          test -f "$GITHUB_WORKSPACE/build/deps/nlohmann/nlohmann/json.hpp"
 
       - name: Install Emscripten SDK
         run: |

@@ -1,0 +1,62 @@
+[
+  {
+    "name": "severity:blocker",
+    "color": "b60205",
+    "description": "崩溃或主流程完全阻断"
+  },
+  {
+    "name": "severity:critical",
+    "color": "d93f0b",
+    "description": "核心功能失效、数据丢失或严重错误"
+  },
+  {
+    "name": "severity:major",
+    "color": "e99695",
+    "description": "重要功能异常，有有限绕过方案"
+  },
+  {
+    "name": "severity:minor",
+    "color": "f9d0c4",
+    "description": "局部 UI、文案或轻微体验问题"
+  },
+  {
+    "name": "priority:P0",
+    "color": "b60205",
+    "description": "立即处理，阻断发布或主流程"
+  },
+  {
+    "name": "priority:P1",
+    "color": "d93f0b",
+    "description": "当前迭代或发版前修复"
+  },
+  {
+    "name": "priority:P2",
+    "color": "fbca04",
+    "description": "排入后续迭代"
+  },
+  {
+    "name": "status:triage",
+    "color": "ededed",
+    "description": "待分诊，尚未确认根因与修复计划"
+  },
+  {
+    "name": "status:fixing",
+    "color": "1d76db",
+    "description": "已确认并正在修复"
+  },
+  {
+    "name": "status:retest",
+    "color": "0e8a16",
+    "description": "修复已提交，等待回归验证"
+  },
+  {
+    "name": "status:reopened",
+    "color": "d93f0b",
+    "description": "回归失败或问题再次出现"
+  },
+  {
+    "name": "status:deferred",
+    "color": "c5def5",
+    "description": "已评估并明确延期，需记录接受风险与复查条件"
+  }
+]

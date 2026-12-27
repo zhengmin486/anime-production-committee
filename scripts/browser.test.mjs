@@ -13,6 +13,7 @@ const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 let browser
 let server
 let baseUrl
+const cloudSaves = new Map()
 
 before(async () => {
   await readFile(resolve(output, 'wasm/game-core.wasm'))
@@ -20,6 +21,75 @@ before(async () => {
   server = createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname)
+      // 浏览器契约只验证本地静态构建；云 API 由确定性内存桩替代，不把缺少后端误判为资源缺陷。
+      const sendJson = (status, value, headers = {}) => {
+        response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers })
+          .end(JSON.stringify(value))
+      }
+      const segments = pathname.split('/').filter(Boolean)
+      if (pathname === '/api/templates/active') {
+        sendJson(200, { seasonId: 'season-2026', version: 1, etag: '"browser-test-templates-v1"', status: 'active', templateCount: 0, updatedAt: '2026-12-27T00:00:00.000Z', templates: [] }, { ETag: '"browser-test-templates-v1"' })
+        return
+      }
+      if (segments[0] === 'api' && segments[1] === 'leaderboards'
+        && segments.length === 5 && segments[4] === 'top') {
+        sendJson(200, { season: segments[2], board: segments[3], totalPlayers: 0, entries: [] })
+        return
+      }
+      if (segments[0] === 'api' && segments[1] === 'leaderboards'
+        && segments.length === 6 && segments[4] === 'rank') {
+        sendJson(200, { season: segments[2], board: segments[3], playerId: segments[5], ranked: false, rank: 0, score: 0, totalPlayers: 0 })
+        return
+      }
+      if (segments[0] === 'api' && segments[1] === 'saves' && segments.length === 4) {
+        const [, , playerId, slot] = segments
+        const key = `${playerId}/${slot}`
+        if (request.method === 'PUT') {
+          const chunks = []
+          for await (const chunk of request) chunks.push(Buffer.from(chunk))
+          const input = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+          const payload = input.payload ?? null
+          const record = {
+            id: `browser-test-${key}`, playerId, slot,
+            version: (cloudSaves.get(key)?.version ?? 0) + 1,
+            deviceId: input.deviceId ?? 'browser-test-device',
+            updatedAt: '2026-12-27T00:00:00.000Z',
+            payloadSha256: '0'.repeat(64),
+            payloadBytes: Buffer.byteLength(JSON.stringify(payload)),
+            payload,
+          }
+          cloudSaves.set(key, record)
+          sendJson(200, record)
+          return
+        }
+        if (request.method === 'GET') {
+          sendJson(200, cloudSaves.get(key) ?? {
+            id: `browser-test-${key}`, playerId, slot, version: 0,
+            deviceId: 'browser-test-device', updatedAt: '2026-12-27T00:00:00.000Z',
+            payloadSha256: '0'.repeat(64), payloadBytes: 0, payload: null,
+          })
+          return
+        }
+        if (request.method === 'DELETE') {
+          cloudSaves.delete(key)
+          response.writeHead(204).end()
+          return
+        }
+      }
+      if (segments[0] === 'api' && segments[1] === 'leaderboards'
+        && segments.length === 5 && segments[4] === 'scores' && request.method === 'POST') {
+        const chunks = []
+        for await (const chunk of request) chunks.push(Buffer.from(chunk))
+        const input = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+        sendJson(200, {
+          season: segments[2], board: segments[3], playerId: input.playerId ?? 'browser-test-player',
+          verified: true, accepted: true, score: input.claimedScore ?? 0, bestScore: input.claimedScore ?? 0,
+          previousBest: null, rank: 1, totalPlayers: 1, seed: input.seed ?? 0,
+          resultHash: input.clientResultHash ?? 'browser-test-result', protocol: input.protocol ?? 'apc-minimal-replay-v1',
+          rulesVersion: input.rulesVersion ?? 'v4-minimal-1', week: 0,
+        })
+        return
+      }
       const file = resolve(output, `.${pathname === '/' ? '/index.html' : pathname}`)
       if (!file.startsWith(`${output}${sep}`)) { response.writeHead(403).end(); return }
       const body = await readFile(file)
@@ -45,8 +115,9 @@ function watchErrors(page) {
   page.on('response', (response) => { if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`) })
   return {
     assertClean() {
-      assert.deepEqual(errors, [])
+      // 先输出 URL，避免浏览器的通用 404 console 文案掩盖真正失败的资源。
       assert.deepEqual(failedResponses, [])
+      assert.deepEqual(errors, [])
     },
   }
 }

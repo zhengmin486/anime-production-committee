@@ -5,6 +5,7 @@ import {
   CLOUD_SEASON,
   CloudApiError,
   fetchActiveTemplates,
+  getCloudDeviceId,
   getCloudPlayerId,
   getCloudSave,
   putCloudSave,
@@ -12,6 +13,7 @@ import {
   setCloudPlayerId,
   submitLeaderboardScore,
   writeCloudSaveMeta,
+  clearCloudSaveMeta,
 } from './cloudApi'
 
 function mockResponse(status: number, body?: unknown, headers: Record<string, string> = {}): Response {
@@ -44,6 +46,29 @@ describe('云服务客户端', () => {
     expect(setCloudPlayerId('  player_shared-1 ')).toBe('player_shared-1')
     expect(getCloudPlayerId()).toBe('player_shared-1')
     expect(() => setCloudPlayerId('bad id!')).toThrow('玩家 ID')
+  })
+
+  it('localStorage 写入被拒绝时，玩家/设备标识和云存档元数据仍可在当前会话使用', () => {
+    localStorage.setItem('apc.cloud.playerId', 'player_old')
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage quota exceeded', 'QuotaExceededError')
+    })
+    try {
+      const playerId = getCloudPlayerId()
+      expect(playerId).toBe('player_old')
+      expect(getCloudPlayerId()).toBe(playerId)
+      expect(getCloudDeviceId()).toMatch(/^web-[0-9a-f]+$/)
+      expect(setCloudPlayerId('player_session')).toBe('player_session')
+      expect(getCloudPlayerId()).toBe('player_session')
+
+      const meta = { version: 2, sha256: 'session-hash', updatedAt: '2026-12-27T00:00:00Z' }
+      expect(() => writeCloudSaveMeta('player_session', meta)).not.toThrow()
+      expect(readCloudSaveMeta('player_session')).toEqual(meta)
+      expect(() => clearCloudSaveMeta('player_session')).not.toThrow()
+      expect(readCloudSaveMeta('player_session')).toBeNull()
+    } finally {
+      setItem.mockRestore()
+    }
   })
 
   it('云存档版本元数据按玩家与槽位隔离读写', () => {
