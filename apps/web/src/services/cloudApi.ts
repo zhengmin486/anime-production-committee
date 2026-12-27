@@ -130,8 +130,13 @@ function readStorage(key: string): string | null {
   try { return storage()?.getItem(key) ?? null } catch { return null }
 }
 
-function writeStorage(key: string, value: string): void {
-  try { storage()?.setItem(key, value) } catch { /* best-effort cache */ }
+function writeStorage(key: string, value: string): boolean {
+  try {
+    const store = storage()
+    if (!store) return false
+    store.setItem(key, value)
+    return true
+  } catch { return false }
 }
 
 function removeStorage(key: string): void {
@@ -151,15 +156,18 @@ function randomHex(bytes: number): string {
 export const validCloudPlayerId = (value: string): boolean => /^[A-Za-z0-9_.-]{1,64}$/.test(value)
 
 let sessionPlayerId: string | null = null
+let sessionPlayerIdPendingWrite = false
 let sessionDeviceId: string | null = null
 const sessionSaveMeta = new Map<string, CloudSaveMeta>()
 
 export function getCloudPlayerId(): string {
+  // 用户刚在本会话切换 ID、但持久化失败时，内存值优先于 localStorage 中的旧值。
+  if (sessionPlayerIdPendingWrite && sessionPlayerId) return sessionPlayerId
   const existing = readStorage(playerKey)?.trim() ?? ''
   if (validCloudPlayerId(existing)) { sessionPlayerId = existing; return existing }
   if (sessionPlayerId && validCloudPlayerId(sessionPlayerId)) return sessionPlayerId
   sessionPlayerId = `player-${randomHex(4)}`
-  writeStorage(playerKey, sessionPlayerId)
+  sessionPlayerIdPendingWrite = !writeStorage(playerKey, sessionPlayerId)
   return sessionPlayerId
 }
 
@@ -167,7 +175,7 @@ export function setCloudPlayerId(raw: string): string {
   const next = raw.trim()
   if (!validCloudPlayerId(next)) throw new Error('玩家 ID 只能包含字母、数字、下划线、点和连字符，最长 64 位。')
   sessionPlayerId = next
-  writeStorage(playerKey, next)
+  sessionPlayerIdPendingWrite = !writeStorage(playerKey, next)
   return next
 }
 
