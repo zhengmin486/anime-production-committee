@@ -20,6 +20,12 @@ before(async () => {
   server = createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname)
+      // 浏览器契约只验证本地静态构建；云模板服务用确定性空模板包替代，避免把缺少后端误判为资源缺陷。
+      if (pathname === '/api/templates/active') {
+        response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', ETag: '"browser-test-templates-v1"' })
+          .end(JSON.stringify({ seasonId: 'season-2026', version: 1, etag: '"browser-test-templates-v1"', status: 'active', templateCount: 0, updatedAt: '2026-12-27T00:00:00.000Z', templates: [] }))
+        return
+      }
       const file = resolve(output, `.${pathname === '/' ? '/index.html' : pathname}`)
       if (!file.startsWith(`${output}${sep}`)) { response.writeHead(403).end(); return }
       const body = await readFile(file)
@@ -45,8 +51,9 @@ function watchErrors(page) {
   page.on('response', (response) => { if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`) })
   return {
     assertClean() {
-      assert.deepEqual(errors, [])
+      // 先输出 URL，避免浏览器的通用 404 console 文案掩盖真正失败的资源。
       assert.deepEqual(failedResponses, [])
+      assert.deepEqual(errors, [])
     },
   }
 }
