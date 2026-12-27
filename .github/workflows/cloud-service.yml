@@ -1,0 +1,42 @@
+name: cloud service tests
+
+# services/cloud（Java 17 + Spring Boot 3.5）单元/集成测试门禁。
+# 测试使用 H2 + 内存排行榜，无需 PostgreSQL / Redis。
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/cloud-service-*"
+    paths:
+      - "services/cloud/**"
+      - "content/templates/**"
+      - ".github/workflows/cloud-service.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "services/cloud/**"
+      - "content/templates/**"
+      - ".github/workflows/cloud-service.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cloud-tests:
+    name: 云端服务测试 (Java 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Run Maven tests
+        working-directory: services/cloud
+        run: ./mvnw -B test
