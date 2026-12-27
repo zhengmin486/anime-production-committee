@@ -1,0 +1,43 @@
+name: Sync QA labels
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/qa-labels.json"
+      - ".github/workflows/sync-qa-labels.yml"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Create or update QA labels
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs')
+            const labels = JSON.parse(fs.readFileSync('.github/qa-labels.json', 'utf8'))
+            for (const label of labels) {
+              try {
+                await github.rest.issues.createLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  ...label,
+                })
+              } catch (error) {
+                if (error.status !== 422) throw error
+                await github.rest.issues.updateLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: label.name,
+                  color: label.color,
+                  description: label.description,
+                })
+              }
+            }
