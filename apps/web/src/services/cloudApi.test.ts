@@ -49,12 +49,13 @@ describe('云服务客户端', () => {
   })
 
   it('localStorage 写入被拒绝时，玩家/设备标识和云存档元数据仍可在当前会话使用', () => {
+    localStorage.setItem('apc.cloud.playerId', 'player_old')
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('Storage quota exceeded', 'QuotaExceededError')
     })
     try {
       const playerId = getCloudPlayerId()
-      expect(playerId.length).toBeGreaterThan(0)
+      expect(playerId).toBe('player_old')
       expect(getCloudPlayerId()).toBe(playerId)
       expect(getCloudDeviceId()).toMatch(/^web-[0-9a-f]+$/)
       expect(setCloudPlayerId('player_session')).toBe('player_session')
