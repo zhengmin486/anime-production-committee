@@ -6,14 +6,20 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(FetchContent)
-set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
-set(JSON_Install OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(nlohmann_json
-    URL https://codeload.github.com/nlohmann/json/tar.gz/refs/tags/v3.12.0
-    URL_HASH SHA256=4b92eb0c06d10683f7447ce9406cb97cd4b453be18d7279320f7b2f025c10187
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-)
-FetchContent_MakeAvailable(nlohmann_json)
+# Prefer a runner/system package to avoid making every clean CI build depend on a live
+# GitHub archive download. The project uses the stable 3.11+ API; if unavailable,
+# retain the pinned 3.12.0 FetchContent fallback for reproducible developer builds.
+find_package(nlohmann_json 3.11 QUIET CONFIG)
+if(NOT nlohmann_json_FOUND)
+    set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
+    set(JSON_Install OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(nlohmann_json
+        URL https://codeload.github.com/nlohmann/json/tar.gz/refs/tags/v3.12.0
+        URL_HASH SHA256=4b92eb0c06d10683f7447ce9406cb97cd4b453be18d7279320f7b2f025c10187
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    )
+    FetchContent_MakeAvailable(nlohmann_json)
+endif()
 
 add_library(game_core STATIC src/game_core.cpp)
 target_include_directories(game_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
