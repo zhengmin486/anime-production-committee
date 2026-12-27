@@ -503,3 +503,41 @@ BUILD SUCCESS
 - **模板数量**：仓库实际 `project_templates.json` 为 40 套（非 42），已连同 32 套事件模板、24 套简历模板共 96 套全部导入。
 - **鉴权**：模板发布、存档删除等管理接口当前未加身份认证，生产部署应置于网关/鉴权层之后。
 - **数据库迁移**：当前使用幂等 `schema.sql`（`CREATE TABLE IF NOT EXISTS`），未引入 Flyway/Liquibase；后续如需要版本化迁移可替换。
+
+---
+
+## 9. JVM 运行观察与诊断
+
+议题 #376 的实操记录见 [`docs/JVM_OBSERVATION_2026-12-27.md`](docs/JVM_OBSERVATION_2026-12-27.md)。
+
+本地开启 GC 日志与明确堆参数（Java 17，默认 G1）：
+
+```bash
+java -Xms256m -Xmx256m \
+  -Xlog:gc*:file=/tmp/gc.log:time,uptime,level,tags \
+  -jar target/cloud-service.jar --spring.profiles.active=local --server.port=18080
+# Windows PowerShell 可将路径换成 "$env:TEMP\gc.log"
+```
+
+可复现混合负载脚本（云存档读写 + 排行榜提交/查询，仅依赖 Node 内置 `fetch`）：
+
+```bash
+BASE_URL=http://127.0.0.1:18080 \
+RUN_ID=jvm376-20261227 \
+WARMUP_MS=3000 STEADY_MS=15000 PEAK_MS=10000 \
+WARMUP_CONCURRENCY=4 STEADY_CONCURRENCY=12 PEAK_CONCURRENCY=24 \
+PAYLOAD_PADDING_BYTES=4096 OUT_FILE=load-summary.json \
+node scripts/jvm-load.mjs
+```
+
+Docker 镜像与 Compose 默认注入 `JAVA_TOOL_OPTIONS="-Xms256m -Xmx256m -Xlog:gc*:file=/tmp/gc.log:time,uptime,level,tags"`，可通过环境变量覆盖。诊断采样命令：
+
+```bash
+jps -l
+jstat -gcutil <pid> 1000 10
+jstack <pid> > jstack.txt
+jmap -histo <pid> | head -n 30
+jcmd <pid> GC.heap_info
+```
+
+本次本机观察结论：193,284 次混合请求 0 错误；63 次 Young GC、0 次 Full GC（平均 1.93ms、最大 9.01ms）；老年代稳定在约 24%~30%；`jstack` 无 BLOCKED/死锁；`jmap -histo` 无异常大对象。详细命令输出与边界说明见上述诊断文档。

@@ -9,5 +9,7 @@ WORKDIR /app
 COPY --from=build /workspace/services/cloud/target/cloud-service.jar /app/cloud-service.jar
 COPY content/templates /app/content/templates
 ENV TEMPLATE_SEED_DIR=/app/content/templates
+# 议题 #376：默认明确堆大小并开启 G1 GC 日志，可通过 JAVA_TOOL_OPTIONS 覆盖
+ENV JAVA_TOOL_OPTIONS="-Xms256m -Xmx256m -Xlog:gc*:file=/tmp/gc.log:time,uptime,level,tags"
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/cloud-service.jar"]
