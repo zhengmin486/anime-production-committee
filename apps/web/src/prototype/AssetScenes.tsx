@@ -47,6 +47,7 @@ function OfficeScene({ staff, capacity }: { staff: Staff[]; capacity: number }) 
           config={{ background: OFFICE_BACKGROUND, slots: OFFICE_SLOTS }}
           members={members}
           sceneKey={`office-${index}`}
+          showCharacters={false}
         />
       </div>)}
     </div>

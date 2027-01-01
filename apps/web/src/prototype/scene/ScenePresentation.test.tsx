@@ -51,6 +51,21 @@ describe('#369 办公室场景表现层', () => {
     expect(container.querySelector('[data-portrait-missing="陆知远"]')).toBeTruthy()
   })
 
+  it('纯场景模式：关闭人物层后只显示背景，立绘与占位都不渲染', () => {
+    const { container } = render(
+      <ScenePresentation
+        config={config}
+        members={[{ id: 'staff_dir', name: '陆知远' }, { id: 'staff_recruited_42', name: '新同事' }]}
+        sceneKey="office-0"
+        showCharacters={false}
+      />,
+    )
+    expect(container.querySelector('.scene-presentation-bg img')).toBeTruthy()
+    expect(container.querySelector('.scene-character-layer')).toBeNull()
+    expect(container.querySelector('.scene-portrait')).toBeNull()
+    expect(container.querySelector('[data-portrait-missing]')).toBeNull()
+  })
+
   it('人物数量超过站位时不溢出', () => {
     const { container } = render(
       <ScenePresentation
