@@ -34,6 +34,92 @@
   user-select: none;
 }
 
+/* 天气氛围：一张底图 + 三套纯 CSS 叠加层，零新素材。
+   阴天/雨天用 multiply 压掉地面阳光光斑而不是整体压暗，暗部层次保留；
+   雨丝只在左侧窗区流动，不铺满室内。全部指针穿透，不参与交互。 */
+.scene-presentation-bg :not(img) {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .28s ease;
+}
+/* 窗区容器只负责定位与裁切，自身透明；具体雾气/雨丝由子层控制显隐。
+   边缘用 mask 渐隐，避免雨丝在室内形成硬矩形边界。 */
+.scene-presentation-bg .scene-weather-window {
+  left: 0; top: 0; width: 32%; height: 40%;
+  overflow: hidden;
+  opacity: 1;
+  -webkit-mask-image: radial-gradient(ellipse at 8% 12%, #000 42%, transparent 100%);
+  mask-image: radial-gradient(ellipse at 8% 12%, #000 42%, transparent 100%);
+}
+.scene-weather-tint { inset: 0; }
+.scene-weather-glare {
+  /* 对准原图地面阳光光斑：x 26%–60%、y 32%–90% */
+  left: 22%; top: 30%; width: 40%; height: 60%;
+  filter: blur(14px);
+}
+.scene-weather-fog,
+.scene-weather-rain { inset: 0; }
+
+/* 白天：原图不动，所有遮罩透明（上面的默认 opacity:0 已覆盖） */
+
+/* 阴天：冷灰蓝 + 压掉阳光光斑 + 窗面薄雾 */
+.scene-presentation-bg[data-weather="overcast"] img {
+  /* 低对比散射光：压平地面光斑与地板的亮度差，阴天不应有直射阳光 */
+  filter: saturate(.62) brightness(.9) contrast(.76);
+}
+.scene-presentation-bg[data-weather="overcast"] .scene-weather-tint {
+  opacity: 1;
+  mix-blend-mode: multiply;
+  background: linear-gradient(180deg, rgb(152 170 186 / 30%), rgb(140 158 176 / 38%));
+}
+.scene-presentation-bg[data-weather="overcast"] .scene-weather-glare {
+  opacity: 1;
+  mix-blend-mode: multiply;
+  background: radial-gradient(ellipse at 45% 48%, rgb(132 150 168 / 76%), rgb(150 166 182 / 34%) 62%, transparent 88%);
+}
+.scene-presentation-bg[data-weather="overcast"] .scene-weather-fog {
+  opacity: 1;
+  background: linear-gradient(180deg, rgb(180 196 210 / 22%), rgb(150 170 190 / 10%));
+}
+
+/* 雨天：更冷更深 + 光斑压净 + 窗面雾气 + 斜向雨丝 */
+.scene-presentation-bg[data-weather="rain"] img {
+  filter: saturate(.48) brightness(.76) contrast(.72);
+}
+.scene-presentation-bg[data-weather="rain"] .scene-weather-tint {
+  opacity: 1;
+  mix-blend-mode: multiply;
+  background: linear-gradient(180deg, rgb(108 132 158 / 42%), rgb(88 112 140 / 52%));
+}
+.scene-presentation-bg[data-weather="rain"] .scene-weather-glare {
+  opacity: 1;
+  mix-blend-mode: multiply;
+  background: radial-gradient(ellipse at 45% 48%, rgb(96 118 142 / 88%), rgb(118 138 160 / 44%) 64%, transparent 90%);
+}
+.scene-presentation-bg[data-weather="rain"] .scene-weather-fog {
+  opacity: 1;
+  background: linear-gradient(180deg, rgb(160 182 204 / 34%), rgb(120 146 174 / 22%));
+}
+.scene-presentation-bg[data-weather="rain"] .scene-weather-rain {
+  opacity: 1;
+  background-image: repeating-linear-gradient(
+    104deg,
+    transparent 0 7px,
+    rgb(218 234 248 / 26%) 7px 8px,
+    transparent 8px 15px
+  );
+  background-size: 34px 160%;
+  animation: scene-rain-fall .55s linear infinite;
+}
+@keyframes scene-rain-fall {
+  from { background-position: 0 -160%; }
+  to { background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-presentation-bg .scene-weather-rain { animation: none; }
+}
+
 /* 人物层：画布坐标定位，指针穿透，不接收任何交互。 */
 .scene-character-layer {
   position: absolute;

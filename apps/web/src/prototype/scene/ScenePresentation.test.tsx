@@ -51,6 +51,16 @@ describe('#369 办公室场景表现层', () => {
     expect(container.querySelector('[data-portrait-missing="陆知远"]')).toBeTruthy()
   })
 
+  it('天气氛围：背景层带 data-weather，三种天气都能渲染', () => {
+    for (const weather of ['day', 'overcast', 'rain'] as const) {
+      const { container, unmount } = render(
+        <ScenePresentation config={config} members={[]} sceneKey="office-0" weather={weather} />,
+      )
+      expect(container.querySelector('.scene-presentation-bg')?.getAttribute('data-weather')).toBe(weather)
+      unmount()
+    }
+  })
+
   it('纯场景模式：关闭人物层后只显示背景，立绘与占位都不渲染', () => {
     const { container } = render(
       <ScenePresentation

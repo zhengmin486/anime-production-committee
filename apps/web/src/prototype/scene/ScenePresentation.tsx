@@ -12,19 +12,22 @@ import { CharacterLayer, type CastMember, type SlotPlacement } from './Character
 import { DialogueLayer, type DialogueLine } from './DialogueLayer'
 import { SceneTransition } from './SceneTransition'
 import type { Expression } from './portraits'
+import type { Weather } from './weather'
 
 export interface ScenePresentationConfig {
   readonly background: SceneBackgroundSpec
   readonly slots: readonly SlotPlacement[]
 }
 
-export function ScenePresentation({ config, members, sceneKey, expression = 'default', showCharacters = true, dialogue = null, skipLabel, onSkipDialogue }: {
+export function ScenePresentation({ config, members, sceneKey, expression = 'default', showCharacters = true, weather = 'day', dialogue = null, skipLabel, onSkipDialogue }: {
   config: ScenePresentationConfig
   members: readonly CastMember[]
   sceneKey: string
   expression?: Expression
   /** 按需关闭人物层，只显示纯场景；立绘映射与站位配置仍保留，便于后续开启。 */
   showCharacters?: boolean
+  /** 背景天气氛围，只影响背景层，不参与任何经营规则。 */
+  weather?: Weather
   dialogue?: DialogueLine | null
   skipLabel?: string
   onSkipDialogue?: () => void
@@ -32,7 +35,7 @@ export function ScenePresentation({ config, members, sceneKey, expression = 'def
   return (
     <div className="scene-presentation">
       <SceneTransition sceneKey={sceneKey}>
-        <SceneBackground spec={config.background} />
+        <SceneBackground spec={config.background} weather={weather} />
         {showCharacters && <CharacterLayer members={members} slots={config.slots} expression={expression} />}
       </SceneTransition>
       <DialogueLayer line={dialogue} skipLabel={skipLabel} onClose={onSkipDialogue} />

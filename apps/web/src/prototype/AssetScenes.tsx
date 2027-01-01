@@ -5,6 +5,7 @@ import type { Project, Staff } from './model'
 import { ScenePresentation } from './scene/ScenePresentation'
 import { OFFICE_BACKGROUND } from './scene/SceneBackground'
 import { OFFICE_SLOTS } from './scene/CharacterLayer'
+import { weatherForWeek } from './scene/weather'
 import './scene/scene-presentation.css'
 
 export type MainScene = 'office' | 'studio' | 'meeting' | 'market'
@@ -12,7 +13,7 @@ export type SceneAction = 'company' | 'work' | 'week' | 'finance' | 'market' | '
 
 const ANTEA = '/assets/pixel/office/antea-furniture-office-equipment/Office-Furniture-Pixel-Art/Office-Furniture-Pixel-Art'
 
-function OfficeScene({ staff, capacity }: { staff: Staff[]; capacity: number }) {
+function OfficeScene({ staff, capacity, week }: { staff: Staff[]; capacity: number; week: number }) {
   // 静态背景 + 静态立绘（#369 办公室样板）：背景是卡通办公室插画，人物按员工 id 取立绘，
   // 招聘即出现、离职即消失，缺失立绘显示明确占位。画面内不放可点对象，入口仍走画框四角。
   // 扩建多出的房间横向排列、靠滑动查看：沿用每间 5 个站位的分页规则。
@@ -48,6 +49,7 @@ function OfficeScene({ staff, capacity }: { staff: Staff[]; capacity: number }) 
           members={members}
           sceneKey={`office-${index}`}
           showCharacters={false}
+          weather={weatherForWeek(week)}
         />
       </div>)}
     </div>
@@ -123,7 +125,7 @@ function MarketScene() {
 }
 
 export function AssetScene({ scene, week, staff, project, capacity = 4 }: { scene: MainScene; week: number; staff: Staff[]; project?: Project; capacity?: number }) {
-  if (scene === 'office') return <OfficeScene staff={staff} capacity={capacity} />
+  if (scene === 'office') return <OfficeScene staff={staff} capacity={capacity} week={week} />
   if (scene === 'studio') return <StudioScene />
   if (scene === 'meeting') return <MeetingScene week={week} project={project} />
   return <MarketScene />
