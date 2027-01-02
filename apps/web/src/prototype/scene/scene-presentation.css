@@ -1,0 +1,292 @@
+/* 场景表现层（#369）：静态背景 + 静态立绘 + 轻量演出。
+   全部尺寸用 cqw（画框宽度百分比），跟随画框缩放，窗口变化不与人物脱钩。
+   本层只做视觉，不放任何可点对象；经营入口仍在画框边缘的 HUD 与抽屉。 */
+
+/* 办公室楼板改用静态背景后，清掉旧格纸/占位框/十字线装饰（它们是为程序化占位准备的）。
+   specificity 高于 prototype.css 的 .prototype-shell .scene-plate 规则。 */
+.prototype-shell .scene-office .scene-plate {
+  background: none;
+  border: 0;
+  display: block;
+}
+.prototype-shell .scene-office .scene-plate::before,
+.prototype-shell .scene-office .scene-plate::after { content: none; }
+
+.scene-presentation {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* 背景：铺满画框，底部对齐裁切，避免人物脚底与画面地面脱节。 */
+.scene-presentation-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.scene-presentation-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  display: block;
+  user-select: none;
+}
+
+/* 天气氛围：一张底图 + 三套纯 CSS 叠加层，零新素材。
+   阴天/雨天用 multiply 压掉地面阳光光斑而不是整体压暗，暗部层次保留；
+   雨丝只在左侧窗区流动，不铺满室内。全部指针穿透，不参与交互。 */
+.scene-presentation-bg :not(img) {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .28s ease;
+}
+/* 窗区容器只负责定位与裁切，自身透明；具体雾气/雨丝由子层控制显隐。
+   边缘用 mask 渐隐，避免雨丝在室内形成硬矩形边界。 */
+.scene-presentation-bg .scene-weather-window {
+  left: 0; top: 0; width: 32%; height: 40%;
+  overflow: hidden;
+  opacity: 1;
+  -webkit-mask-image: radial-gradient(ellipse at 8% 12%, #000 42%, transparent 100%);
+  mask-image: radial-gradient(ellipse at 8% 12%, #000 42%, transparent 100%);
+}
+.scene-weather-tint { inset: 0; }
+.scene-weather-glare {
+  /* 对准原图地面阳光光斑：x 26%–60%、y 32%–90% */
+  left: 22%; top: 30%; width: 40%; height: 60%;
+  filter: blur(14px);
+}
+.scene-weather-fog,
+.scene-weather-rain { inset: 0; }
+
+/* 白天：原图不动，所有遮罩透明（上面的默认 opacity:0 已覆盖） */
+
+/* 阴天：冷灰蓝 + 压掉阳光光斑 + 窗面薄雾 */
+.scene-presentation-bg[data-weather="overcast"] img {
+  /* 低对比散射光：压平地面光斑与地板的亮度差，阴天不应有直射阳光 */
+  filter: saturate(.62) brightness(.9) contrast(.76);
+}
+.scene-presentation-bg[data-weather="overcast"] .scene-weather-tint {
+  opacity: 1;
+  mix-blend-mode: multiply;
+  background: linear-gradient(180deg, rgb(152 170 186 / 30%), rgb(140 158 176 / 38%));
+}
+.scene-presentation-bg[data-weather="overcast"] .scene-weather-glare {
+  opacity: 1;
+  mix-blend-mode: multiply;
+  background: radial-gradient(ellipse at 45% 48%, rgb(132 150 168 / 76%), rgb(150 166 182 / 34%) 62%, transparent 88%);
+}
+.scene-presentation-bg[data-weather="overcast"] .scene-weather-fog {
+  opacity: 1;
+  background: linear-gradient(180deg, rgb(180 196 210 / 22%), rgb(150 170 190 / 10%));
+}
+
+/* 雨天：更冷更深 + 光斑压净 + 窗面雾气 + 斜向雨丝 */
+.scene-presentation-bg[data-weather="rain"] img {
+  filter: saturate(.48) brightness(.76) contrast(.72);
+}
+.scene-presentation-bg[data-weather="rain"] .scene-weather-tint {
+  opacity: 1;
+  mix-blend-mode: multiply;
+  background: linear-gradient(180deg, rgb(108 132 158 / 42%), rgb(88 112 140 / 52%));
+}
+.scene-presentation-bg[data-weather="rain"] .scene-weather-glare {
+  opacity: 1;
+  mix-blend-mode: multiply;
+  background: radial-gradient(ellipse at 45% 48%, rgb(96 118 142 / 88%), rgb(118 138 160 / 44%) 64%, transparent 90%);
+}
+.scene-presentation-bg[data-weather="rain"] .scene-weather-fog {
+  opacity: 1;
+  background: linear-gradient(180deg, rgb(160 182 204 / 34%), rgb(120 146 174 / 22%));
+}
+.scene-presentation-bg[data-weather="rain"] .scene-weather-rain {
+  opacity: 1;
+  background-image: repeating-linear-gradient(
+    104deg,
+    transparent 0 7px,
+    rgb(218 234 248 / 26%) 7px 8px,
+    transparent 8px 15px
+  );
+  background-size: 34px 160%;
+  animation: scene-rain-fall .55s linear infinite;
+}
+@keyframes scene-rain-fall {
+  from { background-position: 0 -160%; }
+  to { background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-presentation-bg .scene-weather-rain { animation: none; }
+}
+
+/* 人物层：画布坐标定位，指针穿透，不接收任何交互。 */
+.scene-character-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.scene-character-slot {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+.scene-portrait {
+  position: relative;
+  transform: translateX(-50%);
+}
+.scene-portrait img {
+  height: 100%;
+  width: auto;
+  display: block;
+  object-fit: contain;
+  object-position: bottom;
+  user-select: none;
+  filter: drop-shadow(0 calc(3 * 100cqw / 1024) calc(5 * 100cqw / 1024) rgb(12 28 36 / 35%));
+}
+
+/* 缺失立绘的明确占位：软框色块 + 记号 + 姓名，不套用别人的形象。 */
+.scene-portrait-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * 100cqw / 1024);
+  width: calc(150 * 100cqw / 1024);
+  border: 2px solid var(--px-quiet, #a8bdc9);
+  background: color-mix(in srgb, var(--px-panel, #dce9f0) 88%, transparent);
+  color: var(--px-dim, #4e6472);
+}
+.scene-portrait-placeholder-mark {
+  font: 700 calc(48 * 100cqw / 1024) / 1 monospace;
+  opacity: .55;
+}
+.scene-portrait-placeholder-name {
+  font-size: calc(20 * 100cqw / 1024);
+  letter-spacing: .05em;
+}
+
+/* 转场：轻微淡入淡出，不阻塞操作。 */
+.scene-transition {
+  position: absolute;
+  inset: 0;
+  transition: opacity .14s ease;
+}
+.scene-transition.is-fading { opacity: .35; }
+
+/* 对话层：贴画框底部；事件弹窗内改相对定位。纯展示，可跳过、可看历史，不阻塞操作。 */
+.scene-dialogue {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 16px;
+  pointer-events: none;
+}
+.event-dialog-scene .scene-dialogue { position: relative; padding: 0; align-items: center; }
+.event-dialog-scene .scene-dialogue-portrait { width: 92px; height: 148px; }
+.scene-dialogue-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border: 2px solid var(--px-ink, #16222b);
+  background: var(--px-surface, #f7fbfd);
+  padding: 10px 14px;
+  pointer-events: auto;
+}
+.scene-dialogue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.scene-dialogue-head strong { color: var(--px-ink, #16222b); font-size: 15px; }
+.scene-dialogue-tools { display: flex; align-items: center; gap: 10px; }
+.scene-dialogue-body {
+  display: block;
+  width: 100%;
+  min-height: 2.9em;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: var(--px-fg, #16222b);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  cursor: pointer;
+}
+.scene-dialogue-body small { display: block; margin-top: 4px; color: var(--px-dim, #4e6472); font-size: 11px; text-align: right; }
+.scene-dialogue-caret {
+  display: inline-block;
+  width: 7px; height: 12px;
+  margin-left: 3px;
+  vertical-align: -1px;
+  background: var(--px-ink, #16222b);
+  animation: scene-caret-blink .7s steps(1) infinite;
+}
+@keyframes scene-caret-blink { 50% { opacity: 0; } }
+.scene-dialogue-history-btn,
+.scene-dialogue-skip {
+  pointer-events: auto;
+  border: 0;
+  background: none;
+  color: var(--px-dim, #4e6472);
+  font-size: 12px;
+  cursor: pointer;
+}
+.scene-dialogue-history-btn:hover,
+.scene-dialogue-skip:hover { color: var(--px-ink, #16222b); text-decoration: underline; }
+.scene-dialogue-history {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 6;
+  width: min(360px, 100%);
+  max-height: 180px;
+  overflow-y: auto;
+  border: 2px solid var(--px-ink, #16222b);
+  background: var(--px-surface, #f7fbfd);
+  padding: 8px 12px;
+  pointer-events: auto;
+}
+.scene-dialogue-history p { margin: 0 0 6px; color: var(--px-fg, #16222b); font-size: 13px; line-height: 1.5; }
+.scene-dialogue-history p:last-child { margin-bottom: 0; }
+/* 说话人立绘：只裁上半身浮现在对话框旁，不与场景站位绑定；换说话人时淡入上浮。 */
+.scene-dialogue-portrait {
+  position: relative;
+  flex: 0 0 auto;
+  width: calc(150 * 100cqw / 1024);
+  min-width: 76px;
+  max-width: 130px;
+  height: calc(240 * 100cqw / 1024);
+  min-height: 122px;
+  max-height: 208px;
+  align-self: flex-end;
+  overflow: hidden;
+  pointer-events: none;
+  animation: scene-face-in .24s ease-out both;
+}
+.scene-dialogue-face {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  object-position: top center;
+}
+@keyframes scene-face-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-dialogue-portrait { animation: none; }
+}
+
+/* 窄屏：人物略缩小，站位仍贴地；对话字号随 cqw 已经自动缩放。 */
+@media (max-width: 620px) {
+  .scene-portrait { max-height: 44cqh; }
+}

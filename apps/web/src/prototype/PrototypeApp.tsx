@@ -41,6 +41,7 @@ import { advanceWeekV4, appointSupervisorV4, assignStaffV4, previewNextWeekV4, r
 import { supervisorCandidates } from './supervisorEligibility'
 import { StartWithSupervisor } from './StartWithSupervisor'
 import { EventDialog } from './EventDialog'
+import { linesForEvent, speakerForEvent } from './scene/eventLines'
 import { TutorialCoach } from './TutorialCoach'
 import { useTutorial } from './useTutorial'
 import { recommendAssignment } from './assignmentRecommendation'
@@ -690,6 +691,10 @@ export default function PrototypeApp() {
       event={dialogEvent}
       projectTitle={data.projects.find((item) => item.id === dialogEvent.projectId)?.title ?? ui.unknown}
       busy={busy}
+      lines={(() => {
+        const speaker = speakerForEvent(data.staff, data.allocations, dialogEvent.projectId)
+        return speaker ? linesForEvent(dialogEvent.id, speaker) : []
+      })()}
       onClose={closeEvent}
       onView={() => { if (dialogEvent.projectId) void execute(() => viewEventV4(state, dialogEvent.projectId!, dialogEvent.id)) }}
       onResolve={(optionId) => { if (dialogEvent.projectId) void execute(() => resolveEventV4(state, dialogEvent.projectId!, dialogEvent.id, optionId)) }}

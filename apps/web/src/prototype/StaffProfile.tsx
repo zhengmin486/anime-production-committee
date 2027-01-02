@@ -3,18 +3,15 @@ import type { Allocation, PrototypeData, Staff } from './model'
 import { abilityNames, amount, employmentNames, fmt, pick, roleNames, shortTalentNames } from '../copy'
 import { shell } from '../copy'
 import { Bar, Panel } from './bits'
-import { castEntryFor } from './castManifest'
+import { portraitFor } from './scene/portraits'
 import { PixelIcon } from './PixelIcons'
 
-// 员工素材排在最后：详情页这里只留一块纯色占位，等「8 职业 x 性别」的半身像到位后替换块内容即可。
-// 场景里的 32x32 走动小人同样留空，两套图各自服务一个尺度，不做同一张脸。
-
+// 按员工 id 取真实立绘；没有立绘的员工继续用色块占位，不用别人的脸顶替。
 function Portrait({ staff }: { staff: Staff }) {
-  // 立绘与小人同源：同一条 cast 条目决定这两处，缺立绘的职业继续用色块占位。
-  const portrait = castEntryFor(staff.id).portrait
+  const spec = portraitFor(staff.id)
   return <div className="staff-portrait" role="img" aria-label={fmt(shell.staffProfile.portraitAria, { name: staff.name })}>
-    {portrait
-      ? <img className="staff-portrait-art" src={portrait} alt="" width={128} height={160} />
+    {spec
+      ? <div className="staff-portrait-frame"><img className="staff-portrait-art" src={spec.src} alt="" /></div>
       : <span className="staff-block"><PixelIcon name="person" size={32} /></span>}
     <p>{shell.staffProfile.portraitNote}</p>
   </div>

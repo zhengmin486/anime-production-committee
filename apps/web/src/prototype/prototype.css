@@ -2622,11 +2622,20 @@ span.ticker.is-ticked { color: var(--focus-signal); animation: ticker-rise 640ms
 }
 @media (max-width: 900px) { .prototype-shell .office-cast { bottom: 0 } }
 
-/* 立绘接入：占位色块换成 128x160 的透明成品图，尺寸与 .staff-block 同一档，
+/* 立绘接入：按 staff.id 映射的透明底成品图，裁上半身显示，尺寸与 .staff-block 同一档，
    所以有立绘的人和没立绘的人在版面上不跳。透明底必须保住——素材时代没有米黄纸底可垫。 */
+.prototype-shell .staff-portrait-frame,
+.prototype-shell .staff-block-sm { overflow: hidden; }
+.prototype-shell .staff-portrait-frame {
+  width: 100%; max-width: 132px; aspect-ratio: 4 / 5;
+}
 .prototype-shell .staff-portrait-art {
-  display: block; width: 100%; max-width: 132px; aspect-ratio: 4 / 5;
-  object-fit: contain; object-position: top center; image-rendering: pixelated;
+  display: block; width: 100%; max-width: 132px; height: auto;
+  object-fit: cover; object-position: top center; image-rendering: auto;
+}
+.prototype-shell .staff-block-art {
+  display: block; width: 100%; height: 100%;
+  object-fit: cover; object-position: 50% 10%;
 }
 
 /* ==== C14 标题页（2026-12-04 第九批：废弃旧界面，游戏只从标题页进入）====
