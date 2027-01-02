@@ -6,6 +6,7 @@ import { PixelIcon } from './PixelIcons'
 import type { V4GameState } from './v4Types'
 import { assignStaffV4, dismissStaffV4, hireCoreV4, hireTemporaryV4, scoutV4 } from '../services/gameV4'
 import type { CompanySelection } from './CompanyOverview'
+import { portraitFor } from './scene/portraits'
 
 export type PeopleFocus = 'roster' | 'hiring' | 'content' | 'temp'
 
@@ -56,8 +57,11 @@ export function PersonnelPage({ data, state, busy, execute, selection, onSelect,
       <div className="staff-load" data-guide="roster"><FoldList initial={4}>{staff.map((person) => {
         const allocation = allocationOf(person.id)
         const isSwitched = (allocation?.previousProjectId ?? null) !== null && allocation?.previousProjectId !== allocation?.projectId
+        const spec = portraitFor(person.id)
         return <button type="button" className={`staff-load-row${selection?.kind === 'staff' && selection.id === person.id ? ' is-selected' : ''}`} key={person.id} onClick={() => onSelect({ kind: 'staff', id: person.id })} aria-pressed={selection?.kind === 'staff' && selection.id === person.id} aria-label={`${panels.people.viewAction} ${person.name}`}>
-          <span className="staff-block staff-block-sm" aria-hidden="true"><PixelIcon name="person" size={16} /></span>
+          <span className="staff-block staff-block-sm" aria-hidden="true">{spec
+            ? <img className="staff-block-art" src={spec.src} alt="" />
+            : <PixelIcon name="person" size={16} />}</span>
           <span className="staff-load-id"><strong>{person.name}</strong><span>{pick(roleNames, person.role, person.role)}{isMainSupervisor(String(person.role)) && <em className="main-supervisor-tag">{panels.people.values.mainSupervisor}</em>}{person.employment === 'temporary' ? ` · ${employmentNames.temporary}` : ''}</span></span>
           <span className="staff-load-where"><strong>{titleOf(allocation?.projectId ?? null)}</strong>
             <span className="prev-tag">{panels.people.fields.previous}：{allocation?.previousProjectId ? titleOf(allocation.previousProjectId) : panels.people.values.noRecord}</span>

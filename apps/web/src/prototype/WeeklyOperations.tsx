@@ -7,6 +7,7 @@ import type { V4GameState } from './v4Types'
 import type { V4WeekPreview } from '../types/gameV4'
 import { StaffRestPreview } from './StaffRestPreview'
 import { WeekSpendPreview } from './WeekSpendPreview'
+import { portraitFor } from './scene/portraits'
 import { resolveEventV4, viewEventV4, workActionV4 } from '../services/gameV4'
 
 const stateTones = { normal: 'state-normal', event_pending: 'state-event', settlement_rejected: 'state-rejected', closing: 'state-closing' } as const
@@ -161,9 +162,14 @@ export function WeeklyOperations({ data, state, preview, onOpenProject, initialW
             <p className="week-deltas">{panels.weeklyProduction.labels.workload} <strong>{signedPoint(line.workDelta)}</strong> · {panels.weeklyProduction.labels.quality} <strong>{signedPoint(line.qualityDelta)}</strong></p><p className="week-detail">{line.detail}</p><p className="week-reason">{panels.weeklyProduction.labels.reason}：{line.reason}</p>
           </li>
         })}</ul>}
-      {receipt.staffLines.length > 0 && <ul className="people-list staff-changes">{receipt.staffLines.map((line) => <li key={line.staffId}>
-        <div className="people-head"><span className="people-head-id"><span className="staff-block staff-block-sm" aria-hidden="true"><PixelIcon name="person" size={16} /></span><strong>{staffName(line.staffId)}</strong></span><span>{panels.people.fields.fatigue} {signedPoint(line.fatigueDelta)} · {panels.people.fields.morale} {signedPoint(line.moraleDelta)}</span></div><p className="people-note">{line.note}</p>
-      </li>)}</ul>}
+      {receipt.staffLines.length > 0 && <ul className="people-list staff-changes">{receipt.staffLines.map((line) => {
+        const spec = portraitFor(line.staffId)
+        return <li key={line.staffId}>
+          <div className="people-head"><span className="people-head-id"><span className="staff-block staff-block-sm" aria-hidden="true">{spec
+            ? <img className="staff-block-art" src={spec.src} alt="" />
+            : <PixelIcon name="person" size={16} />}</span><strong>{staffName(line.staffId)}</strong></span><span>{panels.people.fields.fatigue} {signedPoint(line.fatigueDelta)} · {panels.people.fields.morale} {signedPoint(line.moraleDelta)}</span></div><p className="people-note">{line.note}</p>
+        </li>
+      })}</ul>}
     </Panel>}
 
     {focus === 'decisions' && <div className="proto-stack">
