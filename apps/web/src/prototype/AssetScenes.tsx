@@ -48,7 +48,7 @@ function OfficeScene({ staff, capacity, week }: { staff: Staff[]; capacity: numb
           config={{ background: OFFICE_BACKGROUND, slots: OFFICE_SLOTS }}
           members={members}
           sceneKey={`office-${index}`}
-          showCharacters={true}
+          showCharacters={false}
           weather={weatherForWeek(week)}
         />
       </div>)}

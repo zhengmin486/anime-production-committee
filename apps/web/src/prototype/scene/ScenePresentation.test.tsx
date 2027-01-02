@@ -10,11 +10,12 @@ const config = { background: OFFICE_BACKGROUND, slots: OFFICE_SLOTS }
 const controls = { continue: '继续', skip: '跳过', history: '记录', closeHistory: '收起' }
 
 describe('#369 办公室场景表现层', () => {
-  it('默认渲染静态背景，不渲染对话层', () => {
+  it('默认渲染纯场景背景，不渲染常驻人物层与对话层', () => {
     const { container } = render(
       <ScenePresentation config={config} members={[]} sceneKey="office-0" />,
     )
     expect(container.querySelector('.scene-presentation-bg img')).toBeTruthy()
+    expect(container.querySelector('.scene-character-layer')).toBeNull()
     expect(container.querySelector('.scene-dialogue')).toBeNull()
   })
 
@@ -27,6 +28,7 @@ describe('#369 办公室场景表现层', () => {
           { id: 'staff_recruited_42', name: '新同事' },
         ]}
         sceneKey="office-0"
+        showCharacters={true}
       />,
     )
     const imgs = Array.from(container.querySelectorAll('.scene-portrait img')) as HTMLImageElement[]
@@ -42,6 +44,7 @@ describe('#369 办公室场景表现层', () => {
         config={config}
         members={[{ id: 'staff_dir', name: '陆知远' }]}
         sceneKey="office-0"
+        showCharacters={true}
       />,
     )
     const img = container.querySelector('.scene-portrait img') as HTMLImageElement
@@ -83,6 +86,7 @@ describe('#369 办公室场景表现层', () => {
         config={config}
         members={Array.from({ length: OFFICE_SLOTS.length + 3 }, (_, i) => ({ id: `s${i}`, name: `人${i}` }))}
         sceneKey="office-0"
+        showCharacters={true}
       />,
     )
     expect(container.querySelectorAll('.scene-character-slot')).toHaveLength(OFFICE_SLOTS.length)

@@ -64,4 +64,25 @@ describe('#369 对话交互', () => {
     const { container } = render(<DialogueLayer lines={[]} controls={controls} />)
     expect(container.querySelector('.scene-dialogue')).toBeNull()
   })
+
+  it('对话框旁只浮现当前说话人的立绘，换说话人时切换', () => {
+    const { container } = render(
+      <DialogueLayer
+        lines={[
+          { speakerId: 'staff_dir', speakerName: '陆知远', text: '第一句。' },
+          { speakerId: 'staff_ka', speakerName: '程野', text: '第二句。' },
+          { speakerId: 'staff_recruited_42', speakerName: '新同事', text: '第三句。' },
+        ]}
+        controls={controls}
+        speedMs={0}
+      />,
+    )
+    expect(container.querySelector('.scene-dialogue-portrait img')?.getAttribute('src'))
+      .toBe('/assets/portraits/staff_dir.png')
+    fireEvent.click(container.querySelector('.scene-dialogue-body')!)
+    expect(container.querySelector('.scene-dialogue-portrait img')?.getAttribute('src'))
+      .toBe('/assets/portraits/staff_ka.png')
+    fireEvent.click(container.querySelector('.scene-dialogue-body')!)
+    expect(container.querySelector('.scene-dialogue-portrait')).toBeNull()
+  })
 })

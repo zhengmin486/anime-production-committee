@@ -19,12 +19,12 @@ export interface ScenePresentationConfig {
   readonly slots: readonly SlotPlacement[]
 }
 
-export function ScenePresentation({ config, members, sceneKey, expression = 'default', showCharacters = true, weather = 'day', dialogue = null, dialogueControls, onDialogueComplete }: {
+export function ScenePresentation({ config, members, sceneKey, expression = 'default', showCharacters = false, weather = 'day', dialogue = null, dialogueControls, onDialogueComplete }: {
   config: ScenePresentationConfig
   members: readonly CastMember[]
   sceneKey: string
   expression?: Expression
-  /** 按需关闭人物层，只显示纯场景；立绘映射与站位配置仍保留，便于后续开启。 */
+  /** 默认纯场景，人物只在说话时浮现于对话框旁；立绘映射与站位配置仍保留。 */
   showCharacters?: boolean
   /** 背景天气氛围，只影响背景层，不参与任何经营规则。 */
   weather?: Weather

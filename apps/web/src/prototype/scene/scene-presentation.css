@@ -187,7 +187,7 @@
   pointer-events: none;
 }
 .event-dialog-scene .scene-dialogue { position: relative; padding: 0; align-items: center; }
-.event-dialog-scene .scene-dialogue-face { max-width: 108px; max-height: 240px; }
+.event-dialog-scene .scene-dialogue-portrait { width: 92px; height: 148px; }
 .scene-dialogue-box {
   position: relative;
   flex: 1;
@@ -256,14 +256,34 @@
 }
 .scene-dialogue-history p { margin: 0 0 6px; color: var(--px-fg, #16222b); font-size: 13px; line-height: 1.5; }
 .scene-dialogue-history p:last-child { margin-bottom: 0; }
-.scene-dialogue-face {
+/* 说话人立绘：只裁上半身浮现在对话框旁，不与场景站位绑定；换说话人时淡入上浮。 */
+.scene-dialogue-portrait {
+  position: relative;
+  flex: 0 0 auto;
   width: calc(150 * 100cqw / 1024);
   min-width: 76px;
   max-width: 130px;
-  height: auto;
+  height: calc(240 * 100cqw / 1024);
+  min-height: 122px;
+  max-height: 208px;
   align-self: flex-end;
-  object-fit: contain;
-  object-position: bottom;
+  overflow: hidden;
+  pointer-events: none;
+  animation: scene-face-in .24s ease-out both;
+}
+.scene-dialogue-face {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  object-position: top center;
+}
+@keyframes scene-face-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-dialogue-portrait { animation: none; }
 }
 
 /* 窄屏：人物略缩小，站位仍贴地；对话字号随 cqw 已经自动缩放。 */

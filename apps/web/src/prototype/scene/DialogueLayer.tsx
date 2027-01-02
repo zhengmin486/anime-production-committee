@@ -100,7 +100,9 @@ export function DialogueLayer({ lines, controls, speedMs = 26, onComplete }: {
           {finished && index + 1 < lines.length && <small>{controls.continue}</small>}
         </button>
       </div>
-      {spec && <img className="scene-dialogue-face" src={spec.src} alt="" draggable={false} />}
+      {spec && <div className="scene-dialogue-portrait" key={current.speakerId}>
+        <img className="scene-dialogue-face" src={spec.src} alt="" draggable={false} />
+      </div>}
     </div>
   )
 }
