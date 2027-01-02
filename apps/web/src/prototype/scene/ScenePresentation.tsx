@@ -9,7 +9,7 @@
  */
 import { SceneBackground, type SceneBackgroundSpec } from './SceneBackground'
 import { CharacterLayer, type CastMember, type SlotPlacement } from './CharacterLayer'
-import { DialogueLayer, type DialogueLine } from './DialogueLayer'
+import { DialogueLayer, type DialogueControls, type DialogueLine } from './DialogueLayer'
 import { SceneTransition } from './SceneTransition'
 import type { Expression } from './portraits'
 import type { Weather } from './weather'
@@ -19,7 +19,7 @@ export interface ScenePresentationConfig {
   readonly slots: readonly SlotPlacement[]
 }
 
-export function ScenePresentation({ config, members, sceneKey, expression = 'default', showCharacters = true, weather = 'day', dialogue = null, skipLabel, onSkipDialogue }: {
+export function ScenePresentation({ config, members, sceneKey, expression = 'default', showCharacters = true, weather = 'day', dialogue = null, dialogueControls, onDialogueComplete }: {
   config: ScenePresentationConfig
   members: readonly CastMember[]
   sceneKey: string
@@ -28,9 +28,9 @@ export function ScenePresentation({ config, members, sceneKey, expression = 'def
   showCharacters?: boolean
   /** 背景天气氛围，只影响背景层，不参与任何经营规则。 */
   weather?: Weather
-  dialogue?: DialogueLine | null
-  skipLabel?: string
-  onSkipDialogue?: () => void
+  dialogue?: readonly DialogueLine[] | null
+  dialogueControls?: DialogueControls
+  onDialogueComplete?: () => void
 }) {
   return (
     <div className="scene-presentation">
@@ -38,7 +38,7 @@ export function ScenePresentation({ config, members, sceneKey, expression = 'def
         <SceneBackground spec={config.background} weather={weather} />
         {showCharacters && <CharacterLayer members={members} slots={config.slots} expression={expression} />}
       </SceneTransition>
-      <DialogueLayer line={dialogue} skipLabel={skipLabel} onClose={onSkipDialogue} />
+      {dialogue && dialogueControls && <DialogueLayer lines={dialogue} controls={dialogueControls} onComplete={onDialogueComplete} />}
     </div>
   )
 }

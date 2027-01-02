@@ -1449,6 +1449,7 @@ export const narration = {
   emergencyOutsource: '临时外包抢 {points} 点活',
   noEffect: '无额外影响',
   eventOutcome: '「{title}」按你选的办完了：{option}',
+  dialogue: { continue: '继续', skip: '跳过', history: '记录', closeHistory: '收起' },
   focusEpisode: '第 {no} 话',
 }
 

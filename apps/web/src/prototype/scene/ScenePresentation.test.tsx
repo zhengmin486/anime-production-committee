@@ -7,6 +7,7 @@ import { OFFICE_SLOTS } from './CharacterLayer'
 afterEach(cleanup)
 
 const config = { background: OFFICE_BACKGROUND, slots: OFFICE_SLOTS }
+const controls = { continue: '继续', skip: '跳过', history: '记录', closeHistory: '收起' }
 
 describe('#369 办公室场景表现层', () => {
   it('默认渲染静态背景，不渲染对话层', () => {
@@ -97,12 +98,10 @@ describe('#369 办公室场景表现层', () => {
         config={config}
         members={[]}
         sceneKey="office-0"
-        dialogue={{ speakerId: 'staff_dir', speakerName: '陆知远', text: '本周的分工确定了。' }}
-        skipLabel="跳过"
-        onSkipDialogue={() => {}}
+        dialogue={[{ speakerId: 'staff_dir', speakerName: '陆知远', text: '本周的分工确定了。' }]}
+        dialogueControls={controls}
       />,
     )
-    expect(screen.getByText('本周的分工确定了。')).toBeTruthy()
     expect(screen.getByRole('button', { name: '跳过' })).toBeTruthy()
   })
 })

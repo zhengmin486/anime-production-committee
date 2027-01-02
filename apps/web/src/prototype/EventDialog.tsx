@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react'
 import { PixelIcon } from './PixelIcons'
-import { amount, buttons, fmt, panels, shell } from '../copy'
+import { amount, buttons, fmt, narration, panels, shell } from '../copy'
 import type { EventCard } from './model'
+import { DialogueLayer, type DialogueLine } from './scene/DialogueLayer'
+import './scene/scene-presentation.css'
 
 // 事件弹窗只负责把已冻结的选项摆到玩家面前：钱、效果、风险都来自读模型，
 // 这里不推断成功率、不改规则；关掉弹窗不会解除推进阻塞。
-export function EventDialog({ event, projectTitle, busy, onClose, onView, onResolve }: {
+// 台词来自 content/events 的冻结叙事文案，仅做说话人 + 短台词呈现，不锁选项。
+export function EventDialog({ event, projectTitle, busy, lines = [], onClose, onView, onResolve }: {
   event: EventCard
   projectTitle: string
   busy: boolean
+  lines?: readonly DialogueLine[]
   onClose: () => void
   onView: () => void
   onResolve: (optionId: string) => void
@@ -38,7 +42,9 @@ export function EventDialog({ event, projectTitle, busy, onClose, onView, onReso
         <button className="event-dialog-close" onClick={onClose} aria-label={shell.drawer.close}><PixelIcon name="close" size={16} /></button>
       </header>
 
-      <p className="event-dialog-body">{event.description}</p>
+      {lines.length > 0
+        ? <div className="event-dialog-scene"><DialogueLayer lines={lines} controls={narration.dialogue} /></div>
+        : <p className="event-dialog-body">{event.description}</p>}
 
       <div className="event-option-list" role="group" aria-label={shell.eventDialog.pickHint}>
         {event.options.map((option) => <button

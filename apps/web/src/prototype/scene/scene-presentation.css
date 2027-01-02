@@ -175,44 +175,91 @@
 }
 .scene-transition.is-fading { opacity: .35; }
 
-/* 对话层：贴画框底部，不遮挡 HUD；纯展示，可跳过。 */
+/* 对话层：贴画框底部；事件弹窗内改相对定位。纯展示，可跳过、可看历史，不阻塞操作。 */
 .scene-dialogue {
   position: absolute;
   inset: auto 0 0 0;
   z-index: 5;
   display: flex;
   align-items: flex-end;
-  gap: calc(12 * 100cqw / 1024);
-  padding: calc(16 * 100cqw / 1024);
+  gap: 12px;
+  padding: 16px;
   pointer-events: none;
 }
+.event-dialog-scene .scene-dialogue { position: relative; padding: 0; align-items: center; }
+.event-dialog-scene .scene-dialogue-face { max-width: 108px; max-height: 240px; }
 .scene-dialogue-box {
+  position: relative;
   flex: 1;
   min-width: 0;
   border: 2px solid var(--px-ink, #16222b);
   background: var(--px-surface, #f7fbfd);
-  padding: calc(12 * 100cqw / 1024) calc(16 * 100cqw / 1024);
+  padding: 10px 14px;
   pointer-events: auto;
 }
 .scene-dialogue-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: calc(6 * 100cqw / 1024);
+  margin-bottom: 6px;
 }
-.scene-dialogue-head strong { color: var(--px-ink, #16222b); font-size: calc(22 * 100cqw / 1024); }
-.scene-dialogue-box p { margin: 0; color: var(--px-fg, #16222b); font-size: calc(20 * 100cqw / 1024); line-height: 1.5; }
+.scene-dialogue-head strong { color: var(--px-ink, #16222b); font-size: 15px; }
+.scene-dialogue-tools { display: flex; align-items: center; gap: 10px; }
+.scene-dialogue-body {
+  display: block;
+  width: 100%;
+  min-height: 2.9em;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: var(--px-fg, #16222b);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  cursor: pointer;
+}
+.scene-dialogue-body small { display: block; margin-top: 4px; color: var(--px-dim, #4e6472); font-size: 11px; text-align: right; }
+.scene-dialogue-caret {
+  display: inline-block;
+  width: 7px; height: 12px;
+  margin-left: 3px;
+  vertical-align: -1px;
+  background: var(--px-ink, #16222b);
+  animation: scene-caret-blink .7s steps(1) infinite;
+}
+@keyframes scene-caret-blink { 50% { opacity: 0; } }
+.scene-dialogue-history-btn,
 .scene-dialogue-skip {
   pointer-events: auto;
   border: 0;
   background: none;
   color: var(--px-dim, #4e6472);
-  font-size: calc(18 * 100cqw / 1024);
+  font-size: 12px;
   cursor: pointer;
 }
+.scene-dialogue-history-btn:hover,
+.scene-dialogue-skip:hover { color: var(--px-ink, #16222b); text-decoration: underline; }
+.scene-dialogue-history {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 6;
+  width: min(360px, 100%);
+  max-height: 180px;
+  overflow-y: auto;
+  border: 2px solid var(--px-ink, #16222b);
+  background: var(--px-surface, #f7fbfd);
+  padding: 8px 12px;
+  pointer-events: auto;
+}
+.scene-dialogue-history p { margin: 0 0 6px; color: var(--px-fg, #16222b); font-size: 13px; line-height: 1.5; }
+.scene-dialogue-history p:last-child { margin-bottom: 0; }
 .scene-dialogue-face {
   width: calc(150 * 100cqw / 1024);
+  min-width: 76px;
+  max-width: 130px;
   height: auto;
   align-self: flex-end;
   object-fit: contain;
